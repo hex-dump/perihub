@@ -46,9 +46,27 @@ describe("capabilities", () => {
   });
 
   it("counts the other visible features, but not the basic or hidden ones", () => {
-    // 1d4b, 0020, 0021, 0007, 1815, 2250, 2251, 00c3 are not named; 1802 and 1803 are hidden.
-    expect(capabilities(device(MX_MASTER_3S, [0x1802, 0x1803])).others).toBe(8);
+    // 1d4b, 0020, 0021, 0007, 1815, 2250, 2251 are not named; 00c3 (firmware update) is basic; 1802 and 1803 are hidden.
+    expect(capabilities(device(MX_MASTER_3S, [0x1802, 0x1803])).others).toBe(7);
     expect(capabilities(device([0x0000, 0x0001, 0x0003, 0x0005])).others).toBe(0);
+  });
+
+  it("names the features of the PRO K/DA public sources name (issue #40)", () => {
+    const kda = [
+      0x0001, 0x0003, 0x4522, 0x0005, 0x1e00, 0x4540, 0x1eb0, 0x8060, 0x00c2, 0x1801, 0x1802, 0x8080, 0x8070, 0x1821,
+      0x1bc0, 0x1806, 0x40a2,
+    ];
+    const found = capabilities(device(kda, [0x1e00, 0x1eb0, 0x1801, 0x1802, 0x1806]));
+    expect(found.named).toEqual([
+      "Polling rate",
+      "Lighting",
+      "Per-key lighting",
+      "Game mode (keys turned off)",
+      "Fn key swap",
+      "Keyboard layout",
+    ]);
+    // 1821 and 1bc0: no public source says what they do.
+    expect(found.others).toBe(2);
   });
 
   it("names a capability once, whichever of its ids the device has", () => {

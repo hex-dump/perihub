@@ -563,7 +563,14 @@ was copied.
   `docs/protocols/logitech-g213.md`).
 - [g810-led](https://github.com/MatMoul/g810-led) (GPL-3.0), commit efa3c35: the same lighting commands as sent to the
   Logitech G213 (`src/classes/Keyboard.cpp`, `Keyboard.h`): the numbers of the effect groups and of the wave variants,
-  that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`).
+  that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`);
+  for the G PRO (`046d:c339`, the PRO K/DA's id), the feature indexes it sends to, the per-key packet and its "commit",
+  the effect packet with its storage byte, and the startup effect (see `docs/protocols/logitech-pro-kda.md`).
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its unified Logitech HID++ 2.0 controller
+  (`Controllers/LogitechController/LogitechHIDPP20Controller`, master of 2026-11) and its merge requests 3360, 3485, 3547
+  and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a
+  collection of their own, that each write is answered, the keys of the G PRO, that these keyboards ignore the intensity
+  of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).
@@ -601,7 +608,9 @@ was copied.
   them back, the key ids of 0x8081, the pauses after a busy reply, and the G HUB captures and hardware tests in
   its pull request 3149 (see `docs/protocols/logitech-keyboard-lighting.md`);
   how it reads a Logitech keyboard's layout code, HID++ `0x4540` (see `docs/protocols/keyboard-layouts.md`); what the
-  HID++ 2.0 root feature answers (see `docs/protocols/logitech-g213.md`).
+  HID++ 2.0 root feature answers (see `docs/protocols/logitech-g213.md`); the names of the HID++ 2.0 features of the
+  PRO K/DA, and how it reads and sets 0x40a2, 0x8060 and the effect of a 0x8070 zone (see
+  `docs/protocols/logitech-pro-kda.md`).
 - [logi-ghub-linux](https://github.com/theo-antonescu/logi-ghub-linux) (GPL-2.0): its notes of a USB capture of
   Logitech G HUB on a G915 X and of its tests on a G915 X LS TKL: host mode through 0x8101, the 0x8071 claim with
   both activity notices, and the light timers G HUB writes (see `docs/protocols/logitech-keyboard-lighting.md`).
@@ -610,7 +619,9 @@ was copied.
   [logirgb](https://github.com/mevdschee/logirgb) (MIT): the byte layouts of the effects, power modes, activity
   notices and per-key colours (see `docs/protocols/logitech-keyboard-lighting.md`). Also logirgb's research notes on
   `0x8100` (`research/8100-onboard-profiles.md`): which LED block of a profile drove which zone in its tests on a
-  G502 SE HERO (see `docs/protocols/logitech-onboard-profiles.md`).
+  G502 SE HERO (see `docs/protocols/logitech-onboard-profiles.md`). From the same folder, "x8070 - Color LED Effects"
+  version 7, "x8060 - Report Rate", "x4522 - Disable Keys By Usage" and "x40A2 Fn Inversion": the functions, parameters
+  and persistence bytes PeriHub sends to the PRO K/DA (see `docs/protocols/logitech-pro-kda.md`).
 - [libhidpp](https://github.com/cvuchener/hidpp) (GPL-3.0), `src/libhidpp/hidpp20/ProfileFormat.cpp` and
   `profile_format.md`: the profile formats it documents (1 to 3) and the names it gives the two LED blocks of a
   profile, logo and side (see `docs/protocols/logitech-onboard-profiles.md`).

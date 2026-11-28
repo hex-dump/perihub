@@ -302,6 +302,7 @@
       {#if shown.key_colors?.length}
         <h2>Colours per key</h2>
         <PerKeyColors colors={shown.key_colors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy}
+          mode={info.limits.leds.flatMap((l) => l.modes).find(([, name]) => name === "Colours per key")?.[1]}
           onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
           onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
       {/if}
@@ -313,7 +314,7 @@
       {/if}
 
       {#if info.blind.some((b) => !b.remembered)}
-        <h2>{info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? "Not saved in the device" : "Colour"}</h2>
+        <h2>{info.blind.every((b) => b.id.startsWith("game-mode")) ? "Game mode" : info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? "Not saved in the device" : "Colour"}</h2>
         <BlindSettings {info} onchange={(i) => (live = i)} />
       {/if}
       {#if info.blind.some((b) => b.remembered)}

@@ -1,0 +1,1349 @@
+//! The Logitech PRO K/DA keyboard on its cable. The protocol is in `docs/protocols/logitech-pro-kda.md`, written from
+//! the keyboard's own answers (issue #40), Logitech's published HID++ specifications (0x8070, 0x8060, 0x4522, 0x40a2),
+//! and facts from g810-led, OpenRGB and Solaar (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//!
+//! The keyboard speaks HID++ 2.0 on a vendor collection of its own (usage page `ff43`, usage `0602`), and takes its
+//! colours per key as very long reports on the other one (`0604`). PeriHub reads everything it shows: the effect and
+//! colour of both lighting zones (0x8070 function 14), the colours per key (0x8080 function 2), the polling rate, the Fn
+//! inversion and the startup effect. Changes are experimental: **Apply** sends an effect for the session (persistence
+//! 0), **Save to memory** stores the zones' effects (persistence 1) and reads them back from the keyboard's memory. The
+//! keys game mode turns off cannot be read back, so those are only sent, one at a time.
+//!
+//! The feature indexes are those the keyboard reported (and g810-led sends to on the G PRO): the list of commands is
+//! fixed before anything is read, so a keyboard that lists a feature elsewhere is only shown, with the reason.
+//!
+//! On Linux one hidraw node carries every collection of an interface, so the node of interface 1 also carries what
+//! is typed: the keyboard is not opened there (see [`super::opened_on_linux`]).
+
+use std::time::Duration;
+
+use super::task::Driver;
+use super::{
+    BlindKind, BlindSetting, BlindValue, Choice, Command, Effect, Io, KeyAction, KeyColorLimits, Kind, Led, LedLimits,
+    Limits, Model, Protocol, Reading, Settings,
+};
+use crate::color::Rgb;
+use crate::error::{Error, HidppErrorCode, Result};
+
+const INTERFACE: i32 = 1;
+const USAGE_PAGE: u16 = 0xFF43;
+/// The collection of the long reports (id 0x11, 20 bytes): every request goes there.
+const LONG_USAGE: u16 = 0x0602;
+/// The collection of the very long reports (id 0x12, 64 bytes): the colours per key, and one answer.
+const VERY_LONG_USAGE: u16 = 0x0604;
+
+/// The collection PeriHub opens the keyboard by (`long`), or its second one (`!long`).
+pub fn is_collection(usage_page: u16, usage: u16, long: bool) -> bool {
+    usage_page == USAGE_PAGE && usage == if long { LONG_USAGE } else { VERY_LONG_USAGE }
+}
+
+const LONG: u8 = 0x11;
+const VERY_LONG: u8 = 0x12;
+const REPORT: usize = 20;
+const VERY_LONG_REPORT: usize = 64;
+/// The device index of a device on its own cable.
+const DEVICE: u8 = 0xFF;
+/// In place of a feature index: the answer is an error.
+const ERROR: u8 = 0xFF;
+const PING: u8 = 0x5A;
+const TIMEOUT: Duration = Duration::from_millis(1000);
+/// HID++ error 8: busy. Asked again a little later, three times at most.
+const BUSY: u8 = 0x08;
+
+/// Function `n`, software id a.
+const fn f(n: u8) -> u8 {
+    (n << 4) | 0x0A
+}
+
+/// The feature indexes, as the K/DA lists them (issue #40); g810-led sends to 0c and 0d on the G PRO.
+const ROOT: u8 = 0x00;
+const FEATURE_SET: u8 = 0x01;
+const DEVICE_INFO: u8 = 0x02;
+const KEYS_OFF: u8 = 0x03;
+const NAME: u8 = 0x04;
+const LAYOUT: u8 = 0x06;
+const RATE: u8 = 0x08;
+const PER_KEY: u8 = 0x0C;
+const LEDS: u8 = 0x0D;
+const FN_SWAP: u8 = 0x11;
+
+/// The features PeriHub uses, with the index it sends them to.
+const USED: [(u16, u8, &str); 9] = [
+    (0x0001, FEATURE_SET, "feature set"),
+    (0x0003, DEVICE_INFO, "device information"),
+    (0x4522, KEYS_OFF, "game mode keys"),
+    (0x0005, NAME, "device name"),
+    (0x4540, LAYOUT, "keyboard layout"),
+    (0x8060, RATE, "report rate"),
+    (0x8080, PER_KEY, "per-key lighting"),
+    (0x8070, LEDS, "colour LED effects"),
+    (0x40A2, FN_SWAP, "Fn inversion"),
+];
+
+/// What the feature table's other entries are, where a public source names them (Solaar). PeriHub never calls them.
+const NAMES: [(u16, &str); 6] = [
+    (0x1E00, "enable hidden features"),
+    (0x00C2, "DFU control, signed (firmware updates)"),
+    (0x1802, "device reset"),
+    (0x1806, "configurable device properties"),
+    (0x1BC0, "report HID usage"),
+    (0x0000, "root"),
+];
+
+const fn read(prefix: &'static [u8], name: &'static str) -> Command {
+    Command { prefix, at: 0, effect: Effect::Read, name }
+}
+
+const fn change(prefix: &'static [u8], name: &'static str) -> Command {
+    Command { prefix, at: 0, effect: Effect::Change, name }
+}
+
+/// Everything PeriHub may send. Never: 0x8070 functions 6 to 13 and 15 (who drives the lights, the factory LED
+/// calibration, clearing a zone), function 5 with anything but the startup effect (demo mode leaves the keyboard
+/// without HID), 0x8080 functions 4 and up but 5, and every feature not in [`USED`] (firmware update, reset…).
+pub const COMMANDS: &[Command] = &[
+    read(&[LONG, DEVICE, ROOT, f(0)], "find a feature"),
+    read(&[LONG, DEVICE, ROOT, f(1)], "read the HID++ version"),
+    read(&[LONG, DEVICE, FEATURE_SET, f(0)], "count the features"),
+    read(&[LONG, DEVICE, FEATURE_SET, f(1)], "read a feature id"),
+    read(&[LONG, DEVICE, DEVICE_INFO, f(1)], "read a firmware"),
+    read(&[LONG, DEVICE, NAME, f(0)], "read the name's length"),
+    read(&[LONG, DEVICE, NAME, f(1)], "read the name"),
+    read(&[LONG, DEVICE, KEYS_OFF, f(0)], "read how many keys game mode turns off"),
+    read(&[LONG, DEVICE, LAYOUT, f(0)], "read the layout"),
+    read(&[LONG, DEVICE, RATE, f(0)], "read the polling rates"),
+    read(&[LONG, DEVICE, RATE, f(1)], "read the polling rate"),
+    read(&[LONG, DEVICE, PER_KEY, f(0)], "read the per-key lighting"),
+    read(&[LONG, DEVICE, PER_KEY, f(1)], "read a key type"),
+    read(&[LONG, DEVICE, PER_KEY, f(2)], "read colours per key"),
+    read(&[LONG, DEVICE, LEDS, f(0)], "read the lighting"),
+    read(&[LONG, DEVICE, LEDS, f(1)], "read a lighting zone"),
+    read(&[LONG, DEVICE, LEDS, f(2)], "read a zone's effect list"),
+    read(&[LONG, DEVICE, LEDS, f(4), 0x00, 0x01], "read the startup effect"),
+    read(&[LONG, DEVICE, LEDS, f(14)], "read a zone's effect"),
+    read(&[LONG, DEVICE, FN_SWAP, f(0)], "read the Fn inversion"),
+    change(&[LONG, DEVICE, RATE, f(2)], "set the polling rate"),
+    change(&[LONG, DEVICE, FN_SWAP, f(1)], "set the Fn inversion"),
+    change(&[LONG, DEVICE, KEYS_OFF, f(1)], "game mode: turn a key off"),
+    change(&[LONG, DEVICE, KEYS_OFF, f(2)], "game mode: turn a key back on"),
+    change(&[LONG, DEVICE, KEYS_OFF, f(3)], "game mode: turn every key back on"),
+    // Persistence 0 with Apply, 1 with Save to memory (byte 16).
+    change(&[LONG, DEVICE, LEDS, f(3)], "set a zone's effect"),
+    Command {
+        prefix: &[LONG, DEVICE, LEDS, f(5), 0x00, 0x01],
+        at: 0,
+        effect: Effect::Save,
+        name: "set the startup effect",
+    },
+    change(&[VERY_LONG, DEVICE, PER_KEY, f(3)], "set colours per key"),
+    change(&[LONG, DEVICE, PER_KEY, f(5)], "show the colours per key"),
+];
+
+pub const MODELS: &[Model] = &[Model {
+    vendor_id: 0x046D,
+    product_ids: &[0xC339],
+    brand: "Logitech",
+    name: "PRO K/DA",
+    kind: Kind::Keyboard,
+    interface: Some(INTERFACE),
+    usage_page: Some(USAGE_PAGE),
+    protocol: Protocol::LogitechProKda,
+}];
+
+/// A long request.
+fn request(feature: u8, function: u8, params: &[u8]) -> Vec<u8> {
+    let mut r = vec![0u8; REPORT];
+    r[..4].copy_from_slice(&[LONG, DEVICE, feature, function]);
+    r[4..4 + params.len()].copy_from_slice(params);
+    r
+}
+
+/// Sends a request, long or very long, and returns the keyboard's answer (long or very long); an error answer is an
+/// error. A keyboard that says it is busy is asked again after 30, 60 and 90 ms.
+fn exchange(io: &mut Io, packet: &[u8]) -> Result<Vec<u8>> {
+    let (feature, address) = (packet[2], packet[3]);
+    for wait in [30, 60, 90, 0] {
+        let answer = io.hidpp_exchange(packet, TIMEOUT, false, move |r| {
+            r.len() >= 7
+                && matches!(r[0], LONG | VERY_LONG)
+                && r[1] == DEVICE
+                && ((r[2] == feature && r[3] == address) || (r[2] == ERROR && r[3] == feature && r[4] == address))
+        })?;
+        if answer[2] != ERROR {
+            return Ok(answer);
+        }
+        if answer[5] != BUSY || wait == 0 {
+            return Err(Error::Hidpp(HidppErrorCode(answer[5])));
+        }
+        std::thread::sleep(Duration::from_millis(wait));
+    }
+    unreachable!("the last try returns")
+}
+
+/// The parameters of an answer (after the four bytes of the header).
+fn call(io: &mut Io, feature: u8, function: u8, params: &[u8]) -> Result<Vec<u8>> {
+    Ok(exchange(io, &request(feature, function, params))?[4..].to_vec())
+}
+
+/// The modes of a zone, as the page shows them: an effect id, a wave with its direction, or the colours per key.
+const OFF: u8 = 0x00;
+const FIXED: u8 = 0x01;
+const CYCLE: u8 = 0x03;
+const STARLIGHT: u8 = 0x05;
+const BREATHING: u8 = 0x0A;
+/// A wave: 0x40 plus its direction (0 the keyboard's default, 1 to 8).
+const WAVE: u8 = 0x40;
+/// The keys show the colours per key PeriHub sent (0x8080), not a zone effect.
+const PER_KEY_MODE: u8 = 0xF0;
+
+/// Effect ids of 0x8070 (Logitech's table).
+const ID_WAVE: u16 = 0x0004;
+
+const WAVES: [(u8, &str); 9] = [
+    (0, "Wave, the keyboard's default direction"),
+    (1, "Wave, horizontal"),
+    (2, "Wave, vertical"),
+    (3, "Wave, from the centre out"),
+    (4, "Wave, inward"),
+    (5, "Wave, outward"),
+    (6, "Wave, horizontal, the other way"),
+    (7, "Wave, vertical, the other way"),
+    (8, "Wave, to the centre"),
+];
+/// The capability bit of each wave direction (0x8070 function 2); none set: horizontal, vertical, centre out.
+const WAVE_BITS: [(u8, u16); 8] =
+    [(1, 0x0020), (2, 0x0040), (3, 0x0080), (4, 0x0100), (5, 0x0200), (6, 0x0400), (7, 0x0800), (8, 0x1000)];
+
+fn takes_color(mode: u8) -> bool {
+    matches!(mode, FIXED | BREATHING | STARLIGHT)
+}
+
+fn takes_period(mode: u8) -> bool {
+    mode == BREATHING || mode == CYCLE || (WAVE..=WAVE + 8).contains(&mode)
+}
+
+fn effect_id(mode: u8) -> u16 {
+    if (WAVE..=WAVE + 8).contains(&mode) { ID_WAVE } else { mode as u16 }
+}
+
+fn mode_name(mode: u8) -> &'static str {
+    match mode {
+        OFF => "Off",
+        FIXED => "Fixed colour",
+        BREATHING => "Breathing",
+        CYCLE => "Colour cycle",
+        STARLIGHT => "Starlight (the stars' colour stays as it was)",
+        PER_KEY_MODE => "Colours per key",
+        m if (WAVE..=WAVE + 8).contains(&m) => WAVES[(m - WAVE) as usize].1,
+        _ => "Other",
+    }
+}
+
+/// The period offered, in ms: 1 to 20 seconds (g810-led sends any period; Logitech's table asks cycles and waves for
+/// a multiple of the effect's period, which OpenRGB found to be its default period on the G810).
+const PERIODS: std::ops::RangeInclusive<u16> = 1..=20;
+const DEFAULT_PERIOD: u16 = 5000;
+
+/// One effect a zone lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ZoneEffect {
+    id: u16,
+    caps: u16,
+    period: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Zone {
+    location: u16,
+    effects: Vec<ZoneEffect>,
+}
+
+impl Zone {
+    fn name(&self, index: usize) -> String {
+        match self.location {
+            1 => "Keys".into(),
+            2 => "Logo".into(),
+            l => format!("Zone {} (location {l})", index + 1),
+        }
+    }
+
+    /// The ids of the period option and its label.
+    fn period_option(&self, index: usize) -> (&'static str, &'static str) {
+        match self.location {
+            1 => ("keys-period", "Keys: time of one cycle"),
+            2 => ("logo-period", "Logo: time of one cycle"),
+            _ => [
+                ("zone-1-period", "Zone 1: time of one cycle"),
+                ("zone-2-period", "Zone 2: time of one cycle"),
+                ("zone-3-period", "Zone 3: time of one cycle"),
+                ("zone-4-period", "Zone 4: time of one cycle"),
+            ][index.min(3)],
+        }
+    }
+
+    /// The modes PeriHub can set on this zone, from the effects it lists.
+    fn modes(&self, per_key: bool) -> Vec<(u8, &'static str)> {
+        let mut modes = Vec::new();
+        for e in &self.effects {
+            match e.id {
+                0x00 | 0x01 | 0x03 | 0x05 | 0x0A => modes.push((e.id as u8, mode_name(e.id as u8))),
+                ID_WAVE => {
+                    modes.push((WAVE, WAVES[0].1));
+                    let bits: Vec<u8> = if e.caps & 0x1FE0 == 0 {
+                        vec![1, 2, 3]
+                    } else {
+                        WAVE_BITS.iter().filter(|(_, bit)| e.caps & bit != 0).map(|(d, _)| *d).collect()
+                    };
+                    modes.extend(bits.into_iter().map(|d| (WAVE + d, WAVES[d as usize].1)));
+                }
+                _ => {}
+            }
+        }
+        if per_key && self.location == 1 {
+            modes.push((PER_KEY_MODE, mode_name(PER_KEY_MODE)));
+        }
+        modes
+    }
+
+    fn index_of(&self, id: u16) -> Option<u8> {
+        self.effects.iter().position(|e| e.id == id).map(|i| i as u8)
+    }
+
+    fn has_period(&self) -> bool {
+        self.effects.iter().any(|e| takes_period(e.id as u8) || e.id == ID_WAVE)
+    }
+}
+
+/// What a zone shows, and what PeriHub keeps for the parts the effect does not use (the colour of a wave, the period of
+/// a fixed colour): they are what the next effect is sent with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Look {
+    mode: u8,
+    color: Rgb,
+    star: Rgb,
+    period: u16,
+}
+
+/// A zone's effect as the keyboard reported it (0x8070 function 14): the effect index and its ten parameters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Playing {
+    index: u8,
+    params: [u8; 10],
+}
+
+/// The look of an effect the keyboard reported, with `memory` for what it does not use. `None`: an effect id PeriHub
+/// does not show (it is named, not changed).
+fn look_of(id: u16, p: &[u8; 10], memory: Look) -> Look {
+    let color = Rgb::from_bytes(&p[0..3]);
+    match id {
+        0x00 => Look { mode: OFF, ..memory },
+        0x01 => Look { mode: FIXED, color, ..memory },
+        0x0A => Look { mode: BREATHING, color, period: u16::from_be_bytes([p[3], p[4]]), ..memory },
+        0x03 => Look { mode: CYCLE, period: u16::from_be_bytes([p[5], p[6]]), ..memory },
+        ID_WAVE => Look { mode: WAVE + p[7].min(0x3F), period: u16::from_be_bytes([p[9], p[6]]), ..memory },
+        0x05 => Look { mode: STARLIGHT, color, star: Rgb::from_bytes(&p[3..6]), ..memory },
+        other => Look { mode: (other as u8).min(0x3F) | 0x80, ..memory },
+    }
+}
+
+/// The ten parameters of a look. `kept`: what the keyboard reported for the same effect, whose bytes PeriHub does not
+/// show (the ramp of a fixed colour, the waveform of a breathing) stay as they were.
+fn params_of(look: &Look, kept: Option<&[u8; 10]>) -> [u8; 10] {
+    let mut p = [0u8; 10];
+    let keep = |i: usize, default: u8| kept.map_or(default, |k| k[i]);
+    let [high, low] = look.period.to_be_bytes();
+    match look.mode {
+        FIXED => {
+            p[0..3].copy_from_slice(&look.color.to_bytes());
+            p[3] = keep(3, 0);
+        }
+        BREATHING => {
+            p[0..3].copy_from_slice(&look.color.to_bytes());
+            p[3..5].copy_from_slice(&[high, low]);
+            p[5] = keep(5, 0);
+            p[6] = keep(6, 0);
+        }
+        CYCLE => {
+            p[5..7].copy_from_slice(&[high, low]);
+            p[7] = keep(7, 0);
+        }
+        STARLIGHT => {
+            p[0..3].copy_from_slice(&look.color.to_bytes());
+            p[3..6].copy_from_slice(&look.star.to_bytes());
+        }
+        m if (WAVE..=WAVE + 8).contains(&m) => {
+            if let Some(k) = kept {
+                p[0..6].copy_from_slice(&k[0..6]);
+            }
+            p[6] = low;
+            p[7] = m - WAVE;
+            p[8] = keep(8, 100);
+            p[9] = high;
+        }
+        _ => {}
+    }
+    p
+}
+
+/// The LEDs of 0x8080, and how many keys of each type function 1 reports.
+type KeyList = (Vec<KeyLed>, Vec<(u16, usize)>);
+
+/// One LED of the per-key lighting: its key type and key id (0x8080).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct KeyLed {
+    kind: u16,
+    id: u8,
+}
+
+/// The key types of 0x8080 PeriHub asks about (OpenRGB): keys by HID usage, media, G keys, buttons, logo, indicators.
+const KEY_TYPES: [u16; 6] = [0x0001, 0x0002, 0x0004, 0x0008, LOGO_KEYS, 0x0040];
+/// The logo's key type.
+const LOGO_KEYS: u16 = 0x0010;
+/// Entries in one answer of function 2, and in one write of function 3.
+const KEYS_PER_FRAME: usize = 14;
+/// The grid of the colours per key on the page.
+const COLUMNS: u8 = 16;
+const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
+
+/// The keys game mode can turn off, by HID usage (keyboard page), as the choices of the game mode settings. The
+/// Windows and Menu keys are left out: Logitech's specification says game mode keeps them off whatever is sent.
+const GAME_KEYS: &[(u8, &str)] = &[
+    (0x29, "Esc"),
+    (0x3A, "F1"),
+    (0x3B, "F2"),
+    (0x3C, "F3"),
+    (0x3D, "F4"),
+    (0x3E, "F5"),
+    (0x3F, "F6"),
+    (0x40, "F7"),
+    (0x41, "F8"),
+    (0x42, "F9"),
+    (0x43, "F10"),
+    (0x44, "F11"),
+    (0x45, "F12"),
+    (0x46, "Print Screen"),
+    (0x47, "Scroll Lock"),
+    (0x48, "Pause"),
+    (0x35, "` (grave accent)"),
+    (0x1E, "1"),
+    (0x1F, "2"),
+    (0x20, "3"),
+    (0x21, "4"),
+    (0x22, "5"),
+    (0x23, "6"),
+    (0x24, "7"),
+    (0x25, "8"),
+    (0x26, "9"),
+    (0x27, "0"),
+    (0x2D, "- (minus)"),
+    (0x2E, "= (equals)"),
+    (0x2A, "Backspace"),
+    (0x49, "Insert"),
+    (0x4A, "Home"),
+    (0x4B, "Page Up"),
+    (0x2B, "Tab"),
+    (0x14, "Q"),
+    (0x1A, "W"),
+    (0x08, "E"),
+    (0x15, "R"),
+    (0x17, "T"),
+    (0x1C, "Y"),
+    (0x18, "U"),
+    (0x0C, "I"),
+    (0x12, "O"),
+    (0x13, "P"),
+    (0x2F, "[ (left bracket)"),
+    (0x30, "] (right bracket)"),
+    (0x31, "\\ (backslash)"),
+    (0x4C, "Delete"),
+    (0x4D, "End"),
+    (0x4E, "Page Down"),
+    (0x39, "Caps Lock"),
+    (0x04, "A"),
+    (0x16, "S"),
+    (0x07, "D"),
+    (0x09, "F"),
+    (0x0A, "G"),
+    (0x0B, "H"),
+    (0x0D, "J"),
+    (0x0E, "K"),
+    (0x0F, "L"),
+    (0x33, "; (semicolon)"),
+    (0x34, "' (apostrophe)"),
+    (0x32, "# (ISO, next to Enter)"),
+    (0x28, "Enter"),
+    (0xE1, "Left Shift"),
+    (0x64, "\\ (ISO, next to Left Shift)"),
+    (0x1D, "Z"),
+    (0x1B, "X"),
+    (0x06, "C"),
+    (0x19, "V"),
+    (0x05, "B"),
+    (0x11, "N"),
+    (0x10, "M"),
+    (0x36, ", (comma)"),
+    (0x37, ". (full stop)"),
+    (0x38, "/ (slash)"),
+    (0xE5, "Right Shift"),
+    (0x52, "Up arrow"),
+    (0xE0, "Left Ctrl"),
+    (0xE2, "Left Alt"),
+    (0x2C, "Space"),
+    (0xE6, "Right Alt"),
+    (0xE4, "Right Ctrl"),
+    (0x50, "Left arrow"),
+    (0x51, "Down arrow"),
+    (0x4F, "Right arrow"),
+];
+
+const GAME_OFF: &str = "game-mode-off";
+const GAME_ON: &str = "game-mode-on";
+const GAME_RESET: &str = "game-mode-reset";
+const GAME_RESET_VALUE: &str = "Every key on again (the Windows key stays off)";
+
+const FN_SWAP_ID: &str = "fn-swap";
+const STARTUP_ID: &str = "startup";
+
+/// Where the keyboard lists a feature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Listed {
+    index: u8,
+    version: u8,
+}
+
+/// What the keyboard answered the first time, kept: none of it changes while it is plugged in.
+#[derive(Debug)]
+struct Probe {
+    version: (u8, u8),
+    /// Each feature of [`USED`], where the keyboard lists it.
+    listed: Vec<(u16, &'static str, Option<Listed>)>,
+    /// The whole feature table: id, flags, version.
+    table: Vec<(u16, u8, u8)>,
+    name: Option<String>,
+    firmware: Vec<String>,
+    keys_off_max: Option<u8>,
+    layout: Option<u8>,
+    rates_ms: Vec<u8>,
+    /// 0x8070: non-volatile and extended capabilities, version, zones.
+    nv_caps: u16,
+    ext_caps: u16,
+    leds_version: u8,
+    zones: Vec<Zone>,
+    /// 0x8080: the LEDs, or why they were not read.
+    keys: std::result::Result<Vec<KeyLed>, String>,
+    /// How many keys of each type function 1 reports.
+    key_counts: Vec<(u16, usize)>,
+    problems: Vec<String>,
+}
+
+impl Default for Probe {
+    fn default() -> Self {
+        Self {
+            version: (0, 0),
+            listed: Vec::new(),
+            table: Vec::new(),
+            name: None,
+            firmware: Vec::new(),
+            keys_off_max: None,
+            layout: None,
+            rates_ms: Vec::new(),
+            nv_caps: 0,
+            ext_caps: 0,
+            leds_version: 0,
+            zones: Vec::new(),
+            keys: Err("not read".into()),
+            key_counts: Vec::new(),
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl Probe {
+    /// The feature is listed where PeriHub sends it.
+    fn has(&self, id: u16) -> bool {
+        self.listed
+            .iter()
+            .any(|(i, _, l)| *i == id && l.is_some_and(|l| USED.iter().any(|u| u.0 == id && u.1 == l.index)))
+    }
+
+    fn version_of(&self, id: u16) -> u8 {
+        self.listed.iter().find(|(i, _, _)| *i == id).and_then(|(_, _, l)| *l).map_or(0, |l| l.version)
+    }
+
+    /// The zones' effects can be read (extended capability 0x0001).
+    fn effects_readable(&self) -> bool {
+        self.has(0x8070) && self.ext_caps & 0x0001 != 0 && !self.zones.is_empty()
+    }
+
+    /// The saved effects can be read back (function 14 with its persistence byte, version 3 on).
+    fn can_save(&self) -> bool {
+        self.effects_readable() && self.leds_version >= 3
+    }
+
+    fn startup(&self) -> bool {
+        self.has(0x8070) && self.nv_caps & 0x0001 != 0
+    }
+}
+
+pub struct ProKda {
+    probe: Option<Probe>,
+    /// Per zone: what PeriHub keeps of its look (see [`Look`]), and what the keyboard reported last.
+    looks: Vec<Look>,
+    playing: Vec<Option<Playing>>,
+    /// The colours per key PeriHub shows and sends, in the order of the probe's keys.
+    frame: Vec<Rgb>,
+    /// PeriHub sent a frame of colours per key since it last sent an effect to the keys: they show it.
+    per_key_shown: bool,
+    /// The colours per key are read again at the next reading (after a frame was sent).
+    frame_dirty: bool,
+    /// The settings of the last reading, which a change must start from.
+    last: Option<Settings>,
+    sent: Vec<String>,
+}
+
+impl ProKda {
+    pub fn new() -> Self {
+        Self {
+            probe: None,
+            looks: Vec::new(),
+            playing: Vec::new(),
+            frame: Vec::new(),
+            per_key_shown: false,
+            frame_dirty: true,
+            last: None,
+            sent: Vec::new(),
+        }
+    }
+
+    fn note(&mut self, what: String, result: &Result<Vec<u8>>) {
+        let how = match result {
+            Ok(_) => "answered".to_string(),
+            Err(e) => e.to_string(),
+        };
+        self.sent.push(format!("{what} → {how}"));
+        if self.sent.len() > 40 {
+            self.sent.remove(0);
+        }
+    }
+
+    /// Sends a change, and keeps it for the test report.
+    fn send(&mut self, io: &mut Io, what: String, packet: &[u8]) -> Result<()> {
+        let result = exchange(io, packet);
+        self.note(what, &result);
+        result.map(|_| ())
+    }
+
+    fn probe(&mut self, io: &mut Io) -> Result<Probe> {
+        let answer = call(io, ROOT, f(1), &[0, 0, PING])?;
+        if answer[2] != PING {
+            return Err(Error::Protocol(format!("the ping came back as {:02x}", answer[2])));
+        }
+        let mut probe = Probe { version: (answer[0], answer[1]), ..Default::default() };
+        if probe.version.0 < 2 {
+            probe.problems.push(format!("the keyboard says HID++ {}.{}", probe.version.0, probe.version.1));
+            return Ok(probe);
+        }
+        for (id, index, name) in USED {
+            let r = call(io, ROOT, f(0), &id.to_be_bytes())?;
+            let listed = (r[0] != 0).then_some(Listed { index: r[0], version: r[2] });
+            if let Some(l) = listed
+                && l.index != index
+            {
+                probe.problems.push(format!(
+                    "the keyboard lists the {name} ({id:04x}) at index {:02x}, not at {index:02x} where PeriHub sends it",
+                    l.index
+                ));
+            }
+            probe.listed.push((id, name, listed));
+        }
+        if !probe.problems.is_empty() {
+            return Ok(probe);
+        }
+        if probe.has(0x0001) {
+            let count = call(io, FEATURE_SET, f(0), &[])?[0];
+            for index in 1..=count {
+                let r = call(io, FEATURE_SET, f(1), &[index])?;
+                probe.table.push((u16::from_be_bytes([r[0], r[1]]), r[2], r[3]));
+            }
+        }
+        if probe.has(0x0003) {
+            // Entities one by one until the keyboard says there is no such one: the count of function 0 comes with
+            // the unit id, which stays out of the test report.
+            for entity in 0..4 {
+                match call(io, DEVICE_INFO, f(1), &[entity]) {
+                    Ok(r) => {
+                        if let Some(e) = crate::hidpp::firmware_entity(&r) {
+                            probe.firmware.push(format!("{} {}", e.name, e.version));
+                        }
+                    }
+                    Err(Error::Hidpp(_)) => break,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        if probe.has(0x0005) {
+            let length = call(io, NAME, f(0), &[])?[0] as usize;
+            let mut name = Vec::new();
+            while name.len() < length.min(64) {
+                let chunk = call(io, NAME, f(1), &[name.len() as u8])?;
+                let take = (length - name.len()).min(chunk.len());
+                if take == 0 {
+                    break;
+                }
+                name.extend_from_slice(&chunk[..take]);
+            }
+            probe.name = Some(String::from_utf8_lossy(&name).trim_end_matches('\0').to_string());
+        }
+        if probe.has(0x4522) {
+            probe.keys_off_max = Some(call(io, KEYS_OFF, f(0), &[])?[0]);
+        }
+        if probe.has(0x4540) {
+            probe.layout = Some(call(io, LAYOUT, f(0), &[])?[0]);
+        }
+        if probe.has(0x8060) {
+            let mask = call(io, RATE, f(0), &[])?[0];
+            probe.rates_ms = (0..8).filter(|bit| mask & (1 << bit) != 0).map(|bit| bit + 1).collect();
+            if probe.rates_ms.is_empty() {
+                probe.problems.push("the keyboard lists no polling rate".into());
+            }
+        }
+        if probe.has(0x8070) {
+            let r = call(io, LEDS, f(0), &[])?;
+            let count = r[0];
+            probe.nv_caps = u16::from_be_bytes([r[1], r[2]]);
+            probe.ext_caps = u16::from_be_bytes([r[3], r[4]]);
+            probe.leds_version = probe.version_of(0x8070);
+            if count > 4 {
+                probe.problems.push(format!("the keyboard says it has {count} lighting zones"));
+            }
+            for zone in 0..count.min(4) {
+                let z = call(io, LEDS, f(1), &[zone])?;
+                if z[0] != zone || z[3] > 16 {
+                    probe.problems.push(format!("lighting zone {zone} was answered as {}", super::hex(&z[..5])));
+                    break;
+                }
+                let mut effects = Vec::new();
+                for effect in 0..z[3] {
+                    let e = call(io, LEDS, f(2), &[zone, effect])?;
+                    if e[0] != zone || e[1] != effect {
+                        probe
+                            .problems
+                            .push(format!("effect {effect} of zone {zone} was answered as {}", super::hex(&e[..8])));
+                        break;
+                    }
+                    effects.push(ZoneEffect {
+                        id: u16::from_be_bytes([e[2], e[3]]),
+                        caps: u16::from_be_bytes([e[4], e[5]]),
+                        period: u16::from_be_bytes([e[6], e[7]]),
+                    });
+                }
+                probe.zones.push(Zone { location: u16::from_be_bytes([z[1], z[2]]), effects });
+            }
+        }
+        if probe.has(0x8080) {
+            // The logo has a zone of its own: it keeps that zone's effect, and is left out of the colours per key.
+            let logo_zone = probe.zones.iter().any(|z| z.location == 2);
+            probe.keys = match Self::key_list(io) {
+                Ok((keys, counts)) => {
+                    probe.key_counts =
+                        counts.into_iter().filter(|(kind, _)| !(logo_zone && *kind == LOGO_KEYS)).collect();
+                    Ok(keys.into_iter().filter(|k| !(logo_zone && k.kind == LOGO_KEYS)).collect())
+                }
+                Err(Error::Hidpp(code)) => Err(format!("the keyboard answered {code}")),
+                Err(Error::Protocol(text)) => Err(text),
+                Err(Error::Timeout) => Err("no answer".into()),
+                Err(e) => return Err(e),
+            };
+        }
+        Ok(probe)
+    }
+
+    /// The LEDs of 0x8080: the key types (function 0), how many keys each has (function 1), and the keys (function 2).
+    /// Also returns how many keys function 1 gives each type, which says how many pages of function 2 to read.
+    fn key_list(io: &mut Io) -> Result<KeyList> {
+        let info = call(io, PER_KEY, f(0), &[])?;
+        let types = u16::from_be_bytes([info[0], info[1]]);
+        let (mut keys, mut counts) = (Vec::new(), Vec::new());
+        for kind in KEY_TYPES.into_iter().filter(|t| types & t != 0) {
+            let count = match call(io, PER_KEY, f(1), &kind.to_be_bytes()) {
+                Ok(r) => u16::from_be_bytes([r[0], r[1]]) as usize,
+                Err(Error::Hidpp(_)) => continue,
+                Err(e) => return Err(e),
+            };
+            if count == 0 {
+                continue;
+            }
+            counts.push((kind, count));
+            for (id, _) in Self::colors_of(io, kind, count)? {
+                if keys.contains(&KeyLed { kind, id }) {
+                    return Err(Error::Protocol(format!("key {kind:04x}/{id:02x} is listed twice")));
+                }
+                keys.push(KeyLed { kind, id });
+            }
+        }
+        if keys.is_empty() {
+            return Err(Error::Protocol("the keyboard lists no key with a colour of its own".into()));
+        }
+        Ok((keys, counts))
+    }
+
+    /// The keys of one type and their colours (function 2, 14 a page).
+    fn colors_of(io: &mut Io, kind: u16, count: usize) -> Result<Vec<(u8, Rgb)>> {
+        let mut out = Vec::new();
+        for page in 0..count.div_ceil(KEYS_PER_FRAME).min(16) {
+            let [t0, t1] = kind.to_be_bytes();
+            let [s0, s1] = ((page * KEYS_PER_FRAME) as u16).to_be_bytes();
+            let answer = exchange(io, &request(PER_KEY, f(2), &[t0, t1, s0, s1, 0x00]))?;
+            if answer.len() < 12 {
+                return Err(Error::Protocol(format!("the colours per key came in {} bytes", answer.len())));
+            }
+            let entries = &answer[8..answer.len().min(VERY_LONG_REPORT)];
+            for entry in entries.as_chunks::<4>().0 {
+                if entry[0] != 0 {
+                    out.push((entry[0], Rgb::from_bytes(&entry[1..4])));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Sends every colour per key, a frame of up to 14 for each type, then shows them.
+    fn send_frame(&mut self, io: &mut Io, colors: &[Rgb]) -> Result<()> {
+        let keys = match self.probe.as_ref().map(|p| &p.keys) {
+            Some(Ok(keys)) if keys.len() == colors.len() => keys.clone(),
+            _ => return Err(Error::Invalid("the colours per key were not read".into())),
+        };
+        for kind in KEY_TYPES {
+            let of_kind: Vec<(u8, Rgb)> =
+                keys.iter().zip(colors).filter(|(k, _)| k.kind == kind).map(|(k, c)| (k.id, *c)).collect();
+            for chunk in of_kind.chunks(KEYS_PER_FRAME) {
+                let mut packet = vec![0u8; VERY_LONG_REPORT];
+                packet[..4].copy_from_slice(&[VERY_LONG, DEVICE, PER_KEY, f(3)]);
+                packet[4..6].copy_from_slice(&kind.to_be_bytes());
+                packet[6..8].copy_from_slice(&(chunk.len() as u16).to_be_bytes());
+                for (i, (id, color)) in chunk.iter().enumerate() {
+                    packet[8 + 4 * i] = *id;
+                    packet[9 + 4 * i..12 + 4 * i].copy_from_slice(&color.to_bytes());
+                }
+                self.send(io, format!("colours per key, type {kind:04x}, {} keys", chunk.len()), &packet)?;
+            }
+        }
+        self.send(io, "show the colours per key".into(), &request(PER_KEY, f(5), &[]))?;
+        self.frame = colors.to_vec();
+        self.per_key_shown = true;
+        self.frame_dirty = true;
+        Ok(())
+    }
+
+    /// Sends a zone's effect, for the session (persistence 0) or also saved (1).
+    fn send_effect(&mut self, io: &mut Io, zone: usize, look: &Look, persistence: u8) -> Result<[u8; 12]> {
+        let z = &self.probe.as_ref().ok_or_else(|| Error::Invalid("the keyboard was not read".into()))?.zones[zone];
+        let index = z.index_of(effect_id(look.mode)).ok_or_else(|| {
+            Error::Invalid(format!("{}: {} is not one of its effects", z.name(zone), mode_name(look.mode)))
+        })?;
+        let name = z.name(zone);
+        let kept = self.playing.get(zone).copied().flatten().filter(|p| p.index == index).map(|p| p.params);
+        let params = params_of(look, kept.as_ref());
+        let mut body = [0u8; 13];
+        body[0] = zone as u8;
+        body[1] = index;
+        body[2..12].copy_from_slice(&params);
+        body[12] = persistence;
+        let what = format!("{name}: {}{}", mode_name(look.mode), if persistence == 0 { "" } else { ", saved" });
+        self.send(io, what, &request(LEDS, f(3), &body))?;
+        let mut sent = [0u8; 12];
+        sent.copy_from_slice(&body[..12]);
+        Ok(sent)
+    }
+
+    /// The effect a zone plays (persistence 0) or has saved (1).
+    fn zone_effect(io: &mut Io, zone: usize, persistence: u8) -> Result<Playing> {
+        let r = call(io, LEDS, f(14), &[zone as u8, persistence])?;
+        if r[0] != zone as u8 {
+            return Err(Error::Protocol(format!("the effect of zone {zone} was answered for zone {}", r[0])));
+        }
+        let mut params = [0u8; 10];
+        params.copy_from_slice(&r[2..12]);
+        Ok(Playing { index: r[1], params })
+    }
+
+    fn reading(&mut self, io: &mut Io, probe: &Probe) -> Result<Reading> {
+        let mut reading = Reading::default();
+        let mut problems = probe.problems.clone();
+        let mut details = vec![("HID++".to_string(), format!("{}.{}", probe.version.0, probe.version.1))];
+        if let Some(name) = &probe.name {
+            details.push(("Name".into(), name.clone()));
+        }
+        if !probe.firmware.is_empty() {
+            reading.firmware = Some(probe.firmware.join(", "));
+        }
+        let mut settings = Settings::default();
+        let mut limits = Limits::default();
+
+        // Polling rate.
+        if probe.has(0x8060) && !probe.rates_ms.is_empty() {
+            let ms = call(io, RATE, f(1), &[])?[0];
+            if !probe.rates_ms.contains(&ms) {
+                problems.push(format!("the polling rate reads {ms} ms, which is not one the keyboard lists"));
+            }
+            settings.polling_hz = Some(1000 / u16::from(ms.max(1)));
+            limits.polling_hz = probe.rates_ms.iter().map(|&ms| 1000 / u16::from(ms)).collect();
+        }
+
+        // Fn inversion.
+        if probe.has(0x40A2) {
+            let r = call(io, FN_SWAP, f(0), &[])?;
+            settings.options.insert(FN_SWAP_ID.into(), u16::from(r[0] & 1));
+            details.push(("Fn inversion by default".into(), if r[1] & 1 != 0 { "on" } else { "off" }.into()));
+            limits.options.push(Choice {
+                id: FN_SWAP_ID,
+                label: "Fn inversion",
+                values: vec![
+                    (0, "Off: the F keys type F1–F12, with Fn their other function".into()),
+                    (1, "On: the F keys do their other function, with Fn F1–F12".into()),
+                ],
+            });
+        }
+
+        // Lighting zones.
+        let zones = probe.zones.clone();
+        let readable = probe.effects_readable();
+        let per_key_ok = probe.keys.is_ok();
+        if self.looks.len() != zones.len() {
+            self.looks = zones
+                .iter()
+                .map(|_| Look { mode: OFF, color: Rgb::WHITE, star: Rgb::WHITE, period: DEFAULT_PERIOD })
+                .collect();
+            self.playing = vec![None; zones.len()];
+        }
+        if probe.has(0x8070) && !readable {
+            details.push((
+                "Lighting effects".into(),
+                format!(
+                    "the keyboard does not say which effect each zone plays (0x8070 version {}, extended capabilities {:04x}): not changed",
+                    probe.leds_version, probe.ext_caps
+                ),
+            ));
+        }
+        if readable {
+            let can_save = probe.can_save();
+            let mut saved = Vec::new();
+            for (i, zone) in zones.iter().enumerate() {
+                let playing = Self::zone_effect(io, i, 0)?;
+                let Some(effect) = zone.effects.get(playing.index as usize) else {
+                    problems.push(format!("{} plays effect {}, which it does not list", zone.name(i), playing.index));
+                    continue;
+                };
+                let mut look = look_of(effect.id, &playing.params, self.looks[i]);
+                if zone.location == 1 && self.per_key_shown {
+                    look.mode = PER_KEY_MODE;
+                }
+                self.looks[i] = look;
+                self.playing[i] = Some(playing);
+                if can_save {
+                    let stored = Self::zone_effect(io, i, 1)?;
+                    let text = match zone.effects.get(stored.index as usize) {
+                        Some(e) => {
+                            let l = look_of(e.id, &stored.params, look);
+                            describe(&l)
+                        }
+                        None => format!("effect {}", stored.index),
+                    };
+                    saved.push(format!("{}: {text}", zone.name(i)));
+                }
+                settings.leds.push(Led { mode: look.mode, brightness: None, color: look.color });
+                limits.leds.push(LedLimits {
+                    name: zone.name(i),
+                    modes: zone.modes(per_key_ok),
+                    brightness_step: None,
+                    color: true,
+                });
+                if zone.has_period() {
+                    let (id, label) = zone.period_option(i);
+                    settings.options.insert(id.into(), look.period);
+                    let mut values: Vec<(u16, String)> = PERIODS.map(|s| (s * 1000, format!("{s} s"))).collect();
+                    for p in zone.effects.iter().map(|e| e.period).chain([look.period]) {
+                        if p > 0 && !values.iter().any(|(v, _)| *v == p) {
+                            values.push((p, format!("{p} ms")));
+                        }
+                    }
+                    values.sort();
+                    limits.options.push(Choice { id, label, values });
+                }
+            }
+            if !saved.is_empty() {
+                details.push(("Saved in the keyboard".into(), saved.join("; ")));
+            }
+        }
+
+        // Startup effect.
+        if probe.startup() {
+            let r = call(io, LEDS, f(4), &[0x00, 0x01])?;
+            if r[0..2] != [0x00, 0x01] || r[2] > 2 {
+                problems.push(format!("the startup effect was answered as {}", super::hex(&r[..3])));
+            } else {
+                settings.options.insert(STARTUP_ID.into(), u16::from(r[2]));
+                let mut values = vec![(1, "On".to_string()), (2, "Off".to_string())];
+                if r[2] == 0 {
+                    values.insert(0, (0, "On (never changed)".to_string()));
+                }
+                limits.options.push(Choice { id: STARTUP_ID, label: "Startup effect (Save to memory only)", values });
+            }
+        }
+
+        // Colours per key.
+        match &probe.keys {
+            Ok(keys) => {
+                let keys = keys.clone();
+                if self.frame_dirty || self.frame.len() != keys.len() {
+                    let mut read = Vec::new();
+                    for &(kind, count) in &probe.key_counts {
+                        read.extend(Self::colors_of(io, kind, count)?.into_iter().map(|(id, c)| (kind, id, c)));
+                    }
+                    let mut frame = Vec::with_capacity(keys.len());
+                    for k in &keys {
+                        match read.iter().find(|(kind, id, _)| *kind == k.kind && *id == k.id) {
+                            Some((_, _, c)) => frame.push(*c),
+                            None => {
+                                problems.push(format!(
+                                    "key {:04x}/{:02x} is missing from the colours per key",
+                                    k.kind, k.id
+                                ));
+                                frame.push(Rgb::BLACK);
+                            }
+                        }
+                    }
+                    self.frame = frame;
+                    self.frame_dirty = false;
+                }
+                settings.key_colors = self.frame.clone();
+                if readable && per_key_ok {
+                    limits.key_colors = Some(KeyColorLimits {
+                        columns: COLUMNS,
+                        keys: keys.iter().map(key_action).collect(),
+                        note: KEY_NOTE,
+                    });
+                }
+                details.push(("Colours per key".into(), format!("{} LEDs read", keys.len())));
+            }
+            Err(why) if probe.has(0x8080) => details.push(("Colours per key".into(), format!("not read: {why}"))),
+            Err(_) => {}
+        }
+
+        if let Some(max) = probe.keys_off_max {
+            details.push((
+                "Game mode".into(),
+                format!("turns off up to {max} keys besides the Windows key; the keyboard cannot report which"),
+            ));
+        }
+        if let Some(code) = probe.layout {
+            reading.layout = Some(crate::kblayout::logitech(code));
+            details.push((
+                "Layout".into(),
+                format!("code {code} (Solaar reads 1 as ANSI; PeriHub names a code once a test report confirms it)"),
+            ));
+        }
+        details.push(("Features".into(), feature_list(&probe.table)));
+
+        reading.details = details;
+        if problems.is_empty() {
+            reading.limits = limits;
+        } else {
+            reading.problem = Some(problems.join("; "));
+        }
+        self.last = Some(settings.clone());
+        reading.settings = settings;
+        Ok(reading)
+    }
+
+    fn zone_of(&self, location: u16) -> Option<usize> {
+        self.probe.as_ref()?.zones.iter().position(|z| z.location == location)
+    }
+}
+
+impl Default for ProKda {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A look in words, for the details.
+fn describe(look: &Look) -> String {
+    let name = mode_name(look.mode);
+    let mut text = if look.mode & 0x80 != 0 && look.mode != PER_KEY_MODE {
+        format!("effect id {:#04x}", look.mode & 0x3F)
+    } else {
+        name.split(" (").next().unwrap_or(name).to_string()
+    };
+    if takes_color(look.mode) {
+        text.push_str(&format!(", {}", look.color.to_hex()));
+    }
+    if look.mode == STARLIGHT {
+        text.push_str(&format!(", stars {}", look.star.to_hex()));
+    }
+    if takes_period(look.mode) {
+        text.push_str(&format!(", {} ms", look.period));
+    }
+    text
+}
+
+/// The feature table in words, for the details and the test report.
+fn feature_list(table: &[(u16, u8, u8)]) -> String {
+    let named = |id: u16| {
+        USED.iter().find(|u| u.0 == id).map(|u| u.2).or_else(|| NAMES.iter().find(|n| n.0 == id).map(|n| n.1))
+    };
+    table
+        .iter()
+        .map(|&(id, flags, version)| {
+            let hidden = if flags & 0x40 != 0 { ", hidden" } else { "" };
+            match named(id) {
+                Some(name) => format!("{id:04x} v{version} {name}{hidden}"),
+                None => format!("{id:04x} v{version} (no public name){hidden}"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The key an LED of the per-key lighting is, where it is a key of the keyboard page.
+fn key_action(key: &KeyLed) -> Option<KeyAction> {
+    match (key.kind, key.id) {
+        (0x0001, 0xE0..=0xE7) => Some(KeyAction::Modifier { bit: 1 << (key.id - 0xE0) }),
+        (0x0001, usage) => Some(KeyAction::Key { usage }),
+        _ => None,
+    }
+}
+
+impl Driver for ProKda {
+    fn commands(&self) -> Vec<Command> {
+        COMMANDS.to_vec()
+    }
+
+    fn source(&self) -> &'static str {
+        "Logitech's HID++ specifications, g810-led, OpenRGB and Solaar (facts only)"
+    }
+
+    fn profiles(&self) -> u8 {
+        1
+    }
+
+    fn can_save(&self) -> bool {
+        self.probe.as_ref().is_some_and(Probe::can_save)
+    }
+
+    fn sent(&self) -> Vec<String> {
+        self.sent.clone()
+    }
+
+    fn blind_settings(&self) -> Vec<BlindSetting> {
+        if !self.probe.as_ref().is_some_and(|p| p.has(0x4522)) {
+            return Vec::new();
+        }
+        let keys: Vec<String> = GAME_KEYS.iter().map(|(_, n)| n.to_string()).collect();
+        vec![
+            BlindSetting::new(GAME_OFF, "Game mode: also turn off", BlindKind::Choice { values: keys.clone() }),
+            BlindSetting::new(GAME_ON, "Game mode: turn back on", BlindKind::Choice { values: keys }),
+            BlindSetting::new(GAME_RESET, "Game mode", BlindKind::Choice { values: vec![GAME_RESET_VALUE.into()] }),
+        ]
+    }
+
+    fn send_blind(&mut self, io: &mut Io, id: &str, value: &BlindValue) -> Result<()> {
+        let BlindValue::Choice(name) = value else {
+            return Err(Error::Invalid(format!("{id}: wrong kind of value")));
+        };
+        let usage = || {
+            GAME_KEYS
+                .iter()
+                .find(|(_, n)| n == name)
+                .map(|(u, _)| *u)
+                .ok_or_else(|| Error::Invalid(format!("{name} is not a key game mode can turn off")))
+        };
+        match id {
+            GAME_OFF => {
+                let u = usage()?;
+                self.send(io, format!("game mode: turn off {name}"), &request(KEYS_OFF, f(1), &[u, 0]))
+            }
+            GAME_ON => {
+                let u = usage()?;
+                self.send(io, format!("game mode: turn {name} back on"), &request(KEYS_OFF, f(2), &[u, 0]))
+            }
+            GAME_RESET if name == GAME_RESET_VALUE => {
+                self.send(io, "game mode: every key on again".into(), &request(KEYS_OFF, f(3), &[]))
+            }
+            _ => Err(Error::Invalid(format!("{id} is not a setting of this keyboard"))),
+        }
+    }
+
+    fn read(&mut self, io: &mut Io) -> Result<Reading> {
+        if self.probe.is_none() {
+            let probe = match self.probe(io) {
+                Ok(probe) => probe,
+                Err(Error::Hidpp(code)) => {
+                    io.forbid_changes();
+                    return Ok(Reading {
+                        problem: Some(format!("the keyboard answered a read with an error: {code}")),
+                        ..Default::default()
+                    });
+                }
+                Err(Error::Protocol(text)) => {
+                    io.forbid_changes();
+                    return Ok(Reading { problem: Some(text), ..Default::default() });
+                }
+                Err(e) => return Err(e),
+            };
+            self.probe = Some(probe);
+        }
+        let probe = self.probe.take().expect("probed above");
+        let result = self.reading(io, &probe);
+        self.probe = Some(probe);
+        match result {
+            Ok(reading) => Ok(reading),
+            Err(Error::Hidpp(code)) => {
+                self.last = None;
+                Ok(Reading {
+                    problem: Some(format!("the keyboard answered a read with an error: {code}")),
+                    ..Default::default()
+                })
+            }
+            Err(Error::Protocol(text)) => {
+                self.last = None;
+                Ok(Reading { problem: Some(text), ..Default::default() })
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn stored_at_once(&self, from: &Settings, to: &Settings) -> Option<String> {
+        (from.options.get(STARTUP_ID) != to.options.get(STARTUP_ID)).then(|| "The startup effect".to_string())
+    }
+
+    fn apply(&mut self, io: &mut Io, from: &Settings, to: &Settings) -> Result<()> {
+        if self.last.as_ref() != Some(from) {
+            return Err(Error::Invalid("the keyboard's settings changed since they were read".into()));
+        }
+        let probe = self.probe.as_ref().ok_or_else(|| Error::Invalid("the keyboard was not read".into()))?;
+        let (rates, zones) = (probe.rates_ms.clone(), probe.zones.clone());
+
+        if to.polling_hz != from.polling_hz {
+            let ms = rates
+                .iter()
+                .copied()
+                .find(|&ms| Some(1000 / u16::from(ms)) == to.polling_hz)
+                .ok_or_else(|| Error::Invalid(format!("polling rate {:?} Hz", to.polling_hz)))?;
+            self.send(io, format!("polling rate {ms} ms"), &request(RATE, f(2), &[ms]))?;
+        }
+        if let (Some(&a), Some(&b)) = (from.options.get(FN_SWAP_ID), to.options.get(FN_SWAP_ID))
+            && a != b
+        {
+            if b > 1 {
+                return Err(Error::Invalid("Fn inversion".into()));
+            }
+            self.send(io, format!("Fn inversion {b}"), &request(FN_SWAP, f(1), &[b as u8]))?;
+        }
+        if let (Some(&a), Some(&b)) = (from.options.get(STARTUP_ID), to.options.get(STARTUP_ID))
+            && a != b
+        {
+            if !(1..=2).contains(&b) {
+                return Err(Error::Invalid("startup effect".into()));
+            }
+            self.send(io, format!("startup effect {b}"), &request(LEDS, f(5), &[0x00, 0x01, b as u8]))?;
+        }
+
+        // The keys first (an effect, or the colours per key), then the other zones: the logo's effect comes after a
+        // frame of colours per key.
+        let keys_zone = self.zone_of(1);
+        let mut order: Vec<usize> = (0..zones.len()).collect();
+        order.sort_by_key(|&i| Some(i) != keys_zone);
+        let colors_changed = to.key_colors != from.key_colors;
+        let mut frame_sent = false;
+        for i in order {
+            let (Some(old), Some(new)) = (from.leds.get(i), to.leds.get(i)) else { continue };
+            let zone = &zones[i];
+            let period_of = |s: &Settings| s.options.get(zone.period_option(i).0).copied();
+            let mut look = Look {
+                mode: new.mode,
+                color: new.color,
+                period: period_of(to).unwrap_or(self.looks[i].period),
+                ..self.looks[i]
+            };
+            if new.mode == PER_KEY_MODE {
+                if Some(i) != keys_zone {
+                    return Err(Error::Invalid(format!("{}: colours per key are for the keys", zone.name(i))));
+                }
+                if old.mode != PER_KEY_MODE || colors_changed {
+                    self.send_frame(io, &to.key_colors)?;
+                    frame_sent = true;
+                }
+                look.mode = PER_KEY_MODE;
+                self.looks[i] = look;
+                continue;
+            }
+            // After a frame of colours per key, the other zones (the logo) get their effect again.
+            let matters = old.mode != new.mode
+                || (takes_color(new.mode) && old.color != new.color)
+                || (takes_period(new.mode) && period_of(from) != period_of(to))
+                || (frame_sent && new.mode & 0x80 == 0);
+            if matters {
+                self.send_effect(io, i, &look, 0)?;
+                if Some(i) == keys_zone {
+                    self.per_key_shown = false;
+                }
+            }
+            self.looks[i] = look;
+        }
+        // Colours per key changed while the keys show an effect: kept for when they show them.
+        if colors_changed && !frame_sent {
+            if to.key_colors.len() != self.frame.len() {
+                return Err(Error::Invalid("colours per key".into()));
+            }
+            self.frame = to.key_colors.clone();
+        }
+        Ok(())
+    }
+
+    fn save(&mut self, io: &mut Io) -> Result<()> {
+        if !self.can_save() {
+            return Err(Error::Invalid(
+                "this keyboard cannot read its saved lighting back, so PeriHub does not save it".into(),
+            ));
+        }
+        if self.per_key_shown {
+            return Err(Error::Invalid(
+                "the colours per key are not stored in the keyboard: PeriHub knows no command for that. Pick an effect for the keys to save the lighting".into(),
+            ));
+        }
+        let count = self.probe.as_ref().map_or(0, |p| p.zones.len());
+        for zone in 0..count {
+            let look = self.looks[zone];
+            // An effect PeriHub does not show is saved as the keyboard reported it.
+            let sent = match self.playing[zone].filter(|_| look.mode & 0x80 != 0) {
+                Some(playing) => {
+                    let mut body = [0u8; 13];
+                    body[0] = zone as u8;
+                    body[1] = playing.index;
+                    body[2..12].copy_from_slice(&playing.params);
+                    body[12] = 1;
+                    self.send(
+                        io,
+                        format!("zone {zone}: effect {} as read, saved", playing.index),
+                        &request(LEDS, f(3), &body),
+                    )?;
+                    body[..12].try_into().expect("12 bytes")
+                }
+                None => self.send_effect(io, zone, &look, 1)?,
+            };
+            let stored = Self::zone_effect(io, zone, 1)?;
+            if stored.index != sent[1] || stored.params != sent[2..12] {
+                return Err(Error::Protocol(format!(
+                    "zone {zone}: the keyboard's memory reads back effect {} with {} instead of what was saved",
+                    stored.index,
+                    super::hex(&stored.params)
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

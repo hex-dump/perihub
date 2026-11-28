@@ -73,7 +73,7 @@ describe("credits", () => {
     for (const name of ["Linux kernel", "Solaar", "linuxhw/LsUSB", "OpenRazer", "ckb-next", "OpenLinkHub", "QMK", "vial-qmk", "vial-gui"]) {
       expect(all.map((c) => c.name), name).toContain(name);
     }
-    expect(all.filter((c) => c.name.startsWith("OpenRGB")).length).toBe(5);
+    expect(all.filter((c) => c.name.startsWith("OpenRGB")).length).toBe(6);
     // The facts of each bullet are still said in the entry's note.
     for (const phrase of [
       "Apex 8-zone lighting",
@@ -94,6 +94,8 @@ describe("credits", () => {
       "openrazer_facts.py",
       "VialRGB's effect ids",
       "serial numbers Vial uses",
+      "read functions of HID++ 0x8080",
+      "PRO K/DA",
     ]) {
       expect(shown, phrase).toContain(phrase);
     }

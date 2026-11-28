@@ -161,6 +161,13 @@
       {thing} is unplugged.{#if info.settings.leds.length > 0}{" "}The brightness above is a separate setting, saved with an
         undo.{/if}
     </div>
+  {:else if info.editable && info.readable && settings.every((s) => s.id.startsWith("game-mode"))}
+    <!-- The keys a keyboard's game mode turns off (the Logitech PRO K/DA): no lighting. -->
+    <div class="notice warn">
+      <b>Experimental. PeriHub cannot read these settings of the {name},</b> so it cannot show them, check a change or put
+      back what was there. <b>Send</b> sends one of them as described in {info.source.replace(" (facts only)", "")}. Nobody has checked yet how long it lasts, or what comes back after the {thing} is
+      unplugged.
+    </div>
   {:else if info.editable && info.readable}
     <div class="notice warn">
       <b>Experimental. PeriHub cannot read the lighting effect of the {name},</b> so it cannot show it, check a colour or
