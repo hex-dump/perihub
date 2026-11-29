@@ -185,6 +185,16 @@ fn call(io: &mut Io, feature: u8, function: u8, params: &[u8]) -> Result<Vec<u8>
     Ok(exchange(io, &request(feature, function, params))?[4..].to_vec())
 }
 
+/// A read the page can do without: an error answer of the keyboard (hardware error, invalid argument…) is `Ok(Err(text))`
+/// and means "not supported", for that one read only. Anything else (a timeout, a broken report) stays an error.
+fn soft(result: Result<Vec<u8>>) -> Result<std::result::Result<Vec<u8>, String>> {
+    match result {
+        Ok(r) => Ok(Ok(r)),
+        Err(Error::Hidpp(code)) => Ok(Err(code.to_string())),
+        Err(e) => Err(e),
+    }
+}
+
 /// The modes of a zone, as the page shows them: an effect id, a wave with its direction, or the colours per key.
 const OFF: u8 = 0x00;
 const FIXED: u8 = 0x01;
@@ -534,6 +544,8 @@ struct Probe {
     /// How many keys of each type function 1 reports.
     key_counts: Vec<(u16, usize)>,
     problems: Vec<String>,
+    /// Reads the keyboard answered with an error: those parts are left out, the rest of the page stays.
+    unread: Vec<String>,
 }
 
 impl Default for Probe {
@@ -554,6 +566,7 @@ impl Default for Probe {
             keys: Err("not read".into()),
             key_counts: Vec::new(),
             problems: Vec::new(),
+            unread: Vec::new(),
         }
     }
 }
@@ -599,6 +612,10 @@ pub struct ProKda {
     /// The settings of the last reading, which a change must start from.
     last: Option<Settings>,
     sent: Vec<String>,
+    /// The keyboard answered the read of its saved lighting with an error: PeriHub cannot check a save, so it offers none.
+    saved_unreadable: bool,
+    /// The keyboard answered the read of the effect a zone plays with an error: no lighting is shown or changed.
+    effects_unreadable: bool,
 }
 
 impl ProKda {
@@ -612,6 +629,8 @@ impl ProKda {
             frame_dirty: true,
             last: None,
             sent: Vec::new(),
+            saved_unreadable: false,
+            effects_unreadable: false,
         }
     }
 
@@ -660,10 +679,19 @@ impl ProKda {
             return Ok(probe);
         }
         if probe.has(0x0001) {
-            let count = call(io, FEATURE_SET, f(0), &[])?[0];
-            for index in 1..=count {
-                let r = call(io, FEATURE_SET, f(1), &[index])?;
-                probe.table.push((u16::from_be_bytes([r[0], r[1]]), r[2], r[3]));
+            match soft(call(io, FEATURE_SET, f(0), &[]))? {
+                Ok(r) => {
+                    for index in 1..=r[0] {
+                        match soft(call(io, FEATURE_SET, f(1), &[index]))? {
+                            Ok(r) => probe.table.push((u16::from_be_bytes([r[0], r[1]]), r[2], r[3])),
+                            Err(why) => {
+                                probe.unread.push(format!("feature {index}: the keyboard answered {why}"));
+                                break;
+                            }
+                        }
+                    }
+                }
+                Err(why) => probe.unread.push(format!("the feature table: the keyboard answered {why}")),
             }
         }
         if probe.has(0x0003) {
@@ -682,62 +710,51 @@ impl ProKda {
             }
         }
         if probe.has(0x0005) {
-            let length = call(io, NAME, f(0), &[])?[0] as usize;
-            let mut name = Vec::new();
-            while name.len() < length.min(64) {
-                let chunk = call(io, NAME, f(1), &[name.len() as u8])?;
-                let take = (length - name.len()).min(chunk.len());
-                if take == 0 {
-                    break;
+            match soft(call(io, NAME, f(0), &[]))? {
+                Ok(r) => {
+                    let length = r[0] as usize;
+                    let mut name = Vec::new();
+                    while name.len() < length.min(64) {
+                        let Ok(chunk) = soft(call(io, NAME, f(1), &[name.len() as u8]))? else { break };
+                        let take = (length - name.len()).min(chunk.len());
+                        if take == 0 {
+                            break;
+                        }
+                        name.extend_from_slice(&chunk[..take]);
+                    }
+                    probe.name = Some(String::from_utf8_lossy(&name).trim_end_matches('\0').to_string());
                 }
-                name.extend_from_slice(&chunk[..take]);
+                Err(why) => probe.unread.push(format!("the name: the keyboard answered {why}")),
             }
-            probe.name = Some(String::from_utf8_lossy(&name).trim_end_matches('\0').to_string());
         }
         if probe.has(0x4522) {
-            probe.keys_off_max = Some(call(io, KEYS_OFF, f(0), &[])?[0]);
+            match soft(call(io, KEYS_OFF, f(0), &[]))? {
+                Ok(r) => probe.keys_off_max = Some(r[0]),
+                Err(why) => probe.unread.push(format!("the game mode keys: the keyboard answered {why}")),
+            }
         }
         if probe.has(0x4540) {
-            probe.layout = Some(call(io, LAYOUT, f(0), &[])?[0]);
+            match soft(call(io, LAYOUT, f(0), &[]))? {
+                Ok(r) => probe.layout = Some(r[0]),
+                Err(why) => probe.unread.push(format!("the layout: the keyboard answered {why}")),
+            }
         }
         if probe.has(0x8060) {
-            let mask = call(io, RATE, f(0), &[])?[0];
-            probe.rates_ms = (0..8).filter(|bit| mask & (1 << bit) != 0).map(|bit| bit + 1).collect();
-            if probe.rates_ms.is_empty() {
-                probe.problems.push("the keyboard lists no polling rate".into());
+            match soft(call(io, RATE, f(0), &[]))? {
+                Ok(r) => {
+                    let mask = r[0];
+                    probe.rates_ms = (0..8).filter(|bit| mask & (1 << bit) != 0).map(|bit| bit + 1).collect();
+                    if probe.rates_ms.is_empty() {
+                        probe.problems.push("the keyboard lists no polling rate".into());
+                    }
+                }
+                Err(why) => probe.unread.push(format!("the polling rates: the keyboard answered {why}")),
             }
         }
         if probe.has(0x8070) {
-            let r = call(io, LEDS, f(0), &[])?;
-            let count = r[0];
-            probe.nv_caps = u16::from_be_bytes([r[1], r[2]]);
-            probe.ext_caps = u16::from_be_bytes([r[3], r[4]]);
-            probe.leds_version = probe.version_of(0x8070);
-            if count > 4 {
-                probe.problems.push(format!("the keyboard says it has {count} lighting zones"));
-            }
-            for zone in 0..count.min(4) {
-                let z = call(io, LEDS, f(1), &[zone])?;
-                if z[0] != zone || z[3] > 16 {
-                    probe.problems.push(format!("lighting zone {zone} was answered as {}", super::hex(&z[..5])));
-                    break;
-                }
-                let mut effects = Vec::new();
-                for effect in 0..z[3] {
-                    let e = call(io, LEDS, f(2), &[zone, effect])?;
-                    if e[0] != zone || e[1] != effect {
-                        probe
-                            .problems
-                            .push(format!("effect {effect} of zone {zone} was answered as {}", super::hex(&e[..8])));
-                        break;
-                    }
-                    effects.push(ZoneEffect {
-                        id: u16::from_be_bytes([e[2], e[3]]),
-                        caps: u16::from_be_bytes([e[4], e[5]]),
-                        period: u16::from_be_bytes([e[6], e[7]]),
-                    });
-                }
-                probe.zones.push(Zone { location: u16::from_be_bytes([z[1], z[2]]), effects });
+            match soft(call(io, LEDS, f(0), &[]))? {
+                Ok(r) => Self::read_zones(io, &mut probe, &r)?,
+                Err(why) => probe.unread.push(format!("the lighting effects: the keyboard answered {why}")),
             }
         }
         if probe.has(0x8080) {
@@ -756,6 +773,56 @@ impl ProKda {
             };
         }
         Ok(probe)
+    }
+
+    /// The lighting zones of 0x8070 and the effects each lists (functions 1 and 2), from the answer of function 0. A zone
+    /// the keyboard answers with an error, and the ones after it, are left out.
+    fn read_zones(io: &mut Io, probe: &mut Probe, info: &[u8]) -> Result<()> {
+        let count = info[0];
+        probe.nv_caps = u16::from_be_bytes([info[1], info[2]]);
+        probe.ext_caps = u16::from_be_bytes([info[3], info[4]]);
+        probe.leds_version = probe.version_of(0x8070);
+        if count > 4 {
+            probe.problems.push(format!("the keyboard says it has {count} lighting zones"));
+        }
+        'zones: for zone in 0..count.min(4) {
+            let z = match soft(call(io, LEDS, f(1), &[zone]))? {
+                Ok(z) => z,
+                Err(why) => {
+                    probe.unread.push(format!("lighting zone {zone}: the keyboard answered {why}"));
+                    break;
+                }
+            };
+            if z[0] != zone || z[3] > 16 {
+                probe.problems.push(format!("lighting zone {zone} was answered as {}", super::hex(&z[..5])));
+                break;
+            }
+            let mut effects = Vec::new();
+            for effect in 0..z[3] {
+                let e = match soft(call(io, LEDS, f(2), &[zone, effect]))? {
+                    Ok(e) => e,
+                    Err(why) => {
+                        probe
+                            .unread
+                            .push(format!("effect {effect} of lighting zone {zone}: the keyboard answered {why}"));
+                        break 'zones;
+                    }
+                };
+                if e[0] != zone || e[1] != effect {
+                    probe
+                        .problems
+                        .push(format!("effect {effect} of zone {zone} was answered as {}", super::hex(&e[..8])));
+                    break;
+                }
+                effects.push(ZoneEffect {
+                    id: u16::from_be_bytes([e[2], e[3]]),
+                    caps: u16::from_be_bytes([e[4], e[5]]),
+                    period: u16::from_be_bytes([e[6], e[7]]),
+                });
+            }
+            probe.zones.push(Zone { location: u16::from_be_bytes([z[1], z[2]]), effects });
+        }
+        Ok(())
     }
 
     /// The LEDs of 0x8080: the key types (function 0), how many keys each has (function 1), and the keys (function 2).
@@ -870,6 +937,8 @@ impl ProKda {
     fn reading(&mut self, io: &mut Io, probe: &Probe) -> Result<Reading> {
         let mut reading = Reading::default();
         let mut problems = probe.problems.clone();
+        // Parts the keyboard answered with an error: left out, the rest of the page stays.
+        let mut unread = probe.unread.clone();
         let mut details = vec![("HID++".to_string(), format!("{}.{}", probe.version.0, probe.version.1))];
         if let Some(name) = &probe.name {
             details.push(("Name".into(), name.clone()));
@@ -882,33 +951,60 @@ impl ProKda {
 
         // Polling rate.
         if probe.has(0x8060) && !probe.rates_ms.is_empty() {
-            let ms = call(io, RATE, f(1), &[])?[0];
-            if !probe.rates_ms.contains(&ms) {
-                problems.push(format!("the polling rate reads {ms} ms, which is not one the keyboard lists"));
+            match soft(call(io, RATE, f(1), &[]))? {
+                Ok(r) => {
+                    let ms = r[0];
+                    if !probe.rates_ms.contains(&ms) {
+                        problems.push(format!("the polling rate reads {ms} ms, which is not one the keyboard lists"));
+                    }
+                    settings.polling_hz = Some(1000 / u16::from(ms.max(1)));
+                    limits.polling_hz = probe.rates_ms.iter().map(|&ms| 1000 / u16::from(ms)).collect();
+                }
+                Err(why) => unread.push(format!("the polling rate: the keyboard answered {why}")),
             }
-            settings.polling_hz = Some(1000 / u16::from(ms.max(1)));
-            limits.polling_hz = probe.rates_ms.iter().map(|&ms| 1000 / u16::from(ms)).collect();
         }
 
         // Fn inversion.
         if probe.has(0x40A2) {
-            let r = call(io, FN_SWAP, f(0), &[])?;
-            settings.options.insert(FN_SWAP_ID.into(), u16::from(r[0] & 1));
-            details.push(("Fn inversion by default".into(), if r[1] & 1 != 0 { "on" } else { "off" }.into()));
-            limits.options.push(Choice {
-                id: FN_SWAP_ID,
-                label: "Fn inversion",
-                values: vec![
-                    (0, "Off: the F keys type F1–F12, with Fn their other function".into()),
-                    (1, "On: the F keys do their other function, with Fn F1–F12".into()),
-                ],
-            });
+            match soft(call(io, FN_SWAP, f(0), &[]))? {
+                Ok(r) => {
+                    settings.options.insert(FN_SWAP_ID.into(), u16::from(r[0] & 1));
+                    details.push(("Fn inversion by default".into(), if r[1] & 1 != 0 { "on" } else { "off" }.into()));
+                    limits.options.push(Choice {
+                        id: FN_SWAP_ID,
+                        label: "Fn inversion",
+                        values: vec![
+                            (0, "Off: the F keys type F1–F12, with Fn their other function".into()),
+                            (1, "On: the F keys do their other function, with Fn F1–F12".into()),
+                        ],
+                    });
+                }
+                Err(why) => unread.push(format!("the Fn inversion: the keyboard answered {why}")),
+            }
         }
 
         // Lighting zones.
         let zones = probe.zones.clone();
-        let readable = probe.effects_readable();
-        let per_key_ok = probe.keys.is_ok();
+        let mut readable = probe.effects_readable();
+        let mut per_key_ok = probe.keys.is_ok();
+        // What the zones play now (persistence 0), all of them before anything is built from it.
+        let mut now = Vec::new();
+        if readable {
+            for (i, zone) in zones.iter().enumerate() {
+                match Self::zone_effect(io, i, 0) {
+                    Ok(playing) => now.push(playing),
+                    Err(Error::Hidpp(code)) => {
+                        unread.push(format!("the effect {} plays: the keyboard answered {code}", zone.name(i)));
+                        readable = false;
+                        break;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        self.effects_unreadable = probe.effects_readable() && !readable;
+        // The saved effects are read back too, unless the keyboard refused it once.
+        let mut saving = probe.can_save() && !self.saved_unreadable && readable;
         if self.looks.len() != zones.len() {
             self.looks = zones
                 .iter()
@@ -916,7 +1012,7 @@ impl ProKda {
                 .collect();
             self.playing = vec![None; zones.len()];
         }
-        if probe.has(0x8070) && !readable {
+        if probe.has(0x8070) && !probe.effects_readable() {
             details.push((
                 "Lighting effects".into(),
                 format!(
@@ -926,10 +1022,9 @@ impl ProKda {
             ));
         }
         if readable {
-            let can_save = probe.can_save();
             let mut saved = Vec::new();
             for (i, zone) in zones.iter().enumerate() {
-                let playing = Self::zone_effect(io, i, 0)?;
+                let playing = now[i];
                 let Some(effect) = zone.effects.get(playing.index as usize) else {
                     problems.push(format!("{} plays effect {}, which it does not list", zone.name(i), playing.index));
                     continue;
@@ -940,16 +1035,29 @@ impl ProKda {
                 }
                 self.looks[i] = look;
                 self.playing[i] = Some(playing);
-                if can_save {
-                    let stored = Self::zone_effect(io, i, 1)?;
-                    let text = match zone.effects.get(stored.index as usize) {
-                        Some(e) => {
-                            let l = look_of(e.id, &stored.params, look);
-                            describe(&l)
+                if saving {
+                    match Self::zone_effect(io, i, 1) {
+                        Ok(stored) => {
+                            let text = match zone.effects.get(stored.index as usize) {
+                                Some(e) => {
+                                    let l = look_of(e.id, &stored.params, look);
+                                    describe(&l)
+                                }
+                                None => format!("effect {}", stored.index),
+                            };
+                            saved.push(format!("{}: {text}", zone.name(i)));
                         }
-                        None => format!("effect {}", stored.index),
-                    };
-                    saved.push(format!("{}: {text}", zone.name(i)));
+                        // Observed on the PRO K/DA (issue #40): function 14 with persistence 1 answers HW_ERROR.
+                        Err(Error::Hidpp(code)) => {
+                            self.saved_unreadable = true;
+                            saving = false;
+                            saved.clear();
+                            unread.push(format!(
+                                "the saved lighting: the keyboard answered {code}, so PeriHub does not save it"
+                            ));
+                        }
+                        Err(e) => return Err(e),
+                    }
                 }
                 settings.leds.push(Led { mode: look.mode, brightness: None, color: look.color });
                 limits.leds.push(LedLimits {
@@ -977,17 +1085,25 @@ impl ProKda {
         }
 
         // Startup effect.
-        if probe.startup() {
-            let r = call(io, LEDS, f(4), &[0x00, 0x01])?;
-            if r[0..2] != [0x00, 0x01] || r[2] > 2 {
-                problems.push(format!("the startup effect was answered as {}", super::hex(&r[..3])));
-            } else {
-                settings.options.insert(STARTUP_ID.into(), u16::from(r[2]));
-                let mut values = vec![(1, "On".to_string()), (2, "Off".to_string())];
-                if r[2] == 0 {
-                    values.insert(0, (0, "On (never changed)".to_string()));
+        // It is stored as soon as it is sent, so only Save to memory sets it: no use where saving is not offered.
+        if probe.startup() && saving {
+            match soft(call(io, LEDS, f(4), &[0x00, 0x01]))? {
+                Ok(r) if r[0..2] != [0x00, 0x01] || r[2] > 2 => {
+                    problems.push(format!("the startup effect was answered as {}", super::hex(&r[..3])));
                 }
-                limits.options.push(Choice { id: STARTUP_ID, label: "Startup effect (Save to memory only)", values });
+                Ok(r) => {
+                    settings.options.insert(STARTUP_ID.into(), u16::from(r[2]));
+                    let mut values = vec![(1, "On".to_string()), (2, "Off".to_string())];
+                    if r[2] == 0 {
+                        values.insert(0, (0, "On (never changed)".to_string()));
+                    }
+                    limits.options.push(Choice {
+                        id: STARTUP_ID,
+                        label: "Startup effect (Save to memory only)",
+                        values,
+                    });
+                }
+                Err(why) => unread.push(format!("the startup effect: the keyboard answered {why}")),
             }
         }
 
@@ -998,33 +1114,52 @@ impl ProKda {
                 if self.frame_dirty || self.frame.len() != keys.len() {
                     let mut read = Vec::new();
                     for &(kind, count) in &probe.key_counts {
-                        read.extend(Self::colors_of(io, kind, count)?.into_iter().map(|(id, c)| (kind, id, c)));
-                    }
-                    let mut frame = Vec::with_capacity(keys.len());
-                    for k in &keys {
-                        match read.iter().find(|(kind, id, _)| *kind == k.kind && *id == k.id) {
-                            Some((_, _, c)) => frame.push(*c),
-                            None => {
-                                problems.push(format!(
-                                    "key {:04x}/{:02x} is missing from the colours per key",
-                                    k.kind, k.id
-                                ));
-                                frame.push(Rgb::BLACK);
+                        match Self::colors_of(io, kind, count) {
+                            Ok(colors) => read.extend(colors.into_iter().map(|(id, c)| (kind, id, c))),
+                            Err(Error::Hidpp(code)) => {
+                                unread.push(format!("the colours per key: the keyboard answered {code}"));
+                                per_key_ok = false;
+                                break;
                             }
+                            Err(e) => return Err(e),
                         }
                     }
-                    self.frame = frame;
-                    self.frame_dirty = false;
+                    if per_key_ok {
+                        let mut frame = Vec::with_capacity(keys.len());
+                        for k in &keys {
+                            match read.iter().find(|(kind, id, _)| *kind == k.kind && *id == k.id) {
+                                Some((_, _, c)) => frame.push(*c),
+                                None => {
+                                    problems.push(format!(
+                                        "key {:04x}/{:02x} is missing from the colours per key",
+                                        k.kind, k.id
+                                    ));
+                                    frame.push(Rgb::BLACK);
+                                }
+                            }
+                        }
+                        self.frame = frame;
+                        self.frame_dirty = false;
+                    } else {
+                        self.frame = Vec::new();
+                    }
                 }
-                settings.key_colors = self.frame.clone();
-                if readable && per_key_ok {
-                    limits.key_colors = Some(KeyColorLimits {
-                        columns: COLUMNS,
-                        keys: keys.iter().map(key_action).collect(),
-                        note: KEY_NOTE,
-                    });
+                if per_key_ok {
+                    settings.key_colors = self.frame.clone();
+                    if readable {
+                        limits.key_colors = Some(KeyColorLimits {
+                            columns: COLUMNS,
+                            keys: keys.iter().map(key_action).collect(),
+                            note: KEY_NOTE,
+                        });
+                    }
+                    details.push(("Colours per key".into(), format!("{} LEDs read", keys.len())));
+                } else {
+                    // Not shown, and not offered as a look for the keys.
+                    for led in &mut limits.leds {
+                        led.modes.retain(|m| m.0 != PER_KEY_MODE);
+                    }
                 }
-                details.push(("Colours per key".into(), format!("{} LEDs read", keys.len())));
             }
             Err(why) if probe.has(0x8080) => details.push(("Colours per key".into(), format!("not read: {why}"))),
             Err(_) => {}
@@ -1044,6 +1179,10 @@ impl ProKda {
             ));
         }
         details.push(("Features".into(), feature_list(&probe.table)));
+        if !unread.is_empty() {
+            details
+                .push(("Not read".into(), format!("{} (the rest of the page works without them)", unread.join("; "))));
+        }
 
         reading.details = details;
         if problems.is_empty() {
@@ -1128,7 +1267,7 @@ impl Driver for ProKda {
     }
 
     fn can_save(&self) -> bool {
-        self.probe.as_ref().is_some_and(Probe::can_save)
+        self.probe.as_ref().is_some_and(Probe::can_save) && !self.saved_unreadable && !self.effects_unreadable
     }
 
     fn sent(&self) -> Vec<String> {

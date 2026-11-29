@@ -2,9 +2,10 @@
 
 How PeriHub reads and changes the Logitech PRO K/DA (`046d:c339`, the same id as the G PRO mechanical keyboard in
 g810-led and OpenRGB) on its USB cable. It speaks Logitech's HID++ 2.0 on a vendor collection of its own. The code is
-`crates/perihub-core/src/peripheral/logitech_pro_kda.rs`, written from this page alone. Nobody has tried it with
-PeriHub yet: the keyboard ships as experimental, and the test report of
-[issue #40](https://github.com/hex-dump/perihub/issues/40) is meant to show whether it matches.
+`crates/perihub-core/src/peripheral/logitech_pro_kda.rs`, written from this page alone. The keyboard ships as
+experimental. The first test report of [issue #40](https://github.com/hex-dump/perihub/issues/40) (a test build,
+Windows, 2026-11-29) showed that everything PeriHub read matched this page except one answer, described under
+"0x8070 colour LED effects" below; `crates/perihub-core/tests/fixtures/transcripts/logitech-pro-kda.json` replays it.
 
 ## Sources
 
@@ -123,6 +124,16 @@ with one key) and "turn every key back on" (function 3), which always brings the
 | 5 set non-volatile setting | capability, state | – | **stored at once** |
 | 14 zone effect | zone, persistence (0 the effect playing, in RAM; 1 the one saved) | 0 zone, 1 effect index, 2–11 the ten parameters | read, if extended capability `0001` is set (version 2 on; the persistence byte from version 3) |
 
+**Observed on the K/DA (issue #40): function 14 with persistence 1 (the saved effect) is answered with HID++ error 4,
+HW_ERROR** (`11 ff ff 0d ea 04` to `11 ff 0d ea 00 01`), while function 14 with persistence 0 (the effect playing)
+is answered (zone 0 reads as effect 0, off). So the K/DA reports extended capability `0001` (`0007` in all) and
+`8070` version 5, which by Logitech's specification means function 14 reads the saved effect too, and it does not.
+PeriHub therefore takes an error answer to any read it can do without (this one, the startup effect, the polling rate,
+the Fn inversion, the name, the layout, the colours per key…) as "not supported" for that read alone: the page keeps
+everything else and lists the read under "Not read". When the saved effect cannot be read back, PeriHub does not offer
+**Save to memory** (it checks every save by reading it back) nor the startup effect, which only a save changes;
+**Apply** and the other settings stay. Whether a save would work anyway is not known: nothing was sent.
+
 The K/DA has `8070` version 5, zone 0 at location 1 (the keys) with effects 0, 1, 10, 3, 4, 5 and zone 1 at location 2
 (the logo) with 0, 1, 10, 3 **(K/DA)**. Never sent: 6 and 15 (the LED calibration made in the factory), 7 and 8 (who
 drives the lights: OpenRGB writes per-key colours on these keyboards without taking them, and setting it is not
@@ -191,11 +202,12 @@ the keyboard is plugged in, so PeriHub takes it that it does not, and never offe
 
 ## 0x4540 layout
 
-Function 0, byte 0. The K/DA answers `01` **(K/DA)**. Solaar reads 1 as ANSI, but the German G915 X LS of issue #30
+Function 0, byte 0. The K/DA answers `01` **(K/DA)**, and its tester confirmed the keyboard is US ANSI (issue #40). Solaar reads 1 as ANSI, but the German G915 X LS of issue #30
 answers 4 where Solaar says AZERTY, so PeriHub names the code only once a test report says which keyboard gave it.
 
 ## What the next test report should show
 
-That `0604` was found and opened; the answers of `8070` functions 0 and 14 (whether the keyboard reports its effects),
-of `8080` functions 0 to 2 (its keys and colours) and of `8060` function 2 (whether it takes a rate); and, from the
-person who tried it, what each effect did, whether the colours per key showed, and what came back after unplugging.
+That `0604` was found and opened (the first report's replay shows the colours per key read through it); the answers of
+`8070` function 14 for the logo zone and of function 4 (the startup effect), which the first report did not reach,
+and of `8060` function 2 (whether it takes a rate); and, from the person who tried it, what each effect did, whether
+the colours per key showed, and what came back after unplugging.

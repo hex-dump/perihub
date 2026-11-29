@@ -48,6 +48,11 @@ struct State {
     colors: Vec<(u16, u8, Rgb)>,
     commits: u32,
     keys_off: Vec<u8>,
+    /// Reads the keyboard answers with HW_ERROR (4), as feature id and function: 0x8070 function 14 on a K/DA is
+    /// one for persistence 1 (see `fail_saved`).
+    fail: Vec<(u16, u8)>,
+    /// 0x8070 function 14 with persistence 1 (the saved effect) answers HW_ERROR, as on the K/DA of issue #40.
+    fail_saved: bool,
     /// Every request, whole.
     sent: Vec<Vec<u8>>,
 }
@@ -80,6 +85,8 @@ fn state() -> Shared {
         colors: keys(),
         commits: 0,
         keys_off: Vec::new(),
+        fail: Vec::new(),
+        fail_saved: false,
         sent: Vec::new(),
     }))
 }
@@ -104,6 +111,11 @@ fn answer(s: &mut State, r: &[u8]) -> Vec<Vec<u8>> {
     }
     let feature = s.table.get(r[2] as usize).map(|t| t.0);
     let (function, p) = (r[3] >> 4, &r[4..]);
+    if feature.is_some_and(|id| s.fail.contains(&(id, function)))
+        || (s.fail_saved && feature == Some(0x8070) && function == 14 && p[1] == 1)
+    {
+        return vec![error(r, 4)];
+    }
     let reply = match (feature, function) {
         (Some(0x0000), 0) => {
             let id = u16::from_be_bytes([p[0], p[1]]);
@@ -525,4 +537,111 @@ fn looks_and_parameters_follow_logitechs_table() {
     assert_eq!(params_of(&fixed, Some(&[0, 0, 0, 2, 0, 0, 0, 0, 0, 0]))[3], 2);
     // An effect PeriHub does not show keeps its id, and is no mode it offers.
     assert_eq!(look_of(0x0B, &[0; 10], memory).mode, 0x8B);
+}
+
+fn detail(info: &crate::peripheral::PeripheralInfo, label: &str) -> Option<String> {
+    info.details.iter().find(|(l, _)| l == label).map(|(_, v)| v.clone())
+}
+
+/// The keyboard of issue #40 answers the read of a zone's saved effect with HW_ERROR: that read is left out, and the
+/// page keeps everything else, saving apart.
+#[test]
+fn a_saved_effect_that_cannot_be_read_only_takes_saving_away() {
+    let s = state();
+    s.lock().unwrap().fail_saved = true;
+    let mut task = start(&s, "saved-error", true);
+    let info = &task.info;
+    assert_eq!(info.problem, None);
+    assert!(info.editable && info.readable && !info.can_save);
+    assert_eq!(info.firmware.as_deref(), Some("U1 13.04.0019, BOT 14.00.c4b1"));
+    assert_eq!(info.settings.polling_hz, Some(1000));
+    assert_eq!(info.settings.options.get(FN_SWAP_ID), Some(&0));
+    assert_eq!(info.settings.leds.len(), 2);
+    assert_eq!(info.settings.key_colors.len(), 32);
+    assert!(info.limits.key_colors.is_some());
+    assert!(!info.settings.options.contains_key(STARTUP_ID), "only Save to memory sets it");
+    assert_eq!(detail(info, "Saved in the keyboard"), None);
+    let unread = detail(info, "Not read").expect("what was left out is shown");
+    assert!(unread.contains("saved lighting") && unread.contains("hardware error (0x04)"), "{unread}");
+    // Apply still works; Save to memory does not.
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0].color = Rgb::new(0, 0, 0xFF);
+    task.change(&wanted, false, None).unwrap();
+    assert_eq!(s.lock().unwrap().ram[0].1[..3], [0, 0, 0xFF]);
+    assert!(task.change(&wanted, true, None).is_err());
+    // The next reading does not ask for the saved effect again.
+    let from = sent_count(&s);
+    task.info().unwrap();
+    assert!(s.lock().unwrap().sent[from..].iter().all(|r| !(r[2] == LEDS && r[3] == f(14) && r[5] == 1)));
+}
+
+/// Any other read of an optional part that is answered with an error is that part's loss only.
+#[test]
+fn an_optional_read_answered_with_an_error_leaves_the_rest_of_the_page() {
+    for (name, fail) in [
+        ("effects", vec![(0x8070, 14)]),
+        ("startup", vec![(0x8070, 4)]),
+        ("fn", vec![(0x40A2, 0)]),
+        ("rate", vec![(0x8060, 1)]),
+        ("rates", vec![(0x8060, 0)]),
+        ("layout", vec![(0x4540, 0)]),
+        ("name", vec![(0x0005, 0)]),
+        ("game", vec![(0x4522, 0)]),
+        ("table", vec![(0x0001, 1)]),
+        ("zone", vec![(0x8070, 2)]),
+        ("keys", vec![(0x8080, 2)]),
+    ] {
+        let s = state();
+        s.lock().unwrap().fail = fail;
+        let task = start(&s, &format!("optional-{name}"), true);
+        let info = &task.info;
+        assert_eq!(info.problem, None, "{name}");
+        assert!(info.editable, "{name}");
+        assert_eq!(info.firmware.as_deref(), Some("U1 13.04.0019, BOT 14.00.c4b1"), "{name}");
+        assert!(detail(info, "Not read").is_some() || name == "keys", "{name}: {:?}", info.details);
+    }
+    // The effects unread: no lighting to change, no colours per key without their effect, the rest stays.
+    let s = state();
+    s.lock().unwrap().fail = vec![(0x8070, 14)];
+    let task = start(&s, "effects-gone", true);
+    let info = &task.info;
+    assert!(info.settings.leds.is_empty() && info.limits.key_colors.is_none() && !info.can_save);
+    assert_eq!(info.settings.polling_hz, Some(1000));
+    assert_eq!(info.settings.options.get(FN_SWAP_ID), Some(&0));
+    assert_eq!(info.blind.len(), 3);
+    // A rate that is not read is not offered, the other settings are.
+    let s = state();
+    s.lock().unwrap().fail = vec![(0x8060, 1)];
+    let task = start(&s, "no-rate", true);
+    assert_eq!(task.info.settings.polling_hz, None);
+    assert_eq!(task.info.settings.leds.len(), 2);
+}
+
+/// The test report of issue #40 (`fixtures/transcripts/logitech-pro-kda.json`): the keyboard answers the saved effect of
+/// zone 0 with HW_ERROR. Everything else it read shows, and changes are on.
+#[test]
+fn the_pro_kda_of_issue_40_reads_everything_and_allows_changes() {
+    let path = format!("{}/tests/fixtures/transcripts/logitech-pro-kda.json", env!("CARGO_MANIFEST_DIR"));
+    let transcript = crate::replay::Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (read, _) = crate::replay::tests::replay(&transcript, "pro-kda-issue-40");
+    assert_eq!(read["problem"], serde_json::Value::Null);
+    assert_eq!((&read["editable"], &read["readable"], &read["can_save"]), (&true.into(), &true.into(), &false.into()));
+    assert_eq!(read["firmware"], "U1 13.04.0019, BOT 14.00.c4b1");
+    assert_eq!(read["settings"]["polling_hz"], 1000);
+    assert_eq!(read["limits"]["polling_hz"], serde_json::json!([1000, 500, 250, 125]));
+    assert_eq!(read["settings"]["options"][FN_SWAP_ID], 0);
+    let zones: Vec<&str> =
+        read["limits"]["leds"].as_array().unwrap().iter().map(|l| l["name"].as_str().unwrap()).collect();
+    assert_eq!(zones, ["Keys", "Logo"]);
+    assert_eq!(read["settings"]["leds"][0]["mode"], OFF);
+    assert!(read["limits"]["key_colors"].is_object() && !read["settings"]["key_colors"].as_array().unwrap().is_empty());
+    let blind: Vec<&str> = read["blind"].as_array().unwrap().iter().map(|b| b["id"].as_str().unwrap()).collect();
+    assert_eq!(blind, [GAME_OFF, GAME_ON, GAME_RESET]);
+    let detail = |label: &str| {
+        read["details"].as_array().unwrap().iter().find(|d| d[0] == label).map(|d| d[1].as_str().unwrap().to_string())
+    };
+    assert_eq!(detail("Name").as_deref(), Some("PRO K/DA"));
+    assert!(detail("Layout").is_some_and(|l| l.starts_with("code 1")));
+    let unread = detail("Not read").expect("the saved effect is listed as not read");
+    assert!(unread.contains("saved lighting") && unread.contains("hardware error (0x04)"), "{unread}");
 }
