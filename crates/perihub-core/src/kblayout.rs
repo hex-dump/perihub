@@ -70,10 +70,20 @@ pub fn razer(code: u8) -> DeviceLayout {
 
 /// Logitech HID++ feature 0x4540, function 0, first byte. Solaar and OpenRGB read it the same way
 /// but give the codes different meanings, and OpenRGB's table comes from Logitech's own software,
-/// which PeriHub takes no facts from: the code is only reported until test reports tell what it
-/// means, and the shape comes from the system.
+/// which PeriHub takes no facts from: a code is named only when a tester's report confirms it on a
+/// real keyboard. Any other code is only reported, and the shape comes from the system.
 pub fn logitech(code: u8) -> DeviceLayout {
-    DeviceLayout { physical: None, region: None, read: format!("Logitech HID++ 0x4540 = {code:02x}") }
+    let (region, physical) = match code {
+        // Logitech PRO K/DA (046d:c339), issue #40: the tester said it is a US ANSI keyboard.
+        0x01 => (Some("US"), Some(Ansi)),
+        // Logitech G915 X LS behind a c547 receiver, issue #30: the tester's keyboard is German QWERTZ.
+        0x04 => (Some("German"), Some(Iso)),
+        // Logitech G915 X LS TKL behind a c547 receiver, issue #152: the tester said it is a
+        // French AZERTY keyboard.
+        0x05 => (Some("French"), Some(Iso)),
+        _ => (None, None),
+    };
+    DeviceLayout { physical, region, read: format!("Logitech HID++ 0x4540 = {code:02x}") }
 }
 
 /// The legend sets the interface can draw (app/src/lib/keys.ts).
@@ -420,9 +430,20 @@ mod tests {
     }
 
     #[test]
-    fn logitech_codes_are_only_reported() {
-        let read = DeviceLayout { physical: None, region: None, read: "Logitech HID++ 0x4540 = 1a".into() };
-        assert_eq!(logitech(0x1a), read);
+    fn logitech_codes_are_named_only_when_a_tester_confirmed_them() {
+        let us = logitech(0x01);
+        assert_eq!((us.region, us.physical), (Some("US"), Some(Ansi)));
+        assert_eq!(us.read, "Logitech HID++ 0x4540 = 01");
+        let fr = logitech(0x05);
+        assert_eq!((fr.region, fr.physical), (Some("French"), Some(Iso)));
+        let de = logitech(0x04);
+        assert_eq!((de.region, de.physical), (Some("German"), Some(Iso)));
+        // Solaar and OpenRGB disagree on the other codes.
+        for code in [0x00, 0x02, 0x03, 0x06, 0x1a] {
+            let read =
+                DeviceLayout { physical: None, region: None, read: format!("Logitech HID++ 0x4540 = {code:02x}") };
+            assert_eq!(logitech(code), read);
+        }
     }
 
     #[test]

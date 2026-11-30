@@ -622,7 +622,7 @@ mod tests {
         let device = UnsupportedDevice::read(&mut dev, 2).unwrap();
         assert_eq!(device.kind, Some(0));
         assert_eq!(device.layout.as_ref().map(|l| l.read.as_str()), Some("Logitech HID++ 0x4540 = 1a"));
-        assert_eq!(device.layout.unwrap().physical, None, "the codes are not documented");
+        assert_eq!(device.layout.unwrap().physical, None, "a code no tester confirmed is not named");
         // Of 0x4540 (index 3), only function 0.
         for request in written.lock().unwrap().iter() {
             let (index, function) = (request[2], request[3] >> 4);

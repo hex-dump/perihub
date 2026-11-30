@@ -129,7 +129,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     on-board memory mode off. Everything but the brightness stays in the keyboard's RAM; PeriHub dims and
     turns the lights off when the keyboard is idle, and gives them back on request, from the tray, when
     G HUB or Solaar starts and when it quits. Once asked, it takes them again at every start and when
-    G HUB or Solaar quit, until you give them back. Tried on a G915 X LS ([issue #30](https://github.com/hex-dump/perihub/issues/30)) and, for a fixed colour, breathing and the brightness, on a G915 X LS TKL ([issue #152](https://github.com/hex-dump/perihub/issues/152));
+    G HUB or Solaar quit, until you give them back. Tried on a G915 X LS ([issue #30](https://github.com/hex-dump/perihub/issues/30)) and, for a fixed colour, breathing and the brightness, on a G915 X LS TKL ([issue #152](https://github.com/hex-dump/perihub/issues/152)), where the tester later (2026-11-28) tried every combination of effects on the keys and the logo, and the colours per key, without any problem;
     **No warranty** box first.
   - **Solaar and logiops** set their own DPI and may undo PeriHub's: the device page says so when
     one of them runs.
