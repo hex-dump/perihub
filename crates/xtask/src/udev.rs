@@ -111,6 +111,12 @@ opened on Linux. Its HID++ collection (usage page ff43) is on interface 1, which
 and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user read
 what is typed. Windows only for now."#
         }
+        "logitech-pro-kda" => {
+            r#"Logitech PRO K/DA (experimental, untested; Logitech's HID++ specifications and facts from g810-led, OpenRGB and
+Solaar): not opened on Linux. Its HID++ collections (usage page ff43) are on interface 1, which also holds two keyboard
+collections, and Linux has one hidraw node per interface: a rule that opened it would let any program running as the
+user read what is typed. Windows only for now."#
+        }
         "g600" => {
             r#"Logitech G600 (experimental, untested; protocol from libratbag, interface from OpenRGB): interface 1,
 which holds its profiles. It also carries the keys the mouse's own side buttons send, never what is

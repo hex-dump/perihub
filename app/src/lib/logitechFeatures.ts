@@ -32,6 +32,7 @@ const CAPABILITIES: [string, number[]][] = [
   ["Game mode (keys turned off)", [0x4521, 0x4522, 0x4523]],
   ["Keyboard backlight", [0x1981, 0x1982]],
   ["Fn key swap", [0x40a0, 0x40a2, 0x40a3]],
+  ["Keyboard layout", [0x4520, 0x4540]],
   ["Easy-Switch between computers", [0x1814]],
   ["Onboard profiles", [0x8100, 0x8101]],
 ];
@@ -197,8 +198,9 @@ export function capabilities(device: UnsupportedReceiverDevice): { named: string
   const ids = new Set(device.features.map((f) => f.id));
   const named = CAPABILITIES.filter(([, list]) => list.some((id) => ids.has(id))).map(([name]) => name);
   const known = new Set(CAPABILITIES.flatMap(([, list]) => list));
-  // The root, feature table, firmware, name and the device's hidden features say nothing to the user.
-  const basic = new Set([0x0000, 0x0001, 0x0002, 0x0003, 0x0005]);
+  // The root, feature table, firmware, name, firmware updates (0x00c0 to 0x00c3 and 0x00d0, by Solaar's names; PeriHub
+  // never calls them) and the device's hidden features say nothing to the user.
+  const basic = new Set([0x0000, 0x0001, 0x0002, 0x0003, 0x0005, 0x00c0, 0x00c1, 0x00c2, 0x00c3, 0x00d0]);
   const others = device.features.filter((f) => !known.has(f.id) && !basic.has(f.id) && !(f.kind & 0x40)).length;
   return { named, others };
 }

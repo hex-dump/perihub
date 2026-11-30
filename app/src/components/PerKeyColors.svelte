@@ -12,10 +12,14 @@
     disabled: boolean;
     onchange: (index: number, color: string) => void;
     onfill: (color: string) => void;
+    /** The name of the mode that shows them, when the keyboard calls it something else than EVision does. */
+    mode?: string;
   }
 
-  let { colors, limits, editable, disabled, onchange, onfill }: Props = $props();
+  let { colors, limits, editable, disabled, onchange, onfill, mode }: Props = $props();
 
+  /** The name of the lighting mode that shows them, from the keyboard's modes ("Custom (per key)" on EVision). */
+  const modeName = $derived(mode ?? "Custom (per key)");
   /** Without limits the keyboard gave no map: the rows of OpenRGB's EVision matrix are 21 wide. */
   const columns = $derived(limits?.columns ?? 21);
   const canChange = $derived(editable && !!limits);
@@ -29,7 +33,7 @@
 </script>
 
 <p class="muted small">
-  They show when the lighting mode is Custom (per key).{#if limits} {limits.note}{/if}
+  They show when the lighting mode is {modeName}.{#if limits} {limits.note}{/if}
 </p>
 <div class="grid" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
   {#each colors as color, i (i)}

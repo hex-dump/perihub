@@ -355,11 +355,6 @@
           "level": "by_memory_format"
         },
         {
-          "name": "PRO K/DA",
-          "kind": "keyboard",
-          "level": "read_only"
-        },
-        {
           "name": "PRO X RAPID",
           "kind": "keyboard",
           "level": "read_only"
@@ -412,6 +407,11 @@
         {
           "name": "G700s",
           "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "PRO K/DA",
+          "kind": "keyboard",
           "level": "experimental"
         }
       ]
