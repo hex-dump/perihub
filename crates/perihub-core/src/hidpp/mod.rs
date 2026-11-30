@@ -1079,8 +1079,8 @@ impl HidppDevice {
 
     // ---- 0x4540 keyboard international layouts ----
 
-    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. What the
-    /// codes mean is not documented (see [`crate::kblayout::logitech`]).
+    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. Only the
+    /// codes a tester confirmed are named (see [`crate::kblayout::logitech`]).
     pub fn keyboard_layout_code(&mut self) -> Result<u8> {
         Ok(self.call(feature::KEYBOARD_LAYOUT, 0, &[])?[0])
     }

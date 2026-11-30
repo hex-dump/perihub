@@ -197,8 +197,9 @@ logi-ghub-linux), and a key never written shows white: PeriHub always sends ever
 ## 0x4540 layout
 
 Function 0, no parameters: byte 0 is the layout. Solaar reads 1 as ANSI; 2, 5, 8, 0x0b, 0x0d–0x0f, 0x16, 0x1d,
-0x21, 0x24 as ISO; 3 and 7 as ISO QWERTZ; 4 as ISO AZERTY; 9 and 0x3e as JIS. Read. **But the German (QWERTZ)
-G915 X LS of issue #30 answers 4**: PeriHub names only the codes seen on a real keyboard.
+0x21, 0x24 as ISO; 3 and 7 as ISO QWERTZ; 4 as ISO AZERTY; 9 and 0x3e as JIS. Real keyboards disagree with that table
+for 4: they answered 1 = US ANSI (PRO K/DA, issue #40), 4 = German ISO, QWERTZ (G915 X LS, issue #30) and
+5 = French ISO, AZERTY (G915 X LS TKL, issue #152). PeriHub names only these three codes.
 
 ## What a G915 X LS answered (issue #30, 2026-11-15, Windows, through its c547 receiver)
 
