@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::config::{AppProfiles, LightingPreset};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::focus;
 use crate::manager::{DeviceStatus, Manager};
 
@@ -19,6 +19,14 @@ const RECENT_APPS: usize = 12;
 /// as Alt-Tab, taskbar clicks or elevated windows polling `None` on Windows) so a wireless mouse is
 /// not flooded with rapid `0x8100` switches.
 const FOCUS_DEBOUNCE: Duration = Duration::from_millis(800);
+/// The least time between the starts of two profile switches sent to a mouse behind a receiver (and between its
+/// opening and the first switch), so that a run of focus changes slower than [`FOCUS_DEBOUNCE`] still gives the
+/// mouse time to load each profile before the next one. A wired mouse and the keyboard lighting are not held back.
+const MOUSE_SWITCH_GAP: Duration = Duration::from_secs(2);
+/// After a mouse behind a receiver did not answer during a switch, App profiles send it nothing for this long, even
+/// when it goes away and comes back in the meantime, and then start from the profile it reports instead of sending
+/// the same switch again (issue #124).
+const MOUSE_PAUSE: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 struct PendingUpdate {
@@ -45,6 +53,12 @@ struct State {
     mouse_before: Option<u8>,
     keyboard_connected: bool,
     mouse_connected: bool,
+    /// When App profiles last asked the mouse anything (or it was opened behind its receiver), for
+    /// [`MOUSE_SWITCH_GAP`].
+    mouse_asked: Option<Instant>,
+    /// Until when the mouse behind a receiver is left alone after it did not answer (see [`MOUSE_PAUSE`]), and
+    /// which mouse (product id): the pause survives that mouse going away and coming back, not another mouse.
+    mouse_paused_until: Option<(Instant, u16)>,
 }
 
 pub struct AppProfileEngine {
@@ -56,6 +70,9 @@ pub struct AppProfileEngine {
     debouncer_started: AtomicBool,
     debouncer: Arc<Debouncer>,
     debounce_delay: Duration,
+    /// [`MOUSE_SWITCH_GAP`] and [`MOUSE_PAUSE`], shorter in tests.
+    mouse_gap: Duration,
+    mouse_pause: Duration,
 }
 
 impl Drop for AppProfileEngine {
@@ -67,14 +84,26 @@ impl Drop for AppProfileEngine {
 
 impl AppProfileEngine {
     pub fn new(manager: Manager, profiles: AppProfiles, presets: Vec<LightingPreset>) -> Arc<Self> {
-        Self::with_debounce(manager, profiles, presets, FOCUS_DEBOUNCE)
+        Self::with_timing(manager, profiles, presets, FOCUS_DEBOUNCE, MOUSE_SWITCH_GAP, MOUSE_PAUSE)
     }
 
+    #[cfg(test)]
     fn with_debounce(
         manager: Manager,
         profiles: AppProfiles,
         presets: Vec<LightingPreset>,
         debounce_delay: Duration,
+    ) -> Arc<Self> {
+        Self::with_timing(manager, profiles, presets, debounce_delay, MOUSE_SWITCH_GAP, MOUSE_PAUSE)
+    }
+
+    fn with_timing(
+        manager: Manager,
+        profiles: AppProfiles,
+        presets: Vec<LightingPreset>,
+        debounce_delay: Duration,
+        mouse_gap: Duration,
+        mouse_pause: Duration,
     ) -> Arc<Self> {
         let state = State { profiles, presets, ..State::default() };
         Arc::new(Self {
@@ -85,6 +114,8 @@ impl AppProfileEngine {
             debouncer_started: AtomicBool::new(false),
             debouncer: Arc::new(Debouncer::default()),
             debounce_delay,
+            mouse_gap,
+            mouse_pause,
         })
     }
 
@@ -151,7 +182,16 @@ impl AppProfileEngine {
             return;
         }
         self.ensure_debouncer();
+        // Only the focus settling here: the mouse's own timing (gap, pause) is kept by [`Self::apply_mouse`], so
+        // the keyboard lighting is not held back by it.
         self.debouncer.pending.lock().unwrap().deadline = Some(Instant::now() + self.debounce_delay);
+        self.debouncer.wake.notify_one();
+    }
+
+    /// Runs an update at `at` unless one is due sooner (which comes back here if it is still too early).
+    fn update_at(&self, at: Instant) {
+        let mut pending = self.debouncer.pending.lock().unwrap();
+        pending.deadline = Some(pending.deadline.map_or(at, |due| due.min(at)));
         self.debouncer.wake.notify_one();
     }
 
@@ -209,6 +249,19 @@ impl AppProfileEngine {
                 state.mouse_connected = status.mouse.is_some();
                 state.mouse = None;
                 state.mouse_before = None;
+                if let Some(mouse) = &status.mouse {
+                    // The pause of a mouse that did not answer outlasts its going away and coming back (issue
+                    // #124: it drops off the receiver and is opened again ten seconds later); another mouse
+                    // starts without it.
+                    if state.mouse_paused_until.is_some_and(|(_, product_id)| product_id != mouse.product_id) {
+                        state.mouse_paused_until = None;
+                    }
+                    // It was just opened, which is a burst of requests through the receiver: the first switch
+                    // keeps the gap after it.
+                    if mouse.receiver {
+                        state.mouse_asked = Some(Instant::now());
+                    }
+                }
             }
         }
         self.update();
@@ -260,49 +313,82 @@ impl AppProfileEngine {
     }
 
     fn apply_mouse(&self, target: Option<u8>) -> Result<()> {
-        let before = {
+        let (before, asked, paused) = {
             let state = self.state.lock().unwrap();
             if state.mouse == target || !state.mouse_connected {
                 return Ok(());
             }
-            state.mouse_before
+            (state.mouse_before, state.mouse_asked, state.mouse_paused_until)
         };
         // Untested models and Bluetooth connections are read-only: their profile is left alone.
-        if !self.manager.status().mouse.is_some_and(|m| m.verified && m.bluetooth.is_none()) {
+        let Some(info) = self.manager.status().mouse.filter(|m| m.verified && m.bluetooth.is_none()) else {
             return Ok(());
+        };
+        // Behind a receiver, switches keep their distance and a mouse that did not answer is left alone for a
+        // while (issue #124). With its cable, it is switched at once.
+        let over_receiver = info.receiver;
+        if over_receiver {
+            let mut ready = asked.map(|asked| asked + self.mouse_gap);
+            if let Some((until, _)) = paused {
+                ready = ready.max(Some(until));
+            }
+            if let Some(ready) = ready.filter(|&ready| Instant::now() < ready) {
+                self.update_at(ready);
+                return Ok(());
+            }
         }
-        let back = self.manager.mouse()?.call(move |m| {
+        // Each switch over the radio is kept to what it needs (issue #124): the active profile, then, only when it
+        // has to change, one write (the profile list is read again only when it may have changed). It goes
+        // through the mouse's thread, which takes its turns on the receiver with everything else PeriHub sends.
+        let mouse = self.manager.mouse()?;
+        self.state.lock().unwrap().mouse_asked = Some(Instant::now());
+        let result = mouse.call(move |m| {
             let active = m.active_profile()?;
+            // Back to the profile in use before the first rule, if it is still enabled.
+            let go_back = |m: &mut crate::mouse::MouseTask| -> Result<()> {
+                if let Some(prev) = before.filter(|&prev| prev != active)
+                    && !m.switch_profile_if_enabled(prev)?
+                {
+                    log::warn!("app profiles: profile {prev} is disabled on the mouse; staying on {active}");
+                }
+                Ok(())
+            };
             match target {
+                // Already the active one: nothing to send, not even a reading of the profile list.
+                // Remember the profile in use before the first rule, to go back to it later.
+                Some(number) if number == active => Ok(before.or(Some(active))),
                 Some(number) => {
-                    if m.is_profile_enabled(number)? {
-                        if number != active {
-                            m.set_active_profile(number)?;
-                        }
-                        // Remember the profile in use before the first rule, to go back to it later.
+                    if m.switch_profile_if_enabled(number)? {
                         Ok(before.or(Some(active)))
                     } else {
                         log::warn!("app profiles: profile {number} is disabled on the mouse; skipping");
-                        if let Some(prev) = before
-                            && prev != active
-                            && m.is_profile_enabled(prev)?
-                        {
-                            m.set_active_profile(prev)?;
-                        }
+                        go_back(m)?;
                         Ok(None)
                     }
                 }
                 None => {
-                    if let Some(prev) = before
-                        && prev != active
-                        && m.is_profile_enabled(prev)?
-                    {
-                        m.set_active_profile(prev)?;
-                    }
+                    go_back(m)?;
                     Ok(None)
                 }
             }
-        })?;
+        });
+        let back = match result {
+            Ok(back) => back,
+            // The mouse stopped answering in the middle of it: whether the switch got there is not known, and
+            // sending it again, or the next one, to a mouse that does not answer is what must not happen. It is
+            // left alone for a while; the next switch reads its active profile first.
+            Err(error @ (Error::Timeout | Error::Unreachable | Error::Hid(_))) if over_receiver => {
+                let until = Instant::now() + self.mouse_pause;
+                self.state.lock().unwrap().mouse_paused_until = Some((until, info.product_id));
+                log::warn!(
+                    "app profiles: the mouse did not answer; no profile switch for {} s",
+                    self.mouse_pause.as_secs()
+                );
+                self.update_at(until);
+                return Err(error);
+            }
+            Err(error) => return Err(error),
+        };
         let mut state = self.state.lock().unwrap();
         state.mouse = target;
         state.mouse_before = back;
@@ -328,6 +414,12 @@ mod tests {
         user: Vec<Vec<u8>>,
         active: [u8; 2],
         selected: Vec<[u8; 2]>,
+        /// How many times the profile list (sector 0) was read from its start.
+        list_reads: usize,
+        /// Every request it got.
+        requests: usize,
+        /// It stops answering, as the mouse of issue #124 did in the middle of a switch.
+        silent: bool,
     }
 
     fn sim_mouse(enabled: &[bool]) -> (MouseTask, Arc<StdMutex<TestMouse>>) {
@@ -362,10 +454,17 @@ mod tests {
             user,
             active: [0, 1],
             selected: Vec::new(),
+            list_reads: 0,
+            requests: 0,
+            silent: false,
         }));
         let mouse = state.clone();
         let fake = FakeDevice::new(move |request| {
             let mut m = mouse.lock().unwrap();
+            m.requests += 1;
+            if m.silent {
+                return vec![];
+            }
             let (index, function) = (request[2] as usize, request[3] >> 4);
             let payload: Vec<u8> = if index == 0 && function == 1 {
                 vec![4, 2, request[6]]
@@ -414,6 +513,9 @@ mod tests {
                     (feature::ONBOARD_PROFILES, 5) => {
                         let sector = u16::from_be_bytes([p[0], p[1]]) as usize;
                         let offset = u16::from_be_bytes([p[2], p[3]]) as usize;
+                        if (sector, offset) == (0, 0) {
+                            m.list_reads += 1;
+                        }
                         m.user[sector][offset..offset + 16].to_vec()
                     }
                     _ => return vec![],
@@ -449,6 +551,299 @@ mod tests {
         assert!(engine.focus_changed(Some("editor.exe".into())));
         assert!(engine.focus_changed(Some("game.exe".into())));
         assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]]);
+    }
+
+    /// Issue #124: over the radio, the first switch reads the profile list, the next ones are the reading of the
+    /// active profile and one write, and a rule whose profile is already the active one sends nothing but the
+    /// reading of the active profile.
+    #[test]
+    fn a_switch_is_one_reading_and_one_write_and_nothing_when_the_profile_is_already_active() {
+        let (task, sim) = sim_mouse(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(1) },
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) },
+            ],
+        };
+        let engine = AppProfileEngine::with_debounce(manager, profiles, Vec::new(), Duration::ZERO);
+        engine.devices_changed(&status);
+        let start = sim.lock().unwrap().list_reads;
+        let reads = || sim.lock().unwrap().list_reads - start;
+
+        // Profile 1 is already active: no reading of the list, no switch.
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        assert_eq!(reads(), 0);
+        assert!(sim.lock().unwrap().selected.is_empty());
+
+        // 1 -> 2: one reading of the list, one switch.
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(reads(), 1);
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+        // No rule: back to profile 1, with the list just read: the active profile, then the switch.
+        let requests = sim.lock().unwrap().requests;
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        assert_eq!(reads(), 1);
+        assert_eq!(sim.lock().unwrap().requests - requests, 2);
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]]);
+    }
+
+    /// The simulated mouse behind a LIGHTSPEED receiver.
+    fn sim_mouse_on_receiver(enabled: &[bool]) -> (MouseTask, Arc<StdMutex<TestMouse>>) {
+        let (mut task, sim) = sim_mouse(enabled);
+        task.info.receiver = true;
+        (task, sim)
+    }
+
+    fn wait_until(what: impl Fn() -> bool) {
+        for _ in 0..400 {
+            if what() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Issue #124: a mouse behind a receiver that stops answering during a switch gets nothing more from App
+    /// profiles for a while, neither the same switch again nor the next one, not even when it drops off the
+    /// receiver and is opened again.
+    #[test]
+    fn a_mouse_that_stops_answering_is_left_alone_even_when_it_comes_back() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) },
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(3) },
+            ],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+        // It stops answering: one request, which times out, and then nothing at all.
+        sim.lock().unwrap().silent = true;
+        let requests = sim.lock().unwrap().requests;
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        assert_eq!(sim.lock().unwrap().requests - requests, 1);
+        sim.lock().unwrap().silent = false;
+        let requests = sim.lock().unwrap().requests;
+        for app in ["notes.exe", "game.exe", "editor.exe"] {
+            assert!(engine.focus_changed(Some(app.into())));
+        }
+        assert_eq!(sim.lock().unwrap().requests, requests, "a mouse that did not answer was asked again");
+
+        // Gone and back, as the mouse of #124 drops off the receiver and is opened again: still left alone.
+        let mut gone = status.clone();
+        gone.mouse = None;
+        engine.devices_changed(&gone);
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(sim.lock().unwrap().requests, requests, "the pause ended when the mouse came back");
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+    }
+
+    /// Once the pause is over, App profiles start from the profile the mouse reports: nothing is sent again when
+    /// the switch did get there.
+    #[test]
+    fn after_the_pause_switches_start_from_the_profile_the_mouse_reports() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) },
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(3) },
+            ],
+        };
+        let pause = Duration::from_millis(400);
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::from_millis(10),
+            Duration::ZERO,
+            pause,
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        sim.lock().unwrap().silent = true;
+        wait_until(|| engine.state.lock().unwrap().mouse_paused_until.is_some());
+        let paused_at = Instant::now();
+        assert!(engine.state.lock().unwrap().mouse_paused_until.is_some());
+
+        // The switch got there after all, and the mouse comes back during the pause.
+        {
+            let mut m = sim.lock().unwrap();
+            m.silent = false;
+            m.active = [0, 3];
+        }
+        let mut gone = status.clone();
+        gone.mouse = None;
+        engine.devices_changed(&gone);
+        engine.devices_changed(&status);
+        let requests = sim.lock().unwrap().requests;
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(sim.lock().unwrap().requests, requests, "asked during the pause");
+
+        // After it: the active profile is read, and it is already the one asked for.
+        wait_until(|| sim.lock().unwrap().requests > requests);
+        assert!(paused_at.elapsed() >= pause - Duration::from_millis(150));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(sim.lock().unwrap().selected.is_empty(), "the switch was sent again");
+        assert_eq!(engine.state.lock().unwrap().mouse, Some(3));
+    }
+
+    /// Two switches sent to a mouse behind a receiver are at least the gap apart, even when the app in focus
+    /// settles sooner.
+    #[test]
+    fn mouse_switches_keep_their_distance() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
+        };
+        let gap = Duration::from_millis(600);
+        let engine =
+            AppProfileEngine::with_timing(manager, profiles, Vec::new(), Duration::from_millis(30), gap, MOUSE_PAUSE);
+        engine.devices_changed(&status);
+        let selected = || sim.lock().unwrap().selected.clone();
+
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        wait_until(|| !selected().is_empty());
+        let first = Instant::now();
+        assert_eq!(selected(), [[0, 2]]);
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(selected(), [[0, 2]], "the next switch came before the gap");
+        wait_until(|| selected().len() >= 2);
+        assert_eq!(selected(), [[0, 2], [0, 1]]);
+        assert!(first.elapsed() >= gap - Duration::from_millis(100));
+    }
+
+    /// A status change (or new rules) while a switch waits for the gap does not send it sooner, and a mouse
+    /// that was just opened behind its receiver gets the gap before its first switch.
+    #[test]
+    fn a_status_change_does_not_bypass_the_gap() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
+        };
+        let gap = Duration::from_millis(500);
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles.clone(),
+            Vec::new(),
+            Duration::from_millis(10),
+            gap,
+            MOUSE_PAUSE,
+        );
+        let opened = Instant::now();
+        engine.devices_changed(&status);
+        let selected = || sim.lock().unwrap().selected.clone();
+
+        // Just opened: the first switch waits for the gap.
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        std::thread::sleep(Duration::from_millis(100));
+        engine.devices_changed(&status);
+        assert!(selected().is_empty(), "a switch right after the mouse was opened");
+        wait_until(|| !selected().is_empty());
+        assert!(opened.elapsed() >= gap - Duration::from_millis(100));
+        let first = Instant::now();
+
+        // The next one waits for the gap, whatever else calls for an update meanwhile.
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        std::thread::sleep(Duration::from_millis(50));
+        engine.devices_changed(&status);
+        engine.set_profiles(profiles, Vec::new());
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(selected(), [[0, 2]], "a status change sent the switch before the gap");
+        wait_until(|| selected().len() >= 2);
+        assert_eq!(selected(), [[0, 2], [0, 1]]);
+        assert!(first.elapsed() >= gap - Duration::from_millis(100));
+    }
+
+    /// The gap and the pause are for a mouse behind a receiver: with its cable it is switched at once, and a
+    /// failed switch does not stop the next one.
+    #[test]
+    fn a_wired_mouse_has_no_gap_and_no_pause() {
+        let (task, sim) = sim_mouse(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) },
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(3) },
+            ],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::ZERO,
+            Duration::from_secs(60),
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 3]]);
+
+        sim.lock().unwrap().silent = true;
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        sim.lock().unwrap().silent = false;
+        assert!(engine.state.lock().unwrap().mouse_paused_until.is_none());
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected.last(), Some(&[0, 2]));
+    }
+
+    /// The keyboard lighting is not held back by the mouse's gap: a focus change is applied once it settles,
+    /// and only the mouse's part waits.
+    #[test]
+    fn the_mouse_gap_does_not_hold_back_the_keyboard_lighting() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
+        };
+        let gap = Duration::from_secs(30);
+        let debounce = Duration::from_millis(20);
+        let engine = AppProfileEngine::with_timing(manager, profiles, Vec::new(), debounce, gap, MOUSE_PAUSE);
+        engine.devices_changed(&status);
+        let asked = engine.state.lock().unwrap().mouse_asked.unwrap();
+
+        let changed = Instant::now();
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        let due = engine.debouncer.pending.lock().unwrap().deadline.unwrap();
+        assert!(due <= changed + debounce + Duration::from_millis(50), "the whole update waited for the mouse");
+
+        // The update ran (the lighting with it); the mouse's switch is put off to the end of the gap.
+        wait_until(|| engine.debouncer.pending.lock().unwrap().deadline.is_some_and(|at| at > due));
+        assert_eq!(engine.debouncer.pending.lock().unwrap().deadline, Some(asked + gap));
+        assert!(sim.lock().unwrap().selected.is_empty());
     }
 
     #[test]

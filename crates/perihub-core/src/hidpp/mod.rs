@@ -610,19 +610,22 @@ pub struct HidppDevice {
     reopen: Option<Reopen>,
     /// Requests sent that may have changed something (see [`Self::changes`]).
     changes: u64,
+    /// Taken for each request until its answer (or its time limit): shared by everything PeriHub opens on the
+    /// same receiver, so that only one request at a time is on its way to the devices behind it (issue #124).
+    bus: receiver::Bus,
 }
 
 impl HidppDevice {
     /// `read_only` limits the device to [`READ_ONLY_CALLS`] until [`Self::grant`] says otherwise.
     pub fn new(dev: impl Transport + 'static, device_index: u8, read_only: bool) -> Result<Self> {
-        Self::open(Box::new(dev), None, device_index, Link::Cable, read_only)
+        Self::open(Box::new(dev), None, device_index, Link::Cable, read_only, receiver::Bus::default())
     }
 
     /// A mouse connected over Bluetooth Low Energy. `dev` is its vendor HID++ collection (usage page 0xFF43,
     /// usage 0x0202 on Windows; on Linux the hidraw node that holds it), which only takes long reports. A directly
     /// connected HID++ 2.0 device answers to the index 0xFF there as it does on its cable.
     pub fn over_bluetooth(dev: impl Transport + 'static, read_only: bool) -> Result<Self> {
-        Self::open(Box::new(dev), None, models::WIRED_INDEX, Link::Bluetooth, read_only)
+        Self::open(Box::new(dev), None, models::WIRED_INDEX, Link::Bluetooth, read_only, receiver::Bus::default())
     }
 
     /// The mouse in `slot` of a LIGHTSPEED receiver. `long` is the receiver's long HID++
@@ -633,7 +636,19 @@ impl HidppDevice {
         slot: u8,
         read_only: bool,
     ) -> Result<Self> {
-        Self::open(Box::new(long), short, slot, Link::Receiver, read_only)
+        Self::behind_receiver_on(receiver::Bus::default(), long, short, slot, read_only)
+    }
+
+    /// [`Self::behind_receiver`], taking turns on `bus` with everything else PeriHub opened on that receiver
+    /// (see [`receiver::bus`]).
+    pub fn behind_receiver_on(
+        bus: receiver::Bus,
+        long: impl Transport + 'static,
+        short: Option<Box<dyn Transport>>,
+        slot: u8,
+        read_only: bool,
+    ) -> Result<Self> {
+        Self::open(Box::new(long), short, slot, Link::Receiver, read_only, bus)
     }
 
     fn open(
@@ -642,6 +657,7 @@ impl HidppDevice {
         device_index: u8,
         link: Link,
         read_only: bool,
+        bus: receiver::Bus,
     ) -> Result<Self> {
         let access = if read_only { Access::ReadOnly } else { Access::Full };
         let label = match link {
@@ -665,6 +681,7 @@ impl HidppDevice {
             tape,
             reopen: None,
             changes: 0,
+            bus,
         };
         let (major, _) = device.protocol_version()?;
         if major < 2 {
@@ -770,7 +787,11 @@ impl HidppDevice {
     }
 
     /// `read`: the request only reads (see [`is_read_call`]), so it may be sent twice.
+    /// The bus is held from the write to the answer, the presence check after a missed answer included: nothing
+    /// else PeriHub sends to that receiver goes out in between.
     fn transact(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
+        let bus = std::sync::Arc::clone(&self.bus);
+        let _turn = receiver::take_turn(&bus);
         match self.exchange(index, function, params, read) {
             // A Bluetooth mouse that does not answer, or that the system cannot write to any more, is asleep or
             // out of range, as one behind a receiver that does not answer is: the manager asks again when it
@@ -2151,5 +2172,61 @@ pub(crate) mod tests {
         let error = dev.active_dpi_index().unwrap_err();
         assert!(error.is_write_stall(), "{error}");
         assert_eq!(tried.lock().unwrap().len(), 1);
+    }
+
+    /// Issue #124: requests from two connections to the same receiver (the mouse's thread and another one)
+    /// never go out over each other: each waits for the answer to the other's before it writes.
+    #[test]
+    fn connections_sharing_a_receiver_take_turns() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        /// Notes a write that goes out while another request on the receiver still waits for its answer.
+        struct Watched {
+            inner: FakeDevice,
+            waiting: Arc<AtomicBool>,
+            overlaps: Arc<AtomicUsize>,
+        }
+
+        impl Transport for Watched {
+            fn write(&self, data: &[u8]) -> Result<()> {
+                if self.waiting.swap(true, Ordering::SeqCst) {
+                    self.overlaps.fetch_add(1, Ordering::SeqCst);
+                }
+                std::thread::sleep(Duration::from_millis(2));
+                self.inner.write(data)
+            }
+
+            fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+                let n = self.inner.read_timeout(buf, millis)?;
+                if n > 0 {
+                    self.waiting.store(false, Ordering::SeqCst);
+                }
+                Ok(n)
+            }
+        }
+
+        let waiting = Arc::new(AtomicBool::new(false));
+        let overlaps = Arc::new(AtomicUsize::new(0));
+        let bus = receiver::Bus::default();
+        let threads: Vec<_> = [1u8, 2]
+            .into_iter()
+            .map(|slot| {
+                let link = Watched {
+                    inner: fake_mouse(&[feature::ROOT], |_, _| Vec::new()),
+                    waiting: waiting.clone(),
+                    overlaps: overlaps.clone(),
+                };
+                let mut dev = HidppDevice::behind_receiver_on(bus.clone(), link, None, slot, true).unwrap();
+                std::thread::spawn(move || {
+                    for _ in 0..30 {
+                        dev.protocol_version().unwrap();
+                    }
+                })
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        assert_eq!(overlaps.load(Ordering::SeqCst), 0, "a request went out while another waited for its answer");
     }
 }

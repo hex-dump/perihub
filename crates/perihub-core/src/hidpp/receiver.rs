@@ -5,7 +5,10 @@
 //! cable. It never sends the receiver's own commands (HID++ 1.0 registers), which also pair and
 //! unpair devices. Receiver ids: Linux's hid-logitech-dj and Solaar (ids only, no code).
 
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
 use std::ops::RangeInclusive;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -35,6 +38,32 @@ pub const SLOTS: RangeInclusive<u8> = 1..=6;
 
 /// The receiver answers at once, also for a mouse that is asleep.
 const PING_TIMEOUT: Duration = Duration::from_millis(300);
+
+/// One turn at a time on a receiver: every request PeriHub sends through it holds this from the write until its
+/// answer comes or its time is up. The mouse's thread, the threads of other devices on the same receiver and the
+/// detection's ping each open their own connection to the receiver, and without it their requests went out
+/// over each other: every few seconds the detection pinged the slot of the open mouse while a profile switch
+/// was on its way to it (issue #124).
+pub type Bus = Arc<Mutex<()>>;
+
+/// The bus of the receiver whose long HID++ collection is at `path`: the same one for every connection PeriHub
+/// opens to that receiver while one of them is open.
+pub fn bus(path: &CStr) -> Bus {
+    static BUSES: LazyLock<Mutex<HashMap<CString, Weak<Mutex<()>>>>> = LazyLock::new(Default::default);
+    let mut buses = BUSES.lock().unwrap_or_else(PoisonError::into_inner);
+    buses.retain(|_, bus| bus.strong_count() > 0);
+    if let Some(bus) = buses.get(path).and_then(Weak::upgrade) {
+        return bus;
+    }
+    let bus = Bus::default();
+    buses.insert(path.to_owned(), Arc::downgrade(&bus));
+    bus
+}
+
+/// Waits for the bus: a thread that panicked while holding it left nothing half sent that matters here.
+pub fn take_turn(bus: &Bus) -> MutexGuard<'_, ()> {
+    bus.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 pub fn is_receiver(product_id: u16) -> bool {
     RECEIVERS.contains(&product_id)
