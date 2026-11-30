@@ -516,7 +516,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 ## Razer keyboards
 
 🧪 Experimental: the BlackWidow V4 Mini HyperSpeed, on its cable and through its HyperSpeed receiver.
-👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->67<!-- end generated --> Razer keyboards. Nobody has tried PeriHub on one yet. The protocol is the one of the Razer
+👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->67<!-- end generated --> Razer keyboards. One has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, so it stays read-only, and nobody has tried the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
 OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tartarus, Orbweaver, Nostromo) are left out.

@@ -81,6 +81,6 @@
   </button>
 </div>
 {#if pasted}
-  <div class="notice info">The report is too long for a link: PeriHub copied it. Paste it into the empty Test report box of the form.</div>
+  <div class="notice info">The report is too long for a link: PeriHub copied it. In the form, click in the Test report box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V).</div>
 {/if}
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
