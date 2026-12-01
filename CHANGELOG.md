@@ -4,7 +4,7 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.9.9 — 2026-12-01
 
 PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.
 
