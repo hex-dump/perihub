@@ -434,6 +434,11 @@
   </provides>
 
   <releases>
+    <release version="0.9.9" date="2026-12-01">
+      <description>
+        <p>PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.</p>
+      </description>
+    </release>
     <release version="0.9.8" date="2026-11-26">
       <description>
         <p>Logitech mice whose onboard memory uses profile format 4, such as the G903 HERO, can now be saved to with their USB cable as an experimental feature, and the lighting zones of mice that report them through the RGB effects feature (0x8071) are shown. EVision keyboards 320f:505b and 320f:5000 (Redragon K580) get everything the sources document, as an experimental feature: colours per key, key remapping, direction and random colour. Keyboards on the Artery W669 platform with the id 2e3c:c365 (such as the X68HE) are read on Windows. App profiles no longer switch a mouse to a profile that is turned off in its memory and wait for the focus to settle before switching, a Logitech mouse whose firmware moved to a memory format PeriHub cannot write stays read-only even on a tested model, the wired G502 HERO's logo and DPI indicator lights are saved to the right blocks, headsets are left out of device requests, and two dependencies with RustSec advisories are updated.</p>
