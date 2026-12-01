@@ -68,6 +68,8 @@
 
   .toggle :global(svg) {
     flex: none;
+    color: #f43f5e;
+    fill: currentColor;
   }
 
   .pop {

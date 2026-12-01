@@ -3252,7 +3252,7 @@
       "brand": "Razer",
       "name": "Naga Trinity",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-naga-trinity.html",
       "usb_ids": [
         "1532:0067"

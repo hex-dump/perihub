@@ -408,6 +408,7 @@
         </select>
       {:else if addKind === "text" || addKind === "open"}
         <input class="grow text" bind:value={addText} disabled={recording}
+          aria-label={addKind === "text" ? "Text to type" : "Address, file or program to open"}
           placeholder={addKind === "text" ? "Text to type, accents included" : "https://… or the full path of a file or program"} />
       {/if}
       <button onclick={add} disabled={recording}>Add</button>

@@ -4,7 +4,7 @@
     api, errorText, type KeyBinding, type KeyCatalog, type KeyChange, type Keymap, type Macro, type SoftMacrosInfo,
     type SoftwareMacro,
   } from "../lib/api";
-  import { bindingLabel, capLabel, keyLabel, LAYOUT_HEIGHT, LAYOUT_WIDTH, layoutCaps, type KeyCap } from "../lib/keys";
+  import { bindingLabel, capLabel, keyLabel, type KeyCap } from "../lib/keys";
   import { softSummary } from "../lib/macros";
   import { APEX_3_TKL, keyboardLayout } from "../lib/keyboardLayout.svelte";
   import ConfirmButton from "../components/ConfirmButton.svelte";
@@ -13,14 +13,22 @@
   import SoftMacros from "../components/SoftMacros.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
 
+  interface Props {
+    selected?: number | null;
+    onhelpers?: (helpers: {
+      keyClass: (cap: KeyCap) => string;
+      keySub: (cap: KeyCap) => string;
+      keyRemappable: (cap: KeyCap) => boolean;
+      busy: boolean;
+    }) => void;
+  }
+
+  let { selected = $bindable<number | null>(null), onhelpers }: Props = $props();
+
   /** The shape and legends shown (Keyboard.svelte shows where they come from, and lets the user change them). */
   const layout = $derived(keyboardLayout(APEX_3_TKL, null));
   const keyText = (usage: number) => keyLabel(usage, layout.legends);
 
-  const UNIT = 46;
-  // The board shrinks to fit narrow windows.
-  let fitWidth = $state(0);
-  const unit = $derived(fitWidth > 0 ? Math.min(UNIT, (fitWidth - 26) / LAYOUT_WIDTH) : UNIT);
   const STEELSERIES_KEY = 0xf0;
   // Factory functions of the SteelSeries layer (same as perihub-core/src/apex/keys.rs).
   const FACTORY_FUNCTIONS: Record<number, KeyBinding> = {
@@ -34,7 +42,6 @@
   let catalog = $state<KeyCatalog | null>(null);
   let keymap = $state<Keymap | null>(null);
   let layer = $state<0 | 1>(0);
-  let selected = $state<number | null>(null);
   /** Unsaved changes, per layer: usage → new function. */
   let drafts = $state<[Record<number, KeyBinding>, Record<number, KeyBinding>]>([{}, {}]);
   let busy = $state<string | null>("Reading the key mapping…");
@@ -49,7 +56,8 @@
   const refreshSoft = () => api.softMacros().then((i) => (soft = i), () => {});
 
   onMount(() => {
-    (async () => {
+    // Wait briefly so KeyboardLighting finishes its initial readBrightness before reading the keymap over HID.
+    const initTimer = setTimeout(async () => {
       try {
         [catalog, keymap] = await Promise.all([api.keyCatalog(), api.keymap()]);
       } catch (e) {
@@ -57,11 +65,14 @@
       } finally {
         busy = null;
       }
-    })();
+    }, 350);
     refreshSoft();
     // Which macros are running, while the window is in front.
     const timer = setInterval(() => document.hasFocus() && refreshSoft(), 2000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   });
 
   /** The macro run by PeriHub that a key with this function starts. */
@@ -221,6 +232,19 @@
   const selectedValue = $derived(
     selectedMacro ? `soft:${selectedMacro.key}` : selectedBinding?.type === "key" ? String(selectedBinding.usage) : "",
   );
+  $effect(() => {
+    void keymap;
+    void drafts;
+    void layer;
+    void catalog;
+    void soft;
+    onhelpers?.({
+      keyClass: capClass,
+      keySub: capSub,
+      keyRemappable: remappable,
+      busy: !!busy,
+    });
+  });
 </script>
 
 <div class="col gap">
@@ -241,27 +265,6 @@
   {#if busy}<p class="loading">{busy}</p>{/if}
 
   {#if keymap}
-    <div class="fit" bind:clientWidth={fitWidth}>
-      <div class="board" style:width="{LAYOUT_WIDTH * unit}px" style:height="{LAYOUT_HEIGHT * unit}px">
-        {#each layoutCaps(layout.physical) as cap (cap.usage)}
-          <button
-            class="cap {capClass(cap)}"
-            class:selected={selected === cap.usage}
-            disabled={!remappable(cap) || !!busy}
-            style:left="{cap.x * unit}px"
-            style:top="{cap.y * unit}px"
-            style:width="{cap.w * unit - 4}px"
-            style:height="{cap.h * unit - 4}px"
-            title={cap.locked ? "The firmware cannot remap this key" : capLabel(cap.usage, layout.legends, layout.physical)}
-            onclick={() => (selected = cap.usage)}
-          >
-            <span>{capLabel(cap.usage, layout.legends, layout.physical)}</span>
-            {#if capSub(cap)}<span class="sub">{capSub(cap)}</span>{/if}
-          </button>
-        {/each}
-      </div>
-    </div>
-
     <div class="row legend small muted">
       <span><i class="custom"></i> Customized</span>
       <span><i class="draft"></i> Not saved yet</span>
@@ -373,59 +376,6 @@
     gap: 2px;
   }
 
-  .fit {
-    min-width: 0;
-  }
-
-  .board {
-    position: relative;
-    padding: 12px;
-    box-sizing: content-box;
-    border-radius: var(--radius);
-    background: var(--board);
-    border: 1px solid var(--line);
-  }
-
-  .cap {
-    position: absolute;
-    margin: 12px 0 0 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 2px;
-    font-size: 11px;
-    line-height: 1.1;
-    border-radius: 6px;
-    background: var(--panel-2);
-    border: 1px solid var(--line-strong);
-    overflow: hidden;
-  }
-
-  .cap .sub {
-    font-size: 9px;
-    color: var(--accent-2);
-  }
-
-  .cap.custom {
-    border-color: var(--accent);
-  }
-
-  .cap.draft {
-    border-color: var(--warn);
-    background: var(--warn-soft);
-  }
-
-  .cap.locked {
-    opacity: 0.35;
-  }
-
-  .cap.selected {
-    outline: 2px solid var(--accent);
-    background: var(--panel-3);
-  }
-
   .legend {
     gap: 18px;
   }
@@ -439,9 +389,9 @@
     border: 1px solid;
   }
 
-  .legend i.custom { border-color: var(--accent); }
+  .legend i.custom { border-color: var(--ok); background: var(--ok-soft); }
   .legend i.draft { border-color: var(--warn); background: var(--warn-soft); }
-  .legend i.locked { opacity: 0.35; background: var(--panel-2); }
+  .legend i.locked { opacity: 0.42; border-color: var(--line-strong); background: var(--panel-2); }
 
   .editor {
     gap: 28px;

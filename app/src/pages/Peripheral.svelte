@@ -16,6 +16,7 @@
   import PerKeyColors from "../components/PerKeyColors.svelte";
   import KeyRemap from "../components/KeyRemap.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
+  import { MAX_PROFILE_NAME_LENGTH, profileName, setProfileName } from "../lib/profileNames.svelte";
 
   interface Props {
     info: PeripheralInfo | null;
@@ -30,6 +31,29 @@
   let live = $state<PeripheralInfo | null>(null);
   const info = $derived(live?.key === initial?.key ? live : initial);
   const name = $derived(info ? `${info.brand} ${info.model}` : "");
+  let renamingProfile = $state<number | null>(null);
+  let renameDraft = $state("");
+
+  const focusInput = (node: HTMLInputElement) => {
+    node.focus();
+    node.select();
+  };
+
+  function startRename(profileNumber: number) {
+    if (!info) return;
+    renamingProfile = profileNumber;
+    renameDraft = profileName(info.key, profileNumber);
+  }
+
+  function commitRename(profileNumber: number) {
+    if (!info || renamingProfile !== profileNumber) return;
+    setProfileName(info.key, profileNumber, renameDraft);
+    renamingProfile = null;
+  }
+
+  function cancelRename() {
+    renamingProfile = null;
+  }
 
   /** The settings being edited; null until something is changed. */
   let draft = $state<PeripheralSettings | null>(null);
@@ -200,8 +224,43 @@
           <dt>Battery</dt><dd>{info.battery.level} %{info.battery.charging ? ", charging" : ""}</dd>
         {/if}
         {#if info.profiles > 1}
+          {@const activeNum = info.active_profile}
+          {@const customName = activeNum ? profileName(info.key, activeNum) : ""}
           <dt>Profile</dt>
-          <dd>{info.active_profile ?? "?"} of {info.profiles} <span class="muted small">(the one in use; PeriHub {info.editable && (info.can_save || info.changes_stay) ? "reads and changes" : "reads"} only this one)</span></dd>
+          <dd class="profile-row">
+            <span>
+              {activeNum ?? "?"} of {info.profiles}
+              {#if customName}<span class="custom-name">— {customName}</span>{/if}
+              <span class="muted small">(the one in use; PeriHub {info.editable && (info.can_save || info.changes_stay) ? "reads and changes" : "reads"} only this one)</span>
+            </span>
+            {#if activeNum}
+              {#if renamingProfile === activeNum}
+                <form class="rename-inline" onsubmit={(e) => { e.preventDefault(); commitRename(activeNum); }}>
+                  <input
+                    type="text"
+                    class="rename-input"
+                    aria-label={`Name for Profile ${activeNum}`}
+                    placeholder="Profile name"
+                    maxlength={MAX_PROFILE_NAME_LENGTH}
+                    bind:value={renameDraft}
+                    use:focusInput
+                    onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancelRename(); } }}
+                    onblur={() => commitRename(activeNum)}
+                  />
+                </form>
+              {:else}
+                <button
+                  class="tiny ghost"
+                  disabled={!!busy}
+                  onclick={() => startRename(activeNum)}
+                  aria-label={customName ? `Rename Profile ${activeNum}` : `Name Profile ${activeNum}`}
+                  title="Name this profile in PeriHub (kept in the app only, not saved to the device)"
+                >
+                  {customName ? "Rename" : "Name"}
+                </button>
+              {/if}
+            {/if}
+          </dd>
         {/if}
         {#each info.details ?? [] as [label, value] (label)}
           <dt>{label}</dt><dd>{value}</dd>
@@ -455,5 +514,28 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 8px;
+  }
+
+  .profile-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .custom-name {
+    font-weight: 500;
+    color: var(--accent);
+    margin-left: 4px;
+  }
+
+  .rename-inline {
+    display: inline-flex;
+  }
+
+  .rename-input {
+    width: 180px;
+    padding: 3px 8px;
+    font-size: 13px;
   }
 </style>

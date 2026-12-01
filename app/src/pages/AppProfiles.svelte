@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, debounce, errorText, type AppProfiles, type DeviceStatus, type InstalledGame, type ProfilesInfo } from "../lib/api";
+  import { logitechMouseKey, profileName } from "../lib/profileNames.svelte";
 
   interface Props {
     status: DeviceStatus;
@@ -78,6 +79,7 @@
 
   const recentApps = $derived((info?.recent ?? []).filter((a) => !SELF.includes(a)));
   const mouse = $derived(status.mouse);
+  const mouseKey = $derived(mouse && typeof mouse.product_id === "number" ? logitechMouseKey(mouse.product_id) : "");
   const mouseControllable = $derived(!!mouse && mouse.verified && mouse.bluetooth === null);
   const mouseProfiles = $derived(mouseControllable ? mouse!.onboard.profile_count : 0);
   const profileEnabled = (n: number) => mouse?.enabled_profiles?.[n - 1] ?? true;
@@ -183,7 +185,7 @@
             <span class="small muted">Mouse profile</span>
             <span></span>
             {#each profiles.rules as rule, i (i)}
-              <input list="recent-apps" placeholder={info.support.desktop === "Windows" ? "game.exe" : "window class"}
+              <input list="recent-apps" aria-label="App or game" placeholder={info.support.desktop === "Windows" ? "game.exe" : "window class"}
                 value={rule.app} oninput={(e) => { rule.app = value(e); changed(); }} />
               <select value={rule.lighting ?? ""} onchange={(e) => { rule.lighting = value(e) || null; changed(); }}>
                 <option value="">Don't change</option>
@@ -195,8 +197,9 @@
                 onchange={(e) => { rule.mouse_profile = value(e) ? Number(value(e)) : null; changed(); }}>
                 <option value="">Don't change</option>
                 {#each Array.from({ length: mouseProfiles }, (_, n) => n + 1) as n (n)}
+                  {@const customName = mouseKey ? profileName(mouseKey, n) : ""}
                   <option value={String(n)} disabled={!profileEnabled(n)}>
-                    Profile {n}{profileEnabled(n) ? "" : " (disabled on mouse)"}
+                    Profile {n}{customName ? ` — ${customName}` : ""}{profileEnabled(n) ? "" : " (disabled on mouse)"}
                   </option>
                 {/each}
               </select>

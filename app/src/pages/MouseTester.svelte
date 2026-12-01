@@ -301,7 +301,7 @@
     <div
       class="pad"
       role="application"
-      aria-label="Click here"
+      aria-label="Mouse click test area"
       onmousedown={onClick}
       onmouseup={quiet}
       onauxclick={quiet}

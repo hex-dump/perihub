@@ -301,4 +301,15 @@ describe("Settings → Appearance", () => {
     expect(localStorage.getItem("perihub.accent")).toBe("blue");
     expect((screen.getByRole("radio", { name: "Blue" }) as HTMLInputElement).checked).toBe(true);
   });
+
+  it("supports extra themes and corner styles", async () => {
+    prefs.corners = "rounded";
+    render(Settings, { props: { status } });
+    await fireEvent.click(screen.getByRole("button", { name: "OLED Pitch" }));
+    expect(document.documentElement.dataset.theme).toBe("oled");
+    expect(localStorage.getItem("perihub.theme")).toBe("oled");
+    await fireEvent.click(screen.getByRole("button", { name: "Sharp" }));
+    expect(document.documentElement.dataset.corners).toBe("sharp");
+    expect(localStorage.getItem("perihub.corners")).toBe("sharp");
+  });
 });

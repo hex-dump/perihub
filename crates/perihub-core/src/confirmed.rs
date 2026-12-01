@@ -40,6 +40,7 @@ const fn memory(profile_format: u8, sector_size: u16, issue: u32) -> MemoryConfi
 pub const USB: &[UsbConfirmation] = &[
     usb(0x1038, 0x1610, 111),
     usb(0x1038, 0x1730, 97),
+    usb(0x1532, 0x0067, 163),
 ];
 
 /// Memories PeriHub has saved to on real mice, with their USB cable: format 2 in 256-byte sectors on

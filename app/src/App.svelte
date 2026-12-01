@@ -271,6 +271,71 @@
       window.removeEventListener("hashchange", onHash);
     };
   });
+  /** Smooth wheel scrolling on <main> (WebKitGTK's default wheel step is choppy). Respects prefers-reduced-motion. */
+  function smoothWheel(node: HTMLElement) {
+    let target = node.scrollTop;
+    let current = node.scrollTop;
+    let raf = 0;
+    let lastTime = 0;
+    const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    function tick(now: number) {
+      const dt = Math.min(0.05, lastTime ? (now - lastTime) / 1000 : 0.016);
+      lastTime = now;
+      const diff = target - current;
+      if (Math.abs(diff) < 0.5) {
+        current = target;
+        node.scrollTop = target;
+        raf = 0;
+        lastTime = 0;
+        return;
+      }
+      // Frame-rate independent exponential easing (smooth at 60Hz, 120Hz, 144Hz+).
+      current += diff * (1 - Math.exp(-dt * 14));
+      node.scrollTop = current;
+      raf = requestAnimationFrame(tick);
+    }
+
+    function onWheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.deltaY === 0 || reduced()) return;
+      // Let inner scrollable areas (e.g. dialogs, textareas, selects) handle their own wheel.
+      let el = e.target as HTMLElement | null;
+      while (el && el !== node) {
+        const style = getComputedStyle(el);
+        if ((style.overflowY === "auto" || style.overflowY === "scroll") && el.scrollHeight > el.clientHeight) return;
+        el = el.parentElement;
+      }
+      if (node.scrollHeight <= node.clientHeight) return;
+      e.preventDefault();
+      if (!raf) {
+        current = node.scrollTop;
+        target = current;
+        lastTime = 0;
+      }
+      const step = e.deltaMode === 1 ? e.deltaY * 36 : e.deltaMode === 2 ? e.deltaY * node.clientHeight : e.deltaY;
+      const max = node.scrollHeight - node.clientHeight;
+      target = Math.max(0, Math.min(max, target + step));
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    function onScroll() {
+      // If the user drags the scrollbar directly while not animating, keep target in sync.
+      if (!raf) {
+        current = node.scrollTop;
+        target = current;
+      }
+    }
+
+    node.addEventListener("wheel", onWheel, { passive: false });
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return {
+      destroy() {
+        node.removeEventListener("wheel", onWheel);
+        node.removeEventListener("scroll", onScroll);
+        if (raf) cancelAnimationFrame(raf);
+      },
+    };
+  }
 </script>
 
 <div class="shell">
@@ -450,7 +515,7 @@
     <Support />
   </nav>
 
-  <main>
+  <main use:smoothWheel>
     <div class="content">
       {#if prompt}
         <div class="notice info row confirm" role="region" aria-label="Test report">
@@ -574,7 +639,7 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 232px 1fr;
+    grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr);
     height: 100vh;
   }
 
@@ -585,10 +650,20 @@
     padding: 20px 12px 16px;
     background: var(--panel);
     border-right: 1px solid var(--line);
+    overflow-y: auto;
+    scroll-behavior: smooth;
   }
 
   nav h3 {
-    margin: 22px 12px 6px;
+    margin: 16px 10px 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  nav .brand + h3 {
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: none;
   }
 
   nav button {
@@ -686,26 +761,26 @@
   }
 
   main {
-    --pad-x: 32px;
-    --pad-y: 28px;
-    overflow: auto;
+    --pad-x: clamp(20px, 3vw, 44px);
+    --pad-y: clamp(18px, 2.4vw, 32px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: auto;
     padding: var(--pad-y) var(--pad-x);
   }
 
-  /* Narrow windows (down to the minimum, 960 px) keep more room for the page. */
-  @media (max-width: 1100px) {
-    .shell {
-      grid-template-columns: 204px 1fr;
-    }
-
-    main {
-      --pad-x: 24px;
-      --pad-y: 22px;
-    }
+  .content {
+    width: 100%;
+    max-width: 1720px;
+    min-height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
   }
 
-  .content {
-    max-width: 1080px;
-    margin: 0 auto;
+  @media (max-width: 820px) {
+    .shell {
+      grid-template-columns: 184px minmax(0, 1fr);
+    }
   }
 </style>
