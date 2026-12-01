@@ -1,14 +1,32 @@
-// Appearance: the theme and the accent color. Both are kept by prefs.svelte.ts and shown on <html> as
-// data-theme ("dark" or "light", never "system") and data-accent, which styles.css turns into colors.
+// Appearance: the theme, accent color and corner style. Kept by prefs.svelte.ts and shown on <html> as
+// data-theme (never "system"), data-accent and data-corners, which styles.css turns into colors and geometry.
 // public/theme-init.js does the same before the first paint and must read the same keys.
 
-export type ThemeChoice = "system" | "dark" | "light";
+export type ThemeChoice = "system" | "dark" | "light" | "oled" | "nordic" | "retro";
+export type ResolvedTheme = "dark" | "light" | "oled" | "nordic" | "retro";
 export type AccentId = "orange" | "blue" | "green" | "purple" | "pink" | "teal";
+export type CornerStyle = "rounded" | "sharp";
 
-export const THEMES: { id: ThemeChoice; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
+export interface ThemeMeta {
+  id: ThemeChoice;
+  label: string;
+  description: string;
+  /** Preview swatch colors [bg, sidebar, surface, line, text] for the Appearance picker. */
+  preview: [string, string, string, string, string];
+}
+
+export const THEMES: ThemeMeta[] = [
+  { id: "system", label: "System", description: "Follows your OS", preview: ["#111214", "#15171b", "#f5f4f0", "#373d48", "#f0f1f4"] },
+  { id: "dark", label: "Dark", description: "Matte charcoal", preview: ["#111214", "#15171b", "#181b20", "#272b33", "#f0f1f4"] },
+  { id: "light", label: "Light", description: "Warm paper", preview: ["#f4f3ef", "#ebe9e2", "#ffffff", "#dcd9d0", "#171614"] },
+  { id: "oled", label: "OLED Pitch", description: "True black", preview: ["#000000", "#07080a", "#0d0f12", "#22262e", "#f5f6f8"] },
+  { id: "nordic", label: "Nordic Slate", description: "Cool studio", preview: ["#131820", "#171e28", "#1d2532", "#2b3748", "#edf2f7"] },
+  { id: "retro", label: "Retro Bench", description: "Warm espresso", preview: ["#13120f", "#181612", "#1f1c17", "#342f26", "#f2ede2"] },
+];
+
+export const CORNERS: { id: CornerStyle; label: string }[] = [
+  { id: "rounded", label: "Rounded" },
+  { id: "sharp", label: "Sharp" },
 ];
 
 /** `swatch` is the accent on the dark theme; styles.css has the colors the interface really uses. */
@@ -23,9 +41,11 @@ export const ACCENTS: { id: AccentId; label: string; swatch: string }[] = [
 
 export const THEME_KEY = "perihub.theme";
 export const ACCENT_KEY = "perihub.accent";
+export const CORNERS_KEY = "perihub.corners";
 
 export const isTheme = (v: unknown): v is ThemeChoice => THEMES.some((t) => t.id === v);
 export const isAccent = (v: unknown): v is AccentId => ACCENTS.some((a) => a.id === v);
+export const isCornerStyle = (v: unknown): v is CornerStyle => CORNERS.some((c) => c.id === v);
 
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
 
@@ -55,18 +75,24 @@ export function setReportedTheme(v: unknown) {
 }
 
 /** What the app reported, else matchMedia; dark unless either says light, as it was before there was a choice. */
-export function resolveTheme(choice: ThemeChoice): "dark" | "light" {
+export function resolveTheme(choice: ThemeChoice): ResolvedTheme {
   if (choice !== "system") return choice;
   return reportedTheme() ?? (systemQuery()?.matches ? "light" : "dark");
+}
+
+/** Native window chrome is either light or dark; all dark-surface themes map to "dark". */
+export function nativeThemeOf(choice: ThemeChoice): "dark" | "light" {
+  return resolveTheme(choice) === "light" ? "light" : "dark";
 }
 
 /** WebKitGTK: the window has no "follow the system" that works (see __PERIHUB_SYSTEM_THEME__), so it is told. */
 export const isLinux = () => typeof navigator !== "undefined" && /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
-export function applyToDocument(choice: ThemeChoice, accent: AccentId) {
+export function applyToDocument(choice: ThemeChoice, accent: AccentId, corners: CornerStyle = "rounded") {
   const root = document.documentElement;
   root.dataset.theme = resolveTheme(choice);
   root.dataset.accent = accent;
+  root.dataset.corners = corners;
 }
 
 /** Tells the window, so what the system draws (title bar, menus) matches. System gives the choice back to it,
@@ -74,7 +100,7 @@ export function applyToDocument(choice: ThemeChoice, accent: AccentId) {
 export async function setNativeTheme(choice: ThemeChoice) {
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().setTheme(choice === "system" && !isLinux() ? null : resolveTheme(choice));
+    await getCurrentWindow().setTheme(choice === "system" && !isLinux() ? null : nativeThemeOf(choice));
   } catch {
     /* not in the app, or the system cannot: the interface still follows the choice */
   }

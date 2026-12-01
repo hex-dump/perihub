@@ -947,7 +947,7 @@
         {
           "name": "Naga Trinity",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Abyssus Elite (D.Va Edition)",

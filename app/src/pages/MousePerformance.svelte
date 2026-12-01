@@ -52,62 +52,70 @@
   onDestroy(() => preview.cancel());
 </script>
 
-<div class="col gap">
-  <div class="card col">
-    <div class="row">
-      <h2 class="grow"><Term term="dpi">DPI</Term> levels</h2>
-      <span class="muted small">{caps.min}–{caps.max} DPI, step {caps.step}</span>
+<div class="sections">
+  <section class="section">
+    <div class="section-head">
+      <h2><Term term="dpi">DPI</Term> levels</h2>
+      <span class="muted small mono">{caps.min}–{caps.max} DPI · step {caps.step}</span>
     </div>
-    <p class="muted small">
+    <p class="muted small section-desc">
       The <b>default</b> level is active when the profile is selected; the <b>sniper</b> level applies while
       you hold the DPI Shift button. Moving a slider lets you try that DPI on the mouse right away.
     </p>
 
-    <div class="levels">
-      <span class="small muted">Level</span>
+    <div class="dpi-head">
+      <span class="small muted">Stage</span>
       <span class="small muted">DPI</span>
-      <span class="small muted"></span>
+      <span></span>
       <span class="small muted center">Default</span>
       <span class="small muted center"><Term term="sniper">Sniper</Term></span>
       <span></span>
+    </div>
+    <div class="dpi-list">
       {#each settings.dpi_levels as dpi, i (i)}
-        <span class="level" class:current={i === activeLevel}>
-          <strong>{i + 1}</strong>
-          {#if i === activeLevel}<span class="small">now</span>{/if}
-        </span>
-        <input
-          type="number"
-          min={caps.min}
-          max={caps.max}
-          step={caps.step || 1}
-          value={dpi}
-          onchange={(e) => setLevel(i, Number((e.target as HTMLInputElement).value))}
-        />
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.001"
-          value={toSlider(dpi)}
-          oninput={(e) => setLevel(i, fromSlider(Number((e.target as HTMLInputElement).value)))}
-        />
-        <input class="center" type="radio" name="default-dpi" checked={settings.default_dpi_index === i}
-          onchange={() => (settings.default_dpi_index = i)} />
-        <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
-          disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-        <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label="Remove level">✕</button>
+        <div class="dpi-row" class:current={i === activeLevel}>
+          <span class="level" class:current={i === activeLevel}>
+            <strong>{i + 1}</strong>
+            {#if i === activeLevel}<span class="small">now</span>{/if}
+          </span>
+          <input
+            type="number"
+            class="mono"
+            min={caps.min}
+            max={caps.max}
+            step={caps.step || 1}
+            value={dpi}
+            onchange={(e) => setLevel(i, Number((e.target as HTMLInputElement).value))}
+          />
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.001"
+            value={toSlider(dpi)}
+            oninput={(e) => setLevel(i, fromSlider(Number((e.target as HTMLInputElement).value)))}
+          />
+          <input class="center" type="radio" name="default-dpi" checked={settings.default_dpi_index === i}
+            onchange={() => (settings.default_dpi_index = i)} />
+          <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
+            disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
+          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label="Remove level">✕</button>
+        </div>
       {/each}
     </div>
-    <div>
+    <div class="add-row">
       <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>+ Add level</button>
     </div>
-  </div>
+  </section>
 
-  <div class="card col">
-    <h2><Term term="polling">Polling rate</Term></h2>
-    <p class="muted small">How many times per second the mouse reports its position. 1000 Hz is recommended for gaming.</p>
+  <section class="section">
+    <div class="section-head">
+      <h2><Term term="polling">Polling rate</Term></h2>
+      <span class="muted small">Reports per second sent over USB</span>
+    </div>
+    <p class="muted small section-desc">1000 Hz is recommended for gaming.</p>
     {#if info.report_rates_ms.length > 0}
-      <div class="segmented">
+      <div class="segmented mono">
         {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}
           <button class:active={settings.report_rate_ms === ms} onclick={() => (settings.report_rate_ms = ms)}>
             {reportRateLabel(ms)}
@@ -120,19 +128,76 @@
         {#if settings.report_rate_hz}This profile uses {settings.report_rate_hz} Hz.{/if}
       </div>
     {/if}
-  </div>
+  </section>
 </div>
 
 <style>
-  .gap {
-    gap: 16px;
+  .sections {
+    display: flex;
+    flex-direction: column;
   }
 
-  .levels {
+  .section {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section:first-child {
+    padding-top: 0;
+  }
+
+  .section:last-child {
+    border-bottom: none;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .section-desc {
+    margin-bottom: 4px;
+  }
+
+  .mono {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dpi-head,
+  .dpi-row {
     display: grid;
-    grid-template-columns: 70px 110px 1fr 90px 70px 40px;
+    grid-template-columns: 64px 96px 1fr 74px 68px 36px;
     align-items: center;
-    gap: 10px 14px;
+    gap: 12px;
+  }
+
+  .dpi-head {
+    padding: 0 12px;
+  }
+
+  .dpi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dpi-row {
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .dpi-row.current {
+    border-color: rgb(var(--accent-rgb) / 0.55);
+    background: var(--accent-soft);
   }
 
   .level {
@@ -145,13 +210,18 @@
     color: var(--accent);
   }
 
-  .levels input[type="number"] {
+  .dpi-row input[type="number"] {
     width: 100%;
+    text-align: right;
   }
 
   .center {
     justify-self: center;
     text-align: center;
+  }
+
+  .add-row {
+    margin-top: 4px;
   }
 
   .segmented {

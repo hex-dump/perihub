@@ -38,21 +38,25 @@ const over = (color: Rgb, alpha: number, under: Rgb): Rgb => color.map((c, i) =>
 
 const dark = block(":root");
 const light = { ...dark, ...block(':root[data-theme="light"]') };
+const oled = { ...dark, ...block(':root[data-theme="oled"]') };
+const nordic = { ...dark, ...block(':root[data-theme="nordic"]') };
+const retro = { ...dark, ...block(':root[data-theme="retro"]') };
 
 /** The accents as they are on each theme: [name, theme values]. Orange is the theme's own. */
-function accentsOf(theme: "dark" | "light") {
-  const base = theme === "dark" ? dark : light;
+function accentsOf(theme: "dark" | "light" | "oled" | "nordic" | "retro") {
+  const base = themes[theme];
+  const isLight = theme === "light";
   return ACCENTS.map(({ id }) => {
     const own =
       id === "orange"
         ? {}
-        : { ...block(`:root[data-accent="${id}"]`), ...(theme === "light" ? block(`:root[data-theme="light"][data-accent="${id}"]`) : {}) };
+        : { ...block(`:root[data-accent="${id}"]`), ...(isLight ? block(`:root[data-theme="light"][data-accent="${id}"]`) : {}) };
     const v = { ...base, ...own };
     return { id, accent: triplet(v["--accent-rgb"]), accent2: triplet(v["--accent-2-rgb"]), onAccent: hex(v["--on-accent"]) };
   });
 }
 
-const themes = { dark, light } as const;
+const themes = { dark, light, oled, nordic, retro } as const;
 
 /** The status colors (see styles.css), which never follow the accent. */
 const STATUS = ["ok", "warn", "bad", "readonly", "experimental"] as const;
@@ -80,7 +84,7 @@ describe.each(Object.entries(themes))("%s palette", (name, v) => {
 
   it.each(surfaces)("text and muted text read on %s", (s) => {
     expect(contrast(at("--text"), at(s))).toBeGreaterThanOrEqual(7);
-    expect(contrast(at("--muted"), at(s))).toBeGreaterThanOrEqual(name === "dark" ? 6.5 : 4.5);
+    expect(contrast(at("--muted"), at(s))).toBeGreaterThanOrEqual(name !== "light" ? 6.5 : 4.5);
   });
 
   it.each(["--bg", "--panel", "--panel-2", "--field"])("faint text reads on %s", (s) => {
@@ -115,7 +119,7 @@ describe.each(Object.entries(themes))("%s palette", (name, v) => {
   });
 
   it("every accent reads as text, as a button with its text, and as a link on hover", () => {
-    for (const a of accentsOf(name as "dark" | "light")) {
+    for (const a of accentsOf(name as keyof typeof themes)) {
       for (const s of ["--bg", "--panel", "--panel-2", "--panel-3"]) {
         expect(contrast(a.accent, at(s)), `${a.id} on ${s}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -212,6 +216,12 @@ describe("status colors and the accent", () => {
       "light orange ~ bad",
       "light green ~ ok",
       "light pink ~ bad",
+      "oled orange ~ bad",
+      "oled pink ~ bad",
+      "nordic orange ~ bad",
+      "nordic pink ~ bad",
+      "retro orange ~ bad",
+      "retro pink ~ bad",
     ]);
   });
 });

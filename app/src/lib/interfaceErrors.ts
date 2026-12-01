@@ -39,7 +39,7 @@ function showBanner(error: unknown) {
   }
   const message = error instanceof Error ? error.message : String(error);
   banner.textContent =
-    `Something went wrong in PeriHub's window: ${message}. If a page stops changing, press Ctrl+R to reload it. ` +
+    `PeriHub's window hit an unexpected error: ${message}. If a page stops responding, press Ctrl+R to reload it. ` +
     "The error is also in PeriHub's log file (Settings → Open log folder).";
 }
 
