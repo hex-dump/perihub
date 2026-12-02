@@ -1,0 +1,534 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "046d",
+    "product_id": "c52b",
+    "name": "Logitech MX Keys Wireless Keyboard (408a) through a Unifying receiver"
+  },
+  "family": "hidpp-receiver",
+  "access": "read-only",
+  "slot": 1,
+  "recorded_by": "PeriHub 0.9.9 on windows x86_64",
+  "events": [
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 05 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 02 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 06 b3 5b 40 8a 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 05 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 0b 19",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 4d 58 20 4b 65 79 73 20 57 69 72 65 6c 65 73 73"
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 20 4b 65 79 62 6f 61 72 64 00 00 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 06 b3 5b 40 8a 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 06 b3 5b 40 8a 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 01 42 4c 31 08 00 00 11 00 00 00 81 69 e8 bb 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 00 4d 50 4b 12 01 00 13 01 40 8a fe 03 77 37 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 05 00 00 00 00 00 00 b0",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 0b 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 03 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1d 4b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 07",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 10 00 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 08",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1b 04 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 09",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 14 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 15 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 19 82 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 40 a3",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 41",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 42 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 45 21",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 45 31 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 11",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 c2",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 12",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 02 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 13",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 03 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 06 60 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 15",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 13 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 16",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 05 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 17",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 30 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 18",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 90 60 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 19",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 91 60 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 a1 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1d f3 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 00 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e b0 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 61 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1a 20 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 20",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 b0 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 2b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 2b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 07 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 07 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 07 0b 64 32",
+      "len": 20
+    }
+  ],
+  "source": "issue #173",
+  "expect": {
+    "slot": 1,
+    "name": "MX Keys Wireless Keyboard",
+    "kind": 0,
+    "protocol": "4.5",
+    "wireless_id": 16522,
+    "firmware": [
+      "BL1 08.00.0011",
+      "MPK 12.01.0013",
+      " 00.00.00b0"
+    ],
+    "dpi": null,
+    "onboard": null,
+    "read_errors": []
+  }
+}
