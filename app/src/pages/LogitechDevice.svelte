@@ -10,6 +10,7 @@
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { receiverTest } from "../lib/testReport";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
+  import LogitechControls from "../components/LogitechControls.svelte";
   import LogitechLights from "../components/LogitechLights.svelte";
   import NoWarranty from "../components/NoWarranty.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
@@ -162,9 +163,10 @@
 {#if device && receiver && found}
   <div class="notice info">
     {#if changeable}
-      <b>Experimental.</b> PeriHub knows the {name} by the features it reports. It can change its DPI, which nobody has
-      tried on such a {kind} yet; everything else is only read. Whether it works or not, a test report on PeriHub's
-      GitHub page helps.
+      <b>Experimental.</b> PeriHub knows the {name} by the features it reports. It can change its DPI (a tester did
+      on an MX Master 3S through a Logi Bolt receiver){live?.controls_changeable
+        ? ", and its wheels and buttons, which nobody has tried on such a " + kind + " yet"
+        : ""}; everything else is only read. Whether it works or not, a test report on PeriHub's GitHub page helps.
     {:else if drivable}
       <b>Experimental.</b> PeriHub knows the {name} by the features it reports. It can drive its lights, which nobody
       has tried on such a {kind} yet; everything else is only read. Whether it works or not, a test report on PeriHub's
@@ -254,6 +256,10 @@
         {#if error}<div class="notice error" role="alert">{error}</div>{/if}
       {/if}
     </section>
+  {/if}
+
+  {#if live?.controls}
+    <LogitechControls receiverId={receiver.product_id} slot={device.slot} {name} {kind} {live} {open} changed={refresh} />
   {/if}
 
   {#if device.lighting}

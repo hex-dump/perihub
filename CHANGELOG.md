@@ -4,6 +4,16 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+The MX Master 3S and the other Logitech mice on a Logi Bolt or Unifying receiver get their wheels and buttons on their page, as an experimental feature: the wheel's ratchet and SmartShift threshold, high-resolution scrolling and its direction, the thumb wheel's direction and what each button does. Setting the DPI through a Logi Bolt receiver has been tried by a tester for the first time.
+
+### New devices
+- **Logitech MX Master 3S For Business through a Logi Bolt receiver: the DPI tried by a tester** ([#179](https://github.com/hex-dump/perihub/issues/179)): on Windows, the firmware and DPI PeriHub showed were right, **Set DPI** took effect and **Back to the device's own DPI** worked. Whether PeriHub sets it again after the mouse sleeps, and whether the mouse keeps it without PeriHub, were not reported yet, so the DPI of devices behind a Bolt or Unifying receiver stays experimental. The report's transcript is now the replay test `logitech-mx-master-3s-receiver.json`.
+
+### Added
+- **Wheels and buttons of the MX mice behind a Bolt or Unifying receiver (experimental)** ([#179](https://github.com/hex-dump/perihub/issues/179)): on a device that lists SmartShift (HID++ 0x2110), the high-resolution wheel (0x2121), the thumb wheel (0x2150) or reprogrammable buttons (0x1b04), and has no onboard profiles, the page now shows and changes the wheel's ratchet (ratchet or free spin, and the speed past which it spins freely, or always ratcheted), high-resolution scrolling and the wheel's direction, the thumb wheel's direction, and what each button does, among the buttons the device says it can take (never the left click). As for the DPI, PeriHub sets them in the device's RAM after the **No warranty** box, sets them again every time the device connects or wakes up, and **Back to the device's own wheels and buttons** puts back what the device had when it connected. A wheel or button another program (such as Logi Options+) diverted is shown as such and left so: PeriHub never diverts anything to itself. The Easy-Switch computer the device is on (0x1814) is shown and never switched, and the names of the paired computers (0x1815) are not read. The test report lists all of it with every reply. Nobody has tried it on a real device yet. Written from facts found in Solaar (GPL-2.0; no code copied), see [docs/protocols/logitech-mouse-controls.md](docs/protocols/logitech-mouse-controls.md).
+
 ## 0.9.9 — 2026-12-01
 
 PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.

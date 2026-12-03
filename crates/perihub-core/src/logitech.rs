@@ -12,8 +12,13 @@
 //! The DPI goes to the device's RAM only (0x2201 function 3): nothing is written to its memory. Such
 //! devices forget it when they are turned off or fall asleep, so PeriHub sets it again every time
 //! the device connects (the thread ends when the device stops answering, and the manager opens it
-//! again when it is back). Changing it is an experimental feature: it has not been tried on such a
-//! device yet.
+//! again when it is back). Changing it is an experimental feature: a tester set it, and put the device's
+//! own back, on an MX Master 3S through a Logi Bolt receiver (issue #179).
+//!
+//! The wheels and buttons of the MX mice (SmartShift, the high-resolution and thumb wheels, the remapping of a
+//! button, see [`crate::hidpp::controls`]) go the same way, as an experimental feature: read when the device
+//! connects, changed in its RAM, and set again every time it connects; "back to the device's own" sends what
+//! the device had when it connected.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,6 +27,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use crate::error::{Error, Result};
+use crate::hidpp::controls::{self, ControlChange, ControlsWanted, MouseControls};
 use crate::hidpp::host::{self, Host, HostStatus, Look};
 use crate::hidpp::lighting::{Lighting, LightingNow};
 use crate::hidpp::receiver::UnsupportedDevice;
@@ -117,6 +123,12 @@ pub struct LogitechLive {
     pub drive_at_start: bool,
     /// Why PeriHub does not drive them now although it should, such as G HUB running.
     pub waiting: Option<String>,
+    /// Its wheels, buttons and Easy-Switch, if it has those features (see [`crate::hidpp::controls`]).
+    pub controls: Option<MouseControls>,
+    /// PeriHub may change its wheels and buttons (see [`controls_changeable`]).
+    pub controls_changeable: bool,
+    /// What PeriHub sets on its wheels and buttons every time it connects.
+    pub saved_controls: ControlsWanted,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -146,6 +158,13 @@ pub struct LogitechTask {
     battery: crate::battery::Schedule,
     /// The device answered and has no battery feature: it is not asked again.
     no_battery: bool,
+    /// Its wheels, buttons and Easy-Switch as last read, if it has those features.
+    controls: Option<MouseControls>,
+    /// What its wheels and buttons were when it connected, before PeriHub set anything: what "back to
+    /// the device's own" sends.
+    own_controls: Option<ControlsWanted>,
+    /// What PeriHub sets on its wheels and buttons every time it connects.
+    wanted_controls: ControlsWanted,
 }
 
 /// PeriHub can drive the device's lights in host mode (see [`host::can_drive`]).
@@ -174,6 +193,14 @@ pub fn dpi_changeable(device: &UnsupportedDevice) -> bool {
     !device.read_only && device.dpi.is_some() && device.onboard.is_none()
 }
 
+/// The wheels and buttons can be changed (see [`crate::hidpp::controls`]): the device lists one of those
+/// features, has no onboard profiles (whose profiles hold the buttons of the gaming mice) and is not a keyboard
+/// whose lights PeriHub drives (host mode allows nothing else). Never on a device PeriHub only reads.
+pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
+    let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+    !device.read_only && device.onboard.is_none() && !lights_drivable(device) && controls::any(&features)
+}
+
 /// Whether `dpi` is one the device accepts, from what it reports.
 fn check_dpi(caps: &DpiCapabilities, dpi: u16) -> Result<()> {
     let accepted = if caps.list.is_empty() {
@@ -197,9 +224,21 @@ impl LogitechTask {
     /// drive them, it takes them and shows the saved look, with the checks of "Drive the lights"
     /// (see [`LogitechTask::auto_take`]).
     pub fn open(
+        dev: HidppDevice,
+        device: UnsupportedDevice,
+        saved_dpi: Option<u16>,
+        lights: LightsMemory,
+    ) -> Result<Self> {
+        Self::open_with_controls(dev, device, saved_dpi, ControlsWanted::default(), lights)
+    }
+
+    /// [`Self::open`], with what to set on the device's wheels and buttons (see [`controls_changeable`]). They
+    /// are read first, with reads only; `saved_controls` is set at once, as the DPI is.
+    pub fn open_with_controls(
         mut dev: HidppDevice,
         device: UnsupportedDevice,
         saved_dpi: Option<u16>,
+        saved_controls: ControlsWanted,
         lights: LightsMemory,
     ) -> Result<Self> {
         // Its test report carries the transcript of the reading in `device`.
@@ -214,8 +253,24 @@ impl LogitechTask {
             dev.grant(Access::Ram);
         } else if lights_drivable(&device) {
             dev.grant(Access::Host);
+        } else if controls_changeable(&device) {
+            dev.grant(Access::Ram);
         }
         dev.set_label(device.label());
+        let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+        let read_controls = if controls::any(&features) {
+            match MouseControls::read(&mut dev, &features) {
+                Ok(read) => Some(read),
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => {
+                    log::warn!("{}: reading its wheels and buttons failed: {e}", device.label());
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let own_controls = read_controls.as_ref().map(controls::own);
         let mut task = Self {
             dev,
             device,
@@ -232,7 +287,11 @@ impl LogitechTask {
             programs: if cfg!(test) { Vec::new } else { other_programs },
             battery: crate::battery::Schedule::new(Instant::now()),
             no_battery: false,
+            controls: read_controls,
+            own_controls,
+            wanted_controls: saved_controls,
         };
+        task.apply_saved_controls()?;
         if let Some(dpi) = saved_dpi {
             match task.apply_dpi(dpi) {
                 Ok(()) => log::info!("{}: DPI set to {dpi} again", task.device.label()),
@@ -569,6 +628,13 @@ impl LogitechTask {
             }
             None => None,
         };
+        if let Some(now) = self.controls.as_mut() {
+            match now.refresh_wheels(&mut self.dev) {
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => log::debug!("{} wheels: {e}", self.device.label()),
+                Ok(()) => {}
+            }
+        }
         let host = self.host.as_ref().map(|h| HostLive { look: h.look.clone(), status: h.status() });
         let log = self.host_log();
         Ok(LogitechLive {
@@ -582,6 +648,9 @@ impl LogitechTask {
             host_log: (log.taken > 0).then_some(log),
             drive_at_start: self.wants_lights(),
             waiting: self.waiting.clone().filter(|_| self.host.is_none() && self.wants_lights()),
+            controls: self.controls.clone(),
+            controls_changeable: controls_changeable(&self.device) && self.controls.is_some(),
+            saved_controls: self.wanted_controls.clone(),
         })
     }
 
@@ -598,6 +667,91 @@ impl LogitechTask {
     /// The user wants PeriHub to drive the lights, and there is a look to show.
     fn wants_lights(&self) -> bool {
         self.lights.wanted.load(Ordering::SeqCst) && self.lights.saved.is_some()
+    }
+
+    /// Sets what the user chose for the wheels and buttons again, as the device has just connected or woken up.
+    /// Only a device that is gone is an error.
+    fn apply_saved_controls(&mut self) -> Result<()> {
+        if self.wanted_controls.is_empty() || !controls_changeable(&self.device) {
+            return Ok(());
+        }
+        let Some(now) = self.controls.clone() else { return Ok(()) };
+        match controls::apply(&mut self.dev, &now, &self.wanted_controls) {
+            Ok(failed) if failed.is_empty() => {
+                log::info!("{}: wheels and buttons set again", self.device.label());
+            }
+            Ok(failed) => log::warn!("{}: setting again failed for {}", self.device.label(), failed.join("; ")),
+            Err(e) => return Err(e),
+        }
+        self.reread_controls(true)
+    }
+
+    /// Reads the wheels and buttons again after a change: all of them, or only the wheels.
+    fn reread_controls(&mut self, all: bool) -> Result<()> {
+        let features: Vec<u16> = self.device.features.iter().map(|f| f.id).collect();
+        let result = match self.controls.as_mut() {
+            Some(now) if !all => now.refresh_wheels(&mut self.dev),
+            _ => MouseControls::read(&mut self.dev, &features).map(|read| self.controls = Some(read)),
+        };
+        match result {
+            Err(e @ (Error::Hid(_) | Error::Unreachable)) => Err(e),
+            Err(e) => {
+                log::debug!("{}: reading its wheels and buttons again: {e}", self.device.label());
+                Ok(())
+            }
+            Ok(()) => Ok(()),
+        }
+    }
+
+    /// Changes one of the wheels or buttons (experimental), and keeps it to set it again every time the
+    /// device connects. Returns the settings key and everything kept for the device.
+    pub fn set_control(&mut self, change: ControlChange) -> Result<(String, ControlsWanted)> {
+        if !controls_changeable(&self.device) {
+            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+        }
+        let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
+        match change {
+            ControlChange::SmartShift { free_spin, threshold } => {
+                now.smartshift.ok_or(Error::FeatureMissing(crate::hidpp::feature::SMART_SHIFT))?;
+                controls::set_smartshift(&mut self.dev, controls::SmartShift { free_spin, threshold })?;
+            }
+            ControlChange::HiresWheel { high_resolution, inverted } => {
+                let wheel = now.hires_wheel.ok_or(Error::FeatureMissing(crate::hidpp::feature::HIRES_WHEEL))?;
+                controls::set_hires_wheel(&mut self.dev, &wheel, high_resolution, inverted)?;
+            }
+            ControlChange::Thumbwheel { inverted } => {
+                let thumb = now.thumbwheel.ok_or(Error::FeatureMissing(crate::hidpp::feature::THUMBWHEEL))?;
+                controls::set_thumbwheel(&mut self.dev, &thumb, inverted)?;
+            }
+            ControlChange::Remap { control, to } => controls::remap(&mut self.dev, &now.controls, control, to)?,
+        }
+        log::info!("{}: {change:?}", self.device.label());
+        self.wanted_controls = change.into_wanted(std::mem::take(&mut self.wanted_controls));
+        self.reread_controls(matches!(change, ControlChange::Remap { .. }))?;
+        Ok((self.device.settings_key(), self.wanted_controls.clone()))
+    }
+
+    /// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops
+    /// setting them. Returns the settings key and what could not be put back.
+    pub fn reset_controls(&mut self) -> Result<(String, Vec<String>)> {
+        if !controls_changeable(&self.device) {
+            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+        }
+        let wanted = std::mem::take(&mut self.wanted_controls);
+        let (Some(now), Some(own)) = (self.controls.clone(), self.own_controls.clone()) else {
+            return Ok((self.device.settings_key(), Vec::new()));
+        };
+        let back = ControlsWanted {
+            smartshift: wanted.smartshift.and(own.smartshift),
+            high_resolution: wanted.high_resolution.and(own.high_resolution),
+            wheel_inverted: wanted.wheel_inverted.and(own.wheel_inverted),
+            thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
+            remaps: own.remaps.iter().filter(|r| wanted.remap_of(r.control).is_some()).copied().collect(),
+        };
+        let failed = controls::apply(&mut self.dev, &now, &back)?;
+        log::info!("{}: wheels and buttons back to what they were when it connected", self.device.label());
+        self.reread_controls(true)?;
+        Ok((self.device.settings_key(), failed))
     }
 
     fn apply_dpi(&mut self, dpi: u16) -> Result<()> {
@@ -779,6 +933,110 @@ mod tests {
             transcript: String::new(),
         };
         (LogitechTask::open(dev, device, saved, LightsMemory::default()), mouse)
+    }
+
+    /// The MX Master 3S For Business of issue #179 as PeriHub read it: its report's transcript, replayed.
+    fn mx_master_3s_from_its_report() -> UnsupportedDevice {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/logitech-mx-master-3s-receiver.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let replay = Replay::new(&t, Classifier::Hidpp).unwrap();
+        let mut dev = HidppDevice::behind_receiver(replay.collection(MAIN), None, 1, true).unwrap();
+        UnsupportedDevice::read(&mut dev, 1).unwrap()
+    }
+
+    /// That mouse, opened on a simulated one with the same features at the same indexes, whose wheels and
+    /// controls are as `SimMouse` lays them out (the report did not read them).
+    fn open_mx(
+        device: UnsupportedDevice,
+        saved: ControlsWanted,
+    ) -> (Result<LogitechTask>, Arc<Mutex<crate::hidpp::controls::tests::SimMouse>>) {
+        use crate::hidpp::controls::tests::{MX_MASTER_3S, SimMouse};
+        let ids: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+        assert_eq!(ids[..MX_MASTER_3S.len() - 1], MX_MASTER_3S[1..], "the simulated mouse has the report's indexes");
+        let sim = Arc::new(Mutex::new(SimMouse::new()));
+        let state = sim.clone();
+        let fake = FakeDevice::new(move |request| match state.lock().unwrap().answer(request) {
+            Some(answer) => vec![answer],
+            None => panic!("not simulated: {:02x?}", &request[..7]),
+        });
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        (LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default()), sim)
+    }
+
+    #[test]
+    fn the_mx_master_3s_of_issue_179_gets_its_wheels_and_buttons_set_again_and_put_back() {
+        use crate::hidpp::controls::{Remap, SmartShift};
+        let device = mx_master_3s_from_its_report();
+        assert!(dpi_changeable(&device) && controls_changeable(&device) && !lights_drivable(&device));
+        let saved = ControlsWanted {
+            smartshift: Some(SmartShift { free_spin: true, threshold: 30 }),
+            remaps: vec![Remap { control: 0x53, to: 0x56 }],
+            ..Default::default()
+        };
+        let (task, sim) = open_mx(device, saved.clone());
+        let mut task = task.unwrap();
+        {
+            let m = sim.lock().unwrap();
+            assert_eq!(m.smartshift[..2], [1, 30], "set again when it connected");
+            assert_eq!(m.controls[3].5, 0x56);
+        }
+        let live = task.live().unwrap();
+        assert!(live.controls_changeable);
+        assert_eq!(live.saved_controls, saved);
+        assert_eq!(live.dpi, Some(1000));
+        let controls = live.controls.unwrap();
+        assert_eq!(controls.controls[3].mapped_to, 0x56);
+        assert!(controls.smartshift.unwrap().free_spin);
+
+        let (key, wanted) = task.set_control(ControlChange::Thumbwheel { inverted: true }).unwrap();
+        assert_eq!(key, task.device.settings_key());
+        assert_eq!(wanted.thumb_inverted, Some(true));
+        assert_eq!(sim.lock().unwrap().thumb, [0, 1]);
+
+        // Back to what it had when it connected: ratchet at 10, back does its own action, the thumb wheel the
+        // way it was. Nothing is set any more.
+        let (_, failed) = task.reset_controls().unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
+        let m = sim.lock().unwrap();
+        assert_eq!(m.smartshift[..2], [2, 10]);
+        assert_eq!(m.controls[3].5, 0);
+        assert_eq!(m.thumb, [0, 0]);
+        drop(m);
+        assert!(task.live().unwrap().saved_controls.is_empty());
+    }
+
+    #[test]
+    fn the_wheels_and_buttons_of_a_device_peri_hub_only_reads_are_never_changed() {
+        let mut device = mx_master_3s_from_its_report();
+        device.read_only = true;
+        let saved = ControlsWanted { thumb_inverted: Some(true), ..Default::default() };
+        let (task, sim) = open_mx(device, saved);
+        let mut task = task.unwrap();
+        assert!(task.set_control(ControlChange::Thumbwheel { inverted: true }).is_err());
+        assert!(task.reset_controls().is_err());
+        assert!(sim.lock().unwrap().sent.is_empty());
+        let live = task.live().unwrap();
+        assert!(!live.controls_changeable && live.controls.is_some(), "read, not changed");
+    }
+
+    #[test]
+    fn the_buttons_of_a_device_with_onboard_profiles_are_left_to_its_profiles() {
+        let mut device = mx_master_3s_from_its_report();
+        device.onboard = Some(crate::hidpp::OnboardInfo {
+            memory_model: 1,
+            profile_format: 2,
+            macro_format: 1,
+            profile_count: 5,
+            rom_profile_count: 3,
+            button_count: 11,
+            sector_count: 16,
+            sector_size: 256,
+            has_gshift: false,
+            has_dpi_shift: false,
+        });
+        assert!(!controls_changeable(&device));
     }
 
     #[test]

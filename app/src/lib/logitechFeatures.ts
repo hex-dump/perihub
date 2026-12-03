@@ -36,6 +36,25 @@ const CAPABILITIES: [string, number[]][] = [
   ["Onboard profiles", [0x8100, 0x8101]],
 ];
 
+/** Buttons and keys of 0x1b04, by control id (the names follow Solaar's list of Logitech controls). */
+const CONTROLS: Record<number, string> = {
+  0x0050: "Left click",
+  0x0051: "Right click",
+  0x0052: "Middle click",
+  0x0053: "Back",
+  0x0056: "Forward",
+  0x005b: "Scroll left (wheel tilt)",
+  0x005d: "Scroll right (wheel tilt)",
+  0x00c3: "Gesture button",
+  0x00c4: "Wheel mode button (SmartShift)",
+  0x00d7: "Virtual gesture button",
+};
+
+/** The name of a 0x1b04 control, or "Control 0x00c5" for one PeriHub has no name for. */
+export function controlName(cid: number): string {
+  return CONTROLS[cid] ?? `Control 0x${cid.toString(16).padStart(4, "0")}`;
+}
+
 /** Effects of 0x8071, by the id the device reports for each (the names are Solaar's, from the
  * devices it supports). */
 const EFFECTS: Record<number, string> = {

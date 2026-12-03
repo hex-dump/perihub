@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./api", () => ({}));
 
 import type { CorsairInfo, MouseInfo, ReceiverReport } from "./api";
-import { corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
+import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
 
 const cable: MouseInfo = {
   product_id: 0xc08b,
@@ -663,5 +663,35 @@ describe("the transcript at the end of a test report", () => {
     };
     const report = corsairTest(katar, "0.9.3", "linux x86_64").report;
     expect(report.endsWith(`Experimental lighting: off\n${heading}\n${transcript.trimEnd()}`)).toBe(true);
+  });
+});
+
+describe("controlsLines (issue #179)", () => {
+  it("tells the wheels, buttons and Easy-Switch, what PeriHub sets and every reply", () => {
+    const lines = controlsLines(
+      {
+        smartshift: { free_spin: false, threshold: 10, default_threshold: 10 },
+        hires_wheel: { multiplier: 15, has_invert: true, has_ratchet_switch: true, high_resolution: false, inverted: true, diverted: false, ratchet: true },
+        thumbwheel: { diverted: true, inverted: false },
+        controls: [
+          { cid: 0x50, task: 0x38, flags: 0x01, position: 0, group: 0, group_mask: 0, mapped_to: 0x50, reporting: 0, targets: [] },
+          { cid: 0x53, task: 0x3c, flags: 0x31, position: 0, group: 3, group_mask: 4, mapped_to: 0x56, reporting: 0, targets: [0x53, 0x56] },
+          { cid: 0xc3, task: 0xa9, flags: 0x31, position: 0, group: 4, group_mask: 4, mapped_to: 0xc3, reporting: 1, targets: [0xc3, 0x56] },
+        ],
+        hosts: { count: 3, current: 1 },
+        replies: ["2110 function 0: 02 0a 0a"],
+        read_errors: [],
+      },
+      { smartshift: { free_spin: false, threshold: 255 }, high_resolution: null, wheel_inverted: true, thumb_inverted: null, remaps: [{ control: 0x53, to: 0x56 }] },
+    );
+    expect(lines).toEqual([
+      "Wheel (0x2110): ratchet, free spin past 10 (default threshold 10)",
+      "Wheel (0x2121): high resolution off, inverted, 15 steps per notch, ratchet switch ratcheted",
+      "Thumb wheel (0x2150): not inverted, diverted to a program",
+      "Buttons (0x1b04): Left click (0050), fixed; Back (0053) does Forward (0056); Gesture button (00c3), diverted to a program",
+      "Easy-Switch (0x1814): computer 2 of 3",
+      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, Back (0053) does Forward (0056)",
+      "Wheel and button replies: 2110 function 0: 02 0a 0a",
+    ]);
   });
 });
