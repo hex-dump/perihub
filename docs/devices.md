@@ -688,14 +688,17 @@ described in [protocols/logitech-g213.md](protocols/logitech-g213.md).
 answers in the test reports of issue #40, Logitech's published HID++ specifications (`8070`, `8060`, `4522`, `40a2`), and facts
 from [g810-led](https://github.com/MatMoul/g810-led), [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
 [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL: no code was copied), described in
-[protocols/logitech-pro-kda.md](protocols/logitech-pro-kda.md). Nobody has tried a change on one yet.
+[protocols/logitech-pro-kda.md](protocols/logitech-pro-kda.md). Its tester tried the changes of a test build: the polling
+rate, the Fn inversion, game mode and every effect but starlight worked; starlight and the colours per key were then
+changed, and wait for the next test.
 
 - **Read**: the name, firmware and feature table (with the names public sources give), the effect and colour of its two
   lighting zones (keys and logo) as they play and as they are saved, the colours per key, the polling rate, the Fn inversion,
   the startup effect, how many keys game mode can turn off, and the layout code.
 - **Changed, experimental**, with a backup, a read-back and the 15-second undo: the effect of each zone (off, fixed colour,
-  breathing, colour cycle, waves in the directions the keyboard lists, starlight) with its colour and the time of one cycle, the
-  colours per key (sent as very long reports, shown until another effect is set on the keys), the polling rate and the Fn
+  breathing, colour cycle, waves in the directions the keyboard lists, starlight with the stars' and the sky's colour) with its
+  colour and the time of one cycle, the colours per key (sent as very long reports after the keys' effect is stopped for the
+  session, shown until another effect is set on the keys), the polling rate and the Fn
   inversion. **Apply** sends the effects for the session; **Save to memory** (No warranty box) also stores the zones' effects
   and reads them back from the keyboard's memory, and is the only way the startup effect is changed, since the keyboard stores
   it at once. The colours per key are never saved: no source has a command for that.

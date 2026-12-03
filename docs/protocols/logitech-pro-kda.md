@@ -6,6 +6,9 @@ g810-led and OpenRGB) on its USB cable. It speaks Logitech's HID++ 2.0 on a vend
 experimental. The first test report of [issue #40](https://github.com/hex-dump/perihub/issues/40) (a test build,
 Windows, 2026-11-29) showed that everything PeriHub read matched this page except one answer, described under
 "0x8070 colour LED effects" below; `crates/perihub-core/tests/fixtures/transcripts/logitech-pro-kda.json` replays it.
+The second (2026-11-30), after the tester tried every change, showed two effects that did not do what this page
+expected, starlight and the colours per key (see "Starlight on the K/DA" and "0x8080 per-key lighting");
+`logitech-pro-kda-effects.json` replays its readings.
 
 ## Sources
 
@@ -155,7 +158,7 @@ or newer.
 | 1 | fixed colour | 1–3 colour; 4: 0 default, 1 ramp, 2 at once |
 | 3 | colour cycle | 6–7 period in ms (high byte first), 8 intensity (0 default) |
 | 4 | colour wave | 1–3 start colour, 4–6 stop colour, 7 period low byte, 8 direction, 9 intensity, 10 period high byte |
-| 5 | starlight | 1–3 the sky's colour, 4–6 the stars' colour |
+| 5 | starlight | 1–3 the sky's colour, 4–6 the stars' colour (7–10 left blank: see "Starlight on the K/DA") |
 | 10 | breathing | 1–3 colour, 4–5 period (high byte first), 6 waveform (0 default), 7 intensity |
 
 Wave directions: 0 the keyboard's default, 1 horizontal, 2 vertical, 3 from the centre out, 4 inward, 5 outward, 6 the
@@ -168,6 +171,23 @@ ripple and Logitech starlight) and sends intensity 100 for the wave; OpenRGB fou
 and G910. PeriHub sends 0 (the default) for the intensity, 100 for the wave as g810-led does, black start and stop
 colours for the wave (a rainbow), and keeps the parameters it does not show (the ramp byte, the waveform) as the
 keyboard reported them while the effect stays the same. A wave on the logo: the K/DA's logo zone lists none.
+
+**Starlight on the K/DA.** What is known, apart from what is not:
+
+- *Logitech's table* (0x8070 version 7, and 0x8071 version 4 the same): parameters 1–3 are the sky's colour, 4–6 the
+  stars' colour, 7–10 are left blank. Nothing public describes the number of stars the official application offers.
+- *g810-led* sends effect index 5 to the G PRO (it calls it "ripple") with no colour, no period and **100 in parameter
+  9** (the same byte as the wave's intensity); its code notes that this index gives "a star-like effect" on the G410
+  and G810.
+- *Observed on the K/DA* (issue #40, second report): PeriHub sent index 5 with the sky, the stars and parameters 7–10
+  at 0; the keyboard answered, and its lights stayed frozen as the effect before had left them. The colours per key
+  sent after it stayed too (they do not after any other effect): the effect drew nothing.
+- *What PeriHub sends since* (**unconfirmed**): the sky and the stars where Logitech puts them, and parameter 9 at 100
+  as g810-led does. Parameters 7, 8 and 10, and parameter 9 when the keyboard reports a starlight with another value
+  than 0 there (one the official application set), are sent back as read. If the keyboard still freezes, the byte
+  that gives the stars is elsewhere, and only a recording of what the official application sends can tell which.
+- On the page the zone's colour is the stars' colour; the sky is a setting of its own ("Keys: Starlight, colour of
+  the sky"), one of ten colours (a setting holds a number), or the sky the keyboard reported when it is none of them.
 
 **The startup effect** is non-volatile capability `0001`: state 0 "no change (on)", 1 on, 2 off (function 4 reads it,
 function 5 `00 01` state sets it). g810-led sends the same to the G PRO (`0d 5a 00 01` with 1 or 2) and notes that on
@@ -194,9 +214,22 @@ packet (`00 type 00 count`, then the keys) and its commit (`0c 5a`); OpenRGB wai
 next (its G513 lost writes sent back to back) and then commits. Each write is answered on `0602`.
 
 PeriHub reads the keys and their colours with functions 0, 1 and 2 when it connects, and again after it sent colours
-(its read-back). A frame of colours replaces the zone effect on the keys (OpenRGB) until an effect is set again, and the
-keyboard cannot say which of the two it shows: PeriHub shows "Colours per key" as the keys' effect from when it sends
-a frame until it sends an effect to the keys. It sends every key in each frame and the logo zone's effect after it.
+(its read-back). It sends every key in each frame and the logo zone's effect after it.
+
+**The keys' effect paints over the colours per key** (observed on the K/DA, issue #40, second report): a frame sent
+while the keys played an effect showed for a moment, then the effect came back; after the frozen starlight (above) it
+stayed. OpenRGB's HID++ 2.0 controller notes, for the G810, that the full sequence before per-key colours is the host
+mode, taking the lights over (0x8070 function 8 with 1, 1), then each zone's effect set to off; it sends none of it to
+these keyboards, because a part of it alone broke the per-key colours of the G810. And in both reports the K/DA read
+at connection with its keys' zone at effect index 0 (off) and no parameters, while function 2 read colours in the
+per-key buffer (whether the keys showed them is not known). So, when the keys start
+showing colours per key, PeriHub first sets the keys' zone to its "off" effect (0x8070 function 3, effect index of id
+0, no parameters, persistence 0: for the session, nothing stored), then sends the frame and the commit
+(**unconfirmed**: that "off" leaves the frame on is what the next test report should show). It does not do it again
+for the next frames while the keys show them. The keyboard cannot say which of the two it shows: PeriHub shows
+"Colours per key" as the keys' effect while the keys' zone reads effect "off" after PeriHub sent a frame, and the
+effect it reads otherwise (one something else set). Not sent: the host mode and 0x8070 function 8 of OpenRGB's
+sequence; they are the next step only if "off" alone is not enough.
 Whether the keyboard keeps the colours after it is unplugged is not known: g810-led sends its profile again every time
 the keyboard is plugged in, so PeriHub takes it that it does not, and never offers to save them.
 
@@ -207,7 +240,8 @@ answers 4 where Solaar says AZERTY, so PeriHub names the code only once a test r
 
 ## What the next test report should show
 
-That `0604` was found and opened (the first report's replay shows the colours per key read through it); the answers of
-`8070` function 14 for the logo zone and of function 4 (the startup effect), which the first report did not reach,
-and of `8060` function 2 (whether it takes a rate); and, from the person who tried it, what each effect did, whether
-the colours per key showed, and what came back after unplugging.
+From the person who tries it: whether the colours per key now stay (after a wave, a colour cycle, a fixed colour);
+whether starlight now shows stars, and how the sky and the stars' colours come out; and whether "Off" on the keys
+turns them dark or shows the colours per key (both reports read the keys at "off" at connection, with colours in
+the per-key buffer). If starlight still freezes, a recording of the official application setting it (two different
+numbers of stars) would show which byte it needs.

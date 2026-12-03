@@ -1,6 +1,6 @@
 //! The Logitech PRO K/DA keyboard on its cable. The protocol is in `docs/protocols/logitech-pro-kda.md`, written from
 //! the keyboard's own answers (issue #40), Logitech's published HID++ specifications (0x8070, 0x8060, 0x4522, 0x40a2),
-//! and facts from g810-led, OpenRGB and Solaar (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//! and facts from g810-led, OpenRGB and Solaar (GPL: no code was copied). Its tester tried the test builds of issue #40.
 //!
 //! The keyboard speaks HID++ 2.0 on a vendor collection of its own (usage page `ff43`, usage `0602`), and takes its
 //! colours per key as very long reports on the other one (`0604`). PeriHub reads everything it shows: the effect and
@@ -242,10 +242,56 @@ fn mode_name(mode: u8) -> &'static str {
         FIXED => "Fixed colour",
         BREATHING => "Breathing",
         CYCLE => "Colour cycle",
-        STARLIGHT => "Starlight (the stars' colour stays as it was)",
+        STARLIGHT => "Starlight",
         PER_KEY_MODE => "Colours per key",
         m if (WAVE..=WAVE + 8).contains(&m) => WAVES[(m - WAVE) as usize].1,
         _ => "Other",
+    }
+}
+
+/// The sky of a starlight (0x8070 effect 5, parameters 1–3): a setting holds a number, not a colour, so it is one of
+/// these. The zone's colour is the stars' (parameters 4–6).
+const SKIES: [([u8; 3], &str); 10] = [
+    ([0x00, 0x00, 0x00], "Black (only the stars light up)"),
+    ([0xFF, 0xFF, 0xFF], "White"),
+    ([0xFF, 0x00, 0x00], "Red"),
+    ([0xFF, 0x80, 0x00], "Orange"),
+    ([0xFF, 0xFF, 0x00], "Yellow"),
+    ([0x00, 0xFF, 0x00], "Green"),
+    ([0x00, 0xFF, 0xFF], "Cyan"),
+    ([0x00, 0x00, 0xFF], "Blue"),
+    ([0x80, 0x00, 0xFF], "Purple"),
+    ([0xFF, 0x00, 0x80], "Pink"),
+];
+/// The sky's setting when the keyboard reported a sky that is none of [`SKIES`]: it is sent back as it was.
+const SKY_AS_READ: u16 = 0xFFFF;
+/// Parameter 9 of a starlight. Logitech's table leaves parameters 7 to 10 of the effect blank. g810-led sends 100 there
+/// to the G PRO (the ninth byte of its effect packet, for effect index 5, which it calls "ripple" and says looks like
+/// stars on the G410 and G810), and the K/DA of issue #40 froze its lights with 0 there: PeriHub sends 100 unless the
+/// keyboard reported another value that is not 0 (unconfirmed: see docs/protocols/logitech-pro-kda.md).
+const STARLIGHT_NINTH: u8 = 100;
+const ID_STARLIGHT: u16 = 0x0005;
+const ID_OFF: u16 = 0x0000;
+
+/// The setting of a sky, and the choices offered: the palette, and the sky as read when it is not one of them.
+fn sky_choice(sky: Rgb) -> (u16, Vec<(u16, String)>) {
+    let mut values: Vec<(u16, String)> =
+        SKIES.iter().enumerate().map(|(i, (_, n))| (i as u16, n.to_string())).collect();
+    match SKIES.iter().position(|(c, _)| Rgb::from_bytes(c) == sky) {
+        Some(i) => (i as u16, values),
+        None => {
+            values.push((SKY_AS_READ, format!("{} (as the keyboard has it)", sky.to_hex())));
+            (SKY_AS_READ, values)
+        }
+    }
+}
+
+/// The sky a setting stands for; `None`: the sky as read (kept).
+fn sky_of_value(value: u16) -> Result<Option<Rgb>> {
+    match SKIES.get(value as usize) {
+        Some((c, _)) => Ok(Some(Rgb::from_bytes(c))),
+        None if value == SKY_AS_READ => Ok(None),
+        None => Err(Error::Invalid(format!("sky colour {value}"))),
     }
 }
 
@@ -315,6 +361,21 @@ impl Zone {
         modes
     }
 
+    /// The id and label of the setting of a starlight's sky, where the zone lists starlight.
+    fn sky_option(&self, index: usize) -> Option<(&'static str, &'static str)> {
+        self.index_of(ID_STARLIGHT)?;
+        Some(match self.location {
+            1 => ("keys-sky", "Keys: Starlight, colour of the sky"),
+            2 => ("logo-sky", "Logo: Starlight, colour of the sky"),
+            _ => [
+                ("zone-1-sky", "Zone 1: Starlight, colour of the sky"),
+                ("zone-2-sky", "Zone 2: Starlight, colour of the sky"),
+                ("zone-3-sky", "Zone 3: Starlight, colour of the sky"),
+                ("zone-4-sky", "Zone 4: Starlight, colour of the sky"),
+            ][index.min(3)],
+        })
+    }
+
     fn index_of(&self, id: u16) -> Option<u8> {
         self.effects.iter().position(|e| e.id == id).map(|i| i as u8)
     }
@@ -329,8 +390,10 @@ impl Zone {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Look {
     mode: u8,
+    /// The colour of the effect; the stars' colour of a starlight.
     color: Rgb,
-    star: Rgb,
+    /// The sky of a starlight.
+    sky: Rgb,
     period: u16,
 }
 
@@ -351,7 +414,7 @@ fn look_of(id: u16, p: &[u8; 10], memory: Look) -> Look {
         0x0A => Look { mode: BREATHING, color, period: u16::from_be_bytes([p[3], p[4]]), ..memory },
         0x03 => Look { mode: CYCLE, period: u16::from_be_bytes([p[5], p[6]]), ..memory },
         ID_WAVE => Look { mode: WAVE + p[7].min(0x3F), period: u16::from_be_bytes([p[9], p[6]]), ..memory },
-        0x05 => Look { mode: STARLIGHT, color, star: Rgb::from_bytes(&p[3..6]), ..memory },
+        ID_STARLIGHT => Look { mode: STARLIGHT, color: Rgb::from_bytes(&p[3..6]), sky: color, ..memory },
         other => Look { mode: (other as u8).min(0x3F) | 0x80, ..memory },
     }
 }
@@ -378,8 +441,16 @@ fn params_of(look: &Look, kept: Option<&[u8; 10]>) -> [u8; 10] {
             p[7] = keep(7, 0);
         }
         STARLIGHT => {
-            p[0..3].copy_from_slice(&look.color.to_bytes());
-            p[3..6].copy_from_slice(&look.star.to_bytes());
+            // Logitech: 1–3 the sky, 4–6 the stars. The rest as the keyboard reported it, but the ninth never 0.
+            p[0..3].copy_from_slice(&look.sky.to_bytes());
+            p[3..6].copy_from_slice(&look.color.to_bytes());
+            p[6] = keep(6, 0);
+            p[7] = keep(7, 0);
+            p[8] = match keep(8, STARLIGHT_NINTH) {
+                0 => STARLIGHT_NINTH,
+                v => v,
+            };
+            p[9] = keep(9, 0);
         }
         m if (WAVE..=WAVE + 8).contains(&m) => {
             if let Some(k) = kept {
@@ -413,7 +484,7 @@ const LOGO_KEYS: u16 = 0x0010;
 const KEYS_PER_FRAME: usize = 14;
 /// The grid of the colours per key on the page.
 const COLUMNS: u8 = 16;
-const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
+const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys: PeriHub first stops the keys' effect for the session (experimental), so that it does not paint over them. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
 
 /// The keys game mode can turn off, by HID usage (keyboard page), as the choices of the game mode settings. The
 /// Windows and Menu keys are left out: Logitech's specification says game mode keeps them off whatever is sent.
@@ -902,6 +973,24 @@ impl ProKda {
         Ok(())
     }
 
+    /// Stops a zone's effect for the session (effect "off", persistence 0), so that the colours per key sent after it
+    /// stay. Seen on the K/DA of issue #40: a frame sent while the keys play an effect shows for a moment, then the
+    /// effect paints over it; OpenRGB lists a zone's effect set to off among the steps before per-key colours on the
+    /// G810. A zone that lists no "off" is left as it is.
+    fn stop_effect(&mut self, io: &mut Io, zone: usize) -> Result<()> {
+        let z = &self.probe.as_ref().ok_or_else(|| Error::Invalid("the keyboard was not read".into()))?.zones[zone];
+        let Some(index) = z.index_of(ID_OFF) else { return Ok(()) };
+        let name = z.name(zone);
+        let mut body = [0u8; 13];
+        body[0] = zone as u8;
+        body[1] = index;
+        self.send(io, format!("{name}: no effect, so that the colours per key stay"), &request(LEDS, f(3), &body))?;
+        if let Some(playing) = self.playing.get_mut(zone) {
+            *playing = Some(Playing { index, params: [0; 10] });
+        }
+        Ok(())
+    }
+
     /// Sends a zone's effect, for the session (persistence 0) or also saved (1).
     fn send_effect(&mut self, io: &mut Io, zone: usize, look: &Look, persistence: u8) -> Result<[u8; 12]> {
         let z = &self.probe.as_ref().ok_or_else(|| Error::Invalid("the keyboard was not read".into()))?.zones[zone];
@@ -1008,7 +1097,7 @@ impl ProKda {
         if self.looks.len() != zones.len() {
             self.looks = zones
                 .iter()
-                .map(|_| Look { mode: OFF, color: Rgb::WHITE, star: Rgb::WHITE, period: DEFAULT_PERIOD })
+                .map(|_| Look { mode: OFF, color: Rgb::WHITE, sky: Rgb::BLACK, period: DEFAULT_PERIOD })
                 .collect();
             self.playing = vec![None; zones.len()];
         }
@@ -1030,8 +1119,14 @@ impl ProKda {
                     continue;
                 };
                 let mut look = look_of(effect.id, &playing.params, self.looks[i]);
+                // The colours per key show while the keys play no effect: PeriHub stops it before it sends them. An
+                // effect playing again (set by something else) paints over them.
                 if zone.location == 1 && self.per_key_shown {
-                    look.mode = PER_KEY_MODE;
+                    if effect.id == ID_OFF || zone.index_of(ID_OFF).is_none() {
+                        look.mode = PER_KEY_MODE;
+                    } else {
+                        self.per_key_shown = false;
+                    }
                 }
                 self.looks[i] = look;
                 self.playing[i] = Some(playing);
@@ -1076,6 +1171,11 @@ impl ProKda {
                         }
                     }
                     values.sort();
+                    limits.options.push(Choice { id, label, values });
+                }
+                if let Some((id, label)) = zone.sky_option(i) {
+                    let (value, values) = sky_choice(look.sky);
+                    settings.options.insert(id.into(), value);
                     limits.options.push(Choice { id, label, values });
                 }
             }
@@ -1214,11 +1314,10 @@ fn describe(look: &Look) -> String {
     } else {
         name.split(" (").next().unwrap_or(name).to_string()
     };
-    if takes_color(look.mode) {
-        text.push_str(&format!(", {}", look.color.to_hex()));
-    }
     if look.mode == STARLIGHT {
-        text.push_str(&format!(", stars {}", look.star.to_hex()));
+        text.push_str(&format!(", stars {}, sky {}", look.color.to_hex(), look.sky.to_hex()));
+    } else if takes_color(look.mode) {
+        text.push_str(&format!(", {}", look.color.to_hex()));
     }
     if takes_period(look.mode) {
         text.push_str(&format!(", {} ms", look.period));
@@ -1399,17 +1498,22 @@ impl Driver for ProKda {
             let (Some(old), Some(new)) = (from.leds.get(i), to.leds.get(i)) else { continue };
             let zone = &zones[i];
             let period_of = |s: &Settings| s.options.get(zone.period_option(i).0).copied();
-            let mut look = Look {
-                mode: new.mode,
-                color: new.color,
-                period: period_of(to).unwrap_or(self.looks[i].period),
-                ..self.looks[i]
+            let sky_of = |s: &Settings| zone.sky_option(i).and_then(|(id, _)| s.options.get(id).copied());
+            let sky = match sky_of(to) {
+                Some(value) => sky_of_value(value)?.unwrap_or(self.looks[i].sky),
+                None => self.looks[i].sky,
             };
+            let mut look =
+                Look { mode: new.mode, color: new.color, sky, period: period_of(to).unwrap_or(self.looks[i].period) };
             if new.mode == PER_KEY_MODE {
                 if Some(i) != keys_zone {
                     return Err(Error::Invalid(format!("{}: colours per key are for the keys", zone.name(i))));
                 }
                 if old.mode != PER_KEY_MODE || colors_changed {
+                    // The keys' effect stops first, or it paints over the frame (issue #40).
+                    if old.mode != PER_KEY_MODE {
+                        self.stop_effect(io, i)?;
+                    }
                     self.send_frame(io, &to.key_colors)?;
                     frame_sent = true;
                 }
@@ -1421,6 +1525,7 @@ impl Driver for ProKda {
             let matters = old.mode != new.mode
                 || (takes_color(new.mode) && old.color != new.color)
                 || (takes_period(new.mode) && period_of(from) != period_of(to))
+                || (new.mode == STARLIGHT && sky_of(from) != sky_of(to))
                 || (frame_sent && new.mode & 0x80 == 0);
             if matters {
                 self.send_effect(io, i, &look, 0)?;

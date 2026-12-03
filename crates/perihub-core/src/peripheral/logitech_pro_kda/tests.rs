@@ -281,6 +281,11 @@ fn everything_is_read_as_documented_with_reads_only() {
     assert_eq!(settings.options.get(STARTUP_ID), Some(&1));
     assert_eq!(settings.options.get("keys-period"), Some(&DEFAULT_PERIOD));
     assert_eq!(settings.options.get("logo-period"), Some(&4000));
+    // The keys list starlight: its sky is a setting (black until one is read); the logo has no starlight.
+    assert_eq!(settings.options.get("keys-sky"), Some(&0));
+    assert!(!settings.options.contains_key("logo-sky"));
+    let sky = info.limits.options.iter().find(|c| c.id == "keys-sky").unwrap();
+    assert_eq!(sky.values.len(), SKIES.len());
     assert_eq!(settings.leds[0], Led { mode: FIXED, brightness: None, color: Rgb::new(0xFF, 0, 0) });
     assert_eq!(settings.leds[1], Led { mode: BREATHING, brightness: None, color: Rgb::new(0, 0xFF, 0) });
     let names: Vec<_> = info.limits.leds.iter().map(|l| l.name.as_str()).collect();
@@ -400,10 +405,11 @@ fn colours_per_key_go_out_as_very_long_reports_then_the_logo_effect() {
     assert_eq!(info.settings.key_colors[0], Rgb::new(0, 0, 0xFF));
     let changes = changes_sent(&s, from);
     let shape: Vec<(u8, u8, u8)> = changes.iter().map(|c| (c[0], c[2], c[3])).collect();
-    // 28 keys in frames of 14, the 4 indicators, the commit, then the logo's effect again.
+    // The keys' effect stopped, 28 keys in frames of 14, the 4 indicators, the commit, then the logo's effect again.
     assert_eq!(
         shape,
         [
+            (LONG, LEDS, f(3)),
             (VERY_LONG, PER_KEY, f(3)),
             (VERY_LONG, PER_KEY, f(3)),
             (VERY_LONG, PER_KEY, f(3)),
@@ -411,12 +417,17 @@ fn colours_per_key_go_out_as_very_long_reports_then_the_logo_effect() {
             (LONG, LEDS, f(3))
         ]
     );
-    assert_eq!([changes[0][7], changes[1][7], changes[2][7]], [14, 14, 4]);
+    // Zone 0, effect index 0 (off), no parameters, for the session (persistence 0): the whole request.
+    let mut stop = vec![0u8; REPORT];
+    stop[..4].copy_from_slice(&[LONG, DEVICE, LEDS, f(3)]);
+    assert_eq!(changes[0], stop);
+    assert_eq!([changes[1][7], changes[2][7], changes[3][7]], [14, 14, 4]);
     // Zone 1, its breathing (index 2), green, 4000 ms, for the session.
-    assert_eq!((changes[4][4], changes[4][5], changes[4][7], changes[4][16]), (1, 2, 0xFF, 0));
-    assert!(changes[..3].iter().all(|c| c.len() == VERY_LONG_REPORT));
-    assert_eq!(&changes[0][4..12], [0x00, 0x01, 0x00, 14, 0x04, 0, 0, 0xFF]);
-    assert_eq!(&changes[2][4..8], [0x00, 0x40, 0x00, 4]);
+    assert_eq!((changes[5][4], changes[5][5], changes[5][7], changes[5][16]), (1, 2, 0xFF, 0));
+    assert!(changes[1..4].iter().all(|c| c.len() == VERY_LONG_REPORT));
+    assert_eq!(&changes[1][4..12], [0x00, 0x01, 0x00, 14, 0x04, 0, 0, 0xFF]);
+    assert_eq!(&changes[3][4..8], [0x00, 0x40, 0x00, 4]);
+    assert_eq!(s.lock().unwrap().ram[0], (0, [0; 10]), "the keys play no effect");
     assert_eq!(s.lock().unwrap().commits, 1);
     // Not stored: a save is refused, and the change undone.
     assert!(task.change(&task.info.settings.clone(), true, None).is_err());
@@ -524,14 +535,18 @@ fn the_keyboard_is_not_opened_on_linux() {
 
 #[test]
 fn looks_and_parameters_follow_logitechs_table() {
-    let memory = Look { mode: OFF, color: Rgb::WHITE, star: Rgb::WHITE, period: 1234 };
+    let memory = Look { mode: OFF, color: Rgb::WHITE, sky: Rgb::BLACK, period: 1234 };
     let cycle = Look { mode: CYCLE, period: 6000, ..memory };
     let p = params_of(&cycle, None);
     assert_eq!(p, [0, 0, 0, 0, 0, 0x17, 0x70, 0, 0, 0]);
     assert_eq!(look_of(0x03, &p, memory), cycle);
-    let star = Look { mode: STARLIGHT, color: Rgb::new(1, 2, 3), star: Rgb::new(4, 5, 6), ..memory };
-    assert_eq!(params_of(&star, None)[..6], [1, 2, 3, 4, 5, 6]);
+    // Starlight: the sky in 1–3, the stars (the zone's colour) in 4–6, and 100 in the ninth as g810-led sends it.
+    let star = Look { mode: STARLIGHT, color: Rgb::new(4, 5, 6), sky: Rgb::new(1, 2, 3), ..memory };
+    assert_eq!(params_of(&star, None), [1, 2, 3, 4, 5, 6, 0, 0, 100, 0]);
     assert_eq!(look_of(0x05, &params_of(&star, None), memory), star);
+    // What the keyboard reported of a starlight stays, but a ninth parameter of 0 (the frozen starlight of #40).
+    assert_eq!(params_of(&star, Some(&[9, 9, 9, 9, 9, 9, 7, 8, 37, 10]))[6..], [7, 8, 37, 10]);
+    assert_eq!(params_of(&star, Some(&[0; 10]))[8], 100);
     // The ramp byte of a fixed colour stays as the keyboard reported it.
     let fixed = Look { mode: FIXED, color: Rgb::new(9, 9, 9), ..memory };
     assert_eq!(params_of(&fixed, Some(&[0, 0, 0, 2, 0, 0, 0, 0, 0, 0]))[3], 2);
@@ -644,4 +659,134 @@ fn the_pro_kda_of_issue_40_reads_everything_and_allows_changes() {
     assert!(detail("Layout").is_some_and(|l| l.starts_with("code 1")));
     let unread = detail("Not read").expect("the saved effect is listed as not read");
     assert!(unread.contains("saved lighting") && unread.contains("hardware error (0x04)"), "{unread}");
+}
+
+/// Starlight (issue #40): the sky and the stars as Logitech's table places them, the ninth parameter as g810-led sends
+/// it, for the session. The sky is a setting of its own; the zone's colour is the stars'.
+#[test]
+fn starlight_sends_its_sky_and_stars_byte_for_byte() {
+    let s = state();
+    let mut task = start(&s, "starlight", true);
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0] = Led { mode: STARLIGHT, brightness: None, color: Rgb::new(0x10, 0x20, 0x30) };
+    wanted.options.insert("keys-sky".into(), 7);
+    let from = sent_count(&s);
+    let info = task.change(&wanted, false, None).unwrap();
+    assert_eq!(info.settings, wanted);
+    let changes = changes_sent(&s, from);
+    // 0x8070 set zone effect; the keys, effect index 5 (starlight); the sky (blue); the stars; parameters 7 to 10;
+    // persistence 0 (for the session); the rest of the report.
+    let parts: [&[u8]; 7] = [
+        &[LONG, DEVICE, LEDS, f(3)],
+        &[0, 5],
+        &[0x00, 0x00, 0xFF],
+        &[0x10, 0x20, 0x30],
+        &[0, 0, 100, 0],
+        &[0],
+        &[0; 3],
+    ];
+    assert_eq!(changes, [parts.concat()]);
+    assert!(detail(&info, "Saved in the keyboard").is_some_and(|d| d.contains("Keys: Fixed colour")));
+    task.keep_changes();
+    // The sky alone: the effect is sent again, with the same stars.
+    let mut wanted = task.info.settings.clone();
+    wanted.options.insert("keys-sky".into(), 9);
+    let from = sent_count(&s);
+    task.change(&wanted, false, None).unwrap();
+    let changes = changes_sent(&s, from);
+    assert_eq!(changes.len(), 1);
+    assert_eq!(&changes[0][4..17], [0, 5, 0xFF, 0x00, 0x80, 0x10, 0x20, 0x30, 0, 0, 100, 0, 0]);
+    // A sky that is not in the palette is refused before anything is sent.
+    let mut wanted = task.info.settings.clone();
+    wanted.options.insert("keys-sky".into(), 42);
+    let from = sent_count(&s);
+    assert!(task.change(&wanted, false, None).is_err());
+    assert!(changes_sent(&s, from).is_empty());
+}
+
+/// A starlight set by something else: its sky is offered as read, and what PeriHub does not show stays.
+#[test]
+fn a_starlight_set_elsewhere_keeps_its_sky_and_parameters() {
+    let s = state();
+    s.lock().unwrap().ram[0] = (5, [0x12, 0x34, 0x56, 0xFF, 0xFF, 0xFF, 0, 0, 0x20, 0]);
+    let mut task = start(&s, "starlight-read", true);
+    let info = &task.info;
+    assert_eq!(info.settings.leds[0], Led { mode: STARLIGHT, brightness: None, color: Rgb::WHITE });
+    assert_eq!(info.settings.options.get("keys-sky"), Some(&SKY_AS_READ));
+    let sky = info.limits.options.iter().find(|c| c.id == "keys-sky").unwrap();
+    assert_eq!(sky.values.last().unwrap(), &(SKY_AS_READ, "#123456 (as the keyboard has it)".to_string()));
+    let mut wanted = info.settings.clone();
+    wanted.leds[0].color = Rgb::new(0xFF, 0, 0);
+    let from = sent_count(&s);
+    task.change(&wanted, false, None).unwrap();
+    let changes = changes_sent(&s, from);
+    assert_eq!(&changes[0][4..17], [0, 5, 0x12, 0x34, 0x56, 0xFF, 0, 0, 0, 0, 0x20, 0, 0]);
+}
+
+/// Colours per key (issue #40): the keys' effect is stopped once, when they start showing colours per key; another
+/// frame does not stop it again; an effect set by something else ends them, and the next frame stops it again.
+#[test]
+fn the_keys_effect_is_stopped_once_before_the_colours_per_key() {
+    let s = state();
+    let mut task = start(&s, "per-key-stop", true);
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0].mode = PER_KEY_MODE;
+    task.change(&wanted, false, None).unwrap();
+    task.keep_changes();
+    // Another colour: frames and the commit only, then the logo's effect again.
+    let mut wanted = task.info.settings.clone();
+    wanted.key_colors[1] = Rgb::new(0, 0xFF, 0);
+    let from = sent_count(&s);
+    let info = task.change(&wanted, false, None).unwrap();
+    assert_eq!(info.settings.leds[0].mode, PER_KEY_MODE);
+    let changes = changes_sent(&s, from);
+    assert!(!changes.iter().any(|c| c[2] == LEDS && c[3] == f(3) && c[4] == 0), "{changes:02x?}");
+    task.keep_changes();
+    // Something else sets a wave on the keys: the page shows it, not the colours per key.
+    s.lock().unwrap().ram[0] = (4, [0, 0, 0, 0, 0, 0, 0x88, 0, 100, 0x13]);
+    let info = task.info().unwrap();
+    assert_eq!(info.settings.leds[0].mode, WAVE);
+    let mut wanted = info.settings.clone();
+    wanted.leds[0].mode = PER_KEY_MODE;
+    let from = sent_count(&s);
+    task.change(&wanted, false, None).unwrap();
+    let changes = changes_sent(&s, from);
+    assert_eq!(&changes[0][2..6], [LEDS, f(3), 0, 0]);
+    assert_eq!(s.lock().unwrap().ram[0].0, 0);
+}
+
+/// The second test report of issue #40 (`fixtures/transcripts/logitech-pro-kda-effects.json`), made after the tester
+/// tried every effect: its first reading (both zones off) and its latest (a colour cycle on the keys, a red breathing
+/// on the logo) read as the keyboard answered, with no request the transcript does not have.
+#[test]
+fn the_second_report_of_issue_40_reads_both_of_its_readings() {
+    let path = format!("{}/tests/fixtures/transcripts/logitech-pro-kda-effects.json", env!("CARGO_MANIFEST_DIR"));
+    let transcript = crate::replay::Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let replay =
+        crate::replay::Replay::new(&transcript, crate::replay::Classifier::Commands(COMMANDS.to_vec())).unwrap();
+    let model = find(0x046D, 0xC339).unwrap();
+    let short: Box<dyn super::super::Hid> = Box::new(replay.collection("short"));
+    let mut task = start_for_replay(
+        Box::new(replay.collection(crate::replay::MAIN)),
+        Some(short),
+        model,
+        0xC339,
+        temp("replay-effects"),
+    )
+    .unwrap();
+    let info = task.info.clone();
+    assert_eq!(info.problem, None);
+    assert!(info.editable && info.readable && !info.can_save);
+    assert_eq!(info.settings.leds[0].mode, OFF);
+    assert_eq!(info.settings.leds[1].mode, OFF);
+    assert_eq!(info.settings.key_colors.len(), 98, "as the report says: the logo has a zone of its own");
+    assert_eq!(info.settings.options.get("keys-sky"), Some(&0));
+    // The latest reading.
+    let info = task.info().unwrap();
+    assert_eq!(info.problem, None);
+    assert_eq!(info.settings.leds[0], Led { mode: CYCLE, brightness: None, color: Rgb::WHITE });
+    assert_eq!(info.settings.options.get("keys-period"), Some(&2000));
+    assert_eq!(info.settings.leds[1], Led { mode: BREATHING, brightness: None, color: Rgb::new(0xFF, 0, 0) });
+    assert_eq!(info.settings.options.get("logo-period"), Some(&992));
+    assert!(replay.sent().iter().all(|(_, r)| effect_of(r) == Effect::Read));
 }
