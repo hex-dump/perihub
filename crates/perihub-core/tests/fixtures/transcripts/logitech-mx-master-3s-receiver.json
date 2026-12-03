@@ -1,0 +1,585 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "046d",
+    "product_id": "c548",
+    "name": "Logitech MX Master 3S For Business through a Logi Bolt receiver"
+  },
+  "family": "hidpp-receiver",
+  "access": "read-only",
+  "slot": 1,
+  "recorded_by": "PeriHub 0.9.9 on windows x86_64",
+  "events": [
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 05 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 02 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 02 b0 35 00 00 00 00 00 01 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 05 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 0b 19",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 4d 58 20 4d 61 73 74 65 72 20 33 53 20 46 6f 72"
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 20 42 75 73 69 6e 65 73 73 00 00 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 02 b0 35 00 00 00 00 00 01 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 03 xx xx xx xx 00 02 b0 35 00 00 00 00 00 01 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 01 42 4c 31 69 01 00 06 00 b0 35 a5 34 b5 f6 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 00 52 42 4d 22 01 00 06 01 b0 35 a5 34 b5 f6 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 05 00 00 00 00 00 01 26",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 0b 23",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 03 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1d 4b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 21 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 07",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 08",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 10 04 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 09",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1b 04 00 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 14 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 15 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 22 50 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 22 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 21 10",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 21 21 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 21 50",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 11",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 22 51",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 12",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 c3",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 13",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 02 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 03 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 15",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 06 70 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 16",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 16 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 17",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 05 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 18",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 30 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 19",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 91 68 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 a1 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 00 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 02 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 16 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e b0 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 61 70 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 20",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 93 00 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 21",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 90 01 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 22",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 22 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 23",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 92 05 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 2b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 2b 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 22 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 0d 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0d 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0d 1b 00 00 c8 e0 32 1f 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 08 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 08 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 08 1b 50 08 01 01",
+      "len": 20
+    }
+  ],
+  "source": "issue #179",
+  "notes": [
+    "MX Master 3S For Business (wireless id b035, HID++ 4.5) in slot 1 of a Logi Bolt receiver (046d:c548), on Windows. Firmware BL1 69.01.0006, RBM 22.01.0006 and a third entity 00.00.0126; DPI 200 to 8000 in steps of 50, 1000 when the report was made; battery 80 %, charging.",
+    "The tester confirmed the firmware and the DPI shown, that Set DPI took effect and that Back to the device's own DPI worked (the write log of the report has two 0x2201 function 3 writes to the mouse, both answered). Whether PeriHub set the DPI again after the mouse slept, and whether the mouse keeps it without PeriHub, were not ticked.",
+    "The four bytes after the firmware's product id in the 0x0003 function 1 answers (a5 34 b5 f6) are the same for both entities: a build number, not the unit's."
+  ],
+  "expect": {
+    "slot": 1,
+    "name": "MX Master 3S For Business",
+    "kind": 3,
+    "protocol": "4.5",
+    "wireless_id": null,
+    "firmware": [
+      "BL1 69.01.0006",
+      "RBM 22.01.0006",
+      " 00.00.0126"
+    ],
+    "dpi": {
+      "min": 200,
+      "max": 8000,
+      "step": 50,
+      "list": []
+    },
+    "onboard": null,
+    "battery_reply": "1004: 50 08 01 01",
+    "read_errors": []
+  }
+}
