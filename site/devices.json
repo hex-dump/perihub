@@ -5580,6 +5580,20 @@
       }
     },
     {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "Lorgar AZAR_WT",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-lorgar-azar-wt.html",
+      "usb_ids": [
+        "320f:5075"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "yjx",
       "brand": "YJX",
       "name": "mouse (YJX receiver)",

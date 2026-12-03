@@ -130,7 +130,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Lamzu Atlantis** on its USB cable | 👁 Read-only |
 | <!-- generated: count coolermaster -->4<!-- end generated --> **Cooler Master mice** (MM530, MM711, MM720, MM730) | 🧪 Lighting only: colour, brightness and mode can be saved at your own risk |
 | **EVGA X12, X20** with a cable | 🧪 Lighting only: on the X12 colour, brightness and off can be saved at your own risk; the X20 is read-only |
-| **EVision keyboards** (<!-- generated: count EVision -->14<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b` and `320f:5000` (a Redragon K580) the lighting, the colours per key and the key assignments can be changed at your own risk; the other ids are read only. Not opened on Linux (the interface also carries what is typed) |
+| **EVision keyboards** (<!-- generated: count EVision -->15<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b` and `320f:5000` (a Redragon K580) the lighting, the colours per key and the key assignments can be changed at your own risk; the other ids are read only. Not opened on Linux (the interface also carries what is typed) |
 | **Roccat Kone Pure, Kone XTD, Kone EMP** | 👁 Profile in use, DPI levels and polling rate |
 | **Keyboards with QMK firmware**: every Vial keyboard, and VIA keyboards you turn on | 🧪 Read; lighting can be changed at your own risk, keymaps are left to VIA and Vial |
 

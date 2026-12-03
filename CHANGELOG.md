@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **EVision Lorgar AZAR_WT (`320f:5075`), read only** ([#178](https://github.com/hex-dump/perihub/issues/178)): its configuration collection (interface 1, usage page ff1c, report id 04 (in 64, out 64 bytes)) and its reports are the ones of the EVision keyboards PeriHub already reads, so it was added automatically from its device request with the same reads (`evision.rs`). On Linux it is not opened, like every EVision keyboard: the vendor collection shares interface 1 with the keyboard (Windows only for now). Nobody has tried it with PeriHub yet: **Test my device** sends a report that moves it up.
+
 ## 0.9.9 — 2026-12-01
 
 PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.

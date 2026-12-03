@@ -176,6 +176,7 @@ pub const MODELS: &[Model] = &[
     keyboard(0x0C45, &[0x7672], "RGB keyboard 0c45 7672", READ),
     keyboard(0x0C45, &[0x7698], "RGB keyboard 0c45 7698", READ),
     keyboard(0x0C45, &[0x8520], "RGB keyboard 0c45 8520", READ),
+    keyboard(0x320F, &[0x5075], "Lorgar AZAR_WT", READ),
 ];
 
 const fn command(prefix: &'static [u8], effect: Effect, name: &'static str) -> Command {

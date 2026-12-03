@@ -958,6 +958,7 @@ they may be changed.
 | RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
 | RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
 | RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
+| Lorgar AZAR_WT | `320f:5075` | — | 👁 Read-only |
 <!-- end generated -->
 
 ## Keyboards with QMK firmware (Vial, VIA)

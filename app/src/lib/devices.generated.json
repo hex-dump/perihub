@@ -1718,6 +1718,11 @@
           "name": "RGB keyboard 0c45 8520",
           "kind": "keyboard",
           "level": "read_only"
+        },
+        {
+          "name": "Lorgar AZAR_WT",
+          "kind": "keyboard",
+          "level": "read_only"
         }
       ]
     },
