@@ -65,6 +65,8 @@ pub struct AppConfig {
     /// The DPI PeriHub sets every time a Logitech device it knows by its features connects, by the
     /// device's settings key (see `UnsupportedDevice::settings_key`).
     pub logitech_dpi: std::collections::HashMap<String, u16>,
+    /// What PeriHub sets on the wheels and buttons of those devices every time they connect, by the same key.
+    pub logitech_controls: std::collections::HashMap<String, crate::hidpp::controls::ControlsWanted>,
     /// The last look PeriHub showed on a Logitech keyboard whose lights it drove, by the keyboard's
     /// settings key: shown in the editor again.
     pub logitech_looks: std::collections::HashMap<String, crate::hidpp::host::Look>,
@@ -94,6 +96,7 @@ impl Default for AppConfig {
             check_updates: true,
             software_macros: Vec::new(),
             logitech_dpi: std::collections::HashMap::new(),
+            logitech_controls: std::collections::HashMap::new(),
             logitech_looks: std::collections::HashMap::new(),
             logitech_drive: Vec::new(),
             qmk_keyboards: Vec::new(),

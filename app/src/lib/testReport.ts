@@ -4,10 +4,10 @@ import type {
 } from "./api";
 import type {
   Battery, DescriptorCollection, DescriptorReports, HidppFeature, HidppLighting, InterfaceFeatures, LedZone, LightsLook, MouseInfo,
-  ReportDevice, SwLed,
+  ReportDevice, SwLed, ControlsWanted, MouseControls,
 } from "./api";
 import { blindText } from "./blind";
-import { effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
+import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 
 const LOGITECH = "046d";
@@ -269,6 +269,57 @@ function backlightReport(b: BacklightReading): string {
   ].join(", ");
 }
 
+const cidText = (cid: number) => `${controlName(cid)} (${cid.toString(16).padStart(4, "0")})`;
+
+/** A SmartShift setting in words: "ratchet, free spin past 10" or "free spin". 255 keeps it ratcheted. */
+function smartShiftText(s: { free_spin: boolean; threshold: number }): string {
+  if (s.free_spin) return "free spin";
+  return s.threshold === 255 ? "ratchet, always" : `ratchet, free spin past ${s.threshold}`;
+}
+
+/** What PeriHub sets on the wheels and buttons at every connection, in words. */
+export function wantedControlsText(w: ControlsWanted | undefined): string {
+  if (!w) return "none";
+  const parts: string[] = [];
+  if (w.smartshift) parts.push(`wheel ${smartShiftText(w.smartshift)}`);
+  if (w.high_resolution !== null) parts.push(`high resolution ${w.high_resolution ? "on" : "off"}`);
+  if (w.wheel_inverted !== null) parts.push(`wheel ${w.wheel_inverted ? "inverted" : "not inverted"}`);
+  if (w.thumb_inverted !== null) parts.push(`thumb wheel ${w.thumb_inverted ? "inverted" : "not inverted"}`);
+  for (const r of w.remaps) parts.push(`${cidText(r.control)} does ${cidText(r.to)}`);
+  return parts.join(", ") || "none";
+}
+
+/** The wheels, buttons and Easy-Switch of a device behind a receiver, for its test report. */
+export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[] {
+  const lines: string[] = [];
+  if (c.smartshift) {
+    lines.push(`Wheel (0x2110): ${smartShiftText(c.smartshift)} (default threshold ${c.smartshift.default_threshold})`);
+  }
+  const w = c.hires_wheel;
+  if (w) {
+    const ratchet = w.ratchet === null ? "" : `, ratchet switch ${w.ratchet ? "ratcheted" : "free"}`;
+    lines.push(
+      `Wheel (0x2121): high resolution ${w.high_resolution ? "on" : "off"}, ${w.inverted ? "inverted" : "not inverted"}, ${w.multiplier} steps per notch${w.has_invert ? "" : ", cannot invert"}${ratchet}${w.diverted ? ", diverted to a program" : ""}`,
+    );
+  }
+  if (c.thumbwheel) {
+    lines.push(`Thumb wheel (0x2150): ${c.thumbwheel.inverted ? "inverted" : "not inverted"}${c.thumbwheel.diverted ? ", diverted to a program" : ""}`);
+  }
+  if (c.controls.length) {
+    const text = c.controls.map((k) => {
+      const remapped = k.mapped_to !== k.cid ? ` does ${cidText(k.mapped_to)}` : "";
+      const diverted = k.reporting !== null && (k.reporting & 0x15) !== 0 ? ", diverted to a program" : "";
+      const fixed = k.targets.length ? "" : ", fixed";
+      return `${cidText(k.cid)}${remapped}${fixed}${diverted}`;
+    });
+    lines.push(`Buttons (0x1b04): ${text.join("; ")}`);
+  }
+  if (c.hosts) lines.push(`Easy-Switch (0x1814): computer ${c.hosts.current + 1} of ${c.hosts.count}`);
+  lines.push(`Wheels and buttons set by PeriHub at every connection: ${wantedControlsText(saved)}`);
+  if (c.replies.length) lines.push(`Wheel and button replies: ${c.replies.join("; ")}`);
+  return lines;
+}
+
 function batteryText(battery: Battery | null): string {
   if (!battery) return "not read";
   return `${battery.estimated ? "about " : ""}${battery.percent}%, ${battery.state}`;
@@ -339,6 +390,7 @@ export function receiverTest(
         `DPI now: ${live.dpi ?? "not read"}`,
         `DPI set by PeriHub at every connection: ${live.saved_dpi ?? "none"}`,
       );
+      if (live.controls) lines.push(...controlsLines(live.controls, live.saved_controls));
       if (live.lighting) {
         const l = live.lighting;
         const control =
@@ -366,7 +418,7 @@ export function receiverTest(
         );
       }
     }
-    const errors = [...device.read_errors, ...(device.lighting?.errors ?? [])];
+    const errors = [...device.read_errors, ...(device.lighting?.errors ?? []), ...(live?.controls?.read_errors ?? [])];
     lines.push(`Could not read: ${errors.join("; ") || "nothing"}`, ...transcriptLines(device.transcript));
   } else {
     lines.push("Paired device: none answered");

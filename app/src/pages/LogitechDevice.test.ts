@@ -10,11 +10,13 @@ const api = vi.hoisted(() => ({
   logitechDriveLights: vi.fn(),
   logitechGiveBackLights: vi.fn(),
   logitechSetBrightness: vi.fn(),
+  logitechSetControl: vi.fn(),
+  logitechResetControls: vi.fn(),
 }));
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.6.7" }));
 
-import type { LogitechLive, ReceiverReport, UnsupportedReceiverDevice } from "../lib/api";
+import type { ControlsWanted, LogitechLive, MouseControl, MouseControls, ReceiverReport, UnsupportedReceiverDevice } from "../lib/api";
 import { acceptNoWarranty } from "../lib/noWarranty";
 import { readOnly } from "../lib/readOnly.svelte";
 import LogitechDevice from "./LogitechDevice.svelte";
@@ -465,5 +467,120 @@ describe("a Logitech device PeriHub knows by its features", () => {
     await open({ receiver: null, device: null });
     expect(screen.getByText(/This device is not connected, or it is asleep/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy test report" })).toBeNull();
+  });
+});
+
+describe("the wheels and buttons of an MX mouse (issue #179)", () => {
+  const control = (cid: number, targets: number[], extra: Partial<MouseControl> = {}): MouseControl => ({
+    cid,
+    task: 0,
+    flags: targets.length ? 0x31 : 0x01,
+    position: 0,
+    group: targets.length ? 3 : 0,
+    group_mask: targets.length ? 0x04 : 0,
+    mapped_to: cid,
+    reporting: 0,
+    targets,
+    ...extra,
+  });
+  const controls = (): MouseControls => ({
+    smartshift: { free_spin: false, threshold: 10, default_threshold: 10 },
+    hires_wheel: { multiplier: 15, has_invert: true, has_ratchet_switch: true, high_resolution: false, inverted: false, diverted: false, ratchet: true },
+    thumbwheel: { diverted: false, inverted: false },
+    controls: [
+      control(0x50, []),
+      control(0x53, [0x53, 0x52, 0x56]),
+      control(0xc3, [0xc3, 0xc4], { reporting: 0x01 }),
+    ],
+    hosts: { count: 3, current: 0 },
+    replies: ["2110 function 0: 02 0a 0a"],
+    read_errors: [],
+  });
+  const none: ControlsWanted = { smartshift: null, high_resolution: null, wheel_inverted: null, thumb_inverted: null, remaps: [] };
+  const mx = { ...device, name: "MX Master 3S For Business" };
+
+  beforeEach(() => {
+    live = { ...live, controls: controls(), controls_changeable: true, saved_controls: none };
+    api.logitechSetControl.mockImplementation(async (_r: number, _s: number, change: { kind: string; control?: number; to?: number }) => {
+      if (change.kind === "remap") {
+        const c = controls();
+        c.controls[1].mapped_to = change.to!;
+        live = { ...live, controls: c, saved_controls: { ...none, remaps: [{ control: change.control!, to: change.to! }] } };
+      }
+    });
+    api.logitechResetControls.mockImplementation(async () => {
+      live = { ...live, controls: controls(), saved_controls: none };
+    });
+  });
+
+  function card() {
+    return screen.getByRole("heading", { name: /Wheels and buttons/ }).closest("section")!;
+  }
+
+  it("shows the wheels, buttons and Easy-Switch as the mouse reports them", async () => {
+    await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
+    const text = card().textContent!;
+    expect(text).toContain("Experimental");
+    expect(text).toContain("ratchet, spins freely past 10");
+    expect(text).toContain("high resolution off (15 steps per notch)");
+    expect(text).toContain("ratchet switch ratcheted");
+    expect(text).toContain("On computer 1 of 3. PeriHub does not switch it");
+    expect(text).toContain("taken by another program");
+    // The left click has no choice; back can do what middle click and forward do.
+    expect(screen.queryByRole("combobox", { name: "What Left click does" })).toBeNull();
+    const back = screen.getByRole("combobox", { name: "What Back does" }) as HTMLSelectElement;
+    expect([...back.options].map((o) => o.textContent)).toEqual(["Its own action", "Middle click", "Forward"]);
+  });
+
+  it("asks for the No warranty box, then remaps a button and puts the mouse's own back", async () => {
+    await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
+    const back = screen.getByRole("combobox", { name: "What Back does" }) as HTMLSelectElement;
+    await fireEvent.change(back, { target: { value: String(0x56) } });
+    expect(api.logitechSetControl).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Change it" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenCalledWith(0xc548, 1, { kind: "remap", control: 0x53, to: 0x56 });
+    expect(screen.getByText("Back now does Forward.")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Back to the device's own wheels and buttons" }));
+    await wait(0);
+    expect(api.logitechResetControls).toHaveBeenCalledWith(0xc548, 1);
+  });
+
+  it("sends the ratchet, the scrolling and the thumb wheel as set on the page", async () => {
+    acceptNoWarranty("controls:MX Master 3S For Business");
+    await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Always ratchet" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Set the ratchet" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "smart_shift", free_spin: false, threshold: 255 });
+    await fireEvent.click(screen.getByRole("checkbox", { name: "High resolution" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Set scrolling" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "hires_wheel", high_resolution: true, inverted: false });
+    const thumb = screen.getAllByRole("checkbox", { name: "Scroll the other way" }).at(-1)!;
+    await fireEvent.click(thumb);
+    await fireEvent.click(screen.getByRole("button", { name: "Set the thumb wheel" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "thumbwheel", inverted: true });
+  });
+
+  it("only shows them on a device PeriHub does not change", async () => {
+    live = { ...live, controls_changeable: false };
+    await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
+    expect(card().textContent).toContain("Read-only");
+    expect(card().querySelectorAll("button, input, select").length).toBe(0);
+  });
+
+  it("offers nothing that changes them in read-only mode", async () => {
+    readOnly.on = true;
+    try {
+      acceptNoWarranty("controls:MX Master 3S For Business");
+      await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
+      expect((screen.getByRole("button", { name: "Set the ratchet" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole("combobox", { name: "What Back does" }) as HTMLSelectElement).disabled).toBe(true);
+    } finally {
+      readOnly.on = false;
+    }
   });
 });

@@ -553,13 +553,34 @@
       "op": "read",
       "data": "11 01 08 1b 50 08 01 01",
       "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 18 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 0a 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 03 00",
+      "len": 20
     }
   ],
   "source": "issue #179",
   "notes": [
     "MX Master 3S For Business (wireless id b035, HID++ 4.5) in slot 1 of a Logi Bolt receiver (046d:c548), on Windows. Firmware BL1 69.01.0006, RBM 22.01.0006 and a third entity 00.00.0126; DPI 200 to 8000 in steps of 50, 1000 when the report was made; battery 80 %, charging.",
     "The tester confirmed the firmware and the DPI shown, that Set DPI took effect and that Back to the device's own DPI worked (the write log of the report has two 0x2201 function 3 writes to the mouse, both answered). Whether PeriHub set the DPI again after the mouse slept, and whether the mouse keeps it without PeriHub, were not ticked.",
-    "The four bytes after the firmware's product id in the 0x0003 function 1 answers (a5 34 b5 f6) are the same for both entities: a build number, not the unit's."
+    "The four bytes after the firmware's product id in the 0x0003 function 1 answers (a5 34 b5 f6) are the same for both entities: a build number, not the unit's.",
+    "Added by hand after the report, so that the replay follows PeriHub 0.10.0, which reads Easy-Switch (0x1814 function 0) on every device that lists it: the root lookup of 0x1814 is answered with index 10, version 1, as in the feature table above, and function 0 with 3 computers, on the first. That last answer was not read from this mouse."
   ],
   "expect": {
     "slot": 1,

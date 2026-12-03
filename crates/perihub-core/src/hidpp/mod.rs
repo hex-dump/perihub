@@ -2,6 +2,7 @@
 //!
 //! References: libratbag (MIT) and data read from the real device.
 
+pub mod controls;
 pub mod direct;
 pub mod host;
 pub mod keyboard_state;
@@ -60,6 +61,12 @@ pub mod feature {
     pub const FULL_KEY_CUSTOMIZATION: u16 = 0x1B05;
     pub const DISABLE_CONTROLS: u16 = 0x4523;
     pub const LOGI_MODIFIERS: u16 = 0x8051;
+    /// Special keys and mouse buttons, version 4 and up: the controls and their remapping.
+    pub const REPROG_CONTROLS_V4: u16 = 0x1B04;
+    /// The ratchet of the scroll wheel (SmartShift).
+    pub const SMART_SHIFT: u16 = 0x2110;
+    pub const HIRES_WHEEL: u16 = 0x2121;
+    pub const THUMBWHEEL: u16 = 0x2150;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -111,6 +118,10 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::FULL_KEY_CUSTOMIZATION,
     feature::DISABLE_CONTROLS,
     feature::LOGI_MODIFIERS,
+    feature::REPROG_CONTROLS_V4,
+    feature::SMART_SHIFT,
+    feature::HIRES_WHEEL,
+    feature::THUMBWHEEL,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -174,7 +185,26 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     // The list of the keyboard's controls: its size, then one entry at a time.
     (feature::CONTROL_LIST, 0),
     (feature::CONTROL_LIST, 1),
+    // The wheels, buttons and Easy-Switch of the MX mice (docs/protocols/logitech-mouse-controls.md): SmartShift
+    // (0), the high-resolution wheel's capabilities, mode and ratchet switch (0, 1, 3), the thumb wheel's status (1),
+    // the controls' count, information and reporting (0, 1, 2).
+    (feature::SMART_SHIFT, 0),
+    (feature::HIRES_WHEEL, 0),
+    (feature::HIRES_WHEEL, 1),
+    (feature::HIRES_WHEEL, 3),
+    (feature::THUMBWHEEL, 1),
+    (feature::REPROG_CONTROLS_V4, 0),
+    (feature::REPROG_CONTROLS_V4, 1),
+    (feature::REPROG_CONTROLS_V4, 2),
 ];
+
+/// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
+/// function 1, the device would leave this one), and a control's reporting flags, which divert its presses to
+/// a program (0x1B04 function 3 with a flags byte other than 0). Only a control's remapping is sent there.
+fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
+    (feature == feature::CHANGE_HOST && function != 0)
+        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && params.get(2).copied().unwrap_or(0) != 0)
+}
 
 /// Functions that read or change, by their first parameter: 0 reads ("get"), anything else changes
 /// (see docs/protocols/logitech-keyboard-lighting.md). A read-only device gets them only with 0.
@@ -935,6 +965,9 @@ impl HidppDevice {
         // Every call that is not a read changes something, if only in RAM: none in read-only mode.
         let change =
             (!is_read_call(feature, function, params)).then(|| format!("HID++ {feature:#06x} function {function}"));
+        if is_never_sent(feature, function, params) {
+            return Err(Error::Invalid(format!("PeriHub never sends HID++ {feature:#06x} function {function}")));
+        }
         if let Some(kind) = &change {
             crate::writes::allow(&self.label, kind, params)?;
         }
