@@ -191,6 +191,14 @@ def with_entry(source: str, entry: str) -> str:
 def with_changelog_line(text: str, line: str) -> str:
     """CHANGELOG.md with a line at the end of "### New devices" under "## Unreleased" (the section is made, first,
     when there is none)."""
+    if not re.search(r"^## Unreleased$", text, re.M):
+        # Right after a release the heading has become "## X.Y.Z — DATE": a new one goes above the newest version,
+        # as release.py bump expects (the summary paragraph is written when the release is made).
+        first = re.search(r"^## ", text, re.M)
+        at = first.start() if first else len(text)
+        text = text[:at] + "## Unreleased\n\n" + text[at:]
+        if not first:
+            text = text.rstrip("\n") + "\n"
     start = text.find("\n## Unreleased\n")
     if start < 0:
         raise Fail("CHANGELOG.md has no Unreleased section")

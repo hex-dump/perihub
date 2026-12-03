@@ -1337,7 +1337,9 @@ mod tests {
     fn the_table_is_what_the_sources_name() {
         let ids: Vec<(u16, u16)> =
             MODELS.iter().flat_map(|m| m.product_ids.iter().map(|&p| (m.vendor_id, p))).collect();
-        assert_eq!(ids.len(), 14);
+        // One id per model (checked next): the count follows the table, so adding a sibling id, by hand or by
+        // tools/auto_add.py, does not break this test.
+        assert_eq!(ids.len(), MODELS.len());
         assert!(MODELS.iter().all(|m| m.product_ids.len() == 1 && m.kind == Kind::Keyboard));
         assert!(MODELS.iter().all(|m| m.interface == Some(1) && m.usage_page == Some(0xFF1C)));
         let mut sorted = ids.clone();
