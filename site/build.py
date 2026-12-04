@@ -187,6 +187,29 @@ def rows_of(index_html: str) -> dict:
     return rows
 
 
+def misplaced_supported(index_html: str, all_models: list) -> list:
+    """Supported models that the catalogue on the main page does not list as supported: a model with no row of its own
+    in the Supported group, or still named by a row of another level (a row with data-catalog and no `supported`)."""
+    own, shared = set(), {}
+    for attrs in re.findall(r'<tr class="dev"([^>]*)>', index_html):
+        catalog = re.search(r'data-catalog="([^"]*)"', attrs)
+        names = [html.unescape(n) for n in re.search(r'data-models="([^"]*)"', attrs).group(1).split("|") if n]
+        if not catalog or "supported" in catalog.group(1).split(":"):
+            own.update(names)
+        else:
+            for n in names:
+                shared.setdefault(n, []).append(catalog.group(1))
+    problems = []
+    for m in all_models:
+        if m["level"] != "supported":
+            continue
+        if m["name"] not in own:
+            problems.append(f"{m['name']} is supported but has no row in the Supported group of index.html")
+        if m["name"] in shared:
+            problems.append(f"{m['name']} is supported but the row {shared[m['name']]} of index.html, which is not a supported one, still names it")
+    return problems
+
+
 def connection(m: dict) -> str:
     if m["kind"] == "receiver":
         return "A USB receiver: wireless devices connect through it."
@@ -779,6 +802,8 @@ def main() -> None:
     devices = json.loads((SITE / "devices.json").read_text())["devices"]
     all_models = models(devices)
     rows = rows_of(index_html)
+    if problems := misplaced_supported(index_html, all_models):
+        sys.exit("The catalogue of index.html is wrong:\n  " + "\n  ".join(problems))
     # The catalogue row of a supported model says who confirmed it.
     for m in all_models:
         if m["level"] != "supported" or not credit(m):

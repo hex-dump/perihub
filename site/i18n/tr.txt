@@ -508,11 +508,11 @@ Linux'ta tepkisel aydınlatma ve makro tuşları için ikinci bir udev kuralı g
 @a19bfcb2 Other SteelSeries devices
 Diğer SteelSeries cihazları
 
-@08c744fe The Apex 3 TKL is tested on Windows and 
-Apex 3 TKL, Windows'ta ve Linux'ta test edildi; bir kullanıcı Rival 700 / Rival 710'u Windows'ta doğruladı.
+@65216e8e The Apex 3 TKL is tested on Windows and 
+Apex 3 TKL, Windows'ta ve Linux'ta test edildi; kullanıcılar Apex Pro'yu ve Rival 700 / Rival 710'u Windows'ta doğruladı.
 
-@9f978631 The Apex Pro, 7, 7 TKL and 5 can have th
-Apex Pro, 7, 7 TKL ve 5'te parlaklık değiştirilebilir; ayrıca bir renk ve ekran için bir görüntü kaydedilmeden gönderilebilir. Diğer 32 SteelSeries faresi (Rival, Sensei, Aerox, Prime, Kana, Kinzu) ayarlarını bildiremez; bu yüzden DPI, yoklama hızı ve renkler tek tek gönderilir ve hiçbir zaman kaydedilmez. <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> tanınır, ancak PeriHub ona henüz hiçbir şey göndermez.
+@7b7bbac8 The Apex 7, 7 TKL and 5 can have their b
+Apex 7, 7 TKL ve 5'te parlaklık değiştirilebilir; ayrıca bir renk ve ekran için bir görüntü kaydedilmeden gönderilebilir. Diğer 32 SteelSeries faresi (Rival, Sensei, Aerox, Prime, Kana, Kinzu) ayarlarını bildiremez; bu yüzden DPI, yoklama hızı ve renkler tek tek gönderilir ve hiçbir zaman kaydedilmez. <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> tanınır, ancak PeriHub ona henüz hiçbir şey göndermez.
 
 @cb25ea12 GameSense is not available yet. SteelSer
 GameSense henüz mevcut değildir. SteelSeries Sonar ve Moments kapsam dışıdır.
@@ -526,8 +526,8 @@ macOS yok ve Windows yükleyicisi henüz kod imzalı değil.
 @f68bc435 Which SteelSeries devices are fully supp
 Hangi SteelSeries cihazları tam olarak destekleniyor?
 
-@6cb022f5 The Apex 3 TKL keyboard and the Rival 70
-Apex 3 TKL klavye ve Rival 700 / Rival 710 fare gerçek donanımda test edildi. Apex Pro, 7, 7 TKL, 5 ve diğer 32 fare deneyseldir, Apex 3 ise yalnızca tanınır.
+@8961df48 The Apex 3 TKL and Apex Pro keyboards an
+Apex 3 TKL ve Apex Pro klavyeler ile Rival 700 / Rival 710 fare gerçek donanımda test edildi. Apex 7, 7 TKL, 5 ve diğer 32 fare deneyseldir, Apex 3 ise yalnızca tanınır.
 
 @fe648a1d Can I keep SteelSeries GG running?
 SteelSeries GG çalışırken PeriHub'ı kullanabilir miyim?

@@ -508,11 +508,11 @@ No Linux, a iluminação reativa e as teclas de macro precisam de uma segunda re
 @a19bfcb2 Other SteelSeries devices
 Outros dispositivos SteelSeries
 
-@08c744fe The Apex 3 TKL is tested on Windows and 
-O Apex 3 TKL foi testado no Windows e no Linux; um usuário confirmou o Rival 700 / Rival 710 no Windows.
+@65216e8e The Apex 3 TKL is tested on Windows and 
+O Apex 3 TKL foi testado no Windows e no Linux; usuários confirmaram o Apex Pro e o Rival 700 / Rival 710 no Windows.
 
-@9f978631 The Apex Pro, 7, 7 TKL and 5 can have th
-Nos Apex Pro, 7, 7 TKL e 5 dá para mudar o brilho, além de enviar uma cor e uma imagem para o display sem salvá-las. Os outros 32 mouses da SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) não conseguem informar suas configurações, então DPI, taxa de polling e cores são enviados um de cada vez e nunca salvos. O <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> é reconhecido, mas o PeriHub ainda não envia nada a ele.
+@7b7bbac8 The Apex 7, 7 TKL and 5 can have their b
+Nos Apex 7, 7 TKL e 5 dá para mudar o brilho, além de enviar uma cor e uma imagem para o display sem salvá-las. Os outros 32 mouses da SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) não conseguem informar suas configurações, então DPI, taxa de polling e cores são enviados um de cada vez e nunca salvos. O <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> é reconhecido, mas o PeriHub ainda não envia nada a ele.
 
 @cb25ea12 GameSense is not available yet. SteelSer
 O GameSense ainda não está disponível. O SteelSeries Sonar e o Moments estão fora do escopo.
@@ -526,8 +526,8 @@ Sem macOS, e o instalador do Windows ainda não tem assinatura de código.
 @f68bc435 Which SteelSeries devices are fully supp
 Quais dispositivos SteelSeries são totalmente compatíveis?
 
-@6cb022f5 The Apex 3 TKL keyboard and the Rival 70
-O teclado Apex 3 TKL e o mouse Rival 700 / Rival 710 foram testados em hardware real. Os Apex Pro, 7, 7 TKL, 5 e os outros 32 mouses são experimentais, e o Apex 3 é só reconhecido.
+@8961df48 The Apex 3 TKL and Apex Pro keyboards an
+Os teclados Apex 3 TKL e Apex Pro e o mouse Rival 700 / Rival 710 foram testados em hardware real. Os Apex 7, 7 TKL, 5 e os outros 32 mouses são experimentais, e o Apex 3 é só reconhecido.
 
 @fe648a1d Can I keep SteelSeries GG running?
 Posso deixar o SteelSeries GG em execução?

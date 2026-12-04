@@ -508,11 +508,11 @@ En Linux, la iluminación reactiva y las teclas de macro necesitan una segunda r
 @a19bfcb2 Other SteelSeries devices
 Otros dispositivos SteelSeries
 
-@08c744fe The Apex 3 TKL is tested on Windows and 
-El Apex 3 TKL está probado en Windows y en Linux; un usuario confirmó el Rival 700 / Rival 710 en Windows.
+@65216e8e The Apex 3 TKL is tested on Windows and 
+El Apex 3 TKL está probado en Windows y en Linux; unos usuarios confirmaron el Apex Pro y el Rival 700 / Rival 710 en Windows.
 
-@9f978631 The Apex Pro, 7, 7 TKL and 5 can have th
-En los Apex Pro, 7, 7 TKL y 5 se puede cambiar el brillo, además de enviar un color y una imagen para la pantalla sin guardarlos. Los otros 32 ratones de SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) no pueden informar de sus ajustes, así que los DPI, la frecuencia de sondeo y los colores se envían uno por uno y nunca se guardan. El <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> se reconoce, pero PeriHub todavía no le envía nada.
+@7b7bbac8 The Apex 7, 7 TKL and 5 can have their b
+En los Apex 7, 7 TKL y 5 se puede cambiar el brillo, además de enviar un color y una imagen para la pantalla sin guardarlos. Los otros 32 ratones de SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) no pueden informar de sus ajustes, así que los DPI, la frecuencia de sondeo y los colores se envían uno por uno y nunca se guardan. El <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> se reconoce, pero PeriHub todavía no le envía nada.
 
 @cb25ea12 GameSense is not available yet. SteelSer
 GameSense aún no está disponible. SteelSeries Sonar y Moments quedan fuera.
@@ -526,8 +526,8 @@ Sin macOS, y el instalador de Windows aún no está firmado digitalmente.
 @f68bc435 Which SteelSeries devices are fully supp
 ¿Qué dispositivos SteelSeries son totalmente compatibles?
 
-@6cb022f5 The Apex 3 TKL keyboard and the Rival 70
-El teclado Apex 3 TKL y el ratón Rival 700 / Rival 710 se han probado en hardware real. Los Apex Pro, 7, 7 TKL, 5 y los otros 32 ratones son experimentales, y el Apex 3 solo se reconoce.
+@8961df48 The Apex 3 TKL and Apex Pro keyboards an
+Los teclados Apex 3 TKL y Apex Pro y el ratón Rival 700 / Rival 710 se han probado en hardware real. Los Apex 7, 7 TKL, 5 y los otros 32 ratones son experimentales, y el Apex 3 solo se reconoce.
 
 @fe648a1d Can I keep SteelSeries GG running?
 ¿Puedo dejar SteelSeries GG en ejecución?

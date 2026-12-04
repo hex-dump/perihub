@@ -508,11 +508,11 @@ W Linuksie podświetlenie reaktywne i klawisze makr wymagają drugiej reguły ud
 @a19bfcb2 Other SteelSeries devices
 Inne urządzenia SteelSeries
 
-@08c744fe The Apex 3 TKL is tested on Windows and 
-Apex 3 TKL jest przetestowany w Windows i w Linuksie; użytkownik potwierdził Rival 700 / Rival 710 w Windows.
+@65216e8e The Apex 3 TKL is tested on Windows and 
+Apex 3 TKL jest przetestowany w Windows i w Linuksie; użytkownicy potwierdzili Apex Pro i Rival 700 / Rival 710 w Windows.
 
-@9f978631 The Apex Pro, 7, 7 TKL and 5 can have th
-W Apex Pro, 7, 7 TKL i 5 można zmieniać jasność, a także wysyłać jeden kolor i obraz na wyświetlacz bez zapisywania ich. Pozostałe 32 myszy SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) nie potrafią zgłosić swoich ustawień, więc DPI, częstotliwość odpytywania i kolory są wysyłane pojedynczo i nigdy nie zapisywane. <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> jest rozpoznawany, ale PeriHub na razie nic do niego nie wysyła.
+@7b7bbac8 The Apex 7, 7 TKL and 5 can have their b
+W Apex 7, 7 TKL i 5 można zmieniać jasność, a także wysyłać jeden kolor i obraz na wyświetlacz bez zapisywania ich. Pozostałe 32 myszy SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) nie potrafią zgłosić swoich ustawień, więc DPI, częstotliwość odpytywania i kolory są wysyłane pojedynczo i nigdy nie zapisywane. <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> jest rozpoznawany, ale PeriHub na razie nic do niego nie wysyła.
 
 @cb25ea12 GameSense is not available yet. SteelSer
 GameSense nie jest jeszcze dostępny. SteelSeries Sonar i Moments nie wchodzą w zakres.
@@ -526,8 +526,8 @@ Brak macOS, a instalator dla Windows nie jest jeszcze podpisany cyfrowo.
 @f68bc435 Which SteelSeries devices are fully supp
 Które urządzenia SteelSeries są w pełni obsługiwane?
 
-@6cb022f5 The Apex 3 TKL keyboard and the Rival 70
-Klawiatura Apex 3 TKL i mysz Rival 700 / Rival 710 zostały przetestowane na prawdziwym sprzęcie. Apex Pro, 7, 7 TKL, 5 i pozostałe 32 myszy są eksperymentalne, a Apex 3 jest tylko rozpoznawany.
+@8961df48 The Apex 3 TKL and Apex Pro keyboards an
+Klawiatury Apex 3 TKL i Apex Pro oraz mysz Rival 700 / Rival 710 zostały przetestowane na prawdziwym sprzęcie. Apex 7, 7 TKL, 5 i pozostałe 32 myszy są eksperymentalne, a Apex 3 jest tylko rozpoznawany.
 
 @fe648a1d Can I keep SteelSeries GG running?
 Czy mogę zostawić SteelSeries GG uruchomiony?
