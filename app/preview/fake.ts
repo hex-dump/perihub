@@ -306,6 +306,62 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
     pending_undo: false,
     raw: [],
   } as PeripheralInfo);
+  // A Razer keyboard with the lighting changes (BlackWidow V3): brightness, game mode, macro light, effects, a colour.
+  status.peripherals.unshift({
+    key: "1532:024e",
+    vendor_id: 0x1532,
+    product_id: 0x024e,
+    brand: "Razer",
+    model: "BlackWidow V3",
+    kind: "keyboard",
+    source: "OpenRazer (facts only)",
+    tested: false,
+    profiles: 1,
+    firmware: "1.02",
+    battery: null,
+    active_profile: null,
+    active_dpi: null,
+    readable: true,
+    settings: {
+      dpi_levels: [],
+      polling_hz: null,
+      options: { game_mode: 0 },
+      leds: [{ mode: 0, brightness: 70, color: "#000000" }],
+    },
+    limits: {
+      dpi: null,
+      polling_hz: [],
+      options: [{ id: "game_mode", label: "Game mode", values: [[0, "Off"], [1, "On"]] }],
+      leds: [{ name: "Keyboard", modes: [], brightness_step: 1, color: false }],
+    },
+    buttons: [],
+    details: [],
+    blind: [
+      { id: "color", label: "One colour, not saved", kind: { type: "color" }, last: null },
+      {
+        id: "effect",
+        label: "Lighting effect, saved in the keyboard",
+        kind: {
+          type: "effect",
+          effects: [
+            { name: "Off (no effect)", colors: 0, speeds: [] },
+            { name: "Wave, left to right", colors: 0, speeds: [] },
+            { name: "Reactive, one colour", colors: 1, speeds: [[1, "Short"], [2, "Medium"], [3, "Long"]] },
+            { name: "Starlight, two colours", colors: 2, speeds: [[1, "Slow"], [2, "Medium"], [3, "Fast"]] },
+          ],
+        },
+        last: null,
+        remembered: true,
+      },
+      { id: "macro_effect_unsaved", label: "Macro light, not saved", kind: { type: "choice", values: ["Off", "Static", "Blinking"] }, last: null },
+    ],
+    editable: true,
+    can_save: false,
+    changes_stay: true,
+    problem: null,
+    pending_undo: false,
+    raw: [],
+  } as PeripheralInfo);
   status.qmk = [
     { key: "feed:0001", vendor_id: 0xfeed, product_id: 1, brand: "Keychron", name: "Q1", vial: true, enabled: true, open: true, denied: false },
     { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "Custom", name: "Lily58", vial: false, enabled: false, open: false, denied: false },
