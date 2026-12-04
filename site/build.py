@@ -60,6 +60,13 @@ LEVELS = {
 }
 # The apps the main page names as the ones PeriHub replaces.
 REPLACES = {"SteelSeries": "SteelSeries GG", "Logitech": "Logitech G HUB", "Corsair": "Corsair iCUE", "Razer": "Razer Synapse"}
+# The maker's own app that owners of a brand search to get rid of, for the titles of the model pages. A brand missing here
+# has no app PeriHub names: its page says "the <brand> app".
+VENDOR_APPS = {"Logitech": "G HUB", "Razer": "Synapse", "SteelSeries": "GG", "Corsair": "iCUE", "ASUS": "Armoury Crate"}
+# The old Logitech mice with HID++ 1.0 were made for Logitech Gaming Software, which Logitech no longer offers; the Bolt and
+# Unifying receivers were never G HUB's (Logi Options+ pairs them).
+LGS_MICE = {"G9", "G9x", "G9x (Call of Duty MW3 Edition)", "G500", "G500s", "G700", "G700s"}
+OPTIONS_PLUS = {"Logi Bolt receiver", "Unifying receiver"}
 KINDS = {"mouse": "Mouse", "keyboard": "Keyboard", "receiver": "Receiver"}
 DEVICE_REQUEST = "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml"
 # Where the supported models were tested, from their test reports: the page of a model says so instead of
@@ -286,19 +293,75 @@ def lead_text(m: dict) -> str:
     return f"PeriHub recognizes the {full}, a {kind}, on Windows and on Linux. Nobody has tried it with PeriHub yet."
 
 
-def description(m: dict) -> str:
-    full = full_name(m)
-    state = {
-        "supported": "tested on real hardware",
-        "experimental": "experimental, nobody has tried it yet",
-        "read_only": "read-only, nobody has tried it yet",
-        "by_memory_format": "support depends on the memory format the mouse reports",
-        "recognized": "recognized, not supported yet",
-    }[m["level"]]
-    replaces = f" instead of {REPLACES[m['brand']]}" if m["brand"] in REPLACES else ""
-    ids = ", ".join(m["usb_ids"][:3]) + ("…" if len(m["usb_ids"]) > 3 else "")
-    ids = f" USB id {ids}." if ids else ""
-    return f"{full} in PeriHub, a free open-source app{replaces} for Windows and Linux: {state}.{ids}"
+def vendor_app(m: dict) -> str | None:
+    """The name of the maker's app for the model, or None when PeriHub does not name one for the brand."""
+    if m["brand"] == "Logitech":
+        if m["name"] in LGS_MICE:
+            return "Logitech Gaming Software"
+        if m["name"] in OPTIONS_PLUS:
+            return "Logi Options+"
+    return VENDOR_APPS.get(m["brand"])
+
+
+def model_title(m: dict) -> str:
+    """What an owner searches: the model, and the software they want to do without. Around 60 characters: the
+    ending "for Windows & Linux" goes first when the title is long, the model and the brand never."""
+    full, app = full_name(m), vendor_app(m)
+    without = f"Software Without {app}" if app else f"Software Without the {m['brand']} App"
+    for ending in (" for Windows & Linux", ""):
+        text = f"{full}: {without}{ending} | PeriHub"
+        if len(text) <= 70:
+            break
+    return text
+
+
+# The state of a supported model in a description: what its page says it was tested on.
+TESTED_SHORT = {
+    "devices/steelseries-rival-700-rival-710.html": "a user's report read it on Windows; no DPI or polling rate change is confirmed yet",
+}
+
+
+def description(m: dict, row: dict | None) -> str:
+    """The level said honestly, then what PeriHub does with the model (the sentences of its row on the main page, and
+    what is particular to the model). About 160 characters: the closing words go first when it is long, and a sentence
+    that limits what the model can do is never dropped."""
+    level = m["level"]
+    if level == "supported":
+        where = TESTED_ON.get(m["page"])
+        if m["page"] in TESTED_SHORT:
+            state = f"supported, {TESTED_SHORT[m['page']]}."
+        elif where:
+            state = f"supported, tested on real hardware {where}."
+        else:
+            state = "supported, tested on real hardware."
+    else:
+        state = {
+            "experimental": "experimental, nobody has tried it yet.",
+            "read_only": "read-only, PeriHub shows its settings and changes nothing.",
+            "by_memory_format": "supported, experimental or read-only, by the memory format it reports.",
+            "recognized": "not supported yet, PeriHub sends nothing to it.",
+        }[level]
+    sentences = []
+    if row and level not in ("by_memory_format", "recognized"):
+        text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
+        # A row shared by several models says what PeriHub does with all of them: when it speaks of "them", it says who.
+        if row["count"] > 1 and re.search(r"\b(them|they|their|those)\b", text, re.I):
+            text = f"{row['name']}: {text}"
+        sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
+    note = f"Particular to this model: {m['note']}." if m.get("note") else ""
+    limits = re.compile(r"\b(only|not|never|nothing|cannot|until|read-only|without|wait)\b", re.I)
+    app = vendor_app(m)
+    closings = [f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source.", ""]
+    head, kept = f"{full_name(m)}: {state}", []
+    for i, sentence in enumerate(sentences):
+        if len(" ".join([head, *kept, sentence])) <= 150 or limits.search(sentence) or not kept:
+            kept.append(sentence)
+    body = " ".join([head, *kept, *([note] if note else [])])
+    for closing in closings:
+        text = f"{body} {closing}".strip()
+        if len(text) <= 165:
+            break
+    return text
 
 
 def help_box(m: dict, full: str) -> str:
@@ -571,8 +634,8 @@ def main() -> None:
         }.items():
             body = body.replace(key, chunk)
         extra = {
-            "TITLE": esc(f"{full} on Windows and Linux | PeriHub"),
-            "DESCRIPTION": esc(description(m)),
+            "TITLE": esc(model_title(m)),
+            "DESCRIPTION": esc(description(m, row)),
             "KIND": KINDS[m["kind"]],
             "BRAND": esc(m["brand"]),
             "FULL_NAME": esc(full),
