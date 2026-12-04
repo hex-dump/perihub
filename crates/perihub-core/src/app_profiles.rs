@@ -59,6 +59,9 @@ struct State {
     /// Until when the mouse behind a receiver is left alone after it did not answer (see [`MOUSE_PAUSE`]), and
     /// which mouse (product id): the pause survives that mouse going away and coming back, not another mouse.
     mouse_paused_until: Option<(Instant, u16)>,
+    /// When App profiles last switched the mouse, and to which profile. Each switch also gets a line in the log
+    /// (never the app in focus), so that a mouse dropping off its receiver can be lined up with them (issue #124).
+    mouse_switched: Option<(Instant, u8)>,
 }
 
 pub struct AppProfileEngine {
@@ -246,6 +249,16 @@ impl AppProfileEngine {
                 state.lighting = None;
             }
             if state.mouse_connected != status.mouse.is_some() {
+                // Lines a mouse that drops off its receiver up with the last switch (issue #124).
+                if state.mouse_connected
+                    && state.profiles.enabled
+                    && let Some((at, to)) = state.mouse_switched
+                {
+                    log::info!(
+                        "app profiles: the mouse went away {} s after the last switch (to profile {to})",
+                        at.elapsed().as_secs()
+                    );
+                }
                 state.mouse_connected = status.mouse.is_some();
                 state.mouse = None;
                 state.mouse_before = None;
@@ -342,38 +355,36 @@ impl AppProfileEngine {
         // through the mouse's thread, which takes its turns on the receiver with everything else PeriHub sends.
         let mouse = self.manager.mouse()?;
         self.state.lock().unwrap().mouse_asked = Some(Instant::now());
+        // It gives the profile to go back to later, and the switch it sent (from, to), if any.
         let result = mouse.call(move |m| {
             let active = m.active_profile()?;
             // Back to the profile in use before the first rule, if it is still enabled.
-            let go_back = |m: &mut crate::mouse::MouseTask| -> Result<()> {
-                if let Some(prev) = before.filter(|&prev| prev != active)
-                    && !m.switch_profile_if_enabled(prev)?
-                {
+            let go_back = |m: &mut crate::mouse::MouseTask| -> Result<Option<(u8, u8)>> {
+                if let Some(prev) = before.filter(|&prev| prev != active) {
+                    if m.switch_profile_if_enabled(prev)? {
+                        return Ok(Some((active, prev)));
+                    }
                     log::warn!("app profiles: profile {prev} is disabled on the mouse; staying on {active}");
                 }
-                Ok(())
+                Ok(None)
             };
             match target {
                 // Already the active one: nothing to send, not even a reading of the profile list.
                 // Remember the profile in use before the first rule, to go back to it later.
-                Some(number) if number == active => Ok(before.or(Some(active))),
+                Some(number) if number == active => Ok((before.or(Some(active)), None)),
                 Some(number) => {
                     if m.switch_profile_if_enabled(number)? {
-                        Ok(before.or(Some(active)))
+                        Ok((before.or(Some(active)), Some((active, number))))
                     } else {
                         log::warn!("app profiles: profile {number} is disabled on the mouse; skipping");
-                        go_back(m)?;
-                        Ok(None)
+                        Ok((None, go_back(m)?))
                     }
                 }
-                None => {
-                    go_back(m)?;
-                    Ok(None)
-                }
+                None => Ok((None, go_back(m)?)),
             }
         });
-        let back = match result {
-            Ok(back) => back,
+        let (back, switched) = match result {
+            Ok(done) => done,
             // The mouse stopped answering in the middle of it: whether the switch got there is not known, and
             // sending it again, or the next one, to a mouse that does not answer is what must not happen. It is
             // left alone for a while; the next switch reads its active profile first.
@@ -392,6 +403,10 @@ impl AppProfileEngine {
         let mut state = self.state.lock().unwrap();
         state.mouse = target;
         state.mouse_before = back;
+        if let Some((from, to)) = switched {
+            log::info!("app profiles: mouse switched from profile {from} to {to}");
+            state.mouse_switched = Some((Instant::now(), to));
+        }
         Ok(())
     }
 }
@@ -589,6 +604,38 @@ mod tests {
         assert_eq!(reads(), 1);
         assert_eq!(sim.lock().unwrap().requests - requests, 2);
         assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]]);
+    }
+
+    /// Issue #124: every switch App profiles send is remembered (and logged), and only those: a rule whose
+    /// profile is already the active one sends nothing and leaves no trace.
+    #[test]
+    fn only_the_switches_sent_to_the_mouse_are_noted() {
+        let (task, sim) = sim_mouse(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(1) },
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(3) },
+            ],
+        };
+        let engine = AppProfileEngine::with_debounce(manager, profiles, Vec::new(), Duration::ZERO);
+        engine.devices_changed(&status);
+        let switched = || engine.state.lock().unwrap().mouse_switched.map(|(_, to)| to);
+
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        assert_eq!(switched(), None, "profile 1 was already active");
+
+        let before = Instant::now();
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(switched(), Some(3));
+        assert!(engine.state.lock().unwrap().mouse_switched.is_some_and(|(at, _)| at >= before));
+
+        // No rule: back to profile 1, which is a switch too.
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        assert_eq!(switched(), Some(1));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3], [0, 1]]);
     }
 
     /// The simulated mouse behind a LIGHTSPEED receiver.
