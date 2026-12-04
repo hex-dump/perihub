@@ -46,7 +46,7 @@
 | **Logitech G502 X Wireless** mouse, with its cable | ✅ ([#15](https://github.com/hex-dump/perihub/issues/15)) | Not yet ¹ | Profiles, DPI, buttons and macros, confirmed by a user on a real mouse |
 | **Logitech G300** mouse | ✅ ([#21](https://github.com/hex-dump/perihub/issues/21)) | Not yet | Its three profiles, read and edited, confirmed by a user on a real G300 |
 | **SteelSeries Rival 700 / Rival 710** mouse | ✅ ([#97](https://github.com/hex-dump/perihub/issues/97)) | Not yet | Recognized and read without errors by a user; nobody has reported a DPI or polling rate change yet |
-| **SteelSeries Apex Pro** keyboard | ✅ ([#111](https://github.com/hex-dump/perihub/issues/111)) | Not yet | Confirmed by a user on a real keyboard; firmware and brightness read, brightness, one colour and the display changed |
+| **SteelSeries Apex Pro** keyboard | ✅ ([#111](https://github.com/hex-dump/perihub/issues/111)) | Not yet | Confirmed by a user on a real keyboard: one colour for the whole keyboard and for groups of keys, and a picture on the display. Firmware and brightness are read; nobody has reported a brightness change yet |
 | **Razer Naga Trinity** mouse | ✅ ([#163](https://github.com/hex-dump/perihub/issues/163)) | Not yet | DPI and polling rate, confirmed by a user on a real mouse |
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
