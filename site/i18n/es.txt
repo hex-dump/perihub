@@ -5,7 +5,7 @@ alternativa-g-hub.html
 Alternativa a G HUB gratuita y de código abierto, Windows y Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa a G HUB gratuita y de código abierto para Windows y Linux: DPI, botones, iluminación y macros en ratones Logitech G. Sin cuenta, sin telemetría.
+Alternativa a G HUB gratuita y de código abierto para Windows y Linux: DPI, botones, iluminación y macros en ratones (mouse) Logitech G. Sin cuenta, sin telemetría.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
@@ -14,7 +14,7 @@ alternativa-razer-synapse.html
 Alternativa a Razer Synapse gratuita y de código abierto | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa de código abierto a Razer Synapse para Windows y Linux. 76 ratones y 69 teclados reconocidos, de momento todos experimentales o de solo lectura. Sin cuenta.
+Alternativa de código abierto a Razer Synapse para Windows y Linux. 76 ratones (mouse) y 69 teclados reconocidos, de momento todos experimentales o de solo lectura. Sin cuenta.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
@@ -32,16 +32,16 @@ alternativa-corsair-icue.html
 Alternativa a Corsair iCUE gratuita y de código abierto | PeriHub
 
 @description corsair-icue-alternative.html
-Alternativa de código abierto a Corsair iCUE para Windows y Linux. 26 ratones y 23 teclados leídos, un color probado, ninguno probado aún en hardware real. Sin cuenta.
+Alternativa de código abierto a Corsair iCUE para Windows y Linux. 26 ratones (mouse) y 23 teclados leídos, un color probado, ninguno probado aún en hardware real. Sin cuenta.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
 
 @title logitech-gaming-software-alternative.html
-Alternativa a Logitech Gaming Software para ratones G antiguos | PeriHub
+Alternativa a Logitech Gaming Software para ratones (mouse) G antiguos | PeriHub
 
 @description logitech-gaming-software-alternative.html
-¿Has perdido Logitech Gaming Software? PeriHub lee los ratones G9, G500 y G700 antiguos, cambia los DPI del G500s y el G700s y gestiona los ratones G más nuevos. Gratis, sin cuenta.
+¿Has perdido Logitech Gaming Software? PeriHub lee los ratones (mouse) G9, G500 y G700 antiguos, cambia los DPI del G500s y el G700s y gestiona los ratones G más nuevos. Gratis, sin cuenta.
 
 @switch
 Idioma

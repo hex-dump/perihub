@@ -345,13 +345,18 @@ def description(m: dict, row: dict | None) -> str:
             "recognized": "not supported yet, PeriHub sends nothing to it.",
         }[level]
     sentences = []
-    if row and level not in ("by_memory_format", "recognized"):
+    own = ""  # what applies to this model alone, from its own data
+    if m["brand"] == "Razer" and m.get("note"):
+        # The row of the main page counts the whole family ("76 mice", "on 27 of them"): the note says what this model has.
+        own = f"On this model PeriHub offers: {m['note']}."
+    elif row and level not in ("by_memory_format", "recognized"):
         text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
-        # A row shared by several models says what PeriHub does with all of them: when it speaks of "them", it says who.
-        if row["count"] > 1 and re.search(r"\b(them|they|their|those)\b", text, re.I):
-            text = f"{row['name']}: {text}"
+        if row["count"] > 1 and not row["name"].startswith("Devices on"):
+            # A row shared by several models speaks of them together: on one model's page it speaks of that model.
+            text = re.sub(r"\b(They|they|Their|their|them)\b", lambda w: {"They": "It", "they": "it", "Their": "Its", "their": "its", "them": "it"}[w.group(0)], text)
+        text = text.replace("; battery on the wireless ones", "; the battery if it is wireless")
         sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
-    note = f"Particular to this model: {m['note']}." if m.get("note") else ""
+    note = f"Particular to this model: {m['note']}." if m.get("note") and not own else ""
     limits = re.compile(r"\b(only|not|never|nothing|cannot|until|read-only|without|wait)\b", re.I)
     app = vendor_app(m)
     closings = [f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source.", ""]
@@ -359,7 +364,7 @@ def description(m: dict, row: dict | None) -> str:
     for i, sentence in enumerate(sentences):
         if len(" ".join([head, *kept, sentence])) <= 150 or limits.search(sentence) or not kept:
             kept.append(sentence)
-    body = " ".join([head, *kept, *([note] if note else [])])
+    body = " ".join([head, *kept, *([own] if own else []), *([note] if note else [])])
     for closing in closings:
         text = f"{body} {closing}".strip()
         if len(text) <= 165:
