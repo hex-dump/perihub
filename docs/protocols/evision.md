@@ -94,7 +94,7 @@ The lighting header (8 bytes, both layouts):
 | Byte | Meaning |
 |---|---|
 | 0 | mode, a number from the list below |
-| 1 | brightness, 0 (off) to 4 |
+| 1 | brightness, 0 (off) to 4 in OpenRGB and OpenEVision; a Redragon K580 (`320f:5000`) answered 5 (issue #117), which PeriHub reads as 100 % and writes back unchanged when the brightness is not changed |
 | 2 | speed, 0 (fastest) to 5 (slowest); 3 is the normal setting |
 | 3 | direction, a number: OpenRGB V1 writes its own direction numbers, 0 left and 1 right for the waves and the colour wheel, 2 up and 3 down for the vertical rainbow; OpenEVision writes 0 to 3 ("Direction 1" to "4") and says their meaning depends on the mode and is not documented |
 | 4 | random colour: 0 or 1 when written on layout 1 (OpenRGB V1 and OpenEVision); OpenRGB's V2 writes 255 |
@@ -189,7 +189,7 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
   on `320f:5041` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
-  (mode not in the list, brightness over 4, speed over 5) makes the page read-only with the reason.
+  (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
 - On `320f:505b` and `320f:5000` only, at every reading: the header, the key table (seven reads from `c0`) and the
   colours per key (seven reads of command `10` from 0, 378 bytes). A keyboard that does not answer the colours, or
   refuses them, is not asked for them again while it stays connected, and the page says why.

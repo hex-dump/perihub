@@ -59,7 +59,10 @@ const COLUMNS: usize = 21;
 const COLOR_PACKET: usize = 54;
 const _: () = assert!((LEDS * 3).is_multiple_of(COLOR_PACKET) && COLOR_PACKET <= DATA_MAX);
 
-const MAX_BRIGHTNESS: u8 = 4;
+/// OpenRGB and OpenEVision give 0 to 4; the K580 of issue #117 answers 5, which is accepted as the highest step.
+const MAX_BRIGHTNESS: u8 = 5;
+/// The highest step that is 100 %.
+const FULL_BRIGHTNESS: u8 = 4;
 const MAX_SPEED: u8 = 5;
 const MAX_DIRECTION: u8 = 3;
 /// One step of the brightness, in percent.
@@ -279,7 +282,7 @@ fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
     if h[2] > MAX_SPEED {
         problems.push(format!("speed {}", h[2]));
     }
-    let led = Led { mode: h[0], brightness: Some(h[1].min(MAX_BRIGHTNESS) * STEP), color: Rgb::from_bytes(&h[5..8]) };
+    let led = Led { mode: h[0], brightness: Some(h[1].min(FULL_BRIGHTNESS) * STEP), color: Rgb::from_bytes(&h[5..8]) };
     let settings = Settings {
         options: BTreeMap::from([(SPEED.to_string(), u16::from(h[2]))]),
         leds: vec![led],
@@ -647,7 +650,10 @@ impl Evision {
         // Where the direction or the random colour flag are not offered, they go back as they were read.
         let mut header = last.header;
         header[0] = new.mode;
-        header[1] = brightness / STEP;
+        // A keyboard that was read at a step above 100 % (5) keeps it when the brightness shown is not changed.
+        if !(brightness == FULL_BRIGHTNESS * STEP && last.header[1] > FULL_BRIGHTNESS) {
+            header[1] = brightness / STEP;
+        }
         header[2] = speed;
         if let Some(direction) = option(DIRECTION, MAX_DIRECTION)? {
             header[3] = direction;
@@ -1116,6 +1122,29 @@ mod tests {
     }
 
     #[test]
+    fn a_brightness_of_5_is_read_as_full_and_kept_unless_changed() {
+        // The K580 of issue #117 answers 5: not out of range, shown as 100 %.
+        let state = keyboard_505b();
+        state.lock().unwrap().memory[1] = 5;
+        let mut task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x505B), 0x505B, true, temp("five")).unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(task.info.editable);
+        assert_eq!(task.info.settings.leds[0].brightness, Some(100));
+        // Another mode with the brightness left alone keeps the 5.
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 5;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..2], [5, 5]);
+        // A lower brightness is a normal step.
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(50);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..2], [5, 2]);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
     fn a_kept_change_stays_and_an_unchanged_one_sends_nothing() {
         let state = keyboard_505b();
         let mut task =
@@ -1385,7 +1414,7 @@ mod tests {
         assert!(problems.is_empty());
         assert_eq!(settings.leds[0], Led { mode: 18, brightness: Some(0), color: Rgb { r: 1, g: 2, b: 3 } });
         assert_eq!(settings.options[SPEED], 5);
-        let (_, problems) = decode(&[0, 5, 6, 0, 0, 0, 0, 0]);
+        let (_, problems) = decode(&[0, 6, 6, 0, 0, 0, 0, 0]);
         assert_eq!(problems.len(), 3, "{problems:?}");
     }
     /// A key table as a K580 has it: keys, modifiers, an Fn key, media, and entries no source describes.
@@ -1704,35 +1733,16 @@ mod tests {
         }
     }
 
-    /// The K580 of issue #117, answering from its transcript: everything it was asked then, and nothing for the
-    /// colours per key, which PeriHub 0.9.7 did not read (the replay test leaves this transcript out until a report
-    /// from a version that reads them).
+    /// The K580 of issue #117, answering from its transcript (the report of PeriHub 0.9.8, brightness 5, with the
+    /// colours per key).
     #[test]
     fn the_k580_reads_its_keys_from_its_own_answers() {
-        use crate::replay::{Classifier, MAIN, Replay, ReplayHid, Transcript};
-        struct NoColors(ReplayHid);
-        impl super::super::Hid for NoColors {
-            fn write(&self, data: &[u8]) -> Result<usize> {
-                if data.get(3) == Some(&READ_COLORS) { Ok(data.len()) } else { super::super::Hid::write(&self.0, data) }
-            }
-            fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
-                super::super::Hid::read_timeout(&self.0, buf, ms)
-            }
-            fn send_feature(&self, data: &[u8]) -> Result<()> {
-                self.0.send_feature(data)
-            }
-            fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.get_feature(buf)
-            }
-            fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.report_descriptor(buf)
-            }
-        }
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-k580.json");
         let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
         let m = model(0x320F, 0x5000);
         let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
-        let task = start_for_test(Box::new(NoColors(replay.collection(MAIN))), m, 0x5000, true, temp("k580")).unwrap();
+        let task = start_for_test(Box::new(replay.collection(MAIN)), m, 0x5000, true, temp("k580")).unwrap();
         let info = &task.info;
         assert_eq!(info.problem, None);
         assert!(info.editable);
@@ -1740,8 +1750,9 @@ mod tests {
             "Key table".into(),
             "128 entries: 94 keys, 7 modifiers, 3 media, 3 Fn, 21 not described: 16× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05".into()
         )));
-        assert!(info.details.contains(&("Colours per key".into(), "not read: no answer".into())));
-        assert_eq!(info.settings.leds[0].mode, CUSTOM);
+        assert!(info.details.contains(&("Colours per key".into(), "126 LEDs read".into())));
+        // Static, brightness 5 (shown as 100 %), #ff00ff.
+        assert_eq!(info.settings.leds[0], Led { mode: 6, brightness: Some(100), color: Rgb { r: 255, g: 0, b: 255 } });
         assert_eq!(info.settings.keys.len(), KEY_ENTRIES);
         let keys = info.limits.keys.as_ref().unwrap();
         // Esc, left Shift, the media keys: named and changeable. The Fn entries, the entries ending each group of
@@ -1757,7 +1768,8 @@ mod tests {
             .into_iter()
             .collect();
         assert_eq!(fixed, expected);
-        assert!(info.settings.key_colors.is_empty() && info.limits.key_colors.is_none());
+        assert_eq!(info.settings.key_colors.len(), LEDS);
+        assert!(info.limits.key_colors.is_some());
         assert!(!replay.sent().is_empty());
         let _ = std::fs::remove_dir_all(task.backups());
     }

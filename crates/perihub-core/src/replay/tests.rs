@@ -293,7 +293,6 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// tests of `mouse`. No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
-    ("evision-k580.json", "issue #117: needs a test report from a version that reads the colours per key"),
     (
         "logitech-g502-proteus-core.json",
         "issue #159: needs a test report from a version that reads the lights without colour (0x1300)",

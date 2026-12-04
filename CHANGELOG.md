@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **A Redragon K580 (`320f:5000`) whose lighting brightness reads 5 is no longer read as "unexpected answer"** ([#117](https://github.com/hex-dump/perihub/issues/117)): the tester's header was `06 05 03 00 00 ff 00 ff` (Static, brightness 5, speed 3, #ff00ff), and PeriHub 0.9.8, which took 0 to 4 from OpenRGB and OpenEVision as the only range, turned the changes off. A brightness of 5 is now accepted, shown as 100 %, and written back as 5 unless the brightness is changed; anything over 5 still makes the page read-only. The replay test `evision-k580.json` now plays the 0.9.8 report, with the colours per key.
+
 ## 0.9.9 — 2026-12-01
 
 PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.
