@@ -4,6 +4,14 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech MX Keys Mini keyboard, over Bluetooth (read-only, Windows)** ([issue #181](https://github.com/hex-dump/perihub/issues/181)): PeriHub finds the keyboard (`046d:b369`, the id it has over Bluetooth Low Energy) by its HID++ collection (`ff43/0202`) and gives it the page of a device PeriHub knows by its features: name, firmware, every feature it lists, its battery, its layout, its backlight and the computers it switches between (Easy-Switch). Only reads are sent. The keyboard and consumer-key collections next to it are never opened, and on Linux, where one device node holds all three, PeriHub leaves it closed ([docs/protocols/logitech-usb-hidpp.md](docs/protocols/logitech-usb-hidpp.md)). Changing the backlight, switching the computer and assigning the Fn keys wait for a test report that shows what the keyboard answers.
+
+### Added
+- **The backlight (0x1982) and Easy-Switch (0x1814) of a Logitech keyboard are read** ([issue #181](https://github.com/hex-dump/perihub/issues/181)): the page and the test report of a keyboard that lists these features, on its own connection or behind a receiver, show whether the backlight is on, its modes, its level and how long it stays lit, and how many computers the keyboard has and which one it is connected to. Nothing is changed (`docs/protocols/logitech-keyboard-state.md`).
+
 ## 0.9.9 — 2026-12-01
 
 PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.

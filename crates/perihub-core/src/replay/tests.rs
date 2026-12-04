@@ -290,10 +290,13 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// are still checked by `peripheral::evision`'s tests. The G502 Proteus Core transcript was recorded before PeriHub
 /// read the lights without colour (0x1300): its profile bytes are checked by
 /// `tests/g502_proteus_core_format1.rs`, and the 0x1300 answers of a real one come from libratbag's logs, in the
-/// tests of `mouse`. No answer is invented.
+/// tests of `mouse`. The MX Keys transcript (through a Unifying receiver) was recorded before PeriHub read the hosts
+/// (0x1814) and the backlight (0x1982) of a keyboard: those reads are checked on a simulated keyboard in
+/// `hidpp::keyboard_state` and `hidpp::direct`. No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
     ("evision-k580.json", "issue #117: needs a test report from a version that reads the colours per key"),
+    ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
         "issue #159: needs a test report from a version that reads the lights without colour (0x1300)",

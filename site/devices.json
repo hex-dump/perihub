@@ -537,6 +537,20 @@
       }
     },
     {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "MX Keys Mini",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-mx-keys-mini.html",
+      "usb_ids": [
+        "046d:b369"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "lightspeed",
       "brand": "Logitech",
       "name": "LIGHTSPEED receiver",
