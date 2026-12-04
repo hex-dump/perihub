@@ -124,10 +124,13 @@ def plural(n: int, one: str, many: str) -> str:
 # ---------------------------------------------------------------- pages from templates
 
 
-def render(text: str, values: dict, missing: set, root: str) -> str:
-    """Includes, the optional blocks, the placeholders and the fingerprints of the stylesheet and script."""
+def render(text: str, values: dict, missing: set, root: str, transform=None) -> str:
+    """Includes, the optional blocks, the placeholders and the fingerprints of the stylesheet and script.
+    `transform`, when given, changes the text after the includes and before the optional blocks (the translations)."""
     for _ in range(2):  # a partial may include another
         text = re.sub(r"<!--include (\w[\w-]*)-->", lambda m: (SITE / "partials" / f"{m.group(1)}.html").read_text().strip("\n"), text)
+    if transform:  # before the optional blocks go: the text of "<!--if FLATPAK-->, Flatpak<!--end FLATPAK-->" is one text
+        text = transform(text)
     text = re.sub(
         r"<!--if (\w+)-->(.*?)<!--end \1-->",
         lambda m: "" if m.group(1) in missing else m.group(2),
@@ -454,6 +457,183 @@ def wanted(all_models: list) -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- the pages in other languages
+
+# The five pages written for a search (the alternatives to the makers' apps) exist in these languages, as site/<code>/<slug>.html.
+# The English page is the one source of facts: a translation is a file of site/i18n (<code>.txt) that gives, for each text of
+# the English page, the text in the language, so a fact changed in English fails the build until its translation follows.
+# The app and the rest of the site stay in English, and every translated page says so.
+LANGS = {
+    "it": "Italiano",
+    "de": "Deutsch",
+    "es": "Español",
+    "pt-BR": "Português (Brasil)",
+    "fr": "Français",
+    "pl": "Polski",
+    "tr": "Türkçe",
+}
+TRANSLATED = [
+    "g-hub-alternative.html",
+    "razer-synapse-alternative.html",
+    "steelseries-gg-alternative.html",
+    "corsair-icue-alternative.html",
+    "logitech-gaming-software-alternative.html",
+]
+BLOCK_TAGS = "p|li|ul|ol|div|section|h[1-6]|details|summary|figure|figcaption|article|header|footer|nav|main|table|tr|td|th"
+# The pieces of text a translation replaces, each as (before, text, after): the text of a heading, paragraph, list item,
+# caption or button, and the attributes read aloud (alt, aria-label).
+SEGMENTS = re.compile(
+    "|".join(
+        f"(?:{p})"
+        for p in (
+            rf"(<(h1|h2|h3|p|li|summary|figcaption)\b[^>]*>)((?:(?!<(?:{BLOCK_TAGS})\b).)*?)(</\2>)",
+            r'(<span class="btn-(?:title|sub)">)(.*?)(</span>)',
+            r'(<a class="(?:skip|star)-link"[^>]*>)(.*?)(</a>)',
+            r'(<button class="menu-button"[^>]*>.*?</svg>)([^<]+)(</button>)',
+            r'(<button [^>]*class="copy"[^>]*>)(.*?)(</button>)',
+            r'( alt=")([^"]+)(")',
+            r'( aria-label=")([^"]+)(")',
+        )
+    ),
+    re.S,
+)
+
+
+def squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def key_of(text: str) -> str:
+    return hashlib.sha1(squash(text).encode()).hexdigest()[:8]
+
+
+def split_segment(m: re.Match) -> tuple:
+    """(before, text, after) of a match of SEGMENTS."""
+    groups = [g for g in m.groups() if g is not None]
+    # The paragraph pattern has an inner group for its tag name: (open, tag, text, close).
+    return (groups[0], groups[2], groups[3]) if len(groups) == 4 else tuple(groups)
+
+
+def visible(text: str) -> str:
+    return squash(html.unescape(re.sub(r"<[^>]+>", "", text)))
+
+
+def load_language(code: str) -> dict:
+    """site/i18n/<code>.txt: lines starting with @ open an entry (`@<key> <comment>`, or `@slug <page>`, `@title <page>`,
+    `@description <page>`), the lines after it are its text."""
+    path = SITE / "i18n" / f"{code.lower()}.txt"
+    entries: dict = {}
+    current = None
+    for line in path.read_text().splitlines():
+        if line.startswith("@"):
+            head = line[1:].split(None, 1)
+            current = head[0] if head[0] not in ("slug", "title", "description") else f"{head[0]} {head[1].strip()}"
+            assert current not in entries, f"{path.name}: {current} twice"
+            entries[current] = []
+        elif current is not None and line.strip():
+            entries[current].append(line.strip())
+    return {k: " ".join(v) for k, v in entries.items()}
+
+
+def translate_page(text: str, tr: dict, keep: set, disclaimer: str) -> tuple:
+    """The English page with each of its texts in the language of `tr`: (text, the texts that have no translation, the keys used)."""
+    missing, used = [], set()
+
+    def one(m: re.Match) -> str:
+        before, inner, after = split_segment(m)
+        plain = visible(inner)
+        if plain in keep or not re.search(r"[^\W\d_]{2}", re.sub(r"%%\w+%%", "", plain)):
+            return m.group(0)
+        if inner.strip() == "%%DISCLAIMER%%":
+            return before + disclaimer + after
+        key = key_of(inner)
+        used.add(key)
+        if key not in tr:
+            missing.append(f"@{key} {squash(inner)}")
+            return m.group(0)
+        return before + tr[key] + after
+
+    return SEGMENTS.sub(one, text), missing, used
+
+
+def english_left(text: str) -> str:
+    """The visible text of a page outside its segments and its head: it should be nothing, or a translation missed a text."""
+    text = re.sub(r"<head>.*?</head>", "", text, flags=re.S)
+    text = SEGMENTS.sub("", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return squash(re.sub(r"%%\w+%%|PeriHub", "", squash(html.unescape(text))))
+
+
+def alternates(page: str, slugs: dict) -> dict:
+    """hreflang → site path, for the English page and its translations."""
+    out = {"en": page}
+    for code in LANGS:
+        out[code] = f"{code.lower()}/{slugs[code][page]}"
+    return out
+
+
+def language_switch(current: str, page: str, slugs: dict, label: str) -> str:
+    alts = alternates(page, slugs)
+    here = posixpath.dirname(alts[current]) or "."
+    names = {"en": "English", **LANGS}
+    items = []
+    for code, path in alts.items():
+        if code == current:
+            items.append(f'<li><span aria-current="page">{names[code]}</span></li>')
+        else:
+            items.append(f'<li><a href="{posixpath.relpath(path, here)}" hreflang="{code}" lang="{code}">{names[code]}</a></li>')
+    return f'        <nav class="lang-switch" aria-label="{esc(label)}"><ul>{"".join(items)}</ul></nav>\n'
+
+
+def translate_json_ld(text: str, tr: dict, missing: list, used: set) -> str:
+    """The questions and answers of the page's FAQ data, which repeat texts of the page."""
+
+    def one(m: re.Match) -> str:
+        english = json.loads(f'"{m.group(2)}"')
+        key = key_of(english)
+        used.add(key)
+        if key not in tr:
+            missing.append(f"@{key} {english}")
+            return m.group(0)
+        return f'{m.group(1)}{json.dumps(visible(tr[key]), ensure_ascii=False)}'
+
+    return re.sub(r'("(?:name|text)": )"((?:[^"\\]|\\.)*)"', one, text)
+
+
+def add_languages(text: str, code: str, page: str, slugs: dict, switch_label: str, tr: dict | None = None) -> str:
+    """The language of the page, its hreflang alternates, the language switcher and, on a translation, the note that the app is in English."""
+    if tr:
+        text = text.replace('<html lang="en">', f'<html lang="{code}">', 1)
+        text = text.replace('class="copy" data-copy=', f'class="copy" data-copied="{esc(tr["copied"])}" data-selected="{esc(tr["selected"])}" data-copy=')
+    text = re.sub(r'(<link rel="canonical" href="[^"]*">\n)', lambda m: m.group(1) + hreflang_links(page, slugs), text, count=1)
+    switch = language_switch(code, page, slugs, switch_label)
+    text = re.sub(r'(<p class="crumbs">.*?</p>\n)', lambda m: m.group(1) + switch, text, count=1, flags=re.S)
+    if tr:
+        english = posixpath.relpath(page, f"{code.lower()}")
+        note = tr["note"].replace("%%EN%%", english)
+        text = re.sub(r'(<p class="lead">.*?</p>\n)', lambda m: m.group(1) + f'        <div class="note lang-note"><p>{note}</p></div>\n', text, count=1, flags=re.S)
+    return text
+
+
+def hreflang_links(page: str, slugs: dict) -> str:
+    alts = alternates(page, slugs)
+    links = [(code, BASE_URL + path) for code, path in alts.items()] + [("x-default", BASE_URL + page)]
+    return "".join(f'  <link rel="alternate" hreflang="{code}" href="{url}">\n' for code, url in links)
+
+
+def join_names(names: list, last: str) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" {last} " + names[-1]
+
+
+def translated_disclaimer(tr: dict, disclaimer: str) -> str:
+    """The footer's legal line, in the language: the brands and apps come from the main page, the words around them from the file."""
+    m = re.fullmatch(r"PeriHub is not affiliated with (.*?)\. (.*?) and the product names belong to their respective owners and are used only to describe compatibility\.", disclaimer)
+    assert m, "the footer of index.html changed: update the translated disclaimers (translated_disclaimer in build.py)"
+    brands = join_names(re.split(r", | or ", m.group(1)), tr["or"])
+    apps = join_names(re.split(r", | and ", m.group(2)), tr["and"])
+    return tr["disclaimer-template"].replace("{brands}", brands).replace("{apps}", apps)
+
+
 # ---------------------------------------------------------------- checks
 
 
@@ -493,7 +673,7 @@ class Scan(HTMLParser):
         self.stack.pop()
 
 
-def check(out: Path, device_pages: list, wanted_pages: list) -> None:
+def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list) -> None:
     problems = []
     scans = {}
     for page in sorted(out.rglob("*.html")):
@@ -536,6 +716,31 @@ def check(out: Path, device_pages: list, wanted_pages: list) -> None:
         loc = BASE_URL + ("" if rel == "index.html" else rel)
         if f"<loc>{loc}</loc>" not in sitemap:
             problems.append(f"sitemap.xml lacks {loc}")
+    # Every page with alternates lists itself and the others, each of them exists, is in the sitemap and lists the page back.
+    alternates_of = {}
+    for rel in scans:
+        found = re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', (out / rel).read_text())
+        if found:
+            alternates_of[rel] = {code: url for code, url in found}
+    for rel, alts in alternates_of.items():
+        own = BASE_URL + rel
+        if own not in alts.values():
+            problems.append(f"{rel}: its hreflang alternates do not include the page itself")
+        if "x-default" not in alts or "en" not in alts:
+            problems.append(f"{rel}: its hreflang alternates lack en or x-default")
+        for code, url in alts.items():
+            target = url.removeprefix(BASE_URL)
+            if not url.startswith(BASE_URL) or target not in scans:
+                problems.append(f"{rel}: hreflang {code} points to {url}, which is not a page")
+            elif f"<loc>{url}</loc>" not in sitemap:
+                problems.append(f"{rel}: hreflang {code} points to {url}, which the sitemap does not list")
+            elif code != "x-default" and own not in alternates_of.get(target, {}).values():
+                problems.append(f"{target} does not list {rel} back")
+    for rel in translated_pages:
+        text = (out / rel).read_text()
+        lang = re.search(r'<html lang="([^"]+)"', text).group(1)
+        if lang == "en" or alternates_of.get(rel, {}).get(lang) != BASE_URL + rel:
+            problems.append(f"{rel}: its <html lang> is {lang}, which is not the language it lists itself under")
     if len(re.findall("<loc>", sitemap)) != len(scans):
         problems.append("sitemap.xml lists a page that does not exist")
     if problems:
@@ -596,6 +801,8 @@ def main() -> None:
         url = BASE_URL + ("" if page == "index.html" else page)
         return {**values, "ROOT": root, "PAGE_URL": url, "PAGE_URL_SHORT": url.removeprefix("https://").rstrip("/"), **extra}
 
+    languages = {code: load_language(code) for code in LANGS}
+    slugs = {code: {page: tr[f"slug {page}"] for page in TRANSLATED} for code, tr in languages.items()}
     wanted_models = [m for m in all_models if m["level"] not in ("supported", "recognized")]
     for page in SITE.glob("*.html"):
         extra = {}
@@ -617,6 +824,8 @@ def main() -> None:
             root = ""  # these two write their own links
         source = index_html if page.name == "index.html" else page.read_text()
         text = render(source, page_values(page.name, root, **extra), missing, root)
+        if page.name in TRANSLATED:
+            text = add_languages(text, "en", page.name, slugs, "Language")
         (out / page.name).write_text(text)
 
     template = (SITE / "templates" / "device.html").read_text()
@@ -646,6 +855,45 @@ def main() -> None:
         text = render(body, page_values(m["page"], "../", **extra), missing, "../")
         (out / m["page"]).write_text(text)
 
+    # The translated pages: the English page with its texts changed, and the links to the other translated pages followed.
+    keep = {m["name"] for m in all_models} | {full_name(m) for m in all_models} | {"GitHub", "PeriHub"}
+    translated_pages, problems = [], []
+    for code, tr in languages.items():
+        used = set()
+        disclaimer_text = translated_disclaimer(tr, disclaimer)
+        for brand in {d["brand"] for d in devices}:
+            assert brand in disclaimer_text, f"{code}: the translated footer does not say it is not affiliated with {brand}"
+        for page in TRANSLATED:
+            rel = f"{code.lower()}/{slugs[code][page]}"
+            title_text, description_text = tr[f"title {page}"], tr[f"description {page}"]
+            found = []
+
+            def transform(text: str) -> str:
+                text, missing_here, used_here = translate_page(text, tr, keep, disclaimer_text)
+                text = translate_json_ld(text, tr, missing_here, used_here)
+                text = re.sub(
+                    r"%%ROOT%%(" + "|".join(map(re.escape, TRANSLATED)) + r")(?=[\"#])", lambda m: slugs[code][m.group(1)], text
+                )
+                left = english_left(text)
+                if left:
+                    missing_here.append(f"text outside the segments: {left[:80]}")
+                found.extend(missing_here)
+                used.update(used_here)
+                return text
+
+            source = (SITE / page).read_text()
+            extra = {"TITLE": esc(title_text), "DESCRIPTION": esc(description_text)}
+            text = render(source, page_values(rel, "../", **extra), missing, "../", transform)
+            problems += [f"{rel}: {f}" for f in dict.fromkeys(found)]
+            text = add_languages(text, code, page, slugs, tr["switch"], tr)
+            (out / code.lower()).mkdir(exist_ok=True)
+            (out / rel).write_text(text)
+            translated_pages.append(rel)
+        unused = sorted(k for k in tr if re.fullmatch(r"[0-9a-f]{8}", k) and k not in used)
+        problems += [f"{code}.txt: @{k} is not used by any page: remove it" for k in unused]
+    if problems:
+        sys.exit("The translations are out of step with the English pages:\n  " + "\n  ".join(problems))
+
     for name in ("style.css", "main.js", "devices.json"):
         shutil.copy(SITE / name, out / name)
     for shot in (ROOT / "docs" / "screenshots").glob("*.png"):
@@ -659,7 +907,7 @@ def main() -> None:
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
     )
-    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models])
+    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages)
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 
 

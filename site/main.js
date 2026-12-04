@@ -37,14 +37,14 @@
       let message;
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        message = "Copied";
+        message = button.dataset.copied || "Copied";
       } catch {
         const range = document.createRange();
         range.selectNodeContents(button.parentElement.querySelector(".url"));
         const selection = getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        message = "Link selected: copy it from the menu";
+        message = button.dataset.selected || "Link selected: copy it from the menu";
       }
       status.textContent = "";
       requestAnimationFrame(() => (status.textContent = message));
