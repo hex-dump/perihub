@@ -241,7 +241,27 @@ def does(m: dict, row: dict | None) -> str:
     return "\n".join(out)
 
 
+def credit(m: dict) -> str:
+    """Who tested a supported model, from devices.json (cargo xtask gen, from perihub-core's confirmed.rs): a tester's
+    GitHub login and the issue of the report, or the maintainer. Empty when nobody is recorded."""
+    by = m.get("confirmed_by")
+    if not by:
+        return ""
+    if by.get("maintainer"):
+        return "Tested by the maintainer"
+    login, issue = by["login"], by["issue"]
+    assert re.fullmatch(r"[A-Za-z0-9-]{1,39}", login), f"{m['name']}: {login!r} is not a GitHub login"
+    return (
+        f'Confirmed by <a href="https://github.com/{login}">{login}</a> in '
+        f'<a href="https://github.com/hex-dump/perihub/issues/{issue}">issue #{issue}</a>'
+    )
+
+
 def lead(m: dict) -> str:
+    return lead_text(m) + (f" {credit(m)}." if credit(m) else "")
+
+
+def lead_text(m: dict) -> str:
     full, kind = esc(full_name(m)), m["kind"]
     if m["level"] == "supported":
         where = TESTED_ON.get(m["page"])
@@ -482,6 +502,16 @@ def main() -> None:
     devices = json.loads((SITE / "devices.json").read_text())["devices"]
     all_models = models(devices)
     rows = rows_of(index_html)
+    # The catalogue row of a supported model says who confirmed it.
+    for m in all_models:
+        if m["level"] != "supported" or not credit(m):
+            continue
+        pattern = re.compile(
+            r'(<tr class="dev" data-models="' + re.escape(html.escape(m["name"], quote=False)) + r'"[^>]*>.*?<span class="dev-does">.*?</span>)',
+            re.S,
+        )
+        index_html, _ = pattern.subn(lambda r: r.group(1) + f'<span class="dev-credit">{credit(m)}</span>', index_html, count=1)
+        # A model confirmed lately may still sit in a shared row of the experimental list: its page has the credit.
     for level, (_, _, text) in LEVELS.items():
         if level not in ("supported", "recognized"):
             assert text in index_html, f"the level heading for {level} is not on the main page: update LEVELS in build.py"
@@ -518,7 +548,8 @@ def main() -> None:
             extra = {"TITLE": esc(title), "DESCRIPTION": esc(text)}
         elif page.name in ("index.html", "privacy.html"):
             root = ""  # these two write their own links
-        text = render(page.read_text(), page_values(page.name, root, **extra), missing, root)
+        source = index_html if page.name == "index.html" else page.read_text()
+        text = render(source, page_values(page.name, root, **extra), missing, root)
         (out / page.name).write_text(text)
 
     template = (SITE / "templates" / "device.html").read_text()
