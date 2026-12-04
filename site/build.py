@@ -81,22 +81,22 @@ ARTICLES = {
     ),
     "logitech-gaming-software-alternative.html": (
         "Logitech Gaming Software Alternative for Old G Mice | PeriHub",
-        "Lost Logitech Gaming Software? PeriHub reads the old G9, G500 and G700 mice, changes DPI on the G500s and G700s, and handles newer G mice. Free, no account.",
+        "Lost Logitech Gaming Software? PeriHub reads old G9, G500 and G700 mice, changes DPI on the G500s and G700s, and handles newer G mice. Free, no account.",
     ),
     "logitech-mouse-linux.html": (
         "Logitech Mouse on Linux: DPI, Buttons, Lighting | PeriHub",
         "Set DPI, buttons and lighting on a Logitech G mouse on Linux with PeriHub, and see how it compares with Solaar and Piper. Free and open source.",
     ),
     "razer-synapse-alternative.html": (
-        "Free, Open-Source Synapse Alternative, Windows & Linux | PeriHub",
+        "Free, Open-Source Razer Synapse Alternative | PeriHub",
         "Open-source Razer Synapse alternative for Windows & Linux. 76 mice and 69 keyboards recognized, all experimental or read-only so far. No account.",
     ),
     "corsair-icue-alternative.html": (
-        "Free, Open-Source iCUE Alternative, Windows & Linux | PeriHub",
+        "Free, Open-Source Corsair iCUE Alternative | PeriHub",
         "Open-source Corsair iCUE alternative for Windows & Linux. 26 mice and 23 keyboards read, one colour tried, none tested on hardware yet. No account.",
     ),
     "steelseries-gg-alternative.html": (
-        "Free, Open-Source SteelSeries GG Alternative, Windows & Linux | PeriHub",
+        "Free, Open-Source SteelSeries GG Alternative | PeriHub",
         "Free, open-source SteelSeries GG alternative for Windows & Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
     ),
 }
