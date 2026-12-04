@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can PeriHub save profiles into my G500s or G700s?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. On the G500s and G700s it can change the DPI in use, in the mouse's RAM, which according to libratbag the mouse forgets when unplugged. PeriHub never writes the stored profiles or macros of these old mice, so whatever LGS saved there stays as it is."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is the G400s supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. The only known way to configure it is a raw USB request PeriHub cannot send, and it reads nothing back."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Where did Logitech Gaming Software go?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "According to PeriHub's README, Logitech removed Logitech Gaming Software from its site on 31 October 2026. If you still have the installer, quit LGS before you open PeriHub: two apps talking to the same mouse get in each other's way."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does PeriHub work on Linux?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. There are .deb, .rpm, Flatpak and AppImage files, and an Arch package built from the repository. LGS never had a Linux version."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-light" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 6.5v4"/></symbol>
+    <symbol id="i-macro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="2.5"/><path d="M8 21h10.5a2.5 2.5 0 0 0 2.5-2.5V8"/></symbol>
+  </svg>
+  <!--include header-->
+
+  <main id="main" tabindex="-1">
+    <section class="device-top">
+      <div class="wrap">
+        <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> · <a href="%%ROOT%%#devices">All devices</a> · <a href="%%ROOT%%help-test.html">Wanted: testers</a></p>
+        <p class="eyebrow">Free and open source · Windows and Linux</p>
+        <h1>A Logitech Gaming Software alternative for old G mice</h1>
+        <p class="lead">PeriHub reads the older <b>Logitech G mice</b> that Logitech Gaming Software (LGS) used to configure, with no account and no telemetry. It can change the DPI in use on two of them, and it handles newer G mice by their memory format. This page lists exactly what it does not do.</p>
+        <!--include get-->
+        <div class="note warn">
+          <p><b>The Windows installer is not code-signed yet.</b> If SmartScreen blocks it, click <b>More info, then Run anyway</b>. Quit LGS and turn off its autostart before you open PeriHub: two apps talking to the same device get in each other's way.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>The problem</h2>
+        <div class="device-cols">
+          <div><h3>The software is gone</h3><p>Logitech Gaming Software was the program for the G9, G500, G700 and similar mice. According to PeriHub's README, Logitech removed it from its site on 31 October 2026. LGS ran on Windows only, and Logitech has no configuration software for Linux.</p></div>
+          <div><h3>What PeriHub does instead</h3><p>It talks to the mouse over USB with the HID++ 1.0 protocol, written from the public documentation of the protocol in libratbag. It reads what the mouse stores, and changes only what is listed below. The Windows installer is %%EXE_SIZE%%. No background services, ads or account; MIT license.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>The old HID++ 1.0 mice</h2>
+        <p class="lead">These six models work with their cable only. Nobody has tried them with PeriHub yet, so none counts as tested.</p>
+        <p class="level-line"><span class="led test" aria-hidden="true"></span><b>Experimental</b>: read, and the DPI in use can be changed</p>
+        <ul class="models">
+          <li><a href="%%ROOT%%devices/logitech-g500s.html">G500s</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g700s.html">G700s</a></li>
+        </ul>
+        <p class="small">PeriHub reads the profile in use (DPI levels, polling rate, buttons, name) and the DPI in use. It can change the DPI in use, with a read-back and an undo after 15 seconds. That change is not saved: according to libratbag the mouse forgets it when unplugged, which nobody has confirmed yet.</p>
+        <p class="level-line"><span class="led dep" aria-hidden="true"></span><b>Read-only</b>: shown, nothing changed</p>
+        <ul class="models">
+          <li><a href="%%ROOT%%devices/logitech-g9.html">G9</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g9x.html">G9x</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g9x-call-of-duty-mw3-edition.html">G9x Call of Duty MW3 Edition</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g500.html">G500</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g700.html">G700</a></li>
+        </ul>
+        <p class="small">The sources disagree on how the DPI of these models is coded, so PeriHub only reads it.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>Newer G mice</h2>
+        <p class="lead">Newer G mice keep their settings in onboard memory. PeriHub reads the memory format each mouse reports. A format already tested on another mouse counts as supported; a format PeriHub can write but nobody has tried is experimental; a newer one stays read-only. Your mouse's page says which applies.</p>
+        <p class="level-line"><span class="led ok" aria-hidden="true"></span><b>Supported</b>: tested on real hardware</p>
+        <ul class="models">
+          <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
+        </ul>
+        <p class="level-line"><span class="led dep" aria-hidden="true"></span><b>Depends on the mouse</b>: by memory format</p>
+        <ul class="models">
+          <li><a href="%%ROOT%%devices/logitech-g502-proteus-core.html">G502 Proteus Core</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g502-proteus-spectrum.html">G502 Proteus Spectrum</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g302.html">G302</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g303.html">G303</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g402.html">G402</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g403.html">G403</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g900.html">G900</a></li>
+          <li><a href="%%ROOT%%devices/logitech-g903.html">G903</a></li>
+        </ul>
+        <p class="level-line"><span class="led test" aria-hidden="true"></span><b>Experimental</b>: recognized, nobody has tried it yet</p>
+        <ul class="models">
+          <li><a href="%%ROOT%%devices/logitech-g600.html">G600</a></li>
+        </ul>
+        <p class="small">Experimental means changes are at your own risk, with a warning on screen and a <b>No warranty</b> box before the first save. Each save is backed up and undone after 15 seconds unless you keep it. See the <a href="%%ROOT%%#devices">full device list</a> for the rest.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>Switching from LGS</h2>
+        <ol class="steps">
+          <li><b>Download</b> PeriHub above and install it.</li>
+          <li><b>Quit LGS</b> and turn off its autostart. PeriHub shows a warning while LGS runs, since it keeps its own copy of a mouse's profiles and may write it back.</li>
+          <li>Plug the mouse in with its cable and open PeriHub: it appears in the sidebar with what it stores.</li>
+        </ol>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>Not there yet</h2>
+        <div class="limits-box">
+          <ul class="limits">
+            <li>PeriHub never writes the memory of the G9, G9x, G500, G500s, G700 and G700s: the profiles and macros saved by LGS stay as they are, and you cannot edit them here.</li>
+            <li>The DPI change on the G500s and G700s lasts until you unplug the mouse. The G9, G9x, G500 and G700 are read-only.</li>
+            <li>The G400s is not supported.</li>
+            <li>None of these old mice has been tried with PeriHub yet. A test report from an owner changes that.</li>
+            <li>PeriHub does not run on macOS.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>Questions</h2>
+        <div class="device-cols">
+          <div>
+            <details class="note"><summary>Can PeriHub save profiles into my G500s or G700s?</summary><p>No. On the G500s and G700s it can change the DPI in use, in the mouse's RAM, which according to libratbag the mouse forgets when unplugged. PeriHub never writes the stored profiles or macros of these old mice, so whatever LGS saved there stays as it is.</p></details>
+            <details class="note"><summary>Is the G400s supported?</summary><p>No. The only known way to configure it is a raw USB request PeriHub cannot send, and it reads nothing back.</p></details>
+          </div>
+          <div>
+            <details class="note"><summary>Where did Logitech Gaming Software go?</summary><p>According to PeriHub's README, Logitech removed Logitech Gaming Software from its site on 31 October 2026. If you still have the installer, quit LGS before you open PeriHub: two apps talking to the same mouse get in each other's way.</p></details>
+            <details class="note"><summary>Does PeriHub work on Linux?</summary><p>Yes. There are .deb, .rpm, Flatpak and AppImage files, and an Arch package built from the repository. LGS never had a Linux version.</p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <h2>More from PeriHub</h2>
+        <ul class="models">
+          <li><a href="%%ROOT%%g-hub-alternative.html">Logitech G HUB alternative</a></li>
+          <li><a href="%%ROOT%%logitech-mouse-linux.html">Logitech mouse on Linux</a></li>
+          <li><a href="%%ROOT%%">PeriHub home</a></li>
+          <li><a href="%%ROOT%%help-test.html">Wanted: testers</a></li>
+          <li><a href="%%ROOT%%#devices">All devices</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>
