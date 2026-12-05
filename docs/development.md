@@ -138,7 +138,7 @@ box, the read-back and the undo). It becomes supported when a tester's report sh
 (a `test/…` branch) lets a tester try it earlier; nothing waits for it. The confirmations are data, in one
 table: `crates/perihub-core/src/confirmed.rs`, which lists the USB ids of devices of other brands and
 Corsair devices, and the Logitech memory formats (profile format and sector size), each with the
-issue whose report confirmed it. The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
+issue whose report confirmed it and the GitHub login of its author (`cargo xtask confirm` reads it with `gh`, or takes `--login`; the website thanks them from `site/devices.json`). The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
 the interface shows it as tested, and `mouse::support` reads the formats from the same table.
 
 ```sh

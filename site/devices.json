@@ -14,6 +14,9 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "maintainer": true
       }
     },
     {
@@ -42,6 +45,9 @@
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "maintainer": true
       }
     },
     {
@@ -114,6 +120,10 @@
       "wireless_id": "409f",
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "Fomius",
+        "issue": 15
       }
     },
     {
@@ -717,6 +727,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "omeggga",
+        "issue": 21
       }
     },
     {
@@ -2523,6 +2537,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "ProtoMixing",
+        "issue": 97
       }
     },
     {
@@ -2672,6 +2690,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "ProtoMixing",
+        "issue": 111
       }
     },
     {
@@ -3260,6 +3282,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "culteasyup",
+        "issue": 163
       },
       "note": "DPI up to 16000, polling rate"
     },
