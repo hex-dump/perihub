@@ -287,11 +287,12 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// transcript was rebuilt from values, with no bytes, and has no answer for the battery read of
 /// the receiver page (the G303 does list 0x1004, so the read is right). The K580 transcript has no
 /// answer for the colours per key (command 10), which PeriHub 0.9.7 did not read; its other answers
-/// are still checked by `peripheral::evision`'s tests. The G502 Proteus Core transcript was recorded before PeriHub
-/// read the lights without colour (0x1300): its profile bytes are checked by
-/// `tests/g502_proteus_core_format1.rs`, and the 0x1300 answers of a real one come from libratbag's logs, in the
-/// tests of `mouse`. The MX Keys transcript (through a Unifying receiver) was recorded before PeriHub read the hosts
-/// (0x1814) and the backlight (0x1982) of a keyboard: those reads are checked on a simulated keyboard in
+/// are still checked by `peripheral::evision`'s tests. The first G502 Proteus Core transcript (issue #159) was
+/// recorded before PeriHub read the lights without colour (0x1300), so it has no answer for them: it stays for its
+/// profile bytes, which `tests/g502_proteus_core_format1.rs` checks, and that mouse is replayed from its second
+/// report, `logitech-g502-proteus-core-193.json` (issue #193), which has the 0x1300 answers of a real one. The MX
+/// Keys transcript (through a Unifying receiver) was recorded before PeriHub read the hosts (0x1814) and the
+/// backlight (0x1982) of a keyboard: those reads are checked on a simulated keyboard in
 /// `hidpp::keyboard_state` and `hidpp::direct`. The BlackWidow V4 X transcript (a real one, issue #169) was recorded
 /// when PeriHub only read that keyboard: it now also reads the macro light and shows the brightness and the game mode
 /// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
@@ -302,7 +303,8 @@ const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
-        "issue #159: needs a test report from a version that reads the lights without colour (0x1300)",
+        "issue #159: recorded before the lights without colour (0x1300) were read; the mouse is replayed from \
+         logitech-g502-proteus-core-193.json (issue #193), this file stays for its profile bytes",
     ),
     (
         "razer-blackwidow-v4-x.json",
