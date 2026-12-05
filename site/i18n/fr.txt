@@ -391,8 +391,8 @@ Sur 27 souris, une couleur peut être envoyée sans être enregistrée, sous un 
 @7152a68a Keyboards (69)
 Claviers (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Lecture seule, sous Windows : firmware, disposition, luminosité du rétroéclairage, mode jeu et batterie. Le BlackWidow V4 Mini HyperSpeed est expérimental (luminosité, mode jeu, voyant des macros, effets et une couleur) et reste pour l'instant le seul clavier Razer que PeriHub ouvre sous Linux.
+@e1e52abd Read only, on Windows: firmware, layout,
+Lecture seule, sous Windows : firmware, disposition, luminosité du rétroéclairage, mode jeu et batterie. Les familles BlackWidow V3 et V4, la Huntsman, l'Ornata V3 et la Cynosa V2 sont expérimentales (luminosité, mode jeu, lumière des macros, effets et une couleur, d'après les données d'OpenRazer), sous Windows ; la BlackWidow V4 Mini HyperSpeed est pour l'instant le seul clavier Razer que PeriHub ouvre sous Linux.
 
 @3ab4d69c Safety net
 Filet de sécurité

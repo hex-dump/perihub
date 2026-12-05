@@ -1,7 +1,9 @@
 # Razer keyboards
 
-How PeriHub talks to a Razer keyboard. **No keyboard has been tried with PeriHub yet.** PeriHub reads every
-keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed, as an experimental feature (see "Changes"). The
+How PeriHub talks to a Razer keyboard. **Only reads of one keyboard (a BlackWidow V4 X) have been tried with PeriHub.**
+PeriHub reads every keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed and, from OpenRazer's facts alone,
+the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, as an experimental feature (see
+"Changes" and "The other keyboards PeriHub changes"). The
 transport is the one of the Razer mice (`razer-mice.md`): one 90-byte feature report, number 0, read back after a
 wait, with the status, transaction id, command class and id, arguments and an XOR checksum. The facts below were
 found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0, commit cd5c424) and are written here in
@@ -21,7 +23,7 @@ claims, such as a receiver shared with a mouse.
 | Wait before reading the answer | the same place | 600 µs on a cable, 4.9 ms through a HyperSpeed receiver |
 | Battery and charging | the keyboards whose daemon offers the battery, where both reads use the same transaction id | `1f` on a cable, `9f` through the receiver, `3f` for the BlackWidow V3 Pro on its cable |
 | Backlight brightness | the read of the backlight (LED `05`) from the stored values (`01`): the extended command or the standard one | extended with `1f`, `3f` or `9f`; standard with `ff` |
-| Game mode | the read of the game mode light (LED `08`) from the stored values, where the daemon offers the game mode | `ff`; left out on the Huntsman V2 and V2 Tenkeyless, which read it from another storage |
+| Game mode | the read of the game mode light (LED `08`) from the stored values, where the daemon offers the game mode | `ff`; the Huntsman V2 and V2 Tenkeyless read it without storage, with `1f`: only read, and changed, where PeriHub changes the keyboard |
 | Firmware, layout | the same on every keyboard | `ff` |
 
 A keyboard with no brightness or game mode read in OpenRazer is not asked for it.
@@ -77,8 +79,9 @@ Status `05` means the keyboard does not take the command: PeriHub then shows tha
 
 ## Changes
 
-Only on the BlackWidow V4 Mini HyperSpeed, on its cable and through its receiver. PeriHub sends nothing else to a
-keyboard than the reads above, the two reads of the macro light below, and the commands in the tables below. Every
+Only on the keyboards listed here and in "The other keyboards PeriHub changes": the BlackWidow V4 Mini HyperSpeed, on its cable
+and through its receiver, in the tables, and the others with the transaction ids and effects of their own table.
+PeriHub sends nothing else to a keyboard than the reads above, the two reads of the macro light below, and the commands in the tables below. Every
 transaction id is the one OpenRazer sends for that keyboard and command. The brightness and game mode changes use
 the same transaction id as their reads, and the custom frame and the lighting effects the one of the brightness.
 
@@ -169,14 +172,59 @@ always on screen, and does not read the stored effect there. A V4 Mini has no ke
 not have this light at all: if it answers the read with status `05`, or with an answer that does not look right, PeriHub
 leaves the macro light out, shows why and sends nothing to it.
 
+## The other keyboards PeriHub changes
+
+The commands are the ones of the tables above, the same bytes, as OpenRazer's driver builds them. What differs per
+keyboard is written into `razer_keyboard_models.rs` by `tools/openrazer_facts.py --keyboards`, which stops unless the
+driver and the daemon give it each fact in the shape PeriHub sends it: the transaction id of every effect (stored, on the
+backlight), of the rows of the custom frame and of the command that shows them, of the brightness change and of the
+macro light's effect; the effects the daemon offers and the driver builds; the numbers the daemon sends the wave. A
+keyboard whose facts do not fit stays read-only (the Huntsman V3 Pro 8KHz and V3 HE: the driver picks their storage while
+it runs). The brightness is changed only where OpenRazer reads it back, and always with the extended command (`0f 04`);
+where OpenRazer reads it with the standard one (`03 83`, `ff`: Huntsman V2 Analog, Mini Analog, V3 Pro, V3 Pro Mini) that
+read is the read-back.
+
+| Keyboards | Effects (stored) | Custom frame: rows, show | Macro light's effect | Wave: right, left | Not offered |
+|---|---|---|---|---|---|
+| BlackWidow V3, V3 TK, V3 Pro on its cable | `3f` | `1f`, `3f` | not stored, `3f` | 1, 2 | |
+| BlackWidow V3 Pro through its receiver | `9f` | `9f`, `9f` | not stored, `3f` | 1, 2 | |
+| BlackWidow V3 Mini HyperSpeed, cable / receiver | `1f` / `9f` | same as the effects | not stored `1f` / stored `ff` | 1, 2 | |
+| BlackWidow V4, V4 Pro, V4 75% | `1f` | `1f`, `1f`, **no answer read** | not stored, `1f` | 1, 2 | |
+| BlackWidow V4 X | `1f`, except static and reactive `3f` | `1f`, `1f` | not stored, `1f` | 1, 2 | |
+| BlackWidow V4 Tenkeyless and Low-profile Tenkeyless HyperSpeed, cable / receiver | `1f` / `9f` | same as the effects | no macro light in the daemon | 1, 2 | |
+| Huntsman, Elite (9 rows), Tournament Edition, Mini, Mini JP | `3f` | `3f`, `3f` | not stored, `3f` | 1, 0 | |
+| Huntsman V2, V2 Tenkeyless | `1f` | `1f`, `1f` | stored, `ff`; game mode not stored, `1f` | 1, 2 | |
+| Huntsman V2 Analog, Mini Analog | `1f` | `1f`, `1f` | stored, `ff` | 1, 2 | starlight |
+| Huntsman V3 Pro, V3 Pro Mini | `1f` | `1f`, `1f` | stored, `ff` | 1, 2 (Mini: 1, 0) | |
+| Huntsman V3 Pro TKL | `1f` | `1f`, `1f` | none in the driver; no brightness read, so no brightness change | 1, 2 | |
+| Ornata V3, V3 (alternate): 1 row of 10 | `1f` | `1f`, `1f` | not stored, `1f` | 1, 2 | reactive, starlight |
+| Ornata V3 Tenkeyless: 1 row of 8 | `1f` | `1f`, `1f` | not stored, `1f` | 1, 2 | starlight |
+| Ornata V3 X, V3 X (alternate): 1 row of 1 | `1f` | `1f`, `1f` | not stored, `1f` | | breathing with random colours, wave, reactive, starlight |
+| Cynosa V2 | `1f` | `1f`, `1f` | stored, `ff` | 1, 0 | |
+
+The daemon sends a wave to the right as 1 and to the left as 2; where a keyboard takes 0 and 1 (its `WAVE_DIRS`) it sends
+the first of them for what the keyboard does not have, so PeriHub sends 1 for left to right and 0 for right to left.
+The custom frame is as large as the daemon's matrix for the keyboard (rows up to 9, columns up to 23; a row is sent with
+the size `47` OpenRazer gives every keyboard). On the BlackWidow V4, V4 Pro and V4 75% OpenRazer sends the rows and the
+command that shows them without reading an answer ("some devices don't like us asking for responses"): PeriHub sends
+them the same way, waits the keyboard's usual time after each one, and cannot tell whether the keyboard took them.
+The macro light's state is read and sent stored with `ff` on every keyboard whose daemon has a macro light; the
+Huntsman V3 Pro TKL has its state but OpenRazer's driver names no effect for it.
+
+**What a tester has confirmed:** only reads of a BlackWidow V4 X (firmware, brightness with `1f`, game mode with `ff`,
+layout with `ff`), in [issue #170](https://github.com/hex-dump/perihub/issues/170). No change has been tried on any of
+these keyboards; they are experimental until a report says what happened.
+
 ## Left out for now
 
 - **The ripple effect**, as above: it needs the key presses.
 - Colours for single keys or groups: the frame's rows and columns are known, but no source PeriHub may use says which
-  key sits at which position of the V4 Mini's matrix.
+  key sits at which position of the matrix of a keyboard.
 - The device mode, key remapping, the Hypershift layer, macros and onboard profiles. Key remapping,
   the Hypershift layer and profiles are not described by any source PeriHub may use: they would need USB captures
   of Razer Synapse from a tester. OpenRazer gives the V4 Mini no polling rate, no idle time and no low-battery
   threshold.
-- Changes on the other keyboards: the same commands exist for many of them, but PeriHub changes none until a
-  tester has confirmed the V4 Mini.
+- Changes on the keyboards not listed above (the older Chroma models, the DeathStalker, Ornata V2, the Ornata and Cynosa
+  Chroma, the BlackWidow Elite and the rest): some are built with other commands (the standard matrix ones), others
+  use the same commands but were not added yet. They stay read-only; the Huntsman V3 Pro 8KHz and V3 HE because
+  OpenRazer picks their storage while it runs.

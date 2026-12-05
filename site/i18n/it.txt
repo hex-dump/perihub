@@ -391,8 +391,8 @@ Su 27 mouse si può inviare un colore senza salvarlo, con un avviso che non si p
 @7152a68a Keyboards (69)
 Tastiere (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Sola lettura, su Windows: firmware, layout, luminosità della retroilluminazione, modalità gioco e batteria. La BlackWidow V4 Mini HyperSpeed è sperimentale (luminosità, modalità gioco, luce delle macro, effetti e un colore) ed è per ora l'unica tastiera Razer che PeriHub apre su Linux.
+@e1e52abd Read only, on Windows: firmware, layout,
+Sola lettura, su Windows: firmware, layout, luminosità della retroilluminazione, modalità gioco e batteria. Le famiglie BlackWidow V3 e V4, la Huntsman, la Ornata V3 e la Cynosa V2 sono sperimentali (luminosità, modalità gioco, luce delle macro, effetti e un colore, dai dati di OpenRazer), su Windows; la BlackWidow V4 Mini HyperSpeed è per ora l'unica tastiera Razer che PeriHub apre su Linux.
 
 @3ab4d69c Safety net
 Rete di sicurezza

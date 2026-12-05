@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import { api, errorText, type QmkAccess, type QmkKeyboard } from "../lib/api";
   import Status from "../components/Status.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
 
   interface Props {
     keyboards: QmkKeyboard[];
@@ -72,13 +73,13 @@
   <Status kind="experimental" label="Experimental" chip />
 </header>
 
-<div class="notice info">
+<ExperimentalNotice lead="Experimental:" summary="not confirmed on any QMK keyboard yet. Close VIA and Vial while PeriHub reads one.">
   These keyboards have QMK firmware: PeriHub found them by the raw HID channel that VIA and Vial use. Nobody has tried
   PeriHub on one yet. PeriHub reads what the keyboard is and its lighting, and changes the lighting only if you choose
   to, with the same backup, read-back and undo as every other device. Keymaps and macros are left alone: use VIA or
   Vial for them. <b>Close VIA and Vial while PeriHub reads a keyboard</b>: two programs on the same channel get each
   other's answers.
-</div>
+</ExperimentalNotice>
 
 {#each keyboards as k (k.key)}
   <section class="card col">

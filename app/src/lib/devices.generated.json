@@ -1257,12 +1257,12 @@
         {
           "name": "Huntsman Elite",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow Elite",
@@ -1302,32 +1302,32 @@
         {
           "name": "Huntsman Tournament Edition",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V3",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Mini",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V3 Mini HyperSpeed (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V3 Pro Wired",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V3 Pro 2.4 Ghz Wireless",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V2",
@@ -1337,52 +1337,52 @@
         {
           "name": "Cynosa V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V2 Analog",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Mini JP",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V2 Tenkeyless",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V3 Mini HyperSpeed (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Mini Analog",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 Pro",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3 (Alternate)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro (Wireless)",
@@ -1397,12 +1397,12 @@
         {
           "name": "BlackWidow V4 X",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3 X",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2",
@@ -1422,37 +1422,37 @@
         {
           "name": "Ornata V3",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3 X (Alternate)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3 Tenkeyless",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 75%",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V3 Pro",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V3 Pro TKL",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V3 Pro Mini",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 Mini HyperSpeed",
@@ -1477,22 +1477,22 @@
         {
           "name": "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 Tenkeyless HyperSpeed (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 Tenkeyless HyperSpeed (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman V3 HE Magnetic Tenkeyless 8KHz",
@@ -1502,7 +1502,7 @@
         {
           "name": "BlackWidow V3 TK",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         }
       ]
     },

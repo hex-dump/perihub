@@ -391,8 +391,8 @@ Em 27 mouses dá para enviar uma cor sem salvá-la, sob um aviso de que ela não
 @7152a68a Keyboards (69)
 Teclados (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Somente leitura, no Windows: firmware, layout, brilho da luz de fundo, modo jogo e bateria. O BlackWidow V4 Mini HyperSpeed é experimental (brilho, modo jogo, luz de macro, efeitos e uma cor) e é, por enquanto, o único teclado Razer que o PeriHub abre no Linux.
+@e1e52abd Read only, on Windows: firmware, layout,
+Somente leitura, no Windows: firmware, layout, brilho da luz de fundo, modo de jogo e bateria. As famílias BlackWidow V3 e V4, a Huntsman, a Ornata V3 e a Cynosa V2 são experimentais (brilho, modo de jogo, luz de macros, efeitos e uma cor, com os dados do OpenRazer), no Windows; a BlackWidow V4 Mini HyperSpeed é por enquanto o único teclado Razer que o PeriHub abre no Linux.
 
 @3ab4d69c Safety net
 Rede de segurança

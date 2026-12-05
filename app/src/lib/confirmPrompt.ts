@@ -68,8 +68,14 @@ export function markPrompted(key: string) {
   }
 }
 
-/** The first unconfirmed device not prompted yet. `seen` holds this session's keys, for when the storage cannot keep them. */
-export function nextToPrompt(status: DeviceStatus, seen: ReadonlySet<string> = new Set()): Unconfirmed | null {
+/** The first unconfirmed device not prompted yet. `seen` holds this session's keys, for when the storage cannot keep them.
+ * `open` tells a device whose own page is on screen: that page says it is unconfirmed already, so it is passed over
+ * (and not remembered: it was not shown) until the user is on another page. */
+export function nextToPrompt(
+  status: DeviceStatus,
+  seen: ReadonlySet<string> = new Set(),
+  open: (d: Unconfirmed) => boolean = () => false,
+): Unconfirmed | null {
   const done = promptedKeys();
-  return unconfirmedDevices(status).find((d) => !done.has(d.key) && !seen.has(d.key)) ?? null;
+  return unconfirmedDevices(status).find((d) => !done.has(d.key) && !seen.has(d.key) && !open(d)) ?? null;
 }

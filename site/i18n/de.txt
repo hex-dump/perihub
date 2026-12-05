@@ -391,8 +391,8 @@ Bei 27 Mäusen lässt sich eine Farbe senden, ohne sie zu speichern, mit einer W
 @7152a68a Keyboards (69)
 Tastaturen (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Nur lesend, unter Windows: Firmware, Layout, Helligkeit der Hintergrundbeleuchtung, Spielmodus und Akku. Die BlackWidow V4 Mini HyperSpeed ist experimentell (Helligkeit, Spielmodus, Makrolicht, Effekte und eine Farbe) und ist vorerst die einzige Razer-Tastatur, die PeriHub unter Linux öffnet.
+@e1e52abd Read only, on Windows: firmware, layout,
+Nur lesend, unter Windows: Firmware, Layout, Helligkeit der Hintergrundbeleuchtung, Spielmodus und Akku. Die Familien BlackWidow V3 und V4, die Huntsman, die Ornata V3 und die Cynosa V2 sind experimentell (Helligkeit, Spielmodus, Makrolicht, Effekte und eine Farbe, nach den Angaben von OpenRazer), unter Windows; die BlackWidow V4 Mini HyperSpeed ist vorerst die einzige Razer-Tastatur, die PeriHub unter Linux öffnet.
 
 @3ab4d69c Safety net
 Sicherheitsnetz

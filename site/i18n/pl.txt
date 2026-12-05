@@ -391,8 +391,8 @@ W 27 myszach można wysłać jeden kolor bez zapisywania go, z ostrzeżeniem, ż
 @7152a68a Keyboards (69)
 Klawiatury (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Tylko do odczytu, w Windows: firmware, układ, jasność podświetlenia, tryb gry i bateria. BlackWidow V4 Mini HyperSpeed jest eksperymentalna (jasność, tryb gry, światło makr, efekty i jeden kolor) i na razie to jedyna klawiatura Razer, którą PeriHub otwiera w Linuksie.
+@e1e52abd Read only, on Windows: firmware, layout,
+Tylko odczyt, w systemie Windows: firmware, układ, jasność podświetlenia, tryb gry i bateria. Rodziny BlackWidow V3 i V4, Huntsman, Ornata V3 i Cynosa V2 są eksperymentalne (jasność, tryb gry, światło makr, efekty i jeden kolor, na podstawie danych OpenRazer), w systemie Windows; BlackWidow V4 Mini HyperSpeed to na razie jedyna klawiatura Razer, którą PeriHub otwiera w systemie Linux.
 
 @3ab4d69c Safety net
 Siatka bezpieczeństwa

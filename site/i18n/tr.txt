@@ -391,8 +391,8 @@ Tek renk
 @7152a68a Keyboards (69)
 Klavyeler (69)
 
-@4989d358 Read only, on Windows: firmware, layout,
-Windows'ta salt okunur: bellenim, düzen, arka ışık parlaklığı, oyun modu ve pil. BlackWidow V4 Mini HyperSpeed deneyseldir (parlaklık, oyun modu, makro ışığı, efektler ve tek renk) ve şimdilik PeriHub'ın Linux'ta açtığı tek Razer klavyedir.
+@e1e52abd Read only, on Windows: firmware, layout,
+Yalnızca okuma, Windows'ta: bellenim, düzen, arka aydınlatma parlaklığı, oyun modu ve pil. BlackWidow V3 ve V4 aileleri, Huntsman, Ornata V3 ve Cynosa V2 deneyseldir (parlaklık, oyun modu, makro ışığı, efektler ve tek bir renk, OpenRazer'ın verilerine göre), Windows'ta; BlackWidow V4 Mini HyperSpeed şimdilik PeriHub'ın Linux'ta açtığı tek Razer klavyesidir.
 
 @3ab4d69c Safety net
 Güvenlik ağı
