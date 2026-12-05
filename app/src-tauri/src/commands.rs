@@ -30,8 +30,12 @@ const TEST_FORM_URLS: &[&str] = &[
     "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
 ];
 
-/// The links of the Support entry in the sidebar.
-const SUPPORT_URLS: &[&str] = &["https://buymeacoffee.com/hexdump1", "https://github.com/hex-dump/perihub"];
+/// The links of the Support entry in the sidebar and the GitHub Discussions feedback link.
+const SUPPORT_URLS: &[&str] = &[
+    "https://buymeacoffee.com/hexdump1",
+    "https://github.com/hex-dump/perihub",
+    "https://github.com/hex-dump/perihub/discussions",
+];
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> perihub_core::Result<T> + Send + 'static) -> CmdResult<T> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
@@ -791,10 +795,14 @@ pub fn app_read_only() -> bool {
 pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     let state = app.state::<AppState>();
     if on && !perihub_core::writes::read_only() {
+        state.game_lighting.suspend(true);
         state.manager.release_corsair();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
+    if !on {
+        state.game_lighting.suspend(false);
+    }
     let saved = {
         let mut config = state.config.lock().unwrap();
         config.read_only = on;

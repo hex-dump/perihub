@@ -75,8 +75,8 @@ const MAX_ROWS: usize = 9;
 const GAME_MODE: &str = "game_mode";
 const MACRO_LIGHT: &str = "macro_light";
 const MACRO_EFFECT: &str = "macro_effect";
-const COLOR: &str = "color";
-const EFFECT: &str = "effect";
+pub(crate) const COLOR: &str = "color";
+pub(crate) const EFFECT: &str = "effect";
 const MACRO_EFFECT_UNSAVED: &str = "macro_effect_unsaved";
 /// The macro light's effects as OpenRazer's client names them: static and blinking.
 const MACRO_EFFECTS: [(u16, &str); 2] = [(0, "Static"), (1, "Blinking")];
@@ -1409,6 +1409,36 @@ mod tests {
             assert!(task.set_blind(COLOR, &BlindValue::Number(1)).is_err());
             let _ = std::fs::remove_dir_all(task.backups());
         }
+    }
+
+    /// Game lighting: the rows of the custom frame go out like the user's, and the keyboard is given back by sending
+    /// the colour PeriHub sent last again.
+    #[test]
+    fn game_lighting_sends_frames_and_gives_the_keyboard_back_with_the_last_colour() {
+        use crate::game_lighting::allow::{self, Back};
+        let state = board();
+        let mut task = open(&state, 0x02B9, true, "game");
+        assert!(allow::sink_for(&task.info, true).is_none(), "nothing sent, nothing to go back to");
+        let (mine, game) = (Rgb::new(0x12, 0x34, 0x56), Rgb::new(0xFF, 0x00, 0x00));
+        task.set_blind(COLOR, &BlindValue::Color(mine)).unwrap();
+        let sink = allow::sink_for(&task.info, true).expect("offered");
+        assert!(sink.experimental && sink.min_interval >= std::time::Duration::from_millis(500));
+        let back = allow::way_back(&task.info, &sink, true).unwrap();
+        assert_eq!(back, Back::Resend(COLOR, BlindValue::Color(mine)));
+        let before = state.lock().unwrap().sent.len();
+        task.set_blind(sink.id, &BlindValue::Color(game)).unwrap();
+        let sent = state.lock().unwrap().sent[before..].to_vec();
+        assert_eq!(sent.len(), 6, "five rows, then the effect");
+        assert_eq!(sent[0][13..16], [0xFF, 0, 0]);
+        let before = state.lock().unwrap().sent.len();
+        let Back::Resend(id, value) = back else { panic!("a resend") };
+        task.set_blind(id, &value).unwrap();
+        let sent = state.lock().unwrap().sent[before..].to_vec();
+        assert_eq!(sent.len(), 6);
+        assert_eq!(sent[0][13..16], [0x12, 0x34, 0x56]);
+        assert_eq!(sent[5][8], NOSTORE);
+        assert!(state.lock().unwrap().effects.is_empty(), "no effect of the keyboard's memory was written");
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 
     #[test]

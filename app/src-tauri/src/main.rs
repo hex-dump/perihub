@@ -6,6 +6,7 @@ mod battery;
 mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
+mod game_lighting;
 mod key_access;
 mod logfile;
 mod macro_files;
@@ -25,6 +26,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use perihub_core::Manager;
 use perihub_core::app_profiles::AppProfileEngine;
 use perihub_core::config::{self, AppConfig, DeviceLock};
+use perihub_core::game_lighting::{GameLighting, ManagerLights};
 use perihub_core::softmacro::SoftMacroEngine;
 use tauri::{AppHandle, Emitter, Manager as _, RunEvent, WindowEvent};
 
@@ -35,6 +37,7 @@ pub struct AppState {
     pub config_problem: Option<String>,
     pub profiles: Arc<AppProfileEngine>,
     pub soft: Arc<SoftMacroEngine>,
+    pub game_lighting: Arc<GameLighting>,
     /// Keeps perihub-cli away from the devices while the app runs.
     _devices: Option<DeviceLock>,
 }
@@ -164,7 +167,9 @@ fn main() {
             // The device listener starts before the app profiles exist: they are set right after.
             let profiles_slot = Arc::new(OnceLock::<Arc<AppProfileEngine>>::new());
             let soft_slot = Arc::new(OnceLock::<(Arc<SoftMacroEngine>, Manager)>::new());
-            let (slot, soft_listener) = (profiles_slot.clone(), soft_slot.clone());
+            let lighting_slot = Arc::new(OnceLock::<std::sync::Weak<GameLighting>>::new());
+            let (slot, soft_listener, lighting_listener) =
+                (profiles_slot.clone(), soft_slot.clone(), lighting_slot.clone());
             let manager = Manager::start(
                 config.keyboard.clone(),
                 // The interface asks whether to keep every save to a mouse whose memory format is untested.
@@ -176,6 +181,9 @@ fn main() {
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
+                    }
+                    if let Some(lighting) = lighting_listener.get().and_then(std::sync::Weak::upgrade) {
+                        lighting.devices_changed();
                     }
                     if let Some((soft, manager)) = soft_listener.get() {
                         soft.watch_mouse(manager.mouse_id());
@@ -198,6 +206,8 @@ fn main() {
             if config.app_profiles.enabled {
                 watch_focus(app.handle(), &profiles);
             }
+            let game_lighting = GameLighting::new(ManagerLights::new(manager.clone()), config.game_lighting.clone());
+            let _ = lighting_slot.set(Arc::downgrade(&game_lighting));
             let start_hidden = starts_hidden(&args, config.start_hidden);
             app.manage(AppState {
                 manager,
@@ -205,6 +215,7 @@ fn main() {
                 config_problem,
                 profiles,
                 soft,
+                game_lighting,
                 _devices: devices,
             });
 
@@ -321,6 +332,12 @@ fn main() {
             commands::profiles_set,
             commands::profiles_setup_focus,
             commands::games_installed,
+            game_lighting::game_lighting_get,
+            game_lighting::game_lighting_status,
+            game_lighting::game_lighting_set,
+            game_lighting::game_lighting_install,
+            game_lighting::game_lighting_remove,
+            game_lighting::game_lighting_preview,
             commands::app_get_settings,
             commands::app_set_settings,
             commands::app_quit,
@@ -354,10 +371,13 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")
-        .run(|_app, event| match event {
+        .run(|app, event| match event {
             // Without windows PeriHub keeps running in the tray; Quit sets an exit code.
             RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
             RunEvent::Exit => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.game_lighting.shutdown();
+                }
                 perihub_core::focus::stop();
                 perihub_core::quick::stop();
             }
