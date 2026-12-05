@@ -35,7 +35,7 @@
   <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a>
 </p>
 
-![PeriHub: DPI, lighting and buttons of a Logitech G502 HERO, then the lighting and keys of a SteelSeries Apex 3 TKL](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/tour.gif)
+![PeriHub, one part at a time with a caption: the profiles, DPI levels, buttons and lighting of a Logitech G502 HERO, then the lighting and a remapped key of a SteelSeries Apex 3 TKL](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/tour.gif)
 
 ## Tested on real hardware
 
