@@ -10,11 +10,13 @@
   interface Props {
     /** What PeriHub knows about the device, for this version and system. */
     fields: (version: string, system: string) => DeviceTestFields;
+    /** In the notice at the top of a page: "Send test report" as the main button, the copy beside it. */
+    compact?: boolean;
   }
 
   const COPIED_MS = 3000;
 
-  let { fields }: Props = $props();
+  let { fields, compact = false }: Props = $props();
   let version = $state("");
   let system = $state("");
   let copied = $state(false);
@@ -82,22 +84,41 @@
   }
 </script>
 
-<div class="row wrap">
-  <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
-    {copied ? "Copied" : "Copy test report"}
-  </button>
-  <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
-    Open test form
-  </button>
+<div class="row wrap" class:compact>
+  {#if compact}
+    <button type="button" class="primary" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      Send test report
+    </button>
+    <button type="button" class="ghost" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? "Copied" : "Copy test report"}
+    </button>
+  {:else}
+    <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? "Copied" : "Copy test report"}
+    </button>
+    <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      Open test form
+    </button>
+  {/if}
 </div>
 {#if pasted}
-  <div class="notice info">The report is too long for a link: PeriHub copied it. In the form, click in the Test report box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V).</div>
+  <div class="notice info report-note">The report is too long for a link: PeriHub copied it. In the form, click in the Test report box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V).</div>
 {/if}
-{#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}
 
 <style>
   .wrap {
     gap: 8px;
     flex-wrap: wrap;
+  }
+
+  .compact button {
+    padding: 5px 14px;
+    font-size: 13px;
+  }
+
+  /* In the notice's row of buttons, a message takes its own line. */
+  .compact ~ .report-note {
+    flex: 1 0 100%;
   }
 </style>

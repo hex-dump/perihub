@@ -8,6 +8,7 @@
   import { BUTTON_NAMES, action, colorName, describe } from "../lib/g300";
   import { g300Test } from "../lib/testReport";
   import Status from "../components/Status.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import G300ProfileEditor from "../components/G300ProfileEditor.svelte";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
@@ -134,15 +135,15 @@
     </div>
   </div>
 {:else if info}
-  <div class="notice info">
+  <ExperimentalNotice lead="Read-only:" summary="PeriHub shows the three profiles and changes nothing.">
+    {#snippet actions()}
+      <DeviceTestReport compact fields={(version, system) => g300Test(info!, describe, version, system)} />
+    {/snippet}
     <b>Read-only.</b> PeriHub shows the three profiles stored in the G300 and changes nothing.
-    {#if info.pending_undo}
-      <p class="small"><b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged.</p>
-    {/if}
-    <div class="row report">
-      <DeviceTestReport fields={(version, system) => g300Test(info!, describe, version, system)} />
-    </div>
-  </div>
+  </ExperimentalNotice>
+  {#if info.pending_undo}
+    <p class="small pending"><b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged.</p>
+  {/if}
 {/if}
 {#if confirmKeep}
   <KeepChangesDialog model="G300" checkText="move it, try the buttons and DPI you changed" onkeep={keep} onundo={undo} />
@@ -227,6 +228,10 @@
 {/if}
 
 <style>
+
+  .pending {
+    margin-bottom: 14px;
+  }
 
   .edit {
     margin-left: auto;

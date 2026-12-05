@@ -1,15 +1,18 @@
 //! Razer keyboards, on their cable and through their own HyperSpeed receiver. The protocol is the
 //! one of the Razer mice (`docs/protocols/razer-mice.md`); the keyboards' own facts are in
 //! `docs/protocols/razer-keyboards.md`, and per model in [`super::razer_keyboard_models`], written by
-//! `tools/openrazer_facts.py` from facts found in OpenRazer (GPL-2.0): no code was copied. Nobody has
-//! tried one with PeriHub yet.
+//! `tools/openrazer_facts.py` from facts found in OpenRazer (GPL-2.0): no code was copied. A tester has only tried
+//! the BlackWidow V4 X (read only, issues 169 and 170) with PeriHub.
 //!
 //! Every keyboard is read: firmware, layout, and where the keyboard has them, battery, charging,
-//! brightness and game mode. The BlackWidow V4 Mini HyperSpeed (`Params::change`) is also changed, as an
-//! experimental feature:
+//! brightness and game mode. The keyboards with `Params::change` (the BlackWidow V3 and V4 families, the Huntsman,
+//! the Ornata V3 and the Cynosa V2, which OpenRazer documents in full) are also changed, as an experimental
+//! feature, each with what OpenRazer sends to it (the transaction id of each command, the effects it has, the
+//! macro light's effect where it has one):
 //! - the backlight brightness, the game mode and the macro light (its state, and its effect where OpenRazer
 //!   stores it), which OpenRazer sends with "variable storage" and reads back, so PeriHub treats them as stored
-//!   (No warranty box, backup, read-back, undo);
+//!   (No warranty box, backup, read-back, undo). The brightness is only changed where OpenRazer can read it
+//!   back, and the Huntsman V2's game mode, which OpenRazer sends without storage, is read and sent that way;
 //! - the lighting effects of the keyboard's own memory (none, static, breathing, spectrum, wave, reactive,
 //!   starlight), which OpenRazer also sends with "variable storage" but has no command to read: PeriHub cannot
 //!   show or check the effect in use. It remembers what it sent itself (see [`super::memory`]) and can send the
@@ -22,9 +25,11 @@
 //! The reports go to the USB interface OpenRazer sends to (1, 2 or 3). On Linux 70-perihub.rules
 //! opens it only where a tester showed it carries no typed keys (the BlackWidow V4 Mini HyperSpeed's
 //! interface 3), and a keyboard node that carries typed keys is never opened anyway (see
-//! [`super::node_carries_typing`]).
+//! [`super::node_carries_typing`]). The other keyboards PeriHub changes are changed on Windows for now.
 
-use super::razer::{exchange, percent, raw};
+use std::time::Duration;
+
+use super::razer::{exchange, percent, raw, request};
 use super::task::Driver;
 use super::{
     BlindKind, BlindSetting, BlindValue, Choice, Command, Effect, EffectSpec, EffectValue, Io, Led, LedLimits, Limits,
@@ -64,8 +69,8 @@ const SET_EFFECT: [u8; 2] = [0x0F, 0x02];
 const CUSTOM_EFFECT: u8 = 0x08;
 /// Packet size of a row of the custom frame.
 const FRAME_SIZE: u8 = 0x47;
-/// The most rows of a matrix OpenRazer gives a keyboard.
-const MAX_ROWS: usize = 6;
+/// The most rows of a matrix OpenRazer gives a keyboard PeriHub changes (the Huntsman Elite has 9).
+const MAX_ROWS: usize = 9;
 /// The ids of the game mode setting, the macro light settings and the blind settings.
 const GAME_MODE: &str = "game_mode";
 const MACRO_LIGHT: &str = "macro_light";
@@ -114,6 +119,19 @@ const BRIGHTNESS_SET: Command = Command {
 };
 const GAME_SET: Command =
     Command { prefix: &[0x03, 0x00, VARSTORE, GAME_LED], at: 6, effect: Effect::Save, name: "set game mode (stored)" };
+/// The game mode of the few keyboards whose game mode OpenRazer reads and writes without storage (the Huntsman V2).
+const GAME_READ_UNSTORED: Command = Command {
+    prefix: &[0x03, 0x80, NOSTORE, GAME_LED],
+    at: 6,
+    effect: Effect::Read,
+    name: "read game mode (not stored)",
+};
+const GAME_SET_UNSTORED: Command = Command {
+    prefix: &[0x03, 0x00, NOSTORE, GAME_LED],
+    at: 6,
+    effect: Effect::Change,
+    name: "set game mode (not stored)",
+};
 /// Bytes 8 and 9 are unused, byte 10 is the row and byte 11 the first column: always 0.
 macro_rules! frame_row {
     ($row:expr) => {
@@ -125,8 +143,17 @@ macro_rules! frame_row {
         }
     };
 }
-const FRAME_ROWS: [Command; MAX_ROWS] =
-    [frame_row!(0), frame_row!(1), frame_row!(2), frame_row!(3), frame_row!(4), frame_row!(5)];
+const FRAME_ROWS: [Command; MAX_ROWS] = [
+    frame_row!(0),
+    frame_row!(1),
+    frame_row!(2),
+    frame_row!(3),
+    frame_row!(4),
+    frame_row!(5),
+    frame_row!(6),
+    frame_row!(7),
+    frame_row!(8),
+];
 const FRAME_SHOW: Command = Command {
     prefix: &[0x0F, 0x02, NOSTORE, 0x00, CUSTOM_EFFECT],
     at: 6,
@@ -217,15 +244,20 @@ const EFFECTS: [EffectDef; 12] = [
     EffectDef { name: "Starlight, two colours", number: 0x07, colors: 2, speeds: STARLIGHT_SPEEDS, direction: None },
 ];
 
-/// The request of an effect: its size byte and arguments, from the bytes of OpenRazer's builders. Arguments: the
-/// storage, the LED and the effect number; then, by effect, a direction and a speed (wave: argument 3 and 4),
-/// a speed (reactive, starlight: argument 4), the number of colours (argument 3 for breathing, 5 for the rest) and
-/// the colours from argument 6. A value the effect does not take is refused.
-fn effect_request(value: &EffectValue) -> Result<(u8, Vec<u8>)> {
-    let def = EFFECTS
+/// The request of an effect: its transaction id, its size byte and its arguments, from the bytes of OpenRazer's
+/// builders. Arguments: the storage, the LED and the effect number; then, by effect, a direction and a speed (wave:
+/// argument 3 and 4), a speed (reactive, starlight: argument 4), the number of colours (argument 3 for breathing, 5
+/// for the rest) and the colours from argument 6. A value the effect does not take, or an effect the keyboard does
+/// not have, is refused.
+fn effect_request(value: &EffectValue, effects: Effects) -> Result<(u8, u8, Vec<u8>)> {
+    let (index, def) = EFFECTS
         .iter()
-        .find(|d| d.name == value.name)
+        .enumerate()
+        .find(|(_, d)| d.name == value.name)
         .ok_or_else(|| Error::Invalid(format!("{} is not a lighting effect of this keyboard", value.name)))?;
+    if !effects.offers(index) {
+        return Err(Error::Invalid(format!("{} is not a lighting effect of this keyboard", value.name)));
+    }
     if value.colors.len() != def.colors as usize {
         return Err(Error::Invalid(format!("{}: {} colour(s), not {}", def.name, def.colors, value.colors.len())));
     }
@@ -244,7 +276,11 @@ fn effect_request(value: &EffectValue) -> Result<(u8, Vec<u8>)> {
     match def.number {
         0x01 => args[5] = 1,
         0x02 if def.colors > 0 => (args[3], args[5]) = (def.colors, def.colors),
-        0x04 => (args[3], args[4]) = (def.direction.expect("every wave has a direction"), WAVE_SPEED),
+        0x04 => {
+            // 1 is to the right and 2 to the left; the keyboard's own numbers are in its facts.
+            let direction = def.direction.expect("every wave has a direction");
+            (args[3], args[4]) = (effects.wave[usize::from(direction) - 1], WAVE_SPEED)
+        }
         0x05 => (args[4], args[5]) = (speed.expect("checked above"), 1),
         0x07 => {
             args[4] = speed.expect("checked above");
@@ -258,7 +294,7 @@ fn effect_request(value: &EffectValue) -> Result<(u8, Vec<u8>)> {
     for (i, color) in value.colors.iter().enumerate() {
         args[6 + 3 * i..9 + 3 * i].copy_from_slice(&color.to_bytes());
     }
-    Ok((size, args))
+    Ok((effects.tid_of(def.number), size, args))
 }
 
 /// What a keyboard needs, from OpenRazer (written by `tools/openrazer_facts.py --keyboards` into
@@ -289,35 +325,72 @@ pub struct Brightness {
     pub tid: u8,
 }
 
-/// What a keyboard that PeriHub changes needs besides its reads.
+/// What a keyboard that PeriHub changes needs besides its reads: each part is what OpenRazer sends to that keyboard
+/// (the generator checked it in its driver and daemon).
 #[derive(Debug, Clone, Copy)]
 pub struct Change {
     pub frame: Frame,
     pub effects: Effects,
-    pub macro_light: MacroLight,
+    /// `None`: the daemon gives the keyboard no macro light.
+    pub macro_light: Option<MacroLight>,
+    /// The transaction id of the brightness change (the extended command, stored). `None` where OpenRazer cannot read
+    /// the brightness back: PeriHub does not change what nothing could check.
+    pub brightness: Option<u8>,
+    /// The transaction id the game mode is read and sent with where OpenRazer does it without storage (the Huntsman
+    /// V2); everywhere else `Params::game` reads and sends it stored.
+    pub game_unstored: Option<u8>,
 }
 
-/// The lighting effects of the keyboard's own memory: OpenRazer sends every one with the same transaction id, stored,
-/// on the backlight.
+/// The lighting effects of the keyboard's own memory: OpenRazer sends each one stored, on the backlight, with the
+/// transaction id of the keyboard, and on a few keyboards (the BlackWidow V4 X) with another one for some effects.
 #[derive(Debug, Clone, Copy)]
 pub struct Effects {
     pub tid: u8,
+    /// Effect numbers OpenRazer sends with another transaction id, and that id.
+    pub other_tids: &'static [(u8, u8)],
+    /// The effects the keyboard has: bit `i` is the `i`th of the effects table. OpenRazer's driver and daemon give some
+    /// keyboards no starlight, reactive or wave effect.
+    pub offered: u16,
+    /// The numbers the keyboard takes for a wave to the right and to the left: the daemon sends 1 and 2, or 1 and 0
+    /// to a keyboard that takes 0 and 1.
+    pub wave: [u8; 2],
+}
+
+impl Effects {
+    fn tid_of(&self, number: u8) -> u8 {
+        self.other_tids.iter().find(|(n, _)| *n == number).map_or(self.tid, |(_, tid)| *tid)
+    }
+
+    fn offers(&self, index: usize) -> bool {
+        self.offered >> index & 1 == 1
+    }
 }
 
 /// The macro light. Its state is sent and read stored with transaction id `ff` on every keyboard; its effect is
-/// sent stored on some keyboards and not on others, each with a transaction id of its own.
+/// sent stored on some keyboards and not on others, each with a transaction id of its own, and not at all on a few.
 #[derive(Debug, Clone, Copy)]
 pub struct MacroLight {
-    pub effect_stored: bool,
-    pub effect_tid: u8,
+    pub effect: MacroEffect,
 }
 
-/// The custom colour frame: `rows` rows of `columns` colours, drawn row by row and then shown.
+/// How OpenRazer sends the macro light's effect, with its transaction id.
+#[derive(Debug, Clone, Copy)]
+pub enum MacroEffect {
+    None,
+    Stored(u8),
+    Unstored(u8),
+}
+
+/// The custom colour frame: `rows` rows of `columns` colours, drawn row by row and then shown. The rows go with
+/// `tid` and the command that shows them with `show_tid` (OpenRazer sends them with different ones on the BlackWidow
+/// V3). `answers`: whether OpenRazer reads an answer to them (it does not on the BlackWidow V4, V4 Pro and V4 75%).
 #[derive(Debug, Clone, Copy)]
 pub struct Frame {
     pub tid: u8,
+    pub show_tid: u8,
     pub rows: u8,
     pub columns: u8,
+    pub answers: bool,
 }
 
 /// The transaction id of the firmware and layout reads on every keyboard.
@@ -336,15 +409,17 @@ fn frame_row_args(frame: Frame, row: u8, color: Rgb) -> Vec<u8> {
 
 /// What PeriHub changes on a keyboard, for the device list: `None` on a keyboard that is only read.
 pub fn changes(p: &Params) -> Option<Vec<String>> {
-    p.change?;
+    let change = p.change?;
     let mut changes = Vec::new();
-    if matches!(p.brightness, Some(Brightness { standard: false, .. })) {
+    if change.brightness.is_some() {
         changes.push("backlight brightness".to_owned());
     }
-    if p.game.is_some() {
+    if p.game.is_some() || change.game_unstored.is_some() {
         changes.push("game mode".into());
     }
-    changes.push("macro light".into());
+    if change.macro_light.is_some() {
+        changes.push("macro light".into());
+    }
     changes.push("lighting effects (saved in the keyboard)".into());
     changes.push("one colour, not saved".into());
     Some(changes)
@@ -398,21 +473,69 @@ impl RazerKeyboard {
         result
     }
 
+    /// A request that changes something and that OpenRazer sends without reading an answer (the rows of the custom frame
+    /// and the command that shows it, on the BlackWidow V4, V4 Pro and V4 75%: the keyboard does not like to be asked):
+    /// the report is sent, and the keyboard is given the time OpenRazer gives it before the next one.
+    fn send_unanswered(
+        &mut self,
+        io: &mut Io,
+        what: &str,
+        tid: u8,
+        command: [u8; 2],
+        size: u8,
+        args: &[u8],
+    ) -> Result<()> {
+        let req = request(tid, command, size, args);
+        let result = io.send(&req, true);
+        std::thread::sleep(Duration::from_micros(self.p.wait_us.max(600) as u64) + Duration::from_millis(2));
+        if command == SET_FRAME && result.is_ok() {
+            return result;
+        }
+        let outcome = match &result {
+            Ok(()) => "sent, no answer read (as OpenRazer sends it to this keyboard)".to_owned(),
+            Err(e) => format!("not sent: {e}"),
+        };
+        let shown = hex(&args[..args.len().min(size as usize)]);
+        self.log.push(format!(
+            "{what}: {:02x} {:02x} {shown} (transaction id {tid:02x}) → {outcome}",
+            command[0], command[1]
+        ));
+        if self.log.len() > LOG_MAX {
+            self.log.remove(0);
+        }
+        result
+    }
+
+    /// One request of the custom frame: a row, or (`show`) the command that shows them. With the answer OpenRazer
+    /// reads, or without it where it reads none.
+    fn send_frame(&mut self, io: &mut Io, frame: Frame, what: &str, show: bool, args: &[u8]) -> Result<()> {
+        let (tid, command, size) =
+            if show { (frame.show_tid, SET_EFFECT, 0x0C) } else { (frame.tid, SET_FRAME, FRAME_SIZE) };
+        if frame.answers {
+            self.send_change(io, what, tid, command, size, args).map(|_| ())
+        } else {
+            self.send_unanswered(io, what, tid, command, size, args)
+        }
+    }
+
     fn query(&self, io: &mut Io, tid: u8, command: [u8; 2], size: u8, args: &[u8]) -> Result<[u8; 80]> {
         exchange(io, self.p.wait_us, tid, command, size, args)
     }
 
-    /// The backlight brightness is changed, on a keyboard PeriHub changes that reads it with the
-    /// extended command (the one OpenRazer writes with).
+    /// The backlight brightness is changed, on a keyboard PeriHub changes where OpenRazer reads it back and writes it
+    /// with the extended command. The transaction id is the one it writes with.
     fn changes_brightness(&self) -> Option<u8> {
         match (self.p.change, self.p.brightness) {
-            (Some(_), Some(Brightness { standard: false, tid })) => Some(tid),
+            (Some(change), Some(_)) => change.brightness,
             _ => None,
         }
     }
 
-    fn changes_game_mode(&self) -> Option<u8> {
-        self.p.change.and(self.p.game)
+    /// The game mode of a keyboard PeriHub changes: the transaction id and the storage OpenRazer reads and sends it
+    /// with.
+    fn game_mode(&self) -> Option<(u8, u8)> {
+        let change = self.p.change?;
+        self.p.game.map(|tid| (tid, VARSTORE)).or(change.game_unstored.map(|tid| (tid, NOSTORE)))
     }
 
     /// The macro light of a keyboard PeriHub changes: its state, and its effect where OpenRazer stores it, read
@@ -421,7 +544,7 @@ impl RazerKeyboard {
     fn read_macro_light(
         &mut self,
         io: &mut Io,
-        change: Change,
+        macro_light: MacroLight,
         settings: &mut Settings,
         limits: &mut Limits,
         details: &mut Vec<(String, String)>,
@@ -451,7 +574,7 @@ impl RazerKeyboard {
             }
             Err(e) => return Err(e),
         }
-        if !change.macro_light.effect_stored || self.macro_light != Some(true) {
+        if !matches!(macro_light.effect, MacroEffect::Stored(_)) || self.macro_light != Some(true) {
             return Ok(());
         }
         match self.query(io, TID_FF, GET_LED_EFFECT, 0x03, &[VARSTORE, MACRO_LED]) {
@@ -479,30 +602,44 @@ impl Driver for RazerKeyboard {
             if self.changes_brightness().is_some() {
                 commands.push(BRIGHTNESS_SET);
             }
-            if self.changes_game_mode().is_some() {
-                commands.push(GAME_SET);
+            match self.game_mode() {
+                Some((_, VARSTORE)) => commands.push(GAME_SET),
+                Some(_) => commands.extend([GAME_READ_UNSTORED, GAME_SET_UNSTORED]),
+                None => {}
             }
             commands.extend(FRAME_ROWS.iter().take((change.frame.rows as usize).min(MAX_ROWS)));
             commands.push(FRAME_SHOW);
             commands.extend(EFFECT_COMMANDS);
-            commands.extend(MACRO_READS);
-            commands.push(MACRO_SET);
-            commands.push(if change.macro_light.effect_stored { MACRO_EFFECT_STORED } else { MACRO_EFFECT_UNSTORED });
+            if let Some(macro_light) = change.macro_light {
+                commands.extend(MACRO_READS);
+                commands.push(MACRO_SET);
+                match macro_light.effect {
+                    MacroEffect::Stored(_) => commands.push(MACRO_EFFECT_STORED),
+                    MacroEffect::Unstored(_) => commands.push(MACRO_EFFECT_UNSTORED),
+                    MacroEffect::None => {}
+                }
+            }
         }
         commands
     }
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
         let Some(change) = self.p.change else { return Vec::new() };
-        let effects =
-            EFFECTS.iter().map(|d| EffectSpec { name: d.name, colors: d.colors, speeds: d.speeds.to_vec() }).collect();
+        let effects = EFFECTS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| change.effects.offers(*i))
+            .map(|(_, d)| EffectSpec { name: d.name, colors: d.colors, speeds: d.speeds.to_vec() })
+            .collect();
         let mut settings = vec![
             BlindSetting::new(COLOR, "One colour, not saved", BlindKind::Color),
             // The keyboard keeps it, and nothing reads it: PeriHub remembers what it sent.
             BlindSetting::remembered(EFFECT, "Lighting effect, saved in the keyboard", BlindKind::Effect { effects }),
         ];
         // Where OpenRazer does not store the macro light's effect, it cannot be read back or undone either.
-        if !change.macro_light.effect_stored && self.macro_light != Some(false) {
+        if matches!(change.macro_light, Some(MacroLight { effect: MacroEffect::Unstored(_) }))
+            && self.macro_light != Some(false)
+        {
             let values = MACRO_EFFECTS.iter().map(|(_, name)| (*name).to_owned()).collect();
             settings.push(BlindSetting::new(
                 MACRO_EFFECT_UNSAVED,
@@ -525,28 +662,30 @@ impl Driver for RazerKeyboard {
                 let frame = change.frame;
                 for row in 0..frame.rows.min(MAX_ROWS as u8) {
                     let what = format!("one colour, row {row}");
-                    self.send_change(io, &what, frame.tid, SET_FRAME, FRAME_SIZE, &frame_row_args(frame, row, *color))?;
+                    self.send_frame(io, frame, &what, false, &frame_row_args(frame, row, *color))?;
                 }
                 let what = format!("one colour {}, shown", color.to_hex());
-                self.send_change(io, &what, frame.tid, SET_EFFECT, 0x0C, &[NOSTORE, 0x00, CUSTOM_EFFECT])?;
-                Ok(())
+                self.send_frame(io, frame, &what, true, &[NOSTORE, 0x00, CUSTOM_EFFECT])
             }
             (EFFECT, BlindValue::Effect(effect)) => {
-                let (size, args) = effect_request(effect)?;
+                let (tid, size, args) = effect_request(effect, change.effects)?;
                 let colors: Vec<String> = effect.colors.iter().map(|c| c.to_hex()).collect();
                 let speed = effect.speed.map(|s| format!(", speed {s}")).unwrap_or_default();
                 let what = format!("lighting effect {} {}{speed}", effect.name, colors.join(" "));
-                self.send_change(io, what.trim_end(), change.effects.tid, SET_EFFECT, size, &args)?;
+                self.send_change(io, what.trim_end(), tid, SET_EFFECT, size, &args)?;
                 Ok(())
             }
-            (MACRO_EFFECT_UNSAVED, BlindValue::Choice(name)) if !change.macro_light.effect_stored => {
+            (MACRO_EFFECT_UNSAVED, BlindValue::Choice(name)) => {
+                let Some(MacroLight { effect: MacroEffect::Unstored(tid) }) = change.macro_light else {
+                    return Err(Error::Invalid(format!("{id} is not a setting of this keyboard")));
+                };
                 let (number, _) = MACRO_EFFECTS
                     .iter()
                     .find(|(_, label)| label == name)
                     .ok_or_else(|| Error::Invalid(format!("{name} is not an effect of the macro light")))?;
                 let args = [NOSTORE, MACRO_LED, *number as u8];
                 let what = format!("macro light effect {name}");
-                self.send_change(io, &what, change.macro_light.effect_tid, SET_LED_EFFECT, 0x03, &args)?;
+                self.send_change(io, &what, tid, SET_LED_EFFECT, 0x03, &args)?;
                 Ok(())
             }
             _ => Err(Error::Invalid(format!("{id} is not a setting of this keyboard, or not of this kind"))),
@@ -635,9 +774,12 @@ impl Driver for RazerKeyboard {
                 Err(e) => return Err(e),
             }
         }
-        if let Some(tid) = p.game {
-            match self.query(io, tid, GET_LED_STATE, 0x03, &[VARSTORE, GAME_LED]) {
-                Ok(a) if a[1] == GAME_LED && a[2] <= 1 && self.changes_game_mode().is_some() => {
+        // Stored, or (the Huntsman V2, on a keyboard PeriHub changes) not stored: as OpenRazer reads it.
+        let game =
+            p.game.map(|tid| (tid, VARSTORE)).or(p.change.and_then(|c| c.game_unstored).map(|tid| (tid, NOSTORE)));
+        if let Some((tid, storage)) = game {
+            match self.query(io, tid, GET_LED_STATE, 0x03, &[storage, GAME_LED]) {
+                Ok(a) if a[1] == GAME_LED && a[2] <= 1 && self.game_mode().is_some() => {
                     settings.options.insert(GAME_MODE.into(), a[2].into());
                     limits.options.push(Choice {
                         id: GAME_MODE,
@@ -653,8 +795,8 @@ impl Driver for RazerKeyboard {
                 Err(e) => return Err(e),
             }
         }
-        if let Some(change) = p.change {
-            self.read_macro_light(io, change, &mut settings, &mut limits, &mut details)?;
+        if let Some(macro_light) = p.change.and_then(|c| c.macro_light) {
+            self.read_macro_light(io, macro_light, &mut settings, &mut limits, &mut details)?;
         }
         // Its layout, with the firmware's transaction id as OpenRazer sends it. A keyboard that does
         // not take it leaves the layout to the system.
@@ -691,21 +833,27 @@ impl Driver for RazerKeyboard {
                     continue;
                 }
                 // Stored, as OpenRazer sends them.
-                let (what, tid, command, led) = match id.as_str() {
+                // The game mode with the storage OpenRazer sends it with; the macro light always stored.
+                let (what, tid, command, led, storage) = match id.as_str() {
                     GAME_MODE => {
-                        let tid = self.changes_game_mode().ok_or_else(|| Error::Invalid("game mode".into()))?;
-                        ("game mode", tid, SET_LED_STATE, GAME_LED)
+                        let (tid, storage) = self.game_mode().ok_or_else(|| Error::Invalid("game mode".into()))?;
+                        ("game mode", tid, SET_LED_STATE, GAME_LED, storage)
                     }
-                    MACRO_LIGHT if self.macro_light == Some(true) => ("macro light", TID_FF, SET_LED_STATE, MACRO_LED),
-                    MACRO_EFFECT if self.macro_light == Some(true) && change.macro_light.effect_stored => {
-                        ("macro light effect", change.macro_light.effect_tid, SET_LED_EFFECT, MACRO_LED)
+                    MACRO_LIGHT if self.macro_light == Some(true) => {
+                        ("macro light", TID_FF, SET_LED_STATE, MACRO_LED, VARSTORE)
                     }
+                    MACRO_EFFECT if self.macro_light == Some(true) => match change.macro_light {
+                        Some(MacroLight { effect: MacroEffect::Stored(tid) }) => {
+                            ("macro light effect", tid, SET_LED_EFFECT, MACRO_LED, VARSTORE)
+                        }
+                        _ => return Err(Error::Invalid("only the game mode and the macro light are changed".into())),
+                    },
                     _ => return Err(Error::Invalid("only the game mode and the macro light are changed".into())),
                 };
                 if value > 1 {
                     return Err(Error::Invalid(format!("{what}: value {value}")));
                 }
-                self.send_change(io, what, tid, command, 0x03, &[VARSTORE, led, value as u8])?;
+                self.send_change(io, what, tid, command, 0x03, &[storage, led, value as u8])?;
             }
         }
         if to.leds != from.leds {
@@ -834,6 +982,13 @@ mod tests {
         hid
     }
 
+    /// The keyboards PeriHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2 and the V4 Mini.
+    const CHANGED: [u16; 34] = [
+        0x02B9, 0x02BA, 0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271, 0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2, 0x02D4,
+        0x02D5, 0x02D7, 0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
+        0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+    ];
+
     fn params(id: u16) -> Params {
         match find(0x1532, id).unwrap().protocol {
             Protocol::RazerKeyboard(p) => p,
@@ -862,7 +1017,8 @@ mod tests {
     }
 
     #[test]
-    fn every_razer_keyboard_is_a_keyboard_on_the_interface_openrazer_names_and_only_the_v4_mini_is_changed() {
+    fn every_razer_keyboard_is_a_keyboard_on_the_interface_openrazer_names_and_only_the_documented_families_are_changed()
+     {
         let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::RazerKeyboard(_))).collect();
         assert!(keyboards.len() >= 60, "{}", keyboards.len());
         for m in keyboards {
@@ -874,11 +1030,15 @@ mod tests {
             // Linux: only where the interface was seen to carry no typed keys.
             let v4_mini = matches!(m.product_ids[0], 0x02B9 | 0x02BA);
             assert_eq!(opened_on_linux(m), v4_mini, "{}", m.name);
-            // Changes: the same keyboards, and only commands the driver names.
+            // Changes: the keyboards of the families OpenRazer documents in full, and only commands the driver names.
             let Protocol::RazerKeyboard(p) = m.protocol else { unreachable!() };
-            assert_eq!(p.change.is_some(), v4_mini, "{}", m.name);
+            let changed = CHANGED.contains(&m.product_ids[0]);
+            assert_eq!(p.change.is_some(), changed, "{}", m.name);
             let commands = RazerKeyboard::new(p).commands();
-            assert_eq!(commands.iter().all(|c| c.effect == Effect::Read), !v4_mini, "{}", m.name);
+            assert_eq!(commands.iter().all(|c| c.effect == Effect::Read), !changed, "{}", m.name);
+        }
+        for id in CHANGED {
+            assert!(find(0x1532, id).is_some(), "{id:04x}");
         }
         assert!(COMMANDS.iter().all(|c| c.effect == Effect::Read));
     }
@@ -890,6 +1050,10 @@ mod tests {
         assert_eq!(find(0x1532, 0x024E).unwrap().interface, Some(3));
         assert!(matches!(p.brightness, Some(Brightness { standard: false, tid: 0x3F })));
         assert_eq!((p.battery, p.game, p.wait_us), (None, Some(0xFF), 600));
+        // BlackWidow V4 X: what the real report of issue #170 shows (brightness read with 1f, game mode with ff).
+        let v4_x = params(0x0293);
+        assert!(matches!(v4_x.brightness, Some(Brightness { standard: false, tid: 0x1F })));
+        assert_eq!((find(0x1532, 0x0293).unwrap().interface, v4_x.game, v4_x.wait_us), (Some(2), Some(0xFF), 600));
         // BlackWidow Chroma: interface 1, the standard brightness read.
         assert_eq!(find(0x1532, 0x0203).unwrap().interface, Some(1));
         assert!(matches!(params(0x0203).brightness, Some(Brightness { standard: true, tid: 0xFF })));
@@ -916,8 +1080,8 @@ mod tests {
         // The macro light's effect: not stored with the cable's transaction id on the cable, stored with ff through
         // the receiver, as OpenRazer's driver sends each.
         let (cable, receiver) = (wired.change.unwrap().macro_light, wireless.change.unwrap().macro_light);
-        assert_eq!((cable.effect_stored, cable.effect_tid), (false, 0x1F));
-        assert_eq!((receiver.effect_stored, receiver.effect_tid), (true, 0xFF));
+        assert!(matches!(cable, Some(MacroLight { effect: MacroEffect::Unstored(0x1F) })));
+        assert!(matches!(receiver, Some(MacroLight { effect: MacroEffect::Stored(0xFF) })));
     }
 
     /// A simulated BlackWidow Chroma: no battery, the standard brightness read (0x40), game mode off.
@@ -964,29 +1128,20 @@ mod tests {
     }
 
     #[test]
-    fn a_keyboard_without_a_game_mode_read_is_not_asked_for_it() {
-        let state = board();
-        let model = find(0x1532, 0x026C).unwrap();
-        let task =
-            start_for_test(Box::new(fake(state.clone(), 0x02, false)), model, 0x026C, true, temp("huntsman")).unwrap();
-        assert!(!task.info.details.iter().any(|(k, _)| k == "Game mode"), "{:?}", task.info.details);
-        assert!(!state.lock().unwrap().sent.iter().any(|r| [r[6], r[7]] == GET_LED_STATE));
-    }
-
-    #[test]
     fn a_keyboard_that_is_only_read_never_sends_a_change_even_on_a_connection_that_may() {
-        // A keyboard with every read but no change: an answer for each, and nothing but reads goes out.
+        // A keyboard with every read but no change (the BlackWidow Elite): an answer for each, and nothing but reads
+        // goes out.
         let state = board();
-        let model = find(0x1532, 0x024E).unwrap();
+        let model = find(0x1532, 0x0228).unwrap();
         let mut task =
-            start_for_test(Box::new(fake_with(state.clone(), 0x02, 0x3F)), model, 0x024E, true, temp("v3")).unwrap();
+            start_for_test(Box::new(fake_with(state.clone(), 0x02, 0x1F)), model, 0x0228, true, temp("elite")).unwrap();
         assert!(!task.info.editable && task.info.blind.is_empty());
         assert!(task.set_blind(COLOR, &BlindValue::Color(Rgb::WHITE)).is_err());
         let wanted = task.info.settings.clone();
         assert!(task.change(&wanted, false, None).is_err());
         assert!(state.lock().unwrap().sent.iter().all(|r| r[7] & 0x80 != 0), "reads only");
         let _ = std::fs::remove_dir_all(task.backups());
-        assert!(RazerKeyboard::new(params(0x024E)).blind_settings().is_empty());
+        assert!(RazerKeyboard::new(params(0x0228)).blind_settings().is_empty());
     }
 
     #[test]
@@ -1743,11 +1898,462 @@ mod tests {
 
     #[test]
     fn the_frame_covers_every_column_in_a_packet_of_the_size_openrazer_uses() {
-        let frame = Frame { tid: 0x1F, rows: 5, columns: 14 };
+        let frame = Frame { tid: 0x1F, show_tid: 0x1F, rows: 5, columns: 14, answers: true };
         let args = frame_row_args(frame, 3, Rgb::new(1, 2, 3));
         assert_eq!(args[..5], [0, 0, 3, 0, 13]);
         assert_eq!(args[5..], [1, 2, 3].repeat(14)[..]);
         // 5 + 3 x 14 bytes fit in the 80 bytes of arguments, and in the 0x47 of the packet.
         assert!(args.len() <= FRAME_SIZE as usize && args.len() <= 80);
+    }
+
+    // --- The other keyboards PeriHub changes, one test per group of what OpenRazer sends to them. ---
+
+    /// What a simulated keyboard of any of those models holds, and every request received.
+    struct Sim {
+        sent: Vec<Vec<u8>>,
+        brightness: u8,
+        game: u8,
+        macro_light: u8,
+        macro_effect: u8,
+        /// The keyboard does not answer the custom frame (the BlackWidow V4 does not): it says "not supported", which a
+        /// driver that reads an answer would report as an error.
+        silent_frame: bool,
+    }
+
+    type Sims = Arc<Mutex<Sim>>;
+
+    fn sim(silent_frame: bool) -> Sims {
+        Arc::new(Mutex::new(Sim {
+            sent: Vec::new(),
+            brightness: 0x80,
+            game: 1,
+            macro_light: 1,
+            macro_effect: 0,
+            silent_frame,
+        }))
+    }
+
+    /// A keyboard that answers every read with plausible values whatever its transaction id, and accepts every change.
+    fn sim_fake(state: Sims) -> FakeHid {
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |req: &[u8]| {
+            let mut st = state.lock().unwrap();
+            st.sent.push(req.to_vec());
+            let mut a = req.to_vec();
+            a[0] = 0x02;
+            match [req[6], req[7]] {
+                GET_FIRMWARE => a[8..10].copy_from_slice(&[1, 3]),
+                GET_BATTERY => a[9] = 0xCC,
+                GET_CHARGING => a[9] = 1,
+                GET_BRIGHTNESS | GET_STANDARD_BRIGHTNESS => a[10] = st.brightness,
+                SET_BRIGHTNESS => st.brightness = req[10],
+                GET_LED_STATE if req[9] == GAME_LED => a[10] = st.game,
+                SET_LED_STATE if req[9] == GAME_LED => st.game = req[10],
+                GET_LED_STATE => a[10] = st.macro_light,
+                SET_LED_STATE => st.macro_light = req[10],
+                GET_LED_EFFECT => a[10] = st.macro_effect,
+                SET_LED_EFFECT if req[8] == VARSTORE => st.macro_effect = req[10],
+                GET_LAYOUT => a[8] = 0x11,
+                SET_FRAME if st.silent_frame => a[0] = 0x03,
+                SET_EFFECT if st.silent_frame && req[8] == NOSTORE => a[0] = 0x03,
+                _ => {}
+            }
+            a
+        }));
+        hid
+    }
+
+    fn open_sim(state: &Sims, id: u16, name: &str) -> super::super::task::PeripheralTask {
+        let _ = std::fs::remove_file(crate::config::config_dir().join("remembered-settings.json"));
+        let model = find(0x1532, id).unwrap();
+        start_for_test(Box::new(sim_fake(state.clone())), model, id, true, temp(name)).unwrap()
+    }
+
+    /// The requests since `from`, as (transaction id, class, command, size, arguments up to the size).
+    fn requests(state: &Sims, from: usize) -> Vec<(u8, [u8; 2], u8, Vec<u8>)> {
+        state.lock().unwrap().sent[from..]
+            .iter()
+            .map(|r| (r[1], [r[6], r[7]], r[5], r[8..8 + r[5] as usize].to_vec()))
+            .collect()
+    }
+
+    /// The same, without the reads (a change is preceded and followed by the reads that check it).
+    fn writes(state: &Sims, from: usize) -> Vec<(u8, [u8; 2], u8, Vec<u8>)> {
+        requests(state, from).into_iter().filter(|r| r.1[1] & 0x80 == 0).collect()
+    }
+
+    /// The arguments of the command that shows the custom frame: storage, LED, effect, padded to its size.
+    fn show_args() -> Vec<u8> {
+        let mut args = vec![NOSTORE, 0x00, CUSTOM_EFFECT];
+        args.resize(12, 0);
+        args
+    }
+
+    fn sent_count(state: &Sims) -> usize {
+        state.lock().unwrap().sent.len()
+    }
+
+    fn effect_names(task: &super::super::task::PeripheralTask) -> Vec<&'static str> {
+        let BlindKind::Effect { effects } = effect_setting(task).kind else { panic!("not an effect setting") };
+        effects.iter().map(|e| e.name).collect()
+    }
+
+    #[test]
+    fn every_changed_keyboard_reads_what_it_changes_sends_only_what_its_commands_name_and_draws_its_whole_matrix() {
+        for id in CHANGED {
+            let model = find(0x1532, id).unwrap();
+            let p = params(id);
+            let change = p.change.unwrap();
+            let state = sim(!change.frame.answers);
+            let mut task = open_sim(&state, id, &format!("all-{id:04x}"));
+            let name = model.name;
+            assert!(task.info.problem.is_none(), "{name}: {:?}", task.info.problem);
+            let commands = RazerKeyboard::new(p).commands();
+            // Everything sent since the start is a read the keyboard's list names.
+            for req in &state.lock().unwrap().sent {
+                assert!(
+                    commands.iter().any(|c| c.effect == Effect::Read && req[6..].starts_with(c.prefix)),
+                    "{name}: {req:02x?}"
+                );
+            }
+            // The page: the colour, the effects the keyboard has, and the lights it reads.
+            let ids: Vec<_> = task.info.blind.iter().map(|b| b.id).collect();
+            assert!(ids.contains(&COLOR) && ids.contains(&EFFECT), "{name}: {ids:?}");
+            assert_eq!(effect_names(&task).len(), change.effects.offered.count_ones() as usize, "{name}");
+            assert_eq!(!task.info.settings.leds.is_empty(), change.brightness.is_some(), "{name}: brightness");
+            assert_eq!(
+                task.info.settings.options.contains_key(GAME_MODE),
+                p.game.is_some() || change.game_unstored.is_some(),
+                "{name}"
+            );
+            assert_eq!(task.info.settings.options.contains_key(MACRO_LIGHT), change.macro_light.is_some(), "{name}");
+            assert_eq!(
+                task.info.settings.options.contains_key(MACRO_EFFECT),
+                matches!(change.macro_light, Some(MacroLight { effect: MacroEffect::Stored(_) })),
+                "{name}"
+            );
+            assert_eq!(
+                ids.contains(&MACRO_EFFECT_UNSAVED),
+                matches!(change.macro_light, Some(MacroLight { effect: MacroEffect::Unstored(_) })),
+                "{name}"
+            );
+            // One colour: every row of the matrix, each with the whole row's columns, then the effect that shows them.
+            let from = sent_count(&state);
+            task.set_blind(COLOR, &BlindValue::Color(Rgb::new(1, 2, 3))).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let sent = requests(&state, from);
+            // The whole reports: a row of 23 columns is longer than the size OpenRazer declares (0x47), as it sends it.
+            let reports = state.lock().unwrap().sent[from..].to_vec();
+            let frame = change.frame;
+            assert_eq!(sent.len(), frame.rows as usize + 1, "{name}");
+            for (row, report) in reports[..frame.rows as usize].iter().enumerate() {
+                assert_eq!((report[1], [report[6], report[7]], report[5]), (frame.tid, SET_FRAME, 0x47), "{name}");
+                assert_eq!(report[8..13], [0, 0, row as u8, 0, frame.columns - 1], "{name}");
+                assert_eq!(
+                    report[13..13 + 3 * frame.columns as usize],
+                    [1, 2, 3].repeat(frame.columns as usize)[..],
+                    "{name}"
+                );
+            }
+            assert_eq!(sent.last().unwrap(), &(frame.show_tid, SET_EFFECT, 0x0C, show_args()), "{name}");
+            // Every effect the keyboard has is sent stored on the backlight, with its transaction id; the others are refused.
+            for (i, def) in EFFECTS.iter().enumerate() {
+                let (colors, speed) =
+                    (vec![RED, GREEN][..def.colors as usize].to_vec(), def.speeds.first().map(|(n, _)| *n));
+                let from = sent_count(&state);
+                let result = task.set_blind(EFFECT, &effect(def.name, &colors, speed));
+                if !change.effects.offers(i) {
+                    assert!(result.is_err(), "{name}: {}", def.name);
+                    assert_eq!(sent_count(&state), from, "{name}: nothing sent");
+                    continue;
+                }
+                result.unwrap_or_else(|e| panic!("{name}: {}: {e}", def.name));
+                let sent = requests(&state, from);
+                assert_eq!(sent.len(), 1, "{name}");
+                let (tid, command, _, args) = &sent[0];
+                assert_eq!((*tid, *command), (change.effects.tid_of(def.number), SET_EFFECT), "{name}: {}", def.name);
+                assert_eq!(args[..3], [VARSTORE, BACKLIGHT_LED, def.number], "{name}");
+            }
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+    }
+
+    #[test]
+    fn the_blackwidow_v3_family_sends_the_rows_and_the_effect_that_shows_them_with_different_transaction_ids() {
+        // OpenRazer sends the rows of the V3 (and V3 TK, V3 Pro wired) with 1f and the command that shows them with 3f;
+        // the effects, the brightness and the macro light's effect (not stored) go with 3f.
+        for (id, rows, columns) in [(0x024E, 6, 22), (0x025A, 6, 22), (0x0A24, 6, 18)] {
+            let state = sim(false);
+            let mut task = open_sim(&state, id, &format!("v3-{id:04x}"));
+            let from = sent_count(&state);
+            task.set_blind(COLOR, &BlindValue::Color(RED)).unwrap();
+            let sent = requests(&state, from);
+            assert_eq!(sent.len(), rows + 1);
+            assert!(sent[..rows].iter().all(|(tid, command, ..)| (*tid, *command) == (0x1F, SET_FRAME)), "{id:04x}");
+            assert_eq!(sent[0].3[..5], [0, 0, 0, 0, columns as u8 - 1]);
+            assert_eq!(sent[rows], (0x3F, SET_EFFECT, 0x0C, show_args()));
+            let from = sent_count(&state);
+            task.set_blind(EFFECT, &effect("Static, one colour", &[RED], None)).unwrap();
+            assert_eq!(requests(&state, from), [(0x3F, SET_EFFECT, 9, vec![1, 5, 1, 0, 0, 1, 0xFF, 0, 0])]);
+            // The macro light's effect is not stored, so it is a setting that is neither read nor undone.
+            let from = sent_count(&state);
+            task.set_blind(MACRO_EFFECT_UNSAVED, &BlindValue::Choice("Blinking".into())).unwrap();
+            assert_eq!(requests(&state, from), [(0x3F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 1])]);
+            // The brightness: stored, with 3f, read back with the same command.
+            let mut wanted = task.info.settings.clone();
+            wanted.leds[0].brightness = Some(30);
+            let from = sent_count(&state);
+            task.change(&wanted, false, None).unwrap();
+            let sent = writes(&state, from);
+            assert_eq!(sent[0], (0x3F, SET_BRIGHTNESS, 3, vec![VARSTORE, BACKLIGHT_LED, raw(30)]));
+            assert_eq!(task.info.settings.leds[0].brightness, Some(30), "read back");
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+        // Through its receiver the V3 Pro uses 9f for all of it, and 3f for the macro light's effect only.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x025C, "v3-pro-receiver");
+        let from = sent_count(&state);
+        task.set_blind(COLOR, &BlindValue::Color(RED)).unwrap();
+        assert!(requests(&state, from).iter().all(|(tid, ..)| *tid == 0x9F));
+        let from = sent_count(&state);
+        task.set_blind(EFFECT, &effect("Spectrum cycling", &[], None)).unwrap();
+        task.set_blind(MACRO_EFFECT_UNSAVED, &BlindValue::Choice("Static".into())).unwrap();
+        assert_eq!(
+            requests(&state, from),
+            [(0x9F, SET_EFFECT, 6, vec![1, 5, 3, 0, 0, 0]), (0x3F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 0])]
+        );
+        let _ = std::fs::remove_dir_all(task.backups());
+        // The V3 Mini HyperSpeed through its receiver stores the macro light's effect, with ff.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x0271, "v3-mini-receiver");
+        assert_eq!(task.info.settings.options.get(MACRO_EFFECT), Some(&0));
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(MACRO_EFFECT.into(), 1);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(writes(&state, from)[0], (0xFF, SET_LED_EFFECT, 3, vec![VARSTORE, MACRO_LED, 1]));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_blackwidow_v4_sends_the_custom_frame_without_reading_an_answer_and_the_v4_x_its_own_transaction_ids() {
+        // OpenRazer reads no answer to the rows and the command that shows them on the V4, V4 Pro and V4 75%: the
+        // simulated keyboard refuses them, so a driver that read the answer would fail.
+        for (id, rows, columns) in [(0x0287, 8, 23), (0x028D, 8, 23), (0x02A5, 6, 16)] {
+            let state = sim(true);
+            let mut task = open_sim(&state, id, &format!("v4-{id:04x}"));
+            let from = sent_count(&state);
+            task.set_blind(COLOR, &BlindValue::Color(Rgb::new(9, 8, 7))).unwrap_or_else(|e| panic!("{id:04x}: {e}"));
+            let sent = requests(&state, from);
+            assert_eq!(sent.len(), rows + 1);
+            assert!(sent.iter().all(|(tid, ..)| *tid == 0x1F), "{id:04x}");
+            assert_eq!(sent[rows - 1].3[..5], [0, 0, rows as u8 - 1, 0, columns - 1]);
+            assert_eq!(sent[rows], (0x1F, SET_EFFECT, 0x0C, show_args()));
+            assert!(task.info.sent.iter().any(|l| l.contains("no answer read")), "{:?}", task.info.sent);
+            // The effects and the brightness are asked about as usual, and answered.
+            let from = sent_count(&state);
+            task.set_blind(EFFECT, &effect("Wave, right to left", &[], None)).unwrap();
+            assert_eq!(requests(&state, from), [(0x1F, SET_EFFECT, 6, vec![1, 5, 4, 2, 0x28, 0])]);
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+        // The V4 X: OpenRazer sends the static and reactive effects with 3f and the others with 1f.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x0293, "v4-x");
+        let from = sent_count(&state);
+        task.set_blind(EFFECT, &effect("Static, one colour", &[GREEN], None)).unwrap();
+        task.set_blind(EFFECT, &effect("Reactive, one colour", &[GREEN], Some(2))).unwrap();
+        task.set_blind(EFFECT, &effect("Breathing, one colour", &[GREEN], None)).unwrap();
+        task.set_blind(EFFECT, &effect("Starlight, two colours", &[RED, GREEN], Some(1))).unwrap();
+        let sent = requests(&state, from);
+        let tids: Vec<u8> = sent.iter().map(|r| r.0).collect();
+        assert_eq!(tids, [0x3F, 0x3F, 0x1F, 0x1F]);
+        assert_eq!(sent[1].3, [1, 5, 5, 0, 2, 1, 0, 0xFF, 0]);
+        // The brightness and the game mode are the ones the tester's transcript read (1f and ff).
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(10);
+        wanted.options.insert(GAME_MODE.into(), 0);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        let sent = writes(&state, from);
+        assert!(sent.contains(&(0x1F, SET_BRIGHTNESS, 3, vec![VARSTORE, BACKLIGHT_LED, raw(10)])), "{sent:02x?}");
+        assert!(sent.contains(&(0xFF, SET_LED_STATE, 3, vec![VARSTORE, GAME_LED, 0])), "{sent:02x?}");
+        // The macro light's effect is not stored on the V4 and goes with 1f.
+        let from = sent_count(&state);
+        task.set_blind(MACRO_EFFECT_UNSAVED, &BlindValue::Choice("Blinking".into())).unwrap();
+        assert_eq!(requests(&state, from), [(0x1F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 1])]);
+        let _ = std::fs::remove_dir_all(task.backups());
+        // The V4 Tenkeyless HyperSpeed has no macro light in OpenRazer's daemon: none is offered or read.
+        let state = sim(false);
+        let task = open_sim(&state, 0x02D7, "v4-tkl");
+        assert!(!task.info.settings.options.contains_key(MACRO_LIGHT));
+        assert!(!state.lock().unwrap().sent.iter().any(|r| [r[6], r[7]] == GET_LED_STATE && r[9] == MACRO_LED));
+        assert!(task.info.settings.options.contains_key(GAME_MODE));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_huntsman_sends_the_wave_with_the_numbers_of_its_keyboard_and_the_v2_its_game_mode_not_stored() {
+        // The Elite, Mini and Tournament Edition take 0 and 1 for the direction of the wave, and the Elite has 9 rows.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x0226, "elite");
+        for (name, direction) in [("Wave, left to right", 1), ("Wave, right to left", 0)] {
+            let from = sent_count(&state);
+            task.set_blind(EFFECT, &effect(name, &[], None)).unwrap();
+            assert_eq!(requests(&state, from), [(0x3F, SET_EFFECT, 6, vec![1, 5, 4, direction, 0x28, 0])], "{name}");
+        }
+        let from = sent_count(&state);
+        task.set_blind(COLOR, &BlindValue::Color(RED)).unwrap();
+        let rows: Vec<u8> = requests(&state, from).iter().filter(|r| r.1 == SET_FRAME).map(|r| r.3[2]).collect();
+        assert_eq!(rows, (0..9).collect::<Vec<u8>>());
+        // The macro light's effect is not stored, with 3f.
+        let from = sent_count(&state);
+        task.set_blind(MACRO_EFFECT_UNSAVED, &BlindValue::Choice("Blinking".into())).unwrap();
+        assert_eq!(requests(&state, from), [(0x3F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 1])]);
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        // The V2 keeps its game mode without storage: read with 1f and sent with 1f, never with the stored command.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x026C, "v2");
+        assert_eq!(task.info.settings.options.get(GAME_MODE), Some(&1));
+        assert!(
+            state.lock().unwrap().sent.iter().any(|r| r[1] == 0x1F && r[6..10] == [0x03, 0x80, NOSTORE, GAME_LED]),
+            "read not stored"
+        );
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(GAME_MODE.into(), 0);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        let sent = writes(&state, from);
+        assert_eq!(sent[0], (0x1F, SET_LED_STATE, 3, vec![NOSTORE, GAME_LED, 0]));
+        assert_eq!(task.info.settings.options.get(GAME_MODE), Some(&0), "read back");
+        assert!(
+            !state
+                .lock()
+                .unwrap()
+                .sent
+                .iter()
+                .any(|r| r[6..10] == [0x03, 0x80, VARSTORE, GAME_LED] || r[6..10] == [0x03, 0x00, VARSTORE, GAME_LED])
+        );
+        // The wave of the V2 goes with 1 and 2; its macro light's effect is stored with ff.
+        let from = sent_count(&state);
+        task.set_blind(EFFECT, &effect("Wave, right to left", &[], None)).unwrap();
+        assert_eq!(requests(&state, from), [(0x1F, SET_EFFECT, 6, vec![1, 5, 4, 2, 0x28, 0])]);
+        assert_eq!(task.info.settings.options.get(MACRO_EFFECT), Some(&0));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_huntsman_analog_has_no_starlight_and_the_v3_pro_reads_its_brightness_the_standard_way_and_writes_the_extended_one()
+     {
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x0266, "analog");
+        let names = effect_names(&task);
+        assert!(
+            names.iter().all(|n| !n.starts_with("Starlight")) && names.contains(&"Reactive, one colour"),
+            "{names:?}"
+        );
+        let from = sent_count(&state);
+        assert!(task.set_blind(EFFECT, &effect("Starlight, one colour", &[RED], Some(1))).is_err());
+        assert_eq!(sent_count(&state), from, "nothing sent");
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        // The V3 Pro: the brightness is read with the standard command (03 83, ff), changed with the extended one (1f).
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x02A6, "v3-pro");
+        assert!(state.lock().unwrap().sent.iter().any(|r| r[1] == 0xFF && [r[6], r[7]] == GET_STANDARD_BRIGHTNESS));
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(30);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        let sent = requests(&state, from);
+        assert_eq!(writes(&state, from)[0], (0x1F, SET_BRIGHTNESS, 3, vec![VARSTORE, BACKLIGHT_LED, raw(30)]));
+        assert!(
+            sent.iter().any(|r| r.0 == 0xFF && r.1 == GET_STANDARD_BRIGHTNESS),
+            "read back with the standard command"
+        );
+        // Its macro light's effect is stored with ff.
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(MACRO_EFFECT.into(), 1);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(writes(&state, from)[0], (0xFF, SET_LED_EFFECT, 3, vec![VARSTORE, MACRO_LED, 1]));
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        // The V3 Pro TKL: OpenRazer has no brightness read and no macro light effect for it, so neither is changed.
+        let state = sim(false);
+        let task = open_sim(&state, 0x02A7, "v3-pro-tkl");
+        assert!(task.info.settings.leds.is_empty(), "no brightness to change");
+        assert!(task.info.settings.options.contains_key(MACRO_LIGHT));
+        assert!(!task.info.settings.options.contains_key(MACRO_EFFECT));
+        assert!(!task.info.blind.iter().any(|b| b.id == MACRO_EFFECT_UNSAVED));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_ornata_v3_and_cynosa_v2_have_the_effects_and_the_matrix_openrazer_gives_them() {
+        // The Ornata V3 X has a 1x1 matrix and only off, static, breathing with one or two colours, and spectrum.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x0294, "ornata-v3-x");
+        assert_eq!(
+            effect_names(&task),
+            [
+                "Off (no effect)",
+                "Static, one colour",
+                "Breathing, one colour",
+                "Breathing, two colours",
+                "Spectrum cycling"
+            ]
+        );
+        let from = sent_count(&state);
+        task.set_blind(COLOR, &BlindValue::Color(RED)).unwrap();
+        let sent = requests(&state, from);
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0], (0x1F, SET_FRAME, 0x47, [vec![0, 0, 0, 0, 0], vec![0xFF, 0, 0], vec![0; 63]].concat()));
+        let _ = std::fs::remove_dir_all(task.backups());
+        // The Ornata V3 has a row of 10 and no reactive or starlight effect; the Tenkeyless has reactive too.
+        let state = sim(false);
+        let task = open_sim(&state, 0x02A1, "ornata-v3");
+        let names = effect_names(&task);
+        assert!(
+            names.contains(&"Wave, right to left")
+                && !names.iter().any(|n| n.starts_with("Reactive") || n.starts_with("Starlight"))
+        );
+        let _ = std::fs::remove_dir_all(task.backups());
+        let state = sim(false);
+        let task = open_sim(&state, 0x02A3, "ornata-v3-tkl");
+        assert!(effect_names(&task).contains(&"Reactive, one colour"));
+        let _ = std::fs::remove_dir_all(task.backups());
+        // The Cynosa V2 takes 0 and 1 for the wave, stores the macro light's effect with ff and has every effect.
+        let state = sim(false);
+        let mut task = open_sim(&state, 0x025E, "cynosa-v2");
+        assert_eq!(effect_names(&task).len(), 12);
+        let from = sent_count(&state);
+        task.set_blind(EFFECT, &effect("Wave, right to left", &[], None)).unwrap();
+        assert_eq!(requests(&state, from), [(0x1F, SET_EFFECT, 6, vec![1, 5, 4, 0, 0x28, 0])]);
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(MACRO_EFFECT.into(), 1);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(writes(&state, from)[0], (0xFF, SET_LED_EFFECT, 3, vec![VARSTORE, MACRO_LED, 1]));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_changes_of_each_family_are_listed_for_the_device_list() {
+        assert_eq!(
+            changes(&params(0x024E)).unwrap(),
+            [
+                "backlight brightness",
+                "game mode",
+                "macro light",
+                "lighting effects (saved in the keyboard)",
+                "one colour, not saved"
+            ]
+        );
+        // The V4 Tenkeyless HyperSpeed has no macro light, the V3 Pro TKL no brightness change, the V2 its game mode.
+        assert!(!changes(&params(0x02D7)).unwrap().contains(&"macro light".to_owned()));
+        assert!(!changes(&params(0x02A7)).unwrap().contains(&"backlight brightness".to_owned()));
+        assert!(changes(&params(0x026C)).unwrap().contains(&"game mode".to_owned()));
+        // The keyboards that are only read list nothing.
+        assert!(changes(&params(0x0228)).is_none() && changes(&params(0x02CF)).is_none());
     }
 }

@@ -25,7 +25,7 @@ const TABLE_PATH: &str = "crates/perihub-core/src/confirmed.rs";
 const CHANGELOG_PATH: &str = "CHANGELOG.md";
 const USB_TABLE: &str = "pub const USB: &[UsbConfirmation] = &[";
 const MEMORY_TABLE: &str = "pub const MEMORY: &[MemoryConfirmation] = &[";
-const USAGE: &str = "usage: cargo xtask confirm VENDOR:PRODUCT --issue N\n       cargo xtask confirm --memory-format PROFILE_FORMAT:SECTOR_SIZE --issue N";
+const USAGE: &str = "usage: cargo xtask confirm VENDOR:PRODUCT --issue N [--login GITHUB_LOGIN]\n       cargo xtask confirm --memory-format PROFILE_FORMAT:SECTOR_SIZE --issue N [--login GITHUB_LOGIN]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -137,12 +137,13 @@ pub fn changelog_line(request: &Request, label: &str) -> String {
     }
 }
 
-/// The numbers before the entry's last argument, to sort by: `usb(0x1532, 0x00b7, 40)`.
+/// The two numbers an entry sorts by: `usb(0x1532, 0x00b7, 40, "login")`.
 fn sort_key(line: &str) -> Result<Vec<u64>, String> {
     let args = line.trim().split_once('(').and_then(|(_, rest)| rest.split_once(')')).map(|(args, _)| args);
     let numbers = args
         .and_then(|a| {
             a.split(',')
+                .take(2)
                 .map(|n| {
                     let n = n.trim();
                     match n.strip_prefix("0x") {
@@ -153,7 +154,7 @@ fn sort_key(line: &str) -> Result<Vec<u64>, String> {
                 .collect::<Option<Vec<_>>>()
         })
         .ok_or_else(|| format!("{TABLE_PATH}: cannot read the entry {line:?}"))?;
-    Ok(numbers.into_iter().take(2).collect())
+    Ok(numbers)
 }
 
 /// `source` with `entry` added to the table that starts at the line `table`, in order.
@@ -249,16 +250,64 @@ fn split_report(args: &[String]) -> Result<(Vec<String>, Option<String>), String
     Ok((rest, report))
 }
 
+/// `args` without `--login NAME`, and the name.
+fn split_login(args: &[String]) -> Result<(Vec<String>, Option<String>), String> {
+    let mut rest = Vec::new();
+    let mut login = None;
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        if arg == "--login" {
+            login = Some(it.next().ok_or("--login needs a GitHub login")?.clone());
+        } else {
+            rest.push(arg.clone());
+        }
+    }
+    Ok((rest, login))
+}
+
+/// A GitHub login: letters, digits and single hyphens inside, at most 39 characters. A bot or anything else is refused,
+/// and nothing odd can get into the Rust source or the website.
+pub fn check_login(login: &str) -> Result<(), String> {
+    let ok = !login.is_empty()
+        && login.len() <= 39
+        && !login.starts_with('-')
+        && !login.ends_with('-')
+        && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if ok { Ok(()) } else { Err(format!("{login:?} is not a GitHub login: give the tester's with --login")) }
+}
+
+/// The login of the author of the issue, asked of GitHub with `gh` (the confirm workflow has it and a token).
+fn issue_author(issue: u32) -> Result<String, String> {
+    let output = Command::new("gh")
+        .args(["api", &format!("repos/hex-dump/perihub/issues/{issue}"), "--jq", ".user.login"])
+        .output()
+        .map_err(|e| format!("gh: {e}; give the tester's GitHub login with --login"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "gh could not read the author of #{issue}: {}give the tester's GitHub login with --login",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let (args, report) = split_report(args)?;
+    let (args, login) = split_login(&args)?;
     let request = parse(&args)?;
+    // The tester is the author of the issue unless a login is given: it goes into the table for the website's thanks.
+    let login = match login {
+        Some(login) => login,
+        None => issue_author(request.issue)?,
+    };
+    check_login(&login)?;
     let label = check(&request, &catalog::devices(), &confirmed::memory_tested)?;
     let (table, entry) = match request.target {
         Target::Usb { vendor_id, product_id } => {
-            (USB_TABLE, format!("    usb({vendor_id:#06x}, {product_id:#06x}, {}),", request.issue))
+            (USB_TABLE, format!("    usb({vendor_id:#06x}, {product_id:#06x}, {}, {login:?}),", request.issue))
         }
         Target::Memory { profile_format, sector_size } => {
-            (MEMORY_TABLE, format!("    memory({profile_format}, {sector_size}, {}),", request.issue))
+            (MEMORY_TABLE, format!("    memory({profile_format}, {sector_size}, {}, {login:?}),", request.issue))
         }
     };
     let root = crate::root();
@@ -359,6 +408,27 @@ mod tests {
                 .unwrap_err()
                 .contains("--memory-format")
         );
+    }
+
+    #[test]
+    fn the_login_is_split_off_and_checked() {
+        let (rest, login) = split_login(&args(&["1532:00b7", "--login", "tester-1", "--issue", "40"])).unwrap();
+        assert_eq!(rest, args(&["1532:00b7", "--issue", "40"]));
+        assert_eq!(login.as_deref(), Some("tester-1"));
+        assert_eq!(split_login(&args(&["1532:00b7", "--issue", "40"])).unwrap().1, None);
+        assert!(split_login(&args(&["--login"])).is_err());
+        for good in ["a", "Fomius", "tester-1"] {
+            assert!(check_login(good).is_ok(), "{good}");
+        }
+        for bad in ["", "-a", "a-", "a b", "a\"b", "bot[bot]", "@a", &"a".repeat(40)] {
+            assert!(check_login(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn entries_carry_the_login_and_sort_by_the_ids() {
+        assert_eq!(sort_key("    usb(0x1532, 0x00b7, 40, \"culteasyup\"),").unwrap(), vec![0x1532, 0xb7]);
+        assert_eq!(sort_key("    memory(3, 255, 15, \"Fomius\"),").unwrap(), vec![3, 255]);
     }
 
     #[test]

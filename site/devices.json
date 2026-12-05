@@ -14,6 +14,9 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "maintainer": true
       }
     },
     {
@@ -42,6 +45,9 @@
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "maintainer": true
       }
     },
     {
@@ -114,6 +120,10 @@
       "wireless_id": "409f",
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "Fomius",
+        "issue": 15
       }
     },
     {
@@ -731,6 +741,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "omeggga",
+        "issue": 21
       }
     },
     {
@@ -2537,6 +2551,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "ProtoMixing",
+        "issue": 97
       }
     },
     {
@@ -2686,6 +2704,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "ProtoMixing",
+        "issue": 111
       }
     },
     {
@@ -3274,6 +3296,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "culteasyup",
+        "issue": 163
       },
       "note": "DPI up to 16000, polling rate"
     },
@@ -4236,28 +4262,30 @@
       "brand": "Razer",
       "name": "Huntsman Elite",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-elite.html",
       "usb_ids": [
         "1532:0226"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman.html",
       "usb_ids": [
         "1532:0227"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4362,84 +4390,90 @@
       "brand": "Razer",
       "name": "Huntsman Tournament Edition",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-tournament-edition.html",
       "usb_ids": [
         "1532:0243"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V3",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3.html",
       "usb_ids": [
         "1532:024e"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman Mini",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-mini.html",
       "usb_ids": [
         "1532:0257"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V3 Mini HyperSpeed (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3-mini-hyperspeed-wired.html",
       "usb_ids": [
         "1532:0258"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V3 Pro Wired",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3-pro-wired.html",
       "usb_ids": [
         "1532:025a"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V3 Pro 2.4 Ghz Wireless",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3-pro-2-4-ghz-wireless.html",
       "usb_ids": [
         "1532:025c"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4460,140 +4494,150 @@
       "brand": "Razer",
       "name": "Cynosa V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-cynosa-v2.html",
       "usb_ids": [
         "1532:025e"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V2 Analog",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v2-analog.html",
       "usb_ids": [
         "1532:0266"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman Mini JP",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-mini-jp.html",
       "usb_ids": [
         "1532:0269"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V2 Tenkeyless",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v2-tenkeyless.html",
       "usb_ids": [
         "1532:026b"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v2.html",
       "usb_ids": [
         "1532:026c"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V3 Mini HyperSpeed (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3-mini-hyperspeed-wireless.html",
       "usb_ids": [
         "1532:0271"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman Mini Analog",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-mini-analog.html",
       "usb_ids": [
         "1532:0282"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4.html",
       "usb_ids": [
         "1532:0287"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4 Pro",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-pro.html",
       "usb_ids": [
         "1532:028d"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Ornata V3 (Alternate)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v3-alternate.html",
       "usb_ids": [
         "1532:028f"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4628,28 +4672,30 @@
       "brand": "Razer",
       "name": "BlackWidow V4 X",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-x.html",
       "usb_ids": [
         "1532:0293"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Ornata V3 X",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v3-x.html",
       "usb_ids": [
         "1532:0294"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4698,98 +4744,105 @@
       "brand": "Razer",
       "name": "Ornata V3",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v3.html",
       "usb_ids": [
         "1532:02a1"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Ornata V3 X (Alternate)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v3-x-alternate.html",
       "usb_ids": [
         "1532:02a2"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Ornata V3 Tenkeyless",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v3-tenkeyless.html",
       "usb_ids": [
         "1532:02a3"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4 75%",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-75.html",
       "usb_ids": [
         "1532:02a5"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V3 Pro",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v3-pro.html",
       "usb_ids": [
         "1532:02a6"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V3 Pro TKL",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v3-pro-tkl.html",
       "usb_ids": [
         "1532:02a7"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Huntsman V3 Pro Mini",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-huntsman-v3-pro-mini.html",
       "usb_ids": [
         "1532:02b0"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4856,56 +4909,60 @@
       "brand": "Razer",
       "name": "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-low-profile-tenkeyless-hyperspeed-wireless.html",
       "usb_ids": [
         "1532:02d2"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-low-profile-tenkeyless-hyperspeed-wired.html",
       "usb_ids": [
         "1532:02d4"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4 Tenkeyless HyperSpeed (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-tenkeyless-hyperspeed-wireless.html",
       "usb_ids": [
         "1532:02d5"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "BlackWidow V4 Tenkeyless HyperSpeed (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v4-tenkeyless-hyperspeed-wired.html",
       "usb_ids": [
         "1532:02d7"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4926,14 +4983,15 @@
       "brand": "Razer",
       "name": "BlackWidow V3 TK",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-v3-tk.html",
       "usb_ids": [
         "1532:0a24"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "glorious",
