@@ -196,7 +196,9 @@ fn main() {
                 AppProfileEngine::new(manager.clone(), config.app_profiles.clone(), config.lighting_presets.clone());
             let _ = profiles_slot.set(profiles.clone());
             profiles.devices_changed(&manager.status());
-            if config.app_profiles.enabled {
+            // Buttons with an action for a given app need the app in focus too.
+            let app_actions = config.logitech_controls.values().any(|w| w.actions.iter().any(|r| r.app.is_some()));
+            if config.app_profiles.enabled || app_actions {
                 watch_focus(app.handle(), &profiles);
             }
             let start_hidden = starts_hidden(&args, config.start_hidden);
@@ -292,6 +294,7 @@ fn main() {
             commands::logitech_set_dpi,
             commands::logitech_reset_dpi,
             commands::logitech_set_control,
+            commands::logitech_set_actions,
             commands::logitech_reset_controls,
             commands::logitech_drive_lights,
             commands::logitech_give_back_lights,

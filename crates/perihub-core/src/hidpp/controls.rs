@@ -1,20 +1,22 @@
-//! The scroll wheel, thumb wheel, buttons and Easy-Switch of a Logitech device PeriHub knows by its
-//! features, such as the MX Master 3S of issue #179: SmartShift (0x2110), the high-resolution wheel
-//! (0x2121), the thumb wheel (0x2150), the reprogrammable controls (0x1B04) and the computer it is on
-//! (0x1814). What each call and byte means is in docs/protocols/logitech-mouse-controls.md, with its
-//! sources.
+//! The scroll wheel, thumb wheel and buttons of a Logitech device PeriHub knows by its features, such as the
+//! MX Master 3S of issue #179: SmartShift (0x2110, or 0x2111 on newer devices), the high-resolution wheel
+//! (0x2121), the thumb wheel (0x2150) and the reprogrammable controls (0x1B04). What each call and byte means
+//! is in docs/protocols/logitech-mouse-controls.md, with its sources. The computer it is on (0x1814) is read
+//! with the device ([`super::receiver`]).
 //!
 //! The reads are in `READ_ONLY_CALLS`. The changes are experimental, and stay in the device's RAM as far as the
 //! sources say (the official software and Solaar set them again every time the device connects, and so
 //! does PeriHub): the wheel mode and SmartShift threshold (0x2110 function 1), the wheel's resolution
 //! and direction (0x2121 function 2, its reporting target sent back as it was read), the thumb wheel's
 //! direction (0x2150 function 2, its reporting mode as it was read) and a control's remapping to another
-//! one of the groups it lists (0x1B04 function 3, with no reporting flag). PeriHub never diverts a
-//! control or a wheel to itself, and never switches the device to another computer (0x1814 function 1):
-//! [`super::HidppDevice`] refuses both.
+//! one of the groups it lists (0x1B04 function 3, with no reporting flag). A control can also be diverted to
+//! PeriHub, which then does its action itself ([`super::buttons`]); never persistently, never the left button,
+//! and never a wheel. [`super::HidppDevice`] refuses any other reporting flag, and switching the device to
+//! another computer (0x1814 function 1).
 
 use serde::{Deserialize, Serialize};
 
+use super::buttons::ButtonRule;
 use super::{HidppDevice, feature};
 use crate::error::{Error, Result};
 
@@ -29,10 +31,12 @@ pub const LEFT_BUTTON: u16 = 0x0050;
 pub mod control_flag {
     /// The control can be remapped to another one.
     pub const REPROGRAMMABLE: u16 = 0x0010;
-    /// The control can send its presses to software instead (never asked by PeriHub).
+    /// The control can send its presses to software instead (see [`super::set_diversion`]).
     pub const DIVERTABLE: u16 = 0x0020;
     /// A control the device makes up, with no button of its own.
     pub const VIRTUAL: u16 = 0x0080;
+    /// The control can also send the mouse's movement while it is held: a gesture button.
+    pub const RAW_XY: u16 = 0x0100;
 }
 
 /// 0x1B04 reporting flags (function 2, bytes 2 and 5): set by another program, such as Logi Options+.
@@ -45,10 +49,10 @@ pub mod reporting_flag {
 /// The features this module reads.
 pub const FEATURES: [u16; 5] = [
     feature::SMART_SHIFT,
+    feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
     feature::REPROG_CONTROLS_V4,
-    feature::CHANGE_HOST,
 ];
 
 /// The wheel's ratchet (0x2110): what PeriHub sets, and keeps to set again.
@@ -60,12 +64,14 @@ pub struct SmartShift {
     pub threshold: u8,
 }
 
-/// SmartShift as the device reports it (0x2110 function 0).
+/// SmartShift as the device reports it (0x2110 function 0, or 0x2111 function 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SmartShiftNow {
     pub free_spin: bool,
     pub threshold: u8,
     pub default_threshold: u8,
+    /// Read from 0x2111, and set there.
+    pub enhanced: bool,
 }
 
 /// The high-resolution wheel (0x2121): what it can do (function 0), how it reports now (function 1) and
@@ -115,18 +121,27 @@ pub struct Control {
     pub targets: Vec<u16>,
 }
 
+/// Only the two navigation buttons and the thumb gesture button of #179 may be diverted.
+pub(super) fn software_button(cid: u16) -> bool {
+    matches!(cid, 0x0053 | 0x0056 | 0x00c3)
+}
+
 impl Control {
     pub fn remappable(&self) -> bool {
         !self.targets.is_empty()
     }
-}
 
-/// The computers the device can switch between (0x1814 function 0). PeriHub never switches it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Hosts {
-    pub count: u8,
-    /// 0-based: the one it is on now.
-    pub current: u8,
+    /// PeriHub may take its presses: the device says it can divert them, and it is not the left button.
+    pub fn divertable(&self) -> bool {
+        software_button(self.cid)
+            && self.flags & control_flag::DIVERTABLE != 0
+            && self.flags & control_flag::VIRTUAL == 0
+    }
+
+    /// It can also send the mouse's movement while it is held (raw XY): a gesture button.
+    pub fn gesture(&self) -> bool {
+        self.cid == 0xc3 && self.divertable() && self.flags & control_flag::RAW_XY != 0
+    }
 }
 
 /// Everything this module reads from a device.
@@ -136,7 +151,6 @@ pub struct MouseControls {
     pub hires_wheel: Option<HiresWheel>,
     pub thumbwheel: Option<Thumbwheel>,
     pub controls: Vec<Control>,
-    pub hosts: Option<Hosts>,
     /// Every answer as it came, such as "2110 function 0: 02 0a 0a", for test reports.
     pub replies: Vec<String>,
     /// What could not be read.
@@ -160,6 +174,8 @@ pub struct ControlsWanted {
     pub wheel_inverted: Option<bool>,
     pub thumb_inverted: Option<bool>,
     pub remaps: Vec<Remap>,
+    /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
+    pub actions: Vec<ButtonRule>,
 }
 
 impl ControlsWanted {
@@ -220,9 +236,9 @@ impl MouseControls {
     pub fn read(dev: &mut HidppDevice, features: &[u16]) -> Result<Self> {
         let mut out = Self::default();
         let has = |id: u16| features.contains(&id);
-        if has(feature::SMART_SHIFT) {
-            let read = out.smartshift(dev);
-            out.smartshift = out.keep("SmartShift (0x2110)", read)?;
+        if has(feature::SMART_SHIFT_ENHANCED) || has(feature::SMART_SHIFT) {
+            let read = out.smartshift(dev, has(feature::SMART_SHIFT_ENHANCED));
+            out.smartshift = out.keep("SmartShift", read)?;
         }
         if has(feature::HIRES_WHEEL) {
             let read = out.hires(dev);
@@ -236,19 +252,15 @@ impl MouseControls {
             let read = out.read_controls(dev);
             out.controls = out.keep("buttons (0x1b04)", read)?.unwrap_or_default();
         }
-        if has(feature::CHANGE_HOST) {
-            let read = out.hosts(dev);
-            out.hosts = out.keep("Easy-Switch (0x1814)", read)?;
-        }
         Ok(out)
     }
 
     /// Reads the wheels again, which the device's own buttons can change (the button under the wheel
     /// switches between ratchet and free spin), as for [`Self::read`].
     pub fn refresh_wheels(&mut self, dev: &mut HidppDevice) -> Result<()> {
-        if self.smartshift.is_some() {
-            let read = self.smartshift(dev);
-            if let Some(now) = self.keep("SmartShift (0x2110)", read)? {
+        if let Some(before) = self.smartshift {
+            let read = self.smartshift(dev, before.enhanced);
+            if let Some(now) = self.keep("SmartShift", read)? {
                 self.smartshift = Some(now);
             }
         }
@@ -295,14 +307,21 @@ impl MouseControls {
         Ok(reply)
     }
 
-    fn smartshift(&mut self, dev: &mut HidppDevice) -> Result<SmartShiftNow> {
-        let r = self.call(dev, feature::SMART_SHIFT, 0, &[], 3)?;
+    fn smartshift(&mut self, dev: &mut HidppDevice, enhanced: bool) -> Result<SmartShiftNow> {
+        let r = if enhanced {
+            self.call(dev, feature::SMART_SHIFT_ENHANCED, 1, &[], 3)?
+        } else {
+            self.call(dev, feature::SMART_SHIFT, 0, &[], 3)?
+        };
         let free_spin = match r[0] {
             1 => true,
             2 => false,
             other => return Err(Error::Protocol(format!("wheel mode {other}, not 1 (free spin) or 2 (ratchet)"))),
         };
-        Ok(SmartShiftNow { free_spin, threshold: r[1], default_threshold: r[2] })
+        if r[1] == 0 {
+            return Err(Error::Protocol("invalid SmartShift threshold 0".into()));
+        }
+        Ok(SmartShiftNow { free_spin, threshold: r[1], default_threshold: r[2], enhanced })
     }
 
     fn hires(&mut self, dev: &mut HidppDevice) -> Result<HiresWheel> {
@@ -328,14 +347,6 @@ impl MouseControls {
     fn thumb(&mut self, dev: &mut HidppDevice) -> Result<Thumbwheel> {
         let r = self.call(dev, feature::THUMBWHEEL, 1, &[], 2)?;
         Ok(Thumbwheel { diverted: r[0] & 0x01 != 0, inverted: r[1] & 0x01 != 0 })
-    }
-
-    fn hosts(&mut self, dev: &mut HidppDevice) -> Result<Hosts> {
-        let r = self.call(dev, feature::CHANGE_HOST, 0, &[], 2)?;
-        if r[0] == 0 || r[1] >= r[0] {
-            return Err(Error::Protocol(format!("host {} of {}", r[1], r[0])));
-        }
-        Ok(Hosts { count: r[0], current: r[1] })
     }
 
     fn read_controls(&mut self, dev: &mut HidppDevice) -> Result<Vec<Control>> {
@@ -394,15 +405,31 @@ fn targets(control: &Control, groups: &[(u8, u16)]) -> Vec<u16> {
     if out.len() == 1 { Vec::new() } else { out }
 }
 
-/// Sets the wheel's ratchet. `threshold` 1 to 255 (255: always ratcheted).
-pub fn set_smartshift(dev: &mut HidppDevice, s: SmartShift) -> Result<()> {
+/// Sets the wheel's ratchet, through 0x2111 when `enhanced`. `threshold` 1 to 255 (255: always ratcheted).
+pub fn set_smartshift(dev: &mut HidppDevice, s: SmartShift, enhanced: bool) -> Result<()> {
     if s.threshold == 0 {
         return Err(Error::Invalid("the SmartShift threshold goes from 1 to 255".into()));
     }
     let mode = if s.free_spin { 1 } else { 2 };
     // The third byte, the default threshold, is left as it is (0).
-    dev.call(feature::SMART_SHIFT, 1, &[mode, s.threshold, 0])?;
-    Ok(())
+    let (feature, read) = if enhanced { (feature::SMART_SHIFT_ENHANCED, 1) } else { (feature::SMART_SHIFT, 0) };
+    dev.call(feature, read + 1, &[mode, s.threshold, 0])?;
+    verify(dev.call(feature, read, &[])?[..2] == [mode, s.threshold], "SmartShift")
+}
+
+/// A write acknowledgement alone does not establish that the setting changed.
+fn verify(matches: bool, setting: &str) -> Result<()> {
+    if matches {
+        Ok(())
+    } else {
+        Err(Error::Protocol(format!("{setting}: read-back differs from the requested value")))
+    }
+}
+
+fn reporting(dev: &mut HidppDevice, cid: u16) -> Result<[u8; 16]> {
+    let r = dev.call(feature::REPROG_CONTROLS_V4, 2, &cid.to_be_bytes())?;
+    verify(r[..2] == cid.to_be_bytes(), "button id")?;
+    Ok(r)
 }
 
 /// Sets the wheel's resolution and direction, keeping its reporting target as `now` has it.
@@ -410,15 +437,18 @@ pub fn set_hires_wheel(dev: &mut HidppDevice, now: &HiresWheel, high_resolution:
     if inverted && !now.has_invert {
         return Err(Error::Invalid("this wheel cannot scroll the other way".into()));
     }
-    let mode = u8::from(now.diverted) | (u8::from(high_resolution) << 1) | (u8::from(inverted) << 2);
+    let current = dev.call(feature::HIRES_WHEEL, 1, &[])?[0];
+    let mode = (current & !0x06) | (u8::from(high_resolution) << 1) | (u8::from(inverted) << 2);
     dev.call(feature::HIRES_WHEEL, 2, &[mode])?;
-    Ok(())
+    verify(dev.call(feature::HIRES_WHEEL, 1, &[])?[0] == mode, "scroll wheel")
 }
 
 /// Sets the thumb wheel's direction, keeping its reporting mode as `now` has it.
-pub fn set_thumbwheel(dev: &mut HidppDevice, now: &Thumbwheel, inverted: bool) -> Result<()> {
-    dev.call(feature::THUMBWHEEL, 2, &[u8::from(now.diverted), u8::from(inverted)])?;
-    Ok(())
+pub fn set_thumbwheel(dev: &mut HidppDevice, _now: &Thumbwheel, inverted: bool) -> Result<()> {
+    let current = dev.call(feature::THUMBWHEEL, 1, &[])?;
+    let mode = [current[0], (current[1] & !1) | u8::from(inverted)];
+    dev.call(feature::THUMBWHEEL, 2, &mode)?;
+    verify(dev.call(feature::THUMBWHEEL, 1, &[])?[..2] == mode, "thumb wheel")
 }
 
 /// Remaps `control` to `to`, one of its targets (its own id: back to its own action). No reporting flag
@@ -434,7 +464,52 @@ pub fn remap(dev: &mut HidppDevice, controls: &[Control], control: u16, to: u16)
     let [c1, c2] = control.to_be_bytes();
     let [t1, t2] = to.to_be_bytes();
     dev.call(feature::REPROG_CONTROLS_V4, 3, &[c1, c2, 0, t1, t2])?;
+    let r = reporting(dev, control)?;
+    let mapped = u16::from_be_bytes([r[3], r[4]]);
+    verify(mapped == to || (mapped == 0 && to == control), "button remap")
+}
+
+/// Diverts `control`'s presses to PeriHub (`on`), with the mouse's movement while it is held for a gesture button
+/// (`raw_xy`), or gives them back. Never persistently, never the left button: see [`super::REPORTING_FLAGS_SENT`].
+#[cfg(test)]
+fn divert(dev: &mut HidppDevice, controls: &[Control], control: u16, on: bool, raw_xy: bool) -> Result<()> {
+    if on {
+        check_available(dev, controls, control, raw_xy)?;
+    }
+    set_diversion(dev, control, on, raw_xy)
+}
+
+pub(crate) fn check_available(dev: &mut HidppDevice, controls: &[Control], control: u16, raw_xy: bool) -> Result<()> {
+    let Some(found) = controls.iter().find(|c| c.cid == control).filter(|c| c.divertable()) else {
+        return Err(Error::Invalid(format!("control {control:#06x} cannot be taken by PeriHub")));
+    };
+    if raw_xy && !found.gesture() {
+        return Err(Error::Invalid(format!("control {control:#06x} is not a gesture button")));
+    }
+    let before = reporting(dev, control)?[2];
+    if before & 0x15 != 0 {
+        return Err(Error::Invalid(format!("control {control:#06x} is already diverted")));
+    }
     Ok(())
+}
+
+/// The control's presses go to software now (temporarily diverted, 0x1B04 function 2).
+pub(crate) fn diverted(dev: &mut HidppDevice, control: u16) -> Result<bool> {
+    Ok(reporting(dev, control)?[2] & 0x01 != 0)
+}
+
+/// The caller has either checked that the control is available or recorded ownership before trying the write.
+pub(crate) fn set_diversion(dev: &mut HidppDevice, control: u16, on: bool, raw_xy: bool) -> Result<()> {
+    let flags = match (on, raw_xy) {
+        (true, false) => 0x03,
+        (false, false) => 0x02,
+        (true, true) => 0x33,
+        (false, true) => 0x22,
+    };
+    let [c1, c2] = control.to_be_bytes();
+    dev.call(feature::REPROG_CONTROLS_V4, 3, &[c1, c2, flags, 0, 0])?;
+    let mask = if raw_xy { 0x11 } else { 1 };
+    verify(reporting(dev, control)?[2] & mask == if on { mask } else { 0 }, "button diversion")
 }
 
 /// What the device has now, as wanted settings: what PeriHub puts back.
@@ -450,6 +525,7 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
             .filter(|c| c.remappable())
             .map(|c| Remap { control: c.cid, to: c.mapped_to })
             .collect(),
+        actions: Vec::new(),
     }
 }
 
@@ -457,6 +533,15 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
 /// Returns what failed, by name; a device that went away gives the error.
 pub fn apply(dev: &mut HidppDevice, now: &MouseControls, wanted: &ControlsWanted) -> Result<Vec<String>> {
     let mut failed = Vec::new();
+    if wanted.smartshift.is_some() && now.smartshift.is_none() {
+        failed.push("SmartShift state unavailable".into());
+    }
+    if (wanted.high_resolution.is_some() || wanted.wheel_inverted.is_some()) && now.hires_wheel.is_none() {
+        failed.push("wheel state unavailable".into());
+    }
+    if wanted.thumb_inverted.is_some() && now.thumbwheel.is_none() {
+        failed.push("thumb wheel state unavailable".into());
+    }
     let mut check = |what: String, result: Result<()>| match result {
         Ok(()) => Ok(()),
         Err(e @ (Error::Unreachable | Error::Hid(_))) => Err(e),
@@ -465,8 +550,8 @@ pub fn apply(dev: &mut HidppDevice, now: &MouseControls, wanted: &ControlsWanted
             Ok(())
         }
     };
-    if let (Some(s), Some(_)) = (wanted.smartshift, now.smartshift) {
-        check("SmartShift".into(), set_smartshift(dev, s))?;
+    if let (Some(s), Some(read)) = (wanted.smartshift, now.smartshift) {
+        check("SmartShift".into(), set_smartshift(dev, s, read.enhanced))?;
     }
     if let Some(wheel) = now.hires_wheel
         && (wanted.high_resolution.is_some() || wanted.wheel_inverted.is_some())
@@ -495,12 +580,16 @@ pub(crate) mod tests {
     /// reported, and wheels and controls laid out as the sources describe them (the values are made
     /// up: the report did not read them). `sent` gets every change.
     pub(crate) struct SimMouse {
+        pub ignore_thumb_write: bool,
+        pub dpi: u16,
         pub smartshift: [u8; 3],
         pub wheel_mode: u8,
         pub thumb: [u8; 2],
         /// (cid, task, flags, group, group mask, remapped to, reporting flags)
-        pub controls: Vec<(u16, u16, u8, u8, u8, u16, u8)>,
+        pub controls: Vec<(u16, u16, u16, u8, u8, u16, u8)>,
         pub sent: Vec<Vec<u8>>,
+        /// The feature at each index: [`MX_MASTER_3S`] unless a test changes it.
+        pub features: Vec<u16>,
     }
 
     /// The feature at each index, as the MX Master 3S of issue #179 reported it.
@@ -512,6 +601,8 @@ pub(crate) mod tests {
     impl SimMouse {
         pub(crate) fn new() -> Self {
             Self {
+                ignore_thumb_write: false,
+                dpi: 1000,
                 smartshift: [2, 10, 10],
                 wheel_mode: 0x00,
                 thumb: [0, 0],
@@ -523,25 +614,26 @@ pub(crate) mod tests {
                     (0x0052, 0x003A, 0x31, 3, 0x04, 0, 0),
                     (0x0053, 0x003C, 0x31, 3, 0x04, 0, 0),
                     (0x0056, 0x003E, 0x31, 3, 0x04, 0, 0),
-                    // The gesture button, diverted by another program, and the mode button.
-                    (0x00C3, 0x00A9, 0x31, 4, 0x04, 0, 0x01),
+                    // The gesture button (raw XY), diverted by another program, and the mode button.
+                    (0x00C3, 0x00A9, 0x131, 4, 0x04, 0, 0x01),
                     (0x00C4, 0x00AA, 0x31, 4, 0x04, 0, 0),
                 ],
                 sent: Vec::new(),
+                features: MX_MASTER_3S.to_vec(),
             }
         }
 
         pub(crate) fn answer(&mut self, request: &[u8]) -> Option<Vec<u8>> {
             let (index, function) = (request[2] as usize, request[3] >> 4);
             let p = &request[4..];
-            let payload: Vec<u8> = match (MX_MASTER_3S.get(index).copied()?, function) {
+            let payload: Vec<u8> = match (self.features.get(index).copied()?, function) {
                 (0x0000, 0) => {
                     let id = u16::from_be_bytes([p[0], p[1]]);
-                    vec![MX_MASTER_3S.iter().position(|&f| f == id).unwrap_or(0) as u8]
+                    vec![self.features.iter().position(|&f| f == id).unwrap_or(0) as u8]
                 }
                 (0x0000, 1) => vec![4, 5, p[2]],
-                (0x2110, 0) => self.smartshift.to_vec(),
-                (0x2110, 1) => {
+                (0x2110, 0) | (0x2111, 1) => self.smartshift.to_vec(),
+                (0x2110, 1) | (0x2111, 2) => {
                     self.sent.push(request.to_vec());
                     if p[0] != 0 {
                         self.smartshift[0] = p[0];
@@ -562,13 +654,16 @@ pub(crate) mod tests {
                 (0x2150, 1) => self.thumb.to_vec(),
                 (0x2150, 2) => {
                     self.sent.push(request.to_vec());
-                    self.thumb = [p[0], p[1]];
+                    if !self.ignore_thumb_write {
+                        self.thumb = [p[0], p[1]];
+                    }
                     vec![]
                 }
                 (0x1B04, 0) => vec![self.controls.len() as u8],
                 (0x1B04, 1) => {
                     let (cid, task, flags, group, mask, _, _) = *self.controls.get(p[0] as usize)?;
-                    [&cid.to_be_bytes()[..], &task.to_be_bytes(), &[flags, 0, group, mask, 0]].concat()
+                    let [high, low] = flags.to_be_bytes();
+                    [&cid.to_be_bytes()[..], &task.to_be_bytes(), &[low, 0, group, mask, high]].concat()
                 }
                 (0x1B04, 2) => {
                     let cid = u16::from_be_bytes([p[0], p[1]]);
@@ -580,13 +675,26 @@ pub(crate) mod tests {
                     let cid = u16::from_be_bytes([p[0], p[1]]);
                     let to = u16::from_be_bytes([p[3], p[4]]);
                     let c = self.controls.iter_mut().find(|c| c.0 == cid)?;
-                    c.5 = if to == cid { 0 } else { to };
+                    if to != 0 {
+                        c.5 = if to == cid { 0 } else { to };
+                    }
+                    // Each reporting flag with its valid bit just above it.
+                    for bit in [0x01u8, 0x04, 0x10] {
+                        if p[2] & (bit << 1) != 0 {
+                            c.6 = (c.6 & !bit) | (p[2] & bit);
+                        }
+                    }
                     p[..5].to_vec()
                 }
                 (0x1814, 0) => vec![3, 0, 0],
                 // Battery and DPI as the report read them: 80 %, charging; 1000 DPI.
                 (0x1004, 1) => vec![80, 0x08, 0x01, 0x01],
-                (0x2201, 2) => vec![0, 0x03, 0xE8, 0x03, 0xE8],
+                (0x2201, 2) => vec![0, self.dpi.to_be_bytes()[0], self.dpi.to_be_bytes()[1], 0x03, 0xE8],
+                (0x2201, 3) => {
+                    self.dpi = u16::from_be_bytes([p[1], p[2]]);
+                    self.sent.push(request.to_vec());
+                    p[..3].to_vec()
+                }
                 _ => return None,
             };
             Some(reply(request, &payload))
@@ -613,23 +721,28 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_wheels_buttons_and_hosts_are_read_with_reads_only() {
+    fn the_wheels_and_buttons_are_read_with_reads_only() {
         let (mut dev, _, written) = open(SimMouse::new(), true);
         let read = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
         assert!(read.read_errors.is_empty(), "{:?}", read.read_errors);
-        assert_eq!(read.smartshift, Some(SmartShiftNow { free_spin: false, threshold: 10, default_threshold: 10 }));
+        assert_eq!(
+            read.smartshift,
+            Some(SmartShiftNow { free_spin: false, threshold: 10, default_threshold: 10, enhanced: false })
+        );
         let wheel = read.hires_wheel.unwrap();
         assert_eq!(wheel.multiplier, 15);
         assert!(wheel.has_invert && wheel.has_ratchet_switch && !wheel.high_resolution && !wheel.inverted);
         assert_eq!(wheel.ratchet, Some(true));
         assert_eq!(read.thumbwheel, Some(Thumbwheel { diverted: false, inverted: false }));
-        assert_eq!(read.hosts, Some(Hosts { count: 3, current: 0 }));
         let cids: Vec<u16> = read.controls.iter().map(|c| c.cid).collect();
         assert_eq!(cids, [0x50, 0x51, 0x52, 0x53, 0x56, 0xC3, 0xC4]);
         // Left and right cannot be remapped; back can do what middle and forward do.
         assert!(!read.controls[0].remappable() && !read.controls[1].remappable());
         assert_eq!(read.controls[3].targets, [0x53, 0x52, 0x56]);
         assert_eq!(read.controls[5].reporting, Some(reporting_flag::DIVERTED));
+        // What the device says can be diverted, never the left button; only the gesture button with its movement.
+        assert!(!read.controls[0].divertable() && !read.controls[1].divertable() && read.controls[3].divertable());
+        assert!(read.controls[5].gesture() && !read.controls[3].gesture());
         assert!(read.replies.iter().any(|l| l == "2110 function 0: 02 0a 0a"), "{:?}", read.replies);
         // Only reads went out: on a read-only device anything else is refused before it is sent.
         for request in written.lock().unwrap().iter() {
@@ -650,7 +763,7 @@ pub(crate) mod tests {
         let read = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
         assert_eq!(read.smartshift, None);
         assert_eq!(read.read_errors.len(), 1, "{:?}", read.read_errors);
-        assert!(read.read_errors[0].starts_with("SmartShift (0x2110)"));
+        assert!(read.read_errors[0].starts_with("SmartShift"));
     }
 
     #[test]
@@ -662,7 +775,7 @@ pub(crate) mod tests {
         let (mut dev, state, _) = open(mouse, false);
         dev.grant(super::super::Access::Ram);
         let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
-        set_smartshift(&mut dev, SmartShift { free_spin: false, threshold: ALWAYS_RATCHET }).unwrap();
+        set_smartshift(&mut dev, SmartShift { free_spin: false, threshold: ALWAYS_RATCHET }, false).unwrap();
         set_hires_wheel(&mut dev, now.hires_wheel.as_ref().unwrap(), true, true).unwrap();
         set_thumbwheel(&mut dev, now.thumbwheel.as_ref().unwrap(), true).unwrap();
         remap(&mut dev, &now.controls, 0x53, 0x56).unwrap();
@@ -691,7 +804,10 @@ pub(crate) mod tests {
         assert!(remap(&mut dev, &now.controls, 0x50, 0x52).is_err());
         assert!(remap(&mut dev, &now.controls, 0x53, 0xC4).is_err());
         assert!(remap(&mut dev, &now.controls, 0x1234, 0x52).is_err());
-        assert!(set_smartshift(&mut dev, SmartShift { free_spin: true, threshold: 0 }).is_err());
+        assert!(set_smartshift(&mut dev, SmartShift { free_spin: true, threshold: 0 }, false).is_err());
+        // The left button is never taken, the back button has no movement to send.
+        assert!(divert(&mut dev, &now.controls, 0x50, true, false).is_err());
+        assert!(divert(&mut dev, &now.controls, 0x53, true, true).is_err());
         let mut no_invert = now.hires_wheel.unwrap();
         no_invert.has_invert = false;
         assert!(set_hires_wheel(&mut dev, &no_invert, true, true).is_err());
@@ -699,11 +815,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn switching_the_computer_and_diverting_a_control_are_never_sent() {
+    fn switching_the_computer_and_diverting_for_good_are_never_sent() {
         let (mut dev, _, written) = open(SimMouse::new(), false);
         dev.grant(super::super::Access::Full);
         assert!(dev.call(feature::CHANGE_HOST, 1, &[1]).is_err());
-        assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[0x00, 0x53, 0x03, 0x00, 0x00]).is_err());
+        // Persistently diverted, forced raw XY, analytics after the remapping, the left button diverted.
+        assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[0x00, 0x53, 0x0C, 0x00, 0x00]).is_err());
+        assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[0x00, 0xC3, 0xC0, 0x00, 0x00]).is_err());
+        assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[0x00, 0x53, 0x03, 0x00, 0x00, 0x03]).is_err());
+        assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[0x00, 0x50, 0x03, 0x00, 0x00]).is_err());
         // Refused before the feature's index is even asked.
         assert!(written.lock().unwrap().iter().all(|r| r[2] == 0), "{:02x?}", written.lock().unwrap());
     }
@@ -712,7 +832,8 @@ pub(crate) mod tests {
     fn a_read_only_device_gets_no_change_at_all() {
         let (mut dev, state, _) = open(SimMouse::new(), true);
         let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
-        assert!(set_smartshift(&mut dev, SmartShift { free_spin: true, threshold: 10 }).is_err());
+        assert!(set_smartshift(&mut dev, SmartShift { free_spin: true, threshold: 10 }, false).is_err());
+        assert!(divert(&mut dev, &now.controls, 0x53, true, false).is_err());
         assert!(remap(&mut dev, &now.controls, 0x53, 0x56).is_err());
         assert!(state.lock().unwrap().sent.is_empty());
     }
@@ -738,6 +859,66 @@ pub(crate) mod tests {
         let m = state.lock().unwrap();
         assert_eq!(m.smartshift[..2], [2, 10]);
         assert_eq!(m.controls[3].5, 0, "back is back to its own action");
+    }
+
+    #[test]
+    fn a_button_is_taken_and_given_back_with_its_valid_bits() {
+        let mut mouse = SimMouse::new();
+        mouse.controls[5].6 = 0;
+        let (mut dev, state, _) = open(mouse, false);
+        dev.grant(super::super::Access::Ram);
+        let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+        divert(&mut dev, &now.controls, 0x53, true, false).unwrap();
+        divert(&mut dev, &now.controls, 0xC3, true, true).unwrap();
+        divert(&mut dev, &now.controls, 0x53, false, false).unwrap();
+        divert(&mut dev, &now.controls, 0xC3, false, true).unwrap();
+        let sent: Vec<Vec<u8>> = state.lock().unwrap().sent.iter().map(|r| r[2..9].to_vec()).collect();
+        assert_eq!(
+            sent,
+            [
+                vec![9, 0x3B, 0x00, 0x53, 0x03, 0, 0],
+                vec![9, 0x3B, 0x00, 0xC3, 0x33, 0, 0],
+                vec![9, 0x3B, 0x00, 0x53, 0x02, 0, 0],
+                vec![9, 0x3B, 0x00, 0xC3, 0x22, 0, 0],
+            ]
+        );
+        let m = state.lock().unwrap();
+        assert_eq!((m.controls[3].6, m.controls[5].6, m.controls[3].5), (0, 0, 0), "given back, remapping kept");
+    }
+
+    #[test]
+    fn essential_mode_and_unknown_controls_cannot_be_diverted_even_when_advertised() {
+        let mut mouse = SimMouse::new();
+        for c in &mut mouse.controls {
+            c.2 |= control_flag::DIVERTABLE;
+        }
+        let (mut dev, state, _) = open(mouse, false);
+        dev.grant(super::super::Access::Ram);
+        let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+        for cid in [0x0050u16, 0x0051, 0x0052, 0x00c4, 0x1234] {
+            assert!(check_available(&mut dev, &now.controls, cid, false).is_err());
+            let [hi, lo] = cid.to_be_bytes();
+            assert!(dev.call(feature::REPROG_CONTROLS_V4, 3, &[hi, lo, 0x03, 0, 0]).is_err());
+        }
+        assert!(state.lock().unwrap().sent.is_empty());
+    }
+
+    #[test]
+    fn a_device_with_the_newer_smartshift_is_read_and_set_there() {
+        let mut mouse = SimMouse::new();
+        mouse.features[14] = 0x2111;
+        let features = mouse.features.clone();
+        let (mut dev, state, _) = open(mouse, false);
+        dev.grant(super::super::Access::Ram);
+        let now = MouseControls::read(&mut dev, &features).unwrap();
+        let s = now.smartshift.unwrap();
+        assert!(s.enhanced && !s.free_spin && s.threshold == 10);
+        let wanted =
+            ControlsWanted { smartshift: Some(SmartShift { free_spin: true, threshold: 30 }), ..Default::default() };
+        assert!(apply(&mut dev, &now, &wanted).unwrap().is_empty());
+        let m = state.lock().unwrap();
+        assert_eq!(m.sent[0][2..7], [14, 0x2B, 1, 30, 0], "0x2111 function 2");
+        assert_eq!(m.smartshift[..2], [1, 30]);
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //!
 //! References: libratbag (MIT) and data read from the real device.
 
+pub mod buttons;
 pub mod controls;
 pub mod direct;
 pub mod host;
@@ -65,6 +66,8 @@ pub mod feature {
     pub const REPROG_CONTROLS_V4: u16 = 0x1B04;
     /// The ratchet of the scroll wheel (SmartShift).
     pub const SMART_SHIFT: u16 = 0x2110;
+    /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
+    pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
     pub const HIRES_WHEEL: u16 = 0x2121;
     pub const THUMBWHEEL: u16 = 0x2150;
 }
@@ -120,6 +123,7 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::LOGI_MODIFIERS,
     feature::REPROG_CONTROLS_V4,
     feature::SMART_SHIFT,
+    feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
 ];
@@ -189,6 +193,7 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     // (0), the high-resolution wheel's capabilities, mode and ratchet switch (0, 1, 3), the thumb wheel's status (1),
     // the controls' count, information and reporting (0, 1, 2).
     (feature::SMART_SHIFT, 0),
+    (feature::SMART_SHIFT_ENHANCED, 1),
     (feature::HIRES_WHEEL, 0),
     (feature::HIRES_WHEEL, 1),
     (feature::HIRES_WHEEL, 3),
@@ -198,12 +203,27 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 2),
 ];
 
+/// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
+/// (0x03) a control's presses, and the same with its movement (raw XY, 0x22 and 0x33). Never a persistent divert.
+pub const REPORTING_FLAGS_SENT: [u8; 5] = [0x00, 0x02, 0x03, 0x22, 0x33];
+
 /// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
-/// function 1, the device would leave this one), and a control's reporting flags, which divert its presses to
-/// a program (0x1B04 function 3 with a flags byte other than 0). Only a control's remapping is sent there.
+/// function 1, the device would leave this one); 0x1B04 function 3 with reporting flags other than
+/// [`REPORTING_FLAGS_SENT`] or anything after the remapping (persistent divert, forced raw XY, analytics), and a
+/// divert of the left button (see docs/protocols/logitech-mouse-controls.md).
 fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
+    let reporting = || {
+        let flags = params.get(2).copied().unwrap_or(0);
+        let Some(&[hi, lo]) = params.get(..2) else { return true };
+        let cid = u16::from_be_bytes([hi, lo]);
+        !REPORTING_FLAGS_SENT.contains(&flags)
+            || params.iter().skip(5).any(|&b| b != 0)
+            || cid == controls::LEFT_BUTTON
+            || (flags != 0 && !controls::software_button(cid))
+            || (flags & 0x20 != 0 && cid != 0xc3)
+    };
     (feature == feature::CHANGE_HOST && function != 0)
-        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && params.get(2).copied().unwrap_or(0) != 0)
+        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && reporting())
 }
 
 /// Functions that read or change, by their first parameter: 0 reads ("get"), anything else changes
@@ -931,7 +951,7 @@ impl HidppDevice {
                     self.keep_event(&report[..n]);
                 }
             }
-            if !any && Instant::now() >= deadline {
+            if (!any || wait_ms > 0) && Instant::now() >= deadline {
                 break;
             }
         }

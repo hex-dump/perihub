@@ -27,11 +27,13 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use crate::error::{Error, Result};
+use crate::hidpp::buttons::{self, ButtonAction, ButtonRule, Buttons, Effect};
 use crate::hidpp::controls::{self, ControlChange, ControlsWanted, MouseControls};
 use crate::hidpp::host::{self, Host, HostStatus, Look};
 use crate::hidpp::lighting::{Lighting, LightingNow};
 use crate::hidpp::receiver::UnsupportedDevice;
 use crate::hidpp::{Access, Battery, DpiCapabilities, HidppDevice, feature};
+use crate::softmacro::inject::{self, Injector};
 use crate::worker::DeviceTask;
 
 /// How often the thread checks that the device still answers.
@@ -44,6 +46,17 @@ const HOST_CHECK_EVERY: Duration = Duration::from_secs(5);
 /// missed reply is common over the radio: the G915 X LS took up to 1.4 s to answer in the G HUB
 /// captures of issue #30.
 const TIMEOUTS_IN_A_ROW: u32 = 3;
+/// While PeriHub takes buttons: how long each look for their notifications waits (the delay of a press, at most).
+const BUTTON_EVENTS_WAIT_MS: i32 = 10;
+/// The shortest movement of a gesture button that is not a tap, in counts, when the DPI is unknown.
+const GESTURE_MIN: i32 = 100;
+
+/// While a button has an action for given apps only: how often PeriHub looks at the app in focus, to take that
+/// button while one of them is in focus and give it back (its own action) as soon as another one is.
+const FOCUS_CHECK_EVERY: Duration = Duration::from_millis(200);
+
+/// Opens the simulated keyboard and mouse the buttons PeriHub takes press (see [`inject::open`]); tests replace it.
+type OpenInjector = Box<dyn Fn() -> Result<Box<dyn Injector>> + Send>;
 
 /// How host mode went this session, across give-backs and reconnections, for the test report.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -127,8 +140,16 @@ pub struct LogitechLive {
     pub controls: Option<MouseControls>,
     /// PeriHub may change its wheels and buttons (see [`controls_changeable`]).
     pub controls_changeable: bool,
+    pub actions_changeable: bool,
+    pub software_buttons: Vec<u16>,
+    pub restore_available: bool,
+    pub controls_error: Option<String>,
     /// What PeriHub sets on its wheels and buttons every time it connects.
     pub saved_controls: ControlsWanted,
+    /// The buttons PeriHub takes now and does the actions of (see [`crate::hidpp::buttons`]).
+    pub taken_buttons: Vec<u16>,
+    /// Why PeriHub does not take them now although it should, such as Logi Options+ running.
+    pub buttons_waiting: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -165,6 +186,34 @@ pub struct LogitechTask {
     own_controls: Option<ControlsWanted>,
     /// What PeriHub sets on its wheels and buttons every time it connects.
     wanted_controls: ControlsWanted,
+    restore: ControlsWanted,
+    controls_error: Option<String>,
+    /// The buttons the user gave actions to, and what they hold now.
+    buttons: Buttons,
+    /// The buttons PeriHub diverted, each with whether its movement too (a gesture button).
+    taken: Vec<(u16, bool)>,
+    /// Why the buttons are not taken although they should be.
+    buttons_waiting: Option<String>,
+    last_buttons_check: Instant,
+    injector: Option<Box<dyn Injector>>,
+    open_injector: OpenInjector,
+    /// The app in focus (see [`crate::app_profiles::focused_app`]); tests replace it.
+    focused: fn() -> Option<String>,
+    /// The DPI before a DPI shift button was pressed, put back when it is released.
+    dpi_before_shift: Option<u16>,
+    /// The shortest movement of a gesture button that is not a tap: a tenth of an inch at the DPI it had.
+    gesture_min: i32,
+    /// The app in focus when the buttons were last taken or given back, for actions of given apps.
+    last_focus: Option<String>,
+    /// Where the buttons PeriHub took are written down, to give them back at the next start after a crash
+    /// (a diversion lasts until the device resets); `None`: nowhere (tests that do not ask for it).
+    taken_file: Option<std::path::PathBuf>,
+}
+
+/// Where the buttons PeriHub took from the device with `key` are written down while it has them.
+fn taken_file(key: &str) -> std::path::PathBuf {
+    let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    crate::config::config_dir().join("taken-buttons").join(format!("{name}.json"))
 }
 
 /// PeriHub can drive the device's lights in host mode (see [`host::can_drive`]).
@@ -198,7 +247,15 @@ pub fn dpi_changeable(device: &UnsupportedDevice) -> bool {
 /// whose lights PeriHub drives (host mode allows nothing else). Never on a device PeriHub only reads.
 pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
-    !device.read_only && device.onboard.is_none() && !lights_drivable(device) && controls::any(&features)
+    device.kind == Some(3)
+        && !device.read_only
+        && device.onboard.is_none()
+        && !lights_drivable(device)
+        && controls::any(&features)
+}
+
+fn actions_changeable(device: &UnsupportedDevice) -> bool {
+    controls_changeable(device) && device.name.as_deref() == Some("MX Master 3S For Business")
 }
 
 /// Whether `dpi` is one the device accepts, from what it reports.
@@ -289,9 +346,25 @@ impl LogitechTask {
             no_battery: false,
             controls: read_controls,
             own_controls,
+            buttons: Buttons::default(),
+            restore: ControlsWanted::default(),
+            controls_error: None,
             wanted_controls: saved_controls,
+            taken: Vec::new(),
+            buttons_waiting: None,
+            last_buttons_check: Instant::now(),
+            injector: None,
+            open_injector: Box::new(inject::open),
+            focused: crate::app_profiles::focused_app,
+            dpi_before_shift: None,
+            gesture_min: GESTURE_MIN,
+            last_focus: None,
+            taken_file: None,
         };
+        task.taken_file = Some(taken_file(&task.device.settings_key()));
+        task.adopt_left_behind()?;
         task.apply_saved_controls()?;
+        task.take_buttons()?;
         if let Some(dpi) = saved_dpi {
             match task.apply_dpi(dpi) {
                 Ok(()) => log::info!("{}: DPI set to {dpi} again", task.device.label()),
@@ -439,6 +512,7 @@ impl LogitechTask {
     /// the next start, not before.
     pub fn give_back_for_now(&mut self) -> Result<()> {
         self.auto_paused = true;
+        self.give_back_buttons();
         self.release("PeriHub quits", false);
         Ok(())
     }
@@ -446,6 +520,8 @@ impl LogitechTask {
     /// Gives the lights back because read-only mode goes on: afterwards nothing could be sent to dim
     /// them or give them back. They are taken again once read-only mode is off.
     pub fn give_back_for_read_only(&mut self) -> Result<()> {
+        self.give_back_buttons();
+        self.last_buttons_check = Instant::now();
         self.release("read-only mode went on", false);
         Ok(())
     }
@@ -649,8 +725,21 @@ impl LogitechTask {
             drive_at_start: self.wants_lights(),
             waiting: self.waiting.clone().filter(|_| self.host.is_none() && self.wants_lights()),
             controls: self.controls.clone(),
-            controls_changeable: controls_changeable(&self.device) && self.controls.is_some(),
+            controls_changeable: controls_changeable(&self.device)
+                && self.controls.as_ref().is_some_and(|c| c.read_errors.is_empty()),
             saved_controls: self.wanted_controls.clone(),
+            actions_changeable: actions_changeable(&self.device),
+            software_buttons: self
+                .controls
+                .iter()
+                .flat_map(|c| &c.controls)
+                .filter(|c| c.divertable())
+                .map(|c| c.cid)
+                .collect(),
+            restore_available: !self.restore.is_empty() || !self.taken.is_empty(),
+            controls_error: self.controls_error.clone(),
+            taken_buttons: self.taken.iter().map(|&(control, _)| control).collect(),
+            buttons_waiting: self.buttons_waiting.clone(),
         })
     }
 
@@ -676,11 +765,28 @@ impl LogitechTask {
             return Ok(());
         }
         let Some(now) = self.controls.clone() else { return Ok(()) };
+        if crate::writes::read_only() {
+            return Ok(());
+        }
+        if !now.read_errors.is_empty() {
+            self.controls_error = Some(now.read_errors.join("; "));
+            return Ok(());
+        }
+        let own = controls::own(&now);
+        let wanted = &self.wanted_controls;
+        self.restore = ControlsWanted {
+            smartshift: wanted.smartshift.and(own.smartshift),
+            high_resolution: wanted.high_resolution.and(own.high_resolution),
+            wheel_inverted: wanted.wheel_inverted.and(own.wheel_inverted),
+            thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
+            remaps: own.remaps.into_iter().filter(|r| wanted.remap_of(r.control).is_some()).collect(),
+            actions: Vec::new(),
+        };
         match controls::apply(&mut self.dev, &now, &self.wanted_controls) {
             Ok(failed) if failed.is_empty() => {
                 log::info!("{}: wheels and buttons set again", self.device.label());
             }
-            Ok(failed) => log::warn!("{}: setting again failed for {}", self.device.label(), failed.join("; ")),
+            Ok(failed) => self.controls_error = Some(failed.join("; ")),
             Err(e) => return Err(e),
         }
         self.reread_controls(true)
@@ -710,21 +816,55 @@ impl LogitechTask {
             return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
         }
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
+        crate::writes::refuse_if_read_only()?;
+        if !now.read_errors.is_empty() {
+            return Err(Error::Protocol(now.read_errors.join("; ")));
+        }
+        // Keep the connection-time backup available even if a write succeeds but verification fails.
+        let own =
+            self.own_controls.as_ref().ok_or_else(|| Error::Invalid("no original wheel and button settings".into()))?;
         match change {
+            ControlChange::SmartShift { .. } => {
+                self.restore.smartshift = Some(own.smartshift.ok_or(Error::FeatureMissing(feature::SMART_SHIFT))?)
+            }
+            ControlChange::HiresWheel { .. } => {
+                self.restore.high_resolution =
+                    Some(own.high_resolution.ok_or(Error::FeatureMissing(feature::HIRES_WHEEL))?);
+                self.restore.wheel_inverted = own.wheel_inverted;
+            }
+            ControlChange::Thumbwheel { .. } => {
+                self.restore.thumb_inverted =
+                    Some(own.thumb_inverted.ok_or(Error::FeatureMissing(feature::THUMBWHEEL))?)
+            }
+            ControlChange::Remap { control, .. } => {
+                let to = own
+                    .remap_of(control)
+                    .ok_or_else(|| Error::Invalid("no original mapping for this button".into()))?;
+                if self.restore.remap_of(control).is_none() {
+                    self.restore.remaps.push(controls::Remap { control, to });
+                }
+            }
+        }
+        let result = match change {
             ControlChange::SmartShift { free_spin, threshold } => {
-                now.smartshift.ok_or(Error::FeatureMissing(crate::hidpp::feature::SMART_SHIFT))?;
-                controls::set_smartshift(&mut self.dev, controls::SmartShift { free_spin, threshold })?;
+                let read = now.smartshift.ok_or(Error::FeatureMissing(crate::hidpp::feature::SMART_SHIFT))?;
+                controls::set_smartshift(&mut self.dev, controls::SmartShift { free_spin, threshold }, read.enhanced)
             }
             ControlChange::HiresWheel { high_resolution, inverted } => {
                 let wheel = now.hires_wheel.ok_or(Error::FeatureMissing(crate::hidpp::feature::HIRES_WHEEL))?;
-                controls::set_hires_wheel(&mut self.dev, &wheel, high_resolution, inverted)?;
+                controls::set_hires_wheel(&mut self.dev, &wheel, high_resolution, inverted)
             }
             ControlChange::Thumbwheel { inverted } => {
                 let thumb = now.thumbwheel.ok_or(Error::FeatureMissing(crate::hidpp::feature::THUMBWHEEL))?;
-                controls::set_thumbwheel(&mut self.dev, &thumb, inverted)?;
+                controls::set_thumbwheel(&mut self.dev, &thumb, inverted)
             }
-            ControlChange::Remap { control, to } => controls::remap(&mut self.dev, &now.controls, control, to)?,
+            ControlChange::Remap { control, to } => controls::remap(&mut self.dev, &now.controls, control, to),
+        };
+        if let Err(e) = result {
+            self.controls_error = Some(e.to_string());
+            return Err(e);
         }
+        self.controls_error = None;
         log::info!("{}: {change:?}", self.device.label());
         self.wanted_controls = change.into_wanted(std::mem::take(&mut self.wanted_controls));
         self.reread_controls(matches!(change, ControlChange::Remap { .. }))?;
@@ -737,21 +877,344 @@ impl LogitechTask {
         if !controls_changeable(&self.device) {
             return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
         }
-        let wanted = std::mem::take(&mut self.wanted_controls);
-        let (Some(now), Some(own)) = (self.controls.clone(), self.own_controls.clone()) else {
-            return Ok((self.device.settings_key(), Vec::new()));
-        };
-        let back = ControlsWanted {
-            smartshift: wanted.smartshift.and(own.smartshift),
-            high_resolution: wanted.high_resolution.and(own.high_resolution),
-            wheel_inverted: wanted.wheel_inverted.and(own.wheel_inverted),
-            thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
-            remaps: own.remaps.iter().filter(|r| wanted.remap_of(r.control).is_some()).copied().collect(),
-        };
-        let failed = controls::apply(&mut self.dev, &now, &back)?;
+        crate::writes::refuse_if_read_only()?;
+        let now = self
+            .controls
+            .clone()
+            .ok_or_else(|| Error::Invalid("no wheel and button backup for this connection".into()))?;
+        let released = self.buttons.set_rules(Vec::new());
+        self.run_effects(released);
+        let mut failed = self.release_buttons()?;
+        failed.extend(controls::apply(&mut self.dev, &now, &self.restore)?);
         log::info!("{}: wheels and buttons back to what they were when it connected", self.device.label());
         self.reread_controls(true)?;
+        if failed.is_empty() {
+            self.wanted_controls = ControlsWanted::default();
+            self.restore = ControlsWanted::default();
+            self.controls_error = None;
+        } else {
+            self.controls_error = Some(failed.join("; "));
+        }
         Ok((self.device.settings_key(), failed))
+    }
+
+    /// Gives the buttons the user chose actions for (experimental), replacing those it had: PeriHub diverts them
+    /// and does the actions while it runs, and keeps them to take them again every time the device connects.
+    /// Returns the settings key and everything kept for the device.
+    pub fn set_actions(&mut self, rules: Vec<ButtonRule>) -> Result<(String, ControlsWanted)> {
+        crate::writes::refuse_if_read_only()?;
+        if !actions_changeable(&self.device) {
+            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+        }
+        buttons::validate(&rules)?;
+        let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
+        if !now.read_errors.is_empty() && !rules.is_empty() {
+            return Err(Error::Protocol(now.read_errors.join("; ")));
+        }
+        for (control, gesture) in buttons::controls(&rules) {
+            let found = now.controls.iter().find(|c| c.cid == control).filter(|c| c.divertable());
+            let found =
+                found.ok_or_else(|| Error::Invalid(format!("control {control:#06x} cannot be taken by PeriHub")))?;
+            if gesture && !found.gesture() {
+                return Err(Error::Invalid(format!("control {control:#06x} is not a gesture button")));
+            }
+        }
+        for rule in &rules {
+            let dpis: &[u16] = match &rule.action {
+                ButtonAction::DpiShift { dpi } => std::slice::from_ref(dpi),
+                ButtonAction::DpiCycle { values } => values,
+                _ => continue,
+            };
+            let caps = self.device.dpi.as_ref().filter(|_| dpi_changeable(&self.device));
+            let caps = caps.ok_or_else(|| Error::Invalid("PeriHub does not change the DPI of this device".into()))?;
+            dpis.iter().try_for_each(|&dpi| check_dpi(caps, dpi))?;
+        }
+        let previous = std::mem::replace(&mut self.wanted_controls.actions, rules);
+        let result = self.take_buttons();
+        if !matches!(&result, Ok(failed) if failed.is_empty()) {
+            self.wanted_controls.actions = previous;
+            let rollback = self.take_buttons();
+            let failures = result?;
+            let mut messages = failures;
+            messages.extend(rollback?);
+            let error = messages.join("; ");
+            self.controls_error = Some(error.clone());
+            return Err(Error::Protocol(error));
+        }
+        self.update_button_rules();
+        self.controls_error = None;
+        log::info!("{}: {} button actions", self.device.label(), self.wanted_controls.actions.len());
+        self.reread_controls(true)?;
+        Ok((self.device.settings_key(), self.wanted_controls.clone()))
+    }
+
+    /// Diverts the buttons that have actions and gives back those that no longer have any: only on a device whose
+    /// buttons PeriHub may change, and not while another Logitech program runs (it would take them too: they are
+    /// given back, and taken again once it quits). Returns what failed; only a device that is gone is an error.
+    fn take_buttons(&mut self) -> Result<Vec<String>> {
+        self.last_buttons_check = Instant::now();
+        if crate::writes::read_only() {
+            self.buttons_waiting = (!self.wanted_controls.actions.is_empty()).then(|| "Read-only mode".into());
+            return Ok(Vec::new());
+        }
+        let focused = (self.focused)();
+        let mut wanted = if actions_changeable(&self.device) {
+            buttons::controls_in_focus(&self.wanted_controls.actions, focused.as_deref())
+        } else {
+            Vec::new()
+        };
+        self.last_focus = focused;
+        self.buttons_waiting = None;
+        if !wanted.is_empty()
+            && let Some(now) = &self.controls
+            && !now.read_errors.is_empty()
+        {
+            self.controls_error = Some(now.read_errors.join("; "));
+            wanted.clear();
+        }
+        if !wanted.is_empty() {
+            let others = (self.programs)();
+            if !others.is_empty() {
+                self.buttons_waiting = Some(format!("{} is running", others.join(", ")));
+                wanted.clear();
+            }
+        }
+        if !wanted.is_empty()
+            && self.injector.is_none()
+            && self.wanted_controls.actions.iter().any(|r| {
+                matches!(r.action, ButtonAction::Keys { .. } | ButtonAction::Media { .. } | ButtonAction::Mouse { .. })
+            })
+        {
+            match (self.open_injector)() {
+                Ok(injector) => self.injector = Some(injector),
+                Err(e) => {
+                    // Nothing could do their actions: none of them stays taken.
+                    let message = format!("Cannot send button actions: {e}");
+                    let mut failed = vec![message];
+                    failed.extend(self.reconcile_buttons(&[])?);
+                    self.controls_error = Some(failed.join("; "));
+                    return Ok(failed);
+                }
+            }
+        }
+        self.reconcile_buttons(&wanted)
+    }
+
+    /// Some button has an action for given apps only, so what PeriHub takes depends on the app in focus.
+    fn follows_focus(&self) -> bool {
+        actions_changeable(&self.device) && self.wanted_controls.actions.iter().any(|r| r.app.is_some())
+    }
+
+    fn release_buttons(&mut self) -> Result<Vec<String>> {
+        self.reconcile_buttons(&[])
+    }
+
+    fn update_button_rules(&mut self) {
+        let rules = self
+            .wanted_controls
+            .actions
+            .iter()
+            .filter(|r| self.taken.iter().any(|&(cid, _)| cid == r.control))
+            .cloned()
+            .collect();
+        let released = self.buttons.set_rules(rules);
+        self.run_effects(released);
+    }
+
+    fn reconcile_buttons(&mut self, wanted: &[(u16, bool)]) -> Result<Vec<String>> {
+        let before = self.taken.clone();
+        let Some(now) = self.controls.clone() else { return Ok(Vec::new()) };
+        let mut failed = Vec::new();
+        for (control, raw) in self.taken.clone() {
+            if wanted.contains(&(control, raw)) {
+                continue;
+            }
+            match controls::set_diversion(&mut self.dev, control, false, raw) {
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => {
+                    failed.push(format!("giving back {control:#06x}: {e}"));
+                    continue;
+                }
+                Ok(()) => {}
+            }
+            self.taken.retain(|&t| t != (control, raw));
+        }
+        if self.taken.is_empty() {
+            let released = self.buttons.release_all();
+            self.run_effects(released);
+        }
+        for &(control, raw) in wanted {
+            if self.taken.contains(&(control, raw)) {
+                continue;
+            }
+            match controls::check_available(&mut self.dev, &now.controls, control, raw) {
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => {
+                    failed.push(e.to_string());
+                    continue;
+                }
+                Ok(()) => {}
+            }
+            // Even a timeout can follow a successful write. Keep ownership until a release is verified, written
+            // down before the write, so that a crash right after it still gives the button back at the next start.
+            self.taken.push((control, raw));
+            self.remember_taken();
+            match controls::set_diversion(&mut self.dev, control, true, raw) {
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => {
+                    failed.push(format!("taking {control:#06x}: {e}"));
+                    match controls::set_diversion(&mut self.dev, control, false, raw) {
+                        Ok(()) => self.taken.retain(|&t| t != (control, raw)),
+                        Err(e) => failed.push(format!("giving back {control:#06x}: {e}")),
+                    }
+                }
+                Ok(()) => {}
+            }
+        }
+        if self.taken != before {
+            self.update_button_rules();
+            self.remember_taken();
+        }
+        if self.taken != before && self.taken.iter().any(|&(_, raw)| raw) && self.device.dpi.is_some() {
+            match self.dev.sensor_dpi(0) {
+                Ok((dpi, _)) => self.gesture_min = (i32::from(dpi) / 10).max(1),
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(_) => {}
+            }
+        }
+        if !failed.is_empty() {
+            self.controls_error = Some(failed.join("; "));
+        }
+        Ok(failed)
+    }
+
+    /// Writes down the buttons PeriHub has taken (nothing when none), for [`Self::adopt_left_behind`].
+    fn remember_taken(&self) {
+        let Some(path) = &self.taken_file else { return };
+        let result = if self.taken.is_empty() {
+            match std::fs::remove_file(path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            }
+        } else {
+            let text = serde_json::to_string(&self.taken).unwrap_or_default();
+            path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(path, text))
+        };
+        if let Err(e) = result {
+            log::warn!("{}: cannot write down the buttons PeriHub took: {e}", self.device.label());
+        }
+    }
+
+    /// After a crash the device still sends the presses of the buttons PeriHub took to nobody, until it resets: the
+    /// ones written down that are still diverted are PeriHub's again, given back by [`Self::take_buttons`] unless
+    /// they still have actions. Not while another Logitech program runs: it may have taken them since.
+    fn adopt_left_behind(&mut self) -> Result<()> {
+        let Some(path) = &self.taken_file else { return Ok(()) };
+        let Ok(text) = std::fs::read_to_string(path) else { return Ok(()) };
+        let listed: Vec<(u16, bool)> = serde_json::from_str(&text).unwrap_or_default();
+        if listed.is_empty() || crate::writes::read_only() || !(self.programs)().is_empty() {
+            return Ok(());
+        }
+        let Some(now) = self.controls.clone() else { return Ok(()) };
+        for (control, raw) in listed {
+            if !now.controls.iter().any(|c| c.cid == control && c.divertable()) {
+                continue;
+            }
+            match controls::diverted(&mut self.dev, control) {
+                Ok(true) => {
+                    log::info!("{}: button {control:#06x} left diverted by PeriHub, taken back", self.device.label());
+                    self.taken.push((control, raw));
+                }
+                Ok(false) => {}
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => log::warn!("{}: button {control:#06x}: {e}", self.device.label()),
+            }
+        }
+        self.update_button_rules();
+        if self.taken.is_empty() {
+            self.remember_taken();
+        } else if self.wanted_controls.actions.is_empty() || !actions_changeable(&self.device) {
+            // Nothing left to do with them: given back now (with actions, take_buttons does it).
+            let failed = self.release_buttons()?;
+            if !failed.is_empty() {
+                self.controls_error = Some(failed.join("; "));
+            }
+        }
+        Ok(())
+    }
+
+    /// Gives every button PeriHub took back and lets go of what they hold, as PeriHub stops; errors are only
+    /// logged: a device that is gone has forgotten them anyway.
+    fn give_back_buttons(&mut self) {
+        let released = self.buttons.release_all();
+        self.run_effects(released);
+        match self.release_buttons() {
+            Ok(failed) if failed.is_empty() => {}
+            Ok(failed) => self.controls_error = Some(failed.join("; ")),
+            Err(e) => self.controls_error = Some(e.to_string()),
+        }
+    }
+
+    /// Reads the notifications of the buttons PeriHub took and does their actions.
+    fn button_events(&mut self) -> Result<()> {
+        let events = self.dev.events(BUTTON_EVENTS_WAIT_MS)?;
+        let mut effects = Vec::new();
+        for event in events.iter().filter(|e| e.feature == feature::REPROG_CONTROLS_V4) {
+            match event.event {
+                0 => {
+                    let focused = (self.focused)();
+                    effects.extend(self.buttons.on_held(&event.data, focused.as_deref(), self.gesture_min));
+                }
+                1 => self.buttons.on_move(&event.data),
+                _ => {}
+            }
+        }
+        self.run_effects(effects);
+        Ok(())
+    }
+
+    fn run_effects(&mut self, effects: Vec<Effect>) {
+        for effect in effects {
+            if let Err(e) = self.run_effect(&effect) {
+                self.controls_error = Some(format!("Button action: {e}"));
+                log::warn!("{}: {effect:?}: {e}", self.device.label());
+            }
+        }
+    }
+
+    fn run_effect(&mut self, effect: &Effect) -> Result<()> {
+        match *effect {
+            Effect::Keys { modifiers, key, down } => self.inject(|i| i.keys(modifiers, key, down)),
+            Effect::Media { usage, down } => self.inject(|i| i.consumer(usage, down)),
+            Effect::Mouse { buttons, down } => self.inject(|i| i.buttons(buttons, down)),
+            Effect::DpiShift { dpi, down: true } => {
+                let (before, _) = self.dev.sensor_dpi(0)?;
+                self.dpi_before_shift.get_or_insert(before);
+                self.apply_dpi(dpi)
+            }
+            Effect::DpiShift { down: false, .. } => match self.dpi_before_shift {
+                Some(before) => {
+                    self.apply_dpi(before)?;
+                    self.dpi_before_shift = None;
+                    Ok(())
+                }
+                None => Ok(()),
+            },
+            Effect::DpiCycle { ref values } => {
+                let (now, _) = self.dev.sensor_dpi(0)?;
+                match buttons::next_dpi(values, now) {
+                    Some(next) => self.apply_dpi(next),
+                    None => Ok(()),
+                }
+            }
+        }
+    }
+
+    fn inject(&mut self, action: impl FnOnce(&mut dyn Injector) -> Result<()>) -> Result<()> {
+        if self.injector.is_none() {
+            self.injector = Some((self.open_injector)()?);
+        }
+        action(self.injector.as_deref_mut().expect("just opened"))
     }
 
     fn apply_dpi(&mut self, dpi: u16) -> Result<()> {
@@ -760,7 +1223,11 @@ impl LogitechTask {
         }
         let caps = self.device.dpi.as_ref().ok_or(Error::FeatureMissing(feature::ADJUSTABLE_DPI))?;
         check_dpi(caps, dpi)?;
-        self.dev.set_sensor_dpi(0, dpi)
+        self.dev.set_sensor_dpi(0, dpi)?;
+        if self.dev.sensor_dpi(0)?.0 != dpi {
+            return Err(Error::Protocol(format!("DPI read-back differs from {dpi}")));
+        }
+        Ok(())
     }
 
     /// Sets the DPI and keeps it, to set it again every time the device connects. Returns the key
@@ -784,6 +1251,7 @@ impl LogitechTask {
 
 impl Drop for LogitechTask {
     fn drop(&mut self) {
+        self.give_back_buttons();
         self.release("PeriHub stopped driving them", false);
         crate::battery::forget(&self.battery_id());
     }
@@ -811,6 +1279,22 @@ impl DeviceTask for LogitechTask {
                 return Ok(self.drive_every());
             }
         }
+        if crate::writes::read_only() && !self.taken.is_empty() {
+            let released = self.buttons.release_all();
+            self.run_effects(released);
+        }
+        // The buttons wait for another Logitech program to quit: tried again every few seconds. Those with actions
+        // for given apps only are taken while one of them is in focus, and given back as soon as another one is
+        // (not while a button is held: once it is released).
+        if !self.auto_paused && !self.wanted_controls.actions.is_empty() {
+            let focus_moved = self.follows_focus() && (self.focused)() != self.last_focus && self.buttons.idle();
+            if focus_moved || self.last_buttons_check.elapsed() >= HOST_CHECK_EVERY {
+                self.take_buttons()?;
+            }
+        }
+        if !self.taken.is_empty() && !crate::writes::read_only() {
+            self.button_events()?;
+        }
         if self.last_check.elapsed() >= CHECK_EVERY {
             self.last_check = Instant::now();
             // A device that fell asleep or was turned off ends the thread: it has forgotten its
@@ -830,6 +1314,16 @@ impl DeviceTask for LogitechTask {
         }
         if !self.no_battery {
             next = next.min(self.battery.wait(Instant::now()));
+        }
+        if !self.auto_paused && !self.wanted_controls.actions.is_empty() {
+            next = next.min(HOST_CHECK_EVERY.saturating_sub(self.last_buttons_check.elapsed()));
+            if self.follows_focus() {
+                next = next.min(FOCUS_CHECK_EVERY);
+            }
+        }
+        // Taken buttons: their notifications are read again at once (each look waits a little).
+        if !self.taken.is_empty() && !crate::writes::read_only() {
+            next = Duration::ZERO;
         }
         Ok(next)
     }
@@ -1007,6 +1501,307 @@ mod tests {
         assert_eq!(m.thumb, [0, 0]);
         drop(m);
         assert!(task.live().unwrap().saved_controls.is_empty());
+    }
+
+    /// Records what the buttons PeriHub takes press, as text.
+    struct Recorder(Arc<Mutex<Vec<String>>>);
+
+    impl Injector for Recorder {
+        fn keys(&mut self, modifiers: u8, key: u8, down: bool) -> Result<()> {
+            self.0.lock().unwrap().push(format!("keys {modifiers:02x} {key:02x} {down}"));
+            Ok(())
+        }
+        fn buttons(&mut self, buttons: u16, down: bool) -> Result<()> {
+            self.0.lock().unwrap().push(format!("buttons {buttons:02x} {down}"));
+            Ok(())
+        }
+        fn consumer(&mut self, usage: u16, down: bool) -> Result<()> {
+            self.0.lock().unwrap().push(format!("consumer {usage:04x} {down}"));
+            Ok(())
+        }
+        fn wheel(&mut self, _: i8) -> Result<()> {
+            Ok(())
+        }
+        fn text(&mut self, _: &str) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A notification of 0x1B04 (index 9 on that mouse) from slot 1.
+    fn button_event(event: u8, data: &[u8]) -> Vec<u8> {
+        let mut report = vec![0u8; 20];
+        report[..4].copy_from_slice(&[0x11, 1, 9, event << 4]);
+        report[4..4 + data.len()].copy_from_slice(data);
+        report
+    }
+
+    /// [`open_mx`], with the queue of what the mouse sends and a recorder for what PeriHub presses.
+    type WithEvents = (
+        LogitechTask,
+        Arc<Mutex<crate::hidpp::controls::tests::SimMouse>>,
+        Arc<Mutex<std::collections::VecDeque<Vec<u8>>>>,
+        Arc<Mutex<Vec<String>>>,
+    );
+
+    fn open_mx_with_events() -> WithEvents {
+        use crate::hidpp::controls::tests::SimMouse;
+        let mut mouse = SimMouse::new();
+        mouse.controls[5].6 = 0;
+        let sim = Arc::new(Mutex::new(mouse));
+        let (task, pending, pressed) = open_mx_on(&sim, ControlsWanted::default());
+        (task, sim, pending, pressed)
+    }
+
+    /// [`open_mx_on`]: the task, the queue of what the mouse sends and what PeriHub presses.
+    type Opened = (LogitechTask, Arc<Mutex<std::collections::VecDeque<Vec<u8>>>>, Arc<Mutex<Vec<String>>>);
+
+    /// The task of the simulated mouse `sim`, opened with `saved` as the settings kept for it.
+    fn open_mx_on(sim: &Arc<Mutex<crate::hidpp::controls::tests::SimMouse>>, saved: ControlsWanted) -> Opened {
+        let state = sim.clone();
+        let fake = FakeDevice::new(move |request| match state.lock().unwrap().answer(request) {
+            Some(answer) => vec![answer],
+            None => panic!("not simulated: {:02x?}", &request[..7]),
+        });
+        let pending = fake.pending.clone();
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let device = mx_master_3s_from_its_report();
+        let mut task = LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default()).unwrap();
+        let pressed = Arc::new(Mutex::new(Vec::new()));
+        let log = pressed.clone();
+        task.open_injector = Box::new(move || Ok(Box::new(Recorder(log.clone())) as Box<dyn Injector>));
+        task.focused = || Some("firefox".to_string());
+        (task, pending, pressed)
+    }
+
+    /// The app in focus for [`a_button_for_one_app_is_taken_only_while_it_is_in_focus`].
+    static FOCUS: Mutex<Option<String>> = Mutex::new(None);
+
+    #[test]
+    fn a_button_for_one_app_is_taken_only_while_it_is_in_focus() {
+        let (mut task, sim, pending, pressed) = open_mx_with_events();
+        task.focused = || FOCUS.lock().unwrap().clone();
+        let focus = |app: &str| *FOCUS.lock().unwrap() = Some(app.to_string());
+        focus("firefox");
+        let rules = vec![ButtonRule {
+            control: 0x53,
+            app: Some("code".into()),
+            gesture: None,
+            action: ButtonAction::Keys { modifiers: 1, key: 6 },
+        }];
+        task.set_actions(rules).unwrap();
+        // Elsewhere back keeps its own action: not taken.
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0);
+        assert!(task.tick().unwrap() <= FOCUS_CHECK_EVERY, "the focus is looked at often");
+        focus("code");
+        task.tick().unwrap();
+        assert_eq!(task.live().unwrap().taken_buttons, [0x53]);
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0x01);
+        // Held while the focus moves: kept until it is released, then given back.
+        pending.lock().unwrap().push_back(button_event(0, &[0, 0x53]));
+        task.tick().unwrap();
+        focus("firefox");
+        task.tick().unwrap();
+        assert_eq!(task.live().unwrap().taken_buttons, [0x53]);
+        pending.lock().unwrap().push_back(button_event(0, &[]));
+        task.tick().unwrap();
+        task.tick().unwrap();
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0);
+        assert_eq!(*pressed.lock().unwrap(), ["keys 01 06 true", "keys 01 06 false"]);
+    }
+
+    #[test]
+    fn buttons_left_taken_by_a_crash_are_given_back_at_the_next_start() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        let nothing = ButtonRule { control: 0x53, app: None, gesture: None, action: ButtonAction::Nothing };
+        let (_, saved) = task.set_actions(vec![nothing]).unwrap();
+        // A crash: nothing is given back, the mouse still sends back to nobody.
+        std::mem::forget(task);
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0x01);
+        // Started again with the action still there: back is PeriHub's again, not "taken by another program".
+        let (mut task, _, _) = open_mx_on(&sim, saved);
+        assert_eq!(task.live().unwrap().taken_buttons, [0x53]);
+        assert!(task.live().unwrap().controls_error.is_none());
+        std::mem::forget(task);
+        // Started again without it: given back at once.
+        sim.lock().unwrap().sent.clear();
+        let (mut task, _, _) = open_mx_on(&sim, ControlsWanted::default());
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0);
+        assert!(!taken_file(&task.device.settings_key()).exists());
+        // Not a button of another program: one PeriHub did not write down is left alone.
+        drop(task);
+        sim.lock().unwrap().controls[4].6 = 0x01;
+        let (mut task, _, _) = open_mx_on(&sim, ControlsWanted::default());
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        assert_eq!(sim.lock().unwrap().controls[4].6, 0x01);
+    }
+
+    #[test]
+    fn buttons_peri_hub_takes_do_their_actions_and_are_given_back() {
+        use crate::hidpp::buttons::Gesture;
+        let (mut task, sim, pending, pressed) = open_mx_with_events();
+        let rule = |control, app: Option<&str>, gesture, action| ButtonRule {
+            control,
+            app: app.map(str::to_string),
+            gesture,
+            action,
+        };
+        let rules = vec![
+            rule(0x53, None, None, ButtonAction::Keys { modifiers: 0x01, key: 0x06 }),
+            rule(0x53, Some("firefox"), None, ButtonAction::Mouse { buttons: 0x08 }),
+            rule(0xC3, None, Some(Gesture::Up), ButtonAction::Media { usage: 0xCD }),
+            rule(0x56, None, None, ButtonAction::DpiCycle { values: vec![800, 1600] }),
+        ];
+        let (_, wanted) = task.set_actions(rules.clone()).unwrap();
+        assert_eq!(wanted.actions, rules);
+        {
+            let m = sim.lock().unwrap();
+            let reporting: Vec<u8> = [3, 4, 5].iter().map(|&i| m.controls[i].6).collect();
+            assert_eq!(
+                reporting,
+                [0x01, 0x01, 0x11],
+                "back and forward diverted, the gesture button with its movement"
+            );
+        }
+        let live = task.live().unwrap();
+        assert_eq!(live.taken_buttons, [0x53, 0x56, 0xC3]);
+        assert_eq!(live.saved_controls.actions, rules);
+
+        // In Firefox: back pressed and released, the gesture button moved up 256 counts, forward pressed.
+        pending.lock().unwrap().extend([
+            button_event(0, &[0, 0x53]),
+            button_event(0, &[]),
+            button_event(0, &[0, 0xC3]),
+            button_event(1, &[0, 4, 0xFF, 0x00]),
+            button_event(0, &[]),
+            button_event(0, &[0, 0x56]),
+            button_event(0, &[]),
+        ]);
+        task.tick().unwrap();
+        assert_eq!(
+            *pressed.lock().unwrap(),
+            ["buttons 08 true", "buttons 08 false", "consumer 00cd true", "consumer 00cd false"]
+        );
+        // Forward set the first DPI of its cycle (1000 is not in it): 0x2201 (index 13) function 3, 800.
+        let last = sim.lock().unwrap().sent.last().unwrap().clone();
+        assert_eq!(last[2..7], [13, 0x3B, 0, 0x03, 0x20]);
+
+        // Gone with PeriHub: every button is given back.
+        drop(task);
+        let m = sim.lock().unwrap();
+        assert!(m.controls.iter().all(|c| c.0 == 0xC3 || c.6 == 0), "given back");
+        let back: Vec<u8> = m.sent.iter().rev().take(3).map(|r| r[6]).collect();
+        assert_eq!(back, [0x22, 0x02, 0x02]);
+    }
+
+    #[test]
+    fn buttons_wait_while_another_logitech_program_runs_and_go_with_their_actions() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        task.programs = || vec!["Logi Options+"];
+        let rules =
+            vec![ButtonRule { control: 0x53, app: None, gesture: None, action: ButtonAction::Media { usage: 0xE9 } }];
+        task.set_actions(rules.clone()).unwrap();
+        let live = task.live().unwrap();
+        assert!(live.taken_buttons.is_empty());
+        assert_eq!(live.buttons_waiting.as_deref(), Some("Logi Options+ is running"));
+        assert!(sim.lock().unwrap().sent.is_empty(), "nothing taken");
+        task.programs = Vec::new;
+        assert!(task.take_buttons().unwrap().is_empty());
+        assert_eq!(task.live().unwrap().taken_buttons, [0x53]);
+        // Back to the device's own: given back, and no action kept.
+        let (_, failed) = task.reset_controls().unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        assert_eq!(sim.lock().unwrap().controls[3].6, 0);
+        assert!(task.live().unwrap().saved_controls.actions.is_empty());
+    }
+
+    #[test]
+    fn foreign_diversion_rolls_back_other_buttons_in_the_same_request() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        // Another program took the gesture button after discovery. Check the live flags before writing.
+        sim.lock().unwrap().controls[5].6 = 0x11;
+        let rules =
+            [0x53, 0xc3].map(|control| ButtonRule { control, app: None, gesture: None, action: ButtonAction::Nothing });
+        assert!(task.set_actions(rules.to_vec()).is_err());
+        assert!(task.taken.is_empty() && task.wanted_controls.actions.is_empty());
+        let mouse = sim.lock().unwrap();
+        assert_eq!((mouse.controls[3].6, mouse.controls[5].6), (0, 0x11));
+        assert!(mouse.sent.iter().all(|r| r[5] == 0x53));
+    }
+
+    #[test]
+    fn unverified_writes_and_restores_keep_the_backup_for_retry() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        let change = ControlChange::Thumbwheel { inverted: true };
+        sim.lock().unwrap().ignore_thumb_write = true;
+        assert!(task.set_control(change).is_err());
+        let live = task.live().unwrap();
+        assert!(live.saved_controls.thumb_inverted.is_none());
+        assert!(live.restore_available && live.controls_error.unwrap().contains("read-back"));
+        sim.lock().unwrap().ignore_thumb_write = false;
+        task.set_control(change).unwrap();
+        sim.lock().unwrap().ignore_thumb_write = true;
+        assert!(!task.reset_controls().unwrap().1.is_empty());
+        assert_eq!(task.live().unwrap().saved_controls.thumb_inverted, Some(true));
+        sim.lock().unwrap().ignore_thumb_write = false;
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert_eq!(sim.lock().unwrap().thumb, [0, 0]);
+        assert!(!task.live().unwrap().restore_available);
+    }
+
+    #[test]
+    fn read_only_releases_held_keys_and_never_takes_a_button() {
+        let (mut task, sim, pending, pressed) = open_mx_with_events();
+        let rules = vec![ButtonRule {
+            control: 0x53,
+            app: None,
+            gesture: None,
+            action: ButtonAction::Keys { modifiers: 1, key: 6 },
+        }];
+        task.set_actions(rules.clone()).unwrap();
+        pending.lock().unwrap().push_back(button_event(0, &[0, 0x53]));
+        task.tick().unwrap();
+        task.give_back_for_read_only().unwrap();
+        let writes = sim.lock().unwrap().sent.len();
+        let _read_only = crate::writes::test::read_only_mode();
+        assert!(task.set_actions(rules).is_err());
+        task.last_buttons_check = Instant::now() - HOST_CHECK_EVERY;
+        task.tick().unwrap();
+        assert_eq!(*pressed.lock().unwrap(), ["keys 01 06 true", "keys 01 06 false"]);
+        assert!(task.taken.is_empty());
+        assert_eq!(writes, sim.lock().unwrap().sent.len());
+    }
+
+    #[test]
+    fn software_actions_require_the_mouse_and_an_available_injector() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        task.open_injector = Box::new(|| Err(Error::Invalid("simulated input unavailable".into())));
+        let rules =
+            vec![ButtonRule { control: 0x53, app: None, gesture: None, action: ButtonAction::Media { usage: 0xcd } }];
+        assert!(task.set_actions(rules.clone()).unwrap_err().to_string().contains("input unavailable"));
+        task.device.name = Some("MX Keys Wireless Keyboard".into());
+        task.device.kind = Some(0);
+        assert!(!controls_changeable(&task.device));
+        assert!(task.set_actions(rules).is_err());
+        assert!(sim.lock().unwrap().sent.is_empty());
+    }
+
+    #[test]
+    fn buttons_the_device_cannot_give_are_refused() {
+        use crate::hidpp::buttons::Gesture;
+        let (mut task, sim, _, _) = open_mx_with_events();
+        let action = ButtonAction::Keys { modifiers: 0, key: 0x04 };
+        let rule = |control, gesture| ButtonRule { control, app: None, gesture, action: action.clone() };
+        // The left button, a control it does not have, back as a gesture button, a DPI it does not accept.
+        assert!(task.set_actions(vec![rule(0x50, None)]).is_err());
+        assert!(task.set_actions(vec![rule(0x1234, None)]).is_err());
+        assert!(task.set_actions(vec![rule(0x53, Some(Gesture::Up))]).is_err());
+        let dpi = ButtonRule { control: 0x53, app: None, gesture: None, action: ButtonAction::DpiShift { dpi: 123 } };
+        assert!(task.set_actions(vec![dpi]).is_err());
+        assert!(sim.lock().unwrap().sent.is_empty());
     }
 
     #[test]
