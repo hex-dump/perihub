@@ -735,6 +735,7 @@ impl LogitechTask {
                 .flat_map(|c| &c.controls)
                 .filter(|c| c.divertable())
                 .map(|c| c.cid)
+                .chain(self.controls.as_ref().and_then(|c| c.thumbwheel).map(|_| buttons::THUMB_WHEEL))
                 .collect(),
             restore_available: !self.restore.is_empty() || !self.taken.is_empty(),
             controls_error: self.controls_error.clone(),
@@ -912,6 +913,12 @@ impl LogitechTask {
             return Err(Error::Protocol(now.read_errors.join("; ")));
         }
         for (control, gesture) in buttons::controls(&rules) {
+            if control == buttons::THUMB_WHEEL {
+                if now.thumbwheel.is_none() {
+                    return Err(Error::Invalid("this device has no thumb wheel PeriHub read".into()));
+                }
+                continue;
+            }
             let found = now.controls.iter().find(|c| c.cid == control).filter(|c| c.divertable());
             let found =
                 found.ok_or_else(|| Error::Invalid(format!("control {control:#06x} cannot be taken by PeriHub")))?;
@@ -983,6 +990,7 @@ impl LogitechTask {
             && self.injector.is_none()
             && self.wanted_controls.actions.iter().any(|r| {
                 matches!(r.action, ButtonAction::Keys { .. } | ButtonAction::Media { .. } | ButtonAction::Mouse { .. })
+                    || r.action.thumb_step().is_some()
             })
         {
             match (self.open_injector)() {
@@ -1029,7 +1037,7 @@ impl LogitechTask {
             if wanted.contains(&(control, raw)) {
                 continue;
             }
-            match controls::set_diversion(&mut self.dev, control, false, raw) {
+            match self.set_diversion(control, false, raw) {
                 Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
                 Err(e) => {
                     failed.push(format!("giving back {control:#06x}: {e}"));
@@ -1047,7 +1055,12 @@ impl LogitechTask {
             if self.taken.contains(&(control, raw)) {
                 continue;
             }
-            match controls::check_available(&mut self.dev, &now.controls, control, raw) {
+            let available = if control == buttons::THUMB_WHEEL {
+                controls::check_thumb_available(&mut self.dev, &now)
+            } else {
+                controls::check_available(&mut self.dev, &now.controls, control, raw)
+            };
+            match available {
                 Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
                 Err(e) => {
                     failed.push(e.to_string());
@@ -1059,11 +1072,11 @@ impl LogitechTask {
             // down before the write, so that a crash right after it still gives the button back at the next start.
             self.taken.push((control, raw));
             self.remember_taken();
-            match controls::set_diversion(&mut self.dev, control, true, raw) {
+            match self.set_diversion(control, true, raw) {
                 Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
                 Err(e) => {
                     failed.push(format!("taking {control:#06x}: {e}"));
-                    match controls::set_diversion(&mut self.dev, control, false, raw) {
+                    match self.set_diversion(control, false, raw) {
                         Ok(()) => self.taken.retain(|&t| t != (control, raw)),
                         Err(e) => failed.push(format!("giving back {control:#06x}: {e}")),
                     }
@@ -1086,6 +1099,15 @@ impl LogitechTask {
             self.controls_error = Some(failed.join("; "));
         }
         Ok(failed)
+    }
+
+    /// Diverts a button, or the thumb wheel, to PeriHub or gives it back.
+    fn set_diversion(&mut self, control: u16, on: bool, raw: bool) -> Result<()> {
+        if control == buttons::THUMB_WHEEL {
+            controls::set_thumb_diversion(&mut self.dev, on)
+        } else {
+            controls::set_diversion(&mut self.dev, control, on, raw)
+        }
     }
 
     /// Writes down the buttons PeriHub has taken (nothing when none), for [`Self::adopt_left_behind`].
@@ -1117,10 +1139,16 @@ impl LogitechTask {
         }
         let Some(now) = self.controls.clone() else { return Ok(()) };
         for (control, raw) in listed {
-            if !now.controls.iter().any(|c| c.cid == control && c.divertable()) {
+            let thumb = control == buttons::THUMB_WHEEL;
+            if !(thumb && now.thumbwheel.is_some() || now.controls.iter().any(|c| c.cid == control && c.divertable())) {
                 continue;
             }
-            match controls::diverted(&mut self.dev, control) {
+            let diverted = if thumb {
+                controls::thumb_diverted(&mut self.dev)
+            } else {
+                controls::diverted(&mut self.dev, control)
+            };
+            match diverted {
                 Ok(true) => {
                     log::info!("{}: button {control:#06x} left diverted by PeriHub, taken back", self.device.label());
                     self.taken.push((control, raw));
@@ -1159,13 +1187,17 @@ impl LogitechTask {
     fn button_events(&mut self) -> Result<()> {
         let events = self.dev.events(BUTTON_EVENTS_WAIT_MS)?;
         let mut effects = Vec::new();
-        for event in events.iter().filter(|e| e.feature == feature::REPROG_CONTROLS_V4) {
-            match event.event {
-                0 => {
+        for event in &events {
+            match (event.feature, event.event) {
+                (feature::REPROG_CONTROLS_V4, 0) => {
                     let focused = (self.focused)();
                     effects.extend(self.buttons.on_held(&event.data, focused.as_deref(), self.gesture_min));
                 }
-                1 => self.buttons.on_move(&event.data),
+                (feature::REPROG_CONTROLS_V4, 1) => self.buttons.on_move(&event.data),
+                (feature::THUMBWHEEL, 0) if self.taken.iter().any(|&(c, _)| c == buttons::THUMB_WHEEL) => {
+                    let focused = (self.focused)();
+                    effects.extend(self.buttons.on_thumb(&event.data, focused.as_deref()));
+                }
                 _ => {}
             }
         }
@@ -1187,6 +1219,14 @@ impl LogitechTask {
             Effect::Keys { modifiers, key, down } => self.inject(|i| i.keys(modifiers, key, down)),
             Effect::Media { usage, down } => self.inject(|i| i.consumer(usage, down)),
             Effect::Mouse { buttons, down } => self.inject(|i| i.buttons(buttons, down)),
+            Effect::HScroll { amount } => self.inject(|i| i.hwheel(amount)),
+            // Ctrl held around the scroll wheel, as the zoom of most programs reads it.
+            Effect::Zoom { amount } => self.inject(|i| {
+                i.keys(0x01, 0, true)?;
+                let scrolled = i.wheel(amount);
+                i.keys(0x01, 0, false)?;
+                scrolled
+            }),
             Effect::DpiShift { dpi, down: true } => {
                 let (before, _) = self.dev.sensor_dpi(0)?;
                 self.dpi_before_shift.get_or_insert(before);
@@ -1519,7 +1559,12 @@ mod tests {
             self.0.lock().unwrap().push(format!("consumer {usage:04x} {down}"));
             Ok(())
         }
-        fn wheel(&mut self, _: i8) -> Result<()> {
+        fn wheel(&mut self, amount: i8) -> Result<()> {
+            self.0.lock().unwrap().push(format!("wheel {amount}"));
+            Ok(())
+        }
+        fn hwheel(&mut self, amount: i8) -> Result<()> {
+            self.0.lock().unwrap().push(format!("hwheel {amount}"));
             Ok(())
         }
         fn text(&mut self, _: &str) -> Result<()> {
@@ -1694,6 +1739,50 @@ mod tests {
         assert!(m.controls.iter().all(|c| c.0 == 0xC3 || c.6 == 0), "given back");
         let back: Vec<u8> = m.sent.iter().rev().take(3).map(|r| r[6]).collect();
         assert_eq!(back, [0x22, 0x02, 0x02]);
+    }
+
+    #[test]
+    fn the_thumb_wheel_scrolls_sideways_through_peri_hub_and_is_given_back() {
+        let (mut task, sim, pending, pressed) = open_mx_with_events();
+        assert!(task.live().unwrap().software_buttons.contains(&buttons::THUMB_WHEEL));
+        let rules = vec![ButtonRule {
+            control: buttons::THUMB_WHEEL,
+            app: None,
+            gesture: None,
+            action: ButtonAction::HorizontalScroll { step: 2 },
+        }];
+        task.set_actions(rules).unwrap();
+        assert_eq!(sim.lock().unwrap().thumb, [1, 0], "diverted");
+        assert_eq!(task.live().unwrap().taken_buttons, [buttons::THUMB_WHEEL]);
+        // 0x2150 is at index 16 on that mouse: it starts turning (+3), then turns back (-4).
+        let thumb = |rotation: i16, status: u8| {
+            let mut report = vec![0u8; 20];
+            report[..4].copy_from_slice(&[0x11, 1, 16, 0]);
+            report[4..6].copy_from_slice(&rotation.to_be_bytes());
+            report[8] = status;
+            report
+        };
+        pending.lock().unwrap().extend([thumb(3, 1), thumb(-4, 2)]);
+        task.tick().unwrap();
+        assert_eq!(*pressed.lock().unwrap(), ["hwheel 1", "hwheel -1"]);
+        drop(task);
+        assert_eq!(sim.lock().unwrap().thumb, [0, 0], "given back when PeriHub goes");
+    }
+
+    #[test]
+    fn a_thumb_wheel_another_program_diverted_is_not_taken() {
+        let (mut task, sim, _, _) = open_mx_with_events();
+        sim.lock().unwrap().thumb = [1, 0];
+        let rules = vec![ButtonRule {
+            control: buttons::THUMB_WHEEL,
+            app: None,
+            gesture: None,
+            action: ButtonAction::Zoom { step: 5 },
+        }];
+        assert!(task.set_actions(rules).is_err());
+        assert!(task.live().unwrap().taken_buttons.is_empty());
+        drop(task);
+        assert_eq!(sim.lock().unwrap().thumb, [1, 0], "left to the other program");
     }
 
     #[test]

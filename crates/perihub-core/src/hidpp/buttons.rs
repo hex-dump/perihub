@@ -3,6 +3,9 @@
 //! media key, a mouse button, a DPI change), with other actions for given apps. A gesture button (a control with
 //! raw XY) also sends the mouse's movement while it is held, and its action depends on the direction.
 //!
+//! The thumb wheel (0x2150) can be taken the same way: its rotation then comes to PeriHub, which scrolls sideways,
+//! zooms or changes the volume with it ([`THUMB_WHEEL`] stands for it in the rules).
+//!
 //! This module only decides: it turns the device's notifications into [`Effect`]s, which
 //! [`crate::logitech::LogitechTask`] carries out. The bytes are in docs/protocols/logitech-mouse-controls.md.
 
@@ -12,6 +15,16 @@ use crate::error::{Error, Result};
 
 /// At most this many rules per device.
 const MAX_RULES: usize = 64;
+
+/// The thumb wheel (0x2150) in the rules and in the list of what PeriHub took. Not a 0x1B04 control id: the
+/// control ids the sources list stay far below it.
+pub const THUMB_WHEEL: u16 = 0x2150;
+
+/// The thumb wheel's rotation, in the units of its notifications, for one step of an action, unless the rule says.
+pub const DEFAULT_THUMB_STEP: u16 = 5;
+
+/// The longest step a rule may ask for.
+const MAX_THUMB_STEP: u16 = 1000;
 
 /// What a button PeriHub takes does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +42,22 @@ pub enum ButtonAction {
     DpiCycle { values: Vec<u16> },
     /// Nothing: the button only stops doing its own action.
     Nothing,
+    /// Thumb wheel only: one notch of sideways scrolling every `step` units of rotation.
+    HorizontalScroll { step: u16 },
+    /// Thumb wheel only: one notch of zoom (Ctrl and the scroll wheel) every `step` units.
+    Zoom { step: u16 },
+    /// Thumb wheel only: volume up or down (media keys) every `step` units.
+    Volume { step: u16 },
+}
+
+impl ButtonAction {
+    /// The step of a thumb wheel action; `None` for the others.
+    pub fn thumb_step(&self) -> Option<u16> {
+        match *self {
+            Self::HorizontalScroll { step } | Self::Zoom { step } | Self::Volume { step } => Some(step),
+            _ => None,
+        }
+    }
 }
 
 /// The movement of a gesture button between its press and its release.
@@ -81,6 +110,14 @@ pub enum Effect {
     DpiCycle {
         values: Vec<u16>,
     },
+    /// Sideways scrolling, in notches: positive to the right.
+    HScroll {
+        amount: i8,
+    },
+    /// Zoom, in notches of the scroll wheel with Ctrl held: positive zooms in.
+    Zoom {
+        amount: i8,
+    },
 }
 
 /// Checks rules from the page: something to do, one rule per button, app and gesture, a known app name.
@@ -105,6 +142,21 @@ pub fn validate(rules: &[ButtonRule]) -> Result<()> {
                 return Err(Error::Invalid("a DPI cycle has 1 to 8 values".into()));
             }
             _ => {}
+        }
+        let thumb = rule.action.thumb_step();
+        if rule.control == THUMB_WHEEL {
+            let ok = rule.gesture.is_none()
+                && match thumb {
+                    Some(step) => (1..=MAX_THUMB_STEP).contains(&step),
+                    None => rule.action == ButtonAction::Nothing,
+                };
+            if !ok {
+                return Err(Error::Invalid(format!(
+                    "the thumb wheel scrolls sideways, zooms or changes the volume, every 1 to {MAX_THUMB_STEP} units"
+                )));
+            }
+        } else if thumb.is_some() {
+            return Err(Error::Invalid("only the thumb wheel scrolls sideways, zooms or changes the volume".into()));
         }
         let same = |r: &ButtonRule| r.control == rule.control && r.app == rule.app && r.gesture == rule.gesture;
         if rules[..i].iter().any(same) {
@@ -157,6 +209,8 @@ pub struct Buttons {
     /// The action each held control started, to end it on release.
     started: Vec<(u16, ButtonAction)>,
     track: Option<Track>,
+    /// The thumb wheel's rotation not turned into an action yet.
+    thumb_total: i32,
 }
 
 impl Buttons {
@@ -245,8 +299,40 @@ impl Buttons {
         }
     }
 
+    /// 0x2150 event 0: the thumb wheel turned. Bytes 0-1 the rotation (signed, big-endian), byte 4 0 or 1 when it
+    /// starts turning (the rotation left over from before is dropped then). Every `step` units give one notch of
+    /// the action for the app in focus.
+    pub fn on_thumb(&mut self, data: &[u8], focused: Option<&str>) -> Vec<Effect> {
+        let Some(b) = data.get(..5) else { return Vec::new() };
+        if b[4] <= 1 {
+            self.thumb_total = 0;
+        }
+        self.thumb_total = self.thumb_total.saturating_add(i32::from(i16::from_be_bytes([b[0], b[1]])));
+        let Some(action) = self.action(THUMB_WHEEL, None, focused).cloned() else { return Vec::new() };
+        let Some(step) = action.thumb_step() else { return Vec::new() };
+        let step = i32::from(step.max(1));
+        let notches = (self.thumb_total / step).clamp(-127, 127);
+        if notches == 0 {
+            return Vec::new();
+        }
+        self.thumb_total -= notches * step;
+        let amount = notches as i8;
+        match action {
+            ButtonAction::HorizontalScroll { .. } => vec![Effect::HScroll { amount }],
+            // Turned up (negative) zooms in and turns the volume up, as the scroll wheel does.
+            ButtonAction::Zoom { .. } => vec![Effect::Zoom { amount: -amount }],
+            _ => {
+                let usage = if amount < 0 { 0xE9 } else { 0xEA };
+                (0..amount.unsigned_abs())
+                    .flat_map(|_| [Effect::Media { usage, down: true }, Effect::Media { usage, down: false }])
+                    .collect()
+            }
+        }
+    }
+
     /// Ends whatever is held, as when PeriHub gives the buttons back or the device goes away.
     pub fn release_all(&mut self) -> Vec<Effect> {
+        self.thumb_total = 0;
         self.held.clear();
         self.track = None;
         std::mem::take(&mut self.started).iter().flat_map(|(_, action)| end(action)).collect()
@@ -274,7 +360,7 @@ fn start(action: &ButtonAction) -> Vec<Effect> {
         ButtonAction::Mouse { buttons } => vec![Effect::Mouse { buttons: *buttons, down: true }],
         ButtonAction::DpiShift { dpi } => vec![Effect::DpiShift { dpi: *dpi, down: true }],
         ButtonAction::DpiCycle { values } => vec![Effect::DpiCycle { values: values.clone() }],
-        ButtonAction::Nothing => Vec::new(),
+        _ => Vec::new(),
     }
 }
 
@@ -285,7 +371,7 @@ fn end(action: &ButtonAction) -> Vec<Effect> {
         ButtonAction::Media { usage } => vec![Effect::Media { usage: *usage, down: false }],
         ButtonAction::Mouse { buttons } => vec![Effect::Mouse { buttons: *buttons, down: false }],
         ButtonAction::DpiShift { dpi } => vec![Effect::DpiShift { dpi: *dpi, down: false }],
-        ButtonAction::DpiCycle { .. } | ButtonAction::Nothing => Vec::new(),
+        _ => Vec::new(),
     }
 }
 
@@ -479,5 +565,49 @@ mod tests {
         let r: ButtonRule =
             serde_json::from_str(r#"{"control":83,"action":{"type":"dpi_cycle","values":[800,1600]}}"#).unwrap();
         assert_eq!(r.action, ButtonAction::DpiCycle { values: vec![800, 1600] });
+    }
+
+    fn thumb(rotation: i16, status: u8) -> Vec<u8> {
+        let [a, b] = rotation.to_be_bytes();
+        vec![a, b, 0, 0, status, 0]
+    }
+
+    #[test]
+    fn the_thumb_wheel_acts_every_step_for_the_app_in_focus() {
+        let mut b = Buttons::new(vec![
+            rule(THUMB_WHEEL, None, None, ButtonAction::HorizontalScroll { step: 4 }),
+            rule(THUMB_WHEEL, Some("gimp"), None, ButtonAction::Zoom { step: 2 }),
+            rule(THUMB_WHEEL, Some("spotify"), None, ButtonAction::Volume { step: 3 }),
+        ]);
+        // Starts turning: 3 units, not a step yet; then 6 more: two notches to the right, 1 left over.
+        assert!(b.on_thumb(&thumb(3, 1), None).is_empty());
+        assert_eq!(b.on_thumb(&thumb(6, 2), None), [Effect::HScroll { amount: 2 }]);
+        // A new turn drops what was left over.
+        assert!(b.on_thumb(&thumb(-3, 1), None).is_empty());
+        assert_eq!(b.on_thumb(&thumb(-1, 2), None), [Effect::HScroll { amount: -1 }]);
+        // Turned up in GIMP: zoom in.
+        assert_eq!(b.on_thumb(&thumb(-4, 1), Some("gimp")), [Effect::Zoom { amount: 2 }]);
+        // Turned down in Spotify: volume down, once per step.
+        let down = |d| Effect::Media { usage: 0xEA, down: d };
+        assert_eq!(b.on_thumb(&thumb(6, 1), Some("spotify")), [down(true), down(false), down(true), down(false)]);
+        // Nothing to read in a short notification.
+        assert!(b.on_thumb(&[1, 2], None).is_empty());
+    }
+
+    #[test]
+    fn thumb_wheel_rules_are_checked() {
+        let ok = rule(THUMB_WHEEL, None, None, ButtonAction::Volume { step: 10 });
+        assert!(validate(std::slice::from_ref(&ok)).is_ok());
+        assert!(validate(&[rule(THUMB_WHEEL, None, None, ButtonAction::Nothing)]).is_ok());
+        for bad in [
+            rule(THUMB_WHEEL, None, None, ButtonAction::Zoom { step: 0 }),
+            rule(THUMB_WHEEL, None, None, ButtonAction::Zoom { step: 1001 }),
+            rule(THUMB_WHEEL, None, None, ButtonAction::Media { usage: 0xCD }),
+            rule(THUMB_WHEEL, None, Some(Gesture::Up), ButtonAction::Volume { step: 5 }),
+            rule(0x53, None, None, ButtonAction::HorizontalScroll { step: 5 }),
+        ] {
+            assert!(validate(std::slice::from_ref(&bad)).is_err(), "{bad:?}");
+        }
+        assert_eq!(controls(&[ok]), [(THUMB_WHEEL, false)]);
     }
 }

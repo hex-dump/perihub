@@ -10,8 +10,9 @@
 //! and direction (0x2121 function 2, its reporting target sent back as it was read), the thumb wheel's
 //! direction (0x2150 function 2, its reporting mode as it was read) and a control's remapping to another
 //! one of the groups it lists (0x1B04 function 3, with no reporting flag). A control can also be diverted to
-//! PeriHub, which then does its action itself ([`super::buttons`]); never persistently, never the left button,
-//! and never a wheel. [`super::HidppDevice`] refuses any other reporting flag, and switching the device to
+//! PeriHub, which then does its action itself ([`super::buttons`]); never persistently, never the left button.
+//! The thumb wheel's rotation can be diverted the same way (0x2150 function 2, its direction sent back as it was
+//! read); the scroll wheel's never is. [`super::HidppDevice`] refuses any other reporting flag, and switching the device to
 //! another computer (0x1814 function 1).
 
 use serde::{Deserialize, Serialize};
@@ -512,6 +513,31 @@ pub(crate) fn set_diversion(dev: &mut HidppDevice, control: u16, on: bool, raw_x
     verify(reporting(dev, control)?[2] & mask == if on { mask } else { 0 }, "button diversion")
 }
 
+/// The thumb wheel's rotation goes to software now (0x2150 function 1, byte 0 bit 0).
+pub(crate) fn thumb_diverted(dev: &mut HidppDevice) -> Result<bool> {
+    Ok(dev.call(feature::THUMBWHEEL, 1, &[])?[0] & 0x01 != 0)
+}
+
+/// The thumb wheel can be taken: another program has not diverted it.
+pub(crate) fn check_thumb_available(dev: &mut HidppDevice, now: &MouseControls) -> Result<()> {
+    if now.thumbwheel.is_none() {
+        return Err(Error::Invalid("this device has no thumb wheel PeriHub read".into()));
+    }
+    if thumb_diverted(dev)? {
+        return Err(Error::Invalid("the thumb wheel is already diverted".into()));
+    }
+    Ok(())
+}
+
+/// Diverts the thumb wheel's rotation to PeriHub (`on`) or gives it back: 0x2150 function 2 with the reporting
+/// bit set or cleared and the rest of what function 1 read (its direction) sent back as it was. Read back.
+pub(crate) fn set_thumb_diversion(dev: &mut HidppDevice, on: bool) -> Result<()> {
+    let current = dev.call(feature::THUMBWHEEL, 1, &[])?;
+    let mode = [(current[0] & !0x01) | u8::from(on), current[1]];
+    dev.call(feature::THUMBWHEEL, 2, &mode)?;
+    verify(thumb_diverted(dev)? == on, "thumb wheel diversion")
+}
+
 /// What the device has now, as wanted settings: what PeriHub puts back.
 pub fn own(now: &MouseControls) -> ControlsWanted {
     ControlsWanted {
@@ -928,5 +954,23 @@ pub(crate) mod tests {
         let change: ControlChange =
             serde_json::from_str(r#"{"kind":"smart_shift","free_spin":false,"threshold":255}"#).unwrap();
         assert_eq!(change, ControlChange::SmartShift { free_spin: false, threshold: 255 });
+    }
+
+    #[test]
+    fn the_thumb_wheel_is_diverted_and_given_back_keeping_its_direction() {
+        let mut mouse = SimMouse::new();
+        mouse.thumb = [0, 1];
+        let (mut dev, sim, _) = open(mouse, false);
+        dev.grant(super::super::Access::Ram);
+        let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+        check_thumb_available(&mut dev, &now).unwrap();
+        set_thumb_diversion(&mut dev, true).unwrap();
+        assert_eq!(sim.lock().unwrap().thumb, [1, 1], "diverted, still inverted");
+        assert!(check_thumb_available(&mut dev, &now).is_err(), "taken already");
+        set_thumb_diversion(&mut dev, false).unwrap();
+        assert_eq!(sim.lock().unwrap().thumb, [0, 1]);
+        // A mouse that ignores the write: the read-back tells.
+        sim.lock().unwrap().ignore_thumb_write = true;
+        assert!(set_thumb_diversion(&mut dev, true).is_err());
     }
 }
