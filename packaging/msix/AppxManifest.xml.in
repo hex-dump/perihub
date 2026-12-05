@@ -27,7 +27,9 @@
   </Resources>
 
   <Applications>
-    <Application Id="PeriHub" Executable="perihub.exe" EntryPoint="Windows.FullTrustApplication">
+    <!-- The id is Tauri's identifier (tauri.conf.json): notifications go out under <family>!<identifier>, and
+         with any other id Windows files them under an app the package does not declare. -->
+    <Application Id="io.github.hexdump.perihub" Executable="perihub.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="PeriHub"
         Description="Configure gaming mice and keyboards of several brands in one open-source app."
