@@ -27,6 +27,10 @@ const MOUSE_SWITCH_GAP: Duration = Duration::from_secs(2);
 /// when it goes away and comes back in the meantime, and then start from the profile it reports instead of sending
 /// the same switch again (issue #124).
 const MOUSE_PAUSE: Duration = Duration::from_secs(60);
+/// How long every request to a mouse behind a receiver gets a line in the log once a switch starts: the switch
+/// and the next two presence checks (every 5 s), so that a mouse dropping off its receiver can be lined up, to
+/// the millisecond, with the change of focus and what was sent to it (issue #124).
+const MOUSE_TRACE: Duration = Duration::from_secs(12);
 
 #[derive(Default)]
 struct PendingUpdate {
@@ -62,6 +66,8 @@ struct State {
     /// When App profiles last switched the mouse, and to which profile. Each switch also gets a line in the log
     /// (never the app in focus), so that a mouse dropping off its receiver can be lined up with them (issue #124).
     mouse_switched: Option<(Instant, u8)>,
+    /// When the app in focus last changed, for the log of the switch that follows (issue #124).
+    focus_seen: Option<Instant>,
 }
 
 pub struct AppProfileEngine {
@@ -215,6 +221,20 @@ impl AppProfileEngine {
             if state.focused == app {
                 return false;
             }
+            state.focus_seen = Some(Instant::now());
+            // A line for each change while a mouse may be switched, so that a mouse dropping off its receiver can
+            // be lined up with the changes of focus (issue #124). Never the app: only what its rule asks for.
+            if state.profiles.enabled && state.mouse_connected {
+                let wanted = app.as_deref().and_then(|app| {
+                    state.profiles.rules.iter().find(|r| r.app.trim().eq_ignore_ascii_case(app))?.mouse_profile
+                });
+                match wanted {
+                    Some(number) => {
+                        log::info!("app profiles: the app in focus changed; its rule asks for mouse profile {number}")
+                    }
+                    None => log::info!("app profiles: the app in focus changed; no rule asks for a mouse profile"),
+                }
+            }
             if let Some(app) = &app {
                 state.recent.retain(|a| a != app);
                 state.recent.insert(0, app.clone());
@@ -326,12 +346,12 @@ impl AppProfileEngine {
     }
 
     fn apply_mouse(&self, target: Option<u8>) -> Result<()> {
-        let (before, asked, paused) = {
+        let (before, asked, paused, focus_seen) = {
             let state = self.state.lock().unwrap();
             if state.mouse == target || !state.mouse_connected {
                 return Ok(());
             }
-            (state.mouse_before, state.mouse_asked, state.mouse_paused_until)
+            (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen)
         };
         // Untested models and Bluetooth connections are read-only: their profile is left alone.
         let Some(info) = self.manager.status().mouse.filter(|m| m.verified && m.bluetooth.is_none()) else {
@@ -346,8 +366,19 @@ impl AppProfileEngine {
                 ready = ready.max(Some(until));
             }
             if let Some(ready) = ready.filter(|&ready| Instant::now() < ready) {
+                log::info!(
+                    "app profiles: mouse switch held back {} ms (two seconds between switches, or a pause)",
+                    ready.saturating_duration_since(Instant::now()).as_millis()
+                );
                 self.update_at(ready);
                 return Ok(());
+            }
+            match focus_seen {
+                Some(at) => log::info!(
+                    "app profiles: mouse switch starts {} ms after the app in focus changed",
+                    at.elapsed().as_millis()
+                ),
+                None => log::info!("app profiles: mouse switch starts"),
             }
         }
         // Each switch over the radio is kept to what it needs (issue #124): the active profile, then, only when it
@@ -357,6 +388,9 @@ impl AppProfileEngine {
         self.state.lock().unwrap().mouse_asked = Some(Instant::now());
         // It gives the profile to go back to later, and the switch it sent (from, to), if any.
         let result = mouse.call(move |m| {
+            if over_receiver {
+                m.trace_requests_for(MOUSE_TRACE);
+            }
             let active = m.active_profile()?;
             // Back to the profile in use before the first rule, if it is still enabled.
             let go_back = |m: &mut crate::mouse::MouseTask| -> Result<Option<(u8, u8)>> {
@@ -406,6 +440,8 @@ impl AppProfileEngine {
         if let Some((from, to)) = switched {
             log::info!("app profiles: mouse switched from profile {from} to {to}");
             state.mouse_switched = Some((Instant::now(), to));
+        } else if over_receiver {
+            log::info!("app profiles: no mouse switch needed");
         }
         Ok(())
     }
@@ -701,6 +737,43 @@ mod tests {
         assert!(engine.focus_changed(Some("game.exe".into())));
         assert_eq!(sim.lock().unwrap().requests, requests, "the pause ended when the mouse came back");
         assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+    }
+
+    /// Issue #124: a switch sent to a mouse behind a receiver puts every request to it in the log for a while
+    /// (the switch and the presence checks after it), with the time of the change of focus; on its cable it
+    /// does not.
+    #[test]
+    fn a_switch_over_the_radio_logs_each_request_to_the_mouse() {
+        for on_receiver in [true, false] {
+            let (task, sim) = if on_receiver {
+                sim_mouse_on_receiver(&[true, true, true, false, false])
+            } else {
+                sim_mouse(&[true, true, true, false, false])
+            };
+            let manager = Manager::with_mouse_for_test(task);
+            let status = manager.status();
+            let profiles = AppProfiles {
+                enabled: true,
+                rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(3) }],
+            };
+            let engine = AppProfileEngine::with_timing(
+                manager.clone(),
+                profiles,
+                Vec::new(),
+                Duration::ZERO,
+                Duration::ZERO,
+                Duration::from_secs(60),
+            );
+            engine.devices_changed(&status);
+            let tracing = || manager.mouse().unwrap().call(|m| Ok(m.tracing_requests())).unwrap();
+            assert!(!tracing(), "nothing was switched yet");
+
+            let before = Instant::now();
+            assert!(engine.focus_changed(Some("game.exe".into())));
+            assert!(engine.state.lock().unwrap().focus_seen.is_some_and(|at| at >= before));
+            assert_eq!(sim.lock().unwrap().selected, [[0, 3]]);
+            assert_eq!(tracing(), on_receiver);
+        }
     }
 
     /// Once the pause is over, App profiles start from the profile the mouse reports: nothing is sent again when
