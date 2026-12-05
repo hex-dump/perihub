@@ -1,6 +1,6 @@
 pkgbase = perihub-bin
 	pkgdesc = One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse
-	pkgver = 0.9.9
+	pkgver = 0.10.0
 	pkgrel = 1
 	url = https://github.com/hex-dump/perihub
 	arch = x86_64
@@ -22,9 +22,9 @@ pkgbase = perihub-bin
 	conflicts = perihub
 	options = !strip
 	options = !debug
-	source = https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_amd64.deb
-	source = LICENSE-0.9.9::https://raw.githubusercontent.com/hex-dump/perihub/v0.9.9/LICENSE
-	sha256sums = f75b188dac06452fbe7a6db9ca03071c542db372e4d2d2b95a72f917f963ddd9
+	source = https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_amd64.deb
+	source = LICENSE-0.10.0::https://raw.githubusercontent.com/hex-dump/perihub/v0.10.0/LICENSE
+	sha256sums = e3283dcd84318bdfae0b018e442319f8da57b3d6fefb9b6f487c0560fc984e0c
 	sha256sums = 440e353d7bb443f50c947eacbc5a437d4707c6f0595b7fa509d530bab1aef67f
 
 pkgname = perihub-bin
