@@ -791,10 +791,14 @@ pub fn app_read_only() -> bool {
 pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     let state = app.state::<AppState>();
     if on && !perihub_core::writes::read_only() {
+        state.game_lighting.suspend(true);
         state.manager.release_corsair();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
+    if !on {
+        state.game_lighting.suspend(false);
+    }
     let saved = {
         let mut config = state.config.lock().unwrap();
         config.read_only = on;

@@ -236,14 +236,22 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     log::info!("installing PeriHub {}", update.version);
     // The installer closes PeriHub without asking: give a Corsair mouse and a Logitech keyboard's
     // lights back first.
-    let manager = app.state::<crate::AppState>().manager.clone();
+    let state = app.state::<crate::AppState>();
+    let manager = state.manager.clone();
+    let lighting = state.game_lighting.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || {
+        lighting.suspend(true);
         manager.release_corsair();
         manager.release_logitech(false);
     })
     .await;
     // The signature is checked again before the installer runs.
-    update.install(bytes).map_err(|e| format!("update failed: {e}"))?;
+    if let Err(e) = update.install(bytes) {
+        if !perihub_core::writes::read_only() {
+            state.game_lighting.suspend(false);
+        }
+        return Err(format!("update failed: {e}"));
+    }
     // On Windows the installer has already closed PeriHub; elsewhere start the new version.
     app.restart()
 }
