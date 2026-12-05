@@ -439,8 +439,6 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
   .alt-shot { margin-top: var(--space-2); }
   .no-shot .hero-cols { grid-template-columns: minmax(0, 46rem); }
   .with-board .hero-cols { align-items: start; }
-  /* The app runs past the right edge of the page, as a window would. */
-  .alt-shot { margin-right: calc(-1 * max(0px, (100vw - 72rem) / 2 - 2rem)); }
 }
 
 /* The board: one column per support level, its colour on the rule above it and its name written next to the LED. */
