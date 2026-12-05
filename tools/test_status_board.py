@@ -61,6 +61,19 @@ class Board(unittest.TestCase):
         self.assertIn("| #8 | Logitech G903 | `046d:4087` | supported or experimental (by memory format) |", text)
         self.assertIn("| #9 | Razer Viper | `1532:0078` | experimental |", text)
 
+    def test_ready_to_add_comes_off_once_the_device_is_written(self):
+        # Released (#1) or on main (#2): written, the label goes. On a test branch only (#3), not known anywhere (#4),
+        # the id of another device (#5) or without the label (#6): left as it is.
+        issues = [
+            request(1, "Razer Viper", "1532:0078", ["ready to add"]),
+            request(2, "Evision RGB Keyboard", "320f:505b", ["ready to add", "waiting for reporter"]),
+            request(3, "Logitech G213", "046d:c336", ["ready to add"]),
+            request(4, "Some Mouse", "dead:beef", ["ready to add"]),
+            request(5, "Logitech MX Master 3S", "1038:1622", ["ready to add"]),
+            request(6, "Razer Viper", "1532:0078"),
+        ]
+        self.assertEqual(status_board.written(issues, RELEASED, MAIN, BRANCHES, {}), [1, 2])
+
 
 if __name__ == "__main__":
     unittest.main()
