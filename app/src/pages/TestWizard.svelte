@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type DeviceStatus, type ReportDevice, type UsbRecorderInfo, type WriteEntry } from "../lib/api";
+    import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import { userNames } from "../lib/redact";
   import { reportVersion } from "../lib/testReport";
@@ -11,7 +12,7 @@
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
   import {
-    candidates, checklist, checklistText, formAddress, formUrl, needsPaste, prepareForm, readDevice, reportText,
+    candidates, checkText, checklist, checklistText, formAddress, formUrl, needsPaste, prepareForm, readDevice, reportText, stateText,
     type Answer, type Probed, type Reading,
   } from "../lib/reportWizard";
 
@@ -23,14 +24,14 @@
 
   type Step = "pick" | "read" | "record" | "preview" | "tried" | "send";
 
-  const TITLES: Record<Step, string> = {
-    pick: "Pick your device",
-    read: "Read the device",
-    record: "Record its software",
-    preview: "See what is shared",
-    tried: "What did you try?",
-    send: "Send the report",
-  };
+  const titles = (): Record<Step, string> => ({
+    pick: t("settings.wizard.step.pick"),
+    read: t("settings.wizard.step.read"),
+    record: t("settings.wizard.step.record"),
+    preview: t("settings.wizard.step.preview"),
+    tried: t("settings.wizard.step.tried"),
+    send: t("settings.wizard.step.send"),
+  });
   /** Names of the fields of the forms, as the form shows them. */
   const FIELD_NAMES: Record<string, string> = {
     title: "Title",
@@ -230,23 +231,23 @@
     </div>
     {#if form.hidden.length > 0}
       <div class="notice ok">
-        <b>Hidden before sharing:</b> {hiddenText(form.hidden)}. They show as [user], [id hidden] and so on below.
+        <b>{t("settings.wizard.hidden")}</b>{t("settings.wizard.hiddenList", { list: hiddenText(form.hidden) })}
       </div>
     {:else}
-      <div class="notice info">PeriHub found nothing private in this report to hide.</div>
+      <div class="notice info">{t("settings.wizard.nothingPrivate")}</div>
     {/if}
   {/if}
 {/snippet}
 
 <header class="page-head">
-  <h1>Test my device</h1>
+  <h1>{t("settings.wizard.title")}</h1>
 </header>
 
 <ol class="steps">
   {#each steps as s, i (s)}
     <li class:current={s === step} class:done={steps.indexOf(step) > i}>
       <span class="number">{steps.indexOf(step) > i ? "✓" : i + 1}</span>
-      <span class="title">{TITLES[s]}</span>
+      <span class="title">{titles()[s]}</span>
     </li>
   {/each}
 </ol>
@@ -255,20 +256,18 @@
 
 {#if step === "pick"}
   <p class="lead">
-    Pick the mouse, keyboard or receiver you want to test. PeriHub reads it, shows you what the report holds, and
-    opens a form on GitHub (a free account is needed to submit it). Nothing is sent before you press Submit there.
+    {t("settings.wizard.lead")}
   </p>
   {#if !status.scanned || (unknown === null && list.length === 0)}
-    <p class="loading">Looking for devices…</p>
+    <p class="loading">{t("settings.wizard.looking")}</p>
   {:else if list.length === 0}
     <div class="card col">
       <p>
-        PeriHub found no device. If yours is connected, plug it straight into the computer (not through a hub or a
-        dock) and wait a few seconds.
+        {t("settings.wizard.noDevice")}
       </p>
     </div>
   {:else}
-    <div class="col list" role="radiogroup" aria-label="Devices">
+    <div class="col list" role="radiogroup" aria-label={t("settings.wizard.devices")}>
       {#each list as c (c.id)}
         <button
           type="button"
@@ -280,20 +279,19 @@
         >
           <span class="col tight grow">
             <b>{c.name}</b>
-            <span class="muted small">{c.kind === "other" ? "Other device" : c.kind === "mouse" ? "Mouse" : "Keyboard"}</span>
+            <span class="muted small">{c.kind === "other" ? t("settings.wizard.kindOther") : c.kind === "mouse" ? t("settings.wizard.kindMouse") : t("settings.wizard.kindKeyboard")}</span>
           </span>
-          <Status kind={stateStatus(c.state)} label={c.state} chip />
+          <Status kind={stateStatus(c.state)} label={stateText(c.state)} chip />
         </button>
       {/each}
     </div>
   {/if}
   <div class="row nav">
-    <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>Next</button>
+    <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "read"}
   <div class="notice info">
-    PeriHub only reads {picked?.name ?? "the device"} here. Nothing is written to it, no setting changes and nothing
-    is saved.
+    {t("settings.wizard.readNote", { name: picked?.name ?? t("settings.wizard.theDevice") })}
   </div>
   <div class="card col">
     {#each readings as r (r.label)}
@@ -307,105 +305,100 @@
         </span>
       </div>
     {/each}
-    {#if readings.length === 0}<p class="muted">Starting…</p>{/if}
+    {#if readings.length === 0}<p class="muted">{t("settings.wizard.starting")}</p>{/if}
   </div>
   {#if !reading && !probed}
-    <div class="notice error" role="alert">PeriHub cannot report this device now. Go back, check that it is connected, and try again.</div>
+    <div class="notice error" role="alert">{t("settings.wizard.cannotReport")}</div>
   {:else if !reading && readings.some((r) => r.state === "fail" || r.state === "skip")}
     <div class="notice warn">
-      Something could not be read. You can go on: the report then says what PeriHub could not read, which helps too.
+      {t("settings.wizard.partial")}
     </div>
   {/if}
   <div class="row nav">
-    <button type="button" onclick={() => move(-1)}>Back</button>
-    <button type="button" disabled={reading} onclick={read}>Read again</button>
-    <button type="button" class="primary" disabled={reading || !probed} onclick={() => move(1)}>Next</button>
+    <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" disabled={reading} onclick={read}>{t("settings.wizard.readAgain")}</button>
+    <button type="button" class="primary" disabled={reading || !probed} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "record"}
   <div class="notice info">
-    PeriHub does not know {picked?.name ?? "this device"} yet. If its official software changes settings on it (DPI,
-    lighting, buttons…), a recording of that software is what lets it be added. It is optional: <b>Next</b> goes on
-    without one.
+    {t("settings.wizard.record.a", { name: picked?.name ?? t("settings.wizard.thisDevice") })}<b>{t("settings.wizard.next")}</b>{t("settings.wizard.record.b")}
   </div>
   {#if recordingDevice && recorder}
     <UsbRecorder
       device={recordingDevice}
       info={recorder}
-      nextButton="Next"
-      nextAction="see it"
+      nextButton={t("settings.wizard.next")}
+      nextAction={t("settings.wizard.seeIt")}
       onrecorded={(text) => (recorded = text)}
       onbusy={(b) => (recorderBusy = b)}
       onclose={() => (recordingDevice = null)}
     />
   {:else}
-    {#if recorded}<div class="notice ok">The recording goes into the request.</div>{/if}
+    {#if recorded}<div class="notice ok">{t("settings.wizard.recordingGoes")}</div>{/if}
     <button
       type="button"
       class="self-start"
       disabled={!unknownDevice}
       onclick={() => unknownDevice && (recordingDevice = $state.snapshot(unknownDevice))}
     >
-      {recorded ? "Record again" : "Record the official software"}
+      {recorded ? t("settings.usb.again") : t("settings.usb.title")}
     </button>
   {/if}
   <div class="row nav">
     <!-- Only while a recording runs: once it is done (or not started), the recorder may close with the step. -->
-    <button type="button" disabled={recorderBusy} onclick={() => move(-1)}>Back</button>
-    <button type="button" class="primary" disabled={recorderBusy} onclick={() => move(1)}>Next</button>
+    <button type="button" disabled={recorderBusy} onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" class="primary" disabled={recorderBusy} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "preview"}
   <div class="notice info">
-    This is everything that goes into the form, as it will be shared. PeriHub leaves out serial numbers, the unit id
-    of a device, hardware addresses and the user name in file paths.
+    {t("settings.wizard.previewNote")}
   </div>
   {@render preview()}
   <div class="row nav">
-    <button type="button" onclick={() => move(-1)}>Back</button>
-    <button type="button" class="primary" onclick={() => move(1)}>Next</button>
+    <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "tried"}
   <div class="notice info">
-    Tell us what you tried with {probed?.candidate.name}, if you like. Leave what you did not try as it is.
+    {t("settings.wizard.triedNote", { name: probed?.candidate.name ?? "" })}
   </div>
   <div class="card col">
     {#each items as item (item.id)}
       <label class="row check">
-        <select bind:value={answers[item.id]} aria-label={item.label}>
-          <option value="">Not tried</option>
-          <option value="worked">Worked</option>
-          <option value="failed">Did not work</option>
+        <select bind:value={answers[item.id]} aria-label={checkText(item.label)}>
+          <option value="">{t("settings.wizard.notTried")}</option>
+          <option value="worked">{t("settings.wizard.worked")}</option>
+          <option value="failed">{t("settings.wizard.failed")}</option>
         </select>
-        <span>{item.label}</span>
+        <span>{checkText(item.label)}</span>
       </label>
     {/each}
   </div>
   <div class="row nav">
-    <button type="button" onclick={() => move(-1)}>Back</button>
-    <button type="button" class="primary" onclick={() => move(1)}>Next</button>
+    <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "send"}
   {#if paste}
     <div class="notice warn">
-      <b>This report is too long for a link.</b> PeriHub copies it to the clipboard and opens the form with that box
-      empty: paste the report into the box called {form ? fieldName(form.textField) : "the report"}.
+      <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
     </div>
   {:else}
     <div class="notice info">
-      The form opens with these fields filled in. You can still change them there before you press Submit.
+      {t("settings.wizard.opens")}
     </div>
   {/if}
   {@render preview()}
   <div class="row wrap nav">
-    <button type="button" onclick={() => move(-1)}>Back</button>
-    <button type="button" disabled={!form} onclick={copy}>{copied ? "Copied" : "Copy report"}</button>
+    <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
     <button type="button" class="primary" disabled={!form} onclick={openForm}>
-      {paste ? "Copy report and open the form" : "Open the form"}
+      {paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")}
     </button>
   </div>
   {#if opened}
     <div class="notice ok">
-      The form is open in your browser.{paste ? " Paste the report into its Test report box: click in the box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V)." : ""} Press Submit new issue there to
-      send it, or close the page to send nothing.
+      {paste ? t("settings.wizard.openedPaste") : t("settings.wizard.opened")}
     </div>
   {/if}
 {/if}

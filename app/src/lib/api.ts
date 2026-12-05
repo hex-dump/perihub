@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t, type MessageKey } from "./i18n/index.svelte";
 
 // ---- Types shared with the Rust backend (same field names as serde) ----
 
@@ -1270,15 +1271,15 @@ export function rawErrorText(error: unknown): string {
 
 /** Causes people meet often, and what to do about them. The first match wins; a message that
  * matches none is shown as it came. The raw text stays in brackets for reports and for the log. */
-const KNOWN_ERRORS: [RegExp, string][] = [
-  [/read-only mode is on/i, "Read-only mode is on, so nothing was sent to the device. Turn it off first if you want to change it."],
-  [/permission denied|access is denied|access denied/i, "PeriHub is not allowed to open this device. On Linux the udev rule is usually missing (see Settings); on Windows, close the maker's own software and try again."],
-  [/device or resource busy|resource busy|already in use|sharing violation/i, "Another program is using this device. Quit the maker's own software (G HUB, iCUE, Synapse...) and try again."],
-  [/turned off or asleep/i, "The device is turned off or asleep. Wake it by moving it, then try again."],
-  [/did not respond in time|timed out|timeout/i, "The device did not answer in time. If it is wireless, wake it by moving it, then try again."],
-  [/device not connected|no such device|not connected/i, "The device is not connected any more. Plug it back in and try again."],
-  [/different device answers/i, "A different device now answers in this receiver slot. Wait a moment, PeriHub looks again by itself."],
-  [/device busy/i, "The device is busy right now. Try again in a moment."],
+const KNOWN_ERRORS: [RegExp, MessageKey][] = [
+  [/read-only mode is on/i, "shell.error.readOnly"],
+  [/permission denied|access is denied|access denied/i, "shell.error.permission"],
+  [/device or resource busy|resource busy|already in use|sharing violation/i, "shell.error.busyOther"],
+  [/turned off or asleep/i, "shell.error.asleep"],
+  [/did not respond in time|timed out|timeout/i, "shell.error.timeout"],
+  [/device not connected|no such device|not connected/i, "shell.error.notConnected"],
+  [/different device answers/i, "shell.error.differentDevice"],
+  [/device busy/i, "shell.error.busy"],
 ];
 
 /** An error from the backend as a sentence a person can act on. */
@@ -1288,6 +1289,7 @@ export function errorText(error: unknown): string {
   if (/udev rule/i.test(raw)) return raw;
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(raw));
   if (!known) return raw;
+  const text = t(known[1]);
   // The raw text is not repeated when it says the same (e.g. "Read-only mode is on").
-  return raw.length < 30 && known[1].toLowerCase().startsWith(raw.toLowerCase()) ? known[1] : `${known[1]} (${raw})`;
+  return raw.length < 30 && text.toLowerCase().startsWith(raw.toLowerCase()) ? text : `${text} (${raw})`;
 }
