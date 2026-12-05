@@ -1666,9 +1666,6 @@ class FieldAndReport(unittest.TestCase):
                 self.assertEqual(triage.usb_ids(text), ids)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 # The request of issue #123 (X68HE), as PeriHub 0.9.7 wrote it: the collection and reports of the Wraith W60's family.
 X68HE_SAW = """PeriHub 0.9.7 on windows x86_64
 Device: (Standardsystemgeräte) X68HE
@@ -1757,3 +1754,7 @@ class Platforms(unittest.TestCase):
         self.assertTrue(triage.auto_addable("2e3c:c365", {}, [self.W60], None, X68HE_SAW))
         self.assertFalse(triage.auto_addable("2e3c:c365", {}, [self.W60], None, SGK30_SAW))
         self.assertFalse(triage.auto_addable("2e3c:c368", {}, [self.W60], None, X68HE_SAW.replace("c365", "c368")))
+
+
+if __name__ == "__main__":
+    unittest.main()
