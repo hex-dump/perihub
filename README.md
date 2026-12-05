@@ -356,7 +356,7 @@ scoop install perihub-scoop/perihub
 | Fedora, openSUSE | `PeriHub-…-1.x86_64.rpm` |
 | Arch, CachyOS | the `perihub-bin` package, built from this repository (below) |
 | Any, with Flatpak | `PeriHub_…_x86_64.flatpak` (below) |
-| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it |
+| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it ([listed on AppImageHub](https://appimage.github.io/PeriHub/)) |
 
 On Arch-based distributions, until `perihub-bin` is on the AUR (the `aur` branch holds the PKGBUILD of the latest release):
 
