@@ -11,6 +11,7 @@ feature table, `crates/perihub-core/tests/fixtures/transcripts/logitech-mx-maste
 | `0x1814` v1 | 10 | Change host (Easy-Switch) |
 | `0x1815` v2 | 11 | Hosts info (the names of the paired computers) |
 | `0x2110` v0 | 14 | SmartShift: the wheel's ratchet |
+| `0x2111` | (not on that mouse) | SmartShift, newer version: the same settings at other function numbers |
 | `0x2121` v1 | 15 | High-resolution wheel |
 | `0x2150` v0 | 16 | Thumb wheel |
 
@@ -24,6 +25,13 @@ This page says what PeriHub sends to each, in its own words. The code is `crates
   `settings_templates.py`: `ScrollRatchet`, `SmartShift`, `HiresSmoothInvert`, `HiresSmoothResolution`,
   `HiresMode`, `ThumbMode`, `ThumbInvert`, `ChangeHost`, `ReprogrammableKeys`), and the names of the controls
   (`special_keys.py`, `CONTROL`). Solaar's comments point to Logitech's own feature documents for `0x1b04`.
+  Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
+  function 2, the bytes of `0x2110`), `_setCidReporting` and `MappingFlag` (each reporting flag comes with a
+  "valid" bit just above it, and a remap of 0 keeps the current one), and `RawXYProcessing` and the rule engine
+  (`settings.py`, `diversion.py`): the two notifications of a diverted control, described below.
+- **libratbag** (MIT, <https://github.com/libratbag/libratbag>): `hidpp20.h` lists `0x1b04` with the same reads
+  (the controls, their information and reporting) and a function that sets a control's reporting.
+- OpenLogi and Mouser were not used: nothing here comes from them.
 - The test report of issue #179: the feature table and the indexes above.
 
 Nothing here comes from Logi Options+ or any other official software.
@@ -50,6 +58,8 @@ All of these are in `READ_ONLY_CALLS` (`crates/perihub-core/src/hidpp/mod.rs`) a
   PeriHub reads at most 32 controls.
 - **`0x1814` function 0**: byte 0 how many computers the device can be paired with, byte 1 the one it is on
   (from 0). A count of 0, or a current one past the count, is read as an error.
+- **`0x2111` function 1**: the same three bytes as `0x2110` function 0. Function 0 says what the wheel can do
+  (bit `0x01` of byte 0: its torque can be tuned); PeriHub does not ask it and leaves the torque alone.
 - `0x1815` is not asked: it holds the names of the paired computers, which a public test report must not carry.
 
 A control can be remapped to the control ids of every group its mask has (a control of group *g* is in mask bit
@@ -58,11 +68,13 @@ reprogrammable flag or with an empty mask, and never for the left button (`0x005
 
 ## What PeriHub changes (experimental)
 
-Only on a device behind a receiver that PeriHub does not only read, that has no onboard profiles, and whose
+Only on a mouse behind a receiver that PeriHub does not only read, that has no onboard profiles, and whose
 lights PeriHub does not drive (`controls_changeable` in `logitech.rs`), after the **No warranty** box:
 
 - **`0x2110` function 1**, `[mode, threshold, 0]`: mode 1 free spin or 2 ratchet, the threshold 1 to 255. A 0
   leaves that value as it is, so the third byte, the default threshold, is never changed.
+- **`0x2111` function 2**, the same bytes as `0x2110` function 1, on a device that lists `0x2111`: PeriHub
+  uses it instead of `0x2110` when a device lists both.
 - **`0x2121` function 2**, `[mode]`: the high-resolution and inverted bits as chosen, the diverted bit sent back
   as it was read (PeriHub never takes the wheel's movement).
 - **`0x2150` function 2**, `[diverted, inverted]`: the diverted byte sent back as it was read.
@@ -76,10 +88,68 @@ device had when it connected, before PeriHub set anything, for what PeriHub chan
 Nobody has tried any of this on a real device yet; whether the device keeps them while asleep is what the test
 report asks.
 
+## Buttons done by PeriHub (experimental)
+
+On the MX Master 3S For Business, only Back, Forward and Gesture are eligible. A control the device says is divertable (control flag `0x20`) can send its presses to PeriHub instead of doing
+its own action: PeriHub then does what the user chose (a key or shortcut, a media key, a mouse button, a DPI
+change), as Logi Options+ does. It only works while PeriHub runs.
+
+- **Diverting**: `0x1b04` function 3, `[control id, flags, 0, 0]`. In the flags byte each flag has a "valid" bit
+  just above it, which says the flag is being set: `0x03` diverts the control (`0x01` diverted, `0x02` valid),
+  `0x02` gives it back. A gesture button, a control with the raw XY flag (`0x100`), is diverted with `0x33`:
+  also `0x10` (raw XY, the mouse's movement while the control is held goes to PeriHub, and the pointer stays
+  still) and its valid bit `0x20`; `0x22` gives both back. The last two bytes are the remapping, `0` keeps it as
+  it is. The persistent divert (`0x04`, valid `0x08`) is never sent: it would outlive PeriHub.
+- **Presses**: the device sends `0x1b04` event 0 (byte 3 of the report `0x00`, software id 0): four 16-bit
+  control ids, big-endian, the diverted controls held down now, `0` for none. A control that appears is pressed,
+  one that goes away is released; all four `0` means nothing is held.
+- **Movement**: while a control diverted with raw XY is held, `0x1b04` event 1 (byte 3 `0x10`): bytes 0-1 the
+  horizontal movement, 2-3 the vertical one, signed 16-bit big-endian, in the sensor's counts (down and right
+  positive).
+
+PeriHub keeps what each button does in its settings with the rest (`actions` of the device's settings), and
+diverts those buttons every time the device connects or wakes up: the device forgets a divert, like the other
+settings, when it sleeps or is turned off. A button can have one action for every app and other actions for
+given apps (the app's name as App profiles show it: the window class on Linux, the program's file name on
+Windows); the app in focus when the button is pressed decides. A button that only has actions for given apps is
+diverted only while one of them is in focus: PeriHub looks at the focus five times a second, gives the button back
+(its own action again) as soon as another app is in focus, and takes it again when one of them comes back. A button
+held while the focus moves is given back once it is released. When PeriHub cannot tell the app in focus, only the
+actions for every app count, so such a button keeps its own action. A gesture button gets one action for a tap and
+one for each direction: when it is released, a movement shorter than a tenth of an inch (from the DPI the
+mouse uses, 100 counts when it has no DPI feature) is a tap, otherwise the longer of the two axes gives the
+direction.
+
+When the user takes the actions off, presses **Back to the device's own wheels and buttons**, or PeriHub
+quits, PeriHub gives the buttons back (`0x02` or `0x22`) and releases any key it still holds. If PeriHub cannot
+do it (it was killed or crashed, or read-only mode is on), the button stays diverted and does nothing until the
+device sleeps or is turned off and on, or PeriHub starts again: while it holds buttons, PeriHub writes their ids
+down (`taken-buttons/` in its settings folder), and at the next connection it takes back those still diverted,
+then gives back any that no longer has an action. It does so only when no other Logitech program runs, and never
+for a control it did not write down.
+
+## Coverage and limits of #179
+
+The capture supplies the feature indexes and DPI range. The tester verified setting and restoring DPI.
+Wheel settings, control flags, diversion notifications and restore failures are exercised with synthetic replies.
+The Easy-Switch reply added to the replay is synthetic. Wheel speed scaling, thumb-wheel actions, Flow and
+switching hosts have no implementation here. MX Keys (#173) and MX Keys Mini (#181) keep their read-only
+keyboard capabilities; neither report demonstrates Fn assignments or writable backlight settings.
+
+PeriHub reads the wheel and remap values before changing them and compares each write with a fresh read.
+A failed restore keeps the session backup for retry. Before taking a button, PeriHub checks its reporting
+flags again and leaves an existing diversion alone. Primary, secondary, middle click and the mode switch
+are outside the software-action allowlist. While diverted there is no native pass-through: a button with an action for
+every app never does its own action while PeriHub runs. A button with actions for given apps only is diverted
+only while one of them is in focus (see above). Removing its rules releases it. App detection uses the existing
+focus backend; if it cannot identify an app, only the actions for every app count.
+
 ## What PeriHub never sends
 
 `HidppDevice` refuses these whatever the access, before anything reaches the device:
 
 - `0x1814` function 1 and up: switching to another computer would take the device away from this one.
-- `0x1b04` function 3 with a flags byte other than 0: diverting a control's presses to software (PeriHub does not
-  act on them, so the button would do nothing).
+- `0x1b04` function 3 with a flags byte other than `0x00` (remap only), `0x02`/`0x03` (give back or divert) and
+  `0x22`/`0x33` (the same with raw XY), or with anything after the remapping: a persistent divert, the "force raw
+  XY" flag and the analytics flags are never sent.
+- Diverting any control other than Back, Forward and Gesture.
