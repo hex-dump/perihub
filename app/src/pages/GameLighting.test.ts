@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   installGameLighting: vi.fn(),
   removeGameLighting: vi.fn(),
   previewGameLighting: vi.fn(),
+  openSupportLink: vi.fn(),
 }));
 
 vi.mock("../lib/api", async (original) => ({
@@ -15,14 +16,32 @@ vi.mock("../lib/api", async (original) => ({
   api,
 }));
 
-import type { GameLightingInfo } from "../lib/api";
+import type { GameLightingDevice, GameLightingInfo } from "../lib/api";
 import { readOnly } from "../lib/readOnly.svelte";
 import GameLighting from "./GameLighting.svelte";
 
 const colour = { enabled: true, color: "#ff0000" };
 const FILE = "/steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg/gamestate_integration_perihub.cfg";
+const APEX: GameLightingDevice = {
+  key: "keyboard",
+  label: "SteelSeries Apex 3 TKL",
+  brand: "SteelSeries",
+  experimental: false,
+};
+const RAZER: GameLightingDevice = {
+  key: "1532:0098",
+  label: "Razer DeathAdder V3",
+  brand: "Razer",
+  experimental: true,
+};
 
-function info(over: { config?: Partial<GameLightingInfo["config"]>; status?: Partial<GameLightingInfo["status"]>; state?: "missing" | "current" | "outdated" | "foreign" } = {}): GameLightingInfo {
+function info(
+  over: {
+    config?: Partial<GameLightingInfo["config"]>;
+    status?: Partial<GameLightingInfo["status"]>;
+    state?: "missing" | "current" | "outdated" | "foreign";
+  } = {},
+): GameLightingInfo {
   return {
     config: {
       enabled: false,
@@ -33,19 +52,25 @@ function info(over: { config?: Partial<GameLightingInfo["config"]>; status?: Par
       devices: [],
       events: {
         health_bar: true,
-        damage: colour, flashbang: colour, bomb: colour, defused: colour,
-        exploded: colour, won: colour, lost: colour, dead: colour,
+        damage: colour,
+        flashbang: colour,
+        bomb: colour,
+        defused: colour,
+        exploded: colour,
+        won: colour,
+        lost: colour,
+        dead: colour,
       },
       ...over.config,
     },
     status: {
       listening: null,
       error: null,
-      gg_present: false,
+      gg: "absent",
       last_game: null,
       last_seen_secs: null,
       active: false,
-      devices: [{ key: "keyboard", label: "SteelSeries Apex 3 TKL" }],
+      devices: [APEX],
       ...over.status,
     },
     plans: [
@@ -59,21 +84,29 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   readOnly.on = false;
   api.gameLightingStatus.mockResolvedValue(info().status);
+  api.openSupportLink.mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
 
 describe("Game lighting", () => {
-  it("is off until the user turns it on, and explains the priority", async () => {
+  it("shows the experimental badge, feedback link, priority, and is off until turned on", async () => {
     api.gameLighting.mockResolvedValue(info());
     render(GameLighting);
     await flush();
+    expect(screen.getByText("Experimental")).toBeTruthy();
+    expect(screen.getByText(/feedback is welcome/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("link", { name: "Share it on GitHub Discussions" }));
+    expect(api.openSupportLink).toHaveBeenCalledWith("https://github.com/hex-dump/perihub/discussions");
+
     const toggle = screen.getByRole("checkbox", { name: "Let games control lighting" }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(screen.getByText("Priority")).toBeTruthy();
     expect(screen.getByText(/wins over PeriHub's lighting and the app profile's lighting/)).toBeTruthy();
+    expect(screen.getByText(/SteelSeries GG or Engine: not found/)).toBeTruthy();
     // Nothing can be installed or tried while it is off.
     expect((screen.getByRole("button", { name: "Install game config" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(true);
@@ -97,9 +130,30 @@ describe("Game lighting", () => {
     expect("token" in sent).toBe(false);
   });
 
+  it("asks for the No warranty box before picking an experimental device", async () => {
+    api.gameLighting.mockResolvedValue(info({ status: { devices: [APEX, RAZER] } }));
+    render(GameLighting);
+    await flush();
+    const razerBox = screen.getByRole("checkbox", { name: "Razer DeathAdder V3 (experimental)" }) as HTMLInputElement;
+    await fireEvent.click(razerBox);
+    expect(razerBox.checked).toBe(false);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Use the Razer DeathAdder V3 for game lighting?")).toBeTruthy();
+
+    const confirm = screen.getByRole("button", { name: "Use this device" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I use this experimental feature at my own risk/ }));
+    expect(confirm.disabled).toBe(false);
+    await fireEvent.click(confirm);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(razerBox.checked).toBe(true);
+  });
+
   it("installs the game's file only for the path it shows, after the settings are saved", async () => {
     api.gameLighting.mockResolvedValue(info({ config: { enabled: true, devices: ["keyboard"] } }));
-    api.installGameLighting.mockResolvedValue(info({ config: { enabled: true, devices: ["keyboard"] }, state: "current" }));
+    api.installGameLighting.mockResolvedValue(
+      info({ config: { enabled: true, devices: ["keyboard"] }, state: "current" }),
+    );
     render(GameLighting);
     await flush();
     expect(screen.getByText(FILE)).toBeTruthy();
@@ -119,14 +173,40 @@ describe("Game lighting", () => {
     expect(screen.queryByRole("button", { name: "Remove game config" })).toBeNull();
   });
 
-  it("says when SteelSeries GG pauses it and blocks the preview", async () => {
-    const paused = info({ config: { enabled: true, devices: ["keyboard"] }, status: { gg_present: true } });
-    api.gameLighting.mockResolvedValue(paused);
-    api.gameLightingStatus.mockResolvedValue(paused.status);
+  it("when SteelSeries GG is installed but closed, keeps GSI and preview on and turns GameSense off", async () => {
+    const installed = info({ config: { enabled: true, devices: ["keyboard"] }, status: { gg: "installed" } });
+    api.gameLighting.mockResolvedValue(installed);
+    api.gameLightingStatus.mockResolvedValue(installed.status);
     render(GameLighting);
     await flush();
-    expect(screen.getByText(/SteelSeries GG or Engine was detected/)).toBeTruthy();
+    expect(screen.getByText(/installed, not running/)).toBeTruthy();
+    expect(screen.getByText(/Off while SteelSeries GG or Engine is installed or running/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("when SteelSeries GG is running, pauses only SteelSeries devices and allows preview on other brands", async () => {
+    const onlySteelSeries = info({
+      config: { enabled: true, devices: ["keyboard"] },
+      status: { gg: "running", devices: [APEX, RAZER] },
+    });
+    api.gameLighting.mockResolvedValue(onlySteelSeries);
+    api.gameLightingStatus.mockResolvedValue(onlySteelSeries.status);
+    render(GameLighting);
+    await flush();
+    expect(screen.getByText(/SteelSeries GG or Engine: running/)).toBeTruthy();
+    expect(screen.getByText(/Off while SteelSeries GG or Engine is installed or running/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(true);
+
+    cleanup();
+    const withRazer = info({
+      config: { enabled: true, devices: ["keyboard", RAZER.key] },
+      status: { gg: "running", devices: [APEX, RAZER] },
+    });
+    api.gameLighting.mockResolvedValue(withRazer);
+    api.gameLightingStatus.mockResolvedValue(withRazer.status);
+    render(GameLighting);
+    await flush();
+    expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("starts the preview only with a device picked, and not in read-only mode", async () => {
@@ -146,7 +226,9 @@ describe("Game lighting", () => {
   });
 
   it("shows a listener error and offers to retry it", async () => {
-    api.gameLighting.mockResolvedValue(info({ config: { enabled: true }, status: { error: "port 38247 on this computer cannot be used" } }));
+    api.gameLighting.mockResolvedValue(
+      info({ config: { enabled: true }, status: { error: "port 38247 on this computer cannot be used" } }),
+    );
     render(GameLighting);
     await flush();
     expect(screen.getByText("port 38247 on this computer cannot be used")).toBeTruthy();

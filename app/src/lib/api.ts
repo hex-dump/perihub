@@ -120,14 +120,23 @@ export interface GameLightingConfig {
   events: { health_bar: boolean } & Record<LightingEvent, { enabled: boolean; color: Rgb }>;
 }
 
+export type GgState = "absent" | "installed" | "running";
+
+export interface GameLightingDevice {
+  key: string;
+  label: string;
+  brand: string;
+  experimental: boolean;
+}
+
 export interface GameLightingStatus {
   listening: number | null;
   error: string | null;
-  gg_present: boolean;
+  gg: GgState;
   last_game: LightingGame | null;
   last_seen_secs: number | null;
   active: boolean;
-  devices: { key: string; label: string }[];
+  devices: GameLightingDevice[];
 }
 
 export interface GameLightingInfo {

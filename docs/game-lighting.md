@@ -167,7 +167,11 @@ replays before claiming title or device coverage.
 
 ## PeriHub implementation
 
-Enable **Game lighting**, select games and keyboards, then save. For
+This feature is **experimental**: compatibility is based on driver checks,
+mocks and replays, with no live game or hardware confirmations yet. Feedback
+is welcome on GitHub Discussions.
+
+Enable **Game lighting**, select games and devices, then save. For
 Counter-Strike 2 and Dota 2, PeriHub can create its own
 `gamestate_integration_perihub.cfg` in a detected Steam installation. Restart
 the game to load it. After changing the port, remove and reinstall the
@@ -185,20 +189,46 @@ have no confirmed compatibility. The GameSense ID selects a client and
 provides no authentication against other native programs on the same host.
 
 Recent GSI gameplay has priority over GameSense. Both have priority over
-the Apex 3 TKL's normal lighting and app presets. Profile updates keep
-setting the fallback during the session, and mouse profile switching
-continues independently. PeriHub gives the keyboard back on menu or
+PeriHub's normal lighting and app presets on the devices picked. Profile
+updates keep setting the fallback during the session, and mouse profile
+switching continues independently. PeriHub gives each device back on menu or
 spectating, disable, exit, or expiry (30 seconds for GSI and 15 for
 GameSense). Read-only mode also releases game lighting before blocking
-writes. GG or Engine detection pauses game lighting and gives up ownership
-without sending a restore frame to compete with it. Detection covers known
-process names and the usual Windows installation and data directories.
+writes.
 
-The Apex 3 TKL receives eight-zone RGB frames. First-generation Apex Pro,
-Apex 7, Apex 7 TKL and Apex 5 receive one colour and return to onboard
-lighting with the driver's documented output report. Their previous manual
-direct colours cannot be read back. The Razer and Logitech G213 volatile
-paths are excluded until they have a defined restore command. Corsair and
-the other lighting drivers are outside this allowlist. Compatibility is
-based on driver checks, mocks and replays. There are no live game or
-hardware confirmations for this feature.
+SteelSeries GG or Engine detection covers known process names and the usual
+Windows installation and data directories, with three states shown on the
+Game lighting page:
+
+- **GG running**: PeriHub pauses only SteelSeries devices and gives up
+  ownership without sending a restore frame to compete with GG. Razer,
+  Corsair and Logitech devices keep following the game, and the
+  GameSense-compatible interface stays off.
+- **GG installed, not running**: Counter-Strike 2 and Dota 2 work normally
+  on every picked device. The GameSense-compatible interface stays off,
+  because GameSense games look for GG and may talk to it instead of PeriHub.
+- **Without GG**: everything is available.
+
+Only volatile colour paths (forgotten at power off) with a known way back
+are in the allowlist:
+
+- **SteelSeries Apex 3 TKL**: eight-zone RGB output reports; returns to its
+  PeriHub lighting or active app preset.
+- **First-generation SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5**:
+  direct lighting (`0x3A`) with one colour; returns to onboard lighting
+  (`0x3B`). Their previous manual direct colours cannot be read back.
+- **Razer mice and keyboards (experimental)**: custom frame with storage
+  `0x00` (not saved to device memory); returns by resending the colour or
+  effect PeriHub last sent. Offered only after PeriHub has sent a colour or
+  effect to restore, and behind the "No warranty" box.
+- **Logitech G213 (experimental)**: volatile colour command (never stored);
+  returns by resending the lighting PeriHub last sent. Offered only after
+  PeriHub has sent lighting to restore, and behind the "No warranty" box.
+- **Corsair models confirmed by a tester (experimental)**: software mode
+  with one colour on every LED and keep-alive; returns to hardware mode or
+  PeriHub's previous experimental colour. Untested Corsair models are
+  excluded because software mode requires a 15-second user confirmation that
+  a game cannot ask for.
+
+Logitech HID++ `0x8070`/`0x8071` devices (keyboards' host mode, mice's
+onboard lighting) and other lighting drivers remain outside the allowlist.

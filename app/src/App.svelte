@@ -533,7 +533,7 @@
     </button>
     <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>
       <Icon name="star" />
-      <span class="name">Game lighting</span>
+      <span class="name">{t("gameLighting.nav")}</span>
     </button>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
