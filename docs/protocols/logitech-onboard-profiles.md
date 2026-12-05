@@ -41,7 +41,8 @@ Sources studied (read only, for the protocol facts):
   `research/drive-download.zip`) has `0x8070` and `0x8071` but no `0x8100`. See
   [Profile format 4](#profile-format-4-the-g903-hero) and [Lights through 0x8071](#lights-through-0x8071-on-a-mouse).
 
-- For profile format 1 and the lights without colour of the G502 Proteus Core (issue [#159](https://github.com/hex-dump/perihub/issues/159)):
+- For profile format 1 and the lights without colour of the G502 Proteus Core (issue [#159](https://github.com/hex-dump/perihub/issues/159),
+  and the second report [#193](https://github.com/hex-dump/perihub/issues/193) for the lights):
   libratbag's `src/hidpp20.c` and `src/hidpp20.h` (MIT: the name "G402" for memory model 1 and profile format 1, the
   layout of a profile, the functions of `0x1300`), its issues [#280](https://github.com/libratbag/libratbag/issues/280)
   (a G502 Proteus Core written to with libratbag, and what went wrong with a profile list that disabled every
@@ -243,7 +244,10 @@ where PeriHub writes something else, but nobody has saved to this mouse with Per
 The G502 Proteus Core has no `0x8070` and no `0x8071`: its lights have one colour (blue), and the mouse lists
 `0x1300` (LED software control, index 5 in its feature table). Logitech's public HID++ folder has no document on it.
 libratbag's header and `hidpp20.c` give the functions, and its issue #975 holds the answers of a real G502 Proteus
-Core to them (the same function list, index 5 there as well), which is what PeriHub's reading and its test use.
+Core to them (the same function list, index 5 there as well). PeriHub's own reading of a second one is in issue
+[#193](https://github.com/hex-dump/perihub/issues/193) (PeriHub 0.9.9 on Windows, the USB cable), replayed byte for byte
+by `crates/perihub-core/tests/fixtures/transcripts/logitech-g502-proteus-core-193.json`: it is what PeriHub's reading
+and its test use.
 
 | Function | Parameters | Answer | PeriHub |
 |---|---|---|---|
@@ -251,7 +255,7 @@ Core to them (the same function list, index 5 there as well), which is what Peri
 | 1 | the light | the light, its type, how many LEDs, the modes it can show (big-endian mask, 2 bytes), 1 byte of what it can keep | reads |
 | 2 | none | who drives the lights: libratbag says 0 means a program, its own code treats 0 as the firmware; the answer was 0 on a mouse nothing drove | never sent |
 | 3 | 0 or 1 | gives the lights to a program or back to the firmware | never sent |
-| 4 | the light | the light, its mode (1 byte, the same bits as the mask), a byte that was 0, then for a breathing light 2 bytes that changed between two reads (0x20, 0x1E) | reads |
+| 4 | the light | the light, its mode (1 byte, the same bits as the mask), a byte that was 0, then for a breathing light a number that changed between reads (0x20 and 0x1E in libratbag's log, 0x61 in #193; every byte after it was 0) | reads |
 | 5 | the light, mode, 3 numbers | sets a light (in libratbag a mode and its times) | never sent |
 | 6 | | named in libratbag's header, never used there | never sent |
 
@@ -262,6 +266,24 @@ What libratbag's log of a G502 Proteus Core (#975) answers: 3 lights. Light 0, t
 `0003` (off, on), state 2 (on). Light 1, type 3 (profile indicators), 3 LEDs, modes `0003`, state 1 (off, by libratbag's names). Light 2,
 type 4 (the logo), 1 LED, modes `0080` (breathing), state `80` with a changing number after it, which fits a logo that
 breathes. The user of that issue says the logo pulses and does not obey libratbag's attempts to set it.
+
+What PeriHub 0.9.9 read from a G502 Proteus Core with its USB cable (issue #193, on Windows, firmware U 88.02.0017, the
+same firmware as in #159): the root feature gave 0x1300 index `05` and PeriHub sent functions 0, 1 and 4 and nothing
+else. Function 0 answered 3. Function 1 answered `00 02 03 00 03 07` for light 0, `01 03 03 00 03`
+for light 1 and `02 04 01 00 80` for light 2, the rest of each answer being 0. Function 4 answered `00 01`,
+`01 01` and `02 80 00 61`. In words: light 0, type 2 (DPI indicators), 3 LEDs, modes `0003`, state 1 (off); light 1,
+type 3 (profile indicators), 3 LEDs, modes `0003`, state 1 (off); light 2, type 4 (logo), 1 LED, modes `0080`, state
+`80` (breathing) with 0x61 after the zero byte. The profile list, the DPI range and the polling rates it read are those
+of the first report of this mouse (#159).
+
+- **What matches libratbag's log.** Every answer of function 1 byte for byte (3 lights, their types, LED counts and
+  mode masks, the `07` after light 0's mask), and the logo's state as a breathing light with a number after its zero
+  byte.
+- **What differs.** The state of light 0: `00 02` (on) in #975, `00 01` (off) in #193. The number after the logo's
+  zero byte: 0x20 and then 0x1E in #975, 0x61 in #193. Each is the state when that mouse was asked, and the two logs
+  come from two mice, so nothing says that either is wrong. The report of #193 does not say what the lights showed, so
+  it is not known whether the state of function 4 follows what the LEDs display. PeriHub reads only the mode byte (the
+  second one), and its tests (`mouse.rs`) hold the answers of #193 and, for a light that is on, those of #975.
 
 - **Reading.** A mouse whose feature table lists `0x1300` and that has no `0x8070` or `0x8071` zone is asked functions
   0, 1 and 4, once when it connects; the other mice are asked nothing new. A light whose state cannot be read is kept
