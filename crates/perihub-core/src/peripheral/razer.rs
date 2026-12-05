@@ -115,7 +115,7 @@ const FRAME_COMMANDS: &[Command] = &[
 pub const LIGHTS: [(u8, &str); 5] =
     [(0x04, "Logo"), (0x01, "Scroll wheel"), (0x11, "Left side"), (0x10, "Right side"), (0x05, "Backlight")];
 /// The id of the blind colour setting.
-const COLOR: &str = "color";
+pub(crate) const COLOR: &str = "color";
 
 /// Polling rate codes of the standard command.
 const POLLING: [(u8, u16); 3] = [(0x01, 1000), (0x02, 500), (0x08, 125)];
@@ -771,6 +771,43 @@ mod tests {
         assert_eq!(sent[1][..11], [0, 0x3F, 0, 0, 0, 0x0C, 0x0F, 0x02, NOSTORE, 0x00, CUSTOM_EFFECT]);
         assert_eq!(state.lock().unwrap().0, [(0x04, 255), (0x01, 127)], "brightness untouched");
         assert!(task.set_blind("dpi", &BlindValue::Number(800)).is_err());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// Game lighting: a game's colours are custom frames like the user's, and the mouse is given back by sending the
+    /// colour PeriHub sent last again.
+    #[test]
+    fn game_lighting_sends_frames_and_gives_the_mouse_back_with_the_last_colour() {
+        use crate::game_lighting::allow::{self, Back};
+        let state = lit_state(255, 127);
+        let mut task =
+            start_for_test(Box::new(lit(state.clone())), deathadder_v2(), 0x0084, true, temp("game")).unwrap();
+        // Nothing was sent yet: there is nothing to go back to, and the mouse is not offered.
+        assert!(allow::sink_for(&task.info, true).is_none());
+        let (mine, game) = (Rgb::new(0x12, 0x34, 0x56), Rgb::new(0xFF, 0x00, 0x00));
+        task.set_blind(COLOR, &BlindValue::Color(mine)).unwrap();
+        let sink = allow::sink_for(&task.info, true).expect("offered once a colour was sent");
+        assert!(sink.experimental);
+        // The game takes it: the way back is read before the first frame.
+        let back = allow::way_back(&task.info, &sink, true).unwrap();
+        assert_eq!(back, Back::Resend(COLOR, BlindValue::Color(mine)));
+        state.lock().unwrap().1.clear();
+        for _ in 0..2 {
+            task.set_blind(sink.id, &BlindValue::Color(game)).unwrap();
+        }
+        let sent = state.lock().unwrap().1.clone();
+        assert_eq!(sent.len(), 4, "a row and the effect, twice");
+        assert_eq!(sent[0][13..16], [0xFF, 0, 0]);
+        assert_eq!(sent[1][..11], [0, 0x3F, 0, 0, 0, 0x0C, 0x0F, 0x02, NOSTORE, 0x00, CUSTOM_EFFECT]);
+        // The game lets go: the colour from before is sent again, and nothing is stored.
+        state.lock().unwrap().1.clear();
+        let Back::Resend(id, value) = back else { panic!("a resend") };
+        task.set_blind(id, &value).unwrap();
+        let sent = state.lock().unwrap().1.clone();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0][13..16], [0x12, 0x34, 0x56]);
+        assert_eq!(sent[1][8], NOSTORE);
+        assert_eq!(state.lock().unwrap().0, [(0x04, 255), (0x01, 127)], "brightness untouched");
         let _ = std::fs::remove_dir_all(task.backups());
     }
 

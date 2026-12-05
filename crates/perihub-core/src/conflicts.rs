@@ -86,8 +86,14 @@ fn logitech_programs_in(names: &[String]) -> Vec<&'static str> {
     found
 }
 
-/// Game lighting yields to GG/Engine. Discovery data and installation paths are only inspected.
+/// SteelSeries GG or Engine is installed (its folders exist) or running. Discovery data and installation paths
+/// are only inspected.
 pub(crate) fn steelseries_gg_present() -> bool {
+    steelseries_gg_installed() || steelseries_gg_running()
+}
+
+/// GG or Engine is installed: its program or data folder exists (Windows only).
+pub(crate) fn steelseries_gg_installed() -> bool {
     if cfg!(windows) {
         use std::path::PathBuf;
         let programs = ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"]
@@ -100,10 +106,14 @@ pub(crate) fn steelseries_gg_present() -> bool {
         });
         let data =
             std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-        if installed || ["SteelSeries Engine 3", "GG"].iter().any(|name| data.join("SteelSeries").join(name).exists()) {
-            return true;
-        }
+        return installed
+            || ["SteelSeries Engine 3", "GG"].iter().any(|name| data.join("SteelSeries").join(name).exists());
     }
+    false
+}
+
+/// GG or Engine is running now.
+pub(crate) fn steelseries_gg_running() -> bool {
     steelseries_running_in(&process_names())
 }
 

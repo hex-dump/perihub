@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
+use super::allow::{self, GgState, Source};
 use super::gamesense::{self, Session, Update};
 use super::scene::{Scene, Tracker, preview_script};
 use super::server::{HttpResult, Server};
@@ -40,6 +41,10 @@ pub struct Device {
     /// How the settings name it.
     pub key: String,
     pub label: String,
+    /// The brand, as the device list names it: SteelSeries GG's rule is by brand.
+    pub brand: String,
+    /// Not tried with a game yet: the page asks for the "No warranty" box before it is picked.
+    pub experimental: bool,
     #[serde(skip)]
     pub min_interval: Duration,
 }
@@ -49,10 +54,11 @@ pub trait Lights: Send + Sync + 'static {
     /// The devices that may take part and are connected now.
     fn devices(&self) -> Vec<Device>;
     fn show(&self, key: &str, scene: &Scene) -> Result<()>;
-    /// Release ownership. Skip the restore write when the device is absent or GG has taken over.
+    /// Release ownership. `restore` is false when the device is absent or SteelSeries GG drives it: no frame is sent.
     fn restore(&self, key: &str, restore: bool) -> Result<()>;
-    fn blocked(&self) -> bool {
-        false
+    /// SteelSeries GG or Engine: absent, installed, or running (see [`allow::gg_pauses`] for what each does).
+    fn gg(&self) -> GgState {
+        GgState::Absent
     }
 }
 
@@ -63,7 +69,7 @@ pub struct Status {
     pub listening: Option<u16>,
     /// Why it is not, when it should be.
     pub error: Option<String>,
-    pub gg_present: bool,
+    pub gg: GgState,
     /// The last game that sent a message while PeriHub ran.
     pub last_game: Option<Game>,
     /// Seconds since that message.
@@ -104,7 +110,7 @@ struct Inner {
     version: u64,
     received: HashMap<Game, Received>,
     gamesense: Session,
-    blocked: bool,
+    gg: GgState,
     suspended: bool,
     settled: u64,
     last_game: Option<(Game, Instant)>,
@@ -142,7 +148,7 @@ impl GameLighting {
             version: 0,
             received: HashMap::new(),
             gamesense: Session::default(),
-            blocked: false,
+            gg: GgState::Absent,
             suspended: false,
             settled: 0,
             last_game: None,
@@ -268,7 +274,7 @@ impl GameLighting {
         Status {
             listening: inner.server.as_ref().map(|(_, server)| server.port()),
             error: inner.error.clone(),
-            gg_present: inner.blocked,
+            gg: inner.gg,
             last_game: inner.last_game.map(|(g, _)| g),
             last_seen_secs: inner.last_game.map(|(_, at)| at.elapsed().as_secs()),
             active: inner.active,
@@ -282,15 +288,17 @@ impl GameLighting {
             return Err(Error::Invalid("read-only mode is on: nothing is sent to the devices".into()));
         }
         let devices = self.shared.lights.devices();
-        if self.shared.lights.blocked() {
-            return Err(Error::Invalid("SteelSeries GG or Engine was detected".into()));
-        }
+        let gg = self.shared.lights.gg();
         let mut inner = self.shared.inner.lock().unwrap();
         if inner.stop || inner.suspended || !inner.config.enabled {
             return Err(Error::Invalid("enable game lighting first".into()));
         }
-        if !devices.iter().any(|d| inner.config.devices.contains(&d.key)) {
+        let picked = || devices.iter().filter(|d| inner.config.devices.contains(&d.key));
+        if picked().next().is_none() {
             return Err(Error::Invalid("pick a device that takes part first".into()));
+        }
+        if picked().all(|d| paused(gg, &d.brand)) {
+            return Err(Error::Invalid("SteelSeries GG or Engine is running and drives these devices".into()));
         }
         inner.devices = devices;
         inner.version += 1;
@@ -328,7 +336,7 @@ impl Drop for GameLighting {
 
 fn route(shared: &Shared, port: u16, path: &str, body: &Value) -> HttpResult {
     let mut inner = shared.inner.lock().unwrap();
-    if inner.stop || inner.suspended || inner.blocked || !inner.config.enabled || inner.config.port != port {
+    if inner.stop || inner.suspended || !inner.config.enabled || inner.config.port != port {
         return Err("503 Service Unavailable");
     }
     let now = Instant::now();
@@ -341,6 +349,10 @@ fn route(shared: &Shared, port: u16, path: &str, body: &Value) -> HttpResult {
         let message = parse(body).filter(|m| game_on(&inner.config, m.game())).ok_or("404 Not Found")?;
         receive(&mut inner, now, message);
     } else {
+        // The GameSense interface is only on while GG is neither installed nor running.
+        if !allow::gamesense_allowed(inner.gg) {
+            return Err("503 Service Unavailable");
+        }
         let Inner { config, gamesense, .. } = &mut *inner;
         match gamesense.request(&config.gamesense, path, body)? {
             Update::None => return Ok(()),
@@ -373,6 +385,11 @@ fn receive(inner: &mut Inner, now: Instant, message: Message) {
     }
 }
 
+/// SteelSeries GG's rule for a device of this brand, whatever the source of the game.
+fn paused(gg: GgState, brand: &str) -> bool {
+    [Source::Gsi, Source::GameSense].into_iter().any(|source| allow::gg_pauses(gg, brand, source))
+}
+
 /// What the engine has done to one device.
 struct Taken {
     shown: Option<Scene>,
@@ -392,24 +409,24 @@ fn run(shared: Arc<Shared>) {
         };
         if should_check && checked_conflict.is_none_or(|at: Instant| at.elapsed() >= CHECK_CONFLICT) {
             checked_conflict = Some(Instant::now());
-            let blocked = shared.lights.blocked();
+            let gg = shared.lights.gg();
             let mut inner = shared.inner.lock().unwrap();
-            if blocked {
-                inner.received.clear();
+            // GameSense is off while GG is installed or running: what a client sent before is forgotten.
+            if !allow::gamesense_allowed(gg) {
+                inner.received.remove(&Game::GameSense);
                 inner.gamesense = Session::default();
-                inner.preview = None;
             }
-            inner.blocked = blocked;
+            inner.gg = gg;
         }
 
         // Snapshot the desired state. The device calls run outside the inner lock.
-        let (config, devices, wanted, refresh, stale_at, preview_on, stop, blocked, version) = {
+        let (config, devices, wanted, refresh, stale_at, preview_on, stop, gg, version) = {
             let mut inner = shared.inner.lock().unwrap();
             let now = Instant::now();
             let stale = |game| if game == Game::GameSense { GAMESENSE_STALE.min(shared.stale) } else { shared.stale };
             inner.received.retain(|game, r| now.saturating_duration_since(r.at) < stale(*game));
             let (mut wanted, mut stale_at) = (None, None);
-            if inner.config.enabled && !inner.blocked && !inner.suspended && !crate::writes::read_only() {
+            if inner.config.enabled && !inner.suspended && !crate::writes::read_only() {
                 let live = inner.received.values().max_by_key(|r| (r.message.game() != Game::GameSense, r.at));
                 if let Some(r) = live
                     && let Message::Playing(state) = r.message
@@ -436,7 +453,7 @@ fn run(shared: Arc<Shared>) {
                 stale_at,
                 preview_on,
                 inner.stop,
-                inner.blocked,
+                inner.gg,
                 inner.version,
             )
         };
@@ -449,17 +466,22 @@ fn run(shared: Arc<Shared>) {
         };
         let now = Instant::now();
         let selected = |d: &Device| config.devices.contains(&d.key);
+        // SteelSeries GG drives SteelSeries devices while it runs: nothing is sent to them, not even a restore.
+        let held = |d: &Device| wanted.is_some_and(|s| allow::gg_pauses(gg, &d.brand, Source::of(s.game)));
 
         // Devices that went away, were taken off the list, or that nothing is shown on any more.
         let give_back: Vec<String> = taken
             .keys()
-            .filter(|key| stop || wanted.is_none() || !devices.iter().any(|d| &d.key == *key && selected(d)))
+            .filter(|key| {
+                stop || wanted.is_none() || !devices.iter().any(|d| &d.key == *key && selected(d) && !held(d))
+            })
             .cloned()
             .collect();
         for key in give_back {
-            let present = devices.iter().any(|d| d.key == key);
+            let device = devices.iter().find(|d| d.key == key);
+            let give = device.is_some_and(|d| !paused(gg, &d.brand));
             taken.remove(&key);
-            if let Err(e) = shared.lights.restore(&key, present && !blocked) {
+            if let Err(e) = shared.lights.restore(&key, give) {
                 log::warn!("game lighting: {key} could not be given back: {e}");
             }
         }
@@ -480,7 +502,7 @@ fn run(shared: Arc<Shared>) {
                 last_state = Some(state);
             }
             let scene = tracker.scene(&state, &config.events, now);
-            for device in devices.iter().filter(|d| selected(d)) {
+            for device in devices.iter().filter(|d| selected(d) && !held(d)) {
                 let entry =
                     taken.entry(device.key.clone()).or_insert(Taken { shown: None, sent_at: None, retry_at: None });
                 if !refresh && entry.shown == Some(scene) {
@@ -563,22 +585,32 @@ mod tests {
         devices: StdMutex<Vec<Device>>,
         shown: StdMutex<Vec<(String, Instant, Scene)>>,
         restored: StdMutex<Vec<String>>,
-        /// SteelSeries GG or Engine is "running".
-        blocked: AtomicBool,
+        /// SteelSeries GG or Engine.
+        gg: StdMutex<GgState>,
     }
 
     impl Fake {
         fn with(keys: &[(&str, u64)]) -> Arc<Self> {
+            let keys: Vec<_> = keys.iter().map(|(k, ms)| (*k, "SteelSeries", *ms)).collect();
+            Self::of_brands(&keys)
+        }
+        /// Devices of the brands given: (key, brand, minimum interval in ms).
+        fn of_brands(keys: &[(&str, &str, u64)]) -> Arc<Self> {
             let fake = Fake::default();
             *fake.devices.lock().unwrap() = keys
                 .iter()
-                .map(|(k, ms)| Device {
+                .map(|(k, brand, ms)| Device {
                     key: k.to_string(),
                     label: k.to_string(),
+                    brand: brand.to_string(),
+                    experimental: *brand != "SteelSeries",
                     min_interval: Duration::from_millis(*ms),
                 })
                 .collect();
             Arc::new(fake)
+        }
+        fn set_gg(&self, gg: GgState) {
+            *self.gg.lock().unwrap() = gg;
         }
         fn shown(&self, key: &str) -> Vec<(Instant, Scene)> {
             self.shown.lock().unwrap().iter().filter(|(k, _, _)| k == key).map(|(_, t, s)| (*t, *s)).collect()
@@ -602,8 +634,8 @@ mod tests {
             }
             Ok(())
         }
-        fn blocked(&self) -> bool {
-            self.blocked.load(Ordering::SeqCst)
+        fn gg(&self) -> GgState {
+            *self.gg.lock().unwrap()
         }
     }
 
@@ -831,26 +863,68 @@ mod tests {
     }
 
     #[test]
-    fn steelseries_gg_pauses_everything_and_nothing_is_sent_to_compete_with_it() {
-        let fake = Fake::with(&[("a", 0)]);
-        fake.blocked.store(true, Ordering::SeqCst);
-        let engine = secured(&fake, |c| c.gamesense = "PERIHUB_TEST".into());
-        wait_for("GG to be noticed", || engine.status().gg_present);
-        assert_eq!(request(&engine, "/", &with_token(&cs2(100), "secret")), Err("503 Service Unavailable"));
+    fn gg_running_pauses_only_its_own_devices_and_sends_them_nothing() {
+        let fake = Fake::of_brands(&[("s", "SteelSeries", 0), ("r", "Razer", 0), ("c", "Corsair", 0)]);
+        fake.set_gg(GgState::Running);
+        let engine = secured(&fake, |c| c.devices = vec!["s".into(), "r".into(), "c".into()]);
+        wait_for("GG to be noticed", || engine.status().gg == GgState::Running);
+        request(&engine, "/", &with_token(&cs2(100), "secret")).unwrap();
+        wait_for("the other brands", || !fake.shown("r").is_empty() && !fake.shown("c").is_empty());
+        request(&engine, "/", &with_token(&cs2(60), "secret")).unwrap();
+        wait_for("the next frame", || fake.shown("r").len() >= 2 && fake.shown("c").len() >= 2);
+        assert!(fake.shown("s").is_empty(), "a frame would compete with GG");
+        // GG gone: the SteelSeries device follows the game too.
+        fake.set_gg(GgState::Absent);
+        wait_secs("GG to be gone", 4, || engine.status().gg == GgState::Absent);
+        request(&engine, "/", &with_token(&cs2(40), "secret")).unwrap();
+        wait_for("the steelseries device", || !fake.shown("s").is_empty());
+        // GG starts while the game is lit: SteelSeries is let go without a frame, the others go on.
+        fake.set_gg(GgState::Running);
+        wait_secs("GG to be noticed", 4, || engine.status().gg == GgState::Running);
+        let (s, r) = (fake.shown("s").len(), fake.shown("r").len());
+        request(&engine, "/", &with_token(&cs2(20), "secret")).unwrap();
+        wait_for("a frame for the razer device", || fake.shown("r").len() > r);
+        assert_eq!(fake.shown("s").len(), s);
+        assert!(!fake.restored().contains(&"s".to_string()), "a restore frame would compete with GG");
+        assert!(!fake.restored().contains(&"r".to_string()));
+    }
+
+    #[test]
+    fn gg_running_with_only_its_own_devices_picked_has_nothing_to_preview() {
+        let fake = Fake::with(&[("s", 0)]);
+        fake.set_gg(GgState::Running);
+        let engine = engine(&fake, config(&["s"]), STALE);
+        assert!(engine.preview().is_err());
+    }
+
+    #[test]
+    fn gg_installed_leaves_game_state_integration_on_for_every_device_and_turns_gamesense_off() {
+        let fake = Fake::of_brands(&[("s", "SteelSeries", 0), ("r", "Razer", 0)]);
+        fake.set_gg(GgState::Installed);
+        let engine = secured(&fake, |c| {
+            c.gamesense = "PERIHUB_TEST".into();
+            c.devices = vec!["s".into(), "r".into()];
+        });
+        wait_for("GG to be noticed", || engine.status().gg == GgState::Installed);
         assert_eq!(
             gamesense(&engine, "/register_game_event", json!({"min_value": 0, "max_value": 100})),
             Err("503 Service Unavailable")
         );
-        assert!(engine.preview().is_err());
-        // GG goes away: lighting works.
-        fake.blocked.store(false, Ordering::SeqCst);
-        wait_secs("GG to be gone", 4, || !engine.status().gg_present);
+        request(&engine, "/", &with_token(&cs2(100), "secret")).unwrap();
+        wait_for("both devices", || !fake.shown("s").is_empty() && !fake.shown("r").is_empty());
+        // GG gone: GameSense is on again.
+        fake.set_gg(GgState::Absent);
+        wait_secs("GG to be gone", 4, || engine.status().gg == GgState::Absent);
+        assert!(gamesense(&engine, "/register_game_event", json!({"min_value": 0, "max_value": 100})).is_ok());
+    }
+
+    #[test]
+    fn gg_absent_changes_nothing() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = secured(&fake, |_| {});
         request(&engine, "/", &with_token(&cs2(100), "secret")).unwrap();
         wait_for("the scene", || !fake.shown("a").is_empty());
-        // GG starts while a game is lit: the devices are let go without a frame of ours.
-        fake.blocked.store(true, Ordering::SeqCst);
-        wait_secs("GG to be noticed", 4, || engine.status().gg_present && !engine.status().active);
-        assert!(fake.restored().is_empty(), "a restore frame would compete with GG");
+        assert_eq!(engine.status().gg, GgState::Absent);
     }
 
     #[test]
