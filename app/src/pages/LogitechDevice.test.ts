@@ -121,7 +121,8 @@ describe("a Logitech keyboard's lighting", () => {
     expect(card.textContent).toContain("4 keys");
     expect(card.textContent).toContain("Dims after 1 min, off 5 min later");
     expect(card.textContent).toContain("code 1");
-    expect(card.querySelectorAll("button, input, select").length).toBe(0);
+    // Only the button that explains the section's state.
+    expect(card.querySelectorAll("button:not(.note-chip), input, select").length).toBe(0);
   });
 
   // Issue #40: features that would let PeriHub drive the lights and change the DPI, on a device it only reads.
@@ -436,7 +437,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
 
   it("only reads a device without adjustable DPI", async () => {
     await open({ device: { ...device, dpi: null } });
-    expect(screen.getByText(/Not supported yet/)).toBeTruthy();
+    expect(screen.getByText("Not supported yet:")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Set DPI" })).toBeNull();
   });
 
@@ -457,7 +458,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
     expect(screen.getByText(/5 profiles, profile format 5,\s+255-byte sectors/)).toBeTruthy();
     // Its active profile sets the DPI: PeriHub does not change it.
     expect(screen.queryByRole("button", { name: "Set DPI" })).toBeNull();
-    expect(screen.getByText(/Not supported yet/)).toBeTruthy();
+    expect(screen.getByText("Not supported yet:")).toBeTruthy();
   });
 
   it("says when the device is gone", async () => {

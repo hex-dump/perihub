@@ -40,6 +40,8 @@ git fetch --quiet --no-tags origin "+refs/heads/main:refs/remotes/origin/main" "
 start=$(git rev-parse HEAD)
 trap 'git merge --abort 2>/dev/null || true; git checkout --quiet --detach "$start"; rm -rf "$helpers"' EXIT
 
+BOT_GIT=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+
 refreshed=() skipped=() failed=()
 for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/test/); do
   [ -n "$only" ] && [ "$branch" != "$only" ] && continue
@@ -58,7 +60,12 @@ for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/orig
   fi
 
   git checkout --quiet --detach "origin/$branch"
-  if ! git merge --quiet --no-ff --no-commit origin/main > /dev/null 2>&1; then
+  if ! git "${BOT_GIT[@]}" merge --quiet --no-ff --no-commit origin/main > "$helpers/merge.log" 2>&1; then
+    if ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+      tail -n 20 "$helpers/merge.log" >&2
+      failed+=("$branch: git merge failed")
+      continue
+    fi
     unsolved=()
     while IFS= read -r f; do
       [ -z "$f" ] && continue
@@ -85,6 +92,17 @@ for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/orig
       continue
     fi
   fi
+  if ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+    failed+=("$branch: merge left no MERGE_HEAD")
+    continue
+  fi
+  # If everything except CHANGELOG.md is already in main (e.g. merged or cherry-picked via another branch),
+  # there is nothing left on this test branch to build.
+  if git diff --quiet origin/main -- . ':!CHANGELOG.md'; then
+    git merge --abort 2>/dev/null || git reset --quiet --hard
+    skipped+=("$branch: already in main")
+    continue
+  fi
   # CHANGELOG.md, conflict or not: main's, with the branch's entries under Unreleased.
   mb=$(git merge-base origin/main "origin/$branch")
   git show "$mb:CHANGELOG.md" > "$helpers/base.md"
@@ -105,7 +123,7 @@ for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/orig
     continue
   fi
   git add -u
-  git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+  git "${BOT_GIT[@]}" \
     commit --quiet --no-verify -m "Merge main into $branch: a test build with the latest release (${waiting[*]})"
   if $push; then
     git push --quiet origin "HEAD:refs/heads/$branch"

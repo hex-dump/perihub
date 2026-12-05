@@ -6,7 +6,9 @@
   import { api, errorText, type LogitechLive, type ReceiverReport, type UnsupportedReceiverDevice } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
   import { capabilities, effectName, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
-  import Status from "../components/Status.svelte";
+  import DeviceHead from "../components/DeviceHead.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
+  import Section from "../components/Section.svelte";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { receiverTest } from "../lib/testReport";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -120,6 +122,12 @@
     return `Mode ${control}`;
   }
 
+  const BACKLIGHT_MODES: [keyof NonNullable<UnsupportedReceiverDevice["backlight"]>, string][] = [
+    ["automatic", "automatic"],
+    ["temporary", "after a key press"],
+    ["permanent", "fixed level"],
+  ];
+
   function seconds(s: number): string {
     if (s < 60) return `${s} s`;
     const rest = s % 60;
@@ -130,37 +138,42 @@
     if (b.state === "full") return "Charged";
     return `${b.estimated ? "About " : ""}${b.percent}%${b.state === "charging" ? ", charging" : ""}`;
   }
+
+  /** The line under the name. */
+  const subline = $derived(
+    device && receiver?.direct
+      ? `${kindName(device.kind)} · on its ${receiver.name}${open ? "" : " · not answering"}`
+      : device && receiver
+        ? `${kindName(device.kind)} · through its ${receiver.name}, slot ${device.slot}${open ? "" : " · asleep"}`
+        : "Not connected",
+  );
+  const metrics = $derived.by(() => {
+    const m: { label: string; value: string; title?: string; tone?: "accent" | "warn" }[] = [];
+    if (live?.battery) m.push({ label: "Battery", value: batteryText(live.battery), title: "The device's battery" });
+    if (live?.dpi) m.push({ label: "DPI now", value: `${live.dpi}`, title: "The DPI the device is using right now", tone: "accent" });
+    return m;
+  });
 </script>
 
-<header class="page-head">
-  <div class="col tight grow">
-    <h1>Logitech {name}</h1>
-    <span class="muted small">
-      {#if device && receiver?.direct}
-        {kindName(device.kind)} · on its {receiver.name}{open ? "" : " · not answering"}
-      {:else if device && receiver}
-        {kindName(device.kind)} · through its {receiver.name}, slot {device.slot}{open ? "" : " · asleep"}
-      {:else}
-        Not connected
-      {/if}
-    </span>
-  </div>
-  {#if live?.battery}
-    <div class="now" title="The device's battery">
-      <strong>{batteryText(live.battery)}</strong>
-      <span class="small muted">Battery</span>
-    </div>
-  {/if}
-  {#if live?.dpi}
-    <div class="now" title="The DPI the device is using right now">
-      <strong>{live.dpi}</strong>
-      <span class="small muted">DPI now</span>
-    </div>
-  {/if}
-</header>
+<DeviceHead
+  title={`Logitech ${name}`}
+  sub={subline}
+  status={device && receiver && found
+    ? changeable || drivable
+      ? { kind: "experimental", label: "Experimental" }
+      : { kind: "readonly", label: "Read-only" }
+    : null}
+  {metrics}
+/>
 
 {#if device && receiver && found}
-  <div class="notice info">
+  <ExperimentalNotice
+    lead={changeable || drivable ? "Experimental:" : receiver.direct ? "Read-only:" : "Not supported yet:"}
+    summary={changeable || drivable ? "not confirmed on this model yet." : "PeriHub only reads this device."}
+  >
+    {#snippet actions()}
+      <DeviceTestReport compact fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
+    {/snippet}
     {#if changeable}
       <b>Experimental.</b> PeriHub knows the {name} by the features it reports. It can change its DPI, which nobody has
       tried on such a {kind} yet; everything else is only read. Whether it works or not, a test report on PeriHub's
@@ -178,180 +191,157 @@
       <b>Not supported yet.</b> PeriHub knows the {name} by the features it reports, and only reads it: nothing on it
       is changed. A test report on PeriHub's GitHub page helps: it tells what this {kind} has.
     {/if}
-    <div class="row report">
-      <DeviceTestReport fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
-    </div>
-  </div>
+  </ExperimentalNotice>
 
   {#each programs as program (program)}
-    <div class="notice error" role="alert">
+    <div class="notice error program" role="alert">
       <b>{program} is running.</b> It sets its own DPI and other settings on Logitech devices, and may undo what PeriHub
       sets on the {name}. Use one of the two for this device.
     </div>
   {/each}
 
-  {#if changeable && device.dpi}
-    <section class="card">
-      <h2>DPI <Status kind="experimental" label="Experimental" chip /></h2>
-      {#if !open}
-        <p class="muted">The {name} is asleep: move it or turn it on to change its DPI.</p>
-      {:else}
-        <p class="small muted">
-          PeriHub sets the DPI in the {kind}'s RAM: nothing is written to its memory, and the {kind} goes back to its own
-          setting when it is turned off or falls asleep. That is why PeriHub sets your DPI again every time it connects,
-          while PeriHub is running.
-        </p>
-        <div class="row dpi">
-          {#if device.dpi.list.length}
-            <select bind:value={dpi} disabled={!!busy} aria-label="DPI">
-              {#each device.dpi.list as value (value)}<option {value}>{value}</option>{/each}
-            </select>
+  <div class="dev-grid">
+    <div class="dev-col">
+      {#if changeable && device.dpi}
+        <Section title="DPI" note="Experimental: set in the {kind}'s RAM, not saved">
+          {#snippet why()}
+            PeriHub sets the DPI in the {kind}'s RAM: nothing is written to its memory, and the {kind} goes back to its own
+            setting when it is turned off or falls asleep. That is why PeriHub sets your DPI again every time it connects,
+            while PeriHub is running.
+          {/snippet}
+          {#if !open}
+            <p class="muted">The {name} is asleep: move it or turn it on to change its DPI.</p>
           {:else}
-            <input
-              type="number"
-              aria-label="DPI"
-              min={device.dpi.min}
-              max={device.dpi.max}
-              step={device.dpi.step || 1}
-              bind:value={dpi}
-              disabled={!!busy}
-            />
+            <div class="row dpi">
+              {#if device.dpi.list.length}
+                <select bind:value={dpi} disabled={!!busy} aria-label="DPI">
+                  {#each device.dpi.list as value (value)}<option {value}>{value}</option>{/each}
+                </select>
+              {:else}
+                <input
+                  type="number"
+                  aria-label="DPI"
+                  min={device.dpi.min}
+                  max={device.dpi.max}
+                  step={device.dpi.step || 1}
+                  bind:value={dpi}
+                  disabled={!!busy}
+                />
+              {/if}
+              <button class="primary" disabled={!!busy || dpi === null || dpi === live?.dpi || readOnly.on} onclick={apply}>Set DPI</button>
+              {#if live?.saved_dpi}
+                <button disabled={!!busy || readOnly.on} onclick={reset}>Back to the device's own DPI</button>
+              {/if}
+              <span class="grow"></span>
+              {#if busy}
+                <span class="muted small" role="status">{busy}</span>
+              {:else if message}
+                <span class="saved small" role="status">{message}</span>
+              {/if}
+            </div>
+            {#if live?.saved_dpi}
+              <p class="small muted">PeriHub sets {live.saved_dpi} DPI every time the {name} connects.</p>
+            {/if}
+            {#if sandboxed}
+              <p class="small muted">
+                PeriHub runs as a Flatpak and cannot see whether Solaar or logiops runs: they set their own DPI and may undo
+                PeriHub's, so quit them for this device.
+              </p>
+            {/if}
+            {#if asking}
+              <div class="ask col">
+                <p>
+                  <b>Change the DPI of the {name}?</b> Nobody has tried this on such a {kind} yet. PeriHub only sends DPI
+                  values the {kind} itself says it accepts, and nothing is written to its memory: turning it off and on
+                  again brings its own DPI back.
+                </p>
+                <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
+                <div class="row end">
+                  <button onclick={() => ((asking = false), (understood = false))}>Cancel</button>
+                  <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>Set DPI</button>
+                </div>
+              </div>
+            {/if}
+            {#if error}<div class="notice error" role="alert">{error}</div>{/if}
           {/if}
-          <button class="primary" disabled={!!busy || dpi === null || dpi === live?.dpi || readOnly.on} onclick={apply}>Set DPI</button>
-          {#if live?.saved_dpi}
-            <button disabled={!!busy || readOnly.on} onclick={reset}>Back to the device's own DPI</button>
-          {/if}
-          <span class="grow"></span>
-          {#if busy}
-            <span class="muted small" role="status">{busy}</span>
-          {:else if message}
-            <span class="saved small" role="status">{message}</span>
-          {/if}
-        </div>
-        {#if live?.saved_dpi}
-          <p class="small muted">PeriHub sets {live.saved_dpi} DPI every time the {name} connects.</p>
+        </Section>
+      {/if}
+
+      {#if device.lighting}
+        {@const lighting = device.lighting}
+        {@const now = live?.lighting}
+        {#if drivable}
+          <Section title="Lighting" note="Experimental">
+            {@render lightsBody(lighting, now)}
+          </Section>
+        {:else}
+          <Section title="Lighting" note="Read-only: PeriHub does not change the lighting yet" noteKind="readonly">
+            {#snippet why()}
+              PeriHub reads the {kind}'s lighting and does not change it yet. Your test report tells how to change it safely.
+            {/snippet}
+            {@render lightsBody(lighting, now)}
+          </Section>
         {/if}
-        {#if sandboxed}
+      {/if}
+    </div>
+
+    <div class="dev-col">
+      <Section title="What it can do">
+        {#if found.named.length}
+          <ul>
+            {#each found.named as capability (capability)}<li>{capability}</li>{/each}
+          </ul>
+        {:else}
+          <p class="muted">None of the features PeriHub knows by name.</p>
+        {/if}
+        {#if found.others}
           <p class="small muted">
-            PeriHub runs as a Flatpak and cannot see whether Solaar or logiops runs: they set their own DPI and may undo
-            PeriHub's, so quit them for this device.
+            And {found.others} more {found.others === 1 ? "feature" : "features"} PeriHub has no name for yet.
           </p>
         {/if}
-        {#if asking}
-          <div class="ask col">
-            <p>
-              <b>Change the DPI of the {name}?</b> Nobody has tried this on such a {kind} yet. PeriHub only sends DPI
-              values the {kind} itself says it accepts, and nothing is written to its memory: turning it off and on
-              again brings its own DPI back.
-            </p>
-            <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
-            <div class="row end">
-              <button onclick={() => ((asking = false), (understood = false))}>Cancel</button>
-              <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>Set DPI</button>
-            </div>
-          </div>
-        {/if}
-        {#if error}<div class="notice error" role="alert">{error}</div>{/if}
-      {/if}
-    </section>
-  {/if}
+      </Section>
 
-  {#if device.lighting}
-    {@const lighting = device.lighting}
-    {@const now = live?.lighting}
-    <section class="card">
-      {#if drivable}
-        <h2>Lighting <Status kind="experimental" label="Experimental" chip /></h2>
-      {:else}
-        <h2>Lighting <Status kind="readonly" label="Read-only" chip /></h2>
-        <p class="small muted">
-          PeriHub reads the {kind}'s lighting and does not change it yet. Your test report tells how to change it safely.
-        </p>
-      {/if}
-      <dl>
-        {#if lighting.brightness}
-          <dt>Brightness</dt>
-          <dd>
-            {#if now?.brightness != null}{now.brightness} of {lighting.brightness.max}{now.on === false ? ", lights off" : ""}
-            {:else}{lighting.brightness.min} to {lighting.brightness.max}{/if}
-            {#if lighting.brightness.steps}<span class="muted">· {lighting.brightness.steps} levels on the key</span>{/if}
-          </dd>
-        {/if}
-        {#if now?.control != null}<dt>Lights driven by</dt><dd>{controlText(now.control, !!live?.host)}</dd>{/if}
-        {#each lighting.effects?.zones ?? [] as zone (zone.index)}
-          <dt>{zoneName(zone.location, device.kind)}</dt>
-          <dd>{[...new Set(zone.effects.map((e) => effectName(e.id)))].join(", ") || "no effects listed"}</dd>
-        {/each}
-        {#if lighting.keys.length}<dt>Per-key colours</dt><dd>{lighting.keys.length} keys</dd>{/if}
-        {#each [["Startup effect", lighting.effects?.startup], ["Shutdown effect", lighting.effects?.shutdown]] as const as [label, effect] (label)}
-          {#if effect}
-            <dt>{label}</dt>
-            <dd class="row colors">
-              {effect.enabled ? "On" : "Off"}
-              {#each effect.colors as color, i (i)}<span class="swatch" style:background={color} title={color}></span>{/each}
+      <Section title="What PeriHub read">
+        <dl>
+          <dt>Firmware</dt><dd>{device.firmware.join(", ") || "not read"}</dd>
+          <dt>HID++</dt><dd>{device.protocol}</dd>
+          {#if device.dpi}<dt>DPI it accepts</dt><dd>{dpiText(device.dpi)}</dd>{/if}
+          {#if device.report_rates_ms.length}
+            <dt>Polling rates</dt><dd>{device.report_rates_ms.map(reportRateLabel).join(", ")}</dd>
+          {/if}
+          {#if device.easy_switch}
+            <dt>Easy-Switch</dt>
+            <dd>{device.easy_switch.hosts} computers, connected to computer {device.easy_switch.current + 1}</dd>
+          {/if}
+          {#if device.backlight}
+            {@const b = device.backlight}
+            <dt>Backlight</dt>
+            <dd>
+              {b.enabled ? "On" : "Off"}{b.levels ? `, level ${b.level} of ${b.levels}` : ""}
+              {#if BACKLIGHT_MODES.some(([key]) => b[key])}
+                <span class="muted">· modes: {BACKLIGHT_MODES.filter(([key]) => b[key])
+                    .map(([, label]) => label)
+                    .join(", ")}</span>
+              {/if}
+              {#if b.hands_out_s || b.hands_in_s || b.powered_s}
+                <span class="muted">· stays lit {b.hands_out_s} s with the hands away, {b.hands_in_s} s with them near, {b.powered_s} s on power</span>
+              {/if}
             </dd>
           {/if}
-        {/each}
-        {#if lighting.effects?.idle_s != null}
-          <dt>When not in use</dt>
-          <dd>
-            Dims after {seconds(lighting.effects.idle_s)}{lighting.effects.sleep_s != null
-              ? `, off ${seconds(lighting.effects.sleep_s)} later`
-              : ""}
-          </dd>
+          {#if device.onboard}
+            <dt>Onboard memory</dt>
+            <dd>
+              {device.onboard.profile_count} profiles, profile format {device.onboard.profile_format},
+              {device.onboard.sector_size}-byte sectors
+            </dd>
+          {/if}
+        </dl>
+        {#if device.read_errors.length}
+          <p class="small muted">Could not read: {device.read_errors.join("; ")}</p>
         {/if}
-        {#if lighting.layout != null}<dt>Layout</dt><dd>{layoutName(lighting.layout)}</dd>{/if}
-      </dl>
-      {#if lighting.errors.length}
-        <p class="small muted">Could not read: {lighting.errors.join("; ")}</p>
-      {/if}
-      {#if drivable}
-        {#if !open}
-          <p class="muted">The {name} is asleep: press a key or turn it on to change its lights.</p>
-        {:else}
-          <LogitechLights receiverId={receiver.product_id} {device} {live} changed={refresh} />
-        {/if}
-      {/if}
-    </section>
-  {/if}
-
-  <section class="card">
-    <h2>What it can do</h2>
-    {#if found.named.length}
-      <ul>
-        {#each found.named as capability (capability)}<li>{capability}</li>{/each}
-      </ul>
-    {:else}
-      <p class="muted">None of the features PeriHub knows by name.</p>
-    {/if}
-    {#if found.others}
-      <p class="small muted">
-        And {found.others} more {found.others === 1 ? "feature" : "features"} PeriHub has no name for yet.
-      </p>
-    {/if}
-  </section>
-
-  <section class="card">
-    <h2>What PeriHub read</h2>
-    <dl>
-      <dt>Firmware</dt><dd>{device.firmware.join(", ") || "not read"}</dd>
-      <dt>HID++</dt><dd>{device.protocol}</dd>
-      {#if device.dpi}<dt>DPI it accepts</dt><dd>{dpiText(device.dpi)}</dd>{/if}
-      {#if device.report_rates_ms.length}
-        <dt>Polling rates</dt><dd>{device.report_rates_ms.map(reportRateLabel).join(", ")}</dd>
-      {/if}
-      {#if device.onboard}
-        <dt>Onboard memory</dt>
-        <dd>
-          {device.onboard.profile_count} profiles, profile format {device.onboard.profile_format},
-          {device.onboard.sector_size}-byte sectors
-        </dd>
-      {/if}
-    </dl>
-    {#if device.read_errors.length}
-      <p class="small muted">Could not read: {device.read_errors.join("; ")}</p>
-    {/if}
-  </section>
+      </Section>
+    </div>
+  </div>
 
   <!-- Linux only: the way to remove the optional rule that opened the receiver. -->
   {#if receiver.unifying && !navigator.userAgent.includes("Windows")}
@@ -363,45 +353,66 @@
   </div>
 {/if}
 
+{#snippet lightsBody(lighting: NonNullable<UnsupportedReceiverDevice["lighting"]>, now: LogitechLive["lighting"] | undefined)}
+  <dl>
+    {#if lighting.brightness}
+      <dt>Brightness</dt>
+      <dd>
+        {#if now?.brightness != null}{now.brightness} of {lighting.brightness.max}{now.on === false ? ", lights off" : ""}
+        {:else}{lighting.brightness.min} to {lighting.brightness.max}{/if}
+        {#if lighting.brightness.steps}<span class="muted">· {lighting.brightness.steps} levels on the key</span>{/if}
+      </dd>
+    {/if}
+    {#if now?.control != null}<dt>Lights driven by</dt><dd>{controlText(now.control, !!live?.host)}</dd>{/if}
+    {#each lighting.effects?.zones ?? [] as zone (zone.index)}
+      <dt>{zoneName(zone.location, device!.kind)}</dt>
+      <dd>{[...new Set(zone.effects.map((e) => effectName(e.id)))].join(", ") || "no effects listed"}</dd>
+    {/each}
+    {#if lighting.keys.length}<dt>Per-key colours</dt><dd>{lighting.keys.length} keys</dd>{/if}
+    {#each [["Startup effect", lighting.effects?.startup], ["Shutdown effect", lighting.effects?.shutdown]] as const as [label, effect] (label)}
+      {#if effect}
+        <dt>{label}</dt>
+        <dd class="row colors">
+          {effect.enabled ? "On" : "Off"}
+          {#each effect.colors as color, i (i)}<span class="swatch" style:background={color} title={color}></span>{/each}
+        </dd>
+      {/if}
+    {/each}
+    {#if lighting.effects?.idle_s != null}
+      <dt>When not in use</dt>
+      <dd>
+        Dims after {seconds(lighting.effects.idle_s)}{lighting.effects.sleep_s != null
+          ? `, off ${seconds(lighting.effects.sleep_s)} later`
+          : ""}
+      </dd>
+    {/if}
+    {#if lighting.layout != null}<dt>Layout</dt><dd>{layoutName(lighting.layout)}</dd>{/if}
+  </dl>
+  {#if lighting.errors.length}
+    <p class="small muted">Could not read: {lighting.errors.join("; ")}</p>
+  {/if}
+  {#if drivable}
+    {#if !open}
+      <p class="muted">The {name} is asleep: press a key or turn it on to change its lights.</p>
+    {:else}
+      <LogitechLights receiverId={receiver!.product_id} device={device!} {live} changed={refresh} />
+    {/if}
+  {/if}
+{/snippet}
+
 <style>
-  header {
-    align-items: flex-start;
+  .program {
+    margin-bottom: 18px;
   }
 
-  .tight {
-    gap: 4px;
-  }
-
-  .now {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    padding: 8px 14px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    border: 1px solid var(--line);
-    line-height: 1.15;
-  }
-
-  .now strong {
-    font-size: 24px;
-    font-variant-numeric: tabular-nums;
-    color: var(--accent);
-  }
-
-  h2 {
-    margin: 0 0 12px;
-    font-size: 1rem;
-  }
-
-  .card {
-    margin-top: 16px;
+  .saved {
+    color: var(--ok);
   }
 
   .dpi {
     gap: 8px;
     align-items: center;
-    margin-bottom: 10px;
+    flex-wrap: wrap;
   }
 
   .dpi input {
@@ -410,7 +421,7 @@
 
   .ask {
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 4px;
   }
 
   .end {
@@ -419,7 +430,7 @@
   }
 
   ul {
-    margin: 0 0 10px;
+    margin: 0;
     padding-left: 20px;
   }
 
@@ -439,11 +450,7 @@
   }
 
   p {
-    margin: 0 0 10px;
-  }
-
-  .report {
-    margin-top: 10px;
+    margin: 0;
   }
 
   .colors {

@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { untrack } from "svelte";
-  import type { KeyboardInfo } from "../lib/api";
+  import { onMount } from "svelte";
+  import { api, type KeyboardInfo, type KeyboardLighting as LightingState } from "../lib/api";
+  import type { KeyCap } from "../lib/keys";
   import KeyboardLighting from "./KeyboardLighting.svelte";
   import KeyboardKeys from "./KeyboardKeys.svelte";
   import KeyboardLayout from "../components/KeyboardLayout.svelte";
+  import LitKeyboard from "../components/LitKeyboard.svelte";
+  import Status from "../components/Status.svelte";
   import { APEX_3_TKL } from "../lib/keyboardLayout.svelte";
+  import { detectFormFactor, formFactorLabel } from "../lib/keyboardFormFactor";
+  import { ZONES } from "../lib/effects";
 
   interface Props {
     info: KeyboardInfo | null;
@@ -14,17 +19,69 @@
     initialTab?: string;
   }
 
-  let { info, error, unsupported, initialTab }: Props = $props();
-  let tab = $state<"lighting" | "keys">(untrack(() => initialTab) === "keys" ? "keys" : "lighting");
+  let { info, error, unsupported, initialTab: _initialTab }: Props = $props();
+
+  const detectedFormFactor = $derived(detectFormFactor(info?.name ?? "SteelSeries Apex 3 TKL"));
+
+  /** Live lighting state reflected on the unified keyboard deck. */
+  let liveLighting = $state<LightingState>({ type: "static", colors: Array(ZONES).fill("#ff5200") });
+  let liveBrightness = $state(16);
+  let selectedZone = $state<number>(0);
+  let selectedKey = $state<number | null>(null);
+
+  /** Key state callbacks populated by KeyboardKeys when the keyboard is connected. */
+  let keyHelpers = $state<{
+    keyClass: (cap: KeyCap) => string;
+    keySub: (cap: KeyCap) => string;
+    keyRemappable: (cap: KeyCap) => boolean;
+    busy: boolean;
+  }>({
+    keyClass: () => "",
+    keySub: () => "",
+    keyRemappable: () => true,
+    busy: false,
+  });
+
+  onMount(async () => {
+    try {
+      const cfg = await api.keyboardConfig();
+      liveLighting = cfg.lighting;
+      liveBrightness = cfg.brightness;
+    } catch {
+      /* keep default preview */
+    }
+  });
 </script>
 
-<header class="page-head">
+<header class="page-head device-head">
   <div class="col tight grow">
     <h1>SteelSeries Apex 3 TKL</h1>
     <span class="muted small">
-      {#if info}Firmware {info.firmware}{:else}Not connected: lighting settings will be applied when it is plugged in{/if}
+      {#if info}USB · Onboard keymap and {ZONES}-zone RGB lighting{:else}Not connected: lighting settings will be applied when it is plugged in{/if}
     </span>
     <KeyboardLayout deviceKey={APEX_3_TKL} drawn />
+  </div>
+  <div class="telemetry" aria-label="Keyboard state">
+    <div class="metric">
+      <span class="metric-label">Status</span>
+      {#if info}
+        <Status kind="ok" label="Connected" />
+      {:else}
+        <strong class="metric-val muted">Offline</strong>
+      {/if}
+    </div>
+    <span class="metric-sep" aria-hidden="true"></span>
+    <div class="metric">
+      <span class="metric-label">Size</span>
+      <strong class="metric-val">{formFactorLabel(detectedFormFactor)} · {ZONES} RGB</strong>
+    </div>
+    {#if info}
+      <span class="metric-sep" aria-hidden="true"></span>
+      <div class="metric">
+        <span class="metric-label">Firmware</span>
+        <strong class="metric-val">{info.firmware}</strong>
+      </div>
+    {/if}
   </div>
 </header>
 
@@ -38,28 +95,133 @@
   </div>
 {/if}
 
-<div class="tabs">
-  <button class:active={tab === "lighting"} onclick={() => (tab = "lighting")}>Lighting</button>
-  <button class:active={tab === "keys"} onclick={() => (tab = "keys")}>Keys</button>
+<div class="deck-section">
+  <LitKeyboard
+    formFactor={detectedFormFactor}
+    lighting={liveLighting}
+    brightness={liveBrightness}
+    selectedZone={liveLighting.type === "static" || liveLighting.type === "breathing" ? selectedZone : null}
+    selectedKey={selectedKey}
+    keyClass={keyHelpers.keyClass}
+    keySub={keyHelpers.keySub}
+    keyRemappable={keyHelpers.keyRemappable}
+    disabled={keyHelpers.busy}
+    onselectkey={(usage, zone) => {
+      selectedZone = zone;
+      if (info && keyHelpers.keyRemappable({ usage, x: 0, y: 0, w: 1, h: 1 })) {
+        selectedKey = usage;
+      }
+    }}
+  />
+  <p class="small muted deck-hint">
+    Click any key to select it for remapping and highlight its RGB zone (Z{selectedZone + 1}).
+  </p>
 </div>
 
-<section>
-  {#if tab === "lighting"}
-    <KeyboardLighting connected={!!info} />
-  {:else if info}
-    <KeyboardKeys />
-  {:else}
-    <div class="notice info">Connect the keyboard to edit its key mapping.</div>
-  {/if}
-</section>
+<div class="workspace">
+  <div class="pane">
+    <h2 class="pane-title">Lighting</h2>
+    <KeyboardLighting
+      connected={!!info}
+      bind:selectedZone
+      pausePoll={keyHelpers.busy}
+      onpreview={(l, b) => {
+        liveLighting = l;
+        liveBrightness = b;
+      }}
+    />
+  </div>
+
+  <div class="pane">
+    <h2 class="pane-title">Keys &amp; Macros</h2>
+    {#if info}
+      <KeyboardKeys
+        bind:selected={selectedKey}
+        onhelpers={(h) => (keyHelpers = h)}
+      />
+    {:else}
+      <div class="notice info">Connect the keyboard to edit its key mapping and macros.</div>
+    {/if}
+  </div>
+</div>
 
 <style>
+  .device-head {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+
   .tight {
     gap: 4px;
   }
 
-  section {
-    padding-top: 20px;
+  .telemetry {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .metric-val {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    color: var(--text);
+  }
+
+  .metric-sep {
+    width: 1px;
+    height: 24px;
+    background: var(--line);
+  }
+
+  .deck-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .deck-hint {
+    text-align: center;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+    gap: 24px 32px;
+    align-items: start;
+  }
+
+  .pane {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pane-title {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
   }
 
   .notice {

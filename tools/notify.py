@@ -184,10 +184,11 @@ MAX_LINE = 160
 
 
 def changelog_lines(notes: str) -> dict[int, list[str]]:
-    """For each issue number, the CHANGELOG lines of the notes that name it, as plain short text."""
+    """For each issue number, the top-level CHANGELOG bullets of the notes that name it, as plain short text.
+    Indented <details> paragraphs are skipped so incidental examples ("as #80 was") do not notify other issues."""
     out: dict[int, list[str]] = {}
     for line in notes.splitlines():
-        if not line.strip() or line.startswith("#"):
+        if not line.startswith(("- ", "* ")):
             continue
         # Only "issue #N", "issues #N and #M" and links to this repository's issues ("[#N](…/issues/N)"):
         # other "#N" are pull requests of other projects.
@@ -205,10 +206,30 @@ def changelog_lines(notes: str) -> dict[int, list[str]]:
     return out
 
 
+def active_test_issues(base: str = "origin/main") -> set[int]:
+    """Issues that still have an unmerged test/* branch waiting on them (with non-CHANGELOG changes over base)."""
+    found: set[int] = set()
+    try:
+        refs_out = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/test/")
+    except subprocess.CalledProcessError:
+        return found
+    for ref in refs_out.split():
+        # Skip branches whose non-CHANGELOG tree is already identical to base.
+        if subprocess.run(["git", "diff", "--quiet", base, ref, "--", ".", ":!CHANGELOG.md"], capture_output=True).returncode == 0:
+            continue
+        try:
+            log = git("log", "--format=%B", f"{base}..{ref}")
+        except subprocess.CalledProcessError:
+            continue
+        found.update(trailers(log))
+    return found
+
+
 def release(version: str, url: str, notes: str, apply: bool) -> None:
     mark = f"<!-- perihub-release:{version} -->"
     previous = previous_tag(version)
     since = when(git("log", "-1", "--format=%cI", previous).strip()) if previous else None
+    still_testing = active_test_issues()
     # Only the issues the CHANGELOG of this version names: there is a line to quote for them.
     for number, lines in changelog_lines(notes).items():
         if not open_issue(number):
@@ -219,9 +240,9 @@ def release(version: str, url: str, notes: str, apply: bool) -> None:
             print(f"#{number}: already told about {version}")
             continue
         recent = [c for c in comments if since is None or when(c["created_at"]) > since]
-        quoted = "\n".join(f"> {t}" for t in lines[:1])
+        quoted = "\n".join(f"> {t}" for t in dict.fromkeys(lines))
         body = f"{version} has this: {url}\n\n{quoted}"
-        if any(TESTBUILD_MARK in c["body"] for c in recent):
+        if number not in still_testing and any(TESTBUILD_MARK in c["body"] for c in recent):
             body += "\n\nIf you were using the test build, you can switch to the release."
         body += f"\n\n{mark}"
         print(f"#{number}: comment about {version}")

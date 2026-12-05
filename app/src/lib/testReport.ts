@@ -253,6 +253,22 @@ export function deviceTestFormUrl(fields: DeviceTestFields, version: string, sys
   return `${DEVICE_TEST_FORM}&${query(values)}`;
 }
 
+type BacklightReading = NonNullable<UnsupportedReceiverDevice["backlight"]>;
+
+/** What the backlight feature answered, as the report gives it: the raw mode and level, so it can be checked. */
+function backlightReport(b: BacklightReading): string {
+  const offered = [b.automatic ? "automatic" : "", b.temporary ? "temporary" : "", b.permanent ? "permanent" : ""]
+    .filter(Boolean)
+    .join(", ");
+  return [
+    b.enabled ? "on" : "off",
+    `mode ${b.mode}`,
+    `level ${b.level}${b.levels ? ` of ${b.levels}` : ""}`,
+    `modes offered: ${offered || "none listed"}`,
+    `delays ${b.hands_out_s}/${b.hands_in_s}/${b.powered_s} s`,
+  ].join(", ");
+}
+
 function batteryText(battery: Battery | null): string {
   if (!battery) return "not read";
   return `${battery.estimated ? "about " : ""}${battery.percent}%, ${battery.state}`;
@@ -312,6 +328,10 @@ export function receiverTest(
       `LED zones (0x8070): ${zones.join("; ") || "none"}`,
     );
     if (device.kind === 0 || device.layout) lines.push(layoutReport(null, device.layout));
+    if (device.easy_switch) {
+      lines.push(`Easy-Switch (0x1814): ${device.easy_switch.hosts} hosts, connected to host ${device.easy_switch.current + 1}`);
+    }
+    if (device.backlight) lines.push(`Backlight (0x1982): ${backlightReport(device.backlight)}`);
     if (device.lighting) lines.push(...lightingLines(device.lighting, device.kind));
     if (live) {
       lines.push(

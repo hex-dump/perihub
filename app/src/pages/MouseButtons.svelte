@@ -26,10 +26,10 @@
   let keys = $state<KeyInfo[]>([]);
   let soft = $state<SoftMacrosInfo | null>(null);
 
-  const refreshSoft = () => api.softMacros().then((i) => (soft = i), () => {});
+  const refreshSoft = () => api.softMacros()?.then((i) => (soft = i), () => {});
 
   onMount(() => {
-    api.keyCatalog().then((c) => (keys = c.targets));
+    api.keyCatalog()?.then((c) => (keys = c.targets), () => {});
     refreshSoft();
     // Which macros are running, while the window is in front.
     const timer = setInterval(() => document.hasFocus() && refreshSoft(), 2000);

@@ -5,7 +5,7 @@
 //! a level (`supported`, `experimental`, `read-only`, `by-memory-format`, `recognized`), a kind
 //! (`mouse`, `keyboard`, `receiver`), a model's name (`G502 HERO`), `cable` (it has a USB id of its own),
 //! `wireless` (it is reached through a LIGHTSPEED receiver), `colour` (a Razer mouse that takes one colour) or
-//! `battery` (a Razer mouse whose battery is read).
+//! `battery` (a Razer mouse whose battery is read). `all` takes every device.
 
 use perihub_core::peripheral::Protocol;
 
@@ -13,6 +13,7 @@ use crate::catalog::{Device, Kind, Level, Source};
 
 fn matches(device: &Device, word: &str) -> bool {
     match word {
+        "all" => true,
         "supported" => device.level == Level::Supported,
         "experimental" => device.level == Level::Experimental,
         "read-only" => device.level == Level::ReadOnly,
@@ -55,6 +56,14 @@ pub fn names<'a>(devices: &'a [Device], selector: &str) -> Vec<&'a str> {
         }
     }
     names
+}
+
+/// How many brands the devices a selector takes belong to.
+pub fn brands(devices: &[Device], selector: &str) -> usize {
+    let mut brands: Vec<&str> = select(devices, selector).into_iter().map(|d| d.brand).collect();
+    brands.sort_unstable();
+    brands.dedup();
+    brands.len()
 }
 
 /// Fills every generated block of a file. A block starts with `<!-- generated: KIND SELECTOR -->`

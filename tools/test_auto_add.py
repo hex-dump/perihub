@@ -187,6 +187,16 @@ class Sibling(unittest.TestCase):
         empty = auto_add.with_changelog_line("# C\n\n## Unreleased\n\n## 0.9.7\n", "- NEW")
         self.assertIn("## Unreleased\n\n### New devices\n- NEW\n\n## 0.9.7", empty)
 
+    def test_a_missing_unreleased_section_is_made_above_the_newest_version(self):
+        text = "# Changelog\n\n<!-- c -->\n\n## 0.9.9 — 2026-12-01\n\nSummary.\n\n### New devices\n- c\n\n## 0.9.8 — 2026-11-26\n\nS.\n"
+        made = auto_add.with_changelog_line(text, "- NEW")
+        self.assertIn("<!-- c -->\n\n## Unreleased\n\n### New devices\n- NEW\n\n## 0.9.9 — 2026-12-01\n\nSummary.", made)
+        self.assertEqual(made.count("## Unreleased"), 1)
+        self.assertEqual(made.count("- c\n"), 1)
+        # The result is a changelog the lint accepts, and a second line goes in the same section.
+        again = auto_add.with_changelog_line(made, "- NEW2")
+        self.assertIn("### New devices\n- NEW\n- NEW2\n\n## 0.9.9", again)
+
     def test_the_line_and_the_commit_message(self):
         line = auto_add.sibling_line("Artery", "X68HE", "2e3c:c365", "123", WRAITH)
         self.assertTrue(line.startswith("- **Artery X68HE (`2e3c:c365`), read only** ([#123]("))

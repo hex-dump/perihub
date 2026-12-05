@@ -10,4 +10,39 @@ setTheme((query.get("theme") ?? "dark") as Parameters<typeof setTheme>[0]);
 setAccent((query.get("accent") ?? "orange") as Parameters<typeof setAccent>[0]);
 initTheme();
 
+// ?settle: hold the load event for a moment (a script the preview server answers late), for a browser that
+// takes the screenshot at load and cannot wait on its own (Firefox, see scripts/screenshots.mjs).
+if (query.has("settle")) {
+  const hold = document.createElement("script");
+  hold.src = "settle.js";
+  document.head.append(hold);
+}
+
 mount(App, { target: document.getElementById("app")! });
+
+// The single screen has no tabs any more: the part of the hash after ":" (#mouse:buttons) scrolls to that
+// section, for the screenshots. keys: Caps Lock is selected, to show its remapping panel.
+const SECTIONS: Record<string, [RegExp | null, string | null]> = {
+  // Buttons and DPI levels are side by side, so both would scroll to the same place: this one stays at the top.
+  performance: [null, null],
+  buttons: [/^Buttons$/, null],
+  lighting: [/^Lighting$/, null],
+  keys: [/^Keys & Macros$/, "Caps Lock"],
+};
+const section = SECTIONS[location.hash.split(":")[1] ?? ""];
+if (section) {
+  const [title, key] = section;
+  const heading = () => title && [...document.querySelectorAll("h2")].find((h) => title.test(h.textContent?.trim() ?? ""));
+  // The sticky bar of Save and Discard would cover the end of the section.
+  document.head.append(Object.assign(document.createElement("style"), { textContent: "footer.row, .action-bar { display: none !important; }" }));
+  let clicked = !key;
+  const timer = setInterval(() => {
+    // The keys answer a click once the key mapping is read (the panel then says "Select a key").
+    if (!clicked && document.body.textContent?.includes("Select a key")) {
+      const k = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(key!) && !b.disabled);
+      if (k) (k.click(), (clicked = true));
+    }
+    heading()?.scrollIntoView({ block: "start" });
+  }, 100);
+  setTimeout(() => clearInterval(timer), 1800);
+}

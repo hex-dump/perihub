@@ -4,6 +4,7 @@
 
 pub mod direct;
 pub mod host;
+pub mod keyboard_state;
 pub mod lighting;
 pub mod macros;
 pub mod models;
@@ -35,6 +36,10 @@ pub mod feature {
     pub const DEVICE_INFO: u16 = 0x0003;
     pub const DEVICE_NAME: u16 = 0x0005;
     pub const BATTERY_STATUS: u16 = 0x1000;
+    /// Easy-Switch: the computers a keyboard or mouse can connect to.
+    pub const CHANGE_HOST: u16 = 0x1814;
+    /// The backlight of a keyboard (the second version of the feature; 0x1981 is the first).
+    pub const BACKLIGHT2: u16 = 0x1982;
     /// LED software control: the lights without colour (DPI and profile indicators, a logo that breathes).
     pub const LED_SW_CONTROL: u16 = 0x1300;
     pub const BATTERY_VOLTAGE: u16 = 0x1001;
@@ -86,6 +91,8 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::DEVICE_INFO,
     feature::DEVICE_NAME,
     feature::BATTERY_STATUS,
+    feature::CHANGE_HOST,
+    feature::BACKLIGHT2,
     feature::LED_SW_CONTROL,
     feature::BATTERY_VOLTAGE,
     feature::UNIFIED_BATTERY,
@@ -117,6 +124,11 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::DEVICE_NAME, 1),
     (feature::DEVICE_NAME, 2),
     (feature::BATTERY_STATUS, 0),
+    // Easy-Switch: how many computers and which one is current. Not function 1, which switches to another one.
+    (feature::CHANGE_HOST, 0),
+    // The backlight: its state (0) and its number of levels (2). Not function 1, which sets it.
+    (feature::BACKLIGHT2, 0),
+    (feature::BACKLIGHT2, 2),
     // The lights without colour: how many (0), what each one is and can show (1), what it shows now (4). Not 2 (who
     // drives them: no source says which answer is which) nor the functions that set or save (3, 5).
     (feature::LED_SW_CONTROL, 0),

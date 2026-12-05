@@ -299,6 +299,9 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         collections.sort_by_key(|c| direct::try_order(c.usage_page(), c.usage()));
         let closed = if !collections.is_empty() {
             None
+        } else if hidpp.is_empty() && model.bluetooth {
+            // Over Bluetooth Linux has one node for the whole keyboard, which hidapi names after its first collection.
+            Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which PeriHub does not open".into())
         } else if hidpp.is_empty() {
             Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         } else {
@@ -1323,10 +1326,14 @@ impl Manager {
                 // Read before: opened again where it answered.
                 (Some(_), Some((path, index))) => {
                     let info = paths.collections.iter().find(|c| c.path() == path.as_c_str());
-                    let opened = info
-                        .ok_or(Error::NotConnected)
-                        .and_then(|info| open_channel(api, info))
-                        .and_then(|dev| HidppDevice::new(dev, *index, true));
+                    let opened =
+                        info.ok_or(Error::NotConnected).and_then(|info| open_channel(api, info)).and_then(|dev| {
+                            if paths.model.bluetooth {
+                                HidppDevice::over_bluetooth(dev, true)
+                            } else {
+                                HidppDevice::new(dev, *index, true)
+                            }
+                        });
                     match opened {
                         Ok(dev) => found = Some((path.clone(), dev, *index)),
                         Err(error) => log::debug!("Logitech {name}: {error}"),
@@ -1341,7 +1348,9 @@ impl Manager {
                             continue;
                         }
                         let mut open = || open_channel(api, info).map(|d| Box::new(d) as Box<dyn Transport>);
-                        if let Some((dev, index)) = direct::connect(&mut open, &label, &mut answers) {
+                        if let Some((dev, index)) =
+                            direct::connect(&mut open, &label, paths.model.bluetooth, &mut answers)
+                        {
                             found = Some((info.path().to_owned(), dev, index));
                             break;
                         }

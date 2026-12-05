@@ -83,6 +83,15 @@ describe("once only", () => {
     expect(nextToPrompt(status)).toBeNull();
   });
 
+  it("passes over a device whose own page is open, without remembering it", () => {
+    const status = { ...empty(), peripherals: [peripheral] };
+    expect(nextToPrompt(status, new Set(), (d) => d.key === "1532:0099")).toBeNull();
+    expect(promptedKeys().size).toBe(0);
+    expect(nextToPrompt(status, new Set(), () => false)?.key).toBe("1532:0099");
+    const both = { ...empty(), corsair: [corsair], peripherals: [peripheral] };
+    expect(nextToPrompt(both, new Set(), (d) => d.key === "1b1c:1b2e")?.key).toBe("1532:0099");
+  });
+
   it("skips the keys seen this session even when nothing can be stored", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("denied");

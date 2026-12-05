@@ -19,6 +19,7 @@
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
   import PeripheralSaveDialog from "./PeripheralSaveDialog.svelte";
+  import NoteChip from "./NoteChip.svelte";
 
   interface Props {
     info: PeripheralInfo;
@@ -140,46 +141,48 @@
     onconfirm={confirmed} />
 {/if}
 
+<div class="chip-row">
 {#if stored}
   {#if info.editable}
-    <div class="notice warn">
+    <NoteChip note={`Experimental: the effect cannot be read back from the ${thing}.`}>
       <b>Experimental. PeriHub cannot read which lighting effect the {name} shows,</b> so it cannot show it or check it.
       <b>Send</b> puts an effect into the keyboard's memory the way {info.source.replace(" (facts only)", "")} does, so it
       should stay after the keyboard is turned off or unplugged: nobody has checked that yet. PeriHub remembers what it
       sent itself, and <b>Put back</b> sends the effect from before again. It cannot put back the effect the keyboard had
       before its first change: that was set by {software} (or by the keyboard itself) and cannot be read. If you want to
       get it back, note it in {software} first.
-    </div>
+    </NoteChip>
   {/if}
 {:else if settings.length > 0}
   {#if info.editable && info.readable && info.blind.some((b) => b.remembered)}
     <!-- Next to the lighting effects the keyboard keeps: what is sent here is the part that is not saved. -->
-    <div class="notice warn">
+    <NoteChip note={`Experimental: cannot be read back, and not saved in the ${thing}'s memory.`}>
       <b>Experimental. PeriHub cannot read what the {name} shows after these,</b> so it cannot show it, check it or put
       back what was there. <b>Send</b> shows or sets one of them the way {info.source.replace(" (facts only)", "")} does,
       without saving it to the {thing}'s memory. Nobody has checked yet how long it lasts, or what comes back after the
       {thing} is unplugged.{#if info.settings.leds.length > 0}{" "}The brightness above is a separate setting, saved with an
         undo.{/if}
-    </div>
+    </NoteChip>
   {:else if info.editable && info.readable}
-    <div class="notice warn">
+    <NoteChip note={`Experimental: the lighting cannot be read back, and is not saved in the ${thing}'s memory.`}>
       <b>Experimental. PeriHub cannot read the lighting effect of the {name},</b> so it cannot show it, check a colour or
       put the effect from before back. {#if thing === "keyboard"}<b>Send</b> sends what you picked, without saving it to the keyboard's
       memory.{:else}<b>Send</b> shows one colour the way {info.source.replace(" (facts only)", "")} does, without saving it to
       the {thing}'s memory.{/if} Nobody has checked yet how long it lasts, or which lighting comes back
       after the {thing} is unplugged.{#if info.settings.leds.length > 0}{" "}The brightness above is a separate setting, saved
         with an undo.{/if}
-    </div>
+    </NoteChip>
   {:else if info.editable}
-    <div class="notice warn">
+    <NoteChip note={`Experimental: the settings cannot be read back or undone, and are not saved in the ${thing}'s memory.`}>
       <b>Experimental. The {name} cannot report its settings,</b> so PeriHub cannot show them, check a change or undo it.
       <b>Send</b> changes one setting until the {thing} is unplugged or turned off: PeriHub never saves to its memory before
       someone has tested it ({#if thing === "keyboard"}its sources say the keyboard forgets what was sent, which nobody has checked
         with PeriHub yet{:else}rivalcfg documents that settings not saved do not last{/if}). <b>To go back</b> to the settings
       saved in the {thing}, unplug it and plug it back in.
-    </div>
+    </NoteChip>
   {/if}
 {/if}
+</div>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
 <table>
@@ -262,6 +265,16 @@
 </table>
 
 <style>
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip-row:empty {
+    display: none;
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;

@@ -124,11 +124,7 @@ afterEach(() => {
 });
 
 async function setPolling(hz: number) {
-  const select = screen.getByRole("combobox", {
-    name: "Polling rate",
-  }) as HTMLSelectElement;
-  select.value = String(hz);
-  await fireEvent.change(select);
+  await fireEvent.click(screen.getByRole("button", { name: `${hz} Hz` }));
 }
 
 describe("a mouse of another brand", () => {
@@ -1211,5 +1207,38 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     expect(screen.queryByRole("combobox", { name: "Key to change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
     expect(screen.getByText("Caps Lock")).toBeTruthy();
+  });
+});
+
+describe("the notice and the warnings of an experimental device", () => {
+  it("is one line with Send test report, and the whole explanation behind Details", async () => {
+    render(Peripheral, { props: { info, error: null } });
+    await wait(0);
+    const details = screen.getByRole("button", { name: /Details/ });
+    const explanation = document.getElementById(details.getAttribute("aria-controls")!)!;
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    // Closed, but still in the page with its wording unchanged.
+    expect(explanation.hidden).toBe(true);
+    expect(explanation.textContent).toContain("Nobody has tried PeriHub on the ASUS ROG Keris yet");
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
+    await fireEvent.click(details);
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(explanation.hidden).toBe(false);
+    await fireEvent.click(details);
+    expect(explanation.hidden).toBe(true);
+  });
+
+  it("keeps the Apply warning as a short line, with the whole warning behind Why?", async () => {
+    render(Peripheral, { props: { info, error: null } });
+    await wait(0);
+    const why = screen.getByRole("button", { name: /Apply does not save to the device's memory/ });
+    expect(why.getAttribute("aria-expanded")).toBe("false");
+    const warning = document.getElementById(why.getAttribute("aria-controls")!)!;
+    expect(warning.hidden).toBe(true);
+    expect(warning.textContent!.replace(/\s+/g, " ")).toContain("should last until the device is turned off");
+    await fireEvent.click(why);
+    expect(warning.hidden).toBe(false);
+    // The buttons next to it are the same.
+    expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
   });
 });
