@@ -4,7 +4,8 @@
 //! "Update and restart" starts it at once; nothing is installed before that click. The installer
 //! closes PeriHub and starts the new version, with its window (from the version after 0.7.0: the
 //! installer is started by the version being replaced). On Linux updates come from the
-//! packages, and on Windows from Scoop when Scoop installed PeriHub: nothing is checked.
+//! packages, and on Windows from Scoop when Scoop installed PeriHub, or from the Microsoft Store:
+//! nothing is checked.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -19,10 +20,14 @@ use crate::AppState;
 
 /// The package manager that installed PeriHub and updates it, if any. Scoop unpacks the installer
 /// instead of running it and writes `manifest.json` and `install.json` next to the app: the
-/// installer that PeriHub would run installs a second copy, outside Scoop.
+/// installer that PeriHub would run installs a second copy, outside Scoop. The Microsoft Store
+/// updates its package itself.
 pub fn package_manager() -> Option<&'static str> {
     static MANAGER: OnceLock<Option<&'static str>> = OnceLock::new();
     *MANAGER.get_or_init(|| {
+        if crate::store::packaged() {
+            return Some("Microsoft Store");
+        }
         let exe = std::env::current_exe().ok()?;
         (cfg!(windows) && unpacked_by_scoop(exe.parent()?)).then_some("Scoop")
     })

@@ -218,6 +218,10 @@
         <hr class="sep" />
         <h2>Updates</h2>
         <p class="small">PeriHub was installed with Scoop, which also updates it: <code>scoop update perihub</code>.</p>
+      {:else if settings?.package_manager === "Microsoft Store"}
+        <hr class="sep" />
+        <h2>Updates</h2>
+        <p class="small">PeriHub was installed from the Microsoft Store, which also updates it.</p>
       {:else if settings?.updates_supported}
         <hr class="sep" />
         <h2>Updates</h2>

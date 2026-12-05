@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### Added
+- **A package for the Microsoft Store** (not in the Store yet): an MSIX package ([packaging/msix](packaging/msix)), built by the new Microsoft Store package workflow, holds the same `perihub.exe` as the installer. Started from the package, PeriHub leaves its updates to the Store, starts with Windows through the package's startup task (in the tray, like `--hidden`), shows the folders where Windows really keeps its settings and logs, and does not offer the USB recording, which installs a capture driver the Store does not allow; PeriHub from the website still records. The Store signs the package, so it needs no code signing certificate.
+
 ### Changed
 - **The lights of the G502 Proteus Core are now checked against a real report** ([#193](https://github.com/hex-dump/perihub/issues/193)): a second tester sent the report of a G502 Proteus Core (`046d:c07d`, USB cable, PeriHub 0.9.9 on Windows), and for the first time it holds what the mouse answers to the lights without colour (0x1300): three lights, the DPI indicators and the profile indicators (3 LEDs each, off or on, both off when asked) and the logo (1 LED, breathing). The answers to what each light is match libratbag's log byte for byte; only the state of each light differs, as it is the state at the moment of the question. The report is kept as the replay test `logitech-g502-proteus-core-193.json`, and the simulated mouse of the tests now answers as that mouse did. Nothing about what PeriHub sends or shows changes, and profile format 1 stays experimental: nobody has said yet that a save survived unplugging the mouse or that the 15-second undo worked ([docs/protocols/logitech-onboard-profiles.md](docs/protocols/logitech-onboard-profiles.md)).
 

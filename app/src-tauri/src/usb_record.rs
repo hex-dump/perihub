@@ -35,8 +35,22 @@ pub struct RecorderInfo {
     leftover: bool,
 }
 
+/// Why PeriHub from the Microsoft Store does not record: it would install USBPcap, a driver that is
+/// not Microsoft's, and the Store's policies (10.2.4) do not allow that.
+const NOT_FROM_STORE: &str = "PeriHub from the Microsoft Store cannot install the USB capture driver a recording needs. \
+     PeriHub from its website (hex-dump.github.io/perihub) can record";
+
 #[tauri::command]
 pub fn usb_record_info() -> RecorderInfo {
+    if crate::store::packaged() {
+        return RecorderInfo {
+            available: false,
+            reason: Some(NOT_FROM_STORE.into()),
+            tool: record::TOOL,
+            windows: cfg!(windows),
+            leftover: false,
+        };
+    }
     let reason = record::unavailable();
     RecorderInfo {
         available: reason.is_none(),
@@ -128,6 +142,9 @@ fn start(
     product: Option<String>,
     descriptors: Vec<Descriptor>,
 ) -> Result<(), String> {
+    if crate::store::packaged() {
+        return Err(NOT_FROM_STORE.into());
+    }
     let state = app.state::<UsbRecorder>();
     let mut current = lock(&state.current);
     if current.is_some() {
@@ -182,6 +199,9 @@ pub fn cancel_on_close(app: &AppHandle) {
 #[tauri::command]
 pub async fn usb_record_clean_leftover(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if crate::store::packaged() {
+            return Err(NOT_FROM_STORE.to_string());
+        }
         let state = app.state::<UsbRecorder>();
         let mut current = lock(&state.current);
         if current.is_some() {
