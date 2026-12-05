@@ -51,23 +51,29 @@ const CAPABILITIES: [MessageKey, number[]][] = [
   ["devices.capability.onboard", [0x8100, 0x8101]],
 ];
 
-/** Buttons and keys of 0x1b04, by control id (the names follow Solaar's list of Logitech controls). */
-const CONTROLS: Record<number, string> = {
-  0x0050: "Left click",
-  0x0051: "Right click",
-  0x0052: "Middle click",
-  0x0053: "Back",
-  0x0056: "Forward",
-  0x005b: "Scroll left (wheel tilt)",
-  0x005d: "Scroll right (wheel tilt)",
-  0x00c3: "Gesture button",
-  0x00c4: "Wheel mode button (SmartShift)",
-  0x00d7: "Virtual gesture button",
+/** Buttons and keys of 0x1b04, by control id (the names follow Solaar's list of Logitech controls), and the thumb
+ * wheel (0x2150), which PeriHub lists with them when it can take it. */
+const CONTROLS: Record<number, MessageKey> = {
+  0x0050: "devices.mx.controlLeft",
+  0x0051: "devices.mx.controlRight",
+  0x0052: "devices.mx.controlMiddle",
+  0x0053: "devices.mx.controlBack",
+  0x0056: "devices.mx.controlForward",
+  0x005b: "devices.mx.controlTiltLeft",
+  0x005d: "devices.mx.controlTiltRight",
+  0x00c3: "devices.mx.controlGesture",
+  0x00c4: "devices.mx.controlModeButton",
+  0x00d7: "devices.mx.controlVirtualGesture",
+  0x2150: "devices.mx.controlThumbWheel",
 };
 
+/** The id that stands for the thumb wheel among the buttons (not a 0x1b04 control id). */
+export const THUMB_WHEEL = 0x2150;
+
 /** The name of a 0x1b04 control, or "Control 0x00c5" for one PeriHub has no name for. */
-export function controlName(cid: number): string {
-  return CONTROLS[cid] ?? `Control 0x${cid.toString(16).padStart(4, "0")}`;
+export function controlName(cid: number, tx: Tx = t): string {
+  const key = CONTROLS[cid];
+  return key ? tx(key) : tx("devices.mx.controlUnknown", { id: `0x${cid.toString(16).padStart(4, "0")}` });
 }
 
 /** Effects of 0x8071, by the id the device reports for each (the names are Solaar's, from the

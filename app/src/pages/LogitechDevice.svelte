@@ -180,10 +180,7 @@
       <DeviceTestReport compact fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
     {/snippet}
     {#if changeable}
-      <b>{t("devices.peripheral.experimental")}</b> PeriHub knows the {name} by the features it reports. It can change its DPI (a tester did
-      on an MX Master 3S through a Logi Bolt receiver){live?.controls_changeable
-        ? ", and its wheels and buttons, which nobody has tried on such a " + kind + " yet"
-        : ""}; everything else is only read. Whether it works or not, a test report on PeriHub's GitHub page helps.
+      <b>{t("devices.peripheral.experimental")}</b> {t(live?.controls_changeable ? "devices.logitech.noticeControls" : "devices.logitech.noticeDpi", { name, kind })}
     {:else if drivable}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if receiver.direct}

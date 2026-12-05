@@ -523,7 +523,8 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     expect(text).toContain("Experimental");
     expect(text).toContain("ratchet, spins freely past 10");
     expect(text).toContain("high resolution off (15 steps per notch)");
-    expect(text).toContain("ratchet switch ratcheted");
+    expect(text).toContain("Ratchet switch: ratcheted.");
+    expect(text).toContain("feedback in a test report on PeriHub's GitHub page is welcome");
     expect(screen.getByText("3 computers, connected to computer 1")).toBeTruthy();
     expect(text).toContain("taken by another program");
     // The left click has no choice; back can do what middle click and forward do.
@@ -584,7 +585,7 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
       {control: 0x53, app: "firefox", gesture: null, action: {type: "keys", key: 6, modifiers: 1}},
     ]);
     expect(screen.getByRole("alert").textContent).toContain("button read-back differs");
-    expect(screen.queryByText("Button rules saved.")).toBeNull();
+    expect(screen.queryByText("Software actions saved.")).toBeNull();
   });
 
   it("edits a gesture for an owned button and offers restore for software-only rules", async () => {
@@ -600,6 +601,42 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     await wait(0);
     expect(api.logitechSetActions).toHaveBeenCalledWith(0xc548, 1, [{control: 0xc3, app: null, gesture: "up", action: {type: "nothing"}}]);
     expect(screen.getByRole("button", {name: "Back to the device's own wheels and buttons"})).toBeTruthy();
+  });
+
+  it("gives the thumb wheel a sideways scroll for one app", async () => {
+    acceptNoWarranty("controls:MX Master 3S For Business");
+    live = { ...live, software_buttons: [0x53, 0xc3, 0x2150] };
+    await open({ device: mx });
+    const button = screen.getByRole("combobox", { name: "Button" }) as HTMLSelectElement;
+    expect([...button.options].map(o => o.textContent)).toEqual(["Back", "Thumb wheel"]);
+    await fireEvent.change(button, { target: { value: String(0x2150) } });
+    const action = screen.getByRole("combobox", { name: "Action" }) as HTMLSelectElement;
+    expect([...action.options].map(o => o.textContent)).toEqual(["Scroll sideways", "Zoom", "Volume", "Do nothing"]);
+    await fireEvent.change(action, { target: { value: "zoom" } });
+    await fireEvent.input(screen.getByRole("spinbutton", { name: "Rotation per step" }), { target: { value: "8" } });
+    await fireEvent.input(screen.getByRole("textbox", { name: "App" }), { target: { value: "GIMP" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Assign action" }));
+    await wait(0);
+    expect(api.logitechSetActions).toHaveBeenCalledWith(0xc548, 1, [
+      { control: 0x2150, app: "gimp", gesture: null, action: { type: "zoom", step: 8 } },
+    ]);
+  });
+
+  it("says the thumb wheel is PeriHub's while it has it", async () => {
+    live = { ...live, taken_buttons: [0x2150], controls: { ...controls(), thumbwheel: { diverted: true, inverted: false } },
+      saved_controls: { ...none, actions: [{ control: 0x2150, app: null, gesture: null, action: { type: "volume", step: 5 } }] } };
+    await open({ device: mx });
+    expect(card().textContent).toContain("PeriHub handles the thumb wheel's movement now");
+    expect(card().textContent).toContain("Thumb wheel · press · All apps · Volume, every 5");
+  });
+
+  it("asks for a test report before software actions on another MX model", async () => {
+    live = { ...live, actions_changeable: false };
+    const other = { ...mx, name: "MX Master 3" };
+    await open({ device: other });
+    expect(card().textContent).toContain("Needs a test report");
+    expect(card().textContent).toContain("turned on only for the MX Master 3S For Business");
+    expect(screen.queryByRole("button", { name: "Assign action" })).toBeNull();
   });
 
   it("only shows them on a device PeriHub does not change", async () => {

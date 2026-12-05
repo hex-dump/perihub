@@ -714,7 +714,7 @@ describe("controlsLines (issue #179)", () => {
       "Wheel (0x2121): high resolution off, inverted, 15 steps per notch, ratchet switch ratcheted",
       "Thumb wheel (0x2150): not inverted, diverted to a program",
       "Buttons (0x1b04): Left click (0050), fixed; Back (0053) does Forward (0056); Gesture button (00c3), diverted to a program",
-      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific), Back (0053) does Forward (0056)",
+      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific, 0 thumb wheel), Back (0053) does Forward (0056)",
       "Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
       "Wheel and button replies: 2110 function 0: 02 0a 0a",
     ]);

@@ -269,7 +269,7 @@ function backlightReport(b: BacklightReading): string {
   ].join(", ");
 }
 
-const cidText = (cid: number) => `${controlName(cid)} (${cid.toString(16).padStart(4, "0")})`;
+const cidText = (cid: number) => `${controlName(cid, english)} (${cid.toString(16).padStart(4, "0")})`;
 
 /** A SmartShift setting in words: "ratchet, free spin past 10" or "free spin". 255 keeps it ratcheted. */
 function smartShiftText(s: { free_spin: boolean; threshold: number }): string {
@@ -285,7 +285,7 @@ export function wantedControlsText(w: ControlsWanted | undefined): string {
   if (w.high_resolution !== null) parts.push(`high resolution ${w.high_resolution ? "on" : "off"}`);
   if (w.wheel_inverted !== null) parts.push(`wheel ${w.wheel_inverted ? "inverted" : "not inverted"}`);
   if (w.thumb_inverted !== null) parts.push(`thumb wheel ${w.thumb_inverted ? "inverted" : "not inverted"}`);
-  if (w.actions?.length) parts.push(`${w.actions.length} software button rule${w.actions.length === 1 ? "" : "s"} (${w.actions.filter(r => r.gesture).length} gesture, ${w.actions.filter(r => r.app).length} app-specific)`);
+  if (w.actions?.length) parts.push(`${w.actions.length} software button rule${w.actions.length === 1 ? "" : "s"} (${w.actions.filter(r => r.gesture).length} gesture, ${w.actions.filter(r => r.app).length} app-specific, ${w.actions.filter(r => r.control === 0x2150).length} thumb wheel)`);
   for (const r of w.remaps) parts.push(`${cidText(r.control)} does ${cidText(r.to)}`);
   return parts.join(", ") || "none";
 }

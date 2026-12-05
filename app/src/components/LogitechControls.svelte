@@ -4,7 +4,8 @@
   // 0x1814 Easy-Switch). Changes are experimental: they go to the device's RAM, and PeriHub sets them again
   // every time the device connects. Easy-Switch is only read: switching would take the device away.
   import { api, errorText, type ButtonRule, type ControlChange, type LogitechLive, type MouseControl } from "../lib/api";
-  import { controlName } from "../lib/logitechFeatures";
+  import { t } from "../lib/i18n/index.svelte";
+  import { THUMB_WHEEL, controlName } from "../lib/logitechFeatures";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
   import LogitechActions from "./LogitechActions.svelte";
@@ -94,11 +95,11 @@
   }
 
   function send(change: ControlChange, label: string) {
-    guarded(() => run("Sending it to the " + kind + "…", () => api.logitechSetControl(receiverId, slot, change), label));
+    guarded(() => run(t("devices.mx.sending", { kind }), () => api.logitechSetControl(receiverId, slot, change), label));
   }
 
   function saveRules(rules: ButtonRule[]) {
-    guarded(() => run("Updating button actions…", () => api.logitechSetActions(receiverId, slot, rules), "Button rules saved."));
+    guarded(() => run(t("devices.mx.updatingActions"), () => api.logitechSetActions(receiverId, slot, rules), t("devices.mx.actionsSaved")));
   }
 
   function confirm() {
@@ -112,134 +113,138 @@
   function setWheel() {
     if (freeSpin === null || threshold === null) return;
     const value = alwaysRatchet ? 255 : Math.round(threshold);
-    send({ kind: "smart_shift", free_spin: freeSpin, threshold: value }, "The wheel's ratchet is set.");
+    send({ kind: "smart_shift", free_spin: freeSpin, threshold: value }, t("devices.mx.ratchetSet"));
   }
 
   function setScroll() {
     if (highRes === null || wheelInverted === null) return;
-    send({ kind: "hires_wheel", high_resolution: highRes, inverted: wheelInverted }, "The wheel's scrolling is set.");
+    send({ kind: "hires_wheel", high_resolution: highRes, inverted: wheelInverted }, t("devices.mx.scrollingSet"));
   }
 
   function setThumb() {
     if (thumbInverted === null) return;
-    send({ kind: "thumbwheel", inverted: thumbInverted }, "The thumb wheel is set.");
+    send({ kind: "thumbwheel", inverted: thumbInverted }, t("devices.mx.thumbSet"));
   }
 
   function remap(control: MouseControl, to: number) {
-    const done = to === control.cid ? `${controlName(control.cid)} does its own action again.` : `${controlName(control.cid)} now does ${controlName(to)}.`;
+    const done = to === control.cid
+      ? t("devices.mx.ownAgain", { control: controlName(control.cid) })
+      : t("devices.mx.nowDoes", { control: controlName(control.cid), target: controlName(to) });
     send({ kind: "remap", control: control.cid, to }, done);
   }
 
   function reset() {
     run(
-      "Putting the " + kind + "'s own settings back…",
+      t("devices.mx.puttingBack", { kind }),
       () => api.logitechResetControls(receiverId, slot),
-      "The wheels and buttons are back to what they were when the " + kind + " connected.",
+      t("devices.mx.backDone", { kind }),
     );
   }
 
   const diverted = (c: MouseControl) => c.reporting !== null && (c.reporting & 0x15) !== 0;
+  const thumbTaken = $derived(!!live.taken_buttons?.includes(THUMB_WHEEL));
   const thresholdOk = $derived(threshold !== null && threshold >= 1 && threshold <= 254);
 </script>
 
 <section class="card">
   <h2>
-    Wheels and buttons
+    {t("devices.mx.title")}
     {#if live.controls_changeable}
-      <Status kind="experimental" label="Experimental" chip />
+      <Status kind="experimental" label={t("devices.peripheral.statusExperimental")} chip />
     {:else}
-      <Status kind="readonly" label="Read-only" chip />
+      <Status kind="readonly" label={t("devices.peripheral.statusReadOnly")} chip />
     {/if}
   </h2>
   {#if !open}
-    <p class="muted">The {name} is asleep: move it or turn it on to change its wheels and buttons.</p>
+    <p class="muted">{t("devices.mx.asleep", { name })}</p>
   {:else if live.controls_changeable}
-    <p class="small muted">
-      PeriHub changes these in the {kind}'s RAM and sets them again every time it connects, while PeriHub is running.
-      Nobody has tried them on such a {kind} yet. A program that also sets them, such as Logi Options+ or Solaar, may
-      undo PeriHub's.
-    </p>
+    <p class="small muted">{t("devices.mx.changeableNote", { kind })} {t("devices.mx.feedback")}</p>
   {:else}
-    <p class="small muted">PeriHub reads these and does not change them on this {kind}.</p>
+    <p class="small muted">{t("devices.mx.readOnlyNote", { kind })}</p>
   {/if}
 
   {#if controls.smartshift}
     {@const s = controls.smartshift}
-    <h3>Scroll wheel ratchet (SmartShift)</h3>
+    <h3>{t("devices.mx.smartShiftTitle")}</h3>
     <p class="small muted">
-      Now: {s.free_spin ? "free spin" : s.threshold === 255 ? "ratchet, always" : `ratchet, spins freely past ${s.threshold}`}
-      (the {kind}'s default threshold is {s.default_threshold}).
+      {t("devices.mx.ratchetNow", {
+        state: s.free_spin
+          ? t("devices.mx.stateFreeSpin")
+          : s.threshold === 255 ? t("devices.mx.stateAlways") : t("devices.mx.statePast", { threshold: s.threshold }),
+        kind,
+        threshold: s.default_threshold,
+      })}
     </p>
     {#if changeable}
       <div class="row field">
-        <select bind:value={freeSpin} disabled={!!busy} aria-label="Wheel mode">
-          <option value={false}>Ratchet</option>
-          <option value={true}>Free spin</option>
+        <select bind:value={freeSpin} disabled={!!busy} aria-label={t("devices.mx.wheelMode")}>
+          <option value={false}>{t("devices.mx.ratchet")}</option>
+          <option value={true}>{t("devices.mx.freeSpin")}</option>
         </select>
         {#if freeSpin === false}
           <label class="row inline">
-            <input type="checkbox" bind:checked={alwaysRatchet} disabled={!!busy} /> Always ratchet
+            <input type="checkbox" bind:checked={alwaysRatchet} disabled={!!busy} /> {t("devices.mx.alwaysRatchet")}
           </label>
           {#if !alwaysRatchet}
             <label class="row inline">
-              Spins freely past
-              <input type="number" min="1" max="254" step="1" bind:value={threshold} disabled={!!busy} aria-label="SmartShift threshold" />
+              {t("devices.mx.spinsPast")}
+              <input type="number" min="1" max="254" step="1" bind:value={threshold} disabled={!!busy} aria-label={t("devices.mx.threshold")} />
             </label>
           {/if}
         {/if}
         <button class="primary" disabled={!!busy || readOnly.on || (freeSpin === false && !alwaysRatchet && !thresholdOk)} onclick={setWheel}>
-          Set the ratchet
+          {t("devices.mx.setRatchet")}
         </button>
       </div>
-      <p class="small muted">A lower threshold lets the wheel spin freely at a slower flick (1 to 254).</p>
+      <p class="small muted">{t("devices.mx.thresholdHint")}</p>
     {/if}
   {/if}
 
   {#if controls.hires_wheel}
     {@const w = controls.hires_wheel}
-    <h3>Scrolling</h3>
+    <h3>{t("devices.mx.scrollingTitle")}</h3>
     <p class="small muted">
-      Now: high resolution {w.high_resolution ? "on" : "off"} ({w.multiplier} steps per notch),
-      {w.inverted ? "scrolls the other way" : "normal direction"}{w.ratchet !== null
-        ? `, ratchet switch ${w.ratchet ? "ratcheted" : "free"}`
-        : ""}.
-      {#if w.diverted}Another program, such as Logi Options+, takes the wheel's movement now.{/if}
+      {t("devices.mx.scrollNow", {
+        hires: t(w.high_resolution ? "devices.mx.on" : "devices.mx.off"),
+        steps: w.multiplier,
+        direction: t(w.inverted ? "devices.mx.otherWay" : "devices.mx.normalDirection"),
+      })}
+      {#if w.ratchet !== null}{t("devices.mx.ratchetSwitch", { state: t(w.ratchet ? "devices.mx.ratcheted" : "devices.mx.free") })}{/if}
+      {#if w.diverted}{t("devices.mx.wheelDiverted")}{/if}
     </p>
     {#if changeable}
       <div class="row field">
-        <label class="row inline"><input type="checkbox" bind:checked={highRes} disabled={!!busy} /> High resolution</label>
+        <label class="row inline"><input type="checkbox" bind:checked={highRes} disabled={!!busy} /> {t("devices.mx.highRes")}</label>
         {#if w.has_invert}
           <label class="row inline">
-            <input type="checkbox" bind:checked={wheelInverted} disabled={!!busy} /> Scroll the other way
+            <input type="checkbox" bind:checked={wheelInverted} disabled={!!busy} /> {t("devices.mx.scrollOtherWay")}
           </label>
         {/if}
-        <button class="primary" disabled={!!busy || readOnly.on} onclick={setScroll}>Set scrolling</button>
+        <button class="primary" disabled={!!busy || readOnly.on} onclick={setScroll}>{t("devices.mx.setScrolling")}</button>
       </div>
-      <p class="small muted">
-        If scrolling becomes much faster or slower with high resolution, turn it off: the system does not handle it.
-      </p>
+      <p class="small muted">{t("devices.mx.highResHint")}</p>
     {/if}
   {/if}
 
   {#if controls.thumbwheel}
-    {@const t = controls.thumbwheel}
-    <h3>Thumb wheel</h3>
+    {@const thumb = controls.thumbwheel}
+    <h3>{t("devices.mx.thumbTitle")}</h3>
     <p class="small muted">
-      Now: {t.inverted ? "scrolls the other way" : "normal direction"}.
-      {#if t.diverted}Another program, such as Logi Options+, takes the thumb wheel's movement now.{/if}
+      {t("devices.mx.thumbNow", { direction: t(thumb.inverted ? "devices.mx.otherWay" : "devices.mx.normalDirection") })}
+      {#if thumbTaken}{t("devices.mx.thumbTaken")}{:else if thumb.diverted}{t("devices.mx.thumbDiverted")}{/if}
     </p>
     {#if changeable}
       <div class="row field">
         <label class="row inline">
-          <input type="checkbox" bind:checked={thumbInverted} disabled={!!busy} /> Scroll the other way
+          <input type="checkbox" bind:checked={thumbInverted} disabled={!!busy} /> {t("devices.mx.scrollOtherWay")}
         </label>
-        <button class="primary" disabled={!!busy || readOnly.on} onclick={setThumb}>Set the thumb wheel</button>
+        <button class="primary" disabled={!!busy || readOnly.on} onclick={setThumb}>{t("devices.mx.setThumb")}</button>
       </div>
     {/if}
   {/if}
 
   {#if controls.controls.length}
-    <h3>Buttons</h3>
+    <h3>{t("devices.mx.buttonsTitle")}</h3>
     <table class="buttons">
       <tbody>
         {#each controls.controls as control (control.cid)}
@@ -248,43 +253,44 @@
             <td>
               {#if changeable && control.targets.length}
                 <select
-                  aria-label={`What ${controlName(control.cid)} does`}
+                  aria-label={t("devices.mx.whatDoes", { control: controlName(control.cid) })}
                   value={control.mapped_to}
                   disabled={!!busy || readOnly.on}
                   onchange={(e) => remap(control, Number((e.currentTarget as HTMLSelectElement).value))}
                 >
                   {#each control.targets as target (target)}
-                    <option value={target}>{target === control.cid ? "Its own action" : controlName(target)}</option>
+                    <option value={target}>{target === control.cid ? t("devices.mx.ownAction") : controlName(target)}</option>
                   {/each}
                 </select>
               {:else if control.mapped_to !== control.cid}
-                Does {controlName(control.mapped_to)}
+                {t("devices.mx.does", { control: controlName(control.mapped_to) })}
               {:else}
-                <span class="muted">{control.targets.length ? "Its own action" : "Fixed"}</span>
+                <span class="muted">{t(control.targets.length ? "devices.mx.ownAction" : "devices.mx.fixed")}</span>
               {/if}
-              {#if live.taken_buttons?.includes(control.cid)}<span class="small muted"> · handled by PeriHub</span>{:else if diverted(control)}<span class="small muted"> · taken by another program</span>{/if}
+              {#if live.taken_buttons?.includes(control.cid)}<span class="small muted"> · {t("devices.mx.handled")}</span>{:else if diverted(control)}<span class="small muted"> · {t("devices.mx.takenByOther")}</span>{/if}
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
-    <p class="small muted">
-      A button can do what another button of the same group does, as the {kind} lists them. The left click is never
-      changed.
-    </p>
+    <p class="small muted">{t("devices.mx.buttonsHint", { kind })}</p>
   {/if}
 
   {#if changeable && live.actions_changeable}
     <LogitechActions eligible={live.software_buttons ?? []} controls={controls.controls} rules={saved?.actions ?? []} taken={live.taken_buttons ?? []}
-      disabled={!!busy || readOnly.on || !!pending} dpi={live.dpi !== null} save={saveRules} />
+      disabled={!!busy || readOnly.on || !!pending} dpi={live.dpi !== null}
+      thumb={!!controls.thumbwheel && (!controls.thumbwheel.diverted || thumbTaken)} save={saveRules} />
+  {:else if changeable}
+    <h3>{t("devices.mx.actionsTitle")} <Status kind="idle" label={t("devices.mx.needsReport")} chip /></h3>
+    <p class="small muted">{t("devices.mx.actionsNeedReport", { kind })}</p>
   {/if}
-  {#if live.buttons_waiting}<p role="status">Software buttons waiting: {live.buttons_waiting}</p>{/if}
+  {#if live.buttons_waiting}<p role="status">{t("devices.mx.waiting", { reason: live.buttons_waiting })}</p>{/if}
   {#if live.controls_error}<p class="notice error" role="alert">{live.controls_error}</p>{/if}
   {#each controls.read_errors as problem}<p class="notice error">{problem}</p>{/each}
 
   {#if open && (changeable || live.restore_available) && anySaved}
     <div class="row end">
-      <button disabled={!!busy || readOnly.on} onclick={reset}>Back to the device's own wheels and buttons</button>
+      <button disabled={!!busy || readOnly.on} onclick={reset}>{t("devices.mx.backToOwn")}</button>
     </div>
   {/if}
   {#if busy}
@@ -295,14 +301,12 @@
   {#if pending}
     <div class="ask col">
       <p>
-        <b>Change the wheels and buttons of the {name}?</b> Nobody has tried this on such a {kind} yet. PeriHub only sends
-        what the {kind} itself says it accepts, and nothing is written to its memory as far as Logitech's documents and
-        other programs tell: turning it off and on again should bring its own settings back.
+        <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
       </p>
       <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
       <div class="row end">
-        <button onclick={() => ((pending = null), (understood = false))}>Cancel</button>
-        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>Change it</button>
+        <button onclick={() => ((pending = null), (understood = false))}>{t("devices.qmk.cancel")}</button>
+        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.mx.changeIt")}</button>
       </div>
     </div>
   {/if}

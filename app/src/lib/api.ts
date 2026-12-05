@@ -656,7 +656,11 @@ export type SoftwareButtonAction =
   | { type: "media"; usage: number }
   | { type: "dpi_shift"; dpi: number }
   | { type: "dpi_cycle"; values: number[] }
-  | { type: "nothing" };
+  | { type: "nothing" }
+  /** Thumb wheel only (control 0x2150): one notch every `step` units of rotation. */
+  | { type: "horizontal_scroll"; step: number }
+  | { type: "zoom"; step: number }
+  | { type: "volume"; step: number };
 
 export interface ButtonRule {
   control: number;
