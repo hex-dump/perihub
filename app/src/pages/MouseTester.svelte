@@ -2,9 +2,10 @@
   // Tests of the mouse in this window: polling rate, DPI and clicks. Read-only: nothing is sent to the
   // mouse, the page only looks at the events the window receives.
   import { onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import Term from "../components/Term.svelte";
   import {
-    BUTTON_NAMES,
+    buttonNames,
     CHATTER_MS,
     DOUBLE_MS,
     ClickTracker,
@@ -138,7 +139,7 @@
     log = [];
   }
 
-  const buttonName = (b: number) => BUTTON_NAMES[b] ?? `Button ${b + 1}`;
+  const buttonName = (b: number) => buttonNames()[b] ?? t("mouse.button.generic", { n: b + 1 });
   const hz = (n: number) => (n >= 100 ? Math.round(n) : n.toFixed(1)).toString();
   const worn = $derived(clickRows.filter((r) => r.chatter > 0));
 
@@ -172,85 +173,77 @@
 </script>
 
 <header class="page-head">
-  <h1>Mouse tester</h1>
+  <h1>{t("mouse.tester.title")}</h1>
 </header>
 
 <p class="lead">
-  These tests only watch what this window receives from your mouse. Nothing is sent to the mouse, and it works with
-  any mouse, including ones PeriHub does not support.
+  {t("mouse.tester.lead")}
 </p>
 
 <div class="col gap">
   <section class="card col">
     <div class="row">
-      <h2 class="grow"><Term term="polling">Polling rate</Term></h2>
-      <button type="button" class="tiny" onclick={resetPolling}>Reset</button>
+      <h2 class="grow"><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
+      <button type="button" class="tiny" onclick={resetPolling}>{t("mouse.tester.reset")}</button>
     </div>
     <p class="muted small">
-      Move the mouse in circles over the box below, as fast as you can. A mouse reports its position many times a second;
-      gaming mice do this 1000 times (1000 Hz) or more.
+      {t("mouse.tester.pollingHelp")}
     </p>
-    <div class="pad" role="application" aria-label="Move the mouse here" bind:this={pollArea}>
-      {#if !moving}<span class="muted">Move the mouse here</span>{/if}
+    <div class="pad" role="application" aria-label={t("mouse.tester.moveHere")} bind:this={pollArea}>
+      {#if !moving}<span class="muted">{t("mouse.tester.moveHere")}</span>{/if}
     </div>
 
     {#if source === "frames"}
       <div class="notice warn">
-        <b>This window cannot measure the polling rate.</b> It reports the mouse once for each frame of the screen
-        (about {refresh ? Math.round(refresh) : "60"} times a second), whatever the mouse does. PeriHub shows no number
-        rather than a wrong one. On Windows the rate can be measured; on Linux use a tool such as
-        <code>libinput debug-events</code> or a measuring website in a browser that supports it.
+        <b>{t("mouse.tester.frames.title")}</b> {t("mouse.tester.frames.body", { times: refresh ? Math.round(refresh) : "60" })}
       </div>
     {:else if stats.verdict === "capped"}
-      <div class="notice warn"><b>The number is not reliable.</b> {stats.reason} No polling rate is shown.</div>
+      <div class="notice warn"><b>{t("mouse.tester.capped.title")}</b> {stats.reason} {t("mouse.tester.capped.none")}</div>
     {:else if source === "coalesced"}
       <div class="notice info">
-        This window does not report each movement as it happens, so the rate is worked out from the times of the
-        events it hands over together. It is a good guide, and PeriHub shows nothing if it cannot trust it.
+        {t("mouse.tester.coalesced")}
       </div>
     {/if}
 
     {#if source !== "frames" && stats.verdict !== "capped"}
       <div class="stats">
-        <div class="stat"><span class="muted small">Now</span><b>{stats.verdict === "ok" ? hz(stats.live) : "–"}</b><span class="muted small">Hz</span></div>
-        <div class="stat"><span class="muted small">Average</span><b>{stats.verdict === "ok" ? hz(stats.average) : "–"}</b><span class="muted small">Hz</span></div>
-        <div class="stat"><span class="muted small">Lowest</span><b>{stats.verdict === "ok" && stats.min ? hz(stats.min) : "–"}</b><span class="muted small">Hz</span></div>
-        <div class="stat"><span class="muted small">Highest</span><b>{stats.verdict === "ok" && stats.max ? hz(stats.max) : "–"}</b><span class="muted small">Hz</span></div>
+        <div class="stat"><span class="muted small">{t("mouse.tester.now")}</span><b>{stats.verdict === "ok" ? hz(stats.live) : "–"}</b><span class="muted small">Hz</span></div>
+        <div class="stat"><span class="muted small">{t("mouse.tester.average")}</span><b>{stats.verdict === "ok" ? hz(stats.average) : "–"}</b><span class="muted small">Hz</span></div>
+        <div class="stat"><span class="muted small">{t("mouse.tester.lowest")}</span><b>{stats.verdict === "ok" && stats.min ? hz(stats.min) : "–"}</b><span class="muted small">Hz</span></div>
+        <div class="stat"><span class="muted small">{t("mouse.tester.highest")}</span><b>{stats.verdict === "ok" && stats.max ? hz(stats.max) : "–"}</b><span class="muted small">Hz</span></div>
       </div>
       {#if stats.verdict === "waiting"}
-        <p class="muted small">{moving ? "Keep moving the mouse…" : "Waiting for movement."}</p>
+        <p class="muted small">{moving ? t("mouse.tester.keepMoving") : t("mouse.tester.waiting")}</p>
       {/if}
     {/if}
   </section>
 
   <section class="card col">
-    <h2>DPI check</h2>
+    <h2>{t("mouse.tester.dpiCheck")}</h2>
     <p class="muted small">
-      Put a ruler on the desk next to the mouse. Press Start, move the mouse straight along the ruler for the distance
-      below, then press Stop (or Space). PeriHub divides the counts the mouse reported by the distance to get the DPI
-      the mouse really uses.
+      {t("mouse.tester.dpiHelp")}
     </p>
     <label class="row small">
-      Distance
+      {t("mouse.tester.distance")}
       <input type="number" min="1" max="100" step="0.5" bind:value={distance} disabled={dpiState === "measuring"} />
-      cm
+      {t("mouse.tester.cm")}
     </label>
     <div
       class="pad dpi"
       class:live={dpiState === "measuring"}
       role="button"
       tabindex="0"
-      aria-label="DPI test area"
+      aria-label={t("mouse.tester.dpiArea")}
       bind:this={dpiArea}
       onclick={() => (dpiState === "measuring" ? finish() : startDpi())}
       onkeydown={onDpiKey}
     >
       {#if dpiState === "measuring"}
-        <span><b>{Math.round(counts)}</b> counts · click or press Space to stop</span>
+        <span><b>{Math.round(counts)}</b> {t("mouse.tester.countsStop")}</span>
       {:else if dpiState === "done"}
-        <span>Click or press Space to measure again</span>
+        <span>{t("mouse.tester.again")}</span>
       {:else}
-        <span class="muted">Click here or press Space to start</span>
+        <span class="muted">{t("mouse.tester.start")}</span>
       {/if}
     </div>
     <div class="ruler" aria-hidden="true">
@@ -259,69 +252,62 @@
     {#if dpiState === "done"}
       {#if cpi}
         <div class="stats">
-          <div class="stat"><span class="muted small">Counts</span><b>{Math.round(counts)}</b></div>
-          <div class="stat"><span class="muted small">Distance</span><b>{distance}</b><span class="muted small">cm</span></div>
-          <div class="stat"><span class="muted small">Measured</span><b>{dpiSource === "raw" ? "" : "≈ "}{Math.round(cpi)}</b><span class="muted small">DPI</span></div>
+          <div class="stat"><span class="muted small">{t("mouse.tester.counts")}</span><b>{Math.round(counts)}</b></div>
+          <div class="stat"><span class="muted small">{t("mouse.tester.distance")}</span><b>{distance}</b><span class="muted small">{t("mouse.tester.cm")}</span></div>
+          <div class="stat"><span class="muted small">{t("mouse.tester.measured")}</span><b>{dpiSource === "raw" ? "" : "≈ "}{Math.round(cpi)}</b><span class="muted small">{t("mouse.perf.dpi")}</span></div>
         </div>
       {:else}
-        <p class="muted small">No movement was measured. Try again.</p>
+        <p class="muted small">{t("mouse.tester.noMovement")}</p>
       {/if}
       {#if dpiSource === "raw"}
         <p class="muted small">
-          Raw counts from the mouse, without the system's pointer speed or acceleration.
+          {t("mouse.tester.raw")}
           {#if window.devicePixelRatio !== 1}
-            Your screen scaling is {Math.round(window.devicePixelRatio * 100)}%, and some windows scale the movement by
-            it: compare the result with the DPI you set.
+            {t("mouse.tester.scaling", { percent: Math.round(window.devicePixelRatio * 100) })}
           {/if}
         </p>
       {:else}
         <div class="notice warn">
-          <b>This result is approximate.</b> This window cannot give the raw counts of the mouse, so the movement it
-          sees has gone through the system's pointer speed and screen scaling. Turn off pointer acceleration (on
-          Windows: Mouse settings → Additional → untick "Enhance pointer precision") and set the pointer speed to the
-          middle, then try again.
+          <b>{t("mouse.tester.approx.title")}</b> {t("mouse.tester.approx.body")}
         </div>
       {/if}
-      <p class="muted small">Most mice are a few percent off their set DPI. A larger gap is worth a second try.</p>
+      <p class="muted small">{t("mouse.tester.dpiTolerance")}</p>
     {/if}
     {#if dpiNote}<p class="muted small">{dpiNote}</p>{/if}
   </section>
 
   <section class="card col">
     <div class="row">
-      <h2 class="grow">Click test</h2>
-      <button type="button" class="tiny" onclick={resetClicks}>Reset</button>
+      <h2 class="grow">{t("mouse.tester.clickTest")}</h2>
+      <button type="button" class="tiny" onclick={resetClicks}>{t("mouse.tester.reset")}</button>
     </div>
     <p class="muted small">
-      Click each button once, slowly, a few times. Every click must count once. A press that comes less than {CHATTER_MS}
-      ms after the one before is not a person: the switch is worn and registers double clicks you did not make.
-      Presses within {DOUBLE_MS} ms are listed as double clicks.
+      {t("mouse.tester.clickHelp", { chatter: CHATTER_MS, double: DOUBLE_MS })}
     </p>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="pad"
       role="application"
-      aria-label="Mouse click test area"
+      aria-label={t("mouse.tester.clickArea")}
       onmousedown={onClick}
       onmouseup={quiet}
       onauxclick={quiet}
       oncontextmenu={quiet}
     >
-      <span class="muted">Click here with each button</span>
+      <span class="muted">{t("mouse.tester.clickHere")}</span>
     </div>
     {#if worn.length > 0}
       <div class="notice error" role="alert">
-        <b>Unwanted double clicks.</b>
-        {worn.map((r) => `${buttonName(r.button)} button: ${r.chatter}`).join(", ")}. If this happens when you click
-        once, the switch is failing, which is a hardware fault.
+        <b>{t("mouse.tester.unwanted")}</b>
+        {worn.map((r) => t("mouse.tester.buttonCount", { button: buttonName(r.button), n: r.chatter })).join(", ")}. {t("mouse.tester.unwantedHint")}
       </div>
     {:else if clickRows.length > 0}
-      <div class="notice ok">No unwanted double clicks so far.</div>
+      <div class="notice ok">{t("mouse.tester.noUnwanted")}</div>
     {/if}
     {#if clickRows.length > 0}
       <table>
         <thead>
-          <tr><th>Button</th><th>Presses</th><th>Double clicks</th><th>Too fast ({CHATTER_MS} ms)</th><th>Shortest gap</th></tr>
+          <tr><th>{t("mouse.tester.col.button")}</th><th>{t("mouse.tester.col.presses")}</th><th>{t("mouse.tester.col.doubles")}</th><th>{t("mouse.tester.col.tooFast", { ms: CHATTER_MS })}</th><th>{t("mouse.tester.col.shortest")}</th></tr>
         </thead>
         <tbody>
           {#each clickRows as r (r.button)}
@@ -330,7 +316,7 @@
               <td>{r.presses}</td>
               <td>{r.doubles}</td>
               <td class:bad={r.chatter > 0}>{r.chatter}</td>
-              <td>{r.shortest === null ? "–" : `${Math.round(r.shortest)} ms`}</td>
+              <td>{r.shortest === null ? "–" : t("mouse.tester.ms", { ms: Math.round(r.shortest) })}</td>
             </tr>
           {/each}
         </tbody>
@@ -340,8 +326,8 @@
           <li class:bad={l.kind === "chatter"}>
             {buttonName(l.button)}:
             {l.gap === null || l.gap > DOUBLE_MS
-              ? "single click"
-              : `${Math.round(l.gap)} ms after the last press (${l.kind === "chatter" ? "too fast" : "double click"})`}
+              ? t("mouse.tester.log.single")
+              : t("mouse.tester.log.gap", { ms: Math.round(l.gap), kind: l.kind === "chatter" ? t("mouse.tester.log.tooFast") : t("mouse.tester.log.double") })}
           </li>
         {/each}
       </ul>

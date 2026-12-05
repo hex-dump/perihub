@@ -1,6 +1,7 @@
 <script lang="ts">
   // The top of a device's page, the same as on the pages of supported devices: the name (with the state as a chip),
   // a line under it, and on the right what the device reports now.
+  import { t } from "../lib/i18n/index.svelte";
   import Status from "./Status.svelte";
   import type { StatusKind } from "../lib/status";
 
@@ -23,7 +24,7 @@
     {#if sub}<span class="muted small">{sub}</span>{/if}
   </div>
   {#if metrics.length > 0}
-    <div class="telemetry" role="group" aria-label="What the device reports now">
+    <div class="telemetry" role="group" aria-label={t("shell.deviceHead.reports")}>
       {#each metrics as m, i (m.label)}
         {#if i > 0}<span class="metric-sep" aria-hidden="true"></span>{/if}
         <div class="metric" title={m.title}>

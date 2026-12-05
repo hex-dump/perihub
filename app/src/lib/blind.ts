@@ -3,6 +3,7 @@
 // the last can be sent again ("Put back"). What the device held before PeriHub's first change was set by other
 // software and cannot be read, so it is never offered back.
 
+import { t } from "./i18n/index.svelte";
 import type { BlindSetting, BlindValue, EffectSpec, EffectValue } from "./api";
 
 /** The colours a new effect form starts with: red, then green. */
@@ -10,23 +11,23 @@ export const START_COLORS = ["#ff0000", "#00ff00"];
 
 /** The software that sets what a device of this brand holds before PeriHub's first change. */
 export function makerSoftware(brand: string): string {
-  return brand === "Razer" ? "Razer Synapse" : "the maker's own software";
+  return brand === "Razer" ? "Razer Synapse" : t("settings.blind.makerSoftware");
 }
 
 /** An effect in words: its name, its colours and its speed, by the name the effect gives it. */
 export function effectText(value: EffectValue, effects: EffectSpec[] = []): string {
   const speeds = effects.find((e) => e.name === value.name)?.speeds ?? [];
-  const speed = value.speed === null ? null : (speeds.find(([n]) => n === value.speed)?.[1] ?? `speed ${value.speed}`);
+  const speed = value.speed === null ? null : (speeds.find(([n]) => n === value.speed)?.[1] ?? t("settings.blind.speed", { speed: value.speed }));
   const detail = [...value.colors, ...(speed === null ? [] : [speed])].join(", ");
   return detail ? `${value.name} (${detail})` : value.name;
 }
 
 /** What was sent, in words; "not sent yet" for nothing. */
 export function blindText(value: BlindValue | null | undefined, setting?: BlindSetting): string {
-  if (!value) return "not sent yet";
+  if (!value) return t("settings.blind.notSent");
   switch (value.type) {
     case "dpi":
-      return `${value.value.join(", ")} DPI`;
+      return t("settings.blind.dpi", { values: value.value.join(", ") });
     case "effect":
       return effectText(value.value, setting?.kind.type === "effect" ? setting.kind.effects : []);
     default:
@@ -81,11 +82,13 @@ export function pickEffect(effects: EffectSpec[], draft: EffectValue, name: stri
 /** The effect to send, or why the form is not right. */
 export function effectValue(effects: EffectSpec[], draft: EffectValue): EffectValue | string {
   const spec = specOf(effects, draft.name);
-  if (!spec) return "Choose an effect";
+  if (!spec) return t("settings.blind.chooseEffect");
   if (draft.colors.length !== spec.colors || draft.colors.some((c) => !/^#[0-9a-f]{6}$/i.test(c))) {
-    return `${spec.name}: ${spec.colors === 1 ? "one colour" : `${spec.colors} colours`} needed`;
+    return spec.colors === 1
+      ? t("settings.blind.oneColour", { name: spec.name })
+      : t("settings.blind.coloursNeeded", { name: spec.name, n: spec.colors });
   }
   if (spec.speeds.length === 0) return { name: spec.name, colors: draft.colors, speed: null };
-  if (!spec.speeds.some(([n]) => n === draft.speed)) return `${spec.name}: choose a speed`;
+  if (!spec.speeds.some(([n]) => n === draft.speed)) return t("settings.blind.chooseSpeed", { name: spec.name });
   return { name: spec.name, colors: draft.colors, speed: draft.speed };
 }

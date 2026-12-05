@@ -2,6 +2,7 @@
   // Which brands and models PeriHub knows, and how far: counts per level, a brand opens to its models.
   import { brands as all, byLevel, type DeviceBrand } from "../lib/devices";
   import { levelStatus } from "../lib/status";
+  import { t } from "../lib/i18n/index.svelte";
   import Status from "./Status.svelte";
 
   interface Props {
@@ -13,10 +14,9 @@
 </script>
 
 <section class="col" aria-labelledby="supported-devices">
-  <h3 id="supported-devices">Supported devices</h3>
+  <h3 id="supported-devices">{t("shell.supported.title")}</h3>
   <p class="muted small">
-    {total} models from {brands.length} brands. Supported: tested on real hardware. Experimental: you can change
-    settings at your own risk. Read-only: PeriHub reads the device and changes nothing.
+    {t("shell.supported.intro", { total, brands: brands.length })}
   </p>
   <div class="brands">
     {#each brands as brand (brand.brand)}
@@ -25,7 +25,7 @@
           <span class="name">{brand.brand}</span>
           <span class="counts">
             {#each byLevel(brand.models) as l (l.level)}
-              <Status kind={levelStatus(l.level)} label={`${l.models.length} ${l.label.toLowerCase()}`} chip />
+              <Status kind={levelStatus(l.level)} label={t("shell.supported.levelCount", { n: l.models.length, label: l.label.toLowerCase() })} chip />
             {/each}
           </span>
         </summary>

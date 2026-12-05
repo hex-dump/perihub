@@ -1,6 +1,7 @@
 <script lang="ts">
   // A quiet "Support me" entry at the bottom of the sidebar: two links, opened only on a click.
   import { api, errorText } from "../lib/api";
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
 
   const COFFEE_URL = "https://buymeacoffee.com/hexdump1";
@@ -31,13 +32,13 @@
 <div class="support" bind:this={root}>
   <button class="ghost toggle" aria-expanded={open} aria-controls="support-links" onclick={() => (open = !open)}>
     <Icon name="heart" />
-    <span>Support me</span>
+    <span>{t("shell.support.toggle")}</span>
   </button>
   {#if open}
-    <div class="pop" id="support-links" role="group" aria-label="Support PeriHub">
-      <p class="small muted">PeriHub is free and open source. If you'd like to support the developer and the project, here's how:</p>
-      <a href={COFFEE_URL} onclick={(e) => openLink(e, COFFEE_URL)}><Icon name="coffee" /> Buy me a coffee</a>
-      <a href={GITHUB_URL} onclick={(e) => openLink(e, GITHUB_URL)}><Icon name="star" /> Star on GitHub</a>
+    <div class="pop" id="support-links" role="group" aria-label={t("shell.support.label")}>
+      <p class="small muted">{t("shell.support.intro")}</p>
+      <a href={COFFEE_URL} onclick={(e) => openLink(e, COFFEE_URL)}><Icon name="coffee" /> {t("shell.support.coffee")}</a>
+      <a href={GITHUB_URL} onclick={(e) => openLink(e, GITHUB_URL)}><Icon name="star" /> {t("shell.support.star")}</a>
       {#if error}<p class="small" role="alert">{error}</p>{/if}
     </div>
   {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { currentLanguage, t } from "../lib/i18n/index.svelte";
   import {
     api,
     COLOR_LED_EFFECTS,
@@ -25,10 +26,10 @@
   type Mode = LedEffect["mode"];
   // HID++ effect codes: 0 off, 1 fixed, 10 breathing, 3 color cycle.
   const MODES: { mode: Exclude<Mode, "raw">; id: number; label: string }[] = [
-    { mode: "off", id: 0, label: "Off" },
-    { mode: "fixed", id: 1, label: "Fixed" },
-    { mode: "breathing", id: 10, label: "Breathing" },
-    { mode: "cycle", id: 3, label: "Color cycle" },
+    { mode: "off", id: 0, get label() { return t("mouse.light.mode.off"); } },
+    { mode: "fixed", id: 1, get label() { return t("mouse.light.mode.fixed"); } },
+    { mode: "breathing", id: 10, get label() { return t("mouse.light.mode.breathing"); } },
+    { mode: "cycle", id: 3, get label() { return t("mouse.light.mode.cycle"); } },
   ];
 
   /** A zone the editor shows: the profile has its LED slot. */
@@ -154,7 +155,7 @@
   const zoneName = (zone: LedZone) => ledZoneName(info.product_id, zone.location);
   const cards = $derived(
     synced && zones.length > 0
-      ? [{ zone: zones[0], title: "All zones", subtitle: zones.map(zoneName).join(" and "), modes: sharedModes }]
+      ? [{ zone: zones[0], title: t("mouse.light.allZones"), subtitle: new Intl.ListFormat(currentLanguage(), { type: "conjunction" }).format(zones.map(zoneName)), modes: sharedModes }]
       : zones.map((zone) => ({
           zone,
           title: zoneName(zone),
@@ -167,11 +168,11 @@
   function describe(e: LedEffect): string {
     const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
     switch (e.mode) {
-      case "off": return "off";
-      case "fixed": return `fixed ${e.color}`;
-      case "breathing": return `breathing ${e.color}, ${s(e.period_ms)}, ${e.brightness}%`;
-      case "cycle": return `colour cycle, ${s(e.period_ms)}, ${e.brightness}%`;
-      case "raw": return `effect 0x${e.bytes[0].toString(16).padStart(2, "0")} (set by another program)`;
+      case "off": return t("mouse.light.d.off");
+      case "fixed": return t("mouse.light.d.fixed", { color: e.color });
+      case "breathing": return t("mouse.light.d.breathing", { color: e.color, period: s(e.period_ms), brightness: e.brightness });
+      case "cycle": return t("mouse.light.d.cycle", { period: s(e.period_ms), brightness: e.brightness });
+      case "raw": return t("mouse.light.d.raw", { code: e.bytes[0].toString(16).padStart(2, "0") });
     }
   }
 
@@ -185,19 +186,17 @@
 <div class="col gap">
   {#if zones.length}
     <p class="muted small">
-      Changes are previewed on the mouse right away and become permanent with “Save to mouse”.
-      The preview uses the connected mouse even when you are editing a profile that is not active.
+      {t("mouse.light.preview")}
+      {t("mouse.light.previewActive")}
     </p>
   {/if}
   {#if canSync}
     <label class="row small sync">
       <input type="checkbox" checked={synced} onchange={(e) => setSynced((e.target as HTMLInputElement).checked)} />
       <span>
-        Same effect on all zones
+        {t("mouse.light.sync")}
         <span class="muted">
-          {synced
-            ? "· breathing and color cycle pulse together"
-            : "· each zone has its own effect, and animations may not pulse together"}
+          {synced ? t("mouse.light.syncOn") : t("mouse.light.syncOff")}
         </span>
       </span>
     </label>
@@ -210,7 +209,7 @@
       <h2>{title}</h2>
       {#if subtitle}<p class="muted small">{subtitle}</p>{/if}
       {#if effect.mode === "raw"}
-        <p class="muted small">Effect set by another program: pick one to replace it.</p>
+        <p class="muted small">{t("mouse.light.raw")}</p>
       {/if}
       <div class="segmented">
         {#each modes as m (m.mode)}
@@ -221,30 +220,30 @@
       {#if effect.mode === "fixed"}
         <div class="row sliders">
           <label class="field">
-            Color
+            {t("mouse.light.color")}
             <input type="color" value={effect.color} oninput={(e) => patch(zone, { color: (e.target as HTMLInputElement).value })} />
           </label>
           <label class="field grow">
-            Brightness: {fixedBrightness(effect.color)}%
+            {t("mouse.light.brightness", { percent: fixedBrightness(effect.color) })}
             <input type="range" min="1" max="100" step="1" value={fixedBrightness(effect.color)}
               oninput={(e) => setFixedBrightness(zone, effect.color, num(e))} />
           </label>
         </div>
       {:else if effect.mode === "breathing"}
         <label class="field">
-          Color
+          {t("mouse.light.color")}
           <input type="color" value={effect.color} oninput={(e) => patch(zone, { color: (e.target as HTMLInputElement).value })} />
         </label>
       {/if}
       {#if effect.mode === "breathing" || effect.mode === "cycle"}
         <div class="row sliders">
           <label class="field grow">
-            Cycle duration: {(effect.period_ms / 1000).toFixed(1)} s
+            {t("mouse.light.duration", { seconds: (effect.period_ms / 1000).toFixed(1) })}
             <input type="range" min="1000" max="20000" step="250" value={effect.period_ms}
               oninput={(e) => patch(zone, { period_ms: num(e) })} />
           </label>
           <label class="field grow">
-            Brightness: {effect.brightness}%
+            {t("mouse.light.brightness", { percent: effect.brightness })}
             <input type="range" min="1" max="100" step="1" value={effect.brightness}
               oninput={(e) => patch(zone, { brightness: num(e) })} />
           </label>
@@ -252,37 +251,35 @@
       {/if}
     </div>
   {:else}
-    <div class="notice info">PeriHub cannot control the lighting of this mouse.</div>
+    <div class="notice info">{t("mouse.light.cannot")}</div>
   {/each}
   {#if info.sw_leds?.length}
     <div class="card col">
-      <h2>Lights without colour</h2>
+      <h2>{t("mouse.light.noColour")}</h2>
       <ul class="small zones">
         {#each info.sw_leds as light (light.index)}
           <li>
-            <b>{swLedKind(light.kind)}</b> ({light.count} LED{light.count === 1 ? "" : "s"}): shows {swLedMode(light.mode)}, can show {swLedModes(light.modes)}
+            <b>{swLedKind(light.kind)}</b> ({t("mouse.light.ledCount", { count: light.count })}): {t("mouse.light.swLine", { shows: swLedMode(light.mode), can: swLedModes(light.modes) })}
           </li>
         {/each}
       </ul>
       <p class="muted small">
-        PeriHub only reads these lights: how the mouse's own software sets them is not known yet, so it changes
-        nothing. A recording of that software would show how.
+        {t("mouse.light.swNote")}
       </p>
     </div>
   {/if}
   {#if others.length}
     <div class="card col">
-      <h2>Lighting zones the mouse reports</h2>
+      <h2>{t("mouse.light.reported")}</h2>
       <ul class="small zones">
         {#each others as z (z.index)}
-          <li><b>{zoneName(z)}</b> (location {z.location}): {z.effects.map(effectName).join(", ") || "no effects"}</li>
+          <li><b>{zoneName(z)}</b> ({t("mouse.light.location", { n: z.location })}): {z.effects.map((id) => effectName(id)).join(", ") || t("mouse.light.noEffects")}</li>
         {/each}
       </ul>
       <p class="muted small">
-        PeriHub does not know yet which of these lights each lighting effect saved in a profile drives, so it only shows
-        them and leaves the profile's lighting as it is. Saved in this profile: {settings.leds
-          .map((e, i) => `slot ${i + 1}, ${describe(e)}`)
-          .join("; ")}.
+        {t("mouse.light.reportedNote", {
+          saved: settings.leds.map((e, i) => t("mouse.light.slot", { n: i + 1, effect: describe(e) })).join("; "),
+        })}
       </p>
     </div>
   {/if}
