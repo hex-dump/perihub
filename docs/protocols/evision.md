@@ -24,11 +24,15 @@ was written from this page alone, with neither project open. No code was copied.
   keyboards) on the newer controller. Its merge requests, not merged: !3340 reads the capabilities with 56 bytes and
   takes a board id from bytes 21 to 24 of the answer (`0f 32 01 50` on a KOORUI MK104 with id `320f:505b`, which
   answers the newer controller's reads); !3369 says that a newer firmware on `320f:5055` ("RDR") answers nothing on
-  `ff1c` and speaks VIA on usage page `ff60` instead. Neither project knows `320f:5075` or Lorgar.
+  `ff1c` and speaks VIA on usage page `ff60` instead. Neither project knows `320f:5075` or Lorgar, the command `a5`,
+  or a status `ff` (OpenRGB's newer controller hands any status other than 0 back as an error; OpenEVision throws on
+  any status other than 0 or a read with no data).
 - OpenRGB issue #6128 (an AJAZZ AK820 on `320f:505b`): USB captures of the traffic of the maker's software, which
   are observed requests, not an analysis of that software. It writes the lighting with `06` as 29 bytes at offset 0
   whose first byte is always `00` and whose mode is byte 1, the arrangement of layout 2 below, and polls a command
   `1a` (6 bytes) whose meaning nobody gives. PeriHub sends neither.
+- Issue #198: the start of a USB recording of the official software of a Lorgar AZAR_WT (`320f:5075`), made by the
+  tester with PeriHub's USB recorder. Observed requests and answers, see "Seen on a keyboard".
 - [OpenEVision](https://github.com/iefedev/OpenEVision) (GPL-2.0-only, commit 1cca304, 3 November 2026), a Windows app
   for **`320f:505b`**, tried on a full-size ISO keyboard with 126 LEDs. It uses OpenRGB's command set and says what it
   checked on that keyboard (`docs/PROTOCOL.md`): the reads below answer, the layout of the configuration memory, the
@@ -232,14 +236,15 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   be put back.
 - The test report lists the changes sent with the keyboard's answer to each, and the entries that differ from the
   table PeriHub first read.
-- On `320f:5075` only (no source lists it), when the read of the lighting at offset 0 is refused or answers otherwise:
+- On `320f:5075` only (no source lists it), when the read of the lighting at offset 0 does not answer as documented:
   the other reads the sources document, once while the keyboard stays connected, each answer (or "no answer") listed
   on the page and in the test report: the capabilities (`03`, 7 bytes), and with 56 bytes when they answer `aa 55`
   (the board id); the profile in use (1 byte at offset 0) and that profile's lighting (18 bytes at `01`, `41` or
   `81`, the first profile for a value over 2, as OpenRGB does); the first 56 bytes of layout 1's key table at `c0`.
   If the capabilities start with `aa 55`, the profile is 0 to 2 and its header is in range, the keyboard is read as
-  layout 2 from then on; otherwise the page says the first read was refused. Only reads: no begin or end, nothing
-  else. The keyboard stays read only either way.
+  layout 2 from then on; otherwise the page says what the first read got back (on the Lorgar: status `ff` and no
+  data, which is not shown to be a refusal, see "Seen on a keyboard"). Only reads: no begin or end, nothing else.
+  The keyboard stays read only either way.
 - Never sent: the live colours (`12`/`13`, RAM only: the colours per key are written as they are kept, with no
   preview), offsets `0f` and `11`, any other offset, and anything on the other ids.
 
@@ -258,12 +263,68 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
 
-A Lorgar AZAR_WT, `320f:5075`, on Windows over its USB cable (issue #198, a test build of 0.10.0, read only): its
-vendor collection is the one of the Surmen V400 (usage page `ff1c`, usage `92`, report `04`, 63 bytes each way). It
-refused the first read, the layout 1 header (`05`, 8 bytes at offset 0), with status `ff`: `04 0d 00 05 08 00 00 ff`.
-Nothing else was sent (`crates/perihub-core/tests/fixtures/transcripts/evision-lorgar-azar-wt.json`). So it does not
-answer as layout 1, and no source says what status `ff` means: PeriHub now tries the other documented reads on it (see
-"What PeriHub does"), so that the next report shows which layout or controller it has.
+### Lorgar AZAR_WT (`320f:5075`, issue #198)
+
+On Windows over its USB cable, read only. Its vendor collection is the one of the Surmen V400 (usage page `ff1c`,
+usage `92`, report `04`, 63 bytes each way); `bcdDevice` is `0100`. Two kinds of evidence, both observed:
+
+- **PeriHub's reads** (two test reports, test builds of 0.10.0 at 0878af0 and 81b7ccf; the second is
+  `crates/perihub-core/tests/fixtures/transcripts/evision-lorgar-azar-wt.json`). Every documented read comes back
+  as the first 7 bytes of the request, then `ff` in byte 7, then zeros: the layout 1 header (`04 0d 00 05 08` →
+  `04 0d 00 05 08 00 00 ff`), the capabilities (`04 0a 00 03 07`), the profile in use (`04 06 00 05 01`) and the key
+  table (`04 fd 00 05 38 c0`). The size byte is echoed, but the data bytes are all 0 (no `aa 55` for the
+  capabilities, no mode for the header).
+- **A recording of the official software** made by the tester with PeriHub's USB recorder (one step, "Polling rate",
+  the rate changed 1000, 500, 250, 125, 500, 1000 Hz in the software). Only its start reached the issue: the report
+  was cut where it no longer fitted the link. What is in that part, all on the vendor collection:
+
+  | Time | Request (→) | Answer (←) |
+  |---|---|---|
+  | +15.388 | `04 02 00 01`, zeros | `04 02 00 01 00 00 00 ff`, zeros |
+  | +15.400 | `04 a6 00 a5 19 00 00 00` + data below, ending `… 02` | the request, byte for byte |
+  | +15.451 | `04 03 00 02`, zeros | `04 03 00 02 00 00 00 ff`, zeros |
+
+  The same three requests follow at +16.582 and at +18.004, each time with `03` as the last data byte; the recording
+  stops at the next `04 02 00 01` (+22.116). Data of the middle request, from byte 8 (25 bytes, offsets `00` to
+  `18`): `00 12 04 04 ff 01`, then zeros, with `02` or `03` at offset `16` (byte 30 of the report) and zeros
+  after it. No other request reaches the vendor collection in that part: the software sent no read before it wrote.
+  At the start of the step (+6.058) the configuration descriptor gives both interrupt-in endpoints an interval of 1 ms.
+
+What this shows, as facts:
+
+- The framing is the documented one in bytes 0, 3, 4, 5–6 and 7: report `04`, a command in byte 3 (`01` and `02`,
+  the documented begin and end, around a command `a5` that no source lists), a size in byte 4 (`19` = 25, and the
+  last non-zero byte is inside those 25), offset 0 in bytes 5–6, `00` in byte 7, data from byte 8.
+- **Bytes 1–2 are not the documented checksum** in the official software's requests: they are byte 3 plus one
+  (`02` for `01`, `03` for `02`, `a6` for `a5`), and they stay `a6 00` when the last data byte goes from `02` to
+  `03`. The documented sum of bytes 3 to 63 would be `01`, `02`, and `1da` / `1db`. The keyboard echoes bytes 1–2 of
+  every request as they came, PeriHub's (documented sums) and the official software's alike.
+- **Status `ff` is not shown to be a refusal here**: the keyboard answers the official software's begin and end with
+  `ff` in byte 7, and the software goes on to its write and its end. Whether the write took effect is not in the
+  part that arrived. Its `a5` request was answered with an exact copy (byte 7 `00`).
+- **The checksum is not why PeriHub's reads get nothing**: the profile read `04 06 00 05 01` happens to fit both rules
+  (`06` is the documented sum and byte 3 plus one), and it came back as the others did, `ff` and no data.
+
+Hypotheses, **not checked**, so PeriHub acts on none of them:
+
+- `a5` writes the configuration memory (the documented write is `06`): 25 bytes at offset 0, the whole block sent
+  again for each change, with the polling rate at offset `16`. Which value is which rate is not known: the part that
+  arrived has `02` and then `03` twice for the first three changes of the step, which does not fit the order
+  1000, 500, 250 under either reading of OpenRGB's 0 to 3 (125 to 1000 Hz) values, so the software may have written
+  something else than what was set, or the clicks were not the ones listed.
+- Bytes 1 to 5 of that block (`12 04 04 ff 01`) could be a lighting header of the layout 2 kind (offset 0 a profile
+  number, then mode 18, brightness 4, speed 4), but the polling rate at offset `16` does not fit OpenRGB's map of
+  layout 2 (it would be offset `15` of the first profile, inside what OpenRGB's newer controller calls the LED mode
+  colour, `11` to `18`), so the layout is not known.
+- This firmware may not answer reads at all (the official software sent none before writing, in the part we have),
+  or it may use other read commands; the start of the software, which a full recording would hold, should tell.
+- Bytes 1–2 may be ignored by the keyboard, or checked against "byte 3 plus one", or a sum over a part of the
+  report; one request with data is not enough to tell.
+
+What PeriHub does with this: the page and the test report say what came back ("status ff, no data") instead of
+"refused", and the keyboard stays **read only**. No begin, end or `a5` is sent: they change the keyboard, and the
+recording that would show the whole sequence (the software starting, and one step per setting: lighting, effects,
+brightness, keys and macros, polling rate) has not arrived yet.
 
 Why `320f:5000` may be changed: OpenRGB's older controller lists it next to `505b` and sends both the
 same writes (the header and the colours per key), and this keyboard answered as the documented layout 1, its key

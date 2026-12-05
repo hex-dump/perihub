@@ -1,8 +1,10 @@
 //! EVision keyboards (320f and 0c45 ids), reached through their vendor collection (usage page `ff1c`).
 //! The protocol is in `docs/protocols/evision.md`, from facts found in OpenRGB (GPL-2.0) and OpenEVision
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
-//! has answered the reads with PeriHub 0.9.7 as documented. A Lorgar AZAR_WT (`320f:5075`, no source lists it) refused
-//! the first one (issue #198): on that id the other documented reads are tried once, for the test report.
+//! has answered the reads with PeriHub 0.9.7 as documented. A Lorgar AZAR_WT (`320f:5075`, no source lists it) answers
+//! every documented read with status ff and no data (issue #198): on that id the other documented reads are tried once,
+//! for the test report. Its official software gets the same status to its begin and end and goes on, so on that
+//! keyboard ff is not shown to be a refusal; the page says what came back, not that the keyboard refused.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard) and `320f:5000` (the
 //! same controller and writes in OpenRGB, and a keyboard that answered the reads) may be changed, as an experimental
@@ -141,8 +143,8 @@ pub struct Params {
     /// Starlight (slow) and Surmount may be set too: OpenEVision sets every mode on this id, OpenRGB's older
     /// controller leaves those two out.
     pub all_modes: bool,
-    /// An id no source lists, so its controller is not known: when the header read at offset 0 is refused, the
-    /// other reads the sources document are tried once, for the test report (see the protocol page).
+    /// An id no source lists, so its controller is not known: when the header read at offset 0 does not answer as
+    /// documented, the other reads the sources document are tried once, for the test report (see the protocol page).
     pub probe: bool,
 }
 
@@ -256,9 +258,12 @@ fn read_memory(io: &mut Io, command: u8, offset: u16, len: usize) -> Result<Vec<
         let at = offset + out.len() as u16;
         let answer = exchange(io, &request(command, at, want as u8, &[]))?;
         if answer.status != 0 {
+            // OpenRGB and OpenEVision take any status but 0 as an error. The Lorgar of issue #198 answers its own
+            // software's begin and end with ff too, so the words say what came back, not that it was refused.
             return Err(Error::Protocol(format!(
-                "the keyboard refused a read at {at:#06x} (status {:02x})",
-                answer.status
+                "the keyboard answered a read at {at:#06x} with status {:02x}{}",
+                answer.status,
+                if no_data(&answer.data) { " and no data" } else { "" }
             )));
         }
         if answer.data.is_empty() || answer.data.len() > want {
@@ -273,10 +278,16 @@ fn read_config(io: &mut Io, offset: u16, len: usize) -> Result<Vec<u8>> {
     read_memory(io, READ_CONFIG, offset, len)
 }
 
+/// An answer whose data bytes are all 0 (or none): the Lorgar of issue #198 answers that way, with status ff.
+fn no_data(data: &[u8]) -> bool {
+    data.iter().all(|&b| b == 0)
+}
+
 /// What a request got back, in words, for the page and the test report.
 fn outcome(answer: &Result<Answer>) -> String {
     match answer {
-        Ok(a) if a.status != 0 => format!("refused (status {:02x})", a.status),
+        Ok(a) if a.status != 0 && no_data(&a.data) => format!("status {:02x}, no data", a.status),
+        Ok(a) if a.status != 0 => format!("status {:02x}: {}", a.status, super::hex(&a.data)),
         Ok(a) if a.data.is_empty() => "status 00, no data".into(),
         Ok(a) => format!("status 00: {}", super::hex(&a.data)),
         Err(Error::Timeout) => "no answer".into(),
@@ -284,7 +295,7 @@ fn outcome(answer: &Result<Answer>) -> String {
     }
 }
 
-/// One read of the probe, kept in `tried` with its outcome: the answer when the keyboard took it (status 0).
+/// One read of the probe, kept in `tried` with its outcome: the answer when it came back with status 0.
 fn ask(io: &mut Io, tried: &mut Vec<(String, String)>, what: String, req: &[u8; REPORT]) -> Result<Option<Answer>> {
     let answer = exchange(io, req);
     tried.push((format!("Read tried: {what}"), outcome(&answer)));
@@ -485,8 +496,8 @@ pub struct Evision {
     colors_failed: Option<String>,
     /// What was sent that changes something, with the keyboard's answer, for the test report.
     sent: Vec<String>,
-    /// `Params::probe`: what the other documented reads answered, once the header read at offset 0 was refused.
-    /// They are sent once per connection.
+    /// `Params::probe`: what the other documented reads answered, once the header read at offset 0 did not answer as
+    /// documented. They are sent once per connection.
     probed: Option<Vec<(String, String)>>,
 }
 
@@ -618,7 +629,7 @@ impl Evision {
         if let Some(tried) = &self.probed {
             details.push((
                 "Answers as".into(),
-                "layout 2 (the profile in use at offset 0, as OpenRGB's newer controller): found after the read of the lighting at offset 0 was refused; only read".into(),
+                "layout 2 (the profile in use at offset 0, as OpenRGB's newer controller): found after the read of the lighting at offset 0 did not answer as documented; only read".into(),
             ));
             details.extend(tried.iter().cloned());
         }
@@ -669,17 +680,17 @@ impl Evision {
         Ok(reading)
     }
 
-    /// `Params::probe`, after the read of the lighting at offset 0 was refused (or answered otherwise): the other reads
+    /// `Params::probe`, after the read of the lighting at offset 0 did not answer as documented: the other reads
     /// the sources document, once per connection, so that the test report shows which layout the keyboard has. Only
     /// reads: the capabilities (03) as OpenRGB's newer controller starts, and with 56 bytes for the board id an
     /// OpenRGB merge request reads there; the profile in use (offset 0, 1 byte) and that profile's lighting (18
     /// bytes), as that controller reads them; the first 56 bytes of layout 1's key table. Never a begin or an end,
     /// which that controller sends around its writes. When the newer controller's reads answer as documented, the
-    /// keyboard is read as layout 2 from then on (read only); otherwise the page says the first read was refused
+    /// keyboard is read as layout 2 from then on (read only); otherwise the page says what the first read got back
     /// and lists every answer.
     fn probe(&mut self, io: &mut Io, why: String) -> Result<Reading> {
         if let Some(tried) = &self.probed {
-            return Ok(Self::refused(why, tried));
+            return Ok(Self::undocumented(why, tried));
         }
         let mut tried = Vec::new();
         let caps = ask(io, &mut tried, "capabilities (03), 7 bytes".into(), &request(CAPABILITIES, 0, 7, &[]))?;
@@ -716,14 +727,15 @@ impl Evision {
             self.p.layout = Layout::Two;
             return self.read_all(io);
         }
-        Ok(Self::refused(why, self.probed.as_ref().expect("just kept")))
+        Ok(Self::undocumented(why, self.probed.as_ref().expect("just kept")))
     }
 
-    /// The page of a keyboard that refused the read of its lighting: the reason, and what the other reads answered.
-    fn refused(why: String, tried: &[(String, String)]) -> Reading {
+    /// The page of a keyboard whose lighting read did not answer as documented: the reason, and what the other reads
+    /// answered.
+    fn undocumented(why: String, tried: &[(String, String)]) -> Reading {
         let mut details = vec![(
             "Other reads".to_string(),
-            "the lighting read was refused, so PeriHub tried the other reads the sources document, once, and changed nothing (below)".to_string(),
+            "the lighting read did not answer as documented, so PeriHub tried the other reads the sources document, once, and changed nothing (below)".to_string(),
         )];
         details.extend(tried.iter().cloned());
         Reading {
@@ -968,8 +980,8 @@ mod tests {
         no_colors: bool,
         /// Answers the colours per key written with success, but keeps the old ones.
         drops_colors: bool,
-        /// Refuses (status ff) the read of the configuration at this offset with this size, as the Lorgar of issue
-        /// #198 refused the lighting header.
+        /// Answers status ff and no data to the read of the configuration at this offset with this size, as the
+        /// Lorgar of issue #198 answered the lighting header.
         refuses: Option<(usize, usize)>,
     }
 
@@ -1483,7 +1495,7 @@ mod tests {
         let all: Vec<_> = MODELS.iter().filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.all_modes)).collect();
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].product_ids, [0x505B]);
-        // The other reads are tried only on the id no source lists, whose first report was refused (issue #198).
+        // The other reads are tried only on the id no source lists, whose lighting read came back with ff (issue #198).
         let probed: Vec<_> = MODELS.iter().filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.probe)).collect();
         assert_eq!(probed.len(), 1);
         assert_eq!(probed[0].product_ids, [0x5075]);
@@ -1892,18 +1904,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(task.backups());
     }
 
-    /// A Lorgar AZAR_WT (`320f:5075`, issue #198) refused the read of the lighting at offset 0. On that id PeriHub then
+    /// A Lorgar AZAR_WT (`320f:5075`, issue #198) answered the read of the lighting at offset 0 with status ff and no
+    /// data. On that id PeriHub then
     /// tries the other reads the sources document, once, and lists every answer: here a keyboard that is not layout 2
     /// either (its "profile" byte is 6), whose key table answers.
     #[test]
-    fn a_refused_lighting_read_on_5075_tries_the_other_documented_reads_once() {
+    fn an_undocumented_lighting_answer_on_5075_tries_the_other_documented_reads_once() {
         let state = keyboard_505b();
         state.lock().unwrap().refuses = Some((0, HEADER));
         let mut task =
             start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5075), 0x5075, true, temp("probe")).unwrap();
         assert_eq!(
             task.info.problem.as_deref(),
-            Some("the keyboard did not answer as documented: the keyboard refused a read at 0x0000 (status ff)")
+            Some(
+                "the keyboard did not answer as documented: the keyboard answered a read at 0x0000 with status ff and no data"
+            )
         );
         assert!(!task.info.editable && task.info.limits == Limits::default());
         assert_eq!(
@@ -1944,7 +1959,7 @@ mod tests {
         assert_eq!(requests(&state)[6], (READ_CONFIG, 0, 8));
         assert_eq!(info.details, task.info.details);
         assert!(info.transcript.contains("04 0a 00 03 07"), "{}", info.transcript);
-        // A keyboard that refuses everything: the page still says why, with every answer.
+        // A keyboard that answers ff to everything: the page still says why, with every answer.
         let state = keyboard_505b();
         state.lock().unwrap().read_status = 0xFF;
         state.lock().unwrap().capabilities[0] = 0;
@@ -1954,12 +1969,17 @@ mod tests {
             requests(&state),
             [(READ_CONFIG, 0, 8), (CAPABILITIES, 0, 7), (READ_CONFIG, 0, 1), (READ_CONFIG, KEY_TABLE, 56)]
         );
-        assert!(task.info.problem.as_deref().is_some_and(|p| p.ends_with("refused a read at 0x0000 (status ff)")));
+        assert!(
+            task.info
+                .problem
+                .as_deref()
+                .is_some_and(|p| p.ends_with("answered a read at 0x0000 with status ff and no data"))
+        );
         assert!(task.info.details.contains(&(
             "Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(),
-            "refused (status ff)".into()
+            "status ff, no data".into()
         )));
-        // Another id that refuses the lighting tries nothing else.
+        // Another id whose lighting read comes back with ff tries nothing else.
         let state = keyboard_505b();
         state.lock().unwrap().refuses = Some((0, HEADER));
         start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5064), 0x5064, true, temp("probe3")).unwrap();
@@ -2011,70 +2031,42 @@ mod tests {
         assert!(state.lock().unwrap().sent.iter().all(|r| [READ_CONFIG, CAPABILITIES].contains(&r[3])));
     }
 
-    /// The Lorgar of issue #198, answering from its transcript: the lighting read it refused, and nothing for the
-    /// other reads, which the test build it ran did not send (the replay test leaves this transcript out until a
-    /// report from a version that sends them).
+    /// The Lorgar of issue #198, answering from the transcript of its second report (test build at 81b7ccf): every read
+    /// comes back with status ff and no data, the lighting read and the three others. The page says so, without
+    /// calling it a refusal (its official software gets ff to its begin and end too), and the next reading only asks
+    /// the lighting again, as the report's latest reading did.
     #[test]
-    fn the_lorgar_refusal_is_shown_with_the_other_reads_tried() {
-        use crate::replay::{Classifier, MAIN, Replay, ReplayHid, Transcript};
-        /// Passes on the request the transcript has; the others get no answer, and are kept.
-        struct Recorded(ReplayHid, Arc<Mutex<Vec<Vec<u8>>>>);
-        impl super::super::Hid for Recorded {
-            fn write(&self, data: &[u8]) -> Result<usize> {
-                if data[3..7] == [READ_CONFIG, HEADER as u8, 0, 0] {
-                    super::super::Hid::write(&self.0, data)
-                } else {
-                    self.1.lock().unwrap().push(data.to_vec());
-                    Ok(data.len())
-                }
-            }
-            fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
-                super::super::Hid::read_timeout(&self.0, buf, ms)
-            }
-            fn send_feature(&self, data: &[u8]) -> Result<()> {
-                self.0.send_feature(data)
-            }
-            fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.get_feature(buf)
-            }
-            fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.report_descriptor(buf)
-            }
-        }
+    fn the_lorgar_answers_every_read_with_ff_and_no_data() {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-lorgar-azar-wt.json");
         let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let m = model(0x320F, 0x5075);
         let commands = Evision::new(UNKNOWN).commands();
         let replay = Replay::new(&t, Classifier::Commands(commands.clone())).unwrap();
-        let others = Arc::new(Mutex::new(Vec::new()));
-        let task = start_for_test(
-            Box::new(Recorded(replay.collection(MAIN), others.clone())),
-            m,
-            0x5075,
-            true,
-            temp("lorgar"),
-        )
-        .unwrap();
-        let info = &task.info;
+        let mut task =
+            start_for_test(Box::new(replay.collection(MAIN)), model(0x320F, 0x5075), 0x5075, true, temp("lorgar"))
+                .unwrap();
         assert_eq!(
-            info.problem.as_deref(),
-            Some("the keyboard did not answer as documented: the keyboard refused a read at 0x0000 (status ff)")
+            task.info.problem.as_deref(),
+            Some(
+                "the keyboard did not answer as documented: the keyboard answered a read at 0x0000 with status ff and no data"
+            )
         );
-        assert!(!info.editable);
-        assert!(replay.unused().is_empty() && replay.sent().len() == 1);
-        // The capabilities (no answer, so not asked again with 56 bytes), the profile in use, the key table: reads.
-        let others = others.lock().unwrap();
-        let asked: Vec<(u8, u16, u8)> = others.iter().map(|r| (r[3], u16::from_le_bytes([r[5], r[6]]), r[4])).collect();
-        assert_eq!(asked, [(CAPABILITIES, 0, 7), (READ_CONFIG, 0, 1), (READ_CONFIG, KEY_TABLE, 56)]);
-        assert!(others.iter().all(|r| crate::replay::command_effect(&commands, r) == Some(Effect::Read)));
+        assert!(!task.info.editable && task.info.limits == Limits::default());
         assert_eq!(
-            info.details[1..],
+            task.info.details[1..],
             [
-                ("Read tried: capabilities (03), 7 bytes".to_string(), "no answer".to_string()),
-                ("Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(), "no answer".into()),
-                ("Read tried: key table (05), 56 bytes at 0x00c0 (layout 1)".into(), "no answer".into()),
+                ("Read tried: capabilities (03), 7 bytes".to_string(), "status ff, no data".to_string()),
+                ("Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(), "status ff, no data".into()),
+                ("Read tried: key table (05), 56 bytes at 0x00c0 (layout 1)".into(), "status ff, no data".into()),
             ]
         );
+        let sent = replay.sent();
+        assert_eq!(sent.len(), 4);
+        assert!(sent.iter().all(|(_, r)| crate::replay::command_effect(&commands, r) == Some(Effect::Read)));
+        let info = task.info().unwrap();
+        assert_eq!(info.details, task.info.details);
+        assert_eq!(replay.sent().len(), 5);
+        assert!(replay.unused().is_empty(), "{:?}", replay.unused());
         let _ = std::fs::remove_dir_all(task.backups());
     }
 }
