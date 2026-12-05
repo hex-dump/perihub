@@ -128,12 +128,44 @@ down (`taken-buttons/` in its settings folder), and at the next connection it ta
 then gives back any that no longer has an action. It does so only when no other Logitech program runs, and never
 for a control it did not write down.
 
+## The thumb wheel done by PeriHub (experimental)
+
+Only where the button actions are allowed (the MX Master 3S For Business, see below), the thumb wheel can be given
+actions like a button, for every app or per app: **scroll sideways**, **zoom** (Ctrl held around one notch of the
+scroll wheel) or **volume** (the media keys volume up `0xE9` and down `0xEA`), or nothing. In the rules and in the
+list of what PeriHub took, the id `0x2150` stands for it (no 0x1B04 control has such an id).
+
+- **Diverting** (Solaar's `ThumbMode`): `0x2150` function 2, `[mode, direction]`: bit `0x01` of the first byte
+  sends the rotation to software instead of scrolling; the second byte (bit `0x01` inverted) is sent back as
+  function 1 read it, so the direction does not change. Giving it back clears the bit the same way. Each write is
+  read back with function 1. A thumb wheel another program diverted (the bit already set when PeriHub looks) is
+  left alone.
+- **Rotation** (Solaar's rule engine): `0x2150` event 0: bytes 0-1 the rotation since the last notification,
+  signed 16-bit big-endian; byte 4 is `0` or `1` when the wheel starts turning, and PeriHub then drops what was
+  left over from the turn before. PeriHub adds the rotation up and does one notch of the action every *step* units
+  (5 unless the rule says, 1 to 1000). Negative rotation is "up" in Solaar's rules: PeriHub zooms in and turns the
+  volume up with it, and scrolls left; which way the wheel turns for each has not been checked on a real mouse.
+
+It is taken, given back, written down for a crash and taken back at the next start exactly as the buttons are
+(`taken-buttons/`, the same file). The **scroll wheel is never diverted** (`0x2121`'s diverted bit is always sent
+back as read): if PeriHub stopped without giving it back, the mouse could not scroll until it reset.
+
+## Not done, and why
+
+- **Logitech Flow** (moving the pointer and the clipboard between computers) needs a program on each computer
+  talking over the network; PeriHub only talks to the devices of this computer.
+- **Easy-Switch**: read and shown (`0x1814` function 0), never switched (function 1 takes the device away).
+- **MX Keys backlight (`0x1982`)**: read and shown; writing it is not offered, because no public source says
+  whether function 1 is kept in the keyboard's memory, and no report shows a write and a power cycle
+  ([logitech-keyboard-state.md](logitech-keyboard-state.md)).
+- **Fn keys of the MX Keys**: no public source documents how the MX Keys swaps them, and the reports of #173 and
+  #181 show no feature for it.
+
 ## Coverage and limits of #179
 
 The capture supplies the feature indexes and DPI range. The tester verified setting and restoring DPI.
 Wheel settings, control flags, diversion notifications and restore failures are exercised with synthetic replies.
-The Easy-Switch reply added to the replay is synthetic. Wheel speed scaling, thumb-wheel actions, Flow and
-switching hosts have no implementation here. MX Keys (#173) and MX Keys Mini (#181) keep their read-only
+The Easy-Switch reply added to the replay is synthetic. Wheel speed scaling, Flow and switching hosts have no implementation here; thumb-wheel actions are synthetic too. MX Keys (#173) and MX Keys Mini (#181) keep their read-only
 keyboard capabilities; neither report demonstrates Fn assignments or writable backlight settings.
 
 PeriHub reads the wheel and remap values before changing them and compares each write with a fresh read.
@@ -153,3 +185,6 @@ focus backend; if it cannot identify an app, only the actions for every app coun
   `0x22`/`0x33` (the same with raw XY), or with anything after the remapping: a persistent divert, the "force raw
   XY" flag and the analytics flags are never sent.
 - Diverting any control other than Back, Forward and Gesture.
+
+Button and thumb wheel actions are offered only on the MX Master 3S For Business, the model of #179's test report
+(`actions_changeable` in `logitech.rs`); on other MX models the page says they need a test report first.

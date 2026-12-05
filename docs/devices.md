@@ -125,9 +125,12 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
     back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
     (0x1814) is shown, never changed: switching would take it away from this computer. Nobody has tried them on a
-    real device yet. On the MX Master 3S For Business, PeriHub can also handle Back, Forward and Gesture while running.
-    Rules can be for every app or for given apps: a button with rules for given apps only is taken while one of
-    them is in focus, and keeps its own action in the others.
+    real device yet. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
+    Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
+    software actions wait for a test report. Rules can be for every app or for given apps: a button with rules for
+    given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
+    (it needs a program on each computer), switching Easy-Switch, diverting the scroll wheel, and writing the MX Keys
+    backlight (whether it is kept in the keyboard's memory is not known).
     See [protocols/logitech-mouse-controls.md](protocols/logitech-mouse-controls.md).
   - 👁 Everything else is only read.
   - 👁 **Lighting**, on a device with the HID++ lighting features of the newer keyboards (0x8040
