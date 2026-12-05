@@ -82,7 +82,9 @@
     cleanup = [];
     result = null;
     error = null;
-    status = info.windows ? "Waiting for administrator rights…" : "Waiting for your password…";
+    status = info.windows
+      ? "Waiting for administrator rights… Windows asks in its own window, which may open behind this one or flash in the taskbar."
+      : "Waiting for your password…";
     phase = "starting";
     try {
       await api.usbRecordStart(device);
@@ -223,6 +225,13 @@
     <div class="notice info">Recording cancelled: nothing was kept.</div>
   {:else if phase === "failed"}
     <div class="notice error" role="alert">The recording failed: {error}</div>
+    {#if info.windows}
+      <p class="small muted">
+        Nothing is sent anywhere. You can still send the request without a recording. To try again, install USBPcap
+        yourself (from desowin.org/usbpcap, or with Wireshark) and restart Windows: PeriHub then uses it and leaves it
+        installed. PeriHub's log (Settings, Open log folder) has the details.
+      </p>
+    {/if}
   {/if}
 
   {#each cleanup as line, i (i)}
