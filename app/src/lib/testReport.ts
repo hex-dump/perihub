@@ -285,6 +285,7 @@ export function wantedControlsText(w: ControlsWanted | undefined): string {
   if (w.high_resolution !== null) parts.push(`high resolution ${w.high_resolution ? "on" : "off"}`);
   if (w.wheel_inverted !== null) parts.push(`wheel ${w.wheel_inverted ? "inverted" : "not inverted"}`);
   if (w.thumb_inverted !== null) parts.push(`thumb wheel ${w.thumb_inverted ? "inverted" : "not inverted"}`);
+  if (w.actions?.length) parts.push(`${w.actions.length} software button rule${w.actions.length === 1 ? "" : "s"} (${w.actions.filter(r => r.gesture).length} gesture, ${w.actions.filter(r => r.app).length} app-specific)`);
   for (const r of w.remaps) parts.push(`${cidText(r.control)} does ${cidText(r.to)}`);
   return parts.join(", ") || "none";
 }
@@ -293,7 +294,7 @@ export function wantedControlsText(w: ControlsWanted | undefined): string {
 export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[] {
   const lines: string[] = [];
   if (c.smartshift) {
-    lines.push(`Wheel (0x2110): ${smartShiftText(c.smartshift)} (default threshold ${c.smartshift.default_threshold})`);
+    lines.push(`Wheel (${c.smartshift.enhanced ? "0x2111" : "0x2110"}): ${smartShiftText(c.smartshift)} (default threshold ${c.smartshift.default_threshold})`);
   }
   const w = c.hires_wheel;
   if (w) {
@@ -314,8 +315,8 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
     });
     lines.push(`Buttons (0x1b04): ${text.join("; ")}`);
   }
-  if (c.hosts) lines.push(`Easy-Switch (0x1814): computer ${c.hosts.current + 1} of ${c.hosts.count}`);
   lines.push(`Wheels and buttons set by PeriHub at every connection: ${wantedControlsText(saved)}`);
+  if (saved?.actions?.length) lines.push("Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.");
   if (c.replies.length) lines.push(`Wheel and button replies: ${c.replies.join("; ")}`);
   return lines;
 }
@@ -391,6 +392,9 @@ export function receiverTest(
         `DPI set by PeriHub at every connection: ${live.saved_dpi ?? "none"}`,
       );
       if (live.controls) lines.push(...controlsLines(live.controls, live.saved_controls));
+      if (live.taken_buttons?.length) lines.push(`Buttons handled by PeriHub: ${live.taken_buttons.map(cidText).join(", ")}`);
+      if (live.buttons_waiting) lines.push(`Software buttons waiting: ${live.buttons_waiting}`);
+      if (live.controls_error) lines.push(`Wheel or button error: ${live.controls_error}`);
       if (live.lighting) {
         const l = live.lighting;
         const control =

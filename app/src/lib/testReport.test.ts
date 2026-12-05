@@ -693,7 +693,7 @@ describe("the transcript at the end of a test report", () => {
 });
 
 describe("controlsLines (issue #179)", () => {
-  it("tells the wheels, buttons and Easy-Switch, what PeriHub sets and every reply", () => {
+  it("reports wheel and button settings, app-only diversion and replies without naming private apps", () => {
     const lines = controlsLines(
       {
         smartshift: { free_spin: false, threshold: 10, default_threshold: 10 },
@@ -704,19 +704,18 @@ describe("controlsLines (issue #179)", () => {
           { cid: 0x53, task: 0x3c, flags: 0x31, position: 0, group: 3, group_mask: 4, mapped_to: 0x56, reporting: 0, targets: [0x53, 0x56] },
           { cid: 0xc3, task: 0xa9, flags: 0x31, position: 0, group: 4, group_mask: 4, mapped_to: 0xc3, reporting: 1, targets: [0xc3, 0x56] },
         ],
-        hosts: { count: 3, current: 1 },
         replies: ["2110 function 0: 02 0a 0a"],
         read_errors: [],
       },
-      { smartshift: { free_spin: false, threshold: 255 }, high_resolution: null, wheel_inverted: true, thumb_inverted: null, remaps: [{ control: 0x53, to: 0x56 }] },
+      { smartshift: { free_spin: false, threshold: 255 }, high_resolution: null, wheel_inverted: true, thumb_inverted: null, remaps: [{ control: 0x53, to: 0x56 }], actions: [{control: 0xc3, gesture: "up", app: "private-app", action: {type: "nothing"}}] },
     );
     expect(lines).toEqual([
       "Wheel (0x2110): ratchet, free spin past 10 (default threshold 10)",
       "Wheel (0x2121): high resolution off, inverted, 15 steps per notch, ratchet switch ratcheted",
       "Thumb wheel (0x2150): not inverted, diverted to a program",
       "Buttons (0x1b04): Left click (0050), fixed; Back (0053) does Forward (0056); Gesture button (00c3), diverted to a program",
-      "Easy-Switch (0x1814): computer 2 of 3",
-      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, Back (0053) does Forward (0056)",
+      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific), Back (0053) does Forward (0056)",
+      "Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
       "Wheel and button replies: 2110 function 0: 02 0a 0a",
     ]);
   });

@@ -593,6 +593,12 @@ export interface LogitechLive {
   controls_changeable?: boolean;
   /** What PeriHub sets on its wheels and buttons every time it connects. */
   saved_controls?: ControlsWanted;
+  actions_changeable?: boolean;
+  software_buttons?: number[];
+  taken_buttons?: number[];
+  buttons_waiting?: string | null;
+  controls_error?: string | null;
+  restore_available?: boolean;
 }
 
 /** A button or key of HID++ 0x1b04. */
@@ -616,7 +622,7 @@ export interface MouseControl {
 /** The wheels, buttons and Easy-Switch of a Logitech device PeriHub knows by its features. */
 export interface MouseControls {
   /** 0x2110: free spin or ratchet, and the speed past which a ratcheted wheel spins freely (255: never). */
-  smartshift: { free_spin: boolean; threshold: number; default_threshold: number } | null;
+  smartshift: { free_spin: boolean; threshold: number; default_threshold: number; enhanced?: boolean } | null;
   hires_wheel: {
     multiplier: number;
     has_invert: boolean;
@@ -629,8 +635,6 @@ export interface MouseControls {
   } | null;
   thumbwheel: { diverted: boolean; inverted: boolean } | null;
   controls: MouseControl[];
-  /** 0x1814: how many computers it can switch between, and which one it is on (0-based). */
-  hosts: { count: number; current: number } | null;
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];
@@ -643,6 +647,22 @@ export interface ControlsWanted {
   wheel_inverted: boolean | null;
   thumb_inverted: boolean | null;
   remaps: { control: number; to: number }[];
+  actions?: ButtonRule[];
+}
+
+export type SoftwareButtonAction =
+  | { type: "keys"; modifiers: number; key: number }
+  | { type: "mouse"; buttons: number }
+  | { type: "media"; usage: number }
+  | { type: "dpi_shift"; dpi: number }
+  | { type: "dpi_cycle"; values: number[] }
+  | { type: "nothing" };
+
+export interface ButtonRule {
+  control: number;
+  app: string | null;
+  gesture: "up" | "down" | "left" | "right" | "tap" | null;
+  action: SoftwareButtonAction;
 }
 
 /** One change of a wheel or a button, as the core takes it. */
@@ -1180,6 +1200,8 @@ export const api = {
   /** Experimental: changes a wheel or a button in the device's RAM, and again every time it connects. */
   logitechSetControl: (receiverId: number, slot: number, change: ControlChange) =>
     invoke<void>("logitech_set_control", { receiverId, slot, change }),
+  logitechSetActions: (receiverId: number, slot: number, rules: ButtonRule[]) =>
+    invoke<void>("logitech_set_actions", { receiverId, slot, rules }),
   logitechResetControls: (receiverId: number, slot: number) =>
     invoke<void>("logitech_reset_controls", { receiverId, slot }),
   logitechDriveLights: (receiverId: number, slot: number, look: LightsLook) =>

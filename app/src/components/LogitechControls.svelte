@@ -3,10 +3,11 @@
   // Master 3S (HID++ 0x2110 SmartShift, 0x2121 high-resolution wheel, 0x2150 thumb wheel, 0x1b04 buttons,
   // 0x1814 Easy-Switch). Changes are experimental: they go to the device's RAM, and PeriHub sets them again
   // every time the device connects. Easy-Switch is only read: switching would take the device away.
-  import { api, errorText, type ControlChange, type LogitechLive, type MouseControl } from "../lib/api";
+  import { api, errorText, type ButtonRule, type ControlChange, type LogitechLive, type MouseControl } from "../lib/api";
   import { controlName } from "../lib/logitechFeatures";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
+  import LogitechActions from "./LogitechActions.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import Status from "./Status.svelte";
 
@@ -30,12 +31,12 @@
   const changeable = $derived(!!live.controls_changeable && open);
   const saved = $derived(live.saved_controls);
   const anySaved = $derived(
-    !!saved &&
+    live.restore_available || !!saved &&
       (saved.smartshift !== null ||
         saved.high_resolution !== null ||
         saved.wheel_inverted !== null ||
         saved.thumb_inverted !== null ||
-        saved.remaps.length > 0),
+        saved.remaps.length > 0 || !!saved.actions?.length),
   );
   /** The "No warranty" box is asked once per model, apart from the DPI's. */
   const warrantyKey = $derived(`controls:${name}`);
@@ -67,7 +68,7 @@
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
   /** The change waiting for the "No warranty" box. */
-  let pending = $state<{ change: ControlChange; label: string } | null>(null);
+  let pending = $state<(() => void) | null>(null);
   let understood = $state(false);
 
   async function run(label: string, task: () => Promise<void>, done: string) {
@@ -86,12 +87,18 @@
     freeSpin = highRes = thumbInverted = null;
   }
 
+  function guarded(task: () => void) {
+    if (busy || readOnly.on || !changeable) return;
+    if (noWarrantyAccepted(warrantyKey)) task();
+    else pending = task;
+  }
+
   function send(change: ControlChange, label: string) {
-    if (!noWarrantyAccepted(warrantyKey)) {
-      pending = { change, label };
-      return;
-    }
-    run("Sending it to the " + kind + "…", () => api.logitechSetControl(receiverId, slot, change), label);
+    guarded(() => run("Sending it to the " + kind + "…", () => api.logitechSetControl(receiverId, slot, change), label));
+  }
+
+  function saveRules(rules: ButtonRule[]) {
+    guarded(() => run("Updating button actions…", () => api.logitechSetActions(receiverId, slot, rules), "Button rules saved."));
   }
 
   function confirm() {
@@ -99,7 +106,7 @@
     pending = null;
     understood = false;
     acceptNoWarranty(warrantyKey);
-    if (p) send(p.change, p.label);
+    if (!readOnly.on && changeable) p?.();
   }
 
   function setWheel() {
@@ -255,7 +262,7 @@
               {:else}
                 <span class="muted">{control.targets.length ? "Its own action" : "Fixed"}</span>
               {/if}
-              {#if diverted(control)}<span class="small muted"> · taken by another program</span>{/if}
+              {#if live.taken_buttons?.includes(control.cid)}<span class="small muted"> · handled by PeriHub</span>{:else if diverted(control)}<span class="small muted"> · taken by another program</span>{/if}
             </td>
           </tr>
         {/each}
@@ -267,15 +274,15 @@
     </p>
   {/if}
 
-  {#if controls.hosts}
-    <h3>Easy-Switch</h3>
-    <p class="small muted">
-      On computer {controls.hosts.current + 1} of {controls.hosts.count}. PeriHub does not switch it: the {kind} would
-      leave this computer.
-    </p>
+  {#if changeable && live.actions_changeable}
+    <LogitechActions eligible={live.software_buttons ?? []} controls={controls.controls} rules={saved?.actions ?? []} taken={live.taken_buttons ?? []}
+      disabled={!!busy || readOnly.on || !!pending} dpi={live.dpi !== null} save={saveRules} />
   {/if}
+  {#if live.buttons_waiting}<p role="status">Software buttons waiting: {live.buttons_waiting}</p>{/if}
+  {#if live.controls_error}<p class="notice error" role="alert">{live.controls_error}</p>{/if}
+  {#each controls.read_errors as problem}<p class="notice error">{problem}</p>{/each}
 
-  {#if changeable && anySaved}
+  {#if open && (changeable || live.restore_available) && anySaved}
     <div class="row end">
       <button disabled={!!busy || readOnly.on} onclick={reset}>Back to the device's own wheels and buttons</button>
     </div>
