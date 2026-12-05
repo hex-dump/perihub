@@ -648,7 +648,7 @@ describe("a tested mouse", () => {
   it("saves through its receiver after the No warranty box, with the undo", async () => {
     await open({ ...info, product_id: 0xc08d, model: "G502 HERO Wireless", receiver: true, experimental: true });
     expect(screen.getByText(/Experimental: saving through the receiver/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
     expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
     await changeFirstLevel(1000);
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
@@ -670,7 +670,7 @@ describe("a tested mouse", () => {
     expect(firstLevel().matches(":disabled")).toBe(false);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
     // Issue #4: the tester was asked for a report from this page.
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 });
 

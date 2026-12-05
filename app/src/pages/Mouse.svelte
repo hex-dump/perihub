@@ -16,6 +16,7 @@
   import TestReport from "../components/TestReport.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import { receiverName, receiverTest } from "../lib/testReport";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
@@ -315,7 +316,14 @@
 
 <header class="page-head device-head">
   <div class="col tight grow">
-    <h1>Logitech {info?.model ?? asleep ?? "mouse"}</h1>
+    <div class="row head-title">
+      <h1>Logitech {info?.model ?? asleep ?? "mouse"}</h1>
+      {#if info?.experimental}
+        <Status kind="experimental" label="Experimental" chip />
+      {:else if info && !info.verified}
+        <Status kind="readonly" label="Read-only" chip />
+      {/if}
+    </div>
     <span class="muted small">
       {#if info}
         Firmware {info.firmware.map((f) => `${f.name} ${f.version}`).join(" · ")}
@@ -398,38 +406,36 @@
   {/each}
 {/if}
 {#if info && overBluetooth}
-  <div class="notice info">
+  <ExperimentalNotice lead="Read-only over Bluetooth:" summary="connect through the LIGHTSPEED receiver to change profiles.">
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>Read-only over Bluetooth.</b> PeriHub shows the {info.model}'s profiles, buttons, DPI levels, polling rate and battery
     as the mouse reports them, but it changes nothing while the mouse is connected over Bluetooth: nothing has been written
     to a Logitech mouse that way yet. To change and save its profiles, connect it through its LIGHTSPEED receiver. A mouse
     test report on PeriHub's GitHub page tells whether what you see here matches G HUB.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  </ExperimentalNotice>
 {:else if info?.experimental && info.receiver}
-  <div class="notice error" role="alert">
+  <ExperimentalNotice lead="Experimental:" summary="saving through the receiver is not confirmed on this model yet.">
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>Experimental: saving through the receiver.</b> PeriHub has saved to this memory format with the USB cable, and
     over the radio, as Logitech G HUB does, on one mouse so far (a G502 HERO Wireless on a POWERPLAY mat). You can change and save the {info.model}'s profiles at your own risk:
     every save is backed up, and undone after 15 seconds unless you keep it. Keep the mouse charged and close to its
     receiver while saving. Whether it works or not, please send your feedback with a mouse test report.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  </ExperimentalNotice>
 {:else if info?.experimental}
-  <div class="notice error" role="alert">
+  <ExperimentalNotice lead="Experimental:" summary="not confirmed on this model yet.">
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>Experimental: not tested yet.</b> PeriHub has never saved to a mouse whose memory uses this format (profile
     format {info.onboard.profile_format}, {info.onboard.sector_size}-byte sectors). You can change and save the
     {info.model}'s profiles at your own risk: every save is backed up, and undone after 15 seconds unless you keep it.
     Whether it works or not, please send your feedback with a mouse test report: one report makes this format tested
     for every mouse that uses it.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  </ExperimentalNotice>
 {:else if info && !info.verified}
-  <div class="notice info">
+  <ExperimentalNotice
+    lead="Read-only:"
+    summary={info.receiver && info.writable_format ? "saving through the receiver is not confirmed yet." : "PeriHub cannot write this memory format yet."}
+  >
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver && info.writable_format}
       <b>Read-only through the receiver.</b> PeriHub has not been tested on this mouse's memory format yet (profile
       format {info.onboard.profile_format}, {info.onboard.sector_size}-byte sectors), and it never saves over the radio.
@@ -440,32 +446,24 @@
       at its profiles, but nothing can be changed.
     {/if}
     A mouse test report on PeriHub's GitHub page helps get it supported.
-    {#if info.pending_undo}
-      <p class="small">
-        <b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged. Connect it with its USB
-        cable: PeriHub puts the backup back.
-      </p>
-    {/if}
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  </ExperimentalNotice>
+  {#if info.pending_undo}
+    <p class="small pending">
+      <b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged. Connect it with its USB
+      cable: PeriHub puts the backup back.
+    </p>
+  {/if}
 {:else if info && !info.writable}
-  <div class="notice info">
+  <ExperimentalNotice lead="Saving is off:" summary={info.receiver ? "PeriHub does not save over the radio." : "this memory format cannot be written."}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver}
       Through its {receiverName(info.link?.receiver_id)} PeriHub switches profiles and DPI levels, but it does not save:
       a write over the radio has never been tried. Connect the {info.model} with its USB cable to save.
-      <div class="row report">
-        <TestReport mouse={info} />
-      </div>
     {:else}
       This mouse now reports a memory format PeriHub cannot write (profile format {info.onboard.profile_format},
       {info.onboard.sector_size}-byte sectors): saving is disabled. A mouse test report helps add it.
-      <div class="row report">
-        <TestReport mouse={info} />
-      </div>
     {/if}
-  </div>
+  </ExperimentalNotice>
 {/if}
 {#if info && pendingWrite}
   {#await import("../components/ExperimentalDialog.svelte") then { default: ExperimentalDialog }}
@@ -878,6 +876,15 @@
 
   .saved {
     color: var(--ok);
+  }
+
+  .head-title {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pending {
+    margin: -8px 0 14px;
   }
 
   .report {

@@ -19,11 +19,11 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_x64-setup.exe">Windows installer</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub-0.9.9-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub-0.10.0-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -46,10 +46,12 @@
 | **Logitech G502 X Wireless** mouse, with its cable | ✅ ([#15](https://github.com/hex-dump/perihub/issues/15)) | Not yet ¹ | Profiles, DPI, buttons and macros, confirmed by a user on a real mouse |
 | **Logitech G300** mouse | ✅ ([#21](https://github.com/hex-dump/perihub/issues/21)) | Not yet | Its three profiles, read and edited, confirmed by a user on a real G300 |
 | **SteelSeries Rival 700 / Rival 710** mouse | ✅ ([#97](https://github.com/hex-dump/perihub/issues/97)) | Not yet | Recognized and read without errors by a user; nobody has reported a DPI or polling rate change yet |
+| **SteelSeries Apex Pro** keyboard | ✅ ([#111](https://github.com/hex-dump/perihub/issues/111)) | Not yet | Confirmed by a user on a real keyboard: one colour for the whole keyboard and for groups of keys, and a picture on the display. Firmware and brightness are read; nobody has reported a brightness change yet |
+| **Razer Naga Trinity** mouse | ✅ ([#163](https://github.com/hex-dump/perihub/issues/163)) | Not yet | DPI and polling rate, confirmed by a user on a real mouse |
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-Hundreds more are recognized, as experimental or read-only: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->347<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->246<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->65<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -119,10 +121,10 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Logitech G500s, G700s** with a cable, whose software Logitech no longer offers | 🧪 Read the profile in use; the DPI in use can be changed, not saved; their memory is never written |
 | **Logitech G9, G9x, G500, G700** with a cable | 👁 Profile in use, DPI, polling rate and buttons |
 | <!-- generated: count Corsair:mouse -->26<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard -->23<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, SCIMITAR, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk |
-| <!-- generated: count razer -->76<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and the Viper V3 Pro and Pro SE behind their own dongle | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->28<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->27<!-- end generated --> of them one colour can be sent without saving it |
-| <!-- generated: count razer-keyboard -->69<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V4 Mini HyperSpeed: also changes the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only that one for now |
+| <!-- generated: count razer:experimental -->75<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and the Viper V3 Pro and Pro SE behind their own dongle | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->28<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->27<!-- end generated --> of them one colour can be sent without saving it |
+| <!-- generated: count razer-keyboard -->69<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V3 and V4 families, Huntsman, Ornata V3, Cynosa V2 (<!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> models, facts from OpenRazer): also change the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only the V4 Mini HyperSpeed for now, the others on Windows |
 | <!-- generated: count steelseries-mice:experimental -->32<!-- end generated --> more **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu) | 🧪 They cannot report their settings: DPI, polling rate, colours and effects are sent one at a time, never saved to the mouse |
-| <!-- generated: count steelseries-apex -->4<!-- end generated --> **SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5** keyboards | 🧪 Firmware and brightness read, the brightness can be changed at your own risk; one colour for the whole keyboard or for a group of keys, back to the keyboard's own lighting, and the display, sent one at a time and not saved |
+| <!-- generated: count steelseries-apex:experimental -->3<!-- end generated --> **SteelSeries Apex 7, Apex 7 TKL and Apex 5** keyboards | 🧪 Firmware and brightness read, the brightness can be changed at your own risk; one colour for the whole keyboard or for a group of keys, back to the keyboard's own lighting, and the display, sent one at a time and not saved |
 | <!-- generated: count asus -->21<!-- end generated --> **ASUS ROG and TUF mice** (Chakram, Gladius II, Keris, Spatha X, Strix Impact, TUF Gaming M3…) | 🧪 Read; DPI, polling rate, button response, angle snapping and lighting can be changed at your own risk |
 | <!-- generated: count glorious -->3<!-- end generated --> **Glorious mice** (Model O/O-, Model D, Model O Eternal) with a cable | 🧪 Read; on Linux DPI and polling rate can be saved at your own risk, on Windows read-only for now |
 | <!-- generated: count pulsar -->7<!-- end generated --> **Pulsar mice** (Xlite, X2, X2H, X2A, Xlite v4, X3, X3 LHD) on their USB cable | 🧪 Read; DPI, polling rate, debounce time, angle snapping, ripple control and motion sync can be saved at your own risk |
@@ -354,7 +356,7 @@ scoop install perihub-scoop/perihub
 | Fedora, openSUSE | `PeriHub-…-1.x86_64.rpm` |
 | Arch, CachyOS | the `perihub-bin` package, built from this repository (below) |
 | Any, with Flatpak | `PeriHub_…_x86_64.flatpak` (below) |
-| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it |
+| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it ([listed on AppImageHub](https://appimage.github.io/PeriHub/)) |
 
 On Arch-based distributions, until `perihub-bin` is on the AUR (the `aur` branch holds the PKGBUILD of the latest release):
 
@@ -374,11 +376,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: install the
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.9.9: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.10.0: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.9.9/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.10.0/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 

@@ -776,6 +776,8 @@ mod tests {
             read_only: false,
             read_errors: Vec::new(),
             layout: None,
+            easy_switch: None,
+            backlight: None,
             transcript: String::new(),
         };
         (LogitechTask::open(dev, device, saved, LightsMemory::default()), mouse)
@@ -887,6 +889,8 @@ mod tests {
                 battery_reply: None,
                 read_only: false,
                 layout: None,
+                easy_switch: None,
+                backlight: None,
                 transcript: String::new(),
                 read_errors: Vec::new(),
             }

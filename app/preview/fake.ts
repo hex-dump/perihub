@@ -145,7 +145,7 @@ export const answers: Record<string, unknown> = {
 if (typeof location !== "undefined" && new URLSearchParams(location.search).get("devices") === "more") {
   // &quiet: no one-time prompt to send a test report, as if it had been shown already (the screenshots).
   if (new URLSearchParams(location.search).has("quiet")) {
-    localStorage.setItem("perihub.confirmPrompted", JSON.stringify(["1b1c:1b7a", "1532:0084", "1e7d:2dcd"]));
+    localStorage.setItem("perihub.confirmPrompted", JSON.stringify(["1b1c:1b7a", "1532:0084", "1532:0099", "1e7d:2dcd", "046d:c08b", "046d:c547-1", "046d:c547-2"]));
   }
   live.battery = { percent: 12, estimated: false, state: "discharging" };
   status.corsair = [
@@ -236,4 +236,167 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
       raw: [],
     },
   ];
+}
+
+// ?devices=more&mouse=experimental | readonly: the G502 as a mouse of a memory format nobody has tested (saves
+// are an experiment) or one PeriHub cannot write (read-only), to look at those two pages of the Mouse section.
+{
+  const which = new URLSearchParams(typeof location !== "undefined" ? location.search : "").get("mouse");
+  if (which === "experimental") {
+    mouse.verified = false;
+    mouse.experimental = true;
+    mouse.writable_format = true;
+  } else if (which === "readonly") {
+    mouse.verified = false;
+    mouse.experimental = false;
+    mouse.writable_format = false;
+    mouse.writable = false;
+  }
+}
+
+// ?devices=more&extra also lists a Razer mouse that stores its settings (Apply and Save to memory, a mode and a colour
+// per light, buttons as read), two QMK keyboards and a LIGHTSPEED receiver with a mouse whose DPI PeriHub can
+// change and a keyboard it only reads: the pages of the experimental and read-only states of every section.
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("devices") === "more" && new URLSearchParams(location.search).has("extra")) {
+  status.peripherals.unshift({
+    key: "1532:0099",
+    vendor_id: 0x1532,
+    product_id: 0x0099,
+    brand: "Razer",
+    model: "Basilisk V3",
+    kind: "mouse",
+    source: "OpenRazer (facts only)",
+    tested: false,
+    profiles: 1,
+    firmware: "2.00",
+    battery: null,
+    active_profile: null,
+    active_dpi: 2,
+    readable: true,
+    settings: {
+      dpi_levels: [800, 1600, 3200],
+      polling_hz: 1000,
+      options: { scroll_mode: 0 },
+      leds: [
+        { mode: 1, brightness: 80, color: "#44d62c" },
+        { mode: 0, brightness: 40, color: "#000000" },
+      ],
+    },
+    limits: {
+      dpi: { min: 100, max: 26000, step: 100 },
+      polling_hz: [125, 500, 1000],
+      options: [{ id: "scroll_mode", label: "Scroll wheel", values: [[0, "Tactile"], [1, "Free spin"]] }],
+      leds: [
+        { name: "Logo", modes: [[0, "Off"], [1, "Static"], [2, "Breathing"]], brightness_step: 1, color: true },
+        { name: "Scroll wheel", modes: [], brightness_step: 1, color: false },
+      ],
+    },
+    buttons: [
+      { name: "Left button", action: "Left click" },
+      { name: "Right button", action: "Right click" },
+      { name: "Side button 1", action: "Back" },
+      { name: "Side button 2", action: "Forward" },
+    ],
+    details: [],
+    blind: [],
+    editable: true,
+    can_save: true,
+    changes_stay: false,
+    problem: null,
+    pending_undo: false,
+    raw: [],
+  } as PeripheralInfo);
+  // A Razer keyboard with the lighting changes (BlackWidow V3): brightness, game mode, macro light, effects, a colour.
+  status.peripherals.unshift({
+    key: "1532:024e",
+    vendor_id: 0x1532,
+    product_id: 0x024e,
+    brand: "Razer",
+    model: "BlackWidow V3",
+    kind: "keyboard",
+    source: "OpenRazer (facts only)",
+    tested: false,
+    profiles: 1,
+    firmware: "1.02",
+    battery: null,
+    active_profile: null,
+    active_dpi: null,
+    readable: true,
+    settings: {
+      dpi_levels: [],
+      polling_hz: null,
+      options: { game_mode: 0 },
+      leds: [{ mode: 0, brightness: 70, color: "#000000" }],
+    },
+    limits: {
+      dpi: null,
+      polling_hz: [],
+      options: [{ id: "game_mode", label: "Game mode", values: [[0, "Off"], [1, "On"]] }],
+      leds: [{ name: "Keyboard", modes: [], brightness_step: 1, color: false }],
+    },
+    buttons: [],
+    details: [],
+    blind: [
+      { id: "color", label: "One colour, not saved", kind: { type: "color" }, last: null },
+      {
+        id: "effect",
+        label: "Lighting effect, saved in the keyboard",
+        kind: {
+          type: "effect",
+          effects: [
+            { name: "Off (no effect)", colors: 0, speeds: [] },
+            { name: "Wave, left to right", colors: 0, speeds: [] },
+            { name: "Reactive, one colour", colors: 1, speeds: [[1, "Short"], [2, "Medium"], [3, "Long"]] },
+            { name: "Starlight, two colours", colors: 2, speeds: [[1, "Slow"], [2, "Medium"], [3, "Fast"]] },
+          ],
+        },
+        last: null,
+        remembered: true,
+      },
+      { id: "macro_effect_unsaved", label: "Macro light, not saved", kind: { type: "choice", values: ["Off", "Static", "Blinking"] }, last: null },
+    ],
+    editable: true,
+    can_save: false,
+    changes_stay: true,
+    problem: null,
+    pending_undo: false,
+    raw: [],
+  } as PeripheralInfo);
+  status.qmk = [
+    { key: "feed:0001", vendor_id: 0xfeed, product_id: 1, brand: "Keychron", name: "Q1", vial: true, enabled: true, open: true, denied: false },
+    { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "Custom", name: "Lily58", vial: false, enabled: false, open: false, denied: false },
+  ] as typeof status.qmk;
+  const none = { min: 0, max: 0, step: 0, list: [] as number[] };
+  const device = (slot: number, name: string, kind: number, extra: Record<string, unknown>) => ({
+    slot, name, kind, protocol: "4.2", wireless_id: null, device_info: null, firmware: ["RBM 21.00"], features: [],
+    dpi: null, dpi_extended: null, report_rates_ms: [], onboard: null, lighting: null, led_zones: [], battery: null,
+    battery_reply: null, read_only: false, read_errors: [], ...extra,
+  });
+  void none;
+  status.receivers = [
+    {
+      product_id: 0xc547, name: "LIGHTSPEED receiver", collections: [], bolt: false, unifying: false, reachable: true,
+      denied: false, open_slots: [1], slots: [], direct: false,
+      unsupported: [
+        device(1, "G305", 3, {
+          dpi: { min: 200, max: 12000, step: 50, list: [] },
+          report_rates_ms: [1, 2, 4, 8],
+          battery: { percent: 80, estimated: false, state: "discharging" },
+        }),
+        device(2, "G613", 0, {
+          read_only: true,
+          lighting: {
+            brightness: { min: 0, max: 100, steps: 0, on_off: false },
+            effects: null,
+            keys: [],
+            layout: 1,
+            errors: [],
+          },
+        }),
+      ],
+    },
+  ] as unknown as typeof status.receivers;
+  answers.qmk_access = { allowed: [], supported: true, manual_install: [], manual_remove: "" };
+  answers.logitech_live = { battery: { percent: 80, estimated: false, state: "discharging" }, dpi: 1600, saved_dpi: null, lighting: null,
+    host: null, gave_back: null, saved_look: null, host_log: null, drive_at_start: false, waiting: null };
 }

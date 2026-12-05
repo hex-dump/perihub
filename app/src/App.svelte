@@ -25,7 +25,7 @@
   import type { ReleaseNotes } from "./lib/changelog";
   import { notesToShow } from "./lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
-  import { markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
+  import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
 
@@ -217,10 +217,28 @@
   // scan is over (see `unconfirmedDevices`).
   let promptKey = $state<string | null>(null);
   const seenPrompts = new Set<string>();
-  const prompt = $derived(unconfirmedDevices(status).find((d) => d.key === promptKey) ?? null);
+  /** The device whose own page is open says it is unconfirmed itself (its notice has the same button). */
+  const promptPageOpen = (d: Unconfirmed): boolean => {
+    const t = d.candidate.target;
+    switch (t.type) {
+      case "mouse":
+        return page === "mouse";
+      case "corsair":
+        return page === "corsair" && corsairShown?.product_id === t.info.product_id;
+      case "peripheral":
+        return page === "peripheral" && peripheralShown?.key === t.info.key;
+      case "logitech":
+        return page === "logitech" && logitechShown?.device.slot === t.device.slot && logitechShown.receiver.product_id === t.receiver.product_id;
+      default:
+        return false;
+    }
+  };
+  const promptKnown = $derived(unconfirmedDevices(status).find((d) => d.key === promptKey) ?? null);
+  // Hidden, not dropped, while that device's page is open: it is back on any other page.
+  const prompt = $derived(promptKnown && !promptPageOpen(promptKnown) ? promptKnown : null);
   $effect(() => {
-    if (prompt) return;
-    const next = nextToPrompt(status, seenPrompts);
+    if (promptKnown) return;
+    const next = nextToPrompt(status, seenPrompts, promptPageOpen);
     promptKey = next?.key ?? null;
     if (next) {
       seenPrompts.add(next.key);
