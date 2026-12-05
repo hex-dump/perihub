@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PeriHub</title>
+    <!-- The picture at the top of the README: the keyboard page, and the mouse page in front of it. -->
+    <style>
+      html, body { margin: 0; width: 1500px; height: 990px; overflow: hidden; }
+      body {
+        background: radial-gradient(ellipse at 88% 8%, rgba(214, 59, 255, 0.2), transparent 55%),
+          radial-gradient(ellipse at 6% 100%, rgba(255, 106, 43, 0.18), transparent 50%), #0e0f13;
+        position: relative;
+      }
+      .bar { position: absolute; inset: 0 0 auto 0; height: 6px; background: linear-gradient(90deg, #ff5a1f, #d63bff 55%, #2f8bff); }
+      iframe {
+        position: absolute; width: 1160px; height: 780px; border: 0; transform-origin: top left; border-radius: 18px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 0 2px #2a2e39;
+      }
+      .keyboard { left: 48px; top: 48px; transform: scale(0.88); }
+      .mouse { left: 768px; top: 504px; transform: scale(0.6); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8), 0 0 0 3px #3a3f4c; }
+    </style>
+  </head>
+  <body>
+    <div class="bar"></div>
+    <iframe class="keyboard" src="./index.html#keyboard" title="PeriHub: keyboard"></iframe>
+    <iframe class="mouse" src="./index.html#mouse:performance" title="PeriHub: mouse"></iframe>
+    <!-- ?settle (Firefox screenshots, see scripts/screenshots.mjs) goes on to the interface inside. -->
+    <script>
+      if (location.search.includes("settle"))
+        for (const frame of document.querySelectorAll("iframe")) frame.src = frame.src.replace("#", "?settle#");
+    </script>
+  </body>
+</html>

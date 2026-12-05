@@ -2778,9 +2778,11 @@ mod tests {
         );
     }
 
-    /// A G502 Proteus Core's 0x1300 answers, as libratbag's issue #975 shows them from a real one (its debug log, with
-    /// every request and answer): three lights, the DPI indicators (type 2, 3 LEDs, off or on), the profile indicators
-    /// (type 3, 3 LEDs, off or on) and the logo (type 4, 1 LED, breathing), and what each showed at that moment.
+    /// A G502 Proteus Core's 0x1300 answers, as PeriHub 0.9.9 read them from a real one (issue #193, replayed byte for
+    /// byte in `logitech-g502-proteus-core-193.json`): three lights, the DPI indicators (type 2, 3 LEDs, off or on),
+    /// the profile indicators (type 3, 3 LEDs, off or on) and the logo (type 4, 1 LED, breathing). The answers to
+    /// function 1 are the ones libratbag's issue #975 logs for another G502 Proteus Core; the states are what each
+    /// light showed at that moment, and differ (see [`libratbag_975_states`]).
     fn proteus_core_lights() -> Sim {
         let (memory, onboard) = g502_memory();
         let mut sim = Sim::new(memory, onboard);
@@ -2790,9 +2792,15 @@ mod tests {
             vec![0x01, 0x03, 0x03, 0x00, 0x03, 0x00],
             vec![0x02, 0x04, 0x01, 0x00, 0x80, 0x00],
         ];
-        sim.sw_led_state =
-            vec![vec![0x00, 0x02, 0x00, 0x00], vec![0x01, 0x01, 0x00, 0x00], vec![0x02, 0x80, 0x00, 0x20, 0x00]];
+        // Issue #193: both groups of indicators off, the logo breathing with 0x61 after its zero byte.
+        sim.sw_led_state = vec![vec![0x00, 0x01], vec![0x01, 0x01], vec![0x02, 0x80, 0x00, 0x61]];
         sim
+    }
+
+    /// The states of the three lights in libratbag's issue #975 (its first read of function 4, from another G502
+    /// Proteus Core): the DPI indicators showed "on" there, and the logo's number was 0x20 (0x1E in its later reads).
+    fn libratbag_975_states() -> Vec<Vec<u8>> {
+        vec![vec![0x00, 0x02, 0x00, 0x00], vec![0x01, 0x01, 0x00, 0x00], vec![0x02, 0x80, 0x00, 0x20, 0x00]]
     }
 
     #[test]
@@ -2803,11 +2811,23 @@ mod tests {
         let task = MouseTask::open(dev, model_of(0xC07D), false).unwrap();
         assert!(task.info.led_zones.is_empty());
         let led = |index, kind, count, modes, mode| SwLed { index, kind, count, modes, mode: Some(mode) };
-        assert_eq!(task.info.sw_leds, [led(0, 2, 3, 0x03, 0x02), led(1, 3, 3, 0x03, 0x01), led(2, 4, 1, 0x80, 0x80)]);
+        // What the report of issue #193 shows: both groups of indicators off, the logo breathing.
+        assert_eq!(task.info.sw_leds, [led(0, 2, 3, 0x03, 0x01), led(1, 3, 3, 0x03, 0x01), led(2, 4, 1, 0x80, 0x80)]);
         // Functions 0, 1 and 4 only: nothing that sets a light or hands the lights to a program.
         let index = SW_LED_SIM_FEATURES.iter().position(|&f| f == feature::LED_SW_CONTROL).unwrap() as u8;
         let asked: Vec<u8> = requests.lock().unwrap().iter().filter(|r| r[2] == index).map(|r| r[3] >> 4).collect();
         assert_eq!(asked, [0, 1, 4, 1, 4, 1, 4]);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_light_that_shows_on_is_read_as_on() {
+        // The states libratbag's issue #975 logged: the DPI indicators on, the logo's number another one.
+        let mut sim = proteus_core_lights();
+        sim.sw_led_state = libratbag_975_states();
+        let (task, _) = open_sim(sim, 0xC07D, false);
+        let modes: Vec<Option<u8>> = task.info.sw_leds.iter().map(|led| led.mode).collect();
+        assert_eq!(modes, [Some(0x02), Some(0x01), Some(0x80)]);
         forget_test_files();
     }
 

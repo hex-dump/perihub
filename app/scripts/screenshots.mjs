@@ -2,12 +2,11 @@
 // preview (docs/social-preview.png), from the preview build (vite.preview.config.ts, preview/fake.ts).
 // Output goes to SHOTS_DIR (default: docs/), created if missing: Chrome does not make folders.
 // Needs Chrome or Chromium (CHROME sets its path); if there is none, a Firefox-family browser is used (FIREFOX, else
-// firefox, zen-browser, librewolf). With ffmpeg, it also makes
-// screenshots/tour.gif, the pictures of the mouse and keyboard one after the other, for the top of the README.
+// firefox, zen-browser, librewolf).
 //   npm run screenshots
 import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { build, preview } from "vite";
@@ -19,8 +18,9 @@ const config = resolve(app, "vite.preview.config.ts");
 
 // [file, page as the app's address says it, width, height]
 const shots = [
-  ["screenshots/keyboard-lighting.png", "index.html#keyboard:lighting", 1160, 780],
-  ["screenshots/keyboard-keys.png", "index.html#keyboard:keys", 1160, 780],
+  // The keyboard page is one screen: the drawn keyboard is at the top, the lighting and keys panels under it.
+  ["screenshots/keyboard-lighting.png", "index.html#keyboard:deck", 1160, 780],
+  ["screenshots/keyboard-keys.png", "index.html#keyboard:keymap", 1160, 780],
   ["screenshots/mouse-dpi.png", "index.html#mouse:performance", 1160, 780],
   ["screenshots/mouse-buttons.png", "index.html#mouse:buttons", 1160, 780],
   ["screenshots/mouse-lighting.png", "index.html#mouse:lighting", 1160, 780],
@@ -28,6 +28,8 @@ const shots = [
   ["screenshots/razer-mouse.png", "index.html?devices=more&quiet#peripheral:1532-0084", 1160, 780],
   ["screenshots/corsair-mouse.png", "index.html?devices=more&quiet#corsair:1b7a", 1160, 780],
   ["social-preview.png", "social.html", 1280, 640],
+  // The README's picture at the top: the keyboard page with the mouse page in front of it.
+  ["screenshots/hero.png", "hero.html", 1500, 990],
 ];
 
 function chrome() {
@@ -85,21 +87,3 @@ try {
   await new Promise((done) => server.httpServer.close(done));
 }
 
-// [file in screenshots/, seconds on screen]
-const tour = [["mouse-dpi.png", 2.5], ["mouse-lighting.png", 2.5], ["mouse-buttons.png", 2.5], ["keyboard-lighting.png", 2.5], ["keyboard-keys.png", 2.5]];
-if (spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0) {
-  const work = mkdtempSync(join(tmpdir(), "perihub-tour-"));
-  try {
-    // The concat demuxer needs the last picture twice for its duration to count.
-    const list = tour.map(([file, s]) => `file '${join(docs, "screenshots", file)}'\nduration ${s}`).join("\n") + `\nfile '${join(docs, "screenshots", tour.at(-1)[0])}'\n`;
-    writeFileSync(join(work, "tour.txt"), list);
-    const filter = "fps=2,scale=870:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none";
-    const out = join(docs, "screenshots", "tour.gif");
-    await promisify(execFile)("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(work, "tour.txt"), "-vf", filter, "-loop", "0", out]);
-    console.log("screenshots/tour.gif");
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-} else {
-  console.log("ffmpeg not found: no screenshots/tour.gif");
-}
