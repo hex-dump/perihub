@@ -7,7 +7,7 @@ import type {
   ReportDevice, SwLed,
 } from "./api";
 import { blindText } from "./blind";
-import { effectName, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
+import { effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 
 const LOGITECH = "046d";
@@ -36,7 +36,7 @@ export function ledZoneText(z: LedZone): string {
 /** One light without colour of a test report: "light 0, type 2 (DPI indicators), 3 LEDs, can show off, on, shows on". */
 export function swLedText(l: SwLed): string {
   const leds = `${l.count} LED${l.count === 1 ? "" : "s"}`;
-  return `light ${l.index}, type ${l.kind} (${swLedKind(l.kind)}), ${leds}, can show ${swLedModes(l.modes)}, shows ${swLedMode(l.mode)}`;
+  return `light ${l.index}, type ${l.kind} (${swLedKind(l.kind, english)}), ${leds}, can show ${swLedModes(l.modes, english)}, shows ${swLedMode(l.mode, english)}`;
 }
 
 /** What a device's lighting features told, in a few lines, with every reply as it came: the
@@ -48,7 +48,7 @@ function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
     p ? `${name} ${p.enabled ? "on" : "off"} (${p.colors.join(" ")})` : `${name} not read`;
   // Names only: the ids, settings and periods are in the replies below.
   const zones = e?.zones.map(
-    (z) => `${zoneName(z.location, kind)} (location ${z.location}): ${z.effects.map((f) => effectName(f.id)).join(", ") || "no effects"}`,
+    (z) => `${zoneName(z.location, kind, english)} (location ${z.location}): ${z.effects.map((f) => effectName(f.id, english)).join(", ") || "no effects"}`,
   );
   return [
     `Brightness: ${b ? `${b.min}-${b.max}, ${b.steps} levels${b.on_off ? ", can be turned off" : ""}` : "no 0x8040"}`,
@@ -314,7 +314,7 @@ export function receiverTest(
     const zones = device.led_zones.map(ledZoneText);
     lines.push(
       `${receiver.direct ? `Device index ${device.slot.toString(16).padStart(2, "0")}` : `Slot ${device.slot}`}: ${device.name ?? "name not read"}, HID++ ${device.protocol}`,
-      `Kind: ${kindName(device.kind)}${device.kind === null ? "" : ` (${device.kind})`}`,
+      `Kind: ${kindName(device.kind, english)}${device.kind === null ? "" : ` (${device.kind})`}`,
       `Device info (0x0003): ${device.device_info ?? "not read"}`,
       `Firmware: ${device.firmware.join(", ") || "not read"}`,
       `Features: ${featureList(device.features) || "not read"}`,

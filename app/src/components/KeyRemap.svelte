@@ -3,7 +3,9 @@
   // and a key to change. A key is named by what it sent then; the Fn key and the entries no source describes are
   // never offered.
   import type { KeyAction, PeripheralLimits } from "../lib/api";
+  import type { MessageKey } from "../lib/i18n/index.svelte";
   import { keyActionLabel } from "../lib/keys";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     keys: KeyAction[];
@@ -22,15 +24,15 @@
     const named = limits.factory.flatMap((f, i) => (f ? [{ index: i, name: keyActionLabel(f) }] : []));
     const count = new Map<string, number>();
     for (const e of named) count.set(e.name, (count.get(e.name) ?? 0) + 1);
-    return named.map((e) => ((count.get(e.name) ?? 0) > 1 ? { ...e, name: `${e.name} (entry ${e.index})` } : e));
+    return named.map((e) => ((count.get(e.name) ?? 0) > 1 ? { ...e, name: t("devices.remap.entry", { name: e.name, index: e.index }) } : e));
   });
-  const nameOf = (i: number) => entries.find((e) => e.index === i)?.name ?? `Entry ${i}`;
+  const nameOf = (i: number) => entries.find((e) => e.index === i)?.name ?? t("devices.remap.entryN", { index: i });
   const changed = $derived(entries.filter((e) => !same(keys[e.index], limits.factory[e.index])));
 
-  const GROUPS: [KeyAction["type"], string][] = [["key", "Keys"], ["modifier", "Modifiers"], ["media", "Media"]];
+  const GROUPS: [KeyAction["type"], MessageKey][] = [["key", "devices.remap.keys"], ["modifier", "devices.remap.modifiers"], ["media", "devices.remap.media"]];
   const groups = $derived(
     GROUPS.map(([type, label]) => ({
-      label,
+      label: t(label),
       actions: limits.actions.filter((a) => a.type === type && !(a.type === "key" && a.usage === 0)),
     })),
   );
@@ -55,7 +57,7 @@
             → {keyActionLabel(keys[entry.index])}
             {#if editable}
               <button class="small" {disabled} onclick={() => onchange(entry.index, limits.factory[entry.index]!)}>
-                Put back
+                {t("devices.remap.putBack")}
               </button>
             {/if}
           </td>
@@ -64,25 +66,25 @@
     </tbody>
   </table>
 {:else}
-  <p class="muted small">Every key sends what it sent when PeriHub first read this keyboard.</p>
+  <p class="muted small">{t("devices.remap.unchanged")}</p>
 {/if}
 
 {#if editable}
   <div class="row change">
-    <select aria-label="Key to change" value={selected === null ? "" : String(selected)} {disabled}
+    <select aria-label={t("devices.remap.keyToChange")} value={selected === null ? "" : String(selected)} {disabled}
       onchange={(e) => (selected = e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
-      <option value="">Choose a key…</option>
+      <option value="">{t("devices.remap.choose")}</option>
       {#each entries as entry (entry.index)}<option value={String(entry.index)}>{entry.name}</option>{/each}
     </select>
     {#if selected !== null && current}
-      <span>sends</span>
-      <select aria-label={`What ${nameOf(selected)} sends`} value={JSON.stringify(current)} {disabled}
+      <span>{t("devices.remap.sends")}</span>
+      <select aria-label={t("devices.remap.whatSends", { name: nameOf(selected) })} value={JSON.stringify(current)} {disabled}
         onchange={(e) => pick(e.currentTarget.value)}>
         {#if !limits.actions.some((a) => same(a, current))}
           <option value={JSON.stringify(current)} disabled>{keyActionLabel(current)}</option>
         {/if}
-        <option value={JSON.stringify(limits.factory[selected])}>{keyActionLabel(limits.factory[selected]!)} (as first read)</option>
-        <option value={JSON.stringify(disabledKey)}>Nothing (disabled)</option>
+        <option value={JSON.stringify(limits.factory[selected])}>{t("devices.remap.asFirstRead", { name: keyActionLabel(limits.factory[selected]!) })}</option>
+        <option value={JSON.stringify(disabledKey)}>{t("devices.remap.nothing")}</option>
         {#each groups as group (group.label)}
           <optgroup label={group.label}>
             {#each group.actions as action (JSON.stringify(action))}
@@ -94,7 +96,7 @@
     {/if}
   </div>
   <p class="muted small">
-    The Fn key and the entries no source describes (such as the macro keys) are not offered.
+    {t("devices.remap.notOffered")}
   </p>
 {/if}
 
