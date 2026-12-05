@@ -625,6 +625,11 @@ pub struct HidppDevice {
     /// Taken for each request until its answer (or its time limit): shared by everything PeriHub opens on the
     /// same receiver, so that only one request at a time is on its way to the devices behind it (issue #124).
     bus: receiver::Bus,
+    /// Until when every request gets a line in the log, with how long its answer took (see
+    /// [`Self::trace_requests_for`]).
+    trace_until: Option<Instant>,
+    /// When the device last answered a request (an error it sends back counts: it answered).
+    last_answer: Option<Instant>,
 }
 
 impl HidppDevice {
@@ -694,6 +699,8 @@ impl HidppDevice {
             reopen: None,
             changes: 0,
             bus,
+            trace_until: None,
+            last_answer: None,
         };
         let (major, _) = device.protocol_version()?;
         if major < 2 {
@@ -756,6 +763,33 @@ impl HidppDevice {
         self.changes
     }
 
+    /// For `duration` from now, every request gets a line in the log: the feature, the function and how long its
+    /// answer took (or what went wrong). Never the parameters. App profiles turn it on around a switch, so that the
+    /// log shows, to the millisecond, what reached a mouse that drops off its receiver (issue #124).
+    pub fn trace_requests_for(&mut self, duration: Duration) {
+        self.trace_until = Some(Instant::now() + duration);
+    }
+
+    pub fn tracing_requests(&self) -> bool {
+        self.trace_until.is_some_and(|until| Instant::now() < until)
+    }
+
+    /// How long ago the device last answered a request, if it ever did.
+    pub fn since_last_answer(&self) -> Option<Duration> {
+        self.last_answer.map(|at| at.elapsed())
+    }
+
+    /// The feature at `index`, for the log: its number, or the index if PeriHub did not look it up.
+    fn feature_at(&self, index: u8) -> String {
+        if index == 0 {
+            return "0x0000".into();
+        }
+        self.features
+            .iter()
+            .find(|(_, i)| **i == index)
+            .map_or_else(|| format!("index {index}"), |(feature, _)| format!("{feature:#06x}"))
+    }
+
     /// Sends `packet`. A write the system left pending (Windows) closes the handle, which cancels it, and opens a
     /// new one: the old handle's write slot stays taken otherwise. A read is sent once more on the new handle; a
     /// change is not, since the first one may have reached the device after all. Then the device counts as busy
@@ -804,6 +838,27 @@ impl HidppDevice {
     fn transact(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
         let bus = std::sync::Arc::clone(&self.bus);
         let _turn = receiver::take_turn(&bus);
+        let sent = Instant::now();
+        let result = self.transact_in_turn(index, function, params, read);
+        if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
+            self.last_answer = Some(Instant::now());
+        }
+        if self.tracing_requests() {
+            let outcome = match &result {
+                Ok(_) => "answered".to_string(),
+                Err(error) => format!("{error}"),
+            };
+            log::info!(
+                "{}: HID++ {} function {function}: {outcome} after {} ms",
+                self.label,
+                self.feature_at(index),
+                sent.elapsed().as_millis()
+            );
+        }
+        result
+    }
+
+    fn transact_in_turn(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
         match self.exchange(index, function, params, read) {
             // A Bluetooth mouse that does not answer, or that the system cannot write to any more, is asleep or
             // out of range, as one behind a receiver that does not answer is: the manager asks again when it
@@ -2240,5 +2295,40 @@ pub(crate) mod tests {
             thread.join().unwrap();
         }
         assert_eq!(overlaps.load(Ordering::SeqCst), 0, "a request went out while another waited for its answer");
+    }
+
+    /// Issue #124: when the device last answered is kept (a mouse the receiver says is unreachable did not
+    /// answer), and every request gets a line in the log only while asked to.
+    #[test]
+    fn the_last_answer_is_kept_and_requests_are_traced_only_while_asked() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let gone = Arc::new(AtomicBool::new(false));
+        let away = gone.clone();
+        let fake = FakeDevice::new(move |request| {
+            if away.load(Ordering::SeqCst) {
+                vec![receiver_error(request, 0x09)]
+            } else {
+                vec![reply(request, &[4, 2, request[6]])]
+            }
+        });
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let answered = dev.since_last_answer().expect("it answered while it was opened");
+        assert!(answered < Duration::from_secs(5));
+        assert_eq!(dev.feature_at(0), "0x0000");
+        assert_eq!(dev.feature_at(7), "index 7", "a feature PeriHub did not look up");
+
+        assert!(!dev.tracing_requests());
+        dev.trace_requests_for(Duration::from_secs(10));
+        assert!(dev.tracing_requests());
+        dev.protocol_version().unwrap();
+
+        std::thread::sleep(Duration::from_millis(20));
+        gone.store(true, Ordering::SeqCst);
+        assert!(matches!(dev.protocol_version(), Err(Error::Unreachable)));
+        assert!(dev.since_last_answer().unwrap() >= Duration::from_millis(20), "no answer is no answer");
+
+        dev.trace_requests_for(Duration::ZERO);
+        assert!(!dev.tracing_requests());
     }
 }

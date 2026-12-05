@@ -1443,6 +1443,16 @@ impl MouseTask {
         self.read_active_profile()
     }
 
+    /// Every request to the mouse gets a line in the log for `duration` (see [`HidppDevice::trace_requests_for`]).
+    pub fn trace_requests_for(&mut self, duration: Duration) {
+        self.dev.trace_requests_for(duration);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn tracing_requests(&self) -> bool {
+        self.dev.tracing_requests()
+    }
+
     /// Active profile and DPI, which the mouse's buttons change without PeriHub, and the battery.
     pub fn live(&mut self) -> Result<MouseLive> {
         self.battery_read.read(Instant::now());
@@ -1598,8 +1608,18 @@ impl DeviceTask for MouseTask {
             match self.check_mode() {
                 Ok(()) => {}
                 // The mouse is gone, or asleep behind its receiver: the manager opens it again
-                // when it is back.
-                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                // when it is back. When it last answered lines its going away up with what was sent to it
+                // (issue #124).
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => {
+                    match self.dev.since_last_answer() {
+                        Some(ago) => log::info!(
+                            "mouse: no answer to the presence check (0x8100 function 2); its last answer came {} ms before",
+                            ago.as_millis()
+                        ),
+                        None => log::info!("mouse: no answer to the presence check (0x8100 function 2)"),
+                    }
+                    return Err(e);
+                }
                 // Anything else (a busy mouse, a refused command) must not close the connection.
                 Err(e) => log::debug!("mouse mode check: {e}"),
             }
