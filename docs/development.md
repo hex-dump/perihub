@@ -69,6 +69,15 @@ preset (see [quick-actions.md](quick-actions.md)).
 The command-line tool never saves to a mouse whose memory format is untested, and never uses
 experimental lighting.
 
+## Translating the app
+
+The interface texts are in `app/src/lib/i18n/locales/<language>/<area>.ts`: English is the source (`en`), the
+others have the same keys. In the code use `t("area.key", { name })`; a message that depends on a count has one
+variant per plural category of the language (`key.one`, `key.other`, and `few`/`many` where the language has them) and
+is asked with `{ count }`. Text that goes into a report for the maintainer stays English (`inEnglish`, or the
+`english` translator). `app/src/lib/i18n/i18n.test.ts` fails on a missing or unused key, a wrong plural variant or a
+lost placeholder. Not translated yet: the tray menu and the notifications, which are written in Rust.
+
 ## Architecture
 
 ```
