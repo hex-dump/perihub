@@ -9,7 +9,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { build, preview } from "vite";
 
 
@@ -29,6 +29,25 @@ const shots = [
   ["screenshots/corsair-mouse.png", "index.html?devices=more&quiet#corsair:1b7a", 1160, 780],
   ["social-preview.png", "social.html", 1280, 640],
 ];
+
+// The README's tour.gif: one picture per part of the interface, each with a caption and that part lit
+// (?tour, preview/main.ts), at the size it is taken so the text stays sharp. [page, caption, seconds on screen]
+const tour = [
+  ["index.html#mouse:profiles", "Logitech G502 HERO: the five profiles stored in the mouse", 3.5],
+  ["index.html#mouse:dpi", "DPI levels of a profile, with the default and the sniper level", 3.5],
+  ["index.html#mouse:buttons", "What each button does, saved in the mouse with its profile", 3.5],
+  ["index.html#mouse:lighting", "The mouse's lighting, shown on the mouse as you change it", 3.5],
+  ["index.html#keyboard:deck", "SteelSeries Apex 3 TKL: its lighting, drawn live on the keyboard", 3.5],
+  ["index.html#keyboard:keys", "Any key remapped in the keyboard's memory, here Caps Lock", 4],
+];
+const gif = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+const tourDir = mkdtempSync(join(tmpdir(), "perihub-tour-"));
+if (gif) {
+  tour.forEach(([page, caption], i) => {
+    const [path, hash] = page.split("#");
+    shots.push([join(tourDir, `${i}.png`), `${path}?tour=${encodeURIComponent(caption)}#${hash}`, 1160, 780]);
+  });
+}
 
 function chrome() {
   const names = process.env.CHROME ? [process.env.CHROME] : ["google-chrome-stable", "google-chrome", "chromium", "chromium-browser"];
@@ -59,7 +78,7 @@ const base = server.resolvedUrls.local[0] + "preview/";
 const profile = mkdtempSync(join(tmpdir(), "perihub-shots-"));
 try {
   for (const [file, page, width, height] of shots) {
-    const out = join(docs, file);
+    const out = isAbsolute(file) ? file : join(docs, file);
     mkdirSync(dirname(out), { recursive: true });
     // Asynchronous: the preview server runs in this process and must keep answering.
     // Firefox: one at a time, the profile folder must exist already.
@@ -78,28 +97,28 @@ try {
         base + page,
       ];
     await promisify(execFile)(browser, args, { timeout: 60_000 });
-    console.log(file);
+    console.log(isAbsolute(file) ? "tour picture" : file);
   }
 } finally {
   rmSync(profile, { recursive: true, force: true });
   await new Promise((done) => server.httpServer.close(done));
 }
 
-// [file in screenshots/, seconds on screen]
-const tour = [["mouse-dpi.png", 2.5], ["mouse-lighting.png", 2.5], ["mouse-buttons.png", 2.5], ["keyboard-lighting.png", 2.5], ["keyboard-keys.png", 2.5]];
-if (spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0) {
-  const work = mkdtempSync(join(tmpdir(), "perihub-tour-"));
+if (gif) {
   try {
     // The concat demuxer needs the last picture twice for its duration to count.
-    const list = tour.map(([file, s]) => `file '${join(docs, "screenshots", file)}'\nduration ${s}`).join("\n") + `\nfile '${join(docs, "screenshots", tour.at(-1)[0])}'\n`;
-    writeFileSync(join(work, "tour.txt"), list);
-    const filter = "fps=2,scale=870:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none";
+    const pictures = tour.map((t, i) => [join(tourDir, `${i}.png`), t[2]]);
+    const list = pictures.map(([file, s]) => `file '${file}'\nduration ${s}`).join("\n") + `\nfile '${pictures.at(-1)[0]}'\n`;
+    writeFileSync(join(tourDir, "tour.txt"), list);
+    // Full size: GitHub scales it to the page, which keeps the text more readable than a smaller GIF.
+    const filter = "fps=2,split[a][b];[a]palettegen=max_colors=160:stats_mode=full[p];[b][p]paletteuse=dither=none";
     const out = join(docs, "screenshots", "tour.gif");
-    await promisify(execFile)("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(work, "tour.txt"), "-vf", filter, "-loop", "0", out]);
+    await promisify(execFile)("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tourDir, "tour.txt"), "-vf", filter, "-loop", "0", out]);
     console.log("screenshots/tour.gif");
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    rmSync(tourDir, { recursive: true, force: true });
   }
 } else {
+  rmSync(tourDir, { recursive: true, force: true });
   console.log("ffmpeg not found: no screenshots/tour.gif");
 }
