@@ -173,9 +173,11 @@
   .dpi-head,
   .dpi-row {
     display: grid;
-    grid-template-columns: 64px 96px 1fr 74px 68px 36px;
+    /* The slider takes what is left: with a plain 1fr its own minimum width pushed the radio buttons and the
+       remove button out of the row, away from their headings. */
+    grid-template-columns: 48px 88px minmax(60px, 1fr) 56px 56px 28px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
 
   .dpi-head {
@@ -213,6 +215,11 @@
   .dpi-row input[type="number"] {
     width: 100%;
     text-align: right;
+  }
+
+  .dpi-row input[type="range"] {
+    width: 100%;
+    min-width: 0;
   }
 
   .center {

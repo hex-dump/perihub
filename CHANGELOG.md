@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **The DPI levels of a mouse profile line up again**: in a window of the usual size, the slider of each level kept a minimum width of its own and pushed the Default and Sniper buttons and the remove button out of the row, away from their headings (cut off in some engines). The slider now takes the space that is left.
+
 ## 0.10.0 — 2026-12-05
 
 Razer keyboards beyond the BlackWidow V4 Mini HyperSpeed can now change their lighting, as an experimental feature (BlackWidow V3 and V4 families, Huntsman, Ornata V3 and Cynosa V2, Windows only for now), and the pages of experimental and read-only devices now look like the supported ones, with one short notice at the top and the details one click away. The Logitech MX Keys Mini is recognized over Bluetooth (read-only), Logitech keyboards show their backlight and Easy-Switch state, and the website thanks the tester who confirmed each model.
