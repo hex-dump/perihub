@@ -89,7 +89,7 @@ fn on_own_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> O
 
 #[cfg(windows)]
 fn startup_task() -> windows::core::Result<windows::ApplicationModel::StartupTask> {
-    windows::ApplicationModel::StartupTask::GetAsync(&windows::core::HSTRING::from(STARTUP_TASK))?.get()
+    windows::ApplicationModel::StartupTask::GetAsync(&windows::core::HSTRING::from(STARTUP_TASK))?.join()
 }
 
 /// Whether the package's startup task starts PeriHub at sign-in.
@@ -117,7 +117,7 @@ pub fn set_startup_task(enabled: bool) -> Result<(), String> {
         let task = startup_task().map_err(|e| format!("cannot open the startup task: {e}"))?;
         let state = task.State().map_err(|e| e.to_string())?;
         if enabled {
-            let state = task.RequestEnableAsync().and_then(|op| op.get()).map_err(|e| e.to_string())?;
+            let state = task.RequestEnableAsync().and_then(|op| op.join()).map_err(|e| e.to_string())?;
             match state {
                 StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy => Ok(()),
                 StartupTaskState::DisabledByUser => Err("it was turned off in Task Manager: turn PeriHub on again in \
