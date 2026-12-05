@@ -383,6 +383,9 @@ details summary:hover { color: var(--accent); }
 .device-top { padding: var(--space-6) 0 var(--space-6); }
 .device-top h1 { font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.7rem); }
 .crumbs { margin-bottom: var(--space-4); font-size: 0.9rem; color: var(--muted); }
+.lang-switch ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-4); font-size: 0.9rem; }
+.lang-switch [aria-current] { color: var(--text); font-weight: 650; }
+.lang-note { margin-top: 0; }
 .level-line { display: flex; align-items: center; margin: 0 0 var(--space-4); font-weight: 650; }
 .device-top .steps { max-width: 62ch; }
 .device-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
