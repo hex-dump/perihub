@@ -189,6 +189,10 @@ fn main() {
             );
             let soft = SoftMacroEngine::new(config.software_macros.clone());
             let _ = soft_slot.set((soft.clone(), manager.clone()));
+            // The G keys of Logitech keyboards run software macros (see perihub_core::hidpp::gkeys).
+            manager.set_logitech_gkeys(config.logitech_gkeys.clone());
+            let macros = soft.clone();
+            manager.set_gkey_handler(Arc::new(move |key| macros.press(key)));
             soft.watch_mouse(manager.mouse_id());
             soft.watch_keyboard(manager.keyboard_triggers());
             let profiles =
@@ -293,6 +297,7 @@ fn main() {
             commands::logitech_drive_lights,
             commands::logitech_give_back_lights,
             commands::logitech_set_brightness,
+            commands::logitech_set_gkeys,
             commands::mouse_save_profile,
             commands::mouse_restore_factory,
             commands::mouse_backups,

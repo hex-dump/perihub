@@ -245,6 +245,12 @@ impl SoftMacroEngine {
         }
     }
 
+    /// Runs the macro of `key` as if its trigger key had been pressed: what a G key of a Logitech keyboard
+    /// does when PeriHub gets its G keys (see [`crate::hidpp::gkeys`]). A key no macro has does nothing.
+    pub fn press(self: &Arc<Self>, key: u8) {
+        self.pressed(key);
+    }
+
     /// A trigger key was pressed on a device.
     fn pressed(self: &Arc<Self>, key: u8) {
         let Some(m) = self.macros.lock().unwrap().iter().find(|m| m.key == key).cloned() else { return };

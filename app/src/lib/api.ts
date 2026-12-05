@@ -586,6 +586,43 @@ export interface LogitechLive {
   drive_at_start: boolean;
   /** Why PeriHub does not drive them now although it should, such as G HUB running. */
   waiting: string | null;
+  /** The G keys, M keys and MR key of a keyboard that has them (0x8010). */
+  gkeys?: GKeysLive | null;
+  /** What a keyboard keeps in its onboard profiles, read once (read only), for the test report. */
+  memory?: KeyboardMemory | null;
+}
+
+/** What the G keys, M keys and MR key run, by software macro trigger key (0: nothing). */
+export interface GKeySettings {
+  /** PeriHub gets the keys while it runs. */
+  enabled: boolean;
+  /** For each M key (one set without M keys), the macro of each G key. */
+  banks: number[][];
+  mr: number;
+}
+
+export interface GKeysLive {
+  info: { g_keys: number; m_keys: number; mr: boolean };
+  settings: GKeySettings;
+  /** PeriHub gets the keys now. */
+  active: boolean;
+  /** The set in use, from 1 (the M key lit). */
+  bank: number;
+  presses: number;
+  /** The last key pressed, such as "G2 (M1)". */
+  last: string | null;
+  /** Why PeriHub does not get them now although it should, such as G HUB running. */
+  waiting: string | null;
+}
+
+/** A keyboard's onboard profiles as read (0x8100), in hex. */
+export interface KeyboardMemory {
+  /** 1 its onboard profiles, 2 a program. */
+  mode: number;
+  active: string;
+  factory_list: boolean;
+  list: string[];
+  profile: { sector: number; crc_ok: boolean; buttons: string[]; leds: string[] } | null;
 }
 
 export interface LightsLog {
@@ -1119,6 +1156,8 @@ export const api = {
     invoke<void>("logitech_give_back_lights", { receiverId, slot }),
   logitechSetBrightness: (receiverId: number, slot: number, value: number) =>
     invoke<void>("logitech_set_brightness", { receiverId, slot, value }),
+  logitechSetGkeys: (receiverId: number, slot: number, settings: GKeySettings) =>
+    invoke<void>("logitech_set_gkeys", { receiverId, slot, settings }),
   presets: () => invoke<LightingPreset[]>("kb_get_presets"),
   savePreset: (name: string, lighting: KeyboardLighting) =>
     invoke<LightingPreset[]>("kb_save_preset", { name, lighting }),

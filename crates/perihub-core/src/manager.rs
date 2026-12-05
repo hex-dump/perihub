@@ -23,8 +23,8 @@ use crate::hidpp::models::{self, MouseModel};
 use crate::hidpp::receiver::{self, Presence, UnsupportedDevice};
 use crate::hidpp::{HidppDevice, Transport};
 use crate::keyboard::{KeyInterfaces, KeyboardInfo, KeyboardTask};
-use crate::logitech::LightsMemory;
 use crate::logitech::LogitechTask;
+use crate::logitech::{GKeyHandler, KeysLink, LightsMemory};
 use crate::mouse::{MouseInfo, MouseTask, ReceiverLink};
 use crate::peripheral::qmk::{self, Found};
 use crate::peripheral::task::{Identity, PeripheralTask};
@@ -635,6 +635,9 @@ pub struct Manager {
     /// shows again every time such a keyboard connects (this session only), the last look shown
     /// (saved in the settings), and how host mode went.
     logitech_lights: Arc<Mutex<HashMap<String, LightsMemory>>>,
+    /// The G keys of the keyboards PeriHub knows by their features: what each key runs, by settings key,
+    /// and what runs the macros (see [`Manager::set_logitech_gkeys`]).
+    logitech_keys: KeysLink,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     qmk_enabled: Arc<Mutex<HashSet<String>>>,
 }
@@ -674,6 +677,7 @@ impl Manager {
                     .collect(),
             )),
             qmk_enabled: Arc::new(Mutex::new(qmk_keyboards.into_iter().collect())),
+            logitech_keys: KeysLink::default(),
         };
         let background = manager.clone();
         thread::Builder::new()
@@ -1211,7 +1215,9 @@ impl Manager {
             let saved = self.logitech_dpi.lock_recover().get(&device.settings_key()).copied();
             let lights = self.logitech_lights.lock_recover().entry(device.settings_key()).or_default().clone();
             let receiver_id = paths.0.product_id();
-            match open_behind(api, &paths, slot, true).and_then(|dev| LogitechTask::open(dev, device, saved, lights)) {
+            match open_behind(api, &paths, slot, true)
+                .and_then(|dev| LogitechTask::open(dev, device, saved, lights, self.logitech_keys.clone()))
+            {
                 Ok(task) => {
                     log::info!(
                         "{} connected through the {}, slot {slot} (read by its features)",
@@ -1341,7 +1347,7 @@ impl Manager {
                     }
                 }
                 if let Some(read) = &device {
-                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default()) {
+                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default(), KeysLink::default()) {
                         Ok(task) => opened = Some((path.clone(), index, task)),
                         // Another device of the same model: read again before anything else.
                         Err(Error::OtherDevice) => device = None,
@@ -1444,6 +1450,17 @@ impl Manager {
         if look.is_some() {
             memory.saved = look;
         }
+    }
+
+    /// What the G keys of the keyboards run, by settings key (saved in PeriHub's settings). The keyboards'
+    /// threads act on it at their next check.
+    pub fn set_logitech_gkeys(&self, settings: HashMap<String, crate::hidpp::gkeys::GKeySettings>) {
+        *self.logitech_keys.settings.lock_recover() = settings;
+    }
+
+    /// What runs the software macro a G key starts, by its trigger key.
+    pub fn set_gkey_handler(&self, handler: GKeyHandler) {
+        *self.logitech_keys.handler.lock_recover() = Some(handler);
     }
 
     /// The user wants PeriHub to drive the lights of a keyboard.
@@ -2037,6 +2054,7 @@ impl Manager {
             logitech_dpi: Arc::new(Mutex::new(HashMap::new())),
             logitech_lights: Arc::new(Mutex::new(HashMap::new())),
             qmk_enabled: Arc::new(Mutex::new(HashSet::new())),
+            logitech_keys: KeysLink::default(),
         }
     }
 }

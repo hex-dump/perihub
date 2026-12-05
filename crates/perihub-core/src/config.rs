@@ -72,6 +72,9 @@ pub struct AppConfig {
     /// their look in `logitech_looks` every time they connect, at every start too, until the user
     /// gives them back.
     pub logitech_drive: Vec<String>,
+    /// What the G keys, M keys and MR key of the Logitech keyboards PeriHub knows by their features run,
+    /// and whether PeriHub gets them, by settings key (see `crate::hidpp::gkeys`).
+    pub logitech_gkeys: std::collections::HashMap<String, crate::hidpp::gkeys::GKeySettings>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     pub qmk_keyboards: Vec<String>,
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
@@ -96,6 +99,7 @@ impl Default for AppConfig {
             logitech_dpi: std::collections::HashMap::new(),
             logitech_looks: std::collections::HashMap::new(),
             logitech_drive: Vec::new(),
+            logitech_gkeys: std::collections::HashMap::new(),
             qmk_keyboards: Vec::new(),
             read_only: false,
             battery: Default::default(),

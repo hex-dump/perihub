@@ -10,6 +10,14 @@ const api = vi.hoisted(() => ({
   logitechDriveLights: vi.fn(),
   logitechGiveBackLights: vi.fn(),
   logitechSetBrightness: vi.fn(),
+  logitechSetGkeys: vi.fn(),
+  softMacros: vi.fn(async () => ({
+    macros: [{ key: 0x6e, name: "Launch", mode: { type: "once" }, steps: [{ type: "text", text: "hi" }] }],
+    status: { available: true, error: null, running: [], keyboard_read: false, keyboard_error: null },
+    free_keys: [],
+    rule_installed: false,
+    rule_supported: false,
+  })),
 }));
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.6.7" }));
@@ -465,5 +473,74 @@ describe("a Logitech device PeriHub knows by its features", () => {
     await open({ receiver: null, device: null });
     expect(screen.getByText(/This device is not connected, or it is asleep/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy test report" })).toBeNull();
+  });
+});
+
+describe("a Logitech keyboard with G keys (issue #157)", () => {
+  const g915: UnsupportedReceiverDevice = {
+    ...device,
+    name: "G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD",
+    kind: 0,
+    dpi: null,
+    features: [0x8010, 0x8020, 0x8030, 0x8081, 0x8100].map((id) => ({ id, kind: 0, version: 0 })),
+  };
+
+  it("lets the user assign software macros per M bank, enables after No warranty, and gives them back", async () => {
+    const gkeys = {
+      info: { g_keys: 5, m_keys: 3, mr: true },
+      settings: { enabled: false, banks: [], mr: 0 },
+      active: false,
+      bank: 1,
+      presses: 0,
+      last: null,
+      waiting: null,
+    };
+    live = {
+      battery: null,
+      dpi: null,
+      saved_dpi: null,
+      lighting: null,
+      host: null,
+      gave_back: null,
+      saved_look: null,
+      host_log: null,
+      drive_at_start: false,
+      waiting: null,
+      gkeys,
+    };
+    api.logitechSetGkeys.mockImplementation(async (_r: number, _s: number, settings: typeof gkeys.settings) => {
+      live = { ...live, gkeys: { ...gkeys, settings, active: settings.enabled } };
+    });
+    acceptNoWarranty(`gkeys:${g915.name}`);
+    await open({ device: g915, receiver: { ...receiver, product_id: 0xc541, unsupported: [g915] } });
+
+    expect(screen.getByRole("heading", { name: /G keys/ })).toBeTruthy();
+    const g1 = screen.getByRole("combobox", { name: "G1 (M1)" }) as HTMLSelectElement;
+    await fireEvent.change(g1, { target: { value: "110" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Use the G keys" }));
+    await wait(0);
+
+    expect(api.logitechSetGkeys).toHaveBeenCalledWith(0xc541, 1, {
+      enabled: true,
+      banks: [
+        [0x6e, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+      ],
+      mr: 0,
+    });
+    expect(screen.getByText(/PeriHub gets the G keys/)).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Give the G keys back" }));
+    await wait(0);
+    expect(api.logitechSetGkeys).toHaveBeenLastCalledWith(0xc541, 1, {
+      enabled: false,
+      banks: [
+        [0x6e, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+      ],
+      mr: 0,
+    });
   });
 });

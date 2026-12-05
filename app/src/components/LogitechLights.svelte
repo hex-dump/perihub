@@ -6,6 +6,7 @@
   import { api, errorText, type LightsLook, type LogitechLive, type UnsupportedReceiverDevice } from "../lib/api";
   import {
     EFFECT,
+    canonicalEffect,
     effectName,
     effectTakesColor,
     effectTakesPeriod,
@@ -87,7 +88,8 @@
   });
 
   function effectsOf(zone: (typeof zones)[number]) {
-    const list = zone.effects.filter((e) => settableEffect(e.id)).map((e) => ({ value: e.id, label: effectName(e.id) }));
+    const ids = [...new Set(zone.effects.filter((e) => settableEffect(e.id)).map((e) => canonicalEffect(e.id)))];
+    const list = ids.map((id) => ({ value: id, label: effectName(id) }));
     if (zone.location === 1 && lighting.keys.length && zone.effects.some((e) => e.id === EFFECT.fixed)) {
       list.splice(2, 0, { value: PER_KEY, label: "Colours per key" });
     }
@@ -247,7 +249,7 @@
             </label>
           {/if}
           {#if edit.effect === EFFECT.wave}
-            {@const caps = zone.effects.find((e) => e.id === EFFECT.wave)?.caps ?? 0}
+            {@const caps = zone.effects.find((e) => canonicalEffect(e.id) === EFFECT.wave)?.caps ?? 0}
             <label class="col">
               <span class="small muted">Direction</span>
               <select bind:value={edit.direction} disabled={!!busy} aria-label="Direction">

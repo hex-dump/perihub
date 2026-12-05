@@ -8,6 +8,7 @@ use perihub_core::corsair::device::CorsairInfo;
 use perihub_core::effects::KeyboardLighting;
 use perihub_core::focus::{self, FocusSupport};
 use perihub_core::g300::{G300Info, G300Settings};
+use perihub_core::hidpp::gkeys::GKeySettings;
 use perihub_core::hidpp::host::Look;
 use perihub_core::hidpp::profile::{LedEffect, ProfileSettings};
 use perihub_core::keyboard::{Keymap, KeymapRestore};
@@ -303,6 +304,26 @@ pub async fn logitech_give_back_lights(
     crate::window::refresh_menu(&app);
     let mut config = state.config.lock().unwrap();
     config.logitech_drive.retain(|k| *k != key);
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Sets what the G keys, M keys and MR key of a keyboard PeriHub knows by its features run, and whether
+/// PeriHub gets them (experimental). Saved in the settings: PeriHub gets them every time the keyboard
+/// connects, at every start too, until the user turns it off. Turning them on is refused by the core in
+/// read-only mode; turning them off only gives them back.
+#[tauri::command]
+pub async fn logitech_set_gkeys(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    settings: GKeySettings,
+) -> CmdResult<()> {
+    let manager = state.manager.clone();
+    let kept = settings.clone();
+    let key = blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_gkeys(settings))).await?;
+    let mut config = state.config.lock().unwrap();
+    config.logitech_gkeys.insert(key, kept);
+    state.manager.set_logitech_gkeys(config.logitech_gkeys.clone());
     config.save().map_err(|e| e.to_string())
 }
 
@@ -934,6 +955,8 @@ mod tests {
         // Without host mode it only stops PeriHub taking the lights; giving them back is refused by
         // the core in read-only mode, and the app gives them back before read-only mode goes on.
         "logitech_give_back_lights",
+        // Turning the G keys on is refused by the core in read-only mode; off only gives them back.
+        "logitech_set_gkeys",
         "qmk_set_enabled",
         "mouse_backups",
         "g300_info",
