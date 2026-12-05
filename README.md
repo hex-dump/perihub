@@ -19,11 +19,11 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_x64-setup.exe">Windows installer</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub-0.9.9-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.9.9/PeriHub_0.9.9_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub-0.10.0-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.10.0/PeriHub_0.10.0_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -51,7 +51,7 @@
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count all -->345<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->246<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->346<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->246<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->64<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -356,7 +356,7 @@ scoop install perihub-scoop/perihub
 | Fedora, openSUSE | `PeriHub-…-1.x86_64.rpm` |
 | Arch, CachyOS | the `perihub-bin` package, built from this repository (below) |
 | Any, with Flatpak | `PeriHub_…_x86_64.flatpak` (below) |
-| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it |
+| Any other | `PeriHub_…_amd64.AppImage`: `chmod +x` it and run it ([listed on AppImageHub](https://appimage.github.io/PeriHub/)) |
 
 On Arch-based distributions, until `perihub-bin` is on the AUR (the `aur` branch holds the PKGBUILD of the latest release):
 
@@ -376,11 +376,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: install the
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.9.9: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.10.0: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.9.9/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.10.0/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 

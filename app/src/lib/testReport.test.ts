@@ -397,6 +397,32 @@ describe("receiverTest", () => {
     expect(report).not.toContain("Receiver: USB cable, USB ID 046d:c339");
   });
 
+  // Issue #181: a keyboard over Bluetooth, with the backlight and Easy-Switch it reports.
+  it("gives the backlight and the hosts a keyboard reports, with the raw mode and level", () => {
+    const mini = {
+      ...proKda,
+      product_id: 0xb369,
+      name: "Bluetooth connection",
+      slots: ["usage page ff43, usage 0202, index ff: HID++ 4.5"],
+    };
+    const device = {
+      ...proKda.unsupported[0],
+      name: "MX Keys Mini",
+      protocol: "4.5",
+      easy_switch: { hosts: 3, current: 1 },
+      backlight: {
+        enabled: true, automatic: true, temporary: true, permanent: true,
+        mode: 3, level: 2, levels: 7, hands_out_s: 10, hands_in_s: 10, powered_s: 30,
+      },
+    };
+    const report = receiverTest(mini, device, "0.9.9", "windows x86_64").report.split("\n");
+    expect(report[1]).toBe("Device: USB ID 046d:b369, on its Bluetooth connection (no receiver), read-only");
+    expect(report).toContain("Easy-Switch (0x1814): 3 hosts, connected to host 2");
+    expect(report).toContain(
+      "Backlight (0x1982): on, mode 3, level 2 of 7, modes offered: automatic, temporary, permanent, delays 10/10/30 s",
+    );
+  });
+
   it("says what a device on its own USB connection answered when it could not be read", () => {
     const why = "no HID++ answer yet";
     const placeholder = { ...proKda.unsupported[0], protocol: "not read", features: [], led_zones: [], read_errors: [why] };

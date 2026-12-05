@@ -518,6 +518,23 @@ export interface UnsupportedReceiverDevice {
   read_errors: string[];
   /** A keyboard's layout code (0x4540), if it has that feature. */
   layout?: DeviceLayout | null;
+  /** The computers it can switch between (Easy-Switch, 0x1814), if it has that feature. */
+  easy_switch?: { hosts: number; current: number } | null;
+  /** Its backlight (0x1982), if it has that feature: what it reports, nothing PeriHub changes. */
+  backlight?: {
+    enabled: boolean;
+    automatic: boolean;
+    temporary: boolean;
+    permanent: boolean;
+    /** Bits 3 and 4 of its options byte. */
+    mode: number;
+    level: number;
+    /** How many levels, from version 3 of the feature on. */
+    levels: number | null;
+    hands_out_s: number;
+    hands_in_s: number;
+    powered_s: number;
+  } | null;
   /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
    * (docs/replay.md), for test reports. Nothing in it tells the unit apart. */
   transcript?: string;

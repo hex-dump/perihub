@@ -434,6 +434,11 @@
   </provides>
 
   <releases>
+    <release version="0.10.0" date="2026-12-05">
+      <description>
+        <p>Razer keyboards beyond the BlackWidow V4 Mini HyperSpeed can now change their lighting, as an experimental feature (BlackWidow V3 and V4 families, Huntsman, Ornata V3 and Cynosa V2, Windows only for now), and the pages of experimental and read-only devices now look like the supported ones, with one short notice at the top and the details one click away. The Logitech MX Keys Mini is recognized over Bluetooth (read-only), Logitech keyboards show their backlight and Easy-Switch state, and the website thanks the tester who confirmed each model.</p>
+      </description>
+    </release>
     <release version="0.9.9" date="2026-12-01">
       <description>
         <p>PeriHub gets a unified hardware-bench UI rework (single-screen unified Mouse and realistic live-lit Keyboard workspaces, redesigned two-column Settings, sectioned What's new dialog, smooth scrolling, and responsive layouts), customizable themes (Dark, Warm Paper Light, OLED Pitch, Nordic Slate, Retro Bench, plus Rounded/Sharp corners), and in-app names for mouse profiles. The Razer Naga Trinity is now confirmed and supported on Windows. The repository's triage bot recognizes device requests by their HID descriptors, a G502 Proteus Core (profile format 1) can be saved to with its cable as an experimental feature, and on Windows a wired Logitech mouse no longer disappears when one write stays pending.</p>

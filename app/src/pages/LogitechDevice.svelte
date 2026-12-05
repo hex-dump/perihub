@@ -122,6 +122,12 @@
     return `Mode ${control}`;
   }
 
+  const BACKLIGHT_MODES: [keyof NonNullable<UnsupportedReceiverDevice["backlight"]>, string][] = [
+    ["automatic", "automatic"],
+    ["temporary", "after a key press"],
+    ["permanent", "fixed level"],
+  ];
+
   function seconds(s: number): string {
     if (s < 60) return `${s} s`;
     const rest = s % 60;
@@ -302,6 +308,25 @@
           {#if device.dpi}<dt>DPI it accepts</dt><dd>{dpiText(device.dpi)}</dd>{/if}
           {#if device.report_rates_ms.length}
             <dt>Polling rates</dt><dd>{device.report_rates_ms.map(reportRateLabel).join(", ")}</dd>
+          {/if}
+          {#if device.easy_switch}
+            <dt>Easy-Switch</dt>
+            <dd>{device.easy_switch.hosts} computers, connected to computer {device.easy_switch.current + 1}</dd>
+          {/if}
+          {#if device.backlight}
+            {@const b = device.backlight}
+            <dt>Backlight</dt>
+            <dd>
+              {b.enabled ? "On" : "Off"}{b.levels ? `, level ${b.level} of ${b.levels}` : ""}
+              {#if BACKLIGHT_MODES.some(([key]) => b[key])}
+                <span class="muted">· modes: {BACKLIGHT_MODES.filter(([key]) => b[key])
+                    .map(([, label]) => label)
+                    .join(", ")}</span>
+              {/if}
+              {#if b.hands_out_s || b.hands_in_s || b.powered_s}
+                <span class="muted">· stays lit {b.hands_out_s} s with the hands away, {b.hands_in_s} s with them near, {b.powered_s} s on power</span>
+              {/if}
+            </dd>
           {/if}
           {#if device.onboard}
             <dt>Onboard memory</dt>

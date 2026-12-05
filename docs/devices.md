@@ -20,7 +20,7 @@ the same format.
 - [SteelSeries](#steelseries)
 - [Logitech mice with onboard profiles](#logitech-mice-with-onboard-profiles)
 - [Logitech G300](#logitech-g300)
-- [Logitech keyboards on their own USB connection](#logitech-keyboards-on-their-own-usb-connection)
+- [Logitech keyboards on their own connection](#logitech-keyboards-on-their-own-connection)
 - [Corsair](#corsair)
 - [ASUS](#asus)
 - [SteelSeries mice](#steelseries-mice)
@@ -219,25 +219,32 @@ they were still there after the mouse was unplugged and plugged back in, and a s
 kept was undone. No G300 has been tried on Linux yet. Something does not work on yours? Send a
 [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml).
 
-## Logitech keyboards on their own USB connection
+## Logitech keyboards on their own connection
 
-👁 Read-only: Logitech devices with HID++ 2.0 on a USB connection of their own, without a receiver,
-whose HID++ collections use the newer vendor usage page `ff43`
+👁 Read-only: Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Nobody has tried PeriHub on one yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
-lists, its battery if it has one, and the lighting it reports (zones and effects, brightness, who
-drives the lights). Nothing is changed, not even in RAM: the DPI and **Drive the lights** are not
+lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM: the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): on Windows
   only. Its HID++ collections share USB interface 1 with what is typed on it, so on Linux, where
   one device node holds both, PeriHub neither opens it nor asks for a udev rule.
+- **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
+  the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
+  next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
+  three, so it is left closed. PeriHub reads its name, firmware, features, battery, layout, backlight and
+  Easy-Switch hosts; changing the backlight, switching the computer and assigning the Fn keys are not offered until a
+  test report shows what the keyboard answers ([docs/protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md)).
 
 <!-- generated: table logitech-direct -->
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | PRO K/DA | `046d:c339` | — |
 | PRO X RAPID | `046d:c35b` | interface 2 |
+| MX Keys Mini | `046d:b369` | — |
 <!-- end generated -->
 
 ## Corsair
