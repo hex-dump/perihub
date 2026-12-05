@@ -91,18 +91,6 @@ Menu
 @eb309e2b ★ Star on GitHub
 <span aria-hidden="true">★</span> Estrela<span class="star-more"> no GitHub</span>
 
-@daa040b7 PeriHub · All devices · Wanted: testers
-<a href="%%ROOT%%">PeriHub</a> · <a href="%%ROOT%%#devices">Todos os dispositivos</a> · <a href="%%ROOT%%help-test.html">Procuramos testadores</a>
-
-@9160e12c Free and open source · Windows and Linux
-Grátis e de código aberto · Windows e Linux
-
-@3e3a5708 A free, open-source Logitech G HUB alter
-Uma alternativa ao Logitech G HUB gratuita e de código aberto, para Windows e Linux
-
-@3a4c6728 PeriHub changes DPI, buttons, lighting a
-O PeriHub altera DPI, botões, iluminação e macros nos <b>mouses Logitech G</b> compatíveis, sem conta e sem telemetria. As configurações ficam salvas no mouse, então continuam valendo com o PeriHub fechado.
-
 @e03d007c Download for Windows
 Baixar para Windows
 
@@ -154,12 +142,6 @@ Copiar link
 @cd62736d Version %%VERSION%% · Other packages and
 Versão %%VERSION%% · <a href="%%ROOT%%#download">Outros pacotes e notas de instalação</a>
 
-@46058808 The Windows installer is not code-signed
-<b>O instalador do Windows ainda não tem assinatura de código.</b> Se o SmartScreen o bloquear, clique em <b>Mais informações, depois em Executar assim mesmo</b>. Feche o aplicativo do fabricante e desative a inicialização automática dele antes de abrir o PeriHub: dois aplicativos falando com o mesmo dispositivo atrapalham um ao outro.
-
-@eb8eeefe What it looks like
-Como ele é
-
 @ce580b41 PeriHub showing the five onboard profile
 O PeriHub mostrando os cinco perfis internos de um Logitech G502 HERO e seus níveis de DPI
 
@@ -172,29 +154,8 @@ O PeriHub mostrando a atribuição de botões de um Logitech G502 HERO
 @0cc82415 G502 HERO: buttons and G-Shift
 G502 HERO: botões e G-Shift
 
-@8a940000 The problem
-O problema
-
-@f96dc0e1 G HUB does a lot
-O G HUB faz muita coisa
-
-@99a7e7a0 G HUB covers many Logitech products. To 
-O G HUB abrange muitos produtos da Logitech. Para mudar um nível de DPI, reatribuir um botão ou escolher uma cor de luz, é um programa enorme para uma tarefa pequena. Ele também assume o controle do mouse ao iniciar e depois de cada retomada de suspensão, e por isso o mouse deixa de usar os perfis guardados nele. E não existe G HUB para Linux.
-
-@41b6398e What PeriHub does instead
-O que o PeriHub faz em vez disso
-
-@58a7b55f It writes your settings into the mouse i
-Ele grava suas configurações no próprio mouse, como perfis internos. Feche o PeriHub e elas continuam valendo, neste PC ou em qualquer outro. O instalador do Windows tem %%EXE_SIZE%%. Em um PC real com Windows 11, o PeriHub 0.8.2 usou cerca de 4 MB de memória enquanto esperava na bandeja do sistema. Sem serviços em segundo plano, sem anúncios, sem conta; licença MIT.
-
-@341f88c2 What works today
-O que funciona hoje
-
 @0fbaac52 DPI and polling rate
 DPI e taxa de polling
-
-@c4fdd57f On the G502 HERO: up to 5 DPI levels fro
-No G502 HERO: até 5 níveis de DPI de 100 a 25600, com um nível padrão e um nível sniper, com pré-visualização ao vivo no mouse. Taxa de polling de 125, 250, 500 ou 1000 Hz.
 
 @1e7af5af Buttons and G-Shift
 Botões e G-Shift
@@ -211,41 +172,14 @@ Logotipo e indicador de DPI: desligado, cor fixa, respiração ou ciclo de cores
 @899bd694 Macros
 Macros
 
-@6fc8c0b1 Recorded into the mouse, so they work on
-Gravadas no mouse, então funcionam em qualquer PC. As macros de software também podem repetir, digitar texto ou abrir um programa ou site; para essas, o PeriHub precisa estar em execução.
-
 @d385af94 App profiles
 Perfis por aplicativo
-
-@260ffa93 The mouse profile follows the game in fo
-O perfil do mouse acompanha o jogo em foco. No Windows, e no Linux com Hyprland, KDE Plasma e GNOME.
-
-@a324405a Which Logitech devices
-Quais dispositivos Logitech
-
-@1f451365 Experimental means changes are at your o
-Experimental significa que as alterações são por sua conta e risco, com um aviso na tela e uma caixa <b>No warranty</b> antes do primeiro salvamento. Cada salvamento tem um backup e é desfeito após 15 segundos se você não o mantiver.
-
-@5dc9d766 Supported: tested on real hardware
-<span class="led ok" aria-hidden="true"></span><b>Compatíveis</b>: testados em hardware real
 
 @739e465d The G502 HERO is tested on Windows and o
 O G502 HERO foi testado no Windows e no Linux. Usuários confirmaram o G502 X Wireless (com o cabo) e o G300 nos próprios mouses, no Windows; no Linux, ninguém salvou em nenhum dos dois ainda.
 
-@a46e4b40 Depends on the mouse: 28 more G mice
-<span class="led dep" aria-hidden="true"></span><b>Depende do mouse</b>: mais 28 mouses G
-
-@647fc478 PeriHub reads the memory format each mou
-O PeriHub lê o formato de memória que cada mouse informa. Um formato já testado em outro mouse conta como compatível. Um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental, e o G502 X PLUS usa um mais novo que continua somente leitura.
-
-@a2caa1df Experimental: recognized, nobody has tri
-<span class="led test" aria-hidden="true"></span><b>Experimentais</b>: reconhecidos, ninguém os testou ainda
-
-@465ca733 G213 Prodigy keyboard (Windows, lighting
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">Teclado G213 Prodigy (Windows, iluminação)</a>
-
-@2aa0738c Devices on a Logi Bolt or Unifying recei
-Os dispositivos em um receptor Logi Bolt ou Unifying (MX Master, MX Anywhere, MX Keys) ganham uma página com bateria e DPI; só dá para alterar o DPI dos que não têm memória interna. <b>Somente leitura</b>: <a href="%%ROOT%%devices/logitech-g9.html">G9</a>, <a href="%%ROOT%%devices/logitech-g500.html">G500</a>, <a href="%%ROOT%%devices/logitech-g700.html">G700</a>.
+@db33173a G213 Prodigy keyboard
+<a href="%%ROOT%%devices/logitech-g213-prodigy.html">Teclado G213 Prodigy</a>
 
 @9ff98a9d Switching from G HUB
 Trocar o G HUB pelo PeriHub
@@ -277,9 +211,6 @@ Perguntas
 @a30bb0cc Is PeriHub a full replacement for G HUB?
 O PeriHub substitui totalmente o G HUB?
 
-@975faaa4 No. G HUB supports many more devices and
-Não. O G HUB é compatível com muito mais dispositivos e recursos. O PeriHub cobre menos modelos da Logitech, diz com honestidade quais testou e deixa de fora os scripts Lua do G HUB.
-
 @4763f6f5 Can I keep G HUB running?
 Posso deixar o G HUB em execução?
 
@@ -298,9 +229,6 @@ Sim. Há arquivos .deb, .rpm, Flatpak e AppImage, e um pacote do Arch compilado 
 @1638e5d3 PeriHub does not touch firmware and writ
 O PeriHub não mexe no firmware e grava apenas configurações que os aplicativos oficiais também gravam. Ele faz um backup do mouse antes de cada gravação e lê de volta cada gravação. Os recursos experimentais não têm garantia.
 
-@bf904c65 More from PeriHub
-Mais do PeriHub
-
 @520b2dc2 Logitech mouse on Linux
 <a href="%%ROOT%%logitech-mouse-linux.html">Mouse Logitech no Linux (EN)</a>
 
@@ -312,12 +240,6 @@ Mais do PeriHub
 
 @caa9ccb0 SteelSeries GG alternative
 <a href="%%ROOT%%steelseries-gg-alternative.html">Alternativa ao SteelSeries GG</a>
-
-@269ade89 PeriHub home
-<a href="%%ROOT%%">Página inicial do PeriHub</a>
-
-@bb5229d7 All devices
-<a href="%%ROOT%%#devices">Todos os dispositivos</a>
 
 @e7d9b5c4 One app for gaming mice and keyboards. F
 Um aplicativo para mouses e teclados gamer. Grátis e de código aberto, para Windows e Linux.
@@ -346,32 +268,11 @@ Alternativas
 @401c83f8 Logitech Gaming Software alternative
 <a href="%%ROOT%%logitech-gaming-software-alternative.html">Alternativa ao Logitech Gaming Software</a>
 
-@37f34a68 A free, open-source Razer Synapse altern
-Uma alternativa ao Razer Synapse gratuita e de código aberto para Windows e Linux, e em que pé ela está
-
-@0b117ade PeriHub recognizes 76 Razer mice and 69 
-O PeriHub reconhece <b>76 mouses Razer e 69 teclados Razer</b>. Nenhum foi testado em hardware real ainda, então todos são experimentais ou somente leitura. Esta página explica o que isso significa e como um relatório de teste muda a situação.
-
 @0f0fdf22 PeriHub showing an experimental Razer De
 O PeriHub mostrando um Razer DeathAdder V2 experimental: DPI, taxa de polling, brilho das luzes e uma cor, com os avisos
 
 @670178b1 The page of an experimental Razer mouse 
 A página de um mouse Razer experimental (valores de exemplo)
-
-@ba4175ca Until someone confirms a model, its page
-Enquanto ninguém confirmar um modelo, a página dele diz isso e toda alteração passa pelos avisos mostrados aqui.
-
-@3a8d538b One app per brand
-Um aplicativo por marca
-
-@4d16d899 Razer, Logitech, Corsair and SteelSeries
-Razer, Logitech, Corsair e SteelSeries querem, cada uma, o próprio programa para DPI, taxa de polling e luzes. O PeriHub tenta ser um único aplicativo de código aberto para todas. Para a Razer, essa é a parte mais nova do esforço, então ele é cuidadoso.
-
-@97a52e58 Built from public documentation
-Feito a partir de documentação pública
-
-@d614e5e1 Razer support comes from facts in OpenRa
-O suporte à Razer vem de fatos do <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sem copiar código, e não de testes em um dispositivo real. Por isso o rótulo continua honesto: ninguém confirmou ainda nenhum modelo da Razer.
 
 @f7a1be67 What works, at your own risk
 O que funciona, por sua conta e risco
@@ -397,29 +298,14 @@ Somente leitura, no Windows: firmware, layout, brilho da luz de fundo, modo de j
 @3ab4d69c Safety net
 Rede de segurança
 
-@be0dbab3 Saving asks you to tick a No warranty bo
-Para salvar, primeiro é preciso marcar uma caixa No warranty. Cada salvamento tem um backup, é lido de volta e desfeito após 15 segundos se você não o mantiver.
-
 @b849d9bd Receivers and docks are left out, apart 
 Receptores e docks ficam de fora, exceto os dongles desses dois mouses, porque alguns podem ser compartilhados com um teclado. Use o cabo USB.
-
-@94f29ce3 Some of the models
-Alguns dos modelos
-
-@636a47b1 Experimental: nobody has tried them yet
-<span class="led test" aria-hidden="true"></span><b>Experimentais</b>: ninguém os testou ainda
 
 @16410357 Viper V3 Pro
 <a href="%%ROOT%%devices/razer-viper-v3-pro-wired.html">Viper V3 Pro</a>
 
 @921ddbb7 Viper V3 Pro (dongle)
 <a href="%%ROOT%%devices/razer-viper-v3-pro-wireless.html">Viper V3 Pro (dongle)</a>
-
-@0a799060 Read-only: keyboards
-<span class="led ro" aria-hidden="true"></span><b>Somente leitura</b>: teclados
-
-@d6be0b28 The full list is on the device page, and
-A lista completa está na <a href="%%ROOT%%#devices">página de dispositivos</a>, e cada modelo tem a própria página.
 
 @b5873e73 Help confirm a Razer model
 Ajude a confirmar um modelo Razer
@@ -475,17 +361,11 @@ O PeriHub mostrando o remapeamento de teclas de um SteelSeries Apex 3 TKL
 @228bc6ed Apex 3 TKL: key remapping
 Apex 3 TKL: remapeamento de teclas
 
-@1a30a220 A heavy app for a few settings
-Um aplicativo pesado para poucas configurações
-
 @ef3f124d To light a keyboard or move a key you in
 Para iluminar um teclado ou mover uma tecla, você instala o SteelSeries GG. Nem o GG nem o G HUB da Logitech existem para Linux, e o PeriHub nasceu para resolver isso numa mesa com um Apex 3 TKL e um G502 HERO.
 
 @8d7ea916 Key remapping is saved in the keyboard, 
 O remapeamento de teclas fica salvo no teclado, então funciona sem o PeriHub. A iluminação do Apex 3 TKL não é guardada pelo teclado, nem com o GG, por isso o PeriHub a reaplica assim que vê o teclado e fica esperando na bandeja do sistema com a janela fechada.
-
-@5cbc70d6 Apex 3 TKL: what works
-Apex 3 TKL: o que funciona
 
 @f19f5f60 8 zones: static, gradient, breathing, co
 8 zonas: estática, degradê, respiração, ciclo de cores, onda, reativa (a zona de cada tecla pressionada acende), arco-íris embutido ou desligada.
@@ -505,14 +385,8 @@ Brilho de 0 a 100% em 17 passos, sincronizado com SteelSeries + F11/F12. Uma tec
 @7ce5d0b2 On Linux, reactive lighting and macro ke
 No Linux, a iluminação reativa e as teclas de macro precisam de uma segunda regra udev. Com ela instalada, qualquer programa executado na sua conta de usuário pode ler o que você digita nesse teclado, então instale-a apenas se quiser esses recursos.
 
-@a19bfcb2 Other SteelSeries devices
-Outros dispositivos SteelSeries
-
 @65216e8e The Apex 3 TKL is tested on Windows and 
 O Apex 3 TKL foi testado no Windows e no Linux; usuários confirmaram o Apex Pro e o Rival 700 / Rival 710 no Windows.
-
-@7b7bbac8 The Apex 7, 7 TKL and 5 can have their b
-Nos Apex 7, 7 TKL e 5 dá para mudar o brilho, além de enviar uma cor e uma imagem para o display sem salvá-las. Os outros 32 mouses da SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) não conseguem informar suas configurações, então DPI, taxa de polling e cores são enviados um de cada vez e nunca salvos. O <a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a> é reconhecido, mas o PeriHub ainda não envia nada a ele.
 
 @cb25ea12 GameSense is not available yet. SteelSer
 O GameSense ainda não está disponível. O SteelSeries Sonar e o Moments estão fora do escopo.
@@ -544,9 +418,6 @@ O Apex 3 TKL não guarda cores, nem com o GG. O PeriHub as reaplica assim que v�
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Sim, para o Apex 3 TKL. A iluminação reativa e as teclas de macro precisam de uma regra udev opcional que o PeriHub se oferece para instalar, com um aviso sobre o que ela permite.
 
-@1b729aea A free, open-source Corsair iCUE alterna
-Uma alternativa ao Corsair iCUE gratuita e de código aberto para Windows e Linux: a situação atual
-
 @ac83ce76 PeriHub recognizes 26 Corsair mice, 23 C
 O PeriHub reconhece <b>26 mouses Corsair, 23 teclados Corsair</b> e 6 receptores. Nenhum dispositivo Corsair foi testado em hardware real ainda, então o PeriHub os lê e pode testar uma cor. Hoje ele não substitui o iCUE.
 
@@ -558,15 +429,6 @@ A página de um mouse Corsair experimental (valores de exemplo)
 
 @fe8d6b4c PeriHub reads the device and offers one 
 O PeriHub lê o dispositivo e oferece uma cor para a sessão, nada além disso, até que alguém o confirme.
-
-@36732c13 Lights and settings in one app
-Luzes e configurações em um só aplicativo
-
-@44e92203 If you own Corsair gear alongside other 
-Se você tem equipamentos Corsair junto com outras marcas, acaba com um programa por fabricante. O PeriHub quer cobrir todos em um aplicativo pequeno, mas a Corsair ainda está no começo, e ele diz isso.
-
-@40522b76 Where the protocol comes from
-De onde vem o protocolo
 
 @d5b7cdec Corsair support is written from the prot
 O suporte à Corsair foi escrito a partir do protocolo descrito no <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e no <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, com palavras próprias do PeriHub e sem copiar código. Ele não foi verificado em um dispositivo Corsair real.
@@ -597,9 +459,6 @@ Com mais de um dispositivo no mesmo receptor, só o primeiro é mostrado.
 
 @7698758c The Slipstream V2 receiver is not recogn
 O receptor Slipstream V2 não é reconhecido.
-
-@dae4d55f All 26 mice, 23 keyboards and 6 receiver
-Todos os 26 mouses, 23 teclados e 6 receptores estão na <a href="%%ROOT%%#devices">página de dispositivos</a>.
 
 @f1e1c6be Help confirm a Corsair model
 Ajude a confirmar um modelo Corsair
@@ -637,20 +496,8 @@ Envie um relatório de teste em Test my device no PeriHub. Ele só lê o disposi
 @b6fbe264 A Logitech Gaming Software alternative f
 Uma alternativa ao Logitech Gaming Software para mouses G antigos
 
-@08d53f41 PeriHub reads the older Logitech G mice 
-O PeriHub lê os <b>mouses Logitech G</b> mais antigos que o Logitech Gaming Software (LGS) configurava, sem conta e sem telemetria. Ele pode alterar o DPI em uso em dois deles e trata os mouses G mais novos pelo formato de memória. Esta página lista exatamente o que ele não faz.
-
-@8cec7ee7 The Windows installer is not code-signed
-<b>O instalador do Windows ainda não tem assinatura de código.</b> Se o SmartScreen o bloquear, clique em <b>Mais informações, depois em Executar assim mesmo</b>. Feche o LGS e desative a inicialização automática dele antes de abrir o PeriHub: dois aplicativos falando com o mesmo dispositivo atrapalham um ao outro.
-
-@8f1bd966 The software is gone
-O software saiu do ar
-
 @4830d2fd Logitech Gaming Software was the program
 O Logitech Gaming Software era o programa dos mouses G9, G500, G700 e semelhantes. A Logitech informou que, a partir de 31 de outubro de 2026, todos os arquivos de instalação do LGS, links de download e documentação de suporte serão <a href="https://support.logi.com/hc/en-us/articles/360025285453-Logitech-Gaming-Software">removidos permanentemente do site dela</a>. A Logitech não tem software de configuração para Linux.
-
-@ea6b91ef It talks to the mouse over USB with the 
-Ele fala com o mouse por USB com o protocolo HID++ 1.0, escrito a partir da documentação pública do protocolo no libratbag. Lê o que o mouse guarda e altera apenas o que está listado abaixo. O instalador do Windows tem %%EXE_SIZE%%. Sem serviços em segundo plano, sem anúncios, sem conta; licença MIT.
 
 @e23b4e4e The old HID++ 1.0 mice
 Os mouses antigos com HID++ 1.0
@@ -658,14 +505,8 @@ Os mouses antigos com HID++ 1.0
 @fccda1e7 These six models work with their cable o
 Estes seis modelos funcionam apenas com o cabo. Ninguém os testou ainda com o PeriHub, então nenhum conta como testado.
 
-@4cb10995 Experimental: read, and the DPI in use c
-<span class="led test" aria-hidden="true"></span><b>Experimentais</b>: lidos, e o DPI em uso pode ser alterado
-
 @8a1ee495 PeriHub reads the profile in use (DPI le
 O PeriHub lê o perfil em uso (níveis de DPI, taxa de polling, botões, nome) e o DPI em uso. Ele pode alterar o DPI em uso, com leitura de volta e desfazer após 15 segundos. Essa alteração não é salva: segundo o libratbag, o mouse a esquece quando é desconectado, o que ninguém confirmou ainda.
-
-@9ba58bb4 Read-only: shown, nothing changed
-<span class="led dep" aria-hidden="true"></span><b>Somente leitura</b>: mostrados, nada é alterado
 
 @5961709b G9x Call of Duty MW3 Edition
 <a href="%%ROOT%%devices/logitech-g9x-call-of-duty-mw3-edition.html">G9x Call of Duty MW3 Edition</a>
@@ -675,12 +516,6 @@ As fontes divergem sobre como o DPI desses modelos é codificado, então o PeriH
 
 @ae248af7 Newer G mice
 Mouses G mais novos
-
-@713ba7da Newer G mice keep their settings in onbo
-Os mouses G mais novos guardam as configurações na memória interna. O PeriHub lê o formato de memória que cada mouse informa. Um formato já testado em outro mouse conta como compatível; um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental; um mais novo continua somente leitura. A página do seu mouse diz qual caso se aplica.
-
-@1598deed Depends on the mouse: by memory format
-<span class="led dep" aria-hidden="true"></span><b>Depende do mouse</b>: pelo formato de memória
 
 @029fb73e Experimental means changes are at your o
 Experimental significa que as alterações são por sua conta e risco, com um aviso na tela e uma caixa <b>No warranty</b> antes do primeiro salvamento. Cada salvamento tem um backup e é desfeito após 15 segundos se você não o mantiver. Veja a <a href="%%ROOT%%#devices">lista completa de dispositivos</a> para o restante.
@@ -729,4 +564,178 @@ O PeriHub funciona no Linux?
 
 @f045b203 Yes. There are .deb, .rpm, Flatpak and A
 Sim. Há arquivos .deb, .rpm, Flatpak e AppImage, e um pacote do Arch compilado a partir do repositório. O LGS nunca teve versão para Linux.
+
+@36632930 Recorded into the mouse, so they work on
+Gravadas no mouse, então funcionam em qualquer PC. As macros de software também podem repetir, digitar texto ou abrir um programa ou site, enquanto o PeriHub estiver em execução.
+
+@40950062 Read, and the DPI in use can be changed.
+Lidos, e o DPI em uso pode ser alterado.
+
+@45990139 PeriHub recognizes <b>76 Razer mice and 
+O PeriHub reconhece <b>76 mouses Razer e 69 teclados Razer</b>. Nenhum foi testado em hardware real ainda, então todos são experimentais ou somente leitura até que um relatório de teste os confirme.
+
+@435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
+<a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Todos os dispositivos</a>
+
+@ad7c10f0 A free, open-source G&nbsp;HUB alternati
+Uma alternativa ao G&nbsp;HUB gratuita e de código aberto, para Windows e Linux
+
+@eb9d92ea PeriHub changes DPI, buttons, lighting a
+O PeriHub altera DPI, botões, iluminação e macros nos <b>mouses Logitech G</b> compatíveis e os salva no mouse, então continuam valendo com o PeriHub fechado. Sem conta e sem telemetria.
+
+@762edf09 <b>The Windows installer is not code-sig
+<b>O instalador do Windows ainda não tem assinatura de código.</b> Se o SmartScreen o bloquear, escolha <b>Mais informações</b> e depois <b>Executar assim mesmo</b>.
+
+@9d239820 Logitech devices in PeriHub
+Dispositivos Logitech no PeriHub
+
+@2f1451d2 Each Logitech model has its own page wit
+Cada modelo da Logitech tem a própria página, com o que o PeriHub lê e altera nele.
+
+@d783618e <span class="led ok" aria-hidden="true">
+<span class="led ok" aria-hidden="true"></span>Compatíveis <span class="count">3</span>
+
+@c9f6bcbb Tested on real hardware.
+Testados em hardware real.
+
+@4ff6634a <span class="led dep" aria-hidden="true"
+<span class="led dep" aria-hidden="true"></span>Depende do mouse <span class="count">28</span>
+
+@91a2845a Set by the memory format each mouse repo
+Definido pelo formato de memória que cada mouse informa.
+
+@f2356ebd A format already tested on another mouse
+Um formato já testado em outro mouse conta como compatível. Um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental, e o G502 X PLUS usa um mais novo que continua somente leitura.
+
+@93fdab8e <span class="led test" aria-hidden="true
+<span class="led test" aria-hidden="true"></span>Experimentais <span class="count">7</span>
+
+@cc223e7d Recognized, nobody has tried it yet.
+Reconhecidos, ninguém os testou ainda.
+
+@a6055bca On the G213 Prodigy keyboard PeriHub ch
+No teclado G213 Prodigy, o PeriHub altera a iluminação, no Windows. Os dispositivos em um receptor Logi Bolt ou Unifying (MX Master, MX Anywhere, MX Keys) ganham uma página com bateria e DPI; só dá para alterar o DPI dos que não têm memória interna.
+
+@c7144b19 <span class="led ro" aria-hidden="true">
+<span class="led ro" aria-hidden="true"></span>Somente leitura <span class="count">3</span>
+
+@0dbefd26 Shown, nothing changed.
+Mostrados, nada é alterado.
+
+@7a812e85 On experimental devices, changes are at 
+Nos dispositivos experimentais, as alterações são por sua conta e risco: um aviso fica na tela e uma caixa <b>No warranty</b> aparece antes do primeiro salvamento. Cada salvamento tem um backup e é desfeito após 15 segundos se você não o mantiver. <a href="%%ROOT%%#devices">Todos os modelos de todas as marcas</a>
+
+@3aac1405 Why leave G HUB
+Por que sair do G HUB
+
+@7132a4a4 G HUB covers many Logitech products, whi
+O G HUB abrange muitos produtos da Logitech, o que o torna um programa enorme para mudar um nível de DPI, um botão ou a cor de uma luz. Ele também assume o controle do mouse ao iniciar e depois de cada retomada de suspensão, então o mouse deixa de usar os perfis guardados nele. E não existe G HUB para Linux.
+
+@4792c226 PeriHub writes your settings into the mo
+O PeriHub grava suas configurações no próprio mouse, como perfis internos. Feche o PeriHub e elas continuam valendo, neste PC ou em qualquer outro. O instalador do Windows tem %%EXE_SIZE%%, e em um PC real com Windows 11 o PeriHub 0.8.2 usou cerca de 4 MB de memória enquanto esperava na bandeja do sistema. Não tem serviços em segundo plano, anúncios nem conta, e a licença é MIT.
+
+@2350aec6 What you can change on the G502 HERO
+O que você pode alterar no G502 HERO
+
+@ff934a85 Up to 5 DPI levels from 100 to 25600, wi
+Até 5 níveis de DPI de 100 a 25600, com um nível padrão e um nível sniper, com pré-visualização ao vivo no mouse. Taxa de polling de 125, 250, 500 ou 1000 Hz.
+
+@980a26b9 The mouse profile follows the game in fo
+O perfil do mouse acompanha o jogo em foco, no Windows e no Linux com Hyprland, KDE Plasma ou GNOME.
+
+@f0d74aaf No. G HUB supports many more devices and
+Não. O G HUB é compatível com muito mais dispositivos e recursos. O PeriHub cobre menos modelos da Logitech, lista quais estão testados e deixa de fora os scripts Lua do G HUB.
+
+@a567b448 A free, open-source Razer Synapse altern
+Uma alternativa ao Razer Synapse gratuita e de código aberto para Windows e Linux
+
+@cf520127 Razer devices in PeriHub
+Dispositivos Razer no PeriHub
+
+@be5e98b2 Some of the models. The full list is on 
+Alguns dos modelos. A lista completa está na <a href="%%ROOT%%#devices">página de dispositivos</a>, e cada modelo tem a própria página.
+
+@37ef2a27 <span class="led test" aria-hidden="true
+<span class="led test" aria-hidden="true"></span>Experimentais
+
+@132c835f Nobody has tried them yet.
+Ninguém os testou ainda.
+
+@3a1092e9 <span class="led ro" aria-hidden="true">
+<span class="led ro" aria-hidden="true"></span>Somente leitura
+
+@625eedd6 Keyboards.
+Teclados.
+
+@74aa0843 Until someone confirms a model, its page
+Enquanto ninguém confirmar um modelo, a página dele diz isso e toda alteração passa por avisos como os da imagem acima.
+
+@dd612063 Where Razer support comes from
+De onde vem o suporte à Razer
+
+@0564a316 Razer, Logitech, Corsair and SteelSeries
+Razer, Logitech, Corsair e SteelSeries querem, cada uma, o próprio programa para DPI, taxa de polling e luzes. O PeriHub tenta ser um único aplicativo de código aberto para todas, e a Razer é a parte mais nova desse esforço.
+
+@26fe9d86 Razer support comes from facts in <a hre
+O suporte à Razer vem de fatos do <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sem copiar código, e não de testes em um dispositivo real. Ninguém confirmou ainda nenhum modelo da Razer, então nenhum recebe o rótulo de compatível.
+
+@95c1b190 Saving asks you to tick a <b>No warranty
+Para salvar, primeiro é preciso marcar uma caixa <b>No warranty</b>. Cada salvamento tem um backup, é lido de volta e desfeito após 15 segundos se você não o mantiver.
+
+@6f245312 SteelSeries devices in PeriHub
+Dispositivos SteelSeries no PeriHub
+
+@c2a66656 Each model has its own page with what Pe
+Cada modelo tem a própria página, com o que o PeriHub lê e altera nele.
+
+@db8923b7 The Apex 7, 7 TKL and 5 can have their b
+Nos Apex 7, 7 TKL e 5 dá para mudar o brilho, além de enviar uma cor e uma imagem para o display sem salvá-las. Os outros 32 mouses da SteelSeries (Rival, Sensei, Aerox, Prime, Kana, Kinzu) não conseguem informar suas configurações, então DPI, taxa de polling e cores são enviados um de cada vez e nunca salvos.
+
+@daae3b97 <span class="led ro" aria-hidden="true">
+<span class="led ro" aria-hidden="true"></span>Reconhecido
+
+@d661c8f3 PeriHub sends it nothing yet.
+O PeriHub ainda não envia nada a ele.
+
+@c8210eab GG, Linux and the Apex 3 TKL
+GG, Linux e o Apex 3 TKL
+
+@8dbcd6ea What you can change on the Apex 3 TKL
+O que você pode alterar no Apex 3 TKL
+
+@04417b99 A free, open-source Corsair iCUE alterna
+Uma alternativa ao Corsair iCUE gratuita e de código aberto para Windows e Linux
+
+@8f15aad4 Corsair devices in PeriHub
+Dispositivos Corsair no PeriHub
+
+@67067ee3 Some of the models. All 26 mice, 23 keyb
+Alguns dos modelos. Todos os 26 mouses, 23 teclados e 6 receptores estão na <a href="%%ROOT%%#devices">página de dispositivos</a>.
+
+@5bf6b78f Where Corsair support comes from
+De onde vem o suporte à Corsair
+
+@633d4dd3 With Corsair devices next to other brand
+Com dispositivos Corsair ao lado de outras marcas, você acaba com um programa por fabricante. O PeriHub cobre várias marcas em um aplicativo pequeno, e o suporte dele à Corsair ainda está no começo.
+
+@16dd735d PeriHub reads the older <b>Logitech G mi
+O PeriHub lê os <b>mouses Logitech G</b> mais antigos que o Logitech Gaming Software (LGS) configurava, sem conta e sem telemetria. Ele pode alterar o DPI em uso em dois deles e trata os mouses G mais novos pelo formato de memória.
+
+@2a5e41dc Where LGS went
+O que aconteceu com o LGS
+
+@5f2ece82 PeriHub talks to the mouse over USB with
+O PeriHub fala com o mouse por USB com o protocolo HID++ 1.0, escrito a partir da documentação pública do protocolo no libratbag. Ele lê o que o mouse guarda e altera apenas o que esta página lista. O instalador do Windows tem %%EXE_SIZE%%. Não tem serviços em segundo plano, anúncios nem conta, e a licença é MIT.
+
+@c0e26191 Newer G mice keep their settings in onbo
+Os mouses G mais novos guardam as configurações na memória interna, e o PeriHub lê o formato de memória que cada mouse informa. Um formato já testado em outro mouse conta como compatível; um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental; um mais novo continua somente leitura. A página do seu mouse diz qual caso se aplica.
+
+@315c1da3 <span class="led ok" aria-hidden="true">
+<span class="led ok" aria-hidden="true"></span>Compatíveis
+
+@c91e3143 <span class="led dep" aria-hidden="true"
+<span class="led dep" aria-hidden="true"></span>Depende do mouse
+
+@411290b8 By memory format.
+Pelo formato de memória.
 

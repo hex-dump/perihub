@@ -6,6 +6,9 @@
   const mobile = /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const os = mobile ? "mobile" : /Windows/.test(ua) ? "windows" : /Mac OS X|Macintosh/.test(ua) ? "mac" : /Linux|X11|CrOS/.test(ua) ? "linux" : "";
 
+  // The pages written for a search show the note about the unsigned Windows installer only to Windows visitors.
+  if (os) document.documentElement.dataset.os = os;
+
   const buttons = document.querySelector(".os-buttons");
   if (!buttons) return; // pages without downloads, like the privacy policy
   const show = (selector) => (document.querySelector(selector).hidden = false);

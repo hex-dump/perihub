@@ -22,9 +22,14 @@ mount(App, { target: document.getElementById("app")! });
 
 // The single screen has no tabs any more: the part of the hash after ":" (#mouse:buttons) scrolls to that
 // section, for the screenshots. keys: Caps Lock is selected, to show its remapping panel.
-const SECTIONS: Record<string, [RegExp | null, string | null]> = {
+// [heading to scroll to, or a function that finds the element; key to select]
+const SECTIONS: Record<string, [RegExp | (() => Element | null) | null, string | null]> = {
   // Buttons and DPI levels are side by side, so both would scroll to the same place: this one stays at the top.
   performance: [null, null],
+  // The keyboard drawn at the top of its page, lit by the current effect.
+  deck: [null, null],
+  // The drawn keyboard with Caps Lock selected and its remapping panel under it.
+  keymap: [() => document.querySelector(".deck-section"), "Caps Lock"],
   buttons: [/^Buttons$/, null],
   lighting: [/^Lighting$/, null],
   keys: [/^Keys & Macros$/, "Caps Lock"],
@@ -32,7 +37,10 @@ const SECTIONS: Record<string, [RegExp | null, string | null]> = {
 const section = SECTIONS[location.hash.split(":")[1] ?? ""];
 if (section) {
   const [title, key] = section;
-  const heading = () => title && [...document.querySelectorAll("h2")].find((h) => title.test(h.textContent?.trim() ?? ""));
+  const heading = () =>
+    typeof title === "function"
+      ? title()
+      : title && [...document.querySelectorAll("h2")].find((h) => title.test(h.textContent?.trim() ?? ""));
   // The sticky bar of Save and Discard would cover the end of the section.
   document.head.append(Object.assign(document.createElement("style"), { textContent: "footer.row, .action-bar { display: none !important; }" }));
   let clicked = !key;
