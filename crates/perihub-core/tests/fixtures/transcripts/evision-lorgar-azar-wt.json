@@ -1,0 +1,29 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "320f",
+    "product_id": "5075",
+    "name": "EVision Lorgar AZAR_WT"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.10.0 on windows x86_64",
+  "source": "issue #198, test report of an EVision Lorgar AZAR_WT (test build of branch test/evision-5075 at commit 0878af0), USB cable, Windows",
+  "notes": [
+    "The vendor collection is the one of the other EVision keyboards (usage page ff1c, usage 92, report 04, 63 bytes each way, as the Surmen V400 of issue #80).",
+    "The keyboard refused the first read, the lighting header of layout 1 (command 05, 8 bytes at offset 0), with status ff. Nothing else was sent.",
+    "PeriHub now tries the other reads the sources document after that refusal (the capabilities 03, the profile in use at offset 0, layout 1's key table): this transcript has no answer to them, so the replay test leaves it out (NEEDS_CAPTURE) until a report from such a version, and the tests of peripheral::evision play it with no answer to them."
+  ],
+  "expect": {
+    "firmware": null,
+    "readable": true,
+    "editable": false,
+    "problem": "the keyboard did not answer as documented: the keyboard refused a read at 0x0000 (status ff)"
+  },
+  "events": [
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0d 00 05 08","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 ff","len":64}
+  ]
+}

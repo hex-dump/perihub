@@ -1,7 +1,8 @@
 //! EVision keyboards (320f and 0c45 ids), reached through their vendor collection (usage page `ff1c`).
 //! The protocol is in `docs/protocols/evision.md`, from facts found in OpenRGB (GPL-2.0) and OpenEVision
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
-//! has answered the reads with PeriHub 0.9.7 as documented.
+//! has answered the reads with PeriHub 0.9.7 as documented. A Lorgar AZAR_WT (`320f:5075`, no source lists it) refused
+//! the first one (issue #198): on that id the other documented reads are tried once, for the test report.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard) and `320f:5000` (the
 //! same controller and writes in OpenRGB, and a keyboard that answered the reads) may be changed, as an experimental
@@ -140,12 +141,16 @@ pub struct Params {
     /// Starlight (slow) and Surmount may be set too: OpenEVision sets every mode on this id, OpenRGB's older
     /// controller leaves those two out.
     pub all_modes: bool,
+    /// An id no source lists, so its controller is not known: when the header read at offset 0 is refused, the
+    /// other reads the sources document are tried once, for the test report (see the protocol page).
+    pub probe: bool,
 }
 
-const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false };
-const EDIT: Params = Params { layout: Layout::One, edit: true, all_modes: false };
-const OPENEVISION: Params = Params { layout: Layout::One, edit: true, all_modes: true };
-const PROFILED: Params = Params { layout: Layout::Two, edit: false, all_modes: false };
+const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false, probe: false };
+const EDIT: Params = Params { layout: Layout::One, edit: true, all_modes: false, probe: false };
+const OPENEVISION: Params = Params { layout: Layout::One, edit: true, all_modes: true, probe: false };
+const PROFILED: Params = Params { layout: Layout::Two, edit: false, all_modes: false, probe: false };
+const UNKNOWN: Params = Params { layout: Layout::One, edit: false, all_modes: false, probe: true };
 
 const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static str, params: Params) -> Model {
     Model {
@@ -176,7 +181,7 @@ pub const MODELS: &[Model] = &[
     keyboard(0x0C45, &[0x7672], "RGB keyboard 0c45 7672", READ),
     keyboard(0x0C45, &[0x7698], "RGB keyboard 0c45 7698", READ),
     keyboard(0x0C45, &[0x8520], "RGB keyboard 0c45 8520", READ),
-    keyboard(0x320F, &[0x5075], "Lorgar AZAR_WT", READ),
+    keyboard(0x320F, &[0x5075], "Lorgar AZAR_WT", UNKNOWN),
 ];
 
 const fn command(prefix: &'static [u8], effect: Effect, name: &'static str) -> Command {
@@ -266,6 +271,28 @@ fn read_memory(io: &mut Io, command: u8, offset: u16, len: usize) -> Result<Vec<
 
 fn read_config(io: &mut Io, offset: u16, len: usize) -> Result<Vec<u8>> {
     read_memory(io, READ_CONFIG, offset, len)
+}
+
+/// What a request got back, in words, for the page and the test report.
+fn outcome(answer: &Result<Answer>) -> String {
+    match answer {
+        Ok(a) if a.status != 0 => format!("refused (status {:02x})", a.status),
+        Ok(a) if a.data.is_empty() => "status 00, no data".into(),
+        Ok(a) => format!("status 00: {}", super::hex(&a.data)),
+        Err(Error::Timeout) => "no answer".into(),
+        Err(e) => e.to_string(),
+    }
+}
+
+/// One read of the probe, kept in `tried` with its outcome: the answer when the keyboard took it (status 0).
+fn ask(io: &mut Io, tried: &mut Vec<(String, String)>, what: String, req: &[u8; REPORT]) -> Result<Option<Answer>> {
+    let answer = exchange(io, req);
+    tried.push((format!("Read tried: {what}"), outcome(&answer)));
+    match answer {
+        Ok(a) if a.status == 0 => Ok(Some(a)),
+        Ok(_) | Err(Error::Timeout | Error::Protocol(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// What the header says, and what in it is out of range.
@@ -458,11 +485,23 @@ pub struct Evision {
     colors_failed: Option<String>,
     /// What was sent that changes something, with the keyboard's answer, for the test report.
     sent: Vec<String>,
+    /// `Params::probe`: what the other documented reads answered, once the header read at offset 0 was refused.
+    /// They are sent once per connection.
+    probed: Option<Vec<(String, String)>>,
 }
 
 impl Evision {
     pub fn new(p: Params) -> Self {
-        Self { p, last: None, keys: None, keys_tried: false, first_table: None, colors_failed: None, sent: Vec::new() }
+        Self {
+            p,
+            last: None,
+            keys: None,
+            keys_tried: false,
+            first_table: None,
+            colors_failed: None,
+            sent: Vec::new(),
+            probed: None,
+        }
     }
 
     /// Layout 1, on an id that may be changed: the key table and the colours per key are read at every reading.
@@ -498,7 +537,11 @@ impl Evision {
             at = PROFILE_FIRST + u16::from(profile) * PROFILE_SIZE;
             reading.active_profile = Some(profile + 1);
         }
-        let header: [u8; HEADER] = read_config(io, at, HEADER)?.try_into().expect("8 bytes");
+        let header: [u8; HEADER] = match read_config(io, at, HEADER) {
+            Ok(header) => header.try_into().expect("8 bytes"),
+            Err(Error::Protocol(why)) if self.p.probe && self.p.layout == Layout::One => return self.probe(io, why),
+            Err(e) => return Err(e),
+        };
         let (mut settings, problems) = decode(&header);
         // Direction and random colour are changed where they read as the sources write them.
         let direction = (self.full() && header[3] <= MAX_DIRECTION).then_some(header[3]);
@@ -572,6 +615,13 @@ impl Evision {
             }
         }
 
+        if let Some(tried) = &self.probed {
+            details.push((
+                "Answers as".into(),
+                "layout 2 (the profile in use at offset 0, as OpenRGB's newer controller): found after the read of the lighting at offset 0 was refused; only read".into(),
+            ));
+            details.extend(tried.iter().cloned());
+        }
         reading.details = details;
         if problems.is_empty() {
             if self.p.edit {
@@ -617,6 +667,70 @@ impl Evision {
         }
         reading.settings = settings;
         Ok(reading)
+    }
+
+    /// `Params::probe`, after the read of the lighting at offset 0 was refused (or answered otherwise): the other reads
+    /// the sources document, once per connection, so that the test report shows which layout the keyboard has. Only
+    /// reads: the capabilities (03) as OpenRGB's newer controller starts, and with 56 bytes for the board id an
+    /// OpenRGB merge request reads there; the profile in use (offset 0, 1 byte) and that profile's lighting (18
+    /// bytes), as that controller reads them; the first 56 bytes of layout 1's key table. Never a begin or an end,
+    /// which that controller sends around its writes. When the newer controller's reads answer as documented, the
+    /// keyboard is read as layout 2 from then on (read only); otherwise the page says the first read was refused
+    /// and lists every answer.
+    fn probe(&mut self, io: &mut Io, why: String) -> Result<Reading> {
+        if let Some(tried) = &self.probed {
+            return Ok(Self::refused(why, tried));
+        }
+        let mut tried = Vec::new();
+        let caps = ask(io, &mut tried, "capabilities (03), 7 bytes".into(), &request(CAPABILITIES, 0, 7, &[]))?;
+        let caps_ok = caps.as_ref().is_some_and(|a| a.data.len() >= 7 && a.data[..2] == [0xAA, 0x55]);
+        if caps_ok {
+            let what = "capabilities (03), 56 bytes".to_string();
+            if let Some(a) = ask(io, &mut tried, what, &request(CAPABILITIES, 0, DATA_MAX as u8, &[]))?
+                && let Some(id) = a.data.get(21..25)
+            {
+                let id = u32::from_le_bytes(id.try_into().expect("4 bytes"));
+                tried.push(("Board id (capabilities bytes 21 to 24)".into(), format!("{id:08x}")));
+            }
+        }
+        let what = "profile in use (05), 1 byte at 0x0000 (layout 2)".to_string();
+        let profile =
+            ask(io, &mut tried, what, &request(READ_CONFIG, 0, 1, &[]))?.and_then(|a| a.data.first().copied());
+        let mut layout_two = false;
+        if let Some(profile) = profile {
+            // OpenRGB's newer controller reads a profile over 2 as the first one.
+            let shown = if profile < PROFILES { profile } else { 0 };
+            let at = PROFILE_FIRST + u16::from(shown) * PROFILE_SIZE;
+            let what = format!("lighting of profile {} (05), 18 bytes at {at:#06x} (layout 2)", shown + 1);
+            let lighting = ask(io, &mut tried, what, &request(READ_CONFIG, at, 18, &[]))?;
+            layout_two = caps_ok
+                && profile < PROFILES
+                && lighting.is_some_and(|a| {
+                    a.data.len() >= HEADER && decode(&a.data[..HEADER].try_into().unwrap()).1.is_empty()
+                });
+        }
+        let what = format!("key table (05), {DATA_MAX} bytes at {KEY_TABLE:#06x} (layout 1)");
+        ask(io, &mut tried, what, &request(READ_CONFIG, KEY_TABLE, DATA_MAX as u8, &[]))?;
+        self.probed = Some(tried);
+        if layout_two {
+            self.p.layout = Layout::Two;
+            return self.read_all(io);
+        }
+        Ok(Self::refused(why, self.probed.as_ref().expect("just kept")))
+    }
+
+    /// The page of a keyboard that refused the read of its lighting: the reason, and what the other reads answered.
+    fn refused(why: String, tried: &[(String, String)]) -> Reading {
+        let mut details = vec![(
+            "Other reads".to_string(),
+            "the lighting read was refused, so PeriHub tried the other reads the sources document, once, and changed nothing (below)".to_string(),
+        )];
+        details.extend(tried.iter().cloned());
+        Reading {
+            problem: Some(format!("the keyboard did not answer as documented: {why}")),
+            details,
+            ..Default::default()
+        }
     }
 
     /// The requests that turn `from` into `to`: the colours per key that differ (whole packets), the key
@@ -732,7 +846,7 @@ impl Evision {
 impl Driver for Evision {
     fn commands(&self) -> Vec<Command> {
         let mut commands = vec![command(&[READ_CONFIG], Effect::Read, "read the configuration")];
-        if self.p.layout == Layout::Two {
+        if self.p.layout == Layout::Two || self.p.probe {
             commands.push(command(&[CAPABILITIES], Effect::Read, "read the capabilities"));
         }
         if self.p.edit {
@@ -854,6 +968,9 @@ mod tests {
         no_colors: bool,
         /// Answers the colours per key written with success, but keeps the old ones.
         drops_colors: bool,
+        /// Refuses (status ff) the read of the configuration at this offset with this size, as the Lorgar of issue
+        /// #198 refused the lighting header.
+        refuses: Option<(usize, usize)>,
     }
 
     type Shared = Arc<Mutex<Keyboard>>;
@@ -890,6 +1007,7 @@ mod tests {
             noisy: false,
             no_colors: false,
             drops_colors: false,
+            refuses: None,
         }))
     }
 
@@ -917,7 +1035,8 @@ mod tests {
         match r[3] {
             BEGIN => k.writing = true,
             END => k.writing = false,
-            CAPABILITIES => a[8..15].copy_from_slice(&k.capabilities),
+            CAPABILITIES => a[8..8 + k.capabilities.len()].copy_from_slice(&k.capabilities),
+            READ_CONFIG if k.refuses == Some((offset, size)) => a[7] = 0xFF,
             READ_CONFIG => {
                 if k.read_status == 0 {
                     a[8..8 + size].copy_from_slice(&k.memory[offset..offset + size]);
@@ -989,6 +1108,11 @@ mod tests {
             .filter(|r| ![READ_CONFIG, READ_COLORS].contains(&r[3]))
             .map(|r| (r[3], u16::from_le_bytes([r[5], r[6]]), r[4]))
             .collect()
+    }
+
+    /// Every request the fake got: command, offset, size.
+    fn requests(state: &Shared) -> Vec<(u8, u16, u8)> {
+        state.lock().unwrap().sent.iter().map(|r| (r[3], u16::from_le_bytes([r[5], r[6]]), r[4])).collect()
     }
 
     fn sent_count(state: &Shared) -> usize {
@@ -1328,7 +1452,7 @@ mod tests {
         refused(&mut io, request(BEGIN, 0, 0, &[]));
         assert!(state.lock().unwrap().sent.is_empty());
         // The read-only models have no write on their list at all, and do not read the colours per key.
-        for params in [READ, PROFILED] {
+        for params in [READ, PROFILED, UNKNOWN] {
             let commands = Evision::new(params).commands();
             assert!(commands.iter().all(|c| c.effect == Effect::Read && c.prefix != [READ_COLORS]), "{params:?}");
         }
@@ -1359,6 +1483,11 @@ mod tests {
         let all: Vec<_> = MODELS.iter().filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.all_modes)).collect();
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].product_ids, [0x505B]);
+        // The other reads are tried only on the id no source lists, whose first report was refused (issue #198).
+        let probed: Vec<_> = MODELS.iter().filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.probe)).collect();
+        assert_eq!(probed.len(), 1);
+        assert_eq!(probed[0].product_ids, [0x5075]);
+        assert!(probed.iter().all(|m| matches!(m.protocol, Protocol::Evision(p) if !p.edit)));
         assert!(!super::super::opened_on_linux(model(0x320F, 0x5000)), "the interface also carries typing");
         assert!(!super::super::opened_on_linux(model(0x320F, 0x505B)), "the interface also carries typing");
     }
@@ -1760,6 +1889,192 @@ mod tests {
         assert_eq!(fixed, expected);
         assert!(info.settings.key_colors.is_empty() && info.limits.key_colors.is_none());
         assert!(!replay.sent().is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// A Lorgar AZAR_WT (`320f:5075`, issue #198) refused the read of the lighting at offset 0. On that id PeriHub then
+    /// tries the other reads the sources document, once, and lists every answer: here a keyboard that is not layout 2
+    /// either (its "profile" byte is 6), whose key table answers.
+    #[test]
+    fn a_refused_lighting_read_on_5075_tries_the_other_documented_reads_once() {
+        let state = keyboard_505b();
+        state.lock().unwrap().refuses = Some((0, HEADER));
+        let mut task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5075), 0x5075, true, temp("probe")).unwrap();
+        assert_eq!(
+            task.info.problem.as_deref(),
+            Some("the keyboard did not answer as documented: the keyboard refused a read at 0x0000 (status ff)")
+        );
+        assert!(!task.info.editable && task.info.limits == Limits::default());
+        assert_eq!(
+            requests(&state),
+            [
+                (READ_CONFIG, 0, 8),
+                (CAPABILITIES, 0, 7),
+                (CAPABILITIES, 0, 56),
+                (READ_CONFIG, 0, 1),
+                (READ_CONFIG, 0x01, 18),
+                (READ_CONFIG, KEY_TABLE, 56),
+            ]
+        );
+        let details = &task.info.details;
+        assert_eq!(details[0].0, "Other reads");
+        assert!(
+            details
+                .contains(&("Read tried: capabilities (03), 7 bytes".into(), "status 00: aa 55 00 00 00 00 00".into()))
+        );
+        assert!(details.contains(&(
+            "Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(),
+            "status 00: 06".into()
+        )));
+        assert!(details.iter().any(|(k, v)| k == "Read tried: key table (05), 56 bytes at 0x00c0 (layout 1)"
+            && v.starts_with("status 00: 02 02 04")));
+        // Every request is a read of the driver's list, and the next reading only asks the lighting again.
+        let commands = Evision::new(UNKNOWN).commands();
+        assert!(
+            state
+                .lock()
+                .unwrap()
+                .sent
+                .iter()
+                .all(|r| crate::replay::command_effect(&commands, r) == Some(Effect::Read))
+        );
+        let info = task.info().unwrap();
+        assert_eq!(requests(&state).len(), 7);
+        assert_eq!(requests(&state)[6], (READ_CONFIG, 0, 8));
+        assert_eq!(info.details, task.info.details);
+        assert!(info.transcript.contains("04 0a 00 03 07"), "{}", info.transcript);
+        // A keyboard that refuses everything: the page still says why, with every answer.
+        let state = keyboard_505b();
+        state.lock().unwrap().read_status = 0xFF;
+        state.lock().unwrap().capabilities[0] = 0;
+        let task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5075), 0x5075, true, temp("probe2")).unwrap();
+        assert_eq!(
+            requests(&state),
+            [(READ_CONFIG, 0, 8), (CAPABILITIES, 0, 7), (READ_CONFIG, 0, 1), (READ_CONFIG, KEY_TABLE, 56)]
+        );
+        assert!(task.info.problem.as_deref().is_some_and(|p| p.ends_with("refused a read at 0x0000 (status ff)")));
+        assert!(task.info.details.contains(&(
+            "Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(),
+            "refused (status ff)".into()
+        )));
+        // Another id that refuses the lighting tries nothing else.
+        let state = keyboard_505b();
+        state.lock().unwrap().refuses = Some((0, HEADER));
+        start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5064), 0x5064, true, temp("probe3")).unwrap();
+        assert_eq!(requests(&state), [(READ_CONFIG, 0, 8)]);
+    }
+
+    /// The same id, on a keyboard with the newer layout (OpenRGB's newer controller): its reads answer as documented,
+    /// so it is read as layout 2 from then on, still only read.
+    #[test]
+    fn a_5075_that_answers_as_the_newer_layout_is_read_as_one() {
+        let state = keyboard_with_profiles();
+        {
+            let mut k = state.lock().unwrap();
+            k.refuses = Some((0, HEADER));
+            // A board id in bytes 21 to 24 of the capabilities, as OpenRGB's merge request !3340 reads it.
+            k.capabilities.resize(25, 0);
+            k.capabilities[21..25].copy_from_slice(&[0x0F, 0x32, 0x01, 0x50]);
+        }
+        let mut task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5075), 0x5075, true, temp("probe-two"))
+                .unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(!task.info.editable);
+        assert_eq!(task.info.profiles, PROFILES);
+        assert_eq!(task.info.active_profile, Some(2));
+        assert_eq!(task.info.settings.leds[0].mode, 5);
+        assert!(task.info.details.iter().any(|(k, v)| k == "Answers as" && v.starts_with("layout 2")));
+        assert!(task.info.details.contains(&("Board id (capabilities bytes 21 to 24)".into(), "5001320f".into())));
+        assert_eq!(
+            requests(&state),
+            [
+                (READ_CONFIG, 0, 8),
+                (CAPABILITIES, 0, 7),
+                (CAPABILITIES, 0, 56),
+                (READ_CONFIG, 0, 1),
+                (READ_CONFIG, 0x41, 18),
+                (READ_CONFIG, KEY_TABLE, 56),
+                (CAPABILITIES, 0, 7),
+                (READ_CONFIG, 0, 1),
+                (READ_CONFIG, 0x41, 8),
+            ]
+        );
+        // The next reading goes straight to the newer layout.
+        task.info().unwrap();
+        assert_eq!(requests(&state)[9..], [(CAPABILITIES, 0, 7), (READ_CONFIG, 0, 1), (READ_CONFIG, 0x41, 8)]);
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 6;
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(state.lock().unwrap().sent.iter().all(|r| [READ_CONFIG, CAPABILITIES].contains(&r[3])));
+    }
+
+    /// The Lorgar of issue #198, answering from its transcript: the lighting read it refused, and nothing for the
+    /// other reads, which the test build it ran did not send (the replay test leaves this transcript out until a
+    /// report from a version that sends them).
+    #[test]
+    fn the_lorgar_refusal_is_shown_with_the_other_reads_tried() {
+        use crate::replay::{Classifier, MAIN, Replay, ReplayHid, Transcript};
+        /// Passes on the request the transcript has; the others get no answer, and are kept.
+        struct Recorded(ReplayHid, Arc<Mutex<Vec<Vec<u8>>>>);
+        impl super::super::Hid for Recorded {
+            fn write(&self, data: &[u8]) -> Result<usize> {
+                if data[3..7] == [READ_CONFIG, HEADER as u8, 0, 0] {
+                    super::super::Hid::write(&self.0, data)
+                } else {
+                    self.1.lock().unwrap().push(data.to_vec());
+                    Ok(data.len())
+                }
+            }
+            fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
+                super::super::Hid::read_timeout(&self.0, buf, ms)
+            }
+            fn send_feature(&self, data: &[u8]) -> Result<()> {
+                self.0.send_feature(data)
+            }
+            fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
+                self.0.get_feature(buf)
+            }
+            fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
+                self.0.report_descriptor(buf)
+            }
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-lorgar-azar-wt.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let m = model(0x320F, 0x5075);
+        let commands = Evision::new(UNKNOWN).commands();
+        let replay = Replay::new(&t, Classifier::Commands(commands.clone())).unwrap();
+        let others = Arc::new(Mutex::new(Vec::new()));
+        let task = start_for_test(
+            Box::new(Recorded(replay.collection(MAIN), others.clone())),
+            m,
+            0x5075,
+            true,
+            temp("lorgar"),
+        )
+        .unwrap();
+        let info = &task.info;
+        assert_eq!(
+            info.problem.as_deref(),
+            Some("the keyboard did not answer as documented: the keyboard refused a read at 0x0000 (status ff)")
+        );
+        assert!(!info.editable);
+        assert!(replay.unused().is_empty() && replay.sent().len() == 1);
+        // The capabilities (no answer, so not asked again with 56 bytes), the profile in use, the key table: reads.
+        let others = others.lock().unwrap();
+        let asked: Vec<(u8, u16, u8)> = others.iter().map(|r| (r[3], u16::from_le_bytes([r[5], r[6]]), r[4])).collect();
+        assert_eq!(asked, [(CAPABILITIES, 0, 7), (READ_CONFIG, 0, 1), (READ_CONFIG, KEY_TABLE, 56)]);
+        assert!(others.iter().all(|r| crate::replay::command_effect(&commands, r) == Some(Effect::Read)));
+        assert_eq!(
+            info.details[1..],
+            [
+                ("Read tried: capabilities (03), 7 bytes".to_string(), "no answer".to_string()),
+                ("Read tried: profile in use (05), 1 byte at 0x0000 (layout 2)".into(), "no answer".into()),
+                ("Read tried: key table (05), 56 bytes at 0x00c0 (layout 1)".into(), "no answer".into()),
+            ]
+        );
         let _ = std::fs::remove_dir_all(task.backups());
     }
 }

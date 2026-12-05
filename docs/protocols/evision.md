@@ -17,7 +17,18 @@ was written from this page alone, with neither project open. No code was copied.
   older controller ("V1") never reads anything back; its newer one ("V2") does. Looked at again at commit 6b681e3
   (20 November 2026) for the colours per key of the older controller: the packet size, the 126 LEDs and their map
   (`RGBController_EVisionKeyboard.cpp`), and the header parameters it names but never sends (polling rate, Surmount's
-  colour).
+  colour). Looked at again at commit 7c0a47c (4 December 2026) for issue #198: its newer controller starts with the
+  capabilities read (`03`, 7 bytes at offset 0) and reads nothing else before it; it reads the profile in use as 1 byte
+  at offset 0 and then 18 bytes of that profile; it sends a begin and an end only around its writes; it hands back any
+  status other than 0 as an error, without saying what the values mean. That commit also lists `320f:5055` (75%
+  keyboards) on the newer controller. Its merge requests, not merged: !3340 reads the capabilities with 56 bytes and
+  takes a board id from bytes 21 to 24 of the answer (`0f 32 01 50` on a KOORUI MK104 with id `320f:505b`, which
+  answers the newer controller's reads); !3369 says that a newer firmware on `320f:5055` ("RDR") answers nothing on
+  `ff1c` and speaks VIA on usage page `ff60` instead. Neither project knows `320f:5075` or Lorgar.
+- OpenRGB issue #6128 (an AJAZZ AK820 on `320f:505b`): USB captures of the traffic of the maker's software, which
+  are observed requests, not an analysis of that software. It writes the lighting with `06` as 29 bytes at offset 0
+  whose first byte is always `00` and whose mode is byte 1, the arrangement of layout 2 below, and polls a command
+  `1a` (6 bytes) whose meaning nobody gives. PeriHub sends neither.
 - [OpenEVision](https://github.com/iefedev/OpenEVision) (GPL-2.0-only, commit 1cca304, 3 November 2026), a Windows app
   for **`320f:505b`**, tried on a full-size ISO keyboard with 126 LEDs. It uses OpenRGB's command set and says what it
   checked on that keyboard (`docs/PROTOCOL.md`): the reads below answer, the layout of the configuration memory, the
@@ -34,6 +45,8 @@ Looked at and **not used**:
   everything else "not captured"), with effect codes that differ from OpenRGB's, and vendors a layout file from the
   maker's software. Nothing was taken from it.
 - No project, and no maker's publication, documents macros or onboard profiles of these keyboards.
+- Lightloom (GPL-3.0) has an EVision plugin for `320f:5041` and the Endorfy Omnis written from OpenRGB's newer
+  controller: nothing in it that OpenRGB does not have, and it does not list `320f:5075`.
 
 The Surmen V400 (issue #80) has no public documentation. `320f:505b` is one id shared by keyboards of several brands
 and layouts (the OpenEVision keyboard is a full-size ISO, the AJAZZ AK820 and the Cosmic Byte Phantom TKL report it
@@ -67,7 +80,7 @@ the checksum is the command itself.
 |---|---|---|---|
 | `01` | begin a configuration change | OpenRGB V2; OpenEVision | change |
 | `02` | end a configuration change | OpenRGB V2; OpenEVision | change |
-| `03` | read the capabilities: 7 bytes, `aa 55`, then 3 bytes not described, then the size of the key map (byte 5), then the macro memory in blocks of 128 bytes (byte 6) | OpenRGB V2 only | read |
+| `03` | read the capabilities: 7 bytes, `aa 55`, then 3 bytes not described, then the size of the key map (byte 5), then the macro memory in blocks of 128 bytes (byte 6); read with 56 bytes, bytes 21 to 24 are a board id (OpenRGB merge request !3340) | OpenRGB V2 only | read |
 | `05` | read the configuration memory at an offset | both; OpenEVision on `320f:505b` | read |
 | `06` | write the configuration memory at an offset | both; OpenEVision on `320f:505b` | **change, stays in flash** |
 | `10` | read the custom (per-key) colours, at an offset, up to 56 bytes a request | OpenEVision on `320f:505b`; named but not used by OpenRGB V1 | read |
@@ -182,7 +195,8 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8520`. OpenRGB names none of them by
   product. Only `320f:505b` (by OpenEVision) and `320f:5000` (see below) have been seen answering the reads.
 - Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01) and `3299:0012` (the Endorfy
-  Omnis, another maker's id).
+  Omnis, another maker's id); since 2026 also `320f:5055` (75% keyboards), which PeriHub does not list.
+- Not in any list: `320f:5075` (Lorgar AZAR_WT, from its device request, issue #178), read only.
 
 ## What PeriHub does
 
@@ -218,6 +232,14 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   be put back.
 - The test report lists the changes sent with the keyboard's answer to each, and the entries that differ from the
   table PeriHub first read.
+- On `320f:5075` only (no source lists it), when the read of the lighting at offset 0 is refused or answers otherwise:
+  the other reads the sources document, once while the keyboard stays connected, each answer (or "no answer") listed
+  on the page and in the test report: the capabilities (`03`, 7 bytes), and with 56 bytes when they answer `aa 55`
+  (the board id); the profile in use (1 byte at offset 0) and that profile's lighting (18 bytes at `01`, `41` or
+  `81`, the first profile for a value over 2, as OpenRGB does); the first 56 bytes of layout 1's key table at `c0`.
+  If the capabilities start with `aa 55`, the profile is 0 to 2 and its header is in range, the keyboard is read as
+  layout 2 from then on; otherwise the page says the first read was refused. Only reads: no begin or end, nothing
+  else. The keyboard stays read only either way.
 - Never sent: the live colours (`12`/`13`, RAM only: the colours per key are written as they are kept, with no
   preview), offsets `0f` and `11`, any other offset, and anything on the other ids.
 
@@ -235,6 +257,13 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
   looks like an empty position at the end of each group, the second like five numbered entries, and the K580 has five macro keys, but nobody has checked this, so PeriHub does not name them.
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
+
+A Lorgar AZAR_WT, `320f:5075`, on Windows over its USB cable (issue #198, a test build of 0.10.0, read only): its
+vendor collection is the one of the Surmen V400 (usage page `ff1c`, usage `92`, report `04`, 63 bytes each way). It
+refused the first read, the layout 1 header (`05`, 8 bytes at offset 0), with status `ff`: `04 0d 00 05 08 00 00 ff`.
+Nothing else was sent (`crates/perihub-core/tests/fixtures/transcripts/evision-lorgar-azar-wt.json`). So it does not
+answer as layout 1, and no source says what status `ff` means: PeriHub now tries the other documented reads on it (see
+"What PeriHub does"), so that the next report shows which layout or controller it has.
 
 Why `320f:5000` may be changed: OpenRGB's older controller lists it next to `505b` and sends both the
 same writes (the header and the colours per key), and this keyboard answered as the documented layout 1, its key
