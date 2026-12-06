@@ -8,6 +8,8 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use crate::usbcap::Other;
+
 pub const VERSION: &str = "1.5.4.0";
 pub const SETUP_URL: &str = "https://github.com/desowin/usbpcap/releases/download/1.5.4.0/USBPcapSetup-1.5.4.0.exe";
 pub const SETUP_FILE: &str = "USBPcapSetup-1.5.4.0.exe";
@@ -322,6 +324,33 @@ pub fn with_next_step(error: &str) -> String {
     format!("{}. {step}", error.trim().trim_end_matches('.'))
 }
 
+/// Another device, as the helper tells the app (after `O `): `bus address vid:pid` (`-` when its
+/// ids are not known), then `second=packets` pairs separated by commas.
+pub fn other_line(other: &Other) -> String {
+    let ids = other.ids.map_or_else(|| "-".to_string(), |(vendor, product)| format!("{vendor:04x}:{product:04x}"));
+    let seconds: Vec<String> = other.seconds.iter().map(|(second, n)| format!("{second}={n}")).collect();
+    format!("{} {} {ids} {}", other.bus, other.address, seconds.join(","))
+}
+
+/// The other device in a line made by [`other_line`].
+pub fn parse_other(line: &str) -> Option<Other> {
+    let mut parts = line.split(' ');
+    let (bus, address, ids) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?);
+    let ids = match ids.split_once(':') {
+        Some((vendor, product)) => {
+            Some((u16::from_str_radix(vendor, 16).ok()?, u16::from_str_radix(product, 16).ok()?))
+        }
+        None if ids == "-" => None,
+        None => return None,
+    };
+    let mut seconds = std::collections::BTreeMap::new();
+    for pair in parts.next().unwrap_or_default().split(',').filter(|p| !p.is_empty()) {
+        let (second, n) = pair.split_once('=')?;
+        seconds.insert(second.parse().ok()?, n.parse().ok()?);
+    }
+    Some(Other { bus, address, ids, seconds })
+}
+
 /// The product name, in hex, for the helper's command line (no spaces or quotes to escape).
 pub fn hex_text(text: &str) -> String {
     text.bytes().map(|b| format!("{b:02x}")).collect()
@@ -454,6 +483,25 @@ mod tests {
         let error = run_limited(Command::new("sh").args(["-c", "sleep 30"]), Duration::from_millis(300)).unwrap_err();
         assert!(error.contains("did not finish in 0 seconds"), "{error}");
         assert!(run_limited(&mut Command::new("/no/such/program"), Duration::from_secs(1)).is_err());
+    }
+
+    #[test]
+    fn other_devices_travel_as_lines() {
+        let other = Other {
+            bus: 2,
+            address: 7,
+            ids: Some((0x046D, 0xC52B)),
+            seconds: [(1_795_125_655, 12), (1_795_125_656, 3)].into(),
+        };
+        let line = other_line(&other);
+        assert_eq!(line, "2 7 046d:c52b 1795125655=12,1795125656=3");
+        assert_eq!(parse_other(&line), Some(other));
+        let unknown = Other { bus: 1, address: 9, ..Default::default() };
+        assert_eq!(other_line(&unknown), "1 9 - ");
+        assert_eq!(parse_other(&other_line(&unknown)), Some(unknown));
+        assert_eq!(parse_other("1 9 zz:00 "), None);
+        assert_eq!(parse_other("1 9 - 5=x"), None);
+        assert_eq!(parse_other("1"), None);
     }
 
     #[test]
