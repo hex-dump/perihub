@@ -752,8 +752,41 @@ pub(crate) mod tests {
         feature::MR,
     ];
 
+    /// The G815 of issue #212 on its cable, by the feature indexes g810-led sends to (it addresses 0x8010 at 0x0a,
+    /// 0x8071 at 0x0f, 0x8081 at 0x10 and the mode of the onboard profiles, 0x8100, at 0x11). The ids in the
+    /// gaps are made up: features PeriHub never uses.
+    pub(crate) const G815_FEATURES: &[u16] = &[
+        feature::ROOT,
+        0x1F01,
+        0x1F02,
+        0x1F03,
+        0x1F04,
+        0x1F05,
+        0x1F06,
+        0x1F07,
+        0x1F08,
+        0x1F09,
+        feature::GKEY,
+        feature::MKEYS,
+        feature::MR,
+        0x1F0D,
+        feature::BRIGHTNESS_CONTROL,
+        feature::RGB_EFFECTS,
+        feature::PER_KEY_LIGHTING_V2,
+        feature::ONBOARD_PROFILES,
+    ];
+
     /// A keyboard in slot 1 with `features` (by their index), read-only until granted.
     pub(crate) fn keyboard_with(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
+        keyboard_on(features, false)
+    }
+
+    /// The same keyboard on its USB cable (device index 0xFF, no receiver), read-only until granted.
+    pub(crate) fn keyboard_on_cable(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
+        keyboard_on(features, true)
+    }
+
+    fn keyboard_on(features: &'static [u16], cable: bool) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
         let state = Arc::new(Mutex::new(Keyboard::default()));
         let kb = state.clone();
         let fake = FakeDevice::new(move |request| {
@@ -809,7 +842,12 @@ pub(crate) mod tests {
             vec![reply(request, &payload)]
         });
         let pending = fake.pending.clone();
-        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let dev = if cable {
+            HidppDevice::new(fake, crate::hidpp::models::WIRED_INDEX, true)
+        } else {
+            HidppDevice::behind_receiver(fake, None, 1, true)
+        }
+        .unwrap();
         (dev, state, pending)
     }
 
@@ -1269,6 +1307,94 @@ pub(crate) mod tests {
             keys,
             ..Lighting::default()
         }
+    }
+
+    /// The lighting of a G815 as g810-led addresses it: the keys are zone 1 and the logo zone 0 (its "part" byte),
+    /// and the effect byte is the index in the zone's list, which comes out as the G915's lists: the logo has off,
+    /// a fixed colour, the colour cycle and breathing; the keys off, a fixed colour, breathing, the colour cycle,
+    /// the wave and the ripple (older ids, as on the G915). Five G keys, as in g810-led's key groups.
+    pub(crate) fn g815() -> Lighting {
+        let logo = EffectZone {
+            index: 0,
+            location: 2,
+            effects: vec![
+                effect(0, 0x00, 0, 0),
+                effect(1, 0x01, 0x0001, 0),
+                effect(2, 0x03, 0xC005, 992),
+                effect(3, 0x0A, 0xC001, 7691),
+            ],
+        };
+        let keys_zone = EffectZone {
+            index: 1,
+            location: 1,
+            effects: vec![
+                effect(0, 0x00, 0, 0),
+                effect(1, 0x01, 0x0001, 0),
+                effect(2, 0x0A, 0xC001, 7691),
+                effect(3, 0x03, 0xC005, 992),
+                effect(4, 0x04, 0xDCE1, 30),
+                effect(5, 0x0B, 0, 50),
+            ],
+        };
+        let mut keys: Vec<u8> = (1..=111).collect();
+        keys.extend(180..=184);
+        keys.push(210);
+        Lighting {
+            brightness: Some(Brightness { min: 0, max: 100, steps: 5, on_off: false }),
+            effects: Some(RgbEffects {
+                zones: vec![logo, keys_zone],
+                startup: None,
+                shutdown: None,
+                idle_s: Some(60),
+                sleep_s: Some(120),
+            }),
+            keys,
+            ..Lighting::default()
+        }
+    }
+
+    #[test]
+    fn the_g815_on_its_cable_is_driven_at_the_feature_indexes_g810_led_uses() {
+        let at = |id| G815_FEATURES.iter().position(|&f| f == id).unwrap();
+        assert_eq!(
+            [
+                at(feature::GKEY),
+                at(feature::RGB_EFFECTS),
+                at(feature::PER_KEY_LIGHTING_V2),
+                at(feature::ONBOARD_PROFILES)
+            ],
+            [0x0a, 0x0f, 0x10, 0x11]
+        );
+        assert_eq!(ModeFeature::of(G815_FEATURES), Some(ModeFeature::OnboardProfiles));
+        assert!(can_drive(G815_FEATURES, Some(&g815())));
+        let (mut dev, state, _) = keyboard_on_cable(G815_FEATURES);
+        dev.grant(Access::Host);
+        let lighting = g815();
+        // A wave left to right on the keys, a fixed colour on the logo, the ripple on the keys afterwards.
+        let look = Look {
+            zones: vec![
+                ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) },
+                zone(0, effect::FIXED, Some(RED)),
+            ],
+            keys: Vec::new(),
+        };
+        let mut host = Host::take(&mut dev, &lighting, look, ModeFeature::OnboardProfiles).unwrap();
+        assert!(state.lock().unwrap().host_mode);
+        let sent = calls(&state);
+        assert_eq!(sent[0], (feature::ONBOARD_PROFILES, 1, vec![2]), "host mode through 0x8100");
+        assert_eq!(sent[1], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
+        // Keys: effect index 4 (the wave) of zone 1, as g810-led's "keys part, waves group" bytes.
+        let wave = vec![1, 4, 0, 0, 0, 0, 0, 0, 0x92, 1, 0, 0x13, 1];
+        assert!(sent.contains(&(feature::RGB_EFFECTS, 1, wave)), "{sent:?}");
+        // Logo: effect index 1 (the fixed colour) of zone 0.
+        assert!(sent.contains(&(feature::RGB_EFFECTS, 1, vec![0, 1, 0xFF, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1])));
+        state.lock().unwrap().calls.clear();
+        host.show(&mut dev, &lighting, Look { zones: vec![zone(1, effect::RIPPLE, Some(RED))], keys: Vec::new() })
+            .unwrap();
+        assert_eq!(calls(&state), vec![(feature::RGB_EFFECTS, 1, vec![1, 5, 0xFF, 0, 0, 0, 0, 0x32, 0, 0, 0, 0, 1])]);
+        state.lock().unwrap().calls.clear();
+        give_back(&mut dev, ModeFeature::OnboardProfiles).unwrap();
+        assert_eq!(calls(&state), vec![(feature::RGB_EFFECTS, 5, vec![1]), (feature::ONBOARD_PROFILES, 1, vec![1])]);
     }
 
     #[test]

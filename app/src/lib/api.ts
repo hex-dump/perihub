@@ -872,6 +872,9 @@ export interface ReceiverReport {
    * `slots` what its HID++ collections answered, and `unsupported` holds the device itself (its "slot"
    * is the HID++ device index). */
   direct: boolean;
+  /** For a device on its own connection: the report descriptors of its interfaces (Linux, read from sysfs without
+   * opening the node), one line each: the top-level collections, then the bytes in hex. */
+  descriptors?: string[];
 }
 
 export type G300Button =

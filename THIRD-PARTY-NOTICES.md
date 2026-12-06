@@ -44,7 +44,9 @@ goes with every PeriHub package.
 - that Logitech profile format 1 has the layout of the others (`src/hidpp20.c`), and the functions of the HID++ 2.0
   LED software control feature 0x1300 and the layout of its light and state answers (`src/hidpp20.c`,
   `src/hidpp20.h`, Copyright © 2015-2017 Red Hat, Inc.), with the answers of a real G502 Proteus Core in its issue
-  #975, read in `crates/perihub-core/src/hidpp/mod.rs` (see `docs/protocols/logitech-onboard-profiles.md`).
+  #975, read in `crates/perihub-core/src/hidpp/mod.rs` (see `docs/protocols/logitech-onboard-profiles.md`);
+- that the Logitech G815 (`046d:c33f`, `data/devices/logitech-g815.device`) is a HID++ 2.0 keyboard with no device
+  index of its own, read in `crates/perihub-core/src/hidpp/direct.rs` (see `docs/protocols/logitech-keyboard-lighting.md`).
 
 ```
 Copyright © 2015-2017 Red Hat, Inc.
@@ -560,10 +562,14 @@ was copied.
   the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (see
   `docs/protocols/keyboard-layouts.md`), and the Logitech G213's USB id, the collection that takes its lighting commands,
   its five lighting areas, the bytes of its lighting commands and that its answer is read after each (see
-  `docs/protocols/logitech-g213.md`).
+  `docs/protocols/logitech-g213.md`), and that the Logitech G815's HID++ collections are on interface 1, usage page
+  `ff43`, usages `0602` (20-byte reports) and `0604` (64-byte reports) (see `docs/protocols/logitech-usb-hidpp.md`).
 - [g810-led](https://github.com/MatMoul/g810-led) (GPL-3.0), commit efa3c35: the same lighting commands as sent to the
   Logitech G213 (`src/classes/Keyboard.cpp`, `Keyboard.h`): the numbers of the effect groups and of the wave variants,
-  that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`).
+  that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`);
+  and, for the Logitech G815: that it is driven on its USB interface 1, the zones it lights (the logo and the keys) and
+  the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of
+  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).

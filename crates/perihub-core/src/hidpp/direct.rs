@@ -41,6 +41,10 @@ pub struct DirectModel {
     /// Connected over Bluetooth Low Energy: `product_id` is the id it has there, and its HID++ collection is
     /// asked like a Bluetooth mouse's (`HidppDevice::over_bluetooth`).
     pub bluetooth: bool,
+    /// PeriHub gives the keyboard what it gives one behind a receiver that it knows by its features: the lights
+    /// in host mode and the G, M and MR keys, as experimental, behind the No warranty box (everything else is
+    /// only read). Without it the connection is read-only, nothing is ever sent but reads.
+    pub drive: bool,
 }
 
 /// The devices PeriHub reads on their own connection. Interfaces and collections come from the
@@ -56,6 +60,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: true,
         bluetooth: false,
+        drive: false,
     },
     // Issue #146: interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (FF00, usages 0001 and 0002), so no typing shares it.
@@ -67,6 +72,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: false,
         bluetooth: false,
+        drive: false,
     },
     // Issue #181 (Windows): connected over Bluetooth, which gives no interface number. Its collections are the
     // keyboard (0001/0006), consumer keys (000c/0001) and HID++ (ff43/0202, the long report only). On Linux one
@@ -79,6 +85,21 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "Bluetooth connection",
         typing: true,
         bluetooth: true,
+        drive: false,
+    },
+    // Issue #212: the G815 on its cable. Its HID++ collections are 0xFF43 usages 0602 (20-byte reports) and 0604
+    // (64-byte) on interface 1 (OpenRGB's detection; g810-led claims interface 1 as well). A Linux log of a G815 (Manjaro
+    // forum) shows a keyboard input on interface 1, so it carries typing: closed on Linux (on Windows the HID++
+    // collection has a path of its own).
+    DirectModel {
+        product_id: 0xC33F,
+        name: "G815",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: true,
     },
 ];
 
@@ -107,6 +128,34 @@ impl DirectModel {
             DirectKind::Keyboard => Some(0),
         }
     }
+}
+
+/// The lines of a test report that show the report descriptors of a device's interfaces (one per interface,
+/// `(interface number, descriptor)`): the top-level collections as `usage page/usage`, a keyboard one marked, and
+/// the descriptor in hex. They tell whether an interface carries what is typed (a `0001/0006` collection) without
+/// anyone opening it: on Linux the descriptors come from sysfs.
+pub fn descriptor_lines(nodes: &[(i32, Vec<u8>)]) -> Vec<String> {
+    let mut nodes: Vec<&(i32, Vec<u8>)> = nodes.iter().collect();
+    nodes.sort();
+    nodes
+        .into_iter()
+        .map(|(interface, descriptor)| {
+            let top = crate::hid_descriptor::summarize(descriptor).map_or_else(
+                || "collections not read".to_owned(),
+                |collections| {
+                    collections
+                        .iter()
+                        .map(|c| {
+                            let keyboard = if (c.usage_page, c.usage) == (0x0001, 0x0006) { " (keyboard)" } else { "" };
+                            format!("{:04x}/{:04x}{keyboard}", c.usage_page, c.usage)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                },
+            );
+            format!("interface {interface}: {top}; hex {}", crate::hid_descriptor::hex(descriptor))
+        })
+        .collect()
 }
 
 /// What its page and test report show of a device that has not answered yet: its name from the
@@ -296,6 +345,32 @@ mod tests {
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
         assert!(find(0xC339).unwrap().typing, "its HID++ interface also carries the keyboard");
+        // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
+        let g815 = find(0xC33F).unwrap();
+        assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
+    }
+
+    #[test]
+    fn the_descriptors_of_the_interfaces_go_into_the_report_with_their_collections() {
+        // A keyboard (0001/0006, report id 1), consumer keys (000c/0001, id 3) and a vendor collection (ff43/0602).
+        let interface_1: Vec<u8> = vec![
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0xC0, // keyboard
+            0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x03, 0x95, 0x01, 0x75, 0x10, 0x81, 0x00, 0xC0, // consumer
+            0x06, 0x43, 0xFF, 0x0A, 0x02, 0x06, 0xA1, 0x01, 0x85, 0x11, 0x95, 0x13, 0x75, 0x08, 0x81, 0x00, 0xC0,
+        ];
+        let lines = descriptor_lines(&[(1, interface_1.clone()), (0, vec![0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0xC0])]);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].starts_with("interface 0: 0001/0006 (keyboard); hex 05010906a101c0"), "{lines:?}");
+        assert!(lines[1].starts_with("interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 0501"), "{lines:?}");
+        assert!(lines[1].ends_with(&crate::hid_descriptor::hex(&interface_1)));
+        // A descriptor that cannot be read still shows its bytes.
+        assert!(descriptor_lines(&[(2, vec![0xFF])])[0].starts_with("interface 2: collections not read; hex ff"));
+    }
+
+    #[test]
+    fn only_the_g815_is_driven_every_other_direct_device_is_only_read() {
+        let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
+        assert_eq!(driven, ["G815"]);
     }
 
     #[test]
@@ -317,6 +392,7 @@ mod tests {
             connection: "USB cable",
             typing: true,
             bluetooth: false,
+            drive: false,
         }];
         assert!(find_in(&MISTAKE, 0xC336).is_none());
         // No id is in both tables: every direct model passes, no model with a driver does.
