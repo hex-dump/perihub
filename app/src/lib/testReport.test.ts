@@ -397,6 +397,24 @@ describe("receiverTest", () => {
     expect(report).not.toContain("Receiver: USB cable, USB ID 046d:c339");
   });
 
+  // Issue #212: on Linux the interface is left closed, and its descriptors come from sysfs.
+  it("shows the report descriptors of a device's interfaces and says experimental for a driven one", () => {
+    const g815 = {
+      ...proKda,
+      product_id: 0xc33f,
+      descriptors: ["interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 05010906a101c0"],
+    };
+    const driven = { ...proKda.unsupported[0], name: "G815", read_only: false };
+    const report = receiverTest(g815, driven, "0.10.0", "linux x86_64").report.split("\n");
+    expect(report[1]).toBe("Device: USB ID 046d:c33f, on its USB cable (no receiver), experimental");
+    expect(report.slice(3, 5)).toEqual([
+      "Report descriptors (read from the system, without opening the device):",
+      "  interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 05010906a101c0",
+    ]);
+    // Nothing about descriptors when there are none (Windows).
+    expect(receiverTest(proKda, proKda.unsupported[0], "0.9.0", "windows x86_64").report).not.toContain("Report descriptors");
+  });
+
   // Issue #181: a keyboard over Bluetooth, with the backlight and Easy-Switch it reports.
   it("gives the backlight and the hosts a keyboard reports, with the raw mode and level", () => {
     const mini = {

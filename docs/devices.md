@@ -255,8 +255,9 @@ offered, and the connection refuses anything but reads. The test report has ever
   and the lights given back when PeriHub stops. Its onboard profiles are read, never written. The commands come from
   g810-led's notes of the G815 and the features of the G915, and nobody has tried PeriHub on a G815 yet: a test
   report from **Test my device** will tell ([protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md),
-  "The G815 on its cable"). Its HID++ interface is not known to be free of typing, so on Linux it stays closed
-  for now; on Windows it works.
+  "The G815 on its cable"). Its HID++ interface also holds a keyboard (a public Linux log shows it), so on Linux it stays
+  closed, as the PRO K/DA does; on Windows it works. Its test report carries the report descriptor of each
+  interface, read without opening the keyboard, to show what could be opened on Linux.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the

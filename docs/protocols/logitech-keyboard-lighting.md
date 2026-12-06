@@ -336,5 +336,13 @@ offered, and an answer that does not look as documented leaves the keyboard read
 
 Open points, for a test report to settle: the version of 0x8071 and 0x8081 it lists, the number of M keys (a G815 has
 M1–M3 and MR, five G keys), whether the claim `01 03 06` is accepted as `01 03 03` is, whether `0x8040` brightness is
-there, and whether interface 1 also carries what is typed (PeriHub counts it as carrying it, so on Linux it stays
-closed until a USB capture of the interface shows otherwise; on Windows the HID++ collection is opened by itself).
+there, and what exactly its interface 1 holds. A public Linux log of a G815 shows a keyboard input device on that interface
+(see logitech-usb-hidpp.md), so the typing shares its hidraw node: PeriHub keeps it closed on Linux, as for the PRO
+K/DA, and opens the HID++ collection only on Windows, where it has a path of its own. Linux can only open it with a
+change that tells the HID++ collection from the typing, which needs the descriptor: the test report of a device on its
+own connection therefore carries the report descriptor of each of its interfaces, read from sysfs without opening
+anything.
+
+What a G815 listed to Solaar (issue pwr-Solaar/Solaar#2968, the user's `solaar config` output, facts only): onboard
+profiles (3), two LED zones (logo and primary), brightness control, per-key lighting with G1–G5 and the logo, G key
+diversion, M1–M3 LEDs and the MR LED. That is what PeriHub drives here.
