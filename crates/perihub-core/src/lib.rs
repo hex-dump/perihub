@@ -13,6 +13,7 @@ pub mod error;
 pub mod feature_reports;
 pub mod focus;
 pub mod g300;
+pub mod game_lighting;
 pub mod games;
 pub mod hid_descriptor;
 pub mod hidpp;

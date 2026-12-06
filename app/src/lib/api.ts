@@ -106,6 +106,50 @@ export interface InstalledGame {
   note: string | null;
 }
 
+export type GsiGame = "cs2" | "dota2";
+export type LightingGame = GsiGame | "game_sense";
+export type LightingEvent = "damage" | "flashbang" | "bomb" | "defused" | "exploded" | "won" | "lost" | "dead";
+
+export interface GameLightingConfig {
+  enabled: boolean;
+  cs2: boolean;
+  dota2: boolean;
+  gamesense: string;
+  port: number;
+  devices: string[];
+  events: { health_bar: boolean } & Record<LightingEvent, { enabled: boolean; color: Rgb }>;
+}
+
+export type GgState = "absent" | "installed" | "running";
+
+export interface GameLightingDevice {
+  key: string;
+  label: string;
+  brand: string;
+  experimental: boolean;
+}
+
+export interface GameLightingStatus {
+  listening: number | null;
+  error: string | null;
+  gg: GgState;
+  last_game: LightingGame | null;
+  last_seen_secs: number | null;
+  active: boolean;
+  devices: GameLightingDevice[];
+}
+
+export interface GameLightingInfo {
+  config: GameLightingConfig;
+  status: GameLightingStatus;
+  plans: {
+    game: GsiGame;
+    file: string | null;
+    state: "missing" | "current" | "outdated" | "foreign";
+    text: string | null;
+  }[];
+}
+
 export type KeyBinding =
   | { type: "key"; usage: number }
   | { type: "function"; code: number; param: number }
@@ -1292,6 +1336,13 @@ export const api = {
   setupFocus: () => invoke<string>("profiles_setup_focus"),
   onFocus: (handler: (app: string | null) => void): Promise<UnlistenFn> =>
     listen<string | null>("focus-changed", (event) => handler(event.payload)),
+
+  gameLighting: () => invoke<GameLightingInfo>("game_lighting_get"),
+  gameLightingStatus: () => invoke<GameLightingStatus>("game_lighting_status"),
+  setGameLighting: (config: GameLightingConfig) => invoke<GameLightingInfo>("game_lighting_set", { config }),
+  installGameLighting: (game: GsiGame, shown: string) => invoke<GameLightingInfo>("game_lighting_install", { game, shown }),
+  removeGameLighting: (game: GsiGame, shown: string) => invoke<GameLightingInfo>("game_lighting_remove", { game, shown }),
+  previewGameLighting: () => invoke<void>("game_lighting_preview"),
 
   appSettings: () => invoke<AppSettings>("app_get_settings"),
   setAppSettings: (settings: AppSettings) =>

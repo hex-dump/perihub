@@ -41,10 +41,18 @@ pub struct KeyInterfaces {
     pub bitmap: Option<CString>,
 }
 
+#[derive(PartialEq, Eq)]
+enum LightingOwner {
+    PeriHub,
+    Game,
+    SteelSeries,
+}
+
 pub struct KeyboardTask {
     dev: Apex3Tkl,
     pub info: KeyboardInfo,
     lighting: KeyboardLighting,
+    lighting_owner: LightingOwner,
     started: Instant,
     last_frame: Option<Instant>,
     key_interfaces: KeyInterfaces,
@@ -79,6 +87,7 @@ impl KeyboardTask {
             dev,
             info: KeyboardInfo { name: "SteelSeries Apex 3 TKL", firmware },
             lighting: config.lighting.clone(),
+            lighting_owner: LightingOwner::PeriHub,
             started: Instant::now(),
             last_frame: None,
             key_interfaces,
@@ -126,7 +135,7 @@ impl KeyboardTask {
 
     fn render(&mut self) -> Result<()> {
         // Read-only mode: no frame is sent, and the lighting comes back once it is off.
-        if crate::writes::read_only() {
+        if self.lighting_owner != LightingOwner::PeriHub || crate::writes::read_only() {
             return Ok(());
         }
         let since_press = self.keys.as_ref().map_or(NO_PRESSES, KeyWatcher::since_press);
@@ -147,6 +156,26 @@ impl KeyboardTask {
         let watching = self.watch_keys();
         self.render()?;
         watching
+    }
+
+    /// Takes over only after the volatile frame succeeds. Normal and app-profile changes keep
+    /// updating the underlying effect while the game is visible.
+    pub(crate) fn set_game_colors(&mut self, colors: &[crate::color::Rgb; crate::apex::ZONES]) -> Result<()> {
+        self.dev.set_colors(colors)?;
+        self.lighting_owner = LightingOwner::Game;
+        Ok(())
+    }
+
+    pub(crate) fn end_game_lighting(&mut self, restore: bool) -> Result<()> {
+        if self.lighting_owner == LightingOwner::Game {
+            if restore {
+                self.lighting_owner = LightingOwner::PeriHub;
+                self.render()?;
+            } else {
+                self.lighting_owner = LightingOwner::SteelSeries;
+            }
+        }
+        Ok(())
     }
 
     /// Whether a pressed zone is still fading, so frames must keep coming.
@@ -266,6 +295,15 @@ fn restore_changes(current: &Keymap, backup: &Keymap) -> Vec<(u8, u8, KeyBinding
 
 impl DeviceTask for KeyboardTask {
     fn tick(&mut self) -> Result<Duration> {
+        match self.lighting_owner {
+            LightingOwner::Game => return Ok(STATIC_REFRESH),
+            LightingOwner::SteelSeries if crate::conflicts::steelseries_gg_present() => return Ok(STATIC_REFRESH),
+            LightingOwner::SteelSeries => {
+                self.lighting_owner = LightingOwner::PeriHub;
+                self.last_frame = None;
+            }
+            LightingOwner::PeriHub => {}
+        }
         if self.keys_failed.is_some_and(|t| t.elapsed() >= KEYS_RETRY) {
             let _ = self.watch_keys();
         }
