@@ -175,7 +175,7 @@ mod tests {
         let libs = vec![lib.clone()];
         let plan = plan_in(&libs, Game::Cs2, 1234, "tok");
         let shown = plan.file.clone().unwrap();
-        assert!(shown.ends_with("game/csgo/cfg/gamestate_integration_perihub.cfg"));
+        assert!(Path::new(&shown).ends_with("game/csgo/cfg/gamestate_integration_perihub.cfg"));
         assert_eq!(plan.state, CfgState::Missing);
         // A different path than the one shown is refused.
         assert!(install_in(&libs, Game::Cs2, 1234, "tok", "/elsewhere/x.cfg").is_err());
@@ -210,7 +210,7 @@ mod tests {
         let libs = vec![lib.clone()];
         let plan = plan_in(&libs, Game::Dota2, 1, "t");
         let shown = plan.file.clone().unwrap();
-        assert!(shown.ends_with("game/dota/cfg/gamestate_integration/gamestate_integration_perihub.cfg"));
+        assert!(Path::new(&shown).ends_with("game/dota/cfg/gamestate_integration/gamestate_integration_perihub.cfg"));
         install_in(&libs, Game::Dota2, 1, "t", &shown).unwrap();
         assert!(Path::new(&shown).is_file());
         assert!(plan_in(&[], Game::Cs2, 1, "t").file.is_none());
