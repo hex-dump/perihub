@@ -13,6 +13,14 @@ use crate::error::Result;
 use crate::focus;
 use crate::manager::{DeviceStatus, Manager};
 
+/// The app in focus as the engine last saw it, for the buttons PeriHub does (see [`crate::hidpp::buttons`]).
+static FOCUSED_APP: Mutex<Option<String>> = Mutex::new(None);
+
+/// The app in focus, lowercase as App profiles name it, while PeriHub follows the focus; `None` otherwise.
+pub fn focused_app() -> Option<String> {
+    FOCUSED_APP.lock().map(|f| f.clone()).unwrap_or(None)
+}
+
 /// Apps seen recently, offered when adding a rule.
 const RECENT_APPS: usize = 12;
 /// How long focus must settle before sending profile changes: skips transient window flips (such
@@ -176,6 +184,9 @@ impl AppProfileEngine {
                 state.recent.retain(|a| a != app);
                 state.recent.insert(0, app.clone());
                 state.recent.truncate(RECENT_APPS);
+            }
+            if let Ok(mut focused) = FOCUSED_APP.lock() {
+                focused.clone_from(&app);
             }
             state.focused = app;
         }

@@ -8,6 +8,8 @@ use perihub_core::corsair::device::CorsairInfo;
 use perihub_core::effects::KeyboardLighting;
 use perihub_core::focus::{self, FocusSupport};
 use perihub_core::g300::{G300Info, G300Settings};
+use perihub_core::hidpp::buttons::ButtonRule;
+use perihub_core::hidpp::controls::{ControlChange, ControlsWanted};
 use perihub_core::hidpp::host::Look;
 use perihub_core::hidpp::profile::{LedEffect, ProfileSettings};
 use perihub_core::keyboard::{Keymap, KeymapRestore};
@@ -267,6 +269,56 @@ pub async fn logitech_reset_dpi(state: State<'_, AppState>, receiver_id: u16, sl
     save_logitech_dpi(&state, key, None)
 }
 
+/// Changes one of the wheels or buttons of a device PeriHub knows by its features (experimental), and keeps
+/// everything changed on it to set it again every time the device connects.
+#[tauri::command]
+pub async fn logitech_set_control(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    change: ControlChange,
+) -> CmdResult<()> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    let (key, wanted) =
+        blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_control(change))).await?;
+    save_logitech_controls(&state, key, wanted)
+}
+
+/// Gives the buttons of a device PeriHub knows by its features the actions `rules` (experimental), replacing those it
+/// had: PeriHub takes those buttons and does the actions while it runs, every time the device connects. An action
+/// for a given app needs PeriHub to follow the app in focus, which starts here.
+#[tauri::command]
+pub async fn logitech_set_actions(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    rules: Vec<ButtonRule>,
+) -> CmdResult<()> {
+    writes_allowed()?;
+    if rules.iter().any(|r| r.app.is_some()) {
+        crate::watch_focus(&app, &state.profiles);
+    }
+    let manager = state.manager.clone();
+    let (key, wanted) =
+        blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_actions(rules))).await?;
+    save_logitech_controls(&state, key, wanted)
+}
+
+/// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops setting
+/// them.
+#[tauri::command]
+pub async fn logitech_reset_controls(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    let (key, failed) = blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.reset_controls())).await?;
+    if !failed.is_empty() {
+        return Err(format!("could not put back: {}", failed.join("; ")));
+    }
+    save_logitech_controls(&state, key, ControlsWanted::default())
+}
+
 /// Takes the lights of a keyboard PeriHub knows by its features over (host mode, experimental) and
 /// shows `look`, or shows it if PeriHub drives them already. The look and the wish are saved in the
 /// settings: PeriHub takes the lights with it every time the keyboard connects, at every start too,
@@ -333,6 +385,17 @@ pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> Cmd
         config.qmk_keyboards.push(key.clone());
     }
     state.manager.set_qmk_enabled(&key, on);
+    config.save().map_err(|e| e.to_string())
+}
+
+fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted) -> CmdResult<()> {
+    let mut config = state.config.lock().unwrap();
+    if wanted.is_empty() {
+        config.logitech_controls.remove(&key);
+    } else {
+        config.logitech_controls.insert(key.clone(), wanted.clone());
+    }
+    state.manager.set_logitech_controls(key, wanted);
     config.save().map_err(|e| e.to_string())
 }
 
@@ -901,6 +964,9 @@ mod tests {
         "kb_restore_backup",
         "logitech_set_dpi",
         "logitech_reset_dpi",
+        "logitech_set_control",
+        "logitech_set_actions",
+        "logitech_reset_controls",
         "logitech_drive_lights",
         "logitech_set_brightness",
         "mouse_save_profile",

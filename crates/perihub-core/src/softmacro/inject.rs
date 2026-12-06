@@ -18,6 +18,8 @@ pub trait Injector: Send {
     fn consumer(&mut self, usage: u16, down: bool) -> Result<()>;
     /// Wheel notches: positive scrolls up.
     fn wheel(&mut self, amount: i8) -> Result<()>;
+    /// Sideways wheel notches: positive scrolls right.
+    fn hwheel(&mut self, amount: i8) -> Result<()>;
     fn text(&mut self, text: &str) -> Result<()>;
 }
 
@@ -224,6 +226,11 @@ mod linux {
             ])?)
         }
 
+        fn hwheel(&mut self, amount: i8) -> Result<()> {
+            let amount = i32::from(amount);
+            Ok(self.mouse.emit(&[InputEvent::new(EventType::RELATIVE.0, RelativeAxisCode::REL_HWHEEL.0, amount)])?)
+        }
+
         fn text(&mut self, text: &str) -> Result<()> {
             let layout =
                 Layout::current().ok_or_else(|| Error::Invalid("the keyboard layout could not be read".into()))?;
@@ -265,9 +272,9 @@ mod windows {
 
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
-        KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN,
-        MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
-        MOUSEEVENTF_XUP, MOUSEINPUT, SendInput as send_input, VIRTUAL_KEY,
+        KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+        MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, SendInput as send_input, VIRTUAL_KEY,
     };
 
     use super::Injector;
@@ -382,6 +389,10 @@ mod windows {
 
         fn wheel(&mut self, amount: i8) -> Result<()> {
             send(&[mouse(MOUSEEVENTF_WHEEL, i32::from(amount) * WHEEL_DELTA)])
+        }
+
+        fn hwheel(&mut self, amount: i8) -> Result<()> {
+            send(&[mouse(MOUSEEVENTF_HWHEEL, i32::from(amount) * WHEEL_DELTA)])
         }
 
         /// Each character is sent as itself (`KEYEVENTF_UNICODE`), so accents work with any layout.
