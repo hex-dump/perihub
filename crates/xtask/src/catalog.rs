@@ -224,7 +224,7 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
             kind,
             LOGITECH,
             vec![m.product_id],
-            Level::ReadOnly,
+            if m.drive { Level::Experimental } else { Level::ReadOnly },
             access,
             Source::Logitech,
         ));

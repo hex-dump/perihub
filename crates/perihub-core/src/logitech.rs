@@ -2341,6 +2341,56 @@ mod tests {
             }
         }
 
+        /// The G815 of issue #212 on its cable: the G915's lights and keys at the feature indexes of g810-led.
+        fn g815_device() -> UnsupportedDevice {
+            let ids = &crate::hidpp::host::tests::G815_FEATURES[1..];
+            UnsupportedDevice {
+                slot: crate::hidpp::models::WIRED_INDEX,
+                name: Some("G815".into()),
+                features: ids.iter().map(|&id| FeatureEntry { id, kind: 0, version: 0 }).collect(),
+                lighting: Some(crate::hidpp::host::tests::g815()),
+                ..device()
+            }
+        }
+
+        #[test]
+        fn a_g815_on_its_cable_drives_its_lights_and_runs_macros_with_its_g_keys() {
+            let device = g815_device();
+            assert!(lights_drivable(&device) && gkeys_usable(&device));
+            // As the manager opens it when the model is marked `drive`; a read-only one is never driven.
+            assert!(!lights_drivable(&UnsupportedDevice { read_only: true, ..g815_device() }));
+            assert!(!gkeys_usable(&UnsupportedDevice { read_only: true, ..g815_device() }));
+            let (dev, state, pending) =
+                crate::hidpp::host::tests::keyboard_on_cable(crate::hidpp::host::tests::G815_FEATURES);
+            let keys = KeysLink::default();
+            let ran = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let log = ran.clone();
+            *keys.handler.lock().unwrap() = Some(std::sync::Arc::new(move |key| log.lock().unwrap().push(key)));
+            let mut task = LogitechTask::open(dev, device, None, LightsMemory::default(), keys.clone()).unwrap();
+            task.programs = Vec::new;
+            let live = task.live().unwrap().gkeys.unwrap();
+            assert_eq!((live.info.g_keys, live.info.m_keys, live.info.mr, live.active), (5, 3, true, false));
+            calls(&state);
+            let look = Look { zones: vec![zone(1, effect::FIXED, Some(RED))], keys: Vec::new() };
+            task.drive_lights(look).unwrap();
+            assert!(calls(&state).contains(&(feature::ONBOARD_PROFILES, 1, vec![2])));
+            task.give_back_lights().unwrap();
+            assert!(calls(&state).contains(&(feature::ONBOARD_PROFILES, 1, vec![1])));
+            // G1 runs the macro of F19 (0x6E); the notice comes from index 0xFF at the feature index 0x0a.
+            let settings = GKeySettings { enabled: true, banks: vec![vec![0x6E]], mr: 0 };
+            task.set_gkeys(settings).unwrap();
+            task.tick().unwrap();
+            assert!(task.live().unwrap().gkeys.unwrap().active);
+            assert!(calls(&state).contains(&(feature::GKEY, 2, vec![1])));
+            for bitmap in [0x01, 0x00] {
+                let mut report = vec![0u8; 20];
+                report[..5].copy_from_slice(&[0x11, 0xFF, 0x0a, 0x00, bitmap]);
+                pending.lock().unwrap().push_back(report);
+            }
+            task.tick().unwrap();
+            assert_eq!(*ran.lock().unwrap(), vec![0x6E]);
+        }
+
         /// A G key notice: the bitmap of the G keys held (0x8010 is index 5 here).
         fn g_keys_held(bitmap: u8) -> Vec<u8> {
             let mut report = vec![0u8; 20];

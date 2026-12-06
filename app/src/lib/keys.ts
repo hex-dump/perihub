@@ -232,6 +232,35 @@ export function isG502(productId: number): boolean {
   return productId === G502_HERO || productId === G502_X_WIRELESS;
 }
 
+/** The G604 (also found over Bluetooth, which has another USB id but the same model). */
+export const G604 = 0x4085;
+
+/**
+ * The G604's buttons in the order of its profile slots. The names are those of Logitech's setup guide (15
+ * programmable controls: main and secondary click, wheel click, DPI up and down, scroll up, right, down and left,
+ * and G4 to G9); the order of the slots follows libratbag's device description. The 16th slot has no control.
+ * Scroll up and scroll down are the wheel's own steps, bound as functions in slots 14 and 15.
+ */
+function g604ButtonNames(): string[] {
+  return [
+    t("mouse.click.left"),
+    t("mouse.click.right"),
+    t("mouse.g502.wheelClick"),
+    "G4",
+    "G5",
+    "G6",
+    "G7",
+    "G8",
+    "G9",
+    t("mouse.fn.dpiDown"),
+    t("mouse.fn.dpiUp"),
+    t("mouse.fn.tiltLeft"),
+    t("mouse.fn.tiltRight"),
+    t("mouse.fn.scrollDown"),
+    t("mouse.fn.scrollUp"),
+  ];
+}
+
 /** Labels of the G502 family buttons; other models get generic names. */
 function g502ButtonNames(): string[] {
   return [
@@ -249,8 +278,15 @@ function g502ButtonNames(): string[] {
   ];
 }
 
+/** Labels of the models that have a list; the other models get generic names. */
+function modelButtonNames(productId: number): string[] | undefined {
+  if (isG502(productId)) return g502ButtonNames();
+  if (productId === G604) return g604ButtonNames();
+  return undefined;
+}
+
 export function mouseButtonName(productId: number, index: number): string {
-  return (isG502(productId) ? g502ButtonNames()[index] : undefined) ?? t("mouse.button.generic", { n: index + 1 });
+  return modelButtonNames(productId)?.[index] ?? t("mouse.button.generic", { n: index + 1 });
 }
 
 export const MOUSE_CLICKS: { button: number; label: string }[] = [
@@ -273,6 +309,12 @@ export const SPECIAL_FUNCTIONS: { value: SpecialFunction; label: string }[] = [
   { value: "g_shift", label: "G-Shift" },
   { value: "tilt_left", get label() { return t("mouse.fn.tiltLeft"); } },
   { value: "tilt_right", get label() { return t("mouse.fn.tiltRight"); } },
+  { value: "scroll_up", get label() { return t("mouse.fn.scrollUp"); } },
+  { value: "scroll_down", get label() { return t("mouse.fn.scrollDown"); } },
+  { value: "battery_status", get label() { return t("mouse.fn.batteryStatus"); } },
+  { value: "mode_switch", get label() { return t("mouse.fn.modeSwitch"); } },
+  { value: "host_switch", get label() { return t("mouse.fn.hostSwitch"); } },
+  { value: "no_action", get label() { return t("mouse.fn.noAction"); } },
 ];
 
 export const CONSUMER_KEYS: { usage: number; label: string }[] = [

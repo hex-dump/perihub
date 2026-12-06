@@ -28,6 +28,7 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | PRO X RAPID keyboard, on its cable | `046d:c35b` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
+| G815 keyboard, on its cable (issue #212, not seen by PeriHub yet) | `046d:c33f` | 1 | `ff43/0602` (20-byte reports) and `ff43/0604` (64-byte) from OpenRGB's detection; g810-led claims the same interface 1 to send its `11` reports. **A keyboard too**: a Linux log of a G815 (Manjaro forum, "Message about keyboard constantly pops up in journalctl") shows `hid-generic 0003:046D:C33F.10B3: input,hiddev98,hidraw6: USB HID v1.11 Keyboard` on `usb-…-6/input1`, with the input devices "Logitech G815 RGB MECHANICAL GAMING KEYBOARD Keyboard" and "… Mouse" on `1-6:1.1`: interface 1 has a keyboard collection and one hidraw node (so, on Linux, the typing) |
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
 
 On Windows each collection has a path of its own, and a write to a collection whose descriptor has no
@@ -87,3 +88,8 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
+
+**The G815 is the one exception** (`DirectModel::drive`, issue #212): it is read first with these reads, and then
+gets what a G915 behind its receiver gets, as experimental: the lights in host mode and the G, M and MR keys (see
+[logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). The connection opens
+read-only, and only the Host access of a keyboard whose features allow it lifts that, after the No warranty box.

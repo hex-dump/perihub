@@ -182,7 +182,13 @@ export type SpecialFunction =
   | "profile_next"
   | "profile_prev"
   | "profile_cycle"
-  | "g_shift";
+  | "g_shift"
+  | "no_action"
+  | "battery_status"
+  | "mode_switch"
+  | "host_switch"
+  | "scroll_down"
+  | "scroll_up";
 
 /** One command of a macro. `key` is 0 when only modifiers are pressed; mouse `buttons` is a bit mask. */
 export type MacroStep =
@@ -866,6 +872,9 @@ export interface ReceiverReport {
    * `slots` what its HID++ collections answered, and `unsupported` holds the device itself (its "slot"
    * is the HID++ device index). */
   direct: boolean;
+  /** For a device on its own connection: the report descriptors of its interfaces (Linux, read from sysfs without
+   * opening the node), one line each: the top-level collections, then the bytes in hex. */
+  descriptors?: string[];
 }
 
 export type G300Button =

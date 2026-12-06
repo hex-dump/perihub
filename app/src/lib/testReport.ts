@@ -341,8 +341,11 @@ export function receiverTest(
   const lines = receiver.direct
     ? [
         `PeriHub ${version} on ${system}`,
-        `Device: USB ID ${id}, on its ${receiver.name} (no receiver), read-only`,
+        `Device: USB ID ${id}, on its ${receiver.name} (no receiver), ${device && !device.read_only ? "experimental" : "read-only"}`,
         `HID collections: ${receiver.collections.join("; ") || "none"}`,
+        ...(receiver.descriptors?.length
+          ? ["Report descriptors (read from the system, without opening the device):", ...receiver.descriptors.map((l) => `  ${l}`)]
+          : []),
         `PeriHub opens its HID++ collection: ${reached}`,
         `HID++ answers: ${receiver.slots.join("; ") || "not asked yet"}`,
         `Open now: ${device && receiver.open_slots.includes(device.slot) ? "yes" : "no"}`,

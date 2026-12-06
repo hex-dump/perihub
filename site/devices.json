@@ -574,6 +574,20 @@
       }
     },
     {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G815",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/logitech-g815.html",
+      "usb_ids": [
+        "046d:c33f"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "lightspeed",
       "brand": "Logitech",
       "name": "LIGHTSPEED receiver",
