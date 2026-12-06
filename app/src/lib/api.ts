@@ -182,7 +182,13 @@ export type SpecialFunction =
   | "profile_next"
   | "profile_prev"
   | "profile_cycle"
-  | "g_shift";
+  | "g_shift"
+  | "no_action"
+  | "battery_status"
+  | "mode_switch"
+  | "host_switch"
+  | "scroll_down"
+  | "scroll_up";
 
 /** One command of a macro. `key` is 0 when only modifiers are pressed; mouse `buttons` is a bit mask. */
 export type MacroStep =

@@ -3577,8 +3577,10 @@ mod tests {
         assert_eq!(first.buttons[2], ButtonAction::Mouse { button: 3 });
         assert_eq!(first.buttons[3], ButtonAction::Special { function: profile::SpecialFunction::GShift });
         assert!(matches!(first.buttons[6], ButtonAction::Macro { sector: 6, offset: 0, .. }));
-        // The last three slots hold functions PeriHub has no name for: they are kept as they are.
-        assert_eq!(first.buttons[13], ButtonAction::Raw { bytes: [0x90, 0x10, 0xFF, 0x00] });
+        // The last three slots are the wheel's scroll down and scroll up, and a slot with no function (issue #167).
+        assert_eq!(first.buttons[13], ButtonAction::Special { function: profile::SpecialFunction::ScrollDown });
+        assert_eq!(first.buttons[14], ButtonAction::Special { function: profile::SpecialFunction::ScrollUp });
+        assert_eq!(first.buttons[15], ButtonAction::Special { function: profile::SpecialFunction::NoAction });
         assert!(first.gshift_buttons.iter().all(|b| *b == ButtonAction::Disabled));
         assert_eq!(state.profiles[2].settings.dpi_levels, [4750]);
         assert_eq!(state.profiles[4].settings.dpi_levels, [400, 800, 1600, 3200]);

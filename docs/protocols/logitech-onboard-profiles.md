@@ -177,6 +177,41 @@ No source shows a format 4 field where PeriHub writes something else, so format 
   each entry, and its CRC (`40 37`) matches: PeriHub reads it like any other list
   (`crates/perihub-core/tests/fixtures/transcripts/logitech-g903-hero-receiver.json`).
 
+## Special functions (the 0x90 bindings)
+
+A button binding of 4 bytes that starts with `0x90` is a function of the mouse itself; the second byte says which.
+The codes are the ones libratbag (`HIDPP20_BUTTON_SPECIAL_*` in `hidpp20.h`) and Solaar (`ButtonFunctions` in
+`hidpp20.py`) list, and both agree:
+
+| Code | Function | Code | Function |
+|---|---|---|---|
+| `00` | no function | `0A` | cycle profiles |
+| `01` | tilt left (scroll left) | `0B` | G-Shift |
+| `02` | tilt right (scroll right) | `0C` | battery status |
+| `03` | DPI up | `0D` | enable profile (the last byte is the profile) |
+| `04` | DPI down | `0E` | performance mode switch |
+| `05` | cycle DPI | `0F` | host switch |
+| `06` | default DPI | `10` | scroll down |
+| `07` | DPI shift | `11` | scroll up |
+| `08` | next profile | | |
+| `09` | previous profile | | |
+
+- The last two bytes do not matter for these functions, except for `0D`: the G502 HERO has `FF FF` there, the
+  G604 `FF 00`, and Solaar writes `FF 00`. PeriHub keeps them when the function is not changed, and writes `FF FF`
+  when it is.
+- PeriHub names every code above but `0D`, which stays a raw binding kept byte for byte (it needs a profile number
+  PeriHub has no way to ask for yet).
+- **Scroll up and scroll down** (`11` and `10`) are the G604's wheel controls: Logitech's setup guide lists 15
+  programmable controls, among them "scroll up", "scroll right", "scroll down" and "scroll left", and in the
+  profile of issue #43 the slots 14 and 15 hold `90 10 FF 00` and `90 11 FF 00`. Issue #167 (a G604 behind a
+  receiver) reported that PeriHub showed those two buttons as a custom value. The profile of its tester is not in
+  the report's transcript (the profiles are read when the page opens), so what its mouse holds is the same
+  bindings as in the profile of #43, not something read from that mouse.
+- **The G604's slots**, from libratbag's device description (the SVG of Piper, which numbers the buttons by slot)
+  and the names in Logitech's guide: 1 left click, 2 right click, 3 wheel click, 4 to 9 G4 to G9 (G5 and G6 are
+  back and forward by default), 10 DPI down, 11 DPI up, 12 scroll left, 13 scroll right, 14 scroll down, 15 scroll
+  up, 16 no control. The guide numbers the controls in another order; PeriHub uses the slots.
+
 ## Profile format 5 (the G502 X PLUS)
 
 The G502 X PLUS of issue [#149](https://github.com/hex-dump/perihub/issues/149) (`046d:c095`, `4099` through its
@@ -437,8 +472,9 @@ reads the same way as the receiver of any other mouse):
 - The profile list (sector 0) enables profiles 1 to 3 and not 4 and 5; profile 3 is the active one
   (`0x8100` function 4 answers 3). The first profile (sector 1) has 4000 DPI, 1 ms and the name
   "Firefox", and its 16 buttons are left, right and middle click, a G-shift button, the two side
-  buttons, seven macros (all in sector 6) and three slots with a function PeriHub has no name for
-  (`90 10 FF 00`, `90 11 FF 00`, `90 00 FF 00`): PeriHub keeps those bytes as they are.
+  buttons, seven macros (all in sector 6) and three slots with a function (`90 10 FF 00`, `90 11 FF 00`,
+  `90 00 FF 00`). PeriHub 0.10.0 had no name for these and showed them as a custom value that could not be put
+  back (issue #167); see [Special functions](#special-functions-the-0x90-bindings).
 - `crates/perihub-core/tests/fixtures/g604/` holds the first eight sectors of that log, as the mouse
   answered them, and the tests build the simulated mouse from them. The log has no unit id; the one the
   tests give the mouse is made up and stays out of the transcript like the others.
