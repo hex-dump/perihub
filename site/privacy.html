@@ -38,7 +38,7 @@
 
   <main id="main" tabindex="-1" class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="meta">Last updated: 6 November 2026</p>
+    <p class="meta">Last updated: 6 December 2026</p>
 
     <p class="summary">In short: <b>no cookies, no analytics, no tracking, no telemetry, no account.</b> The website is a static page and the PeriHub app works offline. Neither collects personal data for the maintainer, who never sees who visits the site or uses the app.</p>
 
@@ -72,13 +72,14 @@
     <ul>
       <li>Linux: <code>~/.config/perihub/</code>, <code>~/.local/state/perihub/</code> and <code>~/.local/share/io.github.hexdump.perihub/</code></li>
       <li>Windows: <code>%APPDATA%\perihub\</code> and <code>%LOCALAPPDATA%\io.github.hexdump.perihub\</code></li>
+      <li>Windows (Microsoft Store): under <code>%LOCALAPPDATA%\Packages\perihub.PeriHub_h0aecagh2z5dy\LocalCache\</code> (shown in <b>Settings</b>)</li>
     </ul>
 
     <h3>3.2. Key presses and apps in focus</h3>
     <p>Reactive lighting and software macros read key presses, and app profiles read which app is in focus (its executable name or window class, never window titles or contents). This happens only on your PC, only while you use those features, and nothing of it is stored, logged or sent. The <a href="https://github.com/hex-dump/perihub#safety">Safety</a> section of the README explains exactly what is read and when.</p>
 
     <h3>3.3. The only automatic connection: update checks on Windows</h3>
-    <p>On Windows, when PeriHub starts and then once a day, it asks GitHub for a small file describing the latest release. Like any request, it shows GitHub your IP address. No identifier, setting or device information is sent, and the maintainer receives nothing. You can turn it off in <b>Settings → Updates</b>. When it finds a new version it downloads it from GitHub right away, so that the update starts at once, but it installs it only when you click <b>Update and restart</b>. On Linux, and on Windows when PeriHub was installed with Scoop, the app makes no connections at all.</p>
+    <p>On Windows, when PeriHub starts and then once a day, it asks GitHub for a small file describing the latest release. Like any request, it shows GitHub your IP address. No identifier, setting or device information is sent, and the maintainer receives nothing. You can turn it off in <b>Settings → Updates</b>. When it finds a new version it downloads it from GitHub right away, so that the update starts at once, but it installs it only when you click <b>Update and restart</b>. On Linux, and on Windows when PeriHub was installed from the Microsoft Store or with Scoop, the app makes no connections at all.</p>
 
     <h3>3.4. Things that happen only when you ask</h3>
     <ul>
