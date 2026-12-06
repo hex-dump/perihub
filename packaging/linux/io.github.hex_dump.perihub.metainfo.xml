@@ -434,6 +434,11 @@
   </provides>
 
   <releases>
+    <release version="0.11.0" date="2026-12-06">
+      <description>
+        <p>PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-05">
       <description>
         <p>Razer keyboards beyond the BlackWidow V4 Mini HyperSpeed can now change their lighting, as an experimental feature (BlackWidow V3 and V4 families, Huntsman, Ornata V3 and Cynosa V2, Windows only for now), and the pages of experimental and read-only devices now look like the supported ones, with one short notice at the top and the details one click away. The Logitech MX Keys Mini is recognized over Bluetooth (read-only), Logitech keyboards show their backlight and Easy-Switch state, and the website thanks the tester who confirmed each model.</p>
