@@ -1373,6 +1373,8 @@ export const api = {
   stopSoftMacros: () => invoke<void>("soft_stop_all"),
   grantSoftAccess: () => invoke<void>("soft_grant_access"),
   revokeSoftAccess: () => invoke<void>("soft_revoke_access"),
+  /** Saves a device report to a text file chosen in the system's dialog; its path, or null if cancelled. */
+  saveReportFile: (text: string, name: string) => invoke<string | null>("report_save_file", { text, name }),
   /** Saves a macro to a file chosen in the system's dialog; false if cancelled. */
   exportMacro: (content: Macro, name: string) =>
     invoke<boolean>("macro_export", { content, name }),

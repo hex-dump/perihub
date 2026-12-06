@@ -3,7 +3,15 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
-  import { deviceDetails, deviceKind, deviceRequestLink, reportDeviceName, reportVersion, reportUsbId as usbId } from "../lib/testReport";
+  import {
+    deviceDetails,
+    deviceKind,
+    deviceRequestLink,
+    fitsInBox,
+    reportDeviceName,
+    reportVersion,
+    reportUsbId as usbId,
+  } from "../lib/testReport";
   import { uniqueBy } from "../lib/unique";
   import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
@@ -34,8 +42,11 @@
   const recordingId = $derived(recording ? usbId(recording) : null);
   /** Finished recordings, by USB id: they go into that device's request. */
   let recordings = $state<Record<string, string>>({});
-  /** Said after a request whose recording did not fit in the link. */
-  let pasteHint = $state<string | null>(null);
+  /** Said after a request whose recording did not fit in the link (or a copy too long for one box on GitHub):
+   * the device, the size of the whole report, and whether it has to go in as a file. */
+  let pasteHint = $state<{ id: string; size: number; file: boolean; copied: boolean } | null>(null);
+  /** Where the report file was saved, for the device it was saved for. */
+  let saved = $state<{ id: string; path: string } | null>(null);
 
   const listed = $derived(
     uniqueBy(
@@ -76,19 +87,30 @@
     return () => clearInterval(timer);
   });
 
+  /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
+  const whole = (device: ReportDevice) => deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null);
+
   async function request(device: ReportDevice | null) {
     pasteHint = null;
     const recorded = device ? (recordings[usbId(device)] ?? null) : null;
-    const link = device ? deviceRequestLink(device, version, system, recorded) : { url: BLANK_FORM, shortened: false };
+    const text = device && recorded ? whole(device) : "";
+    // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
+    const file = !fitsInBox(text);
+    const link = device ? deviceRequestLink(device, version, system, recorded, file) : { url: BLANK_FORM, shortened: false };
     // A recording that does not fit in the link is copied whole, for the user to paste (before
     // anything is awaited: browsers allow writing to the clipboard only straight after the click).
     if (device && recorded && link.shortened) {
-      try {
-        await navigator.clipboard.writeText(deviceDetails(device, version, system, true, recorded));
-        pasteHint = usbId(device);
-      } catch (e) {
-        error = errorText(e);
+      let done = false;
+      if (!file) {
+        try {
+          await navigator.clipboard.writeText(text);
+          done = true;
+        } catch (e) {
+          error = errorText(e);
+        }
       }
+      // Said whatever happened: the buttons of the notice can copy or save it again.
+      pasteHint = { id: usbId(device), size: text.length, file, copied: done };
     }
     api.openTestForm(link.url).catch((e) => (error = errorText(e)));
   }
@@ -97,10 +119,24 @@
   async function copy(device: ReportDevice) {
     try {
       // The whole text, with the raw descriptors, which the link may have had to leave out.
-      await navigator.clipboard.writeText(deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null));
+      const text = whole(device);
+      await navigator.clipboard.writeText(text);
       error = null;
       copied = usbId(device);
       setTimeout(() => (copied = null), COPIED_MS);
+      // Too long for one box on GitHub: it can be copied, but not pasted into the form whole.
+      if (!fitsInBox(text)) pasteHint = { id: usbId(device), size: text.length, file: true, copied: true };
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  /** The whole report in a text file, to attach to the request. */
+  async function saveFile(device: ReportDevice) {
+    try {
+      const path = await api.saveReportFile(whole(device), "perihub-report-" + usbId(device).replace(":", "-"));
+      error = null;
+      if (path) saved = { id: usbId(device), path };
     } catch (e) {
       error = errorText(e);
     }
@@ -145,14 +181,42 @@
         <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
           {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
         </button>
+        {#if recordings[usbId(device)]}
+          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
+        {/if}
         <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
         <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
       {/if}
-      {#if pasteHint === usbId(device)}
-        <div class="notice warn" role="status">
-          {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
+      {#if pasteHint?.id === usbId(device)}
+        <div class="notice warn col" role="status">
+          {#if pasteHint.file}
+            <span>
+              The whole report ({pasteHint.size.toLocaleString("en")} characters) is too long for one box on GitHub, which takes
+              about 65,000. The form has only the start of it. <b>Save to file</b>, then drag that file into the form or into
+              a comment under the request (GitHub accepts .txt files).
+            </span>
+          {:else}
+            <span>
+              The recording did not fit in the link, so the form has only the start of it.
+              {#if pasteHint.copied}
+                {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
+              {:else}
+                PeriHub could not copy the whole report: press <b>Copy whole report</b>, or <b>Save to file</b> and attach
+                the file to the request.
+              {/if}
+            </span>
+          {/if}
+          <span class="row">
+            {#if !pasteHint.file}
+              <button type="button" class="tiny" onclick={() => copy(device)}>
+                {copied === usbId(device) ? t("settings.testReport.copied") : "Copy whole report"}
+              </button>
+            {/if}
+            <button type="button" class="tiny" onclick={() => saveFile(device)}>Save to file</button>
+          </span>
+          {#if saved?.id === usbId(device)}<span class="small">Saved: {saved.path}</span>{/if}
         </div>
       {/if}
     {/each}

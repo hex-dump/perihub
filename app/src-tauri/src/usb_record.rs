@@ -194,9 +194,50 @@ pub async fn usb_record_clean_leftover(app: AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// The most a report file may hold: far more than any recording, and a stop for a page gone wrong.
+const MAX_REPORT_FILE: usize = 16 * 1024 * 1024;
+
+/// A file name made of letters, digits, dashes and underscores only.
+fn file_name(name: &str) -> String {
+    let name: String =
+        name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_".contains(c) { c } else { '_' }).collect();
+    format!("{}.txt", name.trim_matches('_'))
+}
+
+/// Saves a device report (with its USB recording) to a text file the user chooses, to attach to the
+/// request when the text is too long for one box on GitHub. Returns the path, or `None` if the
+/// dialog was cancelled. Only this command touches the file: the interface gets no access to files.
+#[tauri::command]
+pub async fn report_save_file(app: AppHandle, text: String, name: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::{DialogExt, FilePath};
+    if text.len() > MAX_REPORT_FILE {
+        return Err("this report is too big to save".into());
+    }
+    let name = file_name(&name);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("Text file", &["txt"])
+            .set_title("Save the report")
+            .set_file_name(name)
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked.map(FilePath::into_path).transpose().map_err(|e| e.to_string())? else { return Ok(None) };
+    std::fs::write(&path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_report_file_has_a_plain_name() {
+        assert_eq!(file_name("perihub-report-320f-5075"), "perihub-report-320f-5075.txt");
+        assert_eq!(file_name("../a b\\c"), "a_b_c.txt");
+    }
 
     #[test]
     fn descriptors_come_in_hex() {

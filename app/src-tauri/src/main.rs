@@ -374,6 +374,7 @@ fn main() {
             usb_record::usb_record_stop,
             usb_record::usb_record_cancel,
             usb_record::usb_record_clean_leftover,
+            usb_record::report_save_file,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")
