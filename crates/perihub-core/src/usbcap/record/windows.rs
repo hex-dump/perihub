@@ -11,8 +11,13 @@
 //! off), a marker in ProgramData says so, and the app offers to remove USBPcap at the next start.
 //! A USBPcap that was installed before (by Wireshark, say) is used and left installed.
 //!
+//! "Recording" is said only once every USBPcapCMD really captures: before it starts, USBPcapCMD
+//! asks every device on its root hub for its descriptors (`--inject-descriptors`), which took
+//! from 6 to 80 seconds on a tester's computer (#198), and nothing is captured meanwhile.
+//!
 //! What the helper sends the app, one line each: `S text` (what it does), `R` (recording),
-//! `A bus address` (where the device is), `K` (too much data: the end is missing), `D length`
+//! `A bus address` (where the device is), `O …` (another device on the hub: its ids and packets
+//! per second, [`usbpcap::other_line`]), `K` (too much data: the end is missing), `D length`
 //! then that many bytes (the device's frames, as pcap), `C text` (what the removal left), `E text`
 //! (an error).
 
@@ -48,7 +53,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use super::usbpcap;
 use super::{Event, Events, HELPER_ARG, Recorded, Request};
 use crate::usbcap::pcap::{self, PcapStream};
-use crate::usbcap::{Collector, Frame, Link, Target};
+use crate::usbcap::{Collector, Frame, Link, Other, Target};
 
 /// No console window for the programs the helper runs.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -191,6 +196,7 @@ impl Handle {
 struct Outcome {
     pcap: Option<Vec<u8>>,
     addresses: Vec<(u16, u16)>,
+    others: Vec<Other>,
     cut: bool,
     error: Option<String>,
 }
@@ -259,6 +265,7 @@ fn read_helper(mut reader: BufReader<File>, events: &Events, outcome: &mut Outco
             "C" => events(Event::Cleanup(rest.to_string())),
             "E" => outcome.error = Some(rest.to_string()),
             "K" => outcome.cut = true,
+            "O" => outcome.others.extend(usbpcap::parse_other(rest)),
             "A" => {
                 if let Some((bus, address)) = rest.split_once(' ')
                     && let (Ok(bus), Ok(address)) = (bus.parse(), address.parse())
@@ -307,6 +314,7 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
                     addresses: outcome.addresses,
                     usb_descriptors: None,
                     report_descriptors: request.report_descriptors,
+                    others: Some(outcome.others),
                 },
                 source: "USBPcap",
                 cut: outcome.cut,
@@ -524,6 +532,8 @@ struct Capture {
     child: Child,
     pipe: String,
     reader: JoinHandle<Collector>,
+    /// The capture's pcap header came: USBPcapCMD has listed the devices and captures.
+    started: Arc<AtomicBool>,
 }
 
 impl Capture {
@@ -545,6 +555,8 @@ impl Capture {
         }
         let child =
             cmd.creation_flags(CREATE_NO_WINDOW).spawn().map_err(|e| format!("cannot start USBPcapCMD: {e}"))?;
+        let started = Arc::new(AtomicBool::new(false));
+        let seen = started.clone();
         let reader = std::thread::spawn(move || {
             let mut collector = collector;
             if connect(&server).is_err() {
@@ -558,14 +570,23 @@ impl Capture {
                 for frame in stream.push(&buf[..n]) {
                     collector.push(frame);
                 }
+                // USBPcapCMD writes the header (with its copy of the descriptors) once its driver
+                // gives the first data, which it asks for only after filtering started.
+                if stream.link().is_some() {
+                    seen.store(true, Ordering::SeqCst);
+                }
             }
             collector
         });
-        Ok(Self { child, pipe, reader })
+        Ok(Self { child, pipe, reader, started })
     }
 
     fn running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn started(&self) -> bool {
+        self.started.load(Ordering::SeqCst)
     }
 
     fn finish(mut self) -> Option<Collector> {
@@ -654,9 +675,32 @@ fn record(tell: &Tell, state: &AtomicU8, job: &Job, installing: &mut bool) -> Re
         let collector = Collector::new(Link::UsbPcap, vendor_id, product_id, addresses.iter().map(|a| (*bus, *a)));
         captures.push(Capture::start(&command, hub, n, *inject, collector)?);
     }
-    tell.line("R", "");
+    // USBPcapCMD first asks every device on the hub for its descriptors, and captures only then: the
+    // steps start once every capture runs, or they would miss what the software does meanwhile.
     let mut failed = None;
-    while asked() == RUNNING {
+    let waiting = std::time::Instant::now();
+    let mut told = 0;
+    while asked() == RUNNING && !captures.iter().all(Capture::started) {
+        if captures.iter_mut().any(|c| !c.running()) {
+            failed = Some("USBPcapCMD stopped before the capture started".to_string());
+            break;
+        }
+        let seconds = waiting.elapsed().as_secs();
+        if seconds / 5 > told {
+            told = seconds / 5;
+            tell.line(
+                "S",
+                &format!(
+                    "USBPcap reads the descriptors of every device on the USB hub before it captures ({seconds} s)…"
+                ),
+            );
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if failed.is_none() && asked() == RUNNING {
+        tell.line("R", "");
+    }
+    while failed.is_none() && asked() == RUNNING {
         std::thread::sleep(Duration::from_millis(200));
         if captures.iter_mut().any(|c| !c.running()) {
             failed = Some("USBPcapCMD stopped during the recording".to_string());
@@ -665,13 +709,14 @@ fn record(tell: &Tell, state: &AtomicU8, job: &Job, installing: &mut bool) -> Re
     }
     // What the last change sent is still on its way through the pipes.
     std::thread::sleep(Duration::from_millis(500));
-    let (mut frames, mut addresses, mut cut) = (Vec::<Frame>::new(), Vec::new(), false);
+    let (mut frames, mut addresses, mut others, mut cut) = (Vec::<Frame>::new(), Vec::new(), Vec::new(), false);
     for capture in captures {
         if let Some(collector) = capture.finish() {
-            let (f, a, k) = collector.finish();
-            frames.extend(f);
-            addresses.extend(a);
-            cut |= k;
+            let collected = collector.finish();
+            frames.extend(collected.frames);
+            addresses.extend(collected.addresses);
+            others.extend(collected.others);
+            cut |= collected.cut;
         }
     }
     if let Some(error) = failed {
@@ -683,6 +728,9 @@ fn record(tell: &Tell, state: &AtomicU8, job: &Job, installing: &mut bool) -> Re
     frames.sort_by_key(|f| f.time_us);
     for (bus, address) in addresses {
         tell.line("A", &format!("{bus} {address}"));
+    }
+    for other in &others {
+        tell.line("O", &usbpcap::other_line(other));
     }
     if cut {
         tell.line("K", "");
