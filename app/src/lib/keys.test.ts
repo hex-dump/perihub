@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  G502_HERO, G502_HERO_WIRELESS, G502_X_WIRELESS, LAYOUT_HEIGHT, LAYOUT_WIDTH, bindingLabel, capLabel, isG502, keyActionLabel,
-  keyLabel, layoutCaps, ledZoneName, mouseButtonName,
+  G502_HERO, G502_HERO_WIRELESS, G502_X_WIRELESS, G604, LAYOUT_HEIGHT, LAYOUT_WIDTH, SPECIAL_FUNCTIONS, bindingLabel,
+  capLabel, isG502, keyActionLabel, keyLabel, layoutCaps, ledZoneName, mouseButtonName,
 } from "./keys";
+import type { SpecialFunction } from "./api";
 import { PHYSICALS, type Physical } from "./keyboardLayout.svelte";
 
 describe("mouseButtonName", () => {
@@ -18,6 +19,29 @@ describe("mouseButtonName", () => {
     expect(mouseButtonName(G502_X_WIRELESS, 0)).toBe("Left click");
     expect(mouseButtonName(G502_X_WIRELESS, 5)).toBe("Sniper (DPI Shift)");
     expect(mouseButtonName(0xc08f, 0)).toBe("Button 1");
+  });
+});
+
+describe("G604 buttons and special functions", () => {
+  it("names the G604 buttons as Logitech's guide does", () => {
+    expect(mouseButtonName(G604, 0)).toBe("Left click");
+    expect(mouseButtonName(G604, 3)).toBe("G4");
+    expect(mouseButtonName(G604, 8)).toBe("G9");
+    expect(mouseButtonName(G604, 9)).toBe("DPI –");
+    expect(mouseButtonName(G604, 13)).toBe("Scroll down");
+    expect(mouseButtonName(G604, 14)).toBe("Scroll up");
+    // The 16th slot has no control of its own.
+    expect(mouseButtonName(G604, 15)).toBe("Button 16");
+  });
+
+  it("offers every special function the core can read, so a value can always be put back", () => {
+    const all: SpecialFunction[] = [
+      "tilt_left", "tilt_right", "dpi_up", "dpi_down", "dpi_cycle", "dpi_default", "dpi_shift", "profile_next",
+      "profile_prev", "profile_cycle", "g_shift", "no_action", "battery_status", "mode_switch", "host_switch",
+      "scroll_down", "scroll_up",
+    ];
+    expect(SPECIAL_FUNCTIONS.map((f) => f.value).sort()).toEqual([...all].sort());
+    for (const f of SPECIAL_FUNCTIONS) expect(f.label, f.value).not.toBe("");
   });
 });
 
