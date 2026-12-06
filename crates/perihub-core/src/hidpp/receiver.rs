@@ -26,8 +26,8 @@ pub const RECEIVERS: &[u16] =
 /// `packaging/linux/70-perihub.rules`, and the optional `73-perihub-unifying.rules`.
 pub const UNIFYING: [u16; 2] = [0xC52B, 0xC532];
 
-/// The Logi Bolt receiver, for the MX and other office mice and keyboards. PeriHub does not support
-/// any device behind it yet: it only describes them in a test report (issue #17).
+/// The Logi Bolt receiver, for the MX and other office mice and keyboards. The devices behind it are read
+/// by their features (see [`UnsupportedDevice`] and `crate::logitech`): issues #17 and #179.
 pub const BOLT: u16 = 0xC548;
 
 /// Slots a receiver can have. LIGHTSPEED receivers use the first one or two.
