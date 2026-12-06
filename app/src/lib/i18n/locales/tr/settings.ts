@@ -267,6 +267,7 @@ export default {
   "settings.page.batteryNote": "Pil her azaldığında bir kez bildirim gösterilir. Sistem tepsisi simgesi kablosuz cihazların pil seviyelerini gösterir.",
   "settings.page.updates": "Güncellemeler",
   "settings.page.scoop": "PeriHub Scoop ile kuruldu ve güncellemelerini Scoop yapar: ",
+  "settings.page.microsoftStore": "PeriHub Microsoft Store üzerinden kuruldu ve güncellemelerini Store yapar.",
   "settings.page.checkUpdates": "PeriHub açıldığında ve günde bir kez yeni sürüm ara",
   "settings.page.available": "PeriHub {version} kullanılabilir.",
   "settings.page.updateRestart": "Güncelle ve yeniden başlat",

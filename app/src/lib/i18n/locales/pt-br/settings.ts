@@ -269,6 +269,7 @@ export default {
   "settings.page.batteryNote": "Uma notificação por ciclo de bateria baixa; o ícone da bandeja mostra os níveis de bateria dos dispositivos sem fio.",
   "settings.page.updates": "Atualizações",
   "settings.page.scoop": "O PeriHub foi instalado com o Scoop, que também o atualiza: ",
+  "settings.page.microsoftStore": "O PeriHub foi instalado pela Microsoft Store, que também o atualiza.",
   "settings.page.checkUpdates": "Procurar uma nova versão quando o PeriHub iniciar e uma vez por dia",
   "settings.page.available": "O PeriHub {version} está disponível.",
   "settings.page.updateRestart": "Atualizar e reiniciar",

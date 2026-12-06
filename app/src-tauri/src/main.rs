@@ -13,6 +13,7 @@ mod macro_files;
 mod qmk_access;
 mod quick;
 mod soft_macros;
+mod store;
 #[cfg(target_os = "linux")]
 mod system_theme;
 mod tray_support;
@@ -104,7 +105,11 @@ fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,perihub=info,perihub_core=info"))
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
+    if store::started_by_startup_task() {
+        args.push(HIDDEN_ARG.to_string());
+    }
 
     tauri::Builder::default()
         // Launching a second time brings the already open window to the front, except autostart's

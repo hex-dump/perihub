@@ -267,6 +267,7 @@ export default {
   "settings.page.batteryNote": "One notification per low-battery cycle; tray icon shows wireless battery levels.",
   "settings.page.updates": "Updates",
   "settings.page.scoop": "PeriHub was installed with Scoop, which also updates it: ",
+  "settings.page.microsoftStore": "PeriHub was installed from the Microsoft Store, which also updates it.",
   "settings.page.checkUpdates": "Look for a new version when PeriHub starts and once a day",
   "settings.page.available": "PeriHub {version} is available.",
   "settings.page.updateRestart": "Update and restart",

@@ -12,7 +12,8 @@
 //! path like `C:\Users\Mario Rossi\…`, Windows may split the command at the first space. The
 //! value in `Explorer\StartupApproved\Run` that Task Manager needs to show the entry as enabled
 //! is written too, like auto-launch does. Linux keeps tauri-plugin-autostart, except in a Flatpak,
-//! where the Background portal writes the entry (see `crate::flatpak`).
+//! where the Background portal writes the entry (see `crate::flatpak`). PeriHub from the Microsoft
+//! Store uses its package's startup task instead (see `crate::store`).
 
 use tauri::AppHandle;
 
@@ -111,6 +112,9 @@ struct Entry<'a> {
 /// Whether PeriHub starts on its own at sign-in.
 #[cfg(windows)]
 pub fn is_enabled(app: &AppHandle) -> bool {
+    if crate::store::packaged() {
+        return crate::store::startup_task_enabled();
+    }
     Entry::of(app).is_enabled()
 }
 
@@ -129,6 +133,11 @@ pub fn is_enabled(app: &AppHandle) -> bool {
 /// sides still write the entries again with the current exe path and arguments.
 #[cfg(windows)]
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    // From the Microsoft Store package the startup task does it: a Run entry written there would go to
+    // the package's own copy of the registry, which Windows does not read at sign-in.
+    if crate::store::packaged() {
+        return crate::store::set_startup_task(enabled);
+    }
     let entry = Entry::of(app);
     if enabled { entry.enable() } else { entry.disable() }
 }
@@ -150,6 +159,9 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn startup(app: &AppHandle) {
+    if crate::store::packaged() {
+        return;
+    }
     let entry = Entry::of(app);
     entry.move_from_local_machine();
     // Entries written by 0.3.0 and earlier are not quoted.

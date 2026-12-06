@@ -229,6 +229,10 @@
         <hr class="sep" />
         <h2>{t("settings.page.updates")}</h2>
         <p class="small">{t("settings.page.scoop")}<code>scoop update perihub</code>.</p>
+      {:else if settings?.package_manager === "Microsoft Store"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.microsoftStore")}</p>
       {:else if settings?.updates_supported}
         <hr class="sep" />
         <h2>Updates</h2>

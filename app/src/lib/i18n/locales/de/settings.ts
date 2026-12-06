@@ -267,6 +267,7 @@ export default {
   "settings.page.batteryNote": "Eine Benachrichtigung pro Zyklus mit schwachem Akku; das Symbol im Infobereich zeigt die Akkustände kabelloser Geräte.",
   "settings.page.updates": "Updates",
   "settings.page.scoop": "PeriHub wurde mit Scoop installiert, das es auch aktualisiert: ",
+  "settings.page.microsoftStore": "PeriHub wurde über den Microsoft Store installiert, der es auch aktualisiert.",
   "settings.page.checkUpdates": "Beim Start von PeriHub und einmal am Tag nach einer neuen Version suchen",
   "settings.page.available": "PeriHub {version} ist verfügbar.",
   "settings.page.updateRestart": "Aktualisieren und neu starten",

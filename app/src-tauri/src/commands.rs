@@ -838,8 +838,8 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
         battery: config.battery,
         updates_supported: crate::updates::supported(),
         package_manager: crate::updates::package_manager().map(String::from),
-        log_dir: crate::logfile::dir().display().to_string(),
-        config_dir: perihub_core::config::config_dir().display().to_string(),
+        log_dir: crate::store::shown_path(&crate::logfile::dir()).display().to_string(),
+        config_dir: crate::store::shown_path(&perihub_core::config::config_dir()).display().to_string(),
         system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         build: option_env!("PERIHUB_BUILD").map(String::from),
         no_tray_reason: crate::tray_support::unavailable_reason(),
@@ -919,7 +919,8 @@ pub fn app_clear_write_log() {
 /// Opens the folder of the log file in the file manager, to attach it to a bug report.
 #[tauri::command]
 pub fn app_open_log_folder() -> CmdResult<()> {
-    let dir = crate::logfile::dir();
+    // Explorer is outside the Microsoft Store package: it opens the folder where the files really are.
+    let dir = crate::store::shown_path(&crate::logfile::dir());
     let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
     std::process::Command::new(program)
         .arg(&dir)

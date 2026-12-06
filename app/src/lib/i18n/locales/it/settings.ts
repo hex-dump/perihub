@@ -269,6 +269,7 @@ export default {
   "settings.page.batteryNote": "Una notifica per ciclo di batteria scarica. L’icona nell’area di notifica mostra il livello delle batterie dei dispositivi wireless.",
   "settings.page.updates": "Aggiornamenti",
   "settings.page.scoop": "PeriHub è stato installato con Scoop, che gestisce anche gli aggiornamenti. ",
+  "settings.page.microsoftStore": "PeriHub è stato installato dal Microsoft Store, che gestisce anche gli aggiornamenti.",
   "settings.page.checkUpdates": "Cerca una nuova versione all’avvio di PeriHub e una volta al giorno",
   "settings.page.available": "PeriHub {version} è disponibile.",
   "settings.page.updateRestart": "Aggiorna e riavvia",
