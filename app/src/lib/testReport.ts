@@ -421,6 +421,28 @@ export function receiverTest(
           `Host mode this session: taken ${s.taken} (${s.on_connect} on reconnection), given back ${s.given_back}${s.last_reason ? ` (last: ${s.last_reason})` : ""}, timeouts ${s.timeouts}, idle notices ${s.idle_events}, in-use notices ${s.active_events}, taken again ${s.retaken}, looks shown ${s.shown}, wave resets ${s.resets}`,
         );
       }
+      if (live.gkeys) {
+        const g = live.gkeys;
+        const state = g.active
+          ? `active (M${g.bank})`
+          : g.settings.enabled
+            ? `enabled, not active${g.waiting ? ` (${g.waiting})` : ""}`
+            : "off";
+        lines.push(
+          `G keys (0x8010): ${g.info.g_keys} G, ${g.info.m_keys} M${g.info.mr ? ", MR" : ""}; ${state}; presses ${g.presses}${g.last ? ` (last: ${g.last})` : ""}`,
+        );
+      }
+      if (live.memory) {
+        const m = live.memory;
+        lines.push(
+          `Onboard profiles (0x8100, read only): mode ${m.mode}, active ${m.active}, list (${m.factory_list ? "factory" : "own"}): ${m.list.join(", ") || "empty"}`,
+        );
+        if (m.profile) {
+          lines.push(
+            `Onboard profile ${m.profile.sector.toString(16).padStart(4, "0")} (crc ${m.profile.crc_ok ? "ok" : "none/bad"}): buttons ${m.profile.buttons.join(" | ") || "none"}; leds ${m.profile.leds.join(" | ") || "none"}`,
+          );
+        }
+      }
     }
     const errors = [...device.read_errors, ...(device.lighting?.errors ?? []), ...(live?.controls?.read_errors ?? [])];
     lines.push(`Could not read: ${errors.join("; ") || "nothing"}`, ...transcriptLines(device.transcript));

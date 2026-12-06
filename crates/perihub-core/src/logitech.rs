@@ -29,10 +29,11 @@ use serde::Serialize;
 use crate::error::{Error, Result};
 use crate::hidpp::buttons::{self, ButtonAction, ButtonRule, Buttons, Effect};
 use crate::hidpp::controls::{self, ControlChange, ControlsWanted, MouseControls};
-use crate::hidpp::host::{self, Host, HostStatus, Look};
+use crate::hidpp::gkeys::{GKeySettings, GKeys, GKeysInfo, GKeysStatus, KeyboardMemory};
+use crate::hidpp::host::{self, Host, HostStatus, Look, ModeFeature};
 use crate::hidpp::lighting::{Lighting, LightingNow};
 use crate::hidpp::receiver::UnsupportedDevice;
-use crate::hidpp::{Access, Battery, DpiCapabilities, HidppDevice, feature};
+use crate::hidpp::{Access, Battery, DpiCapabilities, Event, HidppDevice, feature};
 use crate::softmacro::inject::{self, Injector};
 use crate::worker::DeviceTask;
 
@@ -46,6 +47,34 @@ const HOST_CHECK_EVERY: Duration = Duration::from_secs(5);
 /// missed reply is common over the radio: the G915 X LS took up to 1.4 s to answer in the G HUB
 /// captures of issue #30.
 const TIMEOUTS_IN_A_ROW: u32 = 3;
+/// While PeriHub gets the G keys: how often the keyboard's notices are read, so that a macro starts
+/// without a delay anyone notices.
+const KEYS_EVERY: Duration = Duration::from_millis(20);
+
+/// Runs the software macro with this trigger key (see [`crate::softmacro::SoftMacroEngine::press`]).
+pub type GKeyHandler = Arc<dyn Fn(u8) + Send + Sync>;
+
+/// What the manager shares with every keyboard's thread about the G keys: the user's settings by
+/// settings key (saved in PeriHub's settings), and what runs the macros.
+#[derive(Clone, Default)]
+pub struct KeysLink {
+    pub settings: Arc<Mutex<std::collections::HashMap<String, GKeySettings>>>,
+    pub handler: Arc<Mutex<Option<GKeyHandler>>>,
+}
+
+/// The G keys of a keyboard, for its page and the test report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GKeysLive {
+    pub info: GKeysInfo,
+    pub settings: GKeySettings,
+    /// PeriHub gets the keys now.
+    pub active: bool,
+    #[serde(flatten)]
+    pub status: GKeysStatus,
+    /// Why PeriHub does not get them now although the user wants it, such as G HUB running.
+    pub waiting: Option<String>,
+}
+
 /// While PeriHub takes buttons: how long each look for their notifications waits (the delay of a press, at most).
 const BUTTON_EVENTS_WAIT_MS: i32 = 10;
 /// The shortest movement of a gesture button that is not a tap, in counts, when the DPI is unknown.
@@ -136,6 +165,10 @@ pub struct LogitechLive {
     pub drive_at_start: bool,
     /// Why PeriHub does not drive them now although it should, such as G HUB running.
     pub waiting: Option<String>,
+    /// The G keys, M keys and MR key of a keyboard that has them.
+    pub gkeys: Option<GKeysLive>,
+    /// What a keyboard keeps in its onboard profiles, read once (read only), for the test report.
+    pub memory: Option<KeyboardMemory>,
     /// Its wheels, buttons and Easy-Switch, if it has those features (see [`crate::hidpp::controls`]).
     pub controls: Option<MouseControls>,
     /// PeriHub may change its wheels and buttons (see [`controls_changeable`]).
@@ -179,6 +212,20 @@ pub struct LogitechTask {
     battery: crate::battery::Schedule,
     /// The device answered and has no battery feature: it is not asked again.
     no_battery: bool,
+    keys: KeysLink,
+    /// What the keyboard has of G, M and MR keys, if PeriHub can use them (see [`gkeys_usable`]).
+    gkeys_info: Option<GKeysInfo>,
+    /// Set while PeriHub gets the G keys.
+    gkeys: Option<GKeys>,
+    /// How they went, kept when PeriHub stops getting them.
+    gkeys_status: GKeysStatus,
+    gkeys_waiting: Option<String>,
+    last_keys_check: Option<Instant>,
+    /// The keyboard's notices of this tick: the G keys' first, then host mode's.
+    pending_events: Vec<Event>,
+    /// The keyboard's onboard profiles, read at the first tick.
+    memory: Option<KeyboardMemory>,
+    memory_read: bool,
     /// Its wheels, buttons and Easy-Switch as last read, if it has those features.
     controls: Option<MouseControls>,
     /// What its wheels and buttons were when it connected, before PeriHub set anything: what "back to
@@ -222,6 +269,13 @@ fn taken_file(key: &str) -> std::path::PathBuf {
 pub fn lights_drivable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     !device.read_only && !dpi_changeable(device) && host::can_drive(&features, device.lighting.as_ref())
+}
+
+/// PeriHub can get the G keys of the device and run software macros with them (see
+/// [`crate::hidpp::gkeys`]): it lists 0x8010. As for the lights, never on a device PeriHub only reads,
+/// nor on one whose DPI it changes.
+pub fn gkeys_usable(device: &UnsupportedDevice) -> bool {
+    !device.read_only && !dpi_changeable(device) && device.features.iter().any(|f| f.id == feature::GKEY)
 }
 
 /// Logitech programs that would fight PeriHub over the lights, running now.
@@ -285,8 +339,9 @@ impl LogitechTask {
         device: UnsupportedDevice,
         saved_dpi: Option<u16>,
         lights: LightsMemory,
+        keys: KeysLink,
     ) -> Result<Self> {
-        Self::open_with_controls(dev, device, saved_dpi, ControlsWanted::default(), lights)
+        Self::open_with_controls(dev, device, saved_dpi, ControlsWanted::default(), lights, keys)
     }
 
     /// [`Self::open`], with what to set on the device's wheels and buttons (see [`controls_changeable`]). They
@@ -297,6 +352,7 @@ impl LogitechTask {
         saved_dpi: Option<u16>,
         saved_controls: ControlsWanted,
         lights: LightsMemory,
+        keys: KeysLink,
     ) -> Result<Self> {
         // Its test report carries the transcript of the reading in `device`.
         dev.stop_recording();
@@ -308,11 +364,24 @@ impl LogitechTask {
         }
         if dpi_changeable(&device) {
             dev.grant(Access::Ram);
-        } else if lights_drivable(&device) {
+        } else if lights_drivable(&device) || gkeys_usable(&device) {
             dev.grant(Access::Host);
         } else if controls_changeable(&device) {
             dev.grant(Access::Ram);
         }
+        let gkeys_info = if gkeys_usable(&device) {
+            let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+            match GKeysInfo::read(&mut dev, &features, device.lighting.as_ref()) {
+                Ok(info) => info,
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                Err(e) => {
+                    log::warn!("{}: the M keys could not be read: {e}", device.label());
+                    None
+                }
+            }
+        } else {
+            None
+        };
         dev.set_label(device.label());
         let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
         let read_controls = if controls::any(&features) {
@@ -344,6 +413,15 @@ impl LogitechTask {
             programs: if cfg!(test) { Vec::new } else { other_programs },
             battery: crate::battery::Schedule::new(Instant::now()),
             no_battery: false,
+            keys,
+            gkeys_info,
+            gkeys: None,
+            gkeys_status: GKeysStatus::default(),
+            gkeys_waiting: None,
+            last_keys_check: None,
+            pending_events: Vec::new(),
+            memory: None,
+            memory_read: false,
             controls: read_controls,
             own_controls,
             buttons: Buttons::default(),
@@ -464,7 +542,10 @@ impl LogitechTask {
                     );
                 }
                 let label = self.device.label();
-                Host::take(&mut self.dev, &lighting, look).map(|host| {
+                let mode = self
+                    .mode()
+                    .ok_or_else(|| Error::Invalid("PeriHub cannot drive the lights of this device".into()))?;
+                Host::take(&mut self.dev, &lighting, look, mode).map(|host| {
                     log::info!("{label}: PeriHub drives the lights (host mode)");
                     self.host = Some(host);
                     self.last_host_check = Instant::now();
@@ -514,6 +595,7 @@ impl LogitechTask {
         self.auto_paused = true;
         self.give_back_buttons();
         self.release("PeriHub quits", false);
+        self.release_keys("PeriHub quits");
         Ok(())
     }
 
@@ -523,7 +605,125 @@ impl LogitechTask {
         self.give_back_buttons();
         self.last_buttons_check = Instant::now();
         self.release("read-only mode went on", false);
+        self.release_keys("read-only mode went on");
         Ok(())
+    }
+
+    /// How the keyboard goes to host mode and back (see [`ModeFeature::of`]).
+    fn mode(&self) -> Option<ModeFeature> {
+        let features: Vec<u16> = self.device.features.iter().map(|f| f.id).collect();
+        ModeFeature::of(&features)
+    }
+
+    /// The user's settings of the G keys, kept by the manager under the keyboard's settings key.
+    fn gkey_settings(&self) -> GKeySettings {
+        self.keys.settings.lock().unwrap().get(&self.device.settings_key()).cloned().unwrap_or_default()
+    }
+
+    /// Sets what the G keys, M keys and MR key do, and whether PeriHub gets them; the next tick acts on it.
+    /// Returns the key to save the settings under.
+    pub fn set_gkeys(&mut self, settings: GKeySettings) -> Result<String> {
+        let info = self
+            .gkeys_info
+            .as_ref()
+            .ok_or_else(|| Error::Invalid("PeriHub cannot use the G keys of this device".into()))?;
+        settings.validate(info)?;
+        if settings.enabled {
+            crate::writes::refuse_if_read_only()?;
+        }
+        let key = self.device.settings_key();
+        self.keys.settings.lock().unwrap().insert(key.clone(), settings);
+        // At once, not at the next check.
+        self.last_keys_check = None;
+        Ok(key)
+    }
+
+    /// The G keys do what they did before PeriHub, best effort: the keyboard may be gone already.
+    fn release_keys(&mut self, why: &str) {
+        if let Some(keys) = self.gkeys.take() {
+            self.gkeys_status = keys.status();
+            match GKeys::stop(&mut self.dev) {
+                Ok(()) => log::info!("{}: G keys given back ({why})", self.device.label()),
+                Err(e) => log::warn!("{}: giving the G keys back failed: {e}", self.device.label()),
+            }
+        }
+    }
+
+    /// Starts or stops getting the G keys as the user wants, every few seconds (G HUB and Solaar get them
+    /// first: PeriHub waits until they quit), and runs the macros of the keys pressed.
+    fn keys_tick(&mut self) -> Result<()> {
+        let Some(info) = self.gkeys_info.clone() else { return Ok(()) };
+        let settings = self.gkey_settings();
+        let due = self.last_keys_check.is_none_or(|at| at.elapsed() >= HOST_CHECK_EVERY);
+        if due {
+            self.last_keys_check = Some(Instant::now());
+            let others = if settings.enabled { (self.programs)() } else { Vec::new() };
+            let blocked = if !settings.enabled {
+                None
+            } else if crate::writes::read_only() {
+                Some("read-only mode is on".to_string())
+            } else if !others.is_empty() {
+                Some(format!("{} runs: it uses the G keys too", others.join(" and ")))
+            } else {
+                None
+            };
+            match (settings.enabled && blocked.is_none(), self.gkeys.is_some()) {
+                (true, false) => match GKeys::start(&mut self.dev, info.clone()) {
+                    Ok(keys) => {
+                        log::info!("{}: PeriHub gets the G keys", self.device.label());
+                        self.gkeys = Some(keys);
+                        self.gkeys_waiting = None;
+                    }
+                    Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                    Err(e) => {
+                        log::warn!("{}: getting the G keys failed: {e}", self.device.label());
+                        self.gkeys_waiting = Some(format!("the keyboard refused ({e}); PeriHub tries again"));
+                    }
+                },
+                (false, true) => self.release_keys(blocked.as_deref().unwrap_or("asked")),
+                _ => {}
+            }
+            if blocked.is_some() {
+                self.gkeys_waiting = blocked;
+            } else if !settings.enabled {
+                self.gkeys_waiting = None;
+            }
+        }
+        let Some(keys) = self.gkeys.as_mut() else { return Ok(()) };
+        let run = match keys.on_events(&mut self.dev, &self.pending_events, &settings) {
+            Ok(run) => run,
+            Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+            // Such as an M key's light that did not answer in time: the keys still work.
+            Err(e) => {
+                log::debug!("{}: G keys: {e}", self.device.label());
+                Vec::new()
+            }
+        };
+        if !run.is_empty() {
+            let handler = self.keys.handler.lock().unwrap().clone();
+            for key in run {
+                match &handler {
+                    Some(handler) => handler(key),
+                    None => {
+                        log::warn!("{}: a G key was pressed but software macros are not ready", self.device.label())
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The G keys for the page and the test report.
+    fn gkeys_live(&self) -> Option<GKeysLive> {
+        let info = self.gkeys_info.clone()?;
+        let settings = self.gkey_settings();
+        Some(GKeysLive {
+            info,
+            active: self.gkeys.is_some(),
+            status: self.gkeys.as_ref().map(|k| k.status()).unwrap_or_else(|| self.gkeys_status.clone()),
+            waiting: self.gkeys_waiting.clone().filter(|_| settings.enabled && self.gkeys.is_none()),
+            settings,
+        })
     }
 
     /// Ends host mode without a word to the keyboard (it is gone), keeping the counts.
@@ -557,7 +757,8 @@ impl LogitechTask {
     fn release(&mut self, why: &str, notice: bool) {
         if self.end_host().is_some() {
             self.lights.ours.store(false, Ordering::SeqCst);
-            match host::give_back(&mut self.dev) {
+            let Some(mode) = self.mode() else { return };
+            match host::give_back(&mut self.dev, mode) {
                 Ok(()) => log::info!("{}: lights given back to the keyboard ({why})", self.device.label()),
                 Err(e) => log::warn!("{}: giving the lights back failed: {e}", self.device.label()),
             }
@@ -639,7 +840,8 @@ impl LogitechTask {
     }
 
     fn drive_step(&mut self, lighting: &Lighting, check: bool) -> Result<()> {
-        let events = self.dev.events(0)?;
+        // Read at the start of the tick (see `tick`).
+        let events = std::mem::take(&mut self.pending_events);
         let Some(host) = self.host.as_mut() else { return Ok(()) };
         host.catch_up(&mut self.dev, lighting)?;
         host.on_events(&mut self.dev, lighting, &events)?;
@@ -651,6 +853,18 @@ impl LogitechTask {
         }
         // The logo's breathing or colour cycle, played on its key under colours per key.
         host.animate(&mut self.dev, lighting)
+    }
+
+    /// Reads what a keyboard keeps in its onboard profiles, once, for the test report (reads only).
+    fn read_memory(&mut self) -> Result<()> {
+        self.memory_read = true;
+        let Some(info) = self.device.onboard.clone().filter(|_| self.device.kind == Some(0)) else { return Ok(()) };
+        match KeyboardMemory::read(&mut self.dev, &info) {
+            Ok(memory) => self.memory = Some(memory),
+            Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+            Err(e) => log::info!("{}: its onboard profiles could not be read: {e}", self.device.label()),
+        }
+        Ok(())
     }
 
     fn battery_id(&self) -> String {
@@ -724,6 +938,8 @@ impl LogitechTask {
             host_log: (log.taken > 0).then_some(log),
             drive_at_start: self.wants_lights(),
             waiting: self.waiting.clone().filter(|_| self.host.is_none() && self.wants_lights()),
+            gkeys: self.gkeys_live(),
+            memory: self.memory.clone(),
             controls: self.controls.clone(),
             controls_changeable: controls_changeable(&self.device)
                 && self.controls.as_ref().is_some_and(|c| c.read_errors.is_empty()),
@@ -1293,22 +1509,42 @@ impl Drop for LogitechTask {
     fn drop(&mut self) {
         self.give_back_buttons();
         self.release("PeriHub stopped driving them", false);
+        self.release_keys("PeriHub stopped");
         crate::battery::forget(&self.battery_id());
     }
 }
 
 impl DeviceTask for LogitechTask {
     fn tick(&mut self) -> Result<Duration> {
+        if !self.memory_read {
+            self.read_memory()?;
+        }
         // Read-only mode went on some other way while PeriHub drove the lights: nothing can be sent
         // any more, not even to give them back (the app gives them back before it turns it on).
         if self.host.is_some() && crate::writes::read_only() {
             log::info!("{}: read-only mode is on: PeriHub no longer drives the lights", self.device.label());
             self.end_host();
         }
-        if self.host.is_some() {
-            self.drive_tick()?;
-            return Ok(self.drive_every());
+        // The keyboard's notices, read once for the G keys and for host mode.
+        if self.host.is_some() || self.gkeys.is_some() {
+            match self.dev.events(0) {
+                Ok(events) => self.pending_events.extend(events),
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => {
+                    self.end_host();
+                    return Err(e);
+                }
+                Err(e) => log::debug!("{}: {e}", self.device.label()),
+            }
         }
+        self.keys_tick()?;
+        let keys_every = self.gkeys.as_ref().map(|_| KEYS_EVERY);
+        if self.host.is_some() {
+            let result = self.drive_tick();
+            self.pending_events.clear();
+            result?;
+            return Ok(keys_every.map_or(self.drive_every(), |k| k.min(self.drive_every())));
+        }
+        self.pending_events.clear();
         // The user wants PeriHub to drive the lights and it does not: tried again every few
         // seconds, such as once G HUB or Solaar quit.
         let auto = self.wants_lights() && !self.auto_paused;
@@ -1354,6 +1590,9 @@ impl DeviceTask for LogitechTask {
         }
         if !self.no_battery {
             next = next.min(self.battery.wait(Instant::now()));
+        }
+        if self.gkeys_info.is_some() {
+            next = next.min(keys_every.unwrap_or(HOST_CHECK_EVERY));
         }
         if !self.auto_paused && !self.wanted_controls.actions.is_empty() {
             next = next.min(HOST_CHECK_EVERY.saturating_sub(self.last_buttons_check.elapsed()));
@@ -1468,7 +1707,7 @@ mod tests {
             backlight: None,
             transcript: String::new(),
         };
-        (LogitechTask::open(dev, device, saved, LightsMemory::default()), mouse)
+        (LogitechTask::open(dev, device, saved, LightsMemory::default(), KeysLink::default()), mouse)
     }
 
     /// The MX Master 3S For Business of issue #179 as PeriHub read it: its report's transcript, replayed.
@@ -1498,7 +1737,7 @@ mod tests {
             None => panic!("not simulated: {:02x?}", &request[..7]),
         });
         let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
-        (LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default()), sim)
+        (LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default(), KeysLink::default()), sim)
     }
 
     #[test]
@@ -1610,7 +1849,9 @@ mod tests {
         let pending = fake.pending.clone();
         let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
         let device = mx_master_3s_from_its_report();
-        let mut task = LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default()).unwrap();
+        let mut task =
+            LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default(), KeysLink::default())
+                .unwrap();
         let pressed = Arc::new(Mutex::new(Vec::new()));
         let log = pressed.clone();
         task.open_injector = Box::new(move || Ok(Box::new(Recorder(log.clone())) as Box<dyn Injector>));
@@ -2047,7 +2288,7 @@ mod tests {
 
         fn open_with(look: Option<Look>, lights: LightsMemory) -> (LogitechTask, Kb, Pending) {
             let (dev, state, pending) = keyboard_read_only();
-            let mut task = LogitechTask::open(dev, device(), None, lights).unwrap();
+            let mut task = LogitechTask::open(dev, device(), None, lights, KeysLink::default()).unwrap();
             task.programs = Vec::new;
             if let Some(look) = look {
                 task.drive_lights(look).unwrap();
@@ -2076,7 +2317,7 @@ mod tests {
                 k.host_mode = true;
             }
             let memory = LightsMemory { saved: Some(look()), ..lights };
-            let mut again = LogitechTask::open(dev, device(), None, memory).unwrap();
+            let mut again = LogitechTask::open(dev, device(), None, memory, KeysLink::default()).unwrap();
             again.programs = Vec::new;
             let live = again.live().unwrap();
             assert!(live.host.is_some(), "taken again");
@@ -2087,6 +2328,72 @@ mod tests {
             again.give_back_lights().unwrap();
             state.lock().unwrap().control = 3;
             assert!(matches!(again.drive_lights(look()), Err(Error::Invalid(_))));
+        }
+
+        /// The G915 of issue #157: onboard profiles in place of 0x8101, and G, M and MR keys.
+        fn g915_device() -> UnsupportedDevice {
+            let ids = &crate::hidpp::host::tests::G915_WITH_KEYS[1..];
+            UnsupportedDevice {
+                name: Some("G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD".into()),
+                features: ids.iter().map(|&id| FeatureEntry { id, kind: 0, version: 0 }).collect(),
+                lighting: Some(crate::hidpp::host::tests::g915()),
+                ..device()
+            }
+        }
+
+        /// A G key notice: the bitmap of the G keys held (0x8010 is index 5 here).
+        fn g_keys_held(bitmap: u8) -> Vec<u8> {
+            let mut report = vec![0u8; 20];
+            report[..5].copy_from_slice(&[0x11, 1, 5, 0x00, bitmap]);
+            report
+        }
+
+        #[test]
+        fn a_g915_drives_its_lights_through_0x8100_and_runs_macros_with_its_g_keys() {
+            let device = g915_device();
+            assert!(lights_drivable(&device) && gkeys_usable(&device));
+            assert!(!gkeys_usable(&UnsupportedDevice { read_only: true, ..g915_device() }));
+            let (dev, state, pending) =
+                crate::hidpp::host::tests::keyboard_with(crate::hidpp::host::tests::G915_WITH_KEYS);
+            let keys = KeysLink::default();
+            let ran = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let log = ran.clone();
+            *keys.handler.lock().unwrap() = Some(std::sync::Arc::new(move |key| log.lock().unwrap().push(key)));
+            let mut task = LogitechTask::open(dev, device, None, LightsMemory::default(), keys.clone()).unwrap();
+            task.programs = Vec::new;
+            let live = task.live().unwrap().gkeys.unwrap();
+            assert_eq!((live.info.g_keys, live.info.m_keys, live.info.mr, live.active), (5, 3, true, false));
+            // The lights: host mode through the onboard profiles (2), then given back with 1.
+            calls(&state);
+            let look = Look { zones: vec![zone(1, effect::FIXED, Some(RED))], keys: Vec::new() };
+            task.drive_lights(look).unwrap();
+            assert!(calls(&state).contains(&(feature::ONBOARD_PROFILES, 1, vec![2])));
+            task.give_back_lights().unwrap();
+            assert!(calls(&state).contains(&(feature::ONBOARD_PROFILES, 1, vec![1])));
+            // The G keys: G1 runs the macro of F19 (0x6E), G2 has none.
+            let settings = GKeySettings { enabled: true, banks: vec![vec![0x6E]], mr: 0 };
+            task.set_gkeys(settings.clone()).unwrap();
+            task.tick().unwrap();
+            assert!(task.live().unwrap().gkeys.unwrap().active);
+            assert!(calls(&state).contains(&(feature::GKEY, 2, vec![1])));
+            {
+                let mut queue = pending.lock().unwrap();
+                queue.push_back(g_keys_held(0x01));
+                queue.push_back(g_keys_held(0x00));
+                queue.push_back(g_keys_held(0x02));
+            }
+            task.tick().unwrap();
+            assert_eq!(*ran.lock().unwrap(), vec![0x6E]);
+            let live = task.live().unwrap().gkeys.unwrap();
+            assert_eq!((live.status.presses, live.status.last.as_deref()), (2, Some("G2 (M1)")));
+            // Turned off: the keys are given back at once.
+            task.set_gkeys(GKeySettings { enabled: false, ..settings }).unwrap();
+            task.tick().unwrap();
+            assert!(calls(&state).contains(&(feature::GKEY, 2, Vec::new())));
+            assert!(!task.live().unwrap().gkeys.unwrap().active);
+            // Settings that name a key the keyboard does not have are refused.
+            let bad = GKeySettings { enabled: true, banks: vec![vec![0x6E; 6]], mr: 0 };
+            assert!(task.set_gkeys(bad).is_err());
         }
 
         /// A keyboard whose lights the user drove with `look()` (as saved in the settings).
@@ -2108,7 +2415,7 @@ mod tests {
             let device = UnsupportedDevice { read_only: true, ..device() };
             assert!(!lights_drivable(&device) && !dpi_changeable(&UnsupportedDevice { dpi, ..device.clone() }));
             // Even with the user's wish to drive the lights kept from another keyboard of the same name.
-            let mut task = LogitechTask::open(dev, device, None, wanted()).unwrap();
+            let mut task = LogitechTask::open(dev, device, None, wanted(), KeysLink::default()).unwrap();
             task.programs = Vec::new;
             assert!(matches!(task.drive_lights(look()), Err(Error::Invalid(_))));
             assert!(task.set_brightness(10).is_err());
@@ -2142,7 +2449,7 @@ mod tests {
             // Nor when it connects again (at the next start).
             drop(task);
             let (dev, state, _) = keyboard_read_only();
-            let mut task = LogitechTask::open(dev, device(), None, memory).unwrap();
+            let mut task = LogitechTask::open(dev, device(), None, memory, KeysLink::default()).unwrap();
             assert!(!took(&state) && task.live().unwrap().host.is_none());
         }
 
@@ -2152,7 +2459,7 @@ mod tests {
             let (dev, state, _) = keyboard_read_only();
             state.lock().unwrap().control = 3;
             let memory = wanted();
-            let mut task = LogitechTask::open(dev, device(), None, memory.clone()).unwrap();
+            let mut task = LogitechTask::open(dev, device(), None, memory.clone(), KeysLink::default()).unwrap();
             assert!(!took(&state));
             let live = task.live().unwrap();
             assert!(live.host.is_none() && live.drive_at_start);

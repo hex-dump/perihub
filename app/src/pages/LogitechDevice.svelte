@@ -5,7 +5,7 @@
   import { onDestroy } from "svelte";
   import { api, errorText, type LogitechLive, type ReceiverReport, type UnsupportedReceiverDevice } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
-  import { capabilities, effectName, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
+  import { capabilities, effectName, gkeysUsable, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
@@ -13,6 +13,7 @@
   import { receiverTest } from "../lib/testReport";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import LogitechControls from "../components/LogitechControls.svelte";
+  import LogitechGKeys from "../components/LogitechGKeys.svelte";
   import LogitechLights from "../components/LogitechLights.svelte";
   import NoWarranty from "../components/NoWarranty.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
@@ -43,6 +44,10 @@
   const changeable = $derived(!!device?.dpi && !device.onboard && !device.read_only);
   /** PeriHub can drive the keyboard's lights in host mode (experimental). */
   const drivable = $derived(!!device && lightsDrivable(device));
+  /** PeriHub can get the keyboard's G keys and run software macros with them (experimental). */
+  const hasGkeys = $derived(!!device && gkeysUsable(device));
+  /** Any experimental control is offered on this device. */
+  const experimental = $derived(changeable || drivable || hasGkeys);
   /** The "No warranty" box is asked once per model. */
   const warrantyKey = $derived(`dpi:${name}`);
 
@@ -164,7 +169,7 @@
   title={`Logitech ${name}`}
   sub={subline}
   status={device && receiver && found
-    ? changeable || drivable
+    ? experimental
       ? { kind: "experimental", label: t("devices.peripheral.statusExperimental") }
       : { kind: "readonly", label: t("devices.peripheral.statusReadOnly") }
     : null}
@@ -173,8 +178,8 @@
 
 {#if device && receiver && found}
   <ExperimentalNotice
-    lead={changeable || drivable ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
-    summary={changeable || drivable ? t("devices.peripheral.summaryEditable") : t("devices.logitech.summaryReads")}
+    lead={experimental ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
+    summary={experimental ? t("devices.peripheral.summaryEditable") : t("devices.logitech.summaryReads")}
   >
     {#snippet actions()}
       <DeviceTestReport compact fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
@@ -183,6 +188,10 @@
       <b>{t("devices.peripheral.experimental")}</b> {t(live?.controls_changeable ? "devices.logitech.noticeControls" : "devices.logitech.noticeDpi", { name, kind })}
     {:else if drivable}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
+    {:else if hasGkeys}
+      <b>{t("devices.peripheral.experimental")}</b> PeriHub knows the {name} by the features it reports. It can use its G
+      keys, which nobody has tried on such a {kind} yet; everything else is only read. Whether it works or not, a test
+      report on PeriHub's GitHub page helps.
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
       {#if !open && device.read_errors.length}{t("devices.logitech.notAnswered", { error: device.read_errors[0] })}{/if}
@@ -278,6 +287,17 @@
             {@render lightsBody(lighting, now)}
           </Section>
         {/if}
+      {/if}
+      {#if hasGkeys}
+        <Section title="G keys" note="Experimental: in RAM while PeriHub runs, not saved">
+          {#if !open}
+            <p class="muted">The {name} is asleep: press a key or turn it on to use its G keys.</p>
+          {:else if live?.gkeys}
+            <LogitechGKeys receiverId={receiver!.product_id} device={device!} {live} changed={refresh} />
+          {:else}
+            <p class="muted">Reading the G keys…</p>
+          {/if}
+        </Section>
       {/if}
     </div>
 

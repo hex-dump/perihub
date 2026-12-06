@@ -195,6 +195,28 @@ fn the_katar_pro_replay_is_what_the_corsair_code_records() {
     recorded_fixture("corsair-katar-pro.json", &recorded);
 }
 
+/// The G915 of issue #157 as PeriHub 0.10.0 read it: PeriHub can drive its lights (host mode through its
+/// onboard profiles, the older effect ids) and get its five G keys.
+#[test]
+fn the_g915_of_issue_157_can_have_its_lights_driven_and_its_g_keys_used() {
+    use crate::hidpp::host::{self, Look, ModeFeature, ZoneLook, effect};
+    let t = fixture("logitech-g915-receiver.json");
+    let slot = t.slot.unwrap();
+    let replay = Replay::new(&t, Classifier::Hidpp).unwrap();
+    let mut dev = HidppDevice::behind_receiver(replay.collection(MAIN), None, slot, true).unwrap();
+    let device = UnsupportedDevice::read(&mut dev, slot).unwrap();
+    assert!(crate::logitech::lights_drivable(&device) && crate::logitech::gkeys_usable(&device));
+    let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+    assert_eq!(ModeFeature::of(&features), Some(ModeFeature::OnboardProfiles));
+    let lighting = device.lighting.unwrap();
+    assert_eq!(lighting.keys.iter().filter(|k| crate::hidpp::gkeys::G_KEY_IDS.contains(k)).count(), 5);
+    // A wave on the keys (zone 1) and a colour cycle on the logo (zone 0), by the ids PeriHub keeps: the
+    // keyboard lists them as 0x04 and 0x03.
+    let wave = ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) };
+    let cycle = ZoneLook { zone: 0, effect: effect::CYCLE, color: None, period_ms: Some(5000), direction: None };
+    assert!(host::check(&Look { zones: vec![wave, cycle], keys: Vec::new() }, &lighting).is_ok());
+}
+
 /// A HID++ request: report id, device index, feature index, function and software id, parameters.
 fn hidpp(device: u8, index: u8, function: u8) -> Vec<u8> {
     let mut request = vec![0u8; 20];
