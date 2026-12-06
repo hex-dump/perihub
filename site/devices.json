@@ -478,6 +478,19 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "PRO X 2",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-pro-x-2.html",
+      "usb_ids": [],
+      "wireless_id": "40a9",
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G305",
       "kind": "mouse",
       "level": "by_memory_format",

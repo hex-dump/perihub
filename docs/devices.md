@@ -90,8 +90,8 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
-- **PRO 2 LIGHTSPEED and PRO X 2 DEX** (profile format 7) are recognized, with a cable and through
-  their LIGHTSPEED receiver (`c543`, `c54d`), and only read. Format 7 is a layout PeriHub cannot
+- **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:
+  its cable id is not known yet) and through their LIGHTSPEED receiver (`c543`, `c54d`), and only read. Format 7 is a layout PeriHub cannot
   write yet, and these mice have neither the usual adjustable DPI (`0x2201`) nor the usual polling
   rate (`0x8060`) feature: they use the extended ones (`0x2202`, `0x8061`), which PeriHub reads (DPI
   ranges of both axes and lift-off distance, DPI in use, polling rates up to 8000 Hz and the one in
@@ -99,7 +99,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   their onboard mode: another project found that a PRO X 2 loses its button assignments when it
   does. Nothing is changed and nothing is saved until testers confirm the readings against G HUB
   ([issues #32](https://github.com/hex-dump/perihub/issues/32) and
-  [#33](https://github.com/hex-dump/perihub/issues/33)).
+  [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
+  receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
+  profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
 - **Lights through `0x8071`** (the G903 HERO, the PRO 2 LIGHTSPEED): 👁 a mouse with `0x8071` and no `0x8070` gets
   its lighting zones read and shown (where each one is, the effects it offers, and what the profile's two LED blocks
   hold), and they are never changed: the sources disagree on which LED block of a profile drives which zone, and
@@ -188,6 +190,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | MX518 | `046d:c08e` | whole mouse | depends on its memory format |  |
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
+| PRO X 2 | wireless only | through a receiver | depends on its memory format | `40a9` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
 | G603 | wireless only | through a receiver | depends on its memory format | `406c` |
 | G604 | wireless only, Bluetooth `046d:b024` | through a receiver, or its Bluetooth node (whole mouse, read only) | depends on its memory format | `4085` |
@@ -207,6 +210,7 @@ the format a mouse reports in PeriHub's test report is what counts.
 | G502 X PLUS | 5 | | libratbag ([issue #1344](https://github.com/libratbag/libratbag/issues/1344)) |
 | PRO 2 LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #33](https://github.com/hex-dump/perihub/issues/33)) |
 | PRO X 2 DEX | 7 | 255 bytes | PeriHub ([issue #32](https://github.com/hex-dump/perihub/issues/32)) |
+| PRO X 2 | 7 | 255 bytes | PeriHub ([issue #207](https://github.com/hex-dump/perihub/issues/207)) |
 | G Pro X Superlight 2 (not recognized yet) | 6, then 7 after a firmware update | | libratbag ([issue #1572](https://github.com/libratbag/libratbag/issues/1572)) |
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
