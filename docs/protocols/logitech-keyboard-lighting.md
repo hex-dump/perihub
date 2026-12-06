@@ -311,3 +311,30 @@ address (fn 4), profile list (sector `0x0000`, or factory list `0x0100` when sec
 active profile's raw button slots (from byte 32) and two 11-byte LED blocks (from byte 208) for the test report
 only. Nothing is written to `0x8100` memory on keyboards: which slot is which G key and which LED block is which
 zone is not confirmed yet.
+
+## The G815 on its cable (issue #212)
+
+The Logitech G815 (`046d:c33f`, USB cable only) is listed by libratbag (`data/devices/logitech-g815.device`, MIT: a
+HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). No test report or capture of one has reached
+PeriHub yet: everything below comes from the commands g810-led (GPL-3.0, facts only; it drives the G815 as its
+`g815` model, `src/classes/Keyboard.cpp`) sends, over interface 1 of the keyboard. They are the same features as the
+G915's, so PeriHub gives the G815 what it gives the G915, as experimental, with the same cautions:
+
+| What g810-led sends (long report `11 ff`) | Feature | Meaning |
+|---|---|---|
+| `0a 2b 00` or `01` | `0x8010` function 2 (index 0x0a) | the G keys given back to the keyboard, or to the host |
+| `0f 5c 01 03 03` | `0x8071` function 5 (index 0x0f) | the lights go to the host (PeriHub sends `01 03 06`: the same claim with both activity notices, as on the G915 X LS) |
+| `0f 1c` zone, effect index, colour, period… | `0x8071` function 1 | one zone's effect: `00` the logo, `01` the keys; the byte after it is the **index** of the effect in the zone's list: for the keys 1 fixed colour, 2 breathing, 3 colour cycle, 4 wave, 5 ripple; for the logo 1 fixed colour, 2 colour cycle, 3 breathing |
+| `10 1c`, `10 6c`, `10 7f` | `0x8081` functions 1, 6 and 7 (index 0x10) | colours per key in groups, the frame and its end, as on the G915 |
+| `11 1a 01` or `02` | `0x8100` function 1 (index 0x11) | the keyboard's own onboard profiles (1), or host mode (2) |
+
+The effect order is the G915's own list (see above), so the layouts and ids PeriHub keeps for the G915 (`0x03`, `0x04`
+and `0x0b` for the cycle, the wave and the ripple) are the ones it expects. The feature indexes are those g810-led
+addresses; PeriHub never assumes them and asks the keyboard for them (root function 0). The tests simulate a G815 at
+exactly those indexes. What the real keyboard lists is not known: any zone or effect it does not list is simply not
+offered, and an answer that does not look as documented leaves the keyboard read-only with the reason.
+
+Open points, for a test report to settle: the version of 0x8071 and 0x8081 it lists, the number of M keys (a G815 has
+M1–M3 and MR, five G keys), whether the claim `01 03 06` is accepted as `01 03 03` is, whether `0x8040` brightness is
+there, and whether interface 1 also carries what is typed (PeriHub counts it as carrying it, so on Linux it stays
+closed until a USB capture of the interface shows otherwise; on Windows the HID++ collection is opened by itself).

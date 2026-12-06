@@ -41,6 +41,10 @@ pub struct DirectModel {
     /// Connected over Bluetooth Low Energy: `product_id` is the id it has there, and its HID++ collection is
     /// asked like a Bluetooth mouse's (`HidppDevice::over_bluetooth`).
     pub bluetooth: bool,
+    /// PeriHub gives the keyboard what it gives one behind a receiver that it knows by its features: the lights
+    /// in host mode and the G, M and MR keys, as experimental, behind the No warranty box (everything else is
+    /// only read). Without it the connection is read-only, nothing is ever sent but reads.
+    pub drive: bool,
 }
 
 /// The devices PeriHub reads on their own connection. Interfaces and collections come from the
@@ -56,6 +60,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: true,
         bluetooth: false,
+        drive: false,
     },
     // Issue #146: interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (FF00, usages 0001 and 0002), so no typing shares it.
@@ -67,6 +72,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: false,
         bluetooth: false,
+        drive: false,
     },
     // Issue #181 (Windows): connected over Bluetooth, which gives no interface number. Its collections are the
     // keyboard (0001/0006), consumer keys (000c/0001) and HID++ (ff43/0202, the long report only). On Linux one
@@ -79,6 +85,21 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "Bluetooth connection",
         typing: true,
         bluetooth: true,
+        drive: false,
+    },
+    // Issue #212: the G815 on its cable. Its HID++ collections are 0xFF43 usages 0602 (20-byte reports) and 0604
+    // (64-byte) on interface 1 (OpenRGB's detection; g810-led claims interface 1 as well). Nobody has said whether
+    // that interface also carries typing, so it counts as carrying it: closed on Linux until a capture shows
+    // otherwise (on Windows the HID++ collection has a path of its own).
+    DirectModel {
+        product_id: 0xC33F,
+        name: "G815",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: true,
     },
 ];
 
@@ -296,6 +317,15 @@ mod tests {
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
         assert!(find(0xC339).unwrap().typing, "its HID++ interface also carries the keyboard");
+        // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
+        let g815 = find(0xC33F).unwrap();
+        assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
+    }
+
+    #[test]
+    fn only_the_g815_is_driven_every_other_direct_device_is_only_read() {
+        let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
+        assert_eq!(driven, ["G815"]);
     }
 
     #[test]
@@ -317,6 +347,7 @@ mod tests {
             connection: "USB cable",
             typing: true,
             bluetooth: false,
+            drive: false,
         }];
         assert!(find_in(&MISTAKE, 0xC336).is_none());
         // No id is in both tables: every direct model passes, no model with a driver does.

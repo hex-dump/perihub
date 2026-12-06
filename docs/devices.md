@@ -237,17 +237,26 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech keyboards on their own connection
 
-👁 Read-only: Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Nobody has tried PeriHub on one yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM: the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): on Windows
   only. Its HID++ collections share USB interface 1 with what is typed on it, so on Linux, where
   one device node holds both, PeriHub neither opens it nor asks for a udev rule.
+- **G815** keyboard ([issue #212](https://github.com/hex-dump/perihub/issues/212)): 🧪 experimental, on its USB cable
+  (`046d:c33f`). It is read like the others; then, as on a G915 behind its receiver, PeriHub can drive its lights in
+  host mode (an effect per zone, the logo and the keys, colours per key, brightness, dimming when idle) and use its
+  G, M and MR keys to run software macros, all in the keyboard's RAM, behind the **No warranty** box, with the keys
+  and the lights given back when PeriHub stops. Its onboard profiles are read, never written. The commands come from
+  g810-led's notes of the G815 and the features of the G915, and nobody has tried PeriHub on a G815 yet: a test
+  report from **Test my device** will tell ([protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md),
+  "The G815 on its cable"). Its HID++ interface is not known to be free of typing, so on Linux it stays closed
+  for now; on Windows it works.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -256,11 +265,12 @@ offered, and the connection refuses anything but reads. The test report has ever
   test report shows what the keyboard answers ([docs/protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md)).
 
 <!-- generated: table logitech-direct -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| PRO K/DA | `046d:c339` | — |
-| PRO X RAPID | `046d:c35b` | interface 2 |
-| MX Keys Mini | `046d:b369` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| PRO K/DA | `046d:c339` | — | 👁 Read-only |
+| PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
+| MX Keys Mini | `046d:b369` | — | 👁 Read-only |
+| G815 | `046d:c33f` | — | 🧪 Experimental |
 <!-- end generated -->
 
 ## Corsair

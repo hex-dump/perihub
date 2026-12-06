@@ -1345,12 +1345,14 @@ impl Manager {
                 if device.is_none() {
                     match UnsupportedDevice::read(&mut dev, index) {
                         Ok(mut read) => {
-                            read.read_only = true;
+                            // Only a model marked `drive` gets what a keyboard behind a receiver gets.
+                            read.read_only = !paths.model.drive;
                             log::info!(
-                                "Logitech {name} ({:04x}) on its {}: {}, read by its features, read-only",
+                                "Logitech {name} ({:04x}) on its {}: {}, read by its features{}",
                                 paths.model.product_id,
                                 paths.model.connection,
-                                read.label()
+                                read.label(),
+                                if read.read_only { ", read-only" } else { ", experimental" }
                             );
                             device = Some(read);
                         }
@@ -1358,7 +1360,15 @@ impl Manager {
                     }
                 }
                 if let Some(read) = &device {
-                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default(), KeysLink::default()) {
+                    // What it keeps about its lights and G keys, as for a keyboard behind a receiver.
+                    let (lights, keys) = if paths.model.drive {
+                        let lights =
+                            self.logitech_lights.lock_recover().entry(read.settings_key()).or_default().clone();
+                        (lights, self.logitech_keys.clone())
+                    } else {
+                        (LightsMemory::default(), KeysLink::default())
+                    };
+                    match LogitechTask::open(dev, read.clone(), None, lights, keys) {
                         Ok(task) => opened = Some((path.clone(), index, task)),
                         // Another device of the same model: read again before anything else.
                         Err(Error::OtherDevice) => device = None,
