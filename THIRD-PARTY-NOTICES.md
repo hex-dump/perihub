@@ -591,7 +591,7 @@ was copied.
   through their boot mouse interface (`drivers/hid/hid-roccat-konepure.c`, `hid-roccat-koneplus.c`), and the
   product ids of the Logitech receivers (`drivers/hid/hid-logitech-dj.c`), and how a HID++ 2.0 request and an error answer are laid
   out (`drivers/hid/hid-logitech-hidpp.c`, see `docs/protocols/logitech-g213.md`).
-- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
   onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (see
   `docs/protocols/logitech-onboard-profiles.md`); that a Logitech device on Bluetooth Low Energy is asked on device index
   0xFF and may answer on 0x00 (`base.py`, same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak

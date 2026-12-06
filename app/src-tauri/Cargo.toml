@@ -32,4 +32,6 @@ zbus = { version = "5.19", default-features = false, features = ["async-io", "bl
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.100"
 windows-result = "0.100"
-windows-sys = { version = "0.61", features = ["Win32_System_Recovery", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_Packaging_Appx", "Win32_System_Recovery", "Win32_System_Threading"] }
+# The Microsoft Store package's startup task and how Windows started PeriHub (store.rs).
+windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation"] }

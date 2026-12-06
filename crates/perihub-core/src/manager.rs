@@ -17,14 +17,15 @@ use crate::corsair::device::{CorsairInfo, CorsairTask};
 use crate::corsair::{self, BragiDevice};
 use crate::error::{Error, Result};
 use crate::g300::{self, G300Info, G300Task};
+use crate::hidpp::controls::ControlsWanted;
 use crate::hidpp::direct::{self, DirectModel};
 use crate::hidpp::host::Look;
 use crate::hidpp::models::{self, MouseModel};
 use crate::hidpp::receiver::{self, Presence, UnsupportedDevice};
 use crate::hidpp::{HidppDevice, Transport};
 use crate::keyboard::{KeyInterfaces, KeyboardInfo, KeyboardTask};
-use crate::logitech::LightsMemory;
 use crate::logitech::LogitechTask;
+use crate::logitech::{GKeyHandler, KeysLink, LightsMemory};
 use crate::mouse::{MouseInfo, MouseTask, ReceiverLink};
 use crate::peripheral::qmk::{self, Found};
 use crate::peripheral::task::{Identity, PeripheralTask};
@@ -631,10 +632,15 @@ pub struct Manager {
     untested_saves: bool,
     /// The DPI to set on the devices PeriHub knows by their features, by settings key.
     logitech_dpi: Arc<Mutex<HashMap<String, u16>>>,
+    /// What to set on the wheels and buttons of those devices, by settings key.
+    logitech_controls: Arc<Mutex<HashMap<String, ControlsWanted>>>,
     /// The lights of the keyboards PeriHub knows by their features, by settings key: the look it
     /// shows again every time such a keyboard connects (this session only), the last look shown
     /// (saved in the settings), and how host mode went.
     logitech_lights: Arc<Mutex<HashMap<String, LightsMemory>>>,
+    /// The G keys of the keyboards PeriHub knows by their features: what each key runs, by settings key,
+    /// and what runs the macros (see [`Manager::set_logitech_gkeys`]).
+    logitech_keys: KeysLink,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     qmk_enabled: Arc<Mutex<HashSet<String>>>,
 }
@@ -644,14 +650,18 @@ impl Manager {
     /// `untested_saves`: a mouse whose memory format is untested may be saved to, each save undone
     /// unless the user keeps it. Only the interface asks that; the command line never saves to one.
     /// `logitech_dpi`: the DPI to set on the devices PeriHub knows by their features every time they
-    /// connect, by settings key (see [`Manager::set_logitech_dpi`]). `qmk_keyboards`: the keyboards
+    /// connect, by settings key (see [`Manager::set_logitech_dpi`]); `logitech_controls` what to set on their
+    /// wheels and buttons (see [`Manager::set_logitech_controls`]). `qmk_keyboards`: the keyboards
     /// the user turned on as VIA keyboards (see [`Manager::set_qmk_enabled`]). `logitech_looks`: the
     /// last look shown on each keyboard whose lights PeriHub drove; `logitech_drive`: the keyboards
     /// whose lights the user wants PeriHub to drive, taken with that look whenever they connect.
+    // Each argument is something the settings hold, set before the first device is opened.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         keyboard_config: KeyboardConfig,
         untested_saves: bool,
         logitech_dpi: HashMap<String, u16>,
+        logitech_controls: HashMap<String, ControlsWanted>,
         logitech_looks: HashMap<String, Look>,
         logitech_drive: Vec<String>,
         qmk_keyboards: Vec<String>,
@@ -662,6 +672,7 @@ impl Manager {
             keyboard_config: Arc::new(Mutex::new(keyboard_config)),
             untested_saves,
             logitech_dpi: Arc::new(Mutex::new(logitech_dpi)),
+            logitech_controls: Arc::new(Mutex::new(logitech_controls)),
             logitech_lights: Arc::new(Mutex::new(
                 logitech_looks
                     .into_iter()
@@ -674,6 +685,7 @@ impl Manager {
                     .collect(),
             )),
             qmk_enabled: Arc::new(Mutex::new(qmk_keyboards.into_iter().collect())),
+            logitech_keys: KeysLink::default(),
         };
         let background = manager.clone();
         thread::Builder::new()
@@ -1209,9 +1221,14 @@ impl Manager {
         };
         for (paths, slot, device) in to_open {
             let saved = self.logitech_dpi.lock_recover().get(&device.settings_key()).copied();
+            let controls =
+                self.logitech_controls.lock_recover().get(&device.settings_key()).cloned().unwrap_or_default();
             let lights = self.logitech_lights.lock_recover().entry(device.settings_key()).or_default().clone();
             let receiver_id = paths.0.product_id();
-            match open_behind(api, &paths, slot, true).and_then(|dev| LogitechTask::open(dev, device, saved, lights)) {
+            let open = |dev| {
+                LogitechTask::open_with_controls(dev, device, saved, controls, lights, self.logitech_keys.clone())
+            };
+            match open_behind(api, &paths, slot, true).and_then(open) {
                 Ok(task) => {
                     log::info!(
                         "{} connected through the {}, slot {slot} (read by its features)",
@@ -1341,7 +1358,7 @@ impl Manager {
                     }
                 }
                 if let Some(read) = &device {
-                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default()) {
+                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default(), KeysLink::default()) {
                         Ok(task) => opened = Some((path.clone(), index, task)),
                         // Another device of the same model: read again before anything else.
                         Err(Error::OtherDevice) => device = None,
@@ -1434,6 +1451,17 @@ impl Manager {
         };
     }
 
+    /// Keeps what to set on a device's wheels and buttons every time it connects (nothing: none any more), by
+    /// [`UnsupportedDevice::settings_key`].
+    pub fn set_logitech_controls(&self, key: String, wanted: ControlsWanted) {
+        let mut saved = self.logitech_controls.lock_recover();
+        if wanted.is_empty() {
+            saved.remove(&key);
+        } else {
+            saved.insert(key, wanted);
+        }
+    }
+
     /// The user drove a keyboard's lights with `look` (`Some`): PeriHub takes them with it every
     /// time the keyboard connects, at every start too. `None`: the user gave them back; PeriHub no
     /// longer takes them (the look stays, for the editor).
@@ -1444,6 +1472,17 @@ impl Manager {
         if look.is_some() {
             memory.saved = look;
         }
+    }
+
+    /// What the G keys of the keyboards run, by settings key (saved in PeriHub's settings). The keyboards'
+    /// threads act on it at their next check.
+    pub fn set_logitech_gkeys(&self, settings: HashMap<String, crate::hidpp::gkeys::GKeySettings>) {
+        *self.logitech_keys.settings.lock_recover() = settings;
+    }
+
+    /// What runs the software macro a G key starts, by its trigger key.
+    pub fn set_gkey_handler(&self, handler: GKeyHandler) {
+        *self.logitech_keys.handler.lock_recover() = Some(handler);
     }
 
     /// The user wants PeriHub to drive the lights of a keyboard.
@@ -2035,8 +2074,10 @@ impl Manager {
             keyboard_config: Arc::new(Mutex::new(KeyboardConfig::default())),
             untested_saves: false,
             logitech_dpi: Arc::new(Mutex::new(HashMap::new())),
+            logitech_controls: Arc::new(Mutex::new(HashMap::new())),
             logitech_lights: Arc::new(Mutex::new(HashMap::new())),
             qmk_enabled: Arc::new(Mutex::new(HashSet::new())),
+            logitech_keys: KeysLink::default(),
         }
     }
 }

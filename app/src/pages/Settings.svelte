@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { t } from "../lib/i18n/index.svelte";
   import { deviceLines } from "../lib/deviceLines";
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
@@ -6,11 +7,12 @@
   import { currentNotes } from "../lib/whatsNew";
   import { api, errorText, type AppSettings, type BatteryAlerts, type DeviceStatus, type WriteEntry } from "../lib/api";
   import { readOnly, setReadOnly, writeTime } from "../lib/readOnly.svelte";
-  import { INSTALL_NOTE, checkForUpdate, installUpdate, installingText, updates } from "../lib/updates.svelte";
+  import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
   import TestReport from "../components/TestReport.svelte";
   import SupportedDevices from "../components/SupportedDevices.svelte";
   import { ACCENTS, CORNERS, THEMES } from "../lib/theme";
-  import { prefs, setAccent, setCorners, setTheme } from "../lib/prefs.svelte";
+  import { prefs, setAccent, setCorners, setLanguage, setTheme } from "../lib/prefs.svelte";
+  import { LANGUAGES, type LanguageChoice } from "../lib/i18n/languages";
 
   interface Props {
     status: DeviceStatus;
@@ -100,10 +102,10 @@
 
 <header class="page-head settings-head">
   <div class="col tight grow">
-    <h1>Settings</h1>
-    <span class="muted small">Appearance, startup, device safety and diagnostics</span>
+    <h1>{t("settings.page.title")}</h1>
+    <span class="muted small">{t("settings.page.subtitle")}</span>
   </div>
-  <button class="danger" onclick={() => api.quit()}>Quit PeriHub</button>
+  <button class="danger" onclick={() => api.quit()}>{t("settings.page.quit")}</button>
 </header>
 
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
@@ -111,9 +113,9 @@
 <div class="settings-grid">
   <div class="settings-col">
     <section class="panel-group">
-      <h2>Appearance</h2>
+      <h2>{t("settings.page.appearance")}</h2>
       <div class="col theme-block">
-        <span class="label" id="theme-label">Theme</span>
+        <span class="label" id="theme-label">{t("settings.page.theme")}</span>
         <div class="theme-grid" role="group" aria-labelledby="theme-label">
           {#each THEMES as theme (theme.id)}
             {@const [bg, side, surface, line, ink] = theme.preview}
@@ -141,7 +143,7 @@
         </div>
       </div>
       <div class="setting-row">
-        <span class="label" id="accent-label">Accent color</span>
+        <span class="label" id="accent-label">{t("settings.page.accent")}</span>
         <div class="row swatches" role="radiogroup" aria-labelledby="accent-label">
           {#each ACCENTS as accent (accent.id)}
             <input type="radio" name="accent" class="swatch" style:--swatch={accent.swatch} value={accent.id}
@@ -151,7 +153,7 @@
         </div>
       </div>
       <div class="setting-row">
-        <span class="label" id="corners-label">Corners</span>
+        <span class="label" id="corners-label">{t("settings.page.corners")}</span>
         <div class="segmented" role="group" aria-labelledby="corners-label">
           {#each CORNERS as corner (corner.id)}
             <button class:active={prefs.corners === corner.id} aria-pressed={prefs.corners === corner.id}
@@ -159,44 +161,53 @@
           {/each}
         </div>
       </div>
+      <label class="setting-row">
+        <span class="label">{t("settings.page.language")}</span>
+        <select value={prefs.language} onchange={(e) => void setLanguage(e.currentTarget.value as LanguageChoice)}>
+          <option value="system">{t("settings.page.languageSystem")}</option>
+          {#each LANGUAGES as language (language.code)}
+            <option value={language.code}>{language.name}</option>
+          {/each}
+        </select>
+      </label>
       <p class="muted small">
-        System follows your OS theme. Themes, accent colors and corner styles are kept in PeriHub only and never written to your devices.
+        {t("settings.page.appearanceNote")}
       </p>
     </section>
 
     <section class="panel-group">
-      <h2>Startup</h2>
+      <h2>{t("settings.page.startup")}</h2>
       {#if settings}
         <label class="row">
           <input type="checkbox" checked={settings.autostart}
             onchange={(e) => update({ autostart: e.currentTarget.checked }, e.currentTarget)} />
-          Start PeriHub when I log in (hidden in the system tray)
+          {t("settings.page.autostart")}
         </label>
         <label class="row">
           <input type="checkbox" checked={settings.start_hidden}
             onchange={(e) => update({ start_hidden: e.currentTarget.checked }, e.currentTarget)} />
-          Always start hidden
+          {t("settings.page.startHidden")}
         </label>
       {/if}
       {#if settings?.no_tray_reason}
-        <p class="notice">Close to tray is unavailable. {settings.no_tray_reason}</p>
+        <p class="notice">{t("settings.page.noTray", { reason: settings.no_tray_reason })}</p>
       {:else}
         <p class="muted small">
-          Closing the window keeps PeriHub in the tray to animate keyboard lighting and reapply colors when reconnected.
+          {t("settings.page.trayNote")}
         </p>
       {/if}
 
       <hr class="sep" />
 
-      <h2>Battery</h2>
+      <h2>{t("settings.page.battery")}</h2>
       {#if settings}
         <label class="row">
           <input type="checkbox" checked={settings.battery.enabled}
             onchange={(e) => updateBattery({ enabled: e.currentTarget.checked }, e.currentTarget)} />
-          Tell me when the battery of a wireless device is low
+          {t("settings.page.batteryLow")}
         </label>
         <label class="setting-row">
-          <span class="label">Low below</span>
+          <span class="label">{t("settings.page.lowBelow")}</span>
           <select value={settings.battery.low_percent} disabled={!settings.battery.enabled}
             onchange={(e) => updateBattery({ low_percent: Number(e.currentTarget.value) }, e.currentTarget)}>
             {#each lowLevels(settings.battery.low_percent) as level (level)}
@@ -207,42 +218,46 @@
         <label class="row">
           <input type="checkbox" checked={settings.battery.full} disabled={!settings.battery.enabled}
             onchange={(e) => updateBattery({ full: e.currentTarget.checked }, e.currentTarget)} />
-          Also tell me when it is fully charged
+          {t("settings.page.batteryFull")}
         </label>
       {/if}
       <p class="muted small">
-        One notification per low-battery cycle; tray icon shows wireless battery levels.
+        {t("settings.page.batteryNote")}
       </p>
 
       {#if settings?.package_manager === "Scoop"}
         <hr class="sep" />
-        <h2>Updates</h2>
-        <p class="small">PeriHub was installed with Scoop, which also updates it: <code>scoop update perihub</code>.</p>
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.scoop")}<code>scoop update perihub</code>.</p>
+      {:else if settings?.package_manager === "Microsoft Store"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.microsoftStore")}</p>
       {:else if settings?.updates_supported}
         <hr class="sep" />
         <h2>Updates</h2>
         <label class="row">
           <input type="checkbox" checked={settings.check_updates}
             onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
-          Look for a new version when PeriHub starts and once a day
+          {t("settings.page.checkUpdates")}
         </label>
         <div class="row wrap">
           {#if updates.available}
-            <span>PeriHub {updates.available.version} is available.</span>
+            <span>{t("settings.page.available", { version: updates.available.version })}</span>
             <button class="primary" disabled={updates.installing} onclick={installUpdate}>
-              {updates.installing ? installingText(updates.progress) : "Update and restart"}
+              {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
             </button>
           {:else}
             <button disabled={updates.checking} onclick={checkForUpdate}>
-              {updates.checking ? "Checking…" : "Check now"}
+              {updates.checking ? t("settings.page.checking") : t("settings.page.checkNow")}
             </button>
-            {#if updates.checked}<span class="muted small">PeriHub {version} is the latest version.</span>{/if}
+            {#if updates.checked}<span class="muted small">{t("settings.page.latest", { version })}</span>{/if}
           {/if}
         </div>
-        {#if updates.installing}<p class="muted small">{INSTALL_NOTE}</p>{/if}
+        {#if updates.installing}<p class="muted small">{installNote()}</p>{/if}
         {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
         <p class="muted small">
-          Updates are verified by signature before install and never touch your settings or devices' memory.
+          {t("settings.page.updatesNote")}
         </p>
       {/if}
     </section>
@@ -250,22 +265,20 @@
 
   <div class="settings-col">
     <section class="panel-group">
-      <h2>Read-only mode</h2>
+      <h2>{t("settings.page.readOnly")}</h2>
       <label class="row">
         <input type="checkbox" checked={readOnly.on} disabled={switching}
           onchange={(e) => toggleReadOnly(e.currentTarget)} />
-        Read-only mode: PeriHub reads your devices but sends them no changes
+        {t("settings.page.readOnlyLabel")}
       </label>
       <p class="muted small">
-        Use it to inspect a device without any risk. Saving, lighting, DPI previews, undo and app profiles pause until
-        turned off. Software macros still run on your computer.
+        {t("settings.page.readOnlyNote")}
       </p>
       <details ontoggle={(e) => e.currentTarget.open && loadWrites()}>
-        <summary class="small">Writes sent this session</summary>
+        <summary class="small">{t("settings.page.writes")}</summary>
         <div class="col writes">
           <p class="muted small">
-            Every change PeriHub sent to a device since it started, and every one read-only mode refused. Kept in memory
-            only, and added to test reports without the bytes.
+            {t("settings.page.writesNote")}
           </p>
           {#if writes.length}
             <ol class="small">
@@ -278,44 +291,44 @@
               {/each}
             </ol>
           {:else}
-            <p class="small">Nothing was sent to a device yet.</p>
+            <p class="small">{t("settings.page.writesNone")}</p>
           {/if}
           <div class="row">
-            <button class="tiny" onclick={loadWrites}>Refresh</button>
-            <button class="tiny" disabled={!writes.length} onclick={clearWrites}>Clear</button>
+            <button class="tiny" onclick={loadWrites}>{t("settings.page.refresh")}</button>
+            <button class="tiny" disabled={!writes.length} onclick={clearWrites}>{t("settings.page.clear")}</button>
           </div>
         </div>
       </details>
     </section>
 
     <section class="panel-group">
-      <h2>Devices</h2>
+      <h2>{t("settings.page.devices")}</h2>
       <div class="small">
         {#each lines as line, i (i)}
           <div>{line}</div>
         {/each}
       </div>
       <SupportedDevices />
-      <p class="small">Is your mouse or keyboard missing? <a href="#report">Send a report for it</a>.</p>
+      <p class="small">{t("settings.page.missing.a")}<a href="#report">{t("settings.page.missing.b")}</a>.</p>
       <p class="muted small">
-        Quit SteelSeries GG, Logitech G HUB and Logitech Gaming Software while using PeriHub: two programs talking to the same device get in each other's way.
+        {t("settings.page.quitOthers")}
       </p>
 
       <hr class="sep" />
 
-      <h2>Problems &amp; logs</h2>
+      <h2>{t("settings.page.problems")}</h2>
       <p class="small">
-        If something does not work, open an issue on GitHub and attach <code>perihub.log</code>. It never records key presses or apps.
+        {t("settings.page.issue.a")}<code>perihub.log</code>{t("settings.page.issue.b")}
       </p>
       {#if settings}
         <div class="row wrap">
           <code class="small">{settings.log_dir}</code>
-          <button onclick={() => api.openLogFolder().catch((e) => (error = errorText(e)))}>Open log folder</button>
+          <button onclick={() => api.openLogFolder().catch((e) => (error = errorText(e)))}>{t("settings.page.openLogs")}</button>
         </div>
       {/if}
       {#if status.mouse}
         <p class="small">
-          Testing a mouse? The report below has what the test form asks about it: no key presses, apps or log lines.
+          {t("settings.page.testingMouse")}
         </p>
         <TestReport mouse={status.mouse} />
       {/if}
@@ -323,23 +336,23 @@
       <hr class="sep" />
 
       <details>
-        <summary class="small">Where settings are stored</summary>
+        <summary class="small">{t("settings.page.stored")}</summary>
         <ul class="small storage-list">
-          <li><b>In the device</b>: a mouse keeps its DPI, polling, buttons, macros and lighting in its own memory, and the Apex keeps its key mapping. They work without PeriHub.</li>
+          <li><b>{t("settings.page.st.device")}</b>{t("settings.page.st.deviceText")}</li>
           <li>
-            <b>PeriHub's settings</b>: <code>config.json</code>
+            <b>{t("settings.page.st.settings")}</b>{t("settings.page.st.colon")} <code>config.json</code>
             {#if settings}<br /><code>{settings.config_dir}</code>{/if}
           </li>
           <li>
-            <b>Backups</b>: before every write to a device, PeriHub saves what it is about to replace in the <code>backups</code> folder.
+            <b>{t("settings.page.st.backups")}</b>{t("settings.page.st.backupsA")}<code>backups</code>{t("settings.page.st.backupsB")}
           </li>
           <li>
-            <b>Log</b>: <code>perihub.log</code> (rotated at 1 MB).
+            <b>{t("settings.page.st.log")}</b>{t("settings.page.st.colon")} <code>perihub.log</code>{t("settings.page.st.rotated")}
           </li>
           <li>
-            <b>Start with the system</b>:
+            <b>{t("settings.page.st.start")}</b>{t("settings.page.st.colon")}
             {#if status.sandboxed}
-              Flatpak portal (<code>autostart-requested</code>).
+              {t("settings.page.st.flatpak")}<code>autostart-requested</code>).
             {:else if settings?.system.startsWith("windows")}
               <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>.
             {:else}
@@ -348,7 +361,7 @@
           </li>
           {#if !settings?.system.startsWith("windows")}
             <li>
-              <b>Linux permissions</b>: udev rules in <code>/etc/udev/rules.d</code> (<code>70-perihub.rules</code>; optional <code>71</code>–<code>73</code> only when allowed).
+              <b>{t("settings.page.st.linux")}</b>{t("settings.page.st.linuxA")}<code>/etc/udev/rules.d</code> (<code>70-perihub.rules</code>{t("settings.page.st.linuxB")}<code>71</code>–<code>73</code>{t("settings.page.st.linuxC")}).
             </li>
           {/if}
         </ul>
@@ -356,18 +369,18 @@
     </section>
 
     <section class="panel-group">
-      <h2>About</h2>
+      <h2>{t("settings.page.about")}</h2>
       <div class="row wrap about">
         <div class="col about-text">
           <strong>PeriHub {version}</strong>
-          {#if settings?.build}<span class="small muted">Test build {settings.build}: its test reports say so.</span>{/if}
-          <span class="small muted">Free and open source (MIT). Credits lists every project it builds on.</span>
+          {#if settings?.build}<span class="small muted">{t("settings.page.testBuild", { build: settings.build })}</span>{/if}
+          <span class="small muted">{t("settings.page.free")}</span>
         </div>
         <div class="row">
           {#if currentNotes && currentNotes.version === version}
-            <button onclick={() => (showNotes = true)}>What's new</button>
+            <button onclick={() => (showNotes = true)}>{t("settings.page.whatsNew")}</button>
           {/if}
-          <button onclick={() => (showCredits = true)}>Credits</button>
+          <button onclick={() => (showCredits = true)}>{t("settings.page.credits")}</button>
         </div>
       </div>
     </section>

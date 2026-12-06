@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import {
     api, type ButtonAction, type KeyInfo, type MouseInfo, type MouseProfile, type ProfileSettings, type SoftMacrosInfo,
   } from "../lib/api";
@@ -59,15 +60,15 @@
   {#if showLayers}
     <div class="row">
       <div class="segmented">
-        <button class:active={layer === "normal"} onclick={() => (layer = "normal")}>Normal</button>
+        <button class:active={layer === "normal"} onclick={() => (layer = "normal")}>{t("mouse.buttons.normal")}</button>
         <button class:active={layer === "gshift"} onclick={() => (layer = "gshift")} title={GLOSSARY.gshift}>G-Shift</button>
       </div>
       <span class="muted small">
         {#if layer === "gshift"}
-          Functions used while you hold the button assigned to “G-Shift”.
-          {#if !hasGShiftButton}<b class="warn">No button has the G-Shift function yet.</b>{/if}
+          {t("mouse.buttons.gshiftHint")}
+          {#if !hasGShiftButton}<b class="warn">{t("mouse.buttons.noGshift")}</b>{/if}
         {:else}
-          Normal button functions.
+          {t("mouse.buttons.normalHint")}
         {/if}
       </span>
     </div>
@@ -78,7 +79,7 @@
     {#each list as action, i (i)}
       <div class="name">
         <strong>{mouseButtonName(info.product_id, i)}</strong>
-        <span class="small muted">Button {i + 1}</span>
+        <span class="small muted">{t("mouse.button.generic", { n: i + 1 })}</span>
       </div>
       <ButtonActionEditor {action} {keys} {library} {macroSpace} softMacros={soft?.macros ?? []} onsoftsaved={refreshSoft} name={mouseButtonName(info.product_id, i)} allowDisabledHint={layer === "gshift"}
         onchange={(a) => update(i, a)} />

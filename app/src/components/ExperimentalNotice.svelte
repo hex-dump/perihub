@@ -3,6 +3,7 @@
   // line, the way to send a test report, and the whole explanation behind "Details". The state itself is the
   // chip in the page's heading; this is not a warning box.
   import type { Snippet } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     /** The state, in bold: "Experimental:", "Read-only:". */
@@ -26,7 +27,7 @@
     <div class="exp-actions">
       {@render actions?.()}
       <button type="button" class="ghost details" aria-expanded={open} aria-controls="{id}-details" onclick={() => (open = !open)}>
-        Details
+        {t("dialogs.notice.details")}
         <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:flip={open}><path d="m3.5 6 4.5 4.5L12.5 6" /></svg>
       </button>

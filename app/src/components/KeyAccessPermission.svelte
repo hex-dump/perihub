@@ -4,6 +4,7 @@
   // full warning and can be removed. Shows nothing on Windows.
   import { onMount } from "svelte";
   import { api, errorText, type KeyAccess } from "../lib/api";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     /** Why the permission is needed, shown when it is missing. */
@@ -54,60 +55,53 @@
 {#if keyAccess?.supported && keyAccess.readable === false}
   <div class="notice warn col">
     <strong>{title}</strong>
-    <span>Before allowing it, know what it means:</span>
+    <span>{t("settings.keyAccess.before")}</span>
     <ul>
       <li>
-        Linux cannot give this permission to PeriHub alone. <b>Every program that runs under your user account</b>
-        will be able to read <b>every key you press on the Apex 3 TKL</b>, in any app, even while PeriHub is closed.
+        {t("settings.keyAccess.p1.a")}<b>{t("settings.perm.everyProgram")}</b>{t("settings.keyAccess.p1.b")}<b>{t("settings.keyAccess.p1.c")}</b>{t("settings.keyAccess.p1.d")}
       </li>
       <li>
-        That includes <b>passwords, private messages and anything else you type</b>. A malicious or compromised
-        program (a downloaded script, a game mod, a browser extension with access to your system) could use it
-        as a keylogger without you noticing.
+        {t("settings.perm.includes.a")}<b>{t("settings.perm.includes.b")}</b>{t("settings.perm.includes.c")}
       </li>
       <li>
-        It turns off, for this keyboard, the protection Wayland normally gives you: apps can only see the keys
-        typed into their own windows.
+        {t("settings.keyAccess.wayland")}
       </li>
       <li>
-        PeriHub itself reads key presses only while reactive lighting is on, or while a key of this keyboard starts
-        a software macro. It keeps only which zone to light or which macro to start: it never stores, logs or sends
-        what you type. The permission, though, stays until you remove it here.
+        {t("settings.keyAccess.itself")}
       </li>
     </ul>
-    <span>Allow it only if you trust all the software you run. Your password will be asked to install the rule.</span>
+    <span>{t("settings.perm.trust")}</span>
     <label class="row">
       <input type="checkbox" bind:checked={understood} />
-      I understand that every program running as my user will be able to read what I type on this keyboard.
+      {t("settings.keyAccess.understand")}
     </label>
     <div class="row">
       <button class="danger" disabled={!understood || busy} onclick={() => change(true)}>
-        {busy ? "Waiting for the password…" : "Allow PeriHub to read key presses"}
+        {busy ? t("settings.perm.waitPassword") : t("settings.keyAccess.allow")}
       </button>
     </div>
   </div>
 {:else if keyAccess?.supported && keyAccess.readable && keyAccess.rule_installed}
   <div class="row small muted">
     <span class="grow">
-      Programs running as your user can read key presses on this keyboard, because you allowed it in PeriHub.
+      {t("settings.keyAccess.allowed")}
     </span>
-    <button class="danger" disabled={busy} onclick={() => change(false)}>Remove permission</button>
+    <button class="danger" disabled={busy} onclick={() => change(false)}>{t("settings.perm.remove")}</button>
   </div>
 {:else if keyAccess?.supported && keyAccess.readable && revoked}
   <div class="notice info">
-    Permission removed. To finish, unplug the keyboard and plug it in again (or restart the computer).
+    {t("settings.keyAccess.removed")}
   </div>
 {:else if keyAccess?.supported && keyAccess.readable}
   <p class="muted small">
-    Another rule on this system (for example OpenRGB's) already lets programs running as your user read key
-    presses on this keyboard.
+    {t("settings.keyAccess.otherRule")}
   </p>
 {/if}
 {#if error}
   <div class="notice error col">
     <span>{error}</span>
     {#if keyAccess}
-      <span class="small">You can also run this in a terminal:</span>
+      <span class="small">{t("settings.perm.terminal")}</span>
       <code>{keyAccess.rule_installed ? keyAccess.manual_remove : keyAccess.manual_install}</code>
     {/if}
   </div>

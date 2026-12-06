@@ -7,6 +7,7 @@
   import { api, errorText, type QmkAccess, type QmkKeyboard } from "../lib/api";
   import Status from "../components/Status.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     keyboards: QmkKeyboard[];
@@ -69,16 +70,12 @@
 </script>
 
 <header class="page-head">
-  <h1>QMK keyboards</h1>
-  <Status kind="experimental" label="Experimental" chip />
+  <h1>{t("devices.qmk.title")}</h1>
+  <Status kind="experimental" label={t("devices.qmk.experimental")} chip />
 </header>
 
-<ExperimentalNotice lead="Experimental:" summary="not confirmed on any QMK keyboard yet. Close VIA and Vial while PeriHub reads one.">
-  These keyboards have QMK firmware: PeriHub found them by the raw HID channel that VIA and Vial use. Nobody has tried
-  PeriHub on one yet. PeriHub reads what the keyboard is and its lighting, and changes the lighting only if you choose
-  to, with the same backup, read-back and undo as every other device. Keymaps and macros are left alone: use VIA or
-  Vial for them. <b>Close VIA and Vial while PeriHub reads a keyboard</b>: two programs on the same channel get each
-  other's answers.
+<ExperimentalNotice lead={t("devices.qmk.lead")} summary={t("devices.qmk.summary")}>
+  {t("devices.qmk.noticeBody")} <b>{t("devices.qmk.noticeBold")}</b>{t("devices.qmk.noticeAfter")}
 </ExperimentalNotice>
 
 {#each keyboards as k (k.key)}
@@ -86,74 +83,70 @@
     <div class="row">
       <span class="grow col tight">
         <b>{k.brand} {k.name}</b>
-        <span class="muted small">{k.key} · {k.vial ? "Vial firmware" : "QMK firmware, maybe VIA"}</span>
+        <span class="muted small">{k.key} · {k.vial ? t("devices.qmk.vial") : t("devices.qmk.qmk")}</span>
       </span>
       {#if k.open}
-        <button class="primary" onclick={() => onopen(k.key)}>Open its page</button>
+        <button class="primary" onclick={() => onopen(k.key)}>{t("devices.qmk.open")}</button>
       {:else if k.enabled && !k.denied}
-        <span class="muted small">Opening…</span>
+        <span class="muted small">{t("devices.qmk.opening")}</span>
       {/if}
     </div>
 
     {#if !k.vial && !k.enabled}
       {#if asking === k.key}
         <div class="notice warn col">
-          <strong>Read the {k.name} as a VIA keyboard?</strong>
+          <strong>{t("devices.qmk.askTitle", { name: k.name })}</strong>
           <span>
-            PeriHub will send it VIA's requests: protocol version, layers, macros and lighting. A keyboard whose firmware
-            does not speak VIA may give the same bytes another meaning. Turn it on only if this keyboard works with VIA
-            (usevia.app) or came with VIA support.
+            {t("devices.qmk.askBody")}
           </span>
           <label class="row">
             <input type="checkbox" bind:checked={understood} />
-            This keyboard works with VIA.
+            {t("devices.qmk.worksWithVia")}
           </label>
           <div class="row">
-            <button onclick={() => ((asking = null), (understood = false))}>Cancel</button>
+            <button onclick={() => ((asking = null), (understood = false))}>{t("devices.qmk.cancel")}</button>
             <button class="primary" disabled={!understood || busy === k.key} onclick={() => turnOn(k.key)}>
-              Read it
+              {t("devices.qmk.readIt")}
             </button>
           </div>
         </div>
       {:else}
         <div class="row">
           <span class="grow small">
-            Not read: its firmware does not say it is VIA, so PeriHub waits for you to turn it on.
+            {t("devices.qmk.notRead")}
           </span>
-          <button onclick={() => ((asking = k.key), (understood = false))}>Read it as a VIA keyboard…</button>
+          <button onclick={() => ((asking = k.key), (understood = false))}>{t("devices.qmk.readAsVia")}</button>
         </div>
       {/if}
     {:else if !k.vial}
       <div class="row small">
-        <span class="grow muted">You turned it on as a VIA keyboard.</span>
-        <button disabled={busy === k.key} onclick={() => turnOff(k.key)}>Stop reading it</button>
+        <span class="grow muted">{t("devices.qmk.turnedOn")}</span>
+        <button disabled={busy === k.key} onclick={() => turnOff(k.key)}>{t("devices.qmk.stop")}</button>
       </div>
     {/if}
 
     {#if k.enabled && k.denied && access?.supported}
       {#if granted.includes(k.key)}
         <div class="notice info">
-          Permission given. PeriHub opens the {k.name} within a few seconds; if it does not, unplug it and plug it in
-          again.
+          {t("devices.qmk.permissionGiven", { name: k.name })}
         </div>
       {:else}
         <div class="notice warn col">
-          <strong>Linux does not let PeriHub open this keyboard yet.</strong>
+          <strong>{t("devices.qmk.linuxTitle")}</strong>
           <span>
-            PeriHub can add a rule that opens only this keyboard's raw HID channel, after checking that it carries
-            nothing else: what you type arrives on another channel, which stays closed. Your password will be asked.
+            {t("devices.qmk.linuxBody")}
           </span>
           <div class="row">
             <button class="primary" disabled={busy === k.key} onclick={() => grant(k.key)}>
-              {busy === k.key ? "Waiting for the password…" : "Allow PeriHub to open it"}
+              {busy === k.key ? t("devices.qmk.waiting") : t("devices.qmk.allow")}
             </button>
           </div>
         </div>
       {/if}
     {:else if access?.supported && access.allowed.includes(k.key)}
       <div class="row small muted">
-        <span class="grow">PeriHub's rule opens this keyboard's raw HID channel.</span>
-        <button disabled={busy === k.key} onclick={() => revoke(k.key)}>Remove permission</button>
+        <span class="grow">{t("devices.qmk.ruleOpens")}</span>
+        <button disabled={busy === k.key} onclick={() => revoke(k.key)}>{t("devices.qmk.remove")}</button>
       </div>
     {/if}
 
@@ -161,14 +154,14 @@
       <div class="notice error col">
         <span>{error.text}</span>
         {#if access && (manualInstall(k.key) || access.allowed.includes(k.key))}
-          <span class="small">You can also run this in a terminal:</span>
+          <span class="small">{t("devices.qmk.terminal")}</span>
           <code>{access.allowed.includes(k.key) ? access.manual_remove : manualInstall(k.key)}</code>
         {/if}
       </div>
     {/if}
   </section>
 {:else}
-  <div class="notice info">No keyboard with QMK firmware is connected.</div>
+  <div class="notice info">{t("devices.qmk.none")}</div>
 {/each}
 
 {#if error && error.key === ""}<div class="notice error" role="alert">{error.text}</div>{/if}

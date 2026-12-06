@@ -13,6 +13,7 @@
     reportUsbId as usbId,
   } from "../lib/testReport";
   import { uniqueBy } from "../lib/unique";
+  import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
 
   interface Props {
@@ -143,33 +144,25 @@
 </script>
 
 <header class="page-head">
-  <h1>Send a report for your device</h1>
+  <h1>{t("settings.report.title")}</h1>
 </header>
 
 <p class="lead">
-  {#if alone}<b>PeriHub found no mouse or keyboard it supports.</b>{/if}
-  Pick yours below: PeriHub opens a device request on GitHub with its name, its USB id, the HID collections it
-  shows and the layout of its report descriptors (read without opening anything that needs administrator rights), so
-  its support can be looked into. While this page is open PeriHub also reads, once, what the device's vendor-defined
-  feature reports hold, only from interfaces it can open without extra rights and never from a mouse or keyboard
-  interface; it writes nothing to the device and reads nothing you type. Tick what it can do in its official
-  software on the form. No serial number is included, and nothing is sent until you submit the
-  form, which needs a GitHub account. <b>Record the official software</b> adds what that software sends the device
-  while you change its settings, which is what a maintainer needs to support them.
+  {#if alone}<b>{t("settings.report.none")}</b>{/if}
+  {t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}
 </p>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
 {#if devices === null}
-  <p class="loading">Looking for devices…</p>
+  <p class="loading">{t("settings.report.looking")}</p>
 {:else if listed.length === 0}
   <div class="card col">
-    <p>No other USB or Bluetooth device found. If yours is connected, plug it straight into the computer (not through a
-      hub or a dock) and wait a few seconds.</p>
-    <button type="button" class="self-start" disabled={!version} onclick={() => request(null)}>Open an empty request</button>
+    <p>{t("settings.report.noOther")}</p>
+    <button type="button" class="self-start" disabled={!version} onclick={() => request(null)}>{t("settings.report.empty")}</button>
   </div>
 {:else}
   <p class="muted small hint">
-    A device may show its chip maker's name (SONiX, Holtek, Telink…) instead of its brand: the USB id tells it apart.
+    {t("settings.report.chipHint")}
   </p>
   <div class="col list">
     {#each listed as device (usbId(device))}
@@ -177,25 +170,24 @@
         <span class="col tight grow">
           <b>{reportDeviceName(device)}</b>
           <span class="muted small">
-            USB ID {usbId(device)} · {device.bus} · {device.collections.length}
-            {device.collections.length === 1 ? "collection" : "collections"}
+            {t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}
           </span>
         </span>
         {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
           <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
-            {recordings[usbId(device)] ? "Record again" : "Record the official software"}
+            {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
           </button>
         {/if}
         <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
-          {copied === usbId(device) ? "Copied" : "Copy report"}
+          {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
         </button>
         {#if recordings[usbId(device)]}
           <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
         {/if}
-        <button type="button" disabled={!version} onclick={() => request(device)}>Request support</button>
+        <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
-        <span class="muted small recorded">The USB recording goes into this device's request.</span>
+        <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
       {/if}
       {#if pasteHint?.id === usbId(device)}
         <div class="notice warn col" role="status">
@@ -209,8 +201,7 @@
             <span>
               The recording did not fit in the link, so the form has only the start of it.
               {#if pasteHint.copied}
-                PeriHub copied the whole report: in the form, click in <b>What PeriHub saw</b>, select everything
-                (Ctrl+A) and paste (Ctrl+V) in its place.
+                {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
               {:else}
                 PeriHub could not copy the whole report: press <b>Copy whole report</b>, or <b>Save to file</b> and attach
                 the file to the request.
@@ -220,7 +211,7 @@
           <span class="row">
             {#if !pasteHint.file}
               <button type="button" class="tiny" onclick={() => copy(device)}>
-                {copied === usbId(device) ? "Copied" : "Copy whole report"}
+                {copied === usbId(device) ? t("settings.testReport.copied") : "Copy whole report"}
               </button>
             {/if}
             <button type="button" class="tiny" onclick={() => saveFile(device)}>Save to file</button>

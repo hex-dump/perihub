@@ -26,11 +26,70 @@ pub mod effect {
     pub const WAVE: u16 = 0x16;
     pub const RIPPLE: u16 = 0x17;
     pub const ALL: [u16; 6] = [OFF, FIXED, BREATHING, CYCLE, WAVE, RIPPLE];
+    /// The older ids of the colour cycle, the colour wave and the ripple, with their own byte layouts:
+    /// what the G915 lists (issue #157), as the G815 does in g810-led. A look keeps the ids above; the
+    /// keyboard is sent the one it lists (see [`older`]).
+    pub const OLD_CYCLE: u16 = 0x03;
+    pub const OLD_WAVE: u16 = 0x04;
+    pub const OLD_RIPPLE: u16 = 0x0B;
+
+    /// The older id of the same effect, for a keyboard that lists that one instead.
+    pub fn older(id: u16) -> Option<u16> {
+        match id {
+            CYCLE => Some(OLD_CYCLE),
+            WAVE => Some(OLD_WAVE),
+            RIPPLE => Some(OLD_RIPPLE),
+            _ => None,
+        }
+    }
+}
+
+/// How a keyboard is put in host mode and given its own profiles back: the newer keyboards (the G915 X)
+/// through 0x8101 function 6, the G915 and G815 through the mode of their onboard profiles (0x8100
+/// function 1), as Solaar and g810-led do (docs/protocols/logitech-keyboard-lighting.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModeFeature {
+    ProfileManagement,
+    OnboardProfiles,
+}
+
+impl ModeFeature {
+    /// The feature that switches a keyboard with `features` to host mode, if it has one. A keyboard with
+    /// onboard profiles (0x8100) counts only with per-key lighting (0x8081): a mouse such as the G903 HERO
+    /// lists 0x8071 and 0x8100 too, and PeriHub never drives a mouse's lights this way.
+    pub fn of(features: &[u16]) -> Option<Self> {
+        if features.contains(&feature::PROFILE_MANAGEMENT) {
+            Some(Self::ProfileManagement)
+        } else if features.contains(&feature::ONBOARD_PROFILES) && features.contains(&feature::PER_KEY_LIGHTING_V2) {
+            Some(Self::OnboardProfiles)
+        } else {
+            None
+        }
+    }
+
+    /// Host mode on.
+    fn host(self, dev: &mut HidppDevice) -> Result<()> {
+        match self {
+            Self::ProfileManagement => send(dev, feature::PROFILE_MANAGEMENT, 6, &[HOST_MODE]),
+            Self::OnboardProfiles => send(dev, feature::ONBOARD_PROFILES, 1, &[ONBOARD_HOST]),
+        }
+    }
+
+    /// The keyboard's own profiles again.
+    fn own(self, dev: &mut HidppDevice) -> Result<()> {
+        match self {
+            Self::ProfileManagement => send(dev, feature::PROFILE_MANAGEMENT, 6, &[ONBOARD_MODE]),
+            Self::OnboardProfiles => send(dev, feature::ONBOARD_PROFILES, 1, &[ONBOARD_OWN]),
+        }
+    }
 }
 
 /// 0x8101 function 6: host mode, and back to the keyboard's own profiles.
 const HOST_MODE: u8 = 0x05;
 const ONBOARD_MODE: u8 = 0x03;
+/// 0x8100 function 1: host mode (2) and the onboard profiles (1).
+const ONBOARD_HOST: u8 = 0x02;
+const ONBOARD_OWN: u8 = 0x01;
 /// 0x8071 function 5: the lights and their power modes go to PeriHub (0x03), and the keyboard tells
 /// when nobody uses it and when it is used again (0x06). G HUB sends 0x05 (effect sync and the idle
 /// notice) and, once idle, 0x03 (effect sync and the in-use notice); 0x06 asks for both notices at
@@ -118,10 +177,11 @@ pub struct HostStatus {
 /// The direction a wave can take (1 to 8), by the 0x8071 capability bit that says it is there.
 const DIRECTION_BITS: [u16; 8] = [0x0020, 0x0040, 0x0080, 0x0100, 0x0200, 0x0400, 0x0800, 0x1000];
 
-/// The keyboard can be driven in host mode: it lists 0x8071 and 0x8101, and PeriHub read its zones.
+/// The keyboard can be driven in host mode: it lists 0x8071 and a way to host mode (see
+/// [`ModeFeature::of`]), and PeriHub read its zones.
 pub fn can_drive(features: &[u16], lighting: Option<&Lighting>) -> bool {
     features.contains(&feature::RGB_EFFECTS)
-        && features.contains(&feature::PROFILE_MANAGEMENT)
+        && ModeFeature::of(features).is_some()
         && lighting.and_then(|l| l.effects.as_ref()).is_some_and(|e| !e.zones.is_empty())
 }
 
@@ -200,10 +260,13 @@ fn find_effect(lighting: &Lighting, zone: u8, id: u16) -> Result<&ZoneEffect> {
     if !effect::ALL.contains(&id) {
         return Err(Error::Invalid(format!("PeriHub does not set effect {id:#04x} yet")));
     }
+    // The effect by its id, or by its older id on a keyboard that lists that one (the G915).
+    let older = effect::older(id);
     zone_info
         .effects
         .iter()
         .find(|e| e.id == id)
+        .or_else(|| zone_info.effects.iter().find(|e| Some(e.id) == older))
         .ok_or_else(|| Error::Invalid(format!("zone {zone} has no effect {id:#04x}")))
 }
 
@@ -261,14 +324,7 @@ pub fn effect_params(found: &ZoneEffect, look: &ZoneLook, intensity: u8) -> Resu
             p[1] = 0xFF;
             p[6..9].copy_from_slice(&[high, low, intensity]);
             if found.id == effect::WAVE {
-                let direction = look.direction.unwrap_or(0);
-                if direction != 0 {
-                    let bit = DIRECTION_BITS.get(direction as usize - 1).copied().unwrap_or(0);
-                    if bit == 0 || found.caps & bit == 0 {
-                        return Err(Error::Invalid(format!("the wave cannot go in direction {direction}")));
-                    }
-                }
-                p[9] = direction;
+                p[9] = wave_direction(found, look)?;
             }
         }
         effect::RIPPLE => {
@@ -276,9 +332,40 @@ pub fn effect_params(found: &ZoneEffect, look: &ZoneLook, intensity: u8) -> Resu
             p[..4].copy_from_slice(&[r, g, b, 0xFF]);
             p[6..8].copy_from_slice(&[high, low]);
         }
+        // The older layouts (Logitech's 0x8071 table; libratbag and Solaar agree for the cycle and the
+        // ripple, g810-led on a G815 for the wave): the cycle's period in bytes 5–6 and its intensity in 7;
+        // the wave's period split, low byte in 6 and high byte in 9, with the direction in 7 and the
+        // intensity in 8 (bytes 0–5, two colours, left at 0 as g810-led leaves them for a rainbow); the
+        // ripple's period in bytes 4–5, byte 3 0 (play the start animation).
+        effect::OLD_CYCLE => {
+            let [high, low] = period(look, found, 5000, (1000, 30000), true)?;
+            p[5..8].copy_from_slice(&[high, low, intensity]);
+        }
+        effect::OLD_WAVE => {
+            let [high, low] = period(look, found, 5000, (1000, 30000), true)?;
+            let direction = wave_direction(found, look)?;
+            p[6..10].copy_from_slice(&[low, direction, intensity, high]);
+        }
+        effect::OLD_RIPPLE => {
+            let [high, low] = period(look, found, found.period_ms.clamp(20, 500), (20, 500), false)?;
+            p[..3].copy_from_slice(&[r, g, b]);
+            p[4..6].copy_from_slice(&[high, low]);
+        }
         id => return Err(Error::Invalid(format!("PeriHub does not set effect {id:#04x} yet"))),
     }
     Ok(p)
+}
+
+/// The direction of a wave, checked against those the keyboard lists for it (0 is its default).
+fn wave_direction(found: &ZoneEffect, look: &ZoneLook) -> Result<u8> {
+    let direction = look.direction.unwrap_or(0);
+    if direction != 0 {
+        let bit = DIRECTION_BITS.get(direction as usize - 1).copied().unwrap_or(0);
+        if bit == 0 || found.caps & bit == 0 {
+            return Err(Error::Invalid(format!("the wave cannot go in direction {direction}")));
+        }
+    }
+    Ok(direction)
 }
 
 /// The 0x8081 function 6 parameters that give `keys` their colours: one colour and up to 13 keys each.
@@ -323,10 +410,10 @@ pub fn who_drives(dev: &mut HidppDevice) -> Result<u8> {
 }
 
 /// Gives the lights back to the keyboard, then its own profiles: both are tried.
-pub fn give_back(dev: &mut HidppDevice) -> Result<()> {
+pub fn give_back(dev: &mut HidppDevice, mode: ModeFeature) -> Result<()> {
     let lights = send(dev, feature::RGB_EFFECTS, 5, &RELEASE);
-    let mode = send(dev, feature::PROFILE_MANAGEMENT, 6, &[ONBOARD_MODE]);
-    lights.and(mode)
+    let own = mode.own(dev);
+    lights.and(own)
 }
 
 /// Lights on (0x8071 function 8 `01 01 00`): the first call after the keyboard woke can fail, so
@@ -348,6 +435,8 @@ fn lights_on(dev: &mut HidppDevice) -> Result<()> {
 /// A keyboard PeriHub drives.
 pub struct Host {
     pub look: Look,
+    /// How the keyboard goes to host mode and back.
+    mode: ModeFeature,
     status: HostStatus,
     idle_since: Option<Instant>,
     sleep_after: Option<Duration>,
@@ -361,11 +450,12 @@ pub struct Host {
 
 impl Host {
     /// Takes the lights over and shows `look`. If anything fails the keyboard gets them back.
-    pub fn take(dev: &mut HidppDevice, lighting: &Lighting, look: Look) -> Result<Self> {
+    pub fn take(dev: &mut HidppDevice, lighting: &Lighting, look: Look, mode: ModeFeature) -> Result<Self> {
         check(&look, lighting)?;
         let sleep_s = lighting.effects.as_ref().and_then(|e| e.sleep_s).unwrap_or(DEFAULT_SLEEP_S);
         let mut host = Self {
             look,
+            mode,
             status: HostStatus {
                 power: Power::Full,
                 idle_events: 0,
@@ -386,7 +476,7 @@ impl Host {
         match host.claim(dev, lighting) {
             Ok(()) => Ok(host),
             Err(error) => {
-                if let Err(e) = give_back(dev) {
+                if let Err(e) = give_back(dev, mode) {
                     log::debug!("giving the lights back after a failed take-over: {e}");
                 }
                 Err(error)
@@ -395,7 +485,7 @@ impl Host {
     }
 
     fn claim(&mut self, dev: &mut HidppDevice, lighting: &Lighting) -> Result<()> {
-        send(dev, feature::PROFILE_MANAGEMENT, 6, &[HOST_MODE])?;
+        self.mode.host(dev)?;
         send(dev, feature::RGB_EFFECTS, 5, &CLAIM)?;
         // Lights on: with its own lights the keyboard dims them and turns them off by itself when
         // nobody types (and the user clicks with the mouse meanwhile). Once the power modes are
@@ -462,7 +552,7 @@ impl Host {
         self.shown_at = Instant::now();
         if sticky {
             self.status.resets += 1;
-            give_back(dev)?;
+            give_back(dev, self.mode)?;
             std::thread::sleep(Duration::from_millis(RESET_PAUSE_MS));
             self.status.power = Power::Full;
             self.idle_since = None;
@@ -611,6 +701,15 @@ pub(crate) mod tests {
         feature::PER_KEY_LIGHTING_V2,
         feature::PROFILE_MANAGEMENT,
     ];
+    /// The G915 of issue #157: onboard profiles in place of 0x8101.
+    const G915_FEATURES: &[u16] = &[
+        feature::ROOT,
+        feature::BRIGHTNESS_CONTROL,
+        feature::RGB_EFFECTS,
+        feature::PER_KEY_LIGHTING_V2,
+        feature::ONBOARD_PROFILES,
+    ];
+    pub(crate) const PM: ModeFeature = ModeFeature::ProfileManagement;
 
     /// What the simulated keyboard got, and how it answers.
     #[derive(Default)]
@@ -638,18 +737,35 @@ pub(crate) mod tests {
 
     /// A G915 X LS in slot 1 (features 0x8040, 0x8071, 0x8081 and 0x8101), read-only until granted.
     pub(crate) fn keyboard_read_only() -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
+        keyboard_with(FEATURES)
+    }
+
+    /// The G915 of issue #157 with its G, M and MR keys (by index).
+    pub(crate) const G915_WITH_KEYS: &[u16] = &[
+        feature::ROOT,
+        feature::BRIGHTNESS_CONTROL,
+        feature::RGB_EFFECTS,
+        feature::PER_KEY_LIGHTING_V2,
+        feature::ONBOARD_PROFILES,
+        feature::GKEY,
+        feature::MKEYS,
+        feature::MR,
+    ];
+
+    /// A keyboard in slot 1 with `features` (by their index), read-only until granted.
+    pub(crate) fn keyboard_with(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
         let state = Arc::new(Mutex::new(Keyboard::default()));
         let kb = state.clone();
         let fake = FakeDevice::new(move |request| {
             let (index, function, p) = (request[2] as usize, request[3] >> 4, &request[4..]);
             let mut k = kb.lock().unwrap();
-            let id = FEATURES.get(index).copied();
+            let id = features.get(index).copied();
             if id == Some(feature::ROOT) {
                 return match function {
                     1 => vec![reply(request, &[4, 2, request[6]])],
                     _ => {
                         let id = u16::from_be_bytes([p[0], p[1]]);
-                        vec![reply(request, &[FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8])]
+                        vec![reply(request, &[features.iter().position(|&f| f == id).unwrap_or(0) as u8])]
                     }
                 };
             }
@@ -679,6 +795,11 @@ pub(crate) mod tests {
                     }
                     vec![if k.host_mode { 0 } else { 1 }, 0, 1]
                 }
+                (feature::ONBOARD_PROFILES, 1) => {
+                    k.host_mode = p[0] == 2;
+                    vec![]
+                }
+                (feature::MKEYS, 0) => vec![3],
                 (feature::PER_KEY_LIGHTING_V2, 6) if k.busy > 0 => {
                     k.busy -= 1;
                     return vec![error(request, 8)];
@@ -773,7 +894,7 @@ pub(crate) mod tests {
     fn taking_the_lights_goes_into_host_mode_and_shows_the_look_in_ram() {
         let (mut dev, state, _) = keyboard();
         let lighting = g915x();
-        let host = Host::take(&mut dev, &lighting, look()).unwrap();
+        let host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
         assert_eq!(host.status().power, Power::Full);
         let sent = calls(&state);
         let short: Vec<(u16, u8)> = sent.iter().map(|(f, n, _)| (*f, *n)).collect();
@@ -812,7 +933,7 @@ pub(crate) mod tests {
         let (mut dev, state, _) = keyboard();
         // Its own power save turned the lights off while the user clicked with the mouse.
         state.lock().unwrap().power = 3;
-        Host::take(&mut dev, &g915x(), look()).unwrap();
+        Host::take(&mut dev, &g915x(), look(), PM).unwrap();
         let sent = calls(&state);
         let on = sent.iter().position(|c| *c == (feature::RGB_EFFECTS, 8, vec![1, 1])).expect("lights on");
         let first_effect = sent.iter().position(|c| c.0 == feature::RGB_EFFECTS && c.1 == 1).unwrap();
@@ -839,7 +960,7 @@ pub(crate) mod tests {
         let lighting = g915x();
         // Breathing blue logo: its key starts at full blue in both frames, and the logo zone's own
         // effect still comes last.
-        let mut host = Host::take(&mut dev, &lighting, look()).unwrap();
+        let mut host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
         let sent = calls(&state);
         assert_eq!(logo_sent(&sent), [[0, 0, 0xFF]; 2]);
         assert_eq!(keys_sent(&sent).len(), 2 * 126);
@@ -874,7 +995,7 @@ pub(crate) mod tests {
     fn the_logo_s_breathing_and_colour_cycle_are_played_on_its_key() {
         let (mut dev, state, _) = keyboard();
         let lighting = g915x();
-        let mut host = Host::take(&mut dev, &lighting, look()).unwrap();
+        let mut host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
         calls(&state);
         // Unchanged since the frame: nothing sent.
         host.animate(&mut dev, &lighting).unwrap();
@@ -925,7 +1046,7 @@ pub(crate) mod tests {
             keys: Vec::new(),
         };
         let cycle = Look { zones: vec![zone(0, effect::CYCLE, None)], keys: Vec::new() };
-        let mut host = Host::take(&mut dev, &lighting, wave(1)).unwrap();
+        let mut host = Host::take(&mut dev, &lighting, wave(1), PM).unwrap();
         host.show(&mut dev, &lighting, wave(8)).unwrap();
         calls(&state);
         // From the centre-in wave to a colour cycle: given back, then taken again.
@@ -956,7 +1077,7 @@ pub(crate) mod tests {
     fn a_paint_that_failed_half_way_is_done_again() {
         let (mut dev, state, _) = keyboard();
         let lighting = g915x();
-        let mut host = Host::take(&mut dev, &lighting, look()).unwrap();
+        let mut host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
         calls(&state);
         host.catch_up(&mut dev, &lighting).unwrap();
         assert!(calls(&state).is_empty(), "nothing to catch up");
@@ -973,9 +1094,9 @@ pub(crate) mod tests {
     #[test]
     fn giving_back_hands_the_lights_then_the_profiles_to_the_keyboard() {
         let (mut dev, state, _) = keyboard();
-        Host::take(&mut dev, &g915x(), look()).unwrap();
+        Host::take(&mut dev, &g915x(), look(), PM).unwrap();
         calls(&state);
-        give_back(&mut dev).unwrap();
+        give_back(&mut dev, PM).unwrap();
         assert_eq!(
             calls(&state),
             [(feature::RGB_EFFECTS, 5, vec![1]), (feature::PROFILE_MANAGEMENT, 6, vec![3])],
@@ -1003,7 +1124,7 @@ pub(crate) mod tests {
         let mut no_zone = look();
         no_zone.zones.push(zone(2, effect::FIXED, Some(RED)));
         for bad in [not_fixed, no_key, logo_wave, inward, too_slow, no_zone] {
-            assert!(matches!(Host::take(&mut dev, &lighting, bad.clone()), Err(Error::Invalid(_))), "{bad:?}");
+            assert!(matches!(Host::take(&mut dev, &lighting, bad.clone(), PM), Err(Error::Invalid(_))), "{bad:?}");
         }
         assert!(calls(&state).is_empty());
     }
@@ -1045,7 +1166,7 @@ pub(crate) mod tests {
     fn idle_dims_once_then_turns_off_and_use_brings_the_look_back() {
         let (mut dev, state, pending) = keyboard();
         let lighting = g915x();
-        let mut host = Host::take(&mut dev, &lighting, look()).unwrap();
+        let mut host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
         calls(&state);
         // The keyboard repeats its notice: dimmed once.
         for _ in 0..3 {
@@ -1083,12 +1204,12 @@ pub(crate) mod tests {
         let (mut dev, state, _) = keyboard();
         let lighting = g915x();
         state.lock().unwrap().busy = 2;
-        Host::take(&mut dev, &lighting, look()).unwrap();
+        Host::take(&mut dev, &lighting, look(), PM).unwrap();
         let sent = calls(&state);
         assert_eq!(sent.iter().filter(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 6).count(), 2 + 2 * 11);
 
         state.lock().unwrap().busy = 4;
-        assert!(Host::take(&mut dev, &lighting, look()).is_err());
+        assert!(Host::take(&mut dev, &lighting, look(), PM).is_err());
         let sent = calls(&state);
         assert!(!sent.iter().any(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 7), "no end of frame");
         // The take-over failed: the keyboard got its lights back.
@@ -1105,5 +1226,110 @@ pub(crate) mod tests {
         set_brightness(&mut dev, &lighting, 60).unwrap();
         assert!(set_brightness(&mut dev, &lighting, 101).is_err());
         assert_eq!(calls(&state), [(feature::BRIGHTNESS_CONTROL, 2, vec![0, 60])]);
+    }
+    /// The lighting the G915 of issue #157 reported (PeriHub 0.10.0): the logo is zone 0 and the keys
+    /// zone 1, with the older ids of the colour cycle, the wave and the ripple.
+    pub(crate) fn g915() -> Lighting {
+        let logo = EffectZone {
+            index: 0,
+            location: 2,
+            effects: vec![
+                effect(0, 0x00, 0, 0),
+                effect(1, 0x01, 0x0001, 0),
+                effect(2, 0x03, 0xC005, 992),
+                effect(3, 0x0A, 0xC001, 7691),
+            ],
+        };
+        let keys_zone = EffectZone {
+            index: 1,
+            location: 1,
+            effects: vec![
+                effect(0, 0x00, 0, 0),
+                effect(1, 0x01, 0x0001, 0),
+                effect(2, 0x0A, 0xC001, 7691),
+                effect(3, 0x03, 0xC005, 992),
+                effect(4, 0x04, 0xDCE1, 30),
+                effect(5, 0x0B, 0, 50),
+                effect(6, 0x0C, 0x001B, 564),
+            ],
+        };
+        let mut keys: Vec<u8> = (1..=111).collect();
+        keys.extend([153, 155, 156, 157, 158]);
+        keys.extend(180..=184);
+        keys.push(210);
+        Lighting {
+            brightness: Some(Brightness { min: 0, max: 100, steps: 5, on_off: false }),
+            effects: Some(RgbEffects {
+                zones: vec![logo, keys_zone],
+                startup: None,
+                shutdown: None,
+                idle_s: Some(60),
+                sleep_s: Some(120),
+            }),
+            keys,
+            ..Lighting::default()
+        }
+    }
+
+    #[test]
+    fn the_way_to_host_mode_comes_from_the_features() {
+        assert_eq!(ModeFeature::of(FEATURES), Some(ModeFeature::ProfileManagement));
+        assert_eq!(ModeFeature::of(G915_FEATURES), Some(ModeFeature::OnboardProfiles));
+        // A mouse such as the G903 HERO: 0x8071 and onboard profiles, no per-key lighting.
+        assert_eq!(ModeFeature::of(&[feature::RGB_EFFECTS, feature::ONBOARD_PROFILES]), None);
+        assert!(can_drive(G915_FEATURES, Some(&g915())));
+        assert!(!can_drive(&[feature::RGB_EFFECTS, feature::ONBOARD_PROFILES], Some(&g915())));
+    }
+
+    #[test]
+    fn a_g915_goes_to_host_mode_through_its_onboard_profiles_and_gets_the_older_effect_layouts() {
+        let (mut dev, state, _) = keyboard_with(G915_FEATURES);
+        dev.grant(Access::Host);
+        let lighting = g915();
+        // A wave left to right on the keys and a colour cycle on the logo, by the ids PeriHub keeps.
+        let look = Look {
+            zones: vec![
+                ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) },
+                ZoneLook { zone: 0, effect: effect::CYCLE, color: None, period_ms: Some(5000), direction: None },
+            ],
+            keys: Vec::new(),
+        };
+        let mut host = Host::take(&mut dev, &lighting, look, ModeFeature::OnboardProfiles).unwrap();
+        assert!(state.lock().unwrap().host_mode);
+        let sent = calls(&state);
+        assert_eq!(sent[0], (feature::ONBOARD_PROFILES, 1, vec![2]), "host mode through 0x8100");
+        assert_eq!(sent[1], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
+        // The wave: 5000 ms in steps of 30 is 5010 (0x1392), its low byte in 6, the direction in 7, its high
+        // byte in 9; effect index 4 of zone 1, in RAM.
+        let wave = vec![1, 4, 0, 0, 0, 0, 0, 0, 0x92, 1, 0, 0x13, 1];
+        // The cycle: 5000 ms in steps of 992 is 4960 (0x1360), in bytes 5 and 6; effect index 2 of zone 0.
+        let cycle = vec![0, 2, 0, 0, 0, 0, 0, 0x13, 0x60, 0, 0, 0, 1];
+        let effects: Vec<Vec<u8>> =
+            sent.iter().filter(|c| c.0 == feature::RGB_EFFECTS && c.1 == 1).map(|c| c.2.clone()).collect();
+        assert_eq!(effects, vec![wave, cycle], "the keys first, the logo last");
+        // A ripple: colour in bytes 0–2, the period in 4–5 (the keyboard's own 50 ms).
+        state.lock().unwrap().calls.clear();
+        let ripple = Look { zones: vec![zone(1, effect::RIPPLE, Some(RED))], keys: Vec::new() };
+        host.show(&mut dev, &lighting, ripple).unwrap();
+        assert_eq!(calls(&state), vec![(feature::RGB_EFFECTS, 1, vec![1, 5, 0xFF, 0, 0, 0, 0, 0x32, 0, 0, 0, 0, 1])]);
+        // Given back: the lights, then the onboard profiles (1).
+        state.lock().unwrap().calls.clear();
+        give_back(&mut dev, ModeFeature::OnboardProfiles).unwrap();
+        assert_eq!(calls(&state), vec![(feature::RGB_EFFECTS, 5, vec![1]), (feature::ONBOARD_PROFILES, 1, vec![1])]);
+        assert!(!state.lock().unwrap().host_mode);
+    }
+
+    #[test]
+    fn colours_per_key_and_the_logo_work_on_a_g915_too() {
+        let (mut dev, state, _) = keyboard_with(G915_FEATURES);
+        dev.grant(Access::Host);
+        let lighting = g915();
+        let keys: Vec<(u8, Rgb)> = lighting.keys.iter().filter(|&&k| k != LOGO_KEY).map(|&k| (k, RED)).collect();
+        let look = Look { zones: vec![zone(1, effect::FIXED, Some(RED)), zone(0, effect::FIXED, Some(BLUE))], keys };
+        Host::take(&mut dev, &lighting, look, ModeFeature::OnboardProfiles).unwrap();
+        let sent = calls(&state);
+        // The logo's key gets the logo zone's colour in the frame (issue #30), the logo zone's effect comes last.
+        assert!(sent.contains(&(feature::PER_KEY_LIGHTING_V2, 6, vec![0, 0, 0xFF, LOGO_KEY])));
+        assert_eq!(sent.last(), Some(&(feature::RGB_EFFECTS, 1, vec![0, 1, 0, 0, 0xFF, 2, 0, 0, 0, 0, 0, 0, 1])));
     }
 }

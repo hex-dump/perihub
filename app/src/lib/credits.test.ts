@@ -3,7 +3,7 @@ import notices from "../../../THIRD-PARTY-NOTICES.md?raw";
 import { FACTS_ONLY, NOT_AFFILIATED, creditGroups } from "./credits";
 
 const all = creditGroups.flatMap((g) => g.credits);
-const shown = JSON.stringify(creditGroups) + NOT_AFFILIATED;
+const shown = JSON.stringify(creditGroups) + NOT_AFFILIATED();
 
 const section = (title: string) => {
   const start = notices.indexOf(`## ${title}`);
@@ -55,10 +55,10 @@ describe("credits", () => {
 
   it("lists the GPL projects with the facts taken from them, and says no code was copied", () => {
     const facts = section("Facts only, no code");
-    expect(facts).toContain(FACTS_ONLY.replace(/^.*?PeriHub took/, "PeriHub took").slice(0, 40));
+    expect(facts).toContain(FACTS_ONLY().replace(/^.*?PeriHub took/, "PeriHub took").slice(0, 40));
     const group = creditGroups.find((g) => g.id === "facts")!;
-    expect(group.intro).toBe(FACTS_ONLY);
-    expect(FACTS_ONLY.endsWith("No code was copied.")).toBe(true);
+    expect(group.intro).toBe(FACTS_ONLY());
+    expect(FACTS_ONLY().endsWith("No code was copied.")).toBe(true);
     for (const credit of group.credits) {
       expect(credit.notes.join(" "), credit.name).toContain("No code was copied.");
       expect(credit.license, credit.name).not.toBe("");
@@ -106,9 +106,9 @@ describe("credits", () => {
     ];
     for (const name of names) expect(shown, name).toContain(name);
     for (const vendor of ["SteelSeries", "Logitech", "Corsair", "ASUS", "Razer", "Glorious", "Roccat", "Pulsar", "Lamzu", "Cooler Master", "EVGA"]) {
-      expect(NOT_AFFILIATED, vendor).toContain(vendor);
+      expect(NOT_AFFILIATED(), vendor).toContain(vendor);
     }
-    expect(NOT_AFFILIATED).toContain("not affiliated");
+    expect(NOT_AFFILIATED()).toContain("not affiliated");
   });
 
   it("gives every entry a name, a link, a license and a note, once", () => {

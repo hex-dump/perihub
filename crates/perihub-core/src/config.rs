@@ -48,6 +48,45 @@ pub struct AppProfiles {
     pub rules: Vec<AppRule>,
 }
 
+/// Lighting driven by games (see [`crate::game_lighting`]). Off until the user turns it on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameLightingConfig {
+    pub enabled: bool,
+    /// Counter-Strike 2.
+    pub cs2: bool,
+    /// Dota 2.
+    pub dota2: bool,
+    /// A GameSense client game ID, set explicitly by the user. Empty leaves the API off.
+    pub gamesense: String,
+    /// The port of the listener on 127.0.0.1, which the games' cfg files name.
+    pub port: u16,
+    /// A secret every message from a game must carry: made at first use, written to the games' cfg files.
+    pub token: String,
+    /// The devices that take part, by key (see [`crate::game_lighting::Device`]).
+    pub devices: Vec<String>,
+    /// What each event of a game looks like.
+    pub events: crate::game_lighting::scene::Events,
+}
+
+/// The listener's default port.
+pub const GAME_LIGHTING_PORT: u16 = 38247;
+
+impl Default for GameLightingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            cs2: true,
+            dota2: true,
+            gamesense: String::new(),
+            port: GAME_LIGHTING_PORT,
+            token: String::new(),
+            devices: Vec::new(),
+            events: Default::default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -58,6 +97,8 @@ pub struct AppConfig {
     pub start_hidden: bool,
     pub lighting_presets: Vec<LightingPreset>,
     pub app_profiles: AppProfiles,
+    /// Lighting driven by games.
+    pub game_lighting: GameLightingConfig,
     /// Look for a new version on GitHub at startup (Windows).
     pub check_updates: bool,
     /// Macros run by PeriHub, started by buttons that send their trigger key.
@@ -65,6 +106,8 @@ pub struct AppConfig {
     /// The DPI PeriHub sets every time a Logitech device it knows by its features connects, by the
     /// device's settings key (see `UnsupportedDevice::settings_key`).
     pub logitech_dpi: std::collections::HashMap<String, u16>,
+    /// What PeriHub sets on the wheels and buttons of those devices every time they connect, by the same key.
+    pub logitech_controls: std::collections::HashMap<String, crate::hidpp::controls::ControlsWanted>,
     /// The last look PeriHub showed on a Logitech keyboard whose lights it drove, by the keyboard's
     /// settings key: shown in the editor again.
     pub logitech_looks: std::collections::HashMap<String, crate::hidpp::host::Look>,
@@ -72,6 +115,9 @@ pub struct AppConfig {
     /// their look in `logitech_looks` every time they connect, at every start too, until the user
     /// gives them back.
     pub logitech_drive: Vec<String>,
+    /// What the G keys, M keys and MR key of the Logitech keyboards PeriHub knows by their features run,
+    /// and whether PeriHub gets them, by settings key (see `crate::hidpp::gkeys`).
+    pub logitech_gkeys: std::collections::HashMap<String, crate::hidpp::gkeys::GKeySettings>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     pub qmk_keyboards: Vec<String>,
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
@@ -91,11 +137,14 @@ impl Default for AppConfig {
             start_hidden: false,
             lighting_presets: Vec::new(),
             app_profiles: AppProfiles::default(),
+            game_lighting: GameLightingConfig::default(),
             check_updates: true,
             software_macros: Vec::new(),
             logitech_dpi: std::collections::HashMap::new(),
+            logitech_controls: std::collections::HashMap::new(),
             logitech_looks: std::collections::HashMap::new(),
             logitech_drive: Vec::new(),
+            logitech_gkeys: std::collections::HashMap::new(),
             qmk_keyboards: Vec::new(),
             read_only: false,
             battery: Default::default(),

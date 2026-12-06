@@ -6,11 +6,13 @@ import type {
   api as Api, CorsairInfo, DeviceStatus, G300Info, LogitechLive, MouseInfo, PeripheralInfo, ReceiverReport,
   ReportDevice, UnsupportedReceiverDevice,
 } from "./api";
+import { t } from "./i18n/index.svelte";
+import type { MessageKey } from "./i18n/index.svelte";
 import { MAX_LINK, fitsGithubLink } from "./githubLink";
 import { errorText } from "./api";
 import { uniqueBy } from "./unique";
 import { describe } from "./g300";
-import { kindName } from "./logitechFeatures";
+import { english, kindName } from "./logitechFeatures";
 import { type Hidden, mergeHidden, redact } from "./redact";
 import {
   corsairTest, deviceKind, deviceRequestUrl, deviceTestFormUrl, g300Test, peripheralTest, RECORDING_HEADING,
@@ -88,7 +90,7 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
     for (const device of receiver.unsupported) {
       list.push({
         id: `logitech:${hex(receiver.product_id)}-${device.slot}`,
-        name: `Logitech ${device.name ?? kindName(device.kind)}`,
+        name: `Logitech ${device.name ?? kindName(device.kind, english)}`,
         state: device.dpi && !device.onboard ? "Experimental" : "Read-only",
         kind: logitechKind(device.kind),
         target: { type: "logitech", receiver, device },
@@ -143,16 +145,16 @@ export interface Probed {
 
 /** The readings to do for a device, by what it is. */
 function plan(c: Candidate): Reading[] {
-  const refresh: Reading = { label: "What PeriHub knows about it", state: "wait" };
+  const refresh: Reading = { label: t("settings.wizard.read.knows"), state: "wait" };
   switch (c.target.type) {
     case "mouse":
-      return [refresh, { label: "Profile, DPI and battery", state: "wait" }];
+      return [refresh, { label: t("settings.wizard.read.profileDpiBattery"), state: "wait" }];
     case "g300":
-      return [refresh, { label: "Active profile and DPI level", state: "wait" }];
+      return [refresh, { label: t("settings.wizard.read.activeProfile"), state: "wait" }];
     case "peripheral":
-      return [refresh, { label: "Settings and the answers of the device", state: "wait" }];
+      return [refresh, { label: t("settings.wizard.read.settingsAnswers"), state: "wait" }];
     case "logitech":
-      return [refresh, { label: "Battery and DPI", state: "wait" }];
+      return [refresh, { label: t("settings.wizard.read.batteryDpi"), state: "wait" }];
     default:
       return [refresh];
   }
@@ -198,41 +200,42 @@ export async function readDevice(
     const now = finding(candidates(status, unknown), start.id);
     if (!now) {
       present = false;
-      throw new Error("The device is not there any more. Plug it in again.");
+      throw new Error(t("settings.wizard.read.gone"));
     }
     candidate = now;
   });
   if (!present) {
-    for (let i = 1; i < readings.length; i++) skip(i, "Not done");
+    for (let i = 1; i < readings.length; i++) skip(i, t("settings.wizard.read.notDone"));
     return { candidate, live, readings };
   }
 
-  const t = candidate.target;
-  if (t.type === "mouse") {
+  const tg = candidate.target;
+  if (tg.type === "mouse") {
     await step(1, async () => {
       const l = await io.mouseLive();
-      return `profile ${l.active_profile}, DPI ${l.current_dpi}${l.battery ? `, battery ${l.battery.percent} %` : ""}`;
+      return `${t("settings.wizard.read.mouse", { profile: l.active_profile, dpi: l.current_dpi })}${l.battery ? t("settings.wizard.read.battery", { percent: l.battery.percent }) : ""}`;
     });
-  } else if (t.type === "g300") {
+  } else if (tg.type === "g300") {
     await step(1, async () => {
       const info = await io.g300Info();
       candidate = { ...candidate, target: { type: "g300", info } };
-      return `profile ${info.active_profile}, level ${info.active_level + 1}`;
+      return t("settings.wizard.read.g300", { profile: info.active_profile, level: info.active_level + 1 });
     });
-  } else if (t.type === "peripheral") {
+  } else if (tg.type === "peripheral") {
     await step(1, async () => {
-      const info = await io.peripheralInfo(t.info.key);
+      const info = await io.peripheralInfo(tg.info.key);
       candidate = { ...candidate, target: { type: "peripheral", info } };
-      return `${info.raw.length} requests and answers`;
+      return t("settings.wizard.read.answers", { count: info.raw.length });
     });
-  } else if (t.type === "logitech") {
-    if (t.receiver.open_slots.includes(t.device.slot)) {
+  } else if (tg.type === "logitech") {
+    if (tg.receiver.open_slots.includes(tg.device.slot)) {
       await step(1, async () => {
-        live = await io.logitechLive(t.receiver.product_id, t.device.slot);
-        return `${live.dpi === null ? "no DPI" : `DPI ${live.dpi}`}${live.battery ? `, battery ${live.battery.percent} %` : ""}`;
+        const l = await io.logitechLive(tg.receiver.product_id, tg.device.slot);
+        live = l;
+        return `${l.dpi === null ? t("settings.wizard.read.noDpi") : t("settings.wizard.read.dpi", { dpi: l.dpi })}${l.battery ? t("settings.wizard.read.battery", { percent: l.battery.percent }) : ""}`;
       });
     } else {
-      skip(1, "The device is asleep: wake it with a click and read again");
+      skip(1, t("settings.wizard.read.asleep"));
     }
   }
   return { candidate, live, readings };
@@ -386,6 +389,42 @@ export function checklist(c: Candidate): CheckItem[] {
     );
   }
   return items;
+}
+
+/** The words of a checklist item for the screen. The report keeps the English label (it is read by the maintainer). */
+const CHECK_KEYS: Record<string, MessageKey> = {
+  "The name and USB ID PeriHub shows are right": "settings.wizard.check.name",
+  "PeriHub finds it again after I unplug it and plug it back in": "settings.wizard.check.again",
+  "The DPI PeriHub shows matches the mouse": "settings.wizard.check.dpi",
+  "The polling rate PeriHub shows is right": "settings.wizard.check.polling",
+  "The buttons and profiles PeriHub shows match the mouse": "settings.wizard.check.buttons",
+  "The lighting PeriHub shows matches the mouse": "settings.wizard.check.leds",
+  "The lighting PeriHub shows matches the keyboard": "settings.wizard.check.ledsKeyboard",
+  "The keys and settings PeriHub shows match the keyboard": "settings.wizard.check.keys",
+  "What PeriHub shows matches the device": "settings.wizard.check.settings",
+  "A change I made in PeriHub took effect on the device (optional, at your own risk)": "settings.wizard.check.change",
+  "A change I kept was still there after unplugging the device (optional, at your own risk)": "settings.wizard.check.kept",
+};
+
+export function checkText(label: string): string {
+  const key = CHECK_KEYS[label];
+  return key ? t(key) : label;
+}
+
+/** The state of a candidate for the screen: the codes stay as they are for the logic. */
+export function stateText(state: string): string {
+  switch (state) {
+    case "Supported":
+      return t("settings.wizard.state.supported");
+    case "Experimental":
+      return t("settings.wizard.state.experimental");
+    case "Read-only":
+      return t("settings.wizard.state.readOnly");
+    case "Not supported yet":
+      return t("settings.wizard.state.notYet");
+    default:
+      return state;
+  }
 }
 
 /** The checklist as lines of the report: only what the user answered. */

@@ -10,6 +10,7 @@
   import { APEX_3_TKL } from "../lib/keyboardLayout.svelte";
   import { detectFormFactor, formFactorLabel } from "../lib/keyboardFormFactor";
   import { ZONES } from "../lib/effects";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     info: KeyboardInfo | null;
@@ -57,28 +58,28 @@
   <div class="col tight grow">
     <h1>SteelSeries Apex 3 TKL</h1>
     <span class="muted small">
-      {#if info}USB · Onboard keymap and {ZONES}-zone RGB lighting{:else}Not connected: lighting settings will be applied when it is plugged in{/if}
+      {#if info}{t("devices.keyboard.connectedSub", { zones: ZONES })}{:else}{t("devices.keyboard.offlineSub")}{/if}
     </span>
     <KeyboardLayout deviceKey={APEX_3_TKL} drawn />
   </div>
-  <div class="telemetry" aria-label="Keyboard state">
+  <div class="telemetry" aria-label={t("devices.keyboard.state")}>
     <div class="metric">
-      <span class="metric-label">Status</span>
+      <span class="metric-label">{t("devices.keyboard.status")}</span>
       {#if info}
-        <Status kind="ok" label="Connected" />
+        <Status kind="ok" label={t("devices.keyboard.connected")} />
       {:else}
-        <strong class="metric-val muted">Offline</strong>
+        <strong class="metric-val muted">{t("devices.keyboard.offline")}</strong>
       {/if}
     </div>
     <span class="metric-sep" aria-hidden="true"></span>
     <div class="metric">
-      <span class="metric-label">Size</span>
+      <span class="metric-label">{t("devices.keyboard.size")}</span>
       <strong class="metric-val">{formFactorLabel(detectedFormFactor)} · {ZONES} RGB</strong>
     </div>
     {#if info}
       <span class="metric-sep" aria-hidden="true"></span>
       <div class="metric">
-        <span class="metric-label">Firmware</span>
+        <span class="metric-label">{t("devices.common.firmware")}</span>
         <strong class="metric-val">{info.firmware}</strong>
       </div>
     {/if}
@@ -90,8 +91,7 @@
 {/if}
 {#if unsupported && !info}
   <div class="notice info">
-    <b>{unsupported} connected.</b> PeriHub supports only the Apex 3 TKL for now, and it sends nothing to this keyboard
-    until someone has tested it. If you can help, see issue #9 on PeriHub's GitHub page.
+    <b>{t("devices.keyboard.unsupportedLead", { name: unsupported })}</b> {t("devices.keyboard.unsupportedBody")}
   </div>
 {/if}
 
@@ -114,13 +114,13 @@
     }}
   />
   <p class="small muted deck-hint">
-    Click any key to select it for remapping and highlight its RGB zone (Z{selectedZone + 1}).
+    {t("devices.keyboard.hint", { zone: selectedZone + 1 })}
   </p>
 </div>
 
 <div class="workspace">
   <div class="pane">
-    <h2 class="pane-title">Lighting</h2>
+    <h2 class="pane-title">{t("devices.keyboard.lighting")}</h2>
     <KeyboardLighting
       connected={!!info}
       bind:selectedZone
@@ -133,14 +133,14 @@
   </div>
 
   <div class="pane">
-    <h2 class="pane-title">Keys &amp; Macros</h2>
+    <h2 class="pane-title">{t("devices.keyboard.keysAndMacros")}</h2>
     {#if info}
       <KeyboardKeys
         bind:selected={selectedKey}
         onhelpers={(h) => (keyHelpers = h)}
       />
     {:else}
-      <div class="notice info">Connect the keyboard to edit its key mapping and macros.</div>
+      <div class="notice info">{t("devices.keyboard.connectToEdit")}</div>
     {/if}
   </div>
 </div>

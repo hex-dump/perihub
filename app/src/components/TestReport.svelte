@@ -4,6 +4,7 @@
   import { api, errorText, type MouseInfo, type WriteEntry } from "../lib/api";
   import { reportVersion, testFormUrl, testReport } from "../lib/testReport";
   import { fitsGithubLink } from "../lib/githubLink";
+  import { t } from "../lib/i18n/index.svelte";
   import { readOnly, withWriteLog } from "../lib/readOnly.svelte";
 
   interface Props {
@@ -77,22 +78,22 @@
 <div class="row wrap" class:compact>
   {#if compact}
     <button type="button" class="primary" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
-      Send test report
+      {t("settings.testReport.send")}
     </button>
     <button type="button" class="ghost" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
-      {copied ? "Copied" : "Copy test report"}
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
     </button>
   {:else}
     <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
-      {copied ? "Copied" : "Copy test report"}
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
     </button>
     <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
-      Open test form
+      {t("settings.testReport.open")}
     </button>
   {/if}
 </div>
 {#if pasted}
-  <div class="notice info report-note">The report is too long for a link: PeriHub copied it. In the form, click in the Test report box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V).</div>
+  <div class="notice info report-note">{t("settings.testReport.pasted")}</div>
 {/if}
 {#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}
 

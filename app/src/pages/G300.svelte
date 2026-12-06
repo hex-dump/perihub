@@ -2,10 +2,11 @@
   // Logitech G300: its three profiles as stored in the mouse. A profile can be edited and saved, and
   // the save is undone unless it is kept.
   import { onDestroy } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import {
     api, errorText, type G300Info, type G300Settings, type KeyInfo,
   } from "../lib/api";
-  import { BUTTON_NAMES, action, colorName, describe } from "../lib/g300";
+  import { buttonNames, action, colorName, describe } from "../lib/g300";
   import { g300Test } from "../lib/testReport";
   import Status from "../components/Status.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
@@ -91,7 +92,7 @@
   }
 
   function save(number: number, settings: G300Settings) {
-    return run("Saving to the mouse…", async () => {
+    return run(t("mouse.g300.saving"), async () => {
       live = await api.g300Save(number, settings);
       editing = null;
       confirmKeep = true;
@@ -102,51 +103,48 @@
     confirmKeep = false;
     try {
       await api.g300KeepChanges();
-      message = "Changes kept.";
+      message = t("mouse.g300.kept");
     } catch (e) {
-      error = `The save could not be kept: ${errorText(e)} PeriHub puts the backup back when a change is not kept, so check the device's current settings.`;
+      error = t("mouse.page.keepFailed", { error: errorText(e) });
     }
   }
 
   function undo() {
     confirmKeep = false;
-    return run("Putting the backup back…", async () => {
+    return run(t("mouse.page.puttingBack"), async () => {
       live = await api.g300UndoLastWrite();
-      message = "Changes undone: the backup is back on the mouse.";
+      message = t("mouse.page.undone");
     });
   }
 </script>
 
 <header class="page-head">
-  <h1>Logitech G300</h1>
-  {#if info && !info.editable}<Status kind="readonly" label="Read-only" chip />{/if}
+  <h1>{t("mouse.g300.title")}</h1>
+  {#if info && !info.editable}<Status kind="readonly" label={t("mouse.page.readOnly")} chip />{/if}
 </header>
 
 {#if connectError && !info}<div class="notice error" role="alert">{connectError}</div>{/if}
 
 {#if info?.editable}
   <div class="notice info">
-    <b>Press Edit on a profile to change it.</b> PeriHub backs up the three profiles before every save, reads the save
-    back and asks whether to keep it: without an answer the backup goes back after 15 seconds. Quit Logitech Gaming
-    Software first, which keeps its own copy of the profiles. Saving was confirmed on a real G300; if something does
-    not work on yours, please send a test report.
+    <b>{t("mouse.g300.edit.title")}</b> {t("mouse.g300.edit.body")}
     <div class="row report">
       <DeviceTestReport fields={(version, system) => g300Test(info!, describe, version, system)} />
     </div>
   </div>
 {:else if info}
-  <ExperimentalNotice lead="Read-only:" summary="PeriHub shows the three profiles and changes nothing.">
+  <ExperimentalNotice lead={t("mouse.page.roLead")} summary={t("mouse.g300.ro.summary")}>
     {#snippet actions()}
       <DeviceTestReport compact fields={(version, system) => g300Test(info!, describe, version, system)} />
     {/snippet}
-    <b>Read-only.</b> PeriHub shows the three profiles stored in the G300 and changes nothing.
+    <b>{t("mouse.page.ro.title")}</b> {t("mouse.g300.ro.body")}
   </ExperimentalNotice>
   {#if info.pending_undo}
-    <p class="small pending"><b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged.</p>
+    <p class="small pending"><b>{t("mouse.page.pendingUndo.title")}</b> {t("mouse.g300.pending")}</p>
   {/if}
 {/if}
 {#if confirmKeep}
-  <KeepChangesDialog model="G300" checkText="move it, try the buttons and DPI you changed" onkeep={keep} onundo={undo} />
+  <KeepChangesDialog model="G300" checkText={t("mouse.g300.checkText")} onkeep={keep} onundo={undo} />
 {/if}
 {#if busy}<div class="notice info">{busy}</div>{/if}
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
@@ -160,20 +158,20 @@
       {@const customName = profileName(G300_KEY, profile.number)}
       <section class="card" class:active>
         <h2>
-          Profile {profile.number}
+          {t("mouse.page.profileN", { n: profile.number })}
           {#if customName}<span class="custom-name">— {customName}</span>{/if}
-          {#if active}<Status kind="ok" label="Active" chip title="The profile the mouse is using now" />{/if}
+          {#if active}<Status kind="ok" label={t("mouse.page.active")} chip title={t("mouse.page.activeTitle")} />{/if}
           <button
             class="tiny ghost"
             disabled={!!busy}
             onclick={() => startRename(profile.number)}
-            aria-label={customName ? `Rename Profile ${profile.number}` : `Name Profile ${profile.number}`}
-            title="Name this profile in PeriHub (kept in the app only, not saved to the mouse)"
+            aria-label={customName ? t("mouse.g300.renameAria", { n: profile.number }) : t("mouse.g300.nameAria", { n: profile.number })}
+            title={t("mouse.g300.nameTitle")}
           >
-            {customName ? "Rename" : "Name"}
+            {customName ? t("mouse.g300.rename") : t("mouse.g300.name")}
           </button>
           {#if info.editable && editing === null}
-            <button class="tiny edit" disabled={!!busy || confirmKeep || readOnly.on} onclick={() => (editing = profile.number)}>Edit</button>
+            <button class="tiny edit" disabled={!!busy || confirmKeep || readOnly.on} onclick={() => (editing = profile.number)}>{t("mouse.g300.editBtn")}</button>
           {/if}
         </h2>
         {#if renaming === profile.number}
@@ -181,8 +179,8 @@
             <input
               type="text"
               class="rename-input"
-              aria-label={`Name for Profile ${profile.number}`}
-              placeholder="Profile name"
+              aria-label={t("mouse.page.nameAria", { n: profile.number })}
+              placeholder={t("mouse.g300.profileName")}
               maxlength={MAX_PROFILE_NAME_LENGTH}
               bind:value={renameDraft}
               use:focusInput
@@ -192,29 +190,29 @@
           </form>
         {/if}
         {#if editing === profile.number}
-          <G300ProfileEditor {profile} {keys} names={BUTTON_NAMES} describe={action} busy={!!busy}
+          <G300ProfileEditor {profile} {keys} names={buttonNames()} describe={action} busy={!!busy}
             onsave={(settings) => save(profile.number, settings)} oncancel={() => (editing = null)} />
         {:else}
         <dl>
-          <dt>Light</dt>
+          <dt>{t("mouse.g300.light")}</dt>
           <dd><span class="swatch" style:background={profile.color}></span>{colorName(profile.color)}</dd>
-          <dt>Report rate</dt>
-          <dd>{profile.report_rate_hz ? `${profile.report_rate_hz} Hz` : "unknown"}</dd>
-          <dt>DPI levels</dt>
+          <dt>{t("mouse.g300.reportRate")}</dt>
+          <dd>{profile.report_rate_hz ? `${profile.report_rate_hz} Hz` : t("mouse.g300.unknown")}</dd>
+          <dt>{t("mouse.perf.dpiLevels")}</dt>
           <dd>
             {#each profile.dpi_levels as dpi, i (i)}
               <span class="level" class:current={active && i === info.active_level}>
-                {dpi}{#if i === profile.default_level}<span title="Default level">*</span>{/if}
+                {dpi}{#if i === profile.default_level}<span title={t("mouse.g300.defaultLevel")}>*</span>{/if}
               </span>
             {/each}
           </dd>
-          <dt>DPI shift</dt>
-          <dd>{profile.shift_dpi ? `${profile.shift_dpi} DPI` : "Off"}</dd>
+          <dt>{t("mouse.g300.dpiShift")}</dt>
+          <dd>{profile.shift_dpi ? t("mouse.g300.shiftValue", { dpi: profile.shift_dpi }) : t("mouse.color.off")}</dd>
         </dl>
         <table>
           <tbody>
             {#each profile.buttons as button, i (i)}
-              <tr><th>{BUTTON_NAMES[i]}</th><td>{action(button)}</td></tr>
+              <tr><th>{buttonNames()[i]}</th><td>{action(button)}</td></tr>
             {/each}
           </tbody>
         </table>
@@ -222,9 +220,9 @@
       </section>
     {/each}
   </div>
-  <p class="small muted">* default DPI level. The highlighted level is the one in use.</p>
+  <p class="small muted">{t("mouse.g300.legend")}</p>
 {:else if !connectError}
-  <div class="notice info">The G300 is not connected.</div>
+  <div class="notice info">{t("mouse.g300.notConnected")}</div>
 {/if}
 
 <style>
