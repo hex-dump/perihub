@@ -3,6 +3,7 @@
   // one click away: the same text a box used to show, kept in the page and revealed by the "Why?" button. Place it
   // in a row that wraps (a section's heading, a button bar): the explanation takes the row's full width below.
   import type { Snippet } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import Status from "./Status.svelte";
   import type { StatusKind } from "../lib/status";
 
@@ -17,7 +18,7 @@
     children: Snippet;
   }
 
-  let { note, kind = "experimental", label = "Why?", open = $bindable(false), children }: Props = $props();
+  let { note, kind = "experimental", label = t("shell.note.why"), open = $bindable(false), children }: Props = $props();
   const id = $props.id();
 </script>
 

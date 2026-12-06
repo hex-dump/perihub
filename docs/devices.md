@@ -114,8 +114,24 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     memory, and only to values the device says it accepts. Such devices forget it when they are
     turned off or fall asleep, so PeriHub sets it again when the device connects or wakes up (it
     checks every 10 seconds; a very short nap can go unnoticed), while PeriHub is running. Before the first change PeriHub asks you to tick
-    the **No warranty** box. Nobody has tried it on a real device yet: the MX Master 3S of
-    [issue #17](https://github.com/hex-dump/perihub/issues/17) is the first candidate.
+    the **No warranty** box. Tried on an MX Master 3S For Business through a Logi Bolt receiver on Windows
+    ([issue #179](https://github.com/hex-dump/perihub/issues/179)): the DPI it showed was right, setting it took
+    effect and **Back to the device's own DPI** worked. Whether PeriHub set it again after the mouse slept, and
+    whether the mouse keeps it without PeriHub, were not reported yet, so it stays experimental.
+  - 🧪 **Wheels and buttons**, on a device with SmartShift (0x2110), the high-resolution wheel (0x2121), the thumb
+    wheel (0x2150) or reprogrammable buttons (0x1b04) and no onboard profiles, such as the MX Master 3S: the wheel's
+    ratchet (ratchet or free spin, and the SmartShift threshold), high-resolution scrolling and its direction, the
+    thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
+    in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
+    back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
+    (0x1814) is shown, never changed: switching would take it away from this computer. Nobody has tried them on a
+    real device yet. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
+    Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
+    software actions wait for a test report. Rules can be for every app or for given apps: a button with rules for
+    given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
+    (it needs a program on each computer), switching Easy-Switch, diverting the scroll wheel, and writing the MX Keys
+    backlight (whether it is kept in the keyboard's memory is not known).
+    See [protocols/logitech-mouse-controls.md](protocols/logitech-mouse-controls.md).
   - 👁 Everything else is only read.
   - 👁 **Lighting**, on a device with the HID++ lighting features of the newer keyboards (0x8040
     brightness, 0x8071 effects by zone, 0x8081 per-key colours, 0x4540 layout): the brightness now, who

@@ -2,6 +2,8 @@
 //!
 //! References: libratbag (MIT) and data read from the real device.
 
+pub mod buttons;
+pub mod controls;
 pub mod direct;
 pub mod gkeys;
 pub mod host;
@@ -67,6 +69,14 @@ pub mod feature {
     pub const MKEYS: u16 = 0x8020;
     /// The MR key (macro recording) and its light.
     pub const MR: u16 = 0x8030;
+    /// Special keys and mouse buttons, version 4 and up: the controls and their remapping.
+    pub const REPROG_CONTROLS_V4: u16 = 0x1B04;
+    /// The ratchet of the scroll wheel (SmartShift).
+    pub const SMART_SHIFT: u16 = 0x2110;
+    /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
+    pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
+    pub const HIRES_WHEEL: u16 = 0x2121;
+    pub const THUMBWHEEL: u16 = 0x2150;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -121,6 +131,11 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::GKEY,
     feature::MKEYS,
     feature::MR,
+    feature::REPROG_CONTROLS_V4,
+    feature::SMART_SHIFT,
+    feature::SMART_SHIFT_ENHANCED,
+    feature::HIRES_WHEEL,
+    feature::THUMBWHEEL,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -187,7 +202,42 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     // How many M keys a keyboard has (Solaar reads it so). Not function 1, which lights them, nor 0x8010 and
     // 0x8030, whose function 0 no public source names a read (0x8030 function 0 lights the MR key).
     (feature::MKEYS, 0),
+    // The wheels, buttons and Easy-Switch of the MX mice (docs/protocols/logitech-mouse-controls.md): SmartShift
+    // (0), the high-resolution wheel's capabilities, mode and ratchet switch (0, 1, 3), the thumb wheel's status (1),
+    // the controls' count, information and reporting (0, 1, 2).
+    (feature::SMART_SHIFT, 0),
+    (feature::SMART_SHIFT_ENHANCED, 1),
+    (feature::HIRES_WHEEL, 0),
+    (feature::HIRES_WHEEL, 1),
+    (feature::HIRES_WHEEL, 3),
+    (feature::THUMBWHEEL, 1),
+    (feature::REPROG_CONTROLS_V4, 0),
+    (feature::REPROG_CONTROLS_V4, 1),
+    (feature::REPROG_CONTROLS_V4, 2),
 ];
+
+/// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
+/// (0x03) a control's presses, and the same with its movement (raw XY, 0x22 and 0x33). Never a persistent divert.
+pub const REPORTING_FLAGS_SENT: [u8; 5] = [0x00, 0x02, 0x03, 0x22, 0x33];
+
+/// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
+/// function 1, the device would leave this one); 0x1B04 function 3 with reporting flags other than
+/// [`REPORTING_FLAGS_SENT`] or anything after the remapping (persistent divert, forced raw XY, analytics), and a
+/// divert of the left button (see docs/protocols/logitech-mouse-controls.md).
+fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
+    let reporting = || {
+        let flags = params.get(2).copied().unwrap_or(0);
+        let Some(&[hi, lo]) = params.get(..2) else { return true };
+        let cid = u16::from_be_bytes([hi, lo]);
+        !REPORTING_FLAGS_SENT.contains(&flags)
+            || params.iter().skip(5).any(|&b| b != 0)
+            || cid == controls::LEFT_BUTTON
+            || (flags != 0 && !controls::software_button(cid))
+            || (flags & 0x20 != 0 && cid != 0xc3)
+    };
+    (feature == feature::CHANGE_HOST && function != 0)
+        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && reporting())
+}
 
 /// Functions that read or change, by their first parameter: 0 reads ("get"), anything else changes
 /// (see docs/protocols/logitech-keyboard-lighting.md). A read-only device gets them only with 0.
@@ -922,7 +972,7 @@ impl HidppDevice {
                     self.keep_event(&report[..n]);
                 }
             }
-            if !any && Instant::now() >= deadline {
+            if (!any || wait_ms > 0) && Instant::now() >= deadline {
                 break;
             }
         }
@@ -956,6 +1006,9 @@ impl HidppDevice {
         // Every call that is not a read changes something, if only in RAM: none in read-only mode.
         let change =
             (!is_read_call(feature, function, params)).then(|| format!("HID++ {feature:#06x} function {function}"));
+        if is_never_sent(feature, function, params) {
+            return Err(Error::Invalid(format!("PeriHub never sends HID++ {feature:#06x} function {function}")));
+        }
         if let Some(kind) = &change {
             crate::writes::allow(&self.label, kind, params)?;
         }

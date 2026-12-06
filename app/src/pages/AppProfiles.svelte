@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, debounce, errorText, type AppProfiles, type DeviceStatus, type InstalledGame, type ProfilesInfo } from "../lib/api";
+    import { t } from "../lib/i18n/index.svelte";
   import { logitechMouseKey, profileName } from "../lib/profileNames.svelte";
 
   interface Props {
@@ -61,7 +62,7 @@
       copied = true;
       setTimeout(() => (copied = false), 2000);
     } catch {
-      error = "The command could not be copied: select it and copy it by hand.";
+      error = t("settings.appProfiles.copyFailed");
     }
   }
 
@@ -108,14 +109,19 @@
 
   function addGame(game: InstalledGame) {
     if (profiles.rules.some((r) => r.app.toLowerCase() === game.app.toLowerCase())) {
-      gameMessage = `There is already a rule for ${game.app}.`;
+      gameMessage = t("settings.appProfiles.exists", { app: game.app });
       return;
     }
     profiles.rules.push({ app: game.app, lighting: null, mouse_profile: null });
     changed();
     gameMessage = game.certain
-      ? `Rule added for ${game.name}.`
-      : `Rule added for ${game.name}. The app name is a guess: check it against "App in focus" while the game runs.`;
+            ? t("settings.appProfiles.added", { name: game.name })
+      : t("settings.appProfiles.addedGuess", { name: game.name });
+  }
+
+    function profileLabel(n: number, customName: string): string {
+    const base = customName ? t("settings.appProfiles.profileNamed", { n, name: customName }) : t("settings.appProfiles.profile", { n });
+    return profileEnabled(n) ? base : t("settings.appProfiles.profileDisabled", { profile: base });
   }
 
   function removeRule(i: number) {
@@ -132,12 +138,11 @@
 </script>
 
 <header class="page-head">
-  <h1>App profiles</h1>
+  <h1>{t("settings.appProfiles.title")}</h1>
 </header>
 
 <p class="lead">
-  Change the keyboard lighting and the mouse profile automatically while an app or a game is in focus.
-  When you switch to an app without a rule, both go back to how they were.
+  {t("settings.appProfiles.lead")}
 </p>
 
 <div class="col gap">
@@ -161,79 +166,79 @@
         <p>{info.support.reason}</p>
         <code class="command">{command}</code>
         <div class="row">
-          <button onclick={() => copyCommand(command)}>{copied ? "Copied" : "Copy command"}</button>
+          <button onclick={() => copyCommand(command)}>{copied ? t("settings.testReport.copied") : t("settings.appProfiles.copyCommand")}</button>
         </div>
       </div>
     {:else}
       <div class="card col">
         <label class="row">
           <input type="checkbox" bind:checked={profiles.enabled} onchange={changed} />
-          Switch automatically
+          {t("settings.appProfiles.switch")}
         </label>
         <span class="small muted">
-          App in focus: <code>{focused ?? "none"}</code>
-          {info.support.desktop === "Windows" ? "(executable name)" : "(window class)"}
+          {t("settings.appProfiles.focus.a")}<code>{focused ?? t("settings.appProfiles.none")}</code>
+          {info.support.desktop === "Windows" ? t("settings.appProfiles.exeName") : t("settings.appProfiles.windowClass")}
         </span>
       </div>
 
       <div class="card col">
-        <h2>Rules</h2>
+        <h2>{t("settings.appProfiles.rules")}</h2>
         {#if profiles.rules.length}
           <div class="rules">
-            <span class="small muted">App</span>
-            <span class="small muted">Keyboard lighting</span>
-            <span class="small muted">Mouse profile</span>
+            <span class="small muted">{t("settings.appProfiles.colApp")}</span>
+            <span class="small muted">{t("settings.appProfiles.colLighting")}</span>
+            <span class="small muted">{t("settings.appProfiles.colMouse")}</span>
             <span></span>
             {#each profiles.rules as rule, i (i)}
-              <input list="recent-apps" aria-label="App or game" placeholder={info.support.desktop === "Windows" ? "game.exe" : "window class"}
+              <input list="recent-apps" aria-label={t("settings.appProfiles.appOrGame")} placeholder={info.support.desktop === "Windows" ? "game.exe" : t("settings.appProfiles.windowClass2")}
                 value={rule.app} oninput={(e) => { rule.app = value(e); changed(); }} />
               <select value={rule.lighting ?? ""} onchange={(e) => { rule.lighting = value(e) || null; changed(); }}>
-                <option value="">Don't change</option>
+                <option value="">{t("settings.appProfiles.dontChange")}</option>
                 {#each info.presets as name (name)}
                   <option value={name}>{name}</option>
                 {/each}
               </select>
               <select value={rule.mouse_profile === null ? "" : String(rule.mouse_profile)} disabled={!mouseProfiles}
                 onchange={(e) => { rule.mouse_profile = value(e) ? Number(value(e)) : null; changed(); }}>
-                <option value="">Don't change</option>
+                <option value="">{t("settings.appProfiles.dontChange")}</option>
                 {#each Array.from({ length: mouseProfiles }, (_, n) => n + 1) as n (n)}
                   {@const customName = mouseKey ? profileName(mouseKey, n) : ""}
                   <option value={String(n)} disabled={!profileEnabled(n)}>
-                    Profile {n}{customName ? ` — ${customName}` : ""}{profileEnabled(n) ? "" : " (disabled on mouse)"}
+                    {profileLabel(n, customName)}
                   </option>
                 {/each}
               </select>
-              <button class="ghost" aria-label="Remove rule" title="Remove" onclick={() => removeRule(i)}>×</button>
+              <button class="ghost" aria-label={t("settings.appProfiles.removeRule")} title={t("settings.appProfiles.remove")} onclick={() => removeRule(i)}>×</button>
             {/each}
           </div>
           <datalist id="recent-apps">
             {#each recentApps as app (app)}<option value={app}></option>{/each}
           </datalist>
         {:else}
-          <p class="empty">No rules yet. Add one for an app or a game, or pick from your installed games.</p>
+          <p class="empty">{t("settings.appProfiles.noRules")}</p>
         {/if}
         <div class="row">
-          <button onclick={addRule}>Add rule</button>
-          <button onclick={openGames}>Add from installed games</button>
-          <span class="small muted">The new rule starts with the last app you used: switch to the game, then come back here.</span>
+          <button onclick={addRule}>{t("settings.appProfiles.addRule")}</button>
+          <button onclick={openGames}>{t("settings.appProfiles.addGames")}</button>
+          <span class="small muted">{t("settings.appProfiles.newRule")}</span>
         </div>
         {#if pickingGame}
           <div class="col games">
-            <input type="search" placeholder="Search games" aria-label="Search games" bind:value={gameSearch} />
+            <input type="search" placeholder={t("settings.appProfiles.searchGames")} aria-label={t("settings.appProfiles.searchGames")} bind:value={gameSearch} />
             {#if gameMessage}<div class="notice info">{gameMessage}</div>{/if}
             {#if !games}
-              <p class="loading">Looking for games…</p>
+              <p class="loading">{t("settings.appProfiles.lookingGames")}</p>
             {:else if !games.length}
-              <p class="muted small">No games found. PeriHub looks at Steam, the Epic Games Launcher, Lutris and Heroic.</p>
+              <p class="muted small">{t("settings.appProfiles.noGames")}</p>
             {:else if !shownGames.length}
-              <p class="muted small">No game matches.</p>
+              <p class="muted small">{t("settings.appProfiles.noMatch")}</p>
             {:else}
               <ul class="game-list">
                 {#each shownGames as game (game.launcher + game.app + game.name)}
                   <li>
                     <button class="ghost game" onclick={() => addGame(game)}>
                       <span>{game.name}</span>
-                      <span class="small muted">{game.launcher} · <code>{game.app}</code>{game.certain ? "" : " · not sure"}</span>
+                      <span class="small muted">{game.launcher} · <code>{game.app}</code>{game.certain ? "" : t("settings.appProfiles.notSure")}</span>
                     </button>
                     {#if game.note}<span class="small muted">{game.note}</span>{/if}
                   </li>
@@ -243,28 +248,26 @@
           </div>
         {/if}
         {#if !info.presets.length}
-          <p class="muted small">To change the keyboard lighting, first save a lighting on the Apex 3 TKL page (Lighting → Saved lightings).</p>
+          <p class="muted small">{t("settings.appProfiles.needPreset")}</p>
         {/if}
         {#if usesDisabledProfile}
           <p class="muted small">
-            Rules set to a disabled profile are skipped: enable the profile on the Mouse page or pick an enabled one.
+            {t("settings.appProfiles.disabledSkipped")}
           </p>
         {/if}
         {#if mouse && !mouseControllable}
           <p class="muted small">
             {#if mouse.bluetooth !== null}
-              PeriHub only reads a mouse over Bluetooth, so the {mouse.model}'s profile cannot be switched here. Use its
-              LIGHTSPEED receiver or USB cable.
+              {t("settings.appProfiles.bluetooth", { model: mouse.model })}
             {:else}
-              PeriHub switches profiles by itself only on mice whose memory format has been tested, so the {mouse.model}'s
-              profile cannot be switched here yet.
+              {t("settings.appProfiles.untested", { model: mouse.model })}
             {/if}
           </p>
         {/if}
       </div>
     {/if}
   {:else if !error}
-    <p class="loading">Reading app profiles…</p>
+    <p class="loading">{t("settings.appProfiles.reading")}</p>
   {/if}
 </div>
 

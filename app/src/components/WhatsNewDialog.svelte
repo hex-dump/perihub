@@ -2,6 +2,8 @@
   // The release notes of one version: its summary and the title of each entry, with a link to the full
   // notes. Esc or Close closes it and focus goes back to what opened it.
   import { onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
+  import type { MessageKey } from "../lib/i18n/index.svelte";
   import { api, errorText } from "../lib/api";
   import type { ReleaseNotes } from "../lib/changelog";
 
@@ -13,15 +15,15 @@
   let { notes, onclose }: Props = $props();
 
   /** The headings of the release notes on GitHub (tools/release.py). */
-  const HEADINGS: Record<string, { label: string; tone: string }> = {
-    "New devices": { label: "New devices", tone: "accent" },
-    Added: { label: "New features", tone: "ok" },
-    Performance: { label: "Performance", tone: "ok" },
-    Changed: { label: "Changes", tone: "neutral" },
-    Fixed: { label: "Bug fixes", tone: "warn" },
-    Security: { label: "Security", tone: "bad" },
-    Removed: { label: "Removed", tone: "neutral" },
-    "Known limitations": { label: "Known limitations", tone: "warn" },
+  const HEADINGS: Record<string, { label: MessageKey | null; tone: string }> = {
+    "New devices": { label: "dialogs.whatsNew.heading.newDevices", tone: "accent" },
+    Added: { label: "dialogs.whatsNew.heading.added", tone: "ok" },
+    Performance: { label: "dialogs.whatsNew.heading.performance", tone: "ok" },
+    Changed: { label: "dialogs.whatsNew.heading.changed", tone: "neutral" },
+    Fixed: { label: "dialogs.whatsNew.heading.fixed", tone: "warn" },
+    Security: { label: "dialogs.whatsNew.heading.security", tone: "bad" },
+    Removed: { label: "dialogs.whatsNew.heading.removed", tone: "neutral" },
+    "Known limitations": { label: "dialogs.whatsNew.heading.limitations", tone: "warn" },
   };
 
   const url = $derived(`https://github.com/hex-dump/perihub/releases/tag/v${notes.version}`);
@@ -76,27 +78,27 @@
     <div class="row head">
       <div class="col head-title grow">
         <div class="row title-row">
-          <h2 id="whats-new-title">What's new in PeriHub {notes.version}</h2>
+          <h2 id="whats-new-title">{t("dialogs.whatsNew.title", { version: notes.version })}</h2>
           <span class="ver-badge">v{notes.version}</span>
         </div>
-        <span class="muted small">Released {notes.date}</span>
+        <span class="muted small">{t("dialogs.whatsNew.released", { date: notes.date })}</span>
       </div>
-      <button bind:this={closeButton} onclick={onclose}>Close</button>
+      <button bind:this={closeButton} onclick={onclose}>{t("dialogs.close")}</button>
     </div>
 
     <!-- Focusable so the keyboard can scroll it. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="body col" role="region" aria-label="Release notes" tabindex="0">
+    <div class="body col" role="region" aria-label={t("dialogs.whatsNew.region")} tabindex="0">
       {#if notes.summary}
         <p class="summary">{notes.summary}</p>
       {/if}
       <div class="sections">
         {#each notes.sections as section (section.name)}
           {#if section.titles.length}
-            {@const meta = HEADINGS[section.name] ?? { label: section.name, tone: "neutral" }}
+            {@const meta = HEADINGS[section.name] ?? { label: null, tone: "neutral" }}
             <section class="section-card" data-tone={meta.tone}>
               <div class="section-head">
-                <h3>{meta.label}</h3>
+                <h3>{meta.label ? t(meta.label) : section.name}</h3>
                 <span class="count">{section.titles.length}</span>
               </div>
               <ul>
@@ -109,7 +111,7 @@
     </div>
 
     <div class="row foot">
-      <a href={url} onclick={openNotes}>Full release notes on GitHub</a>
+      <a href={url} onclick={openNotes}>{t("dialogs.whatsNew.full")}</a>
       {#if error}<span class="small" role="alert">{error}</span>{/if}
     </div>
   </div>

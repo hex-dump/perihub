@@ -12,6 +12,7 @@
   import KeyAccessPermission from "../components/KeyAccessPermission.svelte";
   import SoftMacros from "../components/SoftMacros.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
+  import { t, type MessageKey } from "../lib/i18n/index.svelte";
 
   interface Props {
     selected?: number | null;
@@ -44,7 +45,7 @@
   let layer = $state<0 | 1>(0);
   /** Unsaved changes, per layer: usage → new function. */
   let drafts = $state<[Record<number, KeyBinding>, Record<number, KeyBinding>]>([{}, {}]);
-  let busy = $state<string | null>("Reading the key mapping…");
+  let busy = $state<string | null>(t("devices.keys.reading"));
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
   /** Macros run by PeriHub, which a key can start. */
@@ -82,10 +83,10 @@
 
   function label(binding: KeyBinding | undefined): string {
     const m = macroOf(binding);
-    return m ? `Macro: ${m.name}` : bindingLabel(binding, layout.legends);
+    return m ? t("devices.keys.macro", { name: m.name }) : bindingLabel(binding, layout.legends);
   }
 
-  const keyName = (l: number, usage: number) => `${keyText(usage)}${l === 1 ? " with SteelSeries" : ""}`;
+  const keyName = (l: number, usage: number) => (l === 1 ? t("devices.keys.withSteelSeries", { key: keyText(usage) }) : keyText(usage));
 
   function factory(l: number, usage: number): KeyBinding {
     if (l === 0) return { type: "key", usage };
@@ -151,12 +152,12 @@
   );
 
   async function save() {
-    busy = "Saving to the keyboard…";
+    busy = t("devices.keys.saving");
     error = message = null;
     try {
       keymap = await api.applyKeymap(pending);
       drafts = [{}, {}];
-      message = "Key mapping saved to the keyboard.";
+      message = t("devices.keys.saved");
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -165,12 +166,12 @@
   }
 
   async function resetAll() {
-    busy = "Restoring factory keys…";
+    busy = t("devices.keys.restoringFactory");
     error = message = null;
     try {
       keymap = await api.resetKeymap();
       drafts = [{}, {}];
-      message = "All keys are back to their factory settings.";
+      message = t("devices.keys.factoryBack");
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -181,7 +182,7 @@
   let showBackups = $state(false);
 
   async function restoreBackup(id: string) {
-    busy = "Restoring the backup…";
+    busy = t("devices.keys.restoringBackup");
     error = message = null;
     try {
       const restored = await api.restoreKeyboardBackup(id);
@@ -197,18 +198,18 @@
   type Group = { name: string; keys: { usage: number; label: string }[] };
   const groups = $derived.by((): Group[] => {
     if (!catalog) return [];
-    const ranges: [string, (u: number) => boolean][] = [
-      ["Letters", (u) => u >= 0x04 && u <= 0x1d],
-      ["Numbers and symbols", (u) => (u >= 0x1e && u <= 0x38 && ![0x28, 0x29, 0x2a, 0x2b, 0x2c].includes(u)) || u === 0x64],
-      ["Special keys", (u) => [0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x39, 0x65].includes(u)],
-      ["Function keys F1–F24", (u) => (u >= 0x3a && u <= 0x45) || (u >= 0x68 && u <= 0x73)],
-      ["Navigation", (u) => u >= 0x46 && u <= 0x52],
-      ["Modifiers", (u) => u >= 0xe0 && u <= 0xe7],
-      ["Numpad", (u) => (u >= 0x53 && u <= 0x63) || u === 0x67 || u === 0x85],
-      ["International", (u) => u >= 0x87 && u <= 0x91],
+    const ranges: [MessageKey, (u: number) => boolean][] = [
+      ["devices.keys.group.letters", (u) => u >= 0x04 && u <= 0x1d],
+      ["devices.keys.group.numbers", (u) => (u >= 0x1e && u <= 0x38 && ![0x28, 0x29, 0x2a, 0x2b, 0x2c].includes(u)) || u === 0x64],
+      ["devices.keys.group.special", (u) => [0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x39, 0x65].includes(u)],
+      ["devices.keys.group.function", (u) => (u >= 0x3a && u <= 0x45) || (u >= 0x68 && u <= 0x73)],
+      ["devices.keys.group.navigation", (u) => u >= 0x46 && u <= 0x52],
+      ["devices.keys.group.modifiers", (u) => u >= 0xe0 && u <= 0xe7],
+      ["devices.keys.group.numpad", (u) => (u >= 0x53 && u <= 0x63) || u === 0x67 || u === 0x85],
+      ["devices.keys.group.international", (u) => u >= 0x87 && u <= 0x91],
     ];
     return ranges.map(([name, test]) => ({
-      name,
+      name: t(name),
       keys: catalog!.targets.filter((k) => test(k.usage)).map((k) => ({ usage: k.usage, label: keyText(k.usage) })),
     }));
   });
@@ -223,7 +224,7 @@
 
   function capSub(cap: KeyCap): string {
     const binding = current(layer, cap.usage);
-    if (layer === 0) return binding && !same(binding, factory(0, cap.usage)) ? `→ ${label(binding)}` : "";
+    if (layer === 0) return binding && !same(binding, factory(0, cap.usage)) ? t("devices.keys.arrow", { label: label(binding) }) : "";
     return label(binding);
   }
 
@@ -250,13 +251,13 @@
 <div class="col gap">
   <div class="row">
     <div class="segmented">
-      <button class:active={layer === 0} onclick={() => (layer = 0)}>Normal</button>
-      <button class:active={layer === 1} onclick={() => (layer = 1)}>With SteelSeries key</button>
+      <button class:active={layer === 0} onclick={() => (layer = 0)}>{t("devices.keys.normal")}</button>
+      <button class:active={layer === 1} onclick={() => (layer = 1)}>{t("devices.keys.withKey")}</button>
     </div>
     <span class="muted small grow">
       {layer === 0
-        ? "What each key does when you press it."
-        : "What each key does while you hold the SteelSeries key."}
+        ? t("devices.keys.normalHelp")
+        : t("devices.keys.layerHelp")}
     </span>
   </div>
 
@@ -266,35 +267,35 @@
 
   {#if keymap}
     <div class="row legend small muted">
-      <span><i class="custom"></i> Customized</span>
-      <span><i class="draft"></i> Not saved yet</span>
-      <span><i class="locked"></i> Not remappable</span>
+      <span><i class="custom"></i> {t("devices.keys.customized")}</span>
+      <span><i class="draft"></i> {t("devices.keys.notSavedYet")}</span>
+      <span><i class="locked"></i> {t("devices.keys.notRemappable")}</span>
     </div>
 
     <div class="card row editor">
       {#if selected === null}
-        <span class="muted">Select a key to change what it does.</span>
+        <span class="muted">{t("devices.keys.select")}</span>
       {:else}
         <div class="col tight">
-          <span class="small muted">Key</span>
-          <strong>{capLabel(selected, layout.legends, layout.physical)}{layer === 1 ? " (with SteelSeries)" : ""}</strong>
+          <span class="small muted">{t("devices.keys.key")}</span>
+          <strong>{capLabel(selected, layout.legends, layout.physical)}{layer === 1 ? t("devices.keys.withSteelSeriesSuffix") : ""}</strong>
         </div>
         <div class="col tight">
-          <span class="small muted">Function</span>
-          <strong>{selectedBinding?.type === "none" ? "Same as without SteelSeries" : label(selectedBinding) || "No effect"}</strong>
-          {#if selectedMacro}<span class="small muted">{softSummary(selectedMacro)} · sends {keyText(selectedMacro.key)}</span>{/if}
+          <span class="small muted">{t("devices.keys.function")}</span>
+          <strong>{selectedBinding?.type === "none" ? t("devices.keys.sameWithout") : label(selectedBinding) || t("devices.keys.noEffect")}</strong>
+          {#if selectedMacro}<span class="small muted">{t("devices.keys.macroSends", { summary: softSummary(selectedMacro), key: keyText(selectedMacro.key) })}</span>{/if}
         </div>
         <label class="field grow">
-          New function
+          {t("devices.keys.newFunction")}
           <select value={selectedValue} onchange={onTarget}>
-            <option value="" disabled>Choose a key…</option>
-            <option value="factory">Factory default</option>
+            <option value="" disabled>{t("devices.keys.choose")}</option>
+            <option value="factory">{t("devices.keys.factoryDefault")}</option>
             {#if soft}
-              <optgroup label="Macro run by PeriHub">
+              <optgroup label={t("devices.keys.softGroup")}>
                 {#each soft.macros as m (m.key)}
                   <option value="soft:{m.key}">{m.name}</option>
                 {/each}
-                {#if soft.free_keys.length}<option value="soft:new">New macro…</option>{/if}
+                {#if soft.free_keys.length}<option value="soft:new">{t("devices.keys.newMacro")}</option>{/if}
               </optgroup>
             {/if}
             {#each groups as group (group.name)}
@@ -312,7 +313,7 @@
               selectedMacro && selected !== null &&
               (editingSoft = { macro: JSON.parse(JSON.stringify(selectedMacro)), layer, usage: selected })}
           >
-            Edit macro…
+            {t("devices.keys.editMacro")}
           </button>
         {/if}
       {/if}
@@ -321,32 +322,30 @@
     {#if selectedMacro && selected !== null}
       {#if layer === 0}
         <div class="notice info">
-          This key no longer types “{capLabel(selected, layout.legends, layout.physical)}”. To keep it, start the macro from the SteelSeries layer instead
-          (“With SteelSeries key” above).
+          {t("devices.keys.noLongerTypes", { key: capLabel(selected, layout.legends, layout.physical) })}
         </div>
       {/if}
       <KeyAccessPermission
-        title="Starting macros from the keyboard needs permission to read what you type on it."
+        title={t("devices.keys.permission")}
         ongranted={refreshSoft}
       />
     {/if}
 
     <div class="row">
-      <ConfirmButton class="danger" disabled={!!busy || readOnly.on} onconfirm={resetAll} confirmLabel="Reset all keys?">
-        Reset all to factory
+      <ConfirmButton class="danger" disabled={!!busy || readOnly.on} onconfirm={resetAll} confirmLabel={t("devices.keys.resetConfirm")}>
+        {t("devices.keys.resetAll")}
       </ConfirmButton>
-      <button disabled={!!busy} onclick={() => (showBackups = true)}>Backups…</button>
+      <button disabled={!!busy} onclick={() => (showBackups = true)}>{t("devices.keys.backups")}</button>
       <div class="grow"></div>
       {#if pending.length}
-        <span class="muted small">{pending.length} unsaved {pending.length === 1 ? "change" : "changes"}</span>
-        <button disabled={!!busy} onclick={() => (drafts = [{}, {}])}>Discard</button>
+        <span class="muted small">{t("devices.keys.unsaved", { count: pending.length })}</span>
+        <button disabled={!!busy} onclick={() => (drafts = [{}, {}])}>{t("devices.keys.discard")}</button>
       {/if}
       <button class="primary" disabled={!pending.length || !!busy || readOnly.on} onclick={save}
-        title="Writes the key mapping to the keyboard's onboard memory: it then works on any computer, even without PeriHub">Save to keyboard</button>
+        title={t("devices.keys.saveTitle")}>{t("devices.keys.save")}</button>
     </div>
     <p class="muted small">
-      The mapping is stored in the keyboard's memory and works without PeriHub, on any computer, except keys that start
-      a macro run by PeriHub. A backup is created before every save.
+      {t("devices.keys.storedNote")}
     </p>
 
     {#if soft}<SoftMacros info={soft} onchange={refreshSoft} />{/if}

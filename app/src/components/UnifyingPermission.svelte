@@ -3,6 +3,7 @@
   // it comes through the same interface as HID++, so the permission opens that typing to every program
   // of the user: it comes with a full warning and can be removed. Shows nothing on Windows.
   import { onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { api, errorText, type ReceiverReport, type UnifyingAccess } from "../lib/api";
 
   interface Props {
@@ -50,64 +51,54 @@
 
 {#if access?.supported && receiver.denied && granted}
   <div class="notice info">
-    Permission given. PeriHub opens the {receiver.name} within a few seconds; if it does not, unplug it and plug it in
-    again.
+    {t("settings.unifying.given", { name: receiver.name })}
   </div>
 {:else if access?.supported && receiver.denied}
   <div class="notice warn col">
-    <strong>PeriHub cannot open your {receiver.name}.</strong>
+    <strong>{t("settings.unifying.cannot", { name: receiver.name })}</strong>
     <span>
-      On Linux, what you type on the keyboards paired with it, and what the paired mice do, comes through the same
-      channel PeriHub needs to talk to the devices. That is why PeriHub's own udev rule leaves it closed. To open it,
-      know what it means:
+      {t("settings.unifying.why")}
     </span>
     <ul>
       <li>
-        Linux cannot give this permission to PeriHub alone. <b>Every program that runs under your user account</b>
-        will be able to read <b>every key you press on the keyboards paired with this receiver</b>, in any app, even
-        while PeriHub is closed, and also on a keyboard you pair with it later.
+        {t("settings.keyAccess.p1.a")}<b>{t("settings.perm.everyProgram")}</b>{t("settings.keyAccess.p1.b")}<b>{t("settings.unifying.p1.c")}</b>{t("settings.unifying.p1.d")}
       </li>
       <li>
-        That includes <b>passwords, private messages and anything else you type</b>. A malicious or compromised
-        program (a downloaded script, a game mod, a browser extension with access to your system) could use it as a
-        keylogger without you noticing.
+        {t("settings.perm.includes.a")}<b>{t("settings.perm.includes.b")}</b>{t("settings.perm.includes.c")}
       </li>
       <li>
-        PeriHub itself only reads the answers of the devices it asks: everything else that arrives on that channel is
-        dropped at once, and never stored, logged or sent. The permission, though, stays until you remove it here.
+        {t("settings.unifying.itself")}
       </li>
-      <li>If Solaar is installed, its own rule already opens the receiver: then this is not needed.</li>
+      <li>{t("settings.unifying.solaar")}</li>
     </ul>
-    <span>Allow it only if you trust all the software you run. Your password will be asked to install the rule.</span>
+    <span>{t("settings.perm.trust")}</span>
     <label class="row">
       <input type="checkbox" bind:checked={understood} />
-      I understand that every program running as my user will be able to read what I type on keyboards paired with
-      this receiver.
+      {t("settings.unifying.understand")}
     </label>
     <div class="row">
       <button class="danger" disabled={!understood || busy} onclick={() => change(true)}>
-        {busy ? "Waiting for the password…" : "Allow PeriHub to open the receiver"}
+        {busy ? t("settings.perm.waitPassword") : t("settings.unifying.allow")}
       </button>
     </div>
   </div>
 {:else if access?.supported && revoked}
   <div class="notice info">
-    Permission removed. To finish, unplug the {receiver.name} and plug it in again (or restart the computer).
+    {t("settings.unifying.removed", { name: receiver.name })}
   </div>
 {:else if access?.supported && access.rule_installed}
   <div class="row small muted">
     <span class="grow">
-      Programs running as your user can read what is typed on the keyboards paired with your {receiver.name}, because
-      you allowed it in PeriHub.
+      {t("settings.unifying.allowed", { name: receiver.name })}
     </span>
-    <button class="danger" disabled={busy} onclick={() => change(false)}>Remove permission</button>
+    <button class="danger" disabled={busy} onclick={() => change(false)}>{t("settings.perm.remove")}</button>
   </div>
 {/if}
 {#if error}
   <div class="notice error col">
     <span>{error}</span>
     {#if access}
-      <span class="small">You can also run this in a terminal:</span>
+      <span class="small">{t("settings.perm.terminal")}</span>
       <code>{access.rule_installed ? access.manual_remove : access.manual_install}</code>
     {/if}
   </div>

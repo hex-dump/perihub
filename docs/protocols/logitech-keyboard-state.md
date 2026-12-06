@@ -29,4 +29,4 @@ Only reads (`READ_ONLY_CALLS` in `hidpp/mod.rs`, enforced by `Access::ReadOnly`)
 - 0x1982 function 1 **sets** the backlight (enabled, options, level, delays; a "no change" byte for the effects).
   Whether it is kept in the keyboard's memory is not documented. Not offered until a tester's report shows what the
   keyboard answers and whether the setting survives a power cycle.
-- 0x1B04 (reprogrammable keys) and the Fn keys: nothing is read yet.
+- A keyboard advertising 0x1B04 can report its controls. Fn assignments and software diversion are unavailable on MX Keys (#173) and MX Keys Mini (#181).

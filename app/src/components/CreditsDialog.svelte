@@ -2,6 +2,7 @@
   // Everyone PeriHub takes code, data or facts from, grouped, in a dialog that scrolls. Esc or Close
   // closes it and focus goes back to what opened it.
   import { onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { NOT_AFFILIATED, NOTICES_FILE, OWN_LICENSE, creditGroups } from "../lib/credits";
 
   interface Props {
@@ -52,16 +53,14 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title" bind:this={dialog}>
     <div class="row head">
-      <h2 id="credits-title" class="grow">Credits</h2>
-      <button bind:this={closeButton} onclick={onclose}>Close</button>
+      <h2 id="credits-title" class="grow">{t("dialogs.credits.title")}</h2>
+      <button bind:this={closeButton} onclick={onclose}>{t("dialogs.close")}</button>
     </div>
 
     <!-- Focusable so the keyboard can scroll it. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="body col" role="region" aria-label="List of credits" tabindex="0">
-      <p class="muted small">
-        PeriHub builds on the work of these projects. {NOTICES_FILE}
-      </p>
+    <div class="body col" role="region" aria-label={t("dialogs.credits.region")} tabindex="0">
+      <p class="muted small">{t("dialogs.credits.intro", { notices: NOTICES_FILE() })}</p>
 
       {#each creditGroups as group (group.id)}
         <section class="col" aria-labelledby="credits-{group.id}">
@@ -87,7 +86,7 @@
         </section>
       {/each}
 
-      <p class="muted small">{OWN_LICENSE} {NOT_AFFILIATED}</p>
+      <p class="muted small">{OWN_LICENSE()} {NOT_AFFILIATED()}</p>
     </div>
   </div>
 </div>

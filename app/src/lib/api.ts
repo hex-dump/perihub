@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t, type MessageKey } from "./i18n/index.svelte";
 
 // ---- Types shared with the Rust backend (same field names as serde) ----
 
@@ -590,6 +591,18 @@ export interface LogitechLive {
   gkeys?: GKeysLive | null;
   /** What a keyboard keeps in its onboard profiles, read once (read only), for the test report. */
   memory?: KeyboardMemory | null;
+  /** Its wheels, buttons and Easy-Switch, if it has those features (HID++ 0x2110, 0x2121, 0x2150, 0x1b04, 0x1814). */
+  controls?: MouseControls | null;
+  /** PeriHub may change its wheels and buttons (experimental). */
+  controls_changeable?: boolean;
+  /** What PeriHub sets on its wheels and buttons every time it connects. */
+  saved_controls?: ControlsWanted;
+  actions_changeable?: boolean;
+  software_buttons?: number[];
+  taken_buttons?: number[];
+  buttons_waiting?: string | null;
+  controls_error?: string | null;
+  restore_available?: boolean;
 }
 
 /** What the G keys, M keys and MR key run, by software macro trigger key (0: nothing). */
@@ -624,6 +637,81 @@ export interface KeyboardMemory {
   list: string[];
   profile: { sector: number; crc_ok: boolean; buttons: string[]; leds: string[] } | null;
 }
+
+/** A button or key of HID++ 0x1b04. */
+export interface MouseControl {
+  /** Control id, such as 0x53 for Back. */
+  cid: number;
+  task: number;
+  /** 0x10 reprogrammable, 0x20 divertable, 0x80 virtual… */
+  flags: number;
+  position: number;
+  group: number;
+  group_mask: number;
+  /** The control whose action it does now: its own id when it is not remapped. */
+  mapped_to: number;
+  /** 0x01 diverted, 0x04 persistently diverted, 0x10 raw XY diverted (set by another program); null: not read. */
+  reporting: number | null;
+  /** What it can be remapped to, its own id first; empty when it cannot be. */
+  targets: number[];
+}
+
+/** The wheels, buttons and Easy-Switch of a Logitech device PeriHub knows by its features. */
+export interface MouseControls {
+  /** 0x2110: free spin or ratchet, and the speed past which a ratcheted wheel spins freely (255: never). */
+  smartshift: { free_spin: boolean; threshold: number; default_threshold: number; enhanced?: boolean } | null;
+  hires_wheel: {
+    multiplier: number;
+    has_invert: boolean;
+    has_ratchet_switch: boolean;
+    high_resolution: boolean;
+    inverted: boolean;
+    /** Another program takes the wheel's movement. */
+    diverted: boolean;
+    ratchet: boolean | null;
+  } | null;
+  thumbwheel: { diverted: boolean; inverted: boolean } | null;
+  controls: MouseControl[];
+  /** Every reply as it came, for test reports. */
+  replies: string[];
+  read_errors: string[];
+}
+
+/** What PeriHub sets on a device's wheels and buttons every time it connects; null: the device's own. */
+export interface ControlsWanted {
+  smartshift: { free_spin: boolean; threshold: number } | null;
+  high_resolution: boolean | null;
+  wheel_inverted: boolean | null;
+  thumb_inverted: boolean | null;
+  remaps: { control: number; to: number }[];
+  actions?: ButtonRule[];
+}
+
+export type SoftwareButtonAction =
+  | { type: "keys"; modifiers: number; key: number }
+  | { type: "mouse"; buttons: number }
+  | { type: "media"; usage: number }
+  | { type: "dpi_shift"; dpi: number }
+  | { type: "dpi_cycle"; values: number[] }
+  | { type: "nothing" }
+  /** Thumb wheel only (control 0x2150): one notch every `step` units of rotation. */
+  | { type: "horizontal_scroll"; step: number }
+  | { type: "zoom"; step: number }
+  | { type: "volume"; step: number };
+
+export interface ButtonRule {
+  control: number;
+  app: string | null;
+  gesture: "up" | "down" | "left" | "right" | "tap" | null;
+  action: SoftwareButtonAction;
+}
+
+/** One change of a wheel or a button, as the core takes it. */
+export type ControlChange =
+  | { kind: "smart_shift"; free_spin: boolean; threshold: number }
+  | { kind: "hires_wheel"; high_resolution: boolean; inverted: boolean }
+  | { kind: "thumbwheel"; inverted: boolean }
+  | { kind: "remap"; control: number; to: number };
 
 export interface LightsLog {
   taken: number;
@@ -1150,6 +1238,13 @@ export const api = {
     invoke<void>("logitech_set_dpi", { receiverId, slot, dpi }),
   logitechResetDpi: (receiverId: number, slot: number) =>
     invoke<void>("logitech_reset_dpi", { receiverId, slot }),
+  /** Experimental: changes a wheel or a button in the device's RAM, and again every time it connects. */
+  logitechSetControl: (receiverId: number, slot: number, change: ControlChange) =>
+    invoke<void>("logitech_set_control", { receiverId, slot, change }),
+  logitechSetActions: (receiverId: number, slot: number, rules: ButtonRule[]) =>
+    invoke<void>("logitech_set_actions", { receiverId, slot, rules }),
+  logitechResetControls: (receiverId: number, slot: number) =>
+    invoke<void>("logitech_reset_controls", { receiverId, slot }),
   logitechDriveLights: (receiverId: number, slot: number, look: LightsLook) =>
     invoke<void>("logitech_drive_lights", { receiverId, slot, look }),
   logitechGiveBackLights: (receiverId: number, slot: number) =>
@@ -1309,15 +1404,15 @@ export function rawErrorText(error: unknown): string {
 
 /** Causes people meet often, and what to do about them. The first match wins; a message that
  * matches none is shown as it came. The raw text stays in brackets for reports and for the log. */
-const KNOWN_ERRORS: [RegExp, string][] = [
-  [/read-only mode is on/i, "Read-only mode is on, so nothing was sent to the device. Turn it off first if you want to change it."],
-  [/permission denied|access is denied|access denied/i, "PeriHub is not allowed to open this device. On Linux the udev rule is usually missing (see Settings); on Windows, close the maker's own software and try again."],
-  [/device or resource busy|resource busy|already in use|sharing violation/i, "Another program is using this device. Quit the maker's own software (G HUB, iCUE, Synapse...) and try again."],
-  [/turned off or asleep/i, "The device is turned off or asleep. Wake it by moving it, then try again."],
-  [/did not respond in time|timed out|timeout/i, "The device did not answer in time. If it is wireless, wake it by moving it, then try again."],
-  [/device not connected|no such device|not connected/i, "The device is not connected any more. Plug it back in and try again."],
-  [/different device answers/i, "A different device now answers in this receiver slot. Wait a moment, PeriHub looks again by itself."],
-  [/device busy/i, "The device is busy right now. Try again in a moment."],
+const KNOWN_ERRORS: [RegExp, MessageKey][] = [
+  [/read-only mode is on/i, "shell.error.readOnly"],
+  [/permission denied|access is denied|access denied/i, "shell.error.permission"],
+  [/device or resource busy|resource busy|already in use|sharing violation/i, "shell.error.busyOther"],
+  [/turned off or asleep/i, "shell.error.asleep"],
+  [/did not respond in time|timed out|timeout/i, "shell.error.timeout"],
+  [/device not connected|no such device|not connected/i, "shell.error.notConnected"],
+  [/different device answers/i, "shell.error.differentDevice"],
+  [/device busy/i, "shell.error.busy"],
 ];
 
 /** An error from the backend as a sentence a person can act on. */
@@ -1327,6 +1422,7 @@ export function errorText(error: unknown): string {
   if (/udev rule/i.test(raw)) return raw;
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(raw));
   if (!known) return raw;
+  const text = t(known[1]);
   // The raw text is not repeated when it says the same (e.g. "Read-only mode is on").
-  return raw.length < 30 && known[1].toLowerCase().startsWith(raw.toLowerCase()) ? known[1] : `${known[1]} (${raw})`;
+  return raw.length < 30 && text.toLowerCase().startsWith(raw.toLowerCase()) ? text : `${text} (${raw})`;
 }

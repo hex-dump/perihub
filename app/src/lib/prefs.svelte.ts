@@ -1,3 +1,4 @@
+import { LANGUAGE_KEY, currentLanguage, detectLanguage, isLanguageChoice, loadLanguage, type LanguageChoice } from "./i18n/index.svelte";
 import {
   ACCENT_KEY,
   CORNERS_KEY,
@@ -31,7 +32,17 @@ export const prefs = $state({
   theme: saved<ThemeChoice>(THEME_KEY, isTheme, "system"),
   accent: saved<AccentId>(ACCENT_KEY, isAccent, "orange"),
   corners: saved<CornerStyle>(CORNERS_KEY, isCornerStyle, "rounded"),
+  language: saved<LanguageChoice>(LANGUAGE_KEY, isLanguageChoice, "system"),
 });
+
+function systemLanguages(): readonly string[] {
+  return typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+}
+
+/** The language of the interface: the one chosen in Settings, or the system's. */
+export function resolvedLanguage() {
+  return prefs.language === "system" ? detectLanguage(systemLanguages()) : prefs.language;
+}
 
 function store(key: string, value: string) {
   try {
@@ -46,6 +57,18 @@ export function setTheme(theme: ThemeChoice) {
   store(THEME_KEY, theme);
   applyToDocument(prefs.theme, prefs.accent, prefs.corners);
   void setNativeTheme(theme);
+}
+
+/** Changes the language of the interface and keeps the choice. */
+export async function setLanguage(language: LanguageChoice) {
+  prefs.language = language;
+  store(LANGUAGE_KEY, language);
+  await loadLanguage(resolvedLanguage());
+}
+
+/** Loads the language of the interface. Call once at startup, before the first screen. */
+export async function initLanguage() {
+  if (currentLanguage() !== resolvedLanguage()) await loadLanguage(resolvedLanguage());
 }
 
 export function setAccent(accent: AccentId) {
