@@ -88,6 +88,9 @@ pub const MODELS: &[MouseModel] = &[
     // its cable id 0xC09A. They use profile format 7, which PeriHub only reads.
     wireless(0xC09A, 0x40A8, "PRO 2 LIGHTSPEED"),
     wireless(0xC0A0, 0x40B8, "PRO X 2 DEX"),
+    // Issue #207: the PRO X 2 (not the DEX) through a c54d receiver, format 7 as the two above. Its cable id was
+    // not in the report, so it is known by its wireless id only until a report from a cable tells it.
+    receiver_only(0x40A9, "PRO X 2"),
     receiver_only(0x4074, "G305"),
     receiver_only(0x406C, "G603"),
     // libratbag's device file for the G604 lists its Bluetooth id too; it is the id the request of issue #43 shows.
@@ -135,6 +138,7 @@ mod tests {
         assert_eq!(find_wireless(0x40A8).unwrap().name, "PRO 2 LIGHTSPEED");
         assert_eq!(find_wireless(0x40B8).unwrap().name, "PRO X 2 DEX");
         assert_eq!(find(0xC0A0).unwrap().name, "PRO X 2 DEX");
+        assert_eq!(find_wireless(0x40A9).unwrap().name, "PRO X 2");
     }
 
     #[test]

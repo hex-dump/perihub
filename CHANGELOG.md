@@ -7,6 +7,8 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### New devices
+- **Logitech PRO X 2 through a LIGHTSPEED receiver, read by a tester** ([#207](https://github.com/hex-dump/perihub/issues/207)): the PRO X 2 (wireless id `40a9`, behind a `c54d` receiver, Windows) is now named instead of shown as an unknown device. PeriHub read its firmware, battery, DPI (100 to 44000), polling rates (125 to 8000 Hz) and its profile format 7 in 16 sectors of 255 bytes, as for the PRO X 2 DEX, and sent nothing: the format stays read-only. Its cable id is not known yet. The report is kept as the replay test `logitech-pro-x-2-receiver.json`.
+- **Logitech G915 X LS on Linux** ([#208](https://github.com/hex-dump/perihub/issues/208)): a second G915 X LS report (`c547` receiver, KDE Plasma) shows a keyboard layout code that PeriHub does not name yet, and its lights were driven by another program when the report was made. It is kept as the replay test `logitech-g915-x-ls-receiver-linux.json`.
 - **Logitech MX Master 3S For Business through a Logi Bolt receiver: the DPI tried by a tester** ([#179](https://github.com/hex-dump/perihub/issues/179)): on Windows, the firmware and DPI PeriHub showed were right, **Set DPI** took effect and **Back to the device's own DPI** worked. Whether PeriHub sets it again after the mouse sleeps, and whether the mouse keeps it without PeriHub, were not reported yet, so the DPI of devices behind a Bolt or Unifying receiver stays experimental. The report's transcript is now the replay test `logitech-mx-master-3s-receiver.json`.
 
 ### Added
