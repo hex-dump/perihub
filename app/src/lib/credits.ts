@@ -2,6 +2,8 @@
 // every package, with the license texts; this is what the Credits dialog in Settings shows, so
 // every project listed there is listed here too (credits.test.ts checks it).
 
+import { t } from "./i18n/index.svelte";
+
 export interface Credit {
   name: string;
   /** Where the project lives. Shown as text: the app has no way to open a website. */
@@ -22,28 +24,28 @@ export interface CreditGroup {
 }
 
 /** Said under the group of tools downloaded at run time, as in THIRD-PARTY-NOTICES.md. */
-export const RUNTIME_ONLY =
-  "Not part of PeriHub and not shipped with it: downloaded from the project's own release only when you use the feature that needs it, checked against a pinned SHA-256, and removed afterwards.";
+export const RUNTIME_ONLY = () => t("dialogs.credits.runtimeOnly");
 
 /** Said under the facts-only group, as in THIRD-PARTY-NOTICES.md. */
-export const FACTS_ONLY =
-  "These projects are under the GPL. PeriHub took only facts from them (commands, byte layouts, USB ids, interface numbers), described in its own words in docs/protocols, and wrote its own code. No code was copied.";
+export const FACTS_ONLY = () => t("dialogs.credits.factsOnly");
 
-export const NOT_AFFILIATED =
-  "PeriHub is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA or EVision; product names belong to their owners.";
+export const NOT_AFFILIATED = () => t("dialogs.credits.notAffiliated");
 
-export const OWN_LICENSE = "PeriHub is released under the MIT license.";
+export const OWN_LICENSE = () => t("dialogs.credits.ownLicense");
 
-export const NOTICES_FILE =
-  "The license texts are in THIRD-PARTY-NOTICES.md, which comes with every PeriHub package.";
+export const NOTICES_FILE = () => t("dialogs.credits.noticesFile");
 
 const NO_CODE = "No code was copied.";
 
 export const creditGroups: CreditGroup[] = [
   {
     id: "taken",
-    title: "Code and data taken from permissively licensed projects",
-    intro: "These licenses ask for their notices to go with every copy of PeriHub.",
+    get title() {
+      return t("dialogs.credits.taken.title");
+    },
+    get intro() {
+      return t("dialogs.credits.taken.intro");
+    },
     credits: [
       {
         name: "libratbag",
@@ -161,8 +163,12 @@ export const creditGroups: CreditGroup[] = [
   },
   {
     id: "facts",
-    title: "Protocol documentation: facts only, no code",
-    intro: FACTS_ONLY,
+    get title() {
+      return t("dialogs.credits.facts.title");
+    },
+    get intro() {
+      return FACTS_ONLY();
+    },
     credits: [
       {
         name: "OpenRGB",
@@ -241,7 +247,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/pwr-Solaar/Solaar",
         license: "GPL-2.0",
         notes: [
-          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (docs/protocols/logitech-keyboard-state.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
+          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (docs/protocols/logitech-keyboard-state.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md); the functions and replies of the HID++ 2.0 features of the MX mice' wheels, buttons and Easy-Switch, 0x2110/0x2111, 0x2121, 0x2150, 0x1b04 and 0x1814, including control names, diversion flags and the notifications of a gesture button and of the thumb wheel (docs/protocols/logitech-mouse-controls.md). " + NO_CODE,
         ],
       },
       {
@@ -331,8 +337,12 @@ export const creditGroups: CreditGroup[] = [
   },
   {
     id: "runtime",
-    title: "Tools downloaded when a feature needs them",
-    intro: RUNTIME_ONLY,
+    get title() {
+      return t("dialogs.credits.runtime.title");
+    },
+    get intro() {
+      return RUNTIME_ONLY();
+    },
     credits: [
       {
         name: "USBPcap",

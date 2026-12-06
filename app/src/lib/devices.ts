@@ -1,6 +1,7 @@
 // The brands and models PeriHub supports, from devices.generated.json (cargo xtask gen writes it
 // from the driver tables, and cargo xtask check fails when it is out of date).
 import generated from "./devices.generated.json";
+import { t } from "./i18n/index.svelte";
 
 export type Level = "supported" | "experimental" | "read_only" | "by_memory_format" | "recognized";
 
@@ -16,12 +17,53 @@ export interface DeviceBrand {
 }
 
 /** From the most to the least supported. */
+/** From the most to the least supported. The words are getters, so that they follow the language. */
 export const LEVELS: { level: Level; label: string; note: string }[] = [
-  { level: "supported", label: "Supported", note: "tested on real hardware" },
-  { level: "experimental", label: "Experimental", note: "changes at your own risk" },
-  { level: "read_only", label: "Read-only", note: "read, never changed" },
-  { level: "by_memory_format", label: "Depends on memory", note: "the level follows the memory format the mouse reports" },
-  { level: "recognized", label: "Recognized", note: "named, nothing sent to it" },
+  {
+    level: "supported",
+    get label() {
+      return t("shell.level.supported.label");
+    },
+    get note() {
+      return t("shell.level.supported.note");
+    },
+  },
+  {
+    level: "experimental",
+    get label() {
+      return t("shell.level.experimental.label");
+    },
+    get note() {
+      return t("shell.level.experimental.note");
+    },
+  },
+  {
+    level: "read_only",
+    get label() {
+      return t("shell.level.read_only.label");
+    },
+    get note() {
+      return t("shell.level.read_only.note");
+    },
+  },
+  {
+    level: "by_memory_format",
+    get label() {
+      return t("shell.level.by_memory_format.label");
+    },
+    get note() {
+      return t("shell.level.by_memory_format.note");
+    },
+  },
+  {
+    level: "recognized",
+    get label() {
+      return t("shell.level.recognized.label");
+    },
+    get note() {
+      return t("shell.level.recognized.note");
+    },
+  },
 ];
 
 export const brands: DeviceBrand[] = generated.brands as DeviceBrand[];

@@ -1,37 +1,38 @@
 import type { Macro, MacroKind, MacroStep, MouseProfile, ProfileSettings, SoftMode, SoftStep, SoftwareMacro } from "./api";
+import { t } from "./i18n/index.svelte";
 import { CONSUMER_KEYS, keyLabel, mouseButtonName, MOUSE_CLICKS } from "./keys";
 
 /** Kinds offered in the editor: "forever" exists in some mice's memory but cannot be stopped. */
 export const MACRO_KINDS: { kind: MacroKind; label: string; hint: string }[] = [
-  { kind: "once", label: "No repeat", hint: "Runs once each time you press the button." },
+  { kind: "once", get label() { return t("mouse.macro.kind.once"); }, get hint() { return t("mouse.macro.kind.onceHint"); } },
   {
     kind: "while_held",
-    label: "Repeat while holding",
-    hint: "Runs again and again while you hold the button down, and stops when you let go.",
+    get label() { return t("mouse.macro.kind.whileHeld"); },
+    get hint() { return t("mouse.macro.kind.whileHeldHint"); },
   },
   {
     kind: "sequence",
-    label: "Press and release",
-    hint: "One part runs when you press the button, the other when you let go: for example, a key stays down for as long as you hold the button.",
+    get label() { return t("mouse.macro.kind.sequence"); },
+    get hint() { return t("mouse.macro.kind.sequenceHint"); },
   },
 ];
 
 /** How a macro run by PeriHub repeats. */
 export const SOFT_MODES: { type: SoftMode["type"]; label: string; hint: string }[] = [
-  { type: "once", label: "Once", hint: "Runs once each time you press the button." },
-  { type: "repeat", label: "Repeat", hint: "Runs the number of times you choose." },
+  { type: "once", get label() { return t("mouse.macro.soft.once"); }, get hint() { return t("mouse.macro.soft.onceHint"); } },
+  { type: "repeat", get label() { return t("mouse.macro.soft.repeat"); }, get hint() { return t("mouse.macro.soft.repeatHint"); } },
   {
     type: "toggle",
-    label: "Press again to stop",
-    hint: "Starts with one press and repeats until you press the button again (or choose Stop software macros in the tray menu).",
+    get label() { return t("mouse.macro.soft.toggle"); },
+    get hint() { return t("mouse.macro.soft.toggleHint"); },
   },
 ];
 
-const KIND_LABELS: Record<MacroKind, string> = {
-  once: "No repeat",
-  while_held: "Repeat while holding",
-  sequence: "Press and release",
-  forever: "Repeats until the profile changes",
+const KIND_LABELS: Record<MacroKind, () => string> = {
+  once: () => t("mouse.macro.kind.once"),
+  while_held: () => t("mouse.macro.kind.whileHeld"),
+  sequence: () => t("mouse.macro.kind.sequence"),
+  forever: () => t("mouse.macro.kind.forever"),
 };
 
 /** Modifier keys by their bit in a HID keyboard report. */
@@ -58,27 +59,37 @@ function keyName(modifiers: number, key: number): string {
 
 function buttonsName(buttons: number): string {
   const names = MOUSE_CLICKS.filter((c) => buttons & (1 << (c.button - 1))).map((c) => c.label);
-  return names.join("+") || `mouse buttons 0x${buttons.toString(16)}`;
+  return names.join("+") || t("mouse.macro.mouseButtonsRaw", { code: buttons.toString(16) });
 }
 
 function consumerName(usage: number): string {
-  return CONSUMER_KEYS.find((c) => c.usage === usage)?.label ?? `media key 0x${usage.toString(16)}`;
+  return CONSUMER_KEYS.find((c) => c.usage === usage)?.label ?? t("mouse.macro.mediaKeyRaw", { code: usage.toString(16) });
 }
 
 /** A step as shown in the editor, e.g. "Press Ctrl+C". */
 export function stepLabel(s: SoftStep): string {
   switch (s.type) {
-    case "text": return `Type “${s.text}”`;
-    case "open": return `Open ${s.target}`;
-    case "key_down": return `Press ${keyName(s.modifiers, s.key)}`;
-    case "key_up": return `Release ${keyName(s.modifiers, s.key)}`;
-    case "mouse_down": return `Press ${buttonsName(s.buttons)}`;
-    case "mouse_up": return `Release ${buttonsName(s.buttons)}`;
-    case "consumer_down": return `Press ${consumerName(s.usage)}`;
-    case "consumer_up": return `Release ${consumerName(s.usage)}`;
-    case "wheel": return s.amount > 0 ? `Scroll up ${s.amount}` : `Scroll down ${-s.amount}`;
-    case "delay": return `Wait ${s.ms} ms`;
-    case "noop": return "Short pause";
+    case "text": return t("mouse.macro.step.text", { text: s.text });
+    case "open": return t("mouse.macro.step.open", { target: s.target });
+    case "key_down": return t("mouse.macro.step.press", { what: keyName(s.modifiers, s.key) });
+    case "key_up": return t("mouse.macro.step.release", { what: keyName(s.modifiers, s.key) });
+    case "mouse_down": return t("mouse.macro.step.press", { what: buttonsName(s.buttons) });
+    case "mouse_up": return t("mouse.macro.step.release", { what: buttonsName(s.buttons) });
+    case "consumer_down": return t("mouse.macro.step.press", { what: consumerName(s.usage) });
+    case "consumer_up": return t("mouse.macro.step.release", { what: consumerName(s.usage) });
+    case "wheel": return s.amount > 0 ? t("mouse.macro.step.scrollUp", { amount: s.amount }) : t("mouse.macro.step.scrollDown", { amount: -s.amount });
+    case "delay": return t("mouse.macro.step.wait", { ms: s.ms });
+    case "noop": return t("mouse.macro.step.pause");
+  }
+}
+
+/** The text of a press step without its "Press" word, e.g. "Ctrl+C". */
+export function pressedName(s: SoftStep): string {
+  switch (s.type) {
+    case "key_down": return keyName(s.modifiers, s.key);
+    case "mouse_down": return buttonsName(s.buttons);
+    case "consumer_down": return consumerName(s.usage);
+    default: return stepLabel(s);
   }
 }
 
@@ -93,20 +104,20 @@ export function macroSize(m: Macro): number {
 
 /** One line for the buttons list, e.g. "Repeat while holding: Ctrl+C V · 120 ms". */
 export function macroSummary(m: Macro | null): string {
-  if (!m) return "Macro that PeriHub cannot read";
+  if (!m) return t("mouse.macro.unreadable");
   const steps = [...m.press, ...m.release];
   const pressed = steps.flatMap((s) => {
     switch (s.type) {
       case "key_down": return [keyName(s.modifiers, s.key)];
       case "mouse_down": return [buttonsName(s.buttons)];
       case "consumer_down": return [consumerName(s.usage)];
-      case "wheel": return [s.amount > 0 ? "Scroll up" : "Scroll down"];
+      case "wheel": return [s.amount > 0 ? t("mouse.macro.scrollUp") : t("mouse.macro.scrollDown")];
       default: return [];
     }
   });
   const shown = pressed.length > 10 ? [...pressed.slice(0, 10), "…"] : pressed;
   const ms = steps.reduce((sum, s) => sum + (s.type === "delay" ? s.ms : 0), 0);
-  return `${KIND_LABELS[m.kind]}: ${shown.join(" ") || "no keys"} · ${ms} ms`;
+  return t("mouse.macro.summary", { kind: KIND_LABELS[m.kind](), steps: shown.join(" ") || t("mouse.macro.noKeys"), ms });
 }
 
 /** A macro already on a button, offered as a starting point in the editor. */
@@ -128,7 +139,7 @@ export function macroLibrary(productId: number, profiles: MouseProfile[], curren
         const key = JSON.stringify(action.content);
         if (seen.has(key)) return;
         seen.add(key);
-        const where = `Profile ${profile.number} · ${mouseButtonName(productId, i)}${layer}`;
+        const where = t("mouse.macro.source", { profile: profile.number, button: mouseButtonName(productId, i), layer: layer ? " " + t("mouse.macro.gshiftLayer") : "" });
         sources.push({ label: `${where} · ${macroSummary(action.content)}`, content: action.content });
       });
     }
@@ -175,16 +186,16 @@ export function recordedStep(code: string, down: boolean): MacroStep | null {
 
 /** One line for a macro run by PeriHub, e.g. "Press again to stop: Ctrl+C · Type “gg”". */
 export function softSummary(m: SoftwareMacro): string {
-  const mode = m.mode.type === "repeat" ? `Repeat ${m.mode.times} times` : SOFT_MODES.find((x) => x.type === m.mode.type)!.label;
+  const mode = m.mode.type === "repeat" ? t("mouse.macro.repeatTimes", { times: m.mode.times }) : SOFT_MODES.find((x) => x.type === m.mode.type)!.label;
   const parts = m.steps.flatMap((s) => {
     switch (s.type) {
-      case "key_down": case "mouse_down": case "consumer_down": return [stepLabel(s).replace(/^Press /, "")];
+      case "key_down": case "mouse_down": case "consumer_down": return [pressedName(s)];
       case "wheel": case "text": case "open": return [stepLabel(s)];
       default: return [];
     }
   });
   const shown = parts.length > 6 ? [...parts.slice(0, 6), "…"] : parts;
-  return `${mode}: ${shown.join(" ") || "no steps"}`;
+  return t("mouse.macro.softSummary", { mode, steps: shown.join(" ") || t("mouse.macro.noSteps") });
 }
 
 /** The release that matches a press step (to close keys still held when recording stops). */

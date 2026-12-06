@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportDevice } from "./api";
-import { CAPABILITIES, MAX_STEP, PUT_BACK, recordingSteps, stepName } from "./usbRecording";
+import { capabilities, MAX_STEP, putBackStep, recordingSteps, stepName } from "./usbRecording";
 import { MAX_BOX, MAX_URL, RECORDING_HEADING, SHORTENED, SHORTENED_ATTACH, deviceDetails, deviceRequestLink, fitsInBox } from "./testReport";
 
 const device: ReportDevice = {
@@ -19,11 +19,11 @@ const device: ReportDevice = {
 describe("the steps of a recording", () => {
   it("follow the boxes in the form's order, then each line of something else, then putting back", () => {
     expect(recordingSteps(["lighting", "dpi"], "  Debounce time \n\n Lift-off distance")).toEqual([
-      CAPABILITIES[0].step,
-      CAPABILITIES[2].step,
+      capabilities()[0].step,
+      capabilities()[2].step,
       "Debounce time",
       "Lift-off distance",
-      PUT_BACK,
+      putBackStep(),
     ]);
   });
 
@@ -32,8 +32,8 @@ describe("the steps of a recording", () => {
   });
 
   it("are named by their first words and the user's note, kept short", () => {
-    expect(stepName(CAPABILITIES[0].step, " 800 to 1600 ")).toBe("DPI (800 to 1600)");
-    expect(stepName(PUT_BACK, "")).toBe(PUT_BACK);
+    expect(stepName(capabilities()[0].step, " 800 to 1600 ")).toBe("DPI (800 to 1600)");
+    expect(stepName(putBackStep(), "")).toBe(putBackStep());
     expect(stepName("x", "y".repeat(500)).length).toBeLessThanOrEqual(MAX_STEP + 4);
     expect(recordingSteps([], "z".repeat(500))[0].length).toBe(MAX_STEP);
   });

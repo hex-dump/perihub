@@ -6,6 +6,7 @@
   // With `stored`, the settings the device keeps in its memory and cannot report either (the lighting effects of a
   // Razer keyboard): PeriHub remembers what it sent itself and can send the one before the last again, behind the No
   // warranty box. What the device held before PeriHub's first change was set by other software and cannot be put back.
+  import { t } from "../lib/i18n/index.svelte";
   import { api, errorText, type BlindSetting, type BlindValue, type EffectValue, type PeripheralInfo } from "../lib/api";
   import {
     blindText,
@@ -33,7 +34,10 @@
 
   const name = $derived(`${info.brand} ${info.model}`);
   /** What the device is, in the warning below. */
-  const thing = $derived(info.kind === "keyboard" ? "keyboard" : "mouse");
+  const isKeyboard = $derived(info.kind === "keyboard");
+  const thing = $derived(isKeyboard ? t("mouse.blind.thing.keyboard") : t("mouse.blind.thing.mouse"));
+  /** The name of the project the setting is known from. */
+  const source = $derived(info.source.replace(" (facts only)", ""));
   const settings = $derived(info.blind.filter((s) => !!s.remembered === stored));
   const software = $derived(makerSoftware(info.brand));
   /** What is typed or picked for each setting, before Send. */
@@ -81,16 +85,16 @@
         const n = Number(text);
         const { min, max, step } = s.kind;
         if (!Number.isInteger(n) || n < min || n > max || (n - min) % step !== 0) {
-          return `${s.label}: from ${min} to ${max} in steps of ${step}`;
+          return t("mouse.blind.err.range", { label: s.label, min, max, step });
         }
         return { type: "number", value: n };
       }
       case "dpi": {
         const { min, max, step, max_presets } = s.kind;
         const dpis = text.split(",").map((d) => Number(d.trim()));
-        if (dpis.length > max_presets) return `${s.label}: at most ${max_presets} presets`;
+        if (dpis.length > max_presets) return t("mouse.blind.err.presets", { label: s.label, n: max_presets });
         if (dpis.some((d) => !Number.isInteger(d) || d < min || d > max || (d - min) % step !== 0)) {
-          return `${s.label}: each from ${min} to ${max} DPI in steps of ${step}`;
+          return t("mouse.blind.err.dpi", { label: s.label, min, max, step });
         }
         return { type: "dpi", value: dpis };
       }
@@ -144,41 +148,33 @@
 <div class="chip-row">
 {#if stored}
   {#if info.editable}
-    <NoteChip note={`Experimental: the effect cannot be read back from the ${thing}.`}>
-      <b>Experimental. PeriHub cannot read which lighting effect the {name} shows,</b> so it cannot show it or check it.
-      <b>Send</b> puts an effect into the keyboard's memory the way {info.source.replace(" (facts only)", "")} does, so it
-      should stay after the keyboard is turned off or unplugged: nobody has checked that yet. PeriHub remembers what it
-      sent itself, and <b>Put back</b> sends the effect from before again. It cannot put back the effect the keyboard had
-      before its first change: that was set by {software} (or by the keyboard itself) and cannot be read. If you want to
-      get it back, note it in {software} first.
+    <NoteChip note={t("mouse.blind.stored.note", { thing })}>
+      <b>{t("mouse.blind.stored.title", { name })}</b>
+      {t("mouse.blind.stored.body", { send: t("mouse.blind.send"), putBack: t("mouse.blind.putBack"), source, software })}
     </NoteChip>
   {/if}
 {:else if settings.length > 0}
   {#if info.editable && info.readable && info.blind.some((b) => b.remembered)}
     <!-- Next to the lighting effects the keyboard keeps: what is sent here is the part that is not saved. -->
-    <NoteChip note={`Experimental: cannot be read back, and not saved in the ${thing}'s memory.`}>
-      <b>Experimental. PeriHub cannot read what the {name} shows after these,</b> so it cannot show it, check it or put
-      back what was there. <b>Send</b> shows or sets one of them the way {info.source.replace(" (facts only)", "")} does,
-      without saving it to the {thing}'s memory. Nobody has checked yet how long it lasts, or what comes back after the
-      {thing} is unplugged.{#if info.settings.leds.length > 0}{" "}The brightness above is a separate setting, saved with an
-        undo.{/if}
+    <NoteChip note={t("mouse.blind.mixed.note", { thing })}>
+      <b>{t("mouse.blind.mixed.title", { name })}</b>
+      {t("mouse.blind.mixed.body", { send: t("mouse.blind.send"), source, thing })}{#if info.settings.leds.length > 0}{" "}{t("mouse.blind.brightness")}{/if}
     </NoteChip>
   {:else if info.editable && info.readable}
-    <NoteChip note={`Experimental: the lighting cannot be read back, and is not saved in the ${thing}'s memory.`}>
-      <b>Experimental. PeriHub cannot read the lighting effect of the {name},</b> so it cannot show it, check a colour or
-      put the effect from before back. {#if thing === "keyboard"}<b>Send</b> sends what you picked, without saving it to the keyboard's
-      memory.{:else}<b>Send</b> shows one colour the way {info.source.replace(" (facts only)", "")} does, without saving it to
-      the {thing}'s memory.{/if} Nobody has checked yet how long it lasts, or which lighting comes back
-      after the {thing} is unplugged.{#if info.settings.leds.length > 0}{" "}The brightness above is a separate setting, saved
-        with an undo.{/if}
+    <NoteChip note={t("mouse.blind.light.note", { thing })}>
+      <b>{t("mouse.blind.light.title", { name })}</b>
+      {t("mouse.blind.light.body")}
+      {#if isKeyboard}{t("mouse.blind.light.keyboard", { send: t("mouse.blind.send") })}{:else}{t("mouse.blind.light.mouse", { send: t("mouse.blind.send"), source, thing })}{/if}
+      {t("mouse.blind.light.after", { thing })}{#if info.settings.leds.length > 0}{" "}{t("mouse.blind.brightness")}{/if}
     </NoteChip>
   {:else if info.editable}
-    <NoteChip note={`Experimental: the settings cannot be read back or undone, and are not saved in the ${thing}'s memory.`}>
-      <b>Experimental. The {name} cannot report its settings,</b> so PeriHub cannot show them, check a change or undo it.
-      <b>Send</b> changes one setting until the {thing} is unplugged or turned off: PeriHub never saves to its memory before
-      someone has tested it ({#if thing === "keyboard"}its sources say the keyboard forgets what was sent, which nobody has checked
-        with PeriHub yet{:else}rivalcfg documents that settings not saved do not last{/if}). <b>To go back</b> to the settings
-      saved in the {thing}, unplug it and plug it back in.
+    <NoteChip note={t("mouse.blind.none.note", { thing })}>
+      <b>{t("mouse.blind.none.title", { name })}</b>
+      {t("mouse.blind.none.body", {
+        send: t("mouse.blind.send"),
+        thing,
+        reason: isKeyboard ? t("mouse.blind.none.reasonKeyboard") : t("mouse.blind.none.reasonMouse"),
+      })}
     </NoteChip>
   {/if}
 {/if}
@@ -204,14 +200,14 @@
                   {#each effects as e (e.name)}<option value={e.name}>{e.name}</option>{/each}
                 </select>
                 {#each draft.colors as color, i (i)}
-                  <input type="color" aria-label={`${s.label}: colour ${i + 1}`} value={color} disabled={!!busy}
+                  <input type="color" aria-label={t("mouse.blind.colourN", { label: s.label, n: i + 1 })} value={color} disabled={!!busy}
                     onchange={(e) => {
                       const next = effectOf(s);
                       effectDrafts[s.id] = { ...next, colors: next.colors.map((c, j) => (j === i ? e.currentTarget.value : c)) };
                     }} />
                 {/each}
                 {#if spec && spec.speeds.length > 0}
-                  <select aria-label={`${s.label}: speed`} value={draft.speed} disabled={!!busy}
+                  <select aria-label={t("mouse.blind.speed", { label: s.label })} value={draft.speed} disabled={!!busy}
                     onchange={(e) => (effectDrafts[s.id] = { ...effectOf(s), speed: Number(e.currentTarget.value) })}>
                     {#each spec.speeds as [n, label] (n)}<option value={n}>{label}</option>{/each}
                   </select>
@@ -226,36 +222,33 @@
                   onchange={(e) => (drafts[s.id] = e.currentTarget.value)} />
               {:else}
                 <input type="text" aria-label={s.label} value={text} disabled={!!busy}
-                  placeholder={s.kind.type === "dpi" ? "e.g. 800, 1600" : ""}
+                  placeholder={s.kind.type === "dpi" ? t("mouse.blind.dpiPlaceholder") : ""}
                   onchange={(e) => (drafts[s.id] = e.currentTarget.value)} />
               {/if}
-              <button class="tiny" disabled={!!busy || readOnly.on} onclick={() => send(s)}>{busy === s.id ? "Sending…" : "Send"}</button>
+              <button class="tiny" disabled={!!busy || readOnly.on} onclick={() => send(s)}>{busy === s.id ? t("mouse.blind.sending") : t("mouse.blind.send")}</button>
             </div>
           {/if}
-          <span class="muted small">{s.remembered ? "Last sent by PeriHub" : "Last sent"}: {blindText(s.last, s)}</span>
+          <span class="muted small">{t("mouse.blind.lastSent", { who: s.remembered ? t("mouse.blind.lastByPeriHub") : t("mouse.blind.lastPlain"), value: blindText(s.last, s) })}</span>
           {#if s.remembered}
             {#if back}
               <div class="row put-back">
                 {#if info.editable}
-                  <button class="tiny" disabled={!!busy || readOnly.on} onclick={() => putBackSetting(s)}>Put back</button>
+                  <button class="tiny" disabled={!!busy || readOnly.on} onclick={() => putBackSetting(s)}>{t("mouse.blind.putBack")}</button>
                 {/if}
-                <span class="muted small">before it, PeriHub sent: {blindText(back, s)}</span>
+                <span class="muted small">{t("mouse.blind.before", { value: blindText(back, s) })}</span>
               </div>
             {/if}
             {#if unknownBefore(s)}
               <div class="muted small unknown">
                 {#if s.last}
-                  PeriHub can only put back what it sent itself. The effect the keyboard had before PeriHub's first
-                  change was set by {software} (or by the keyboard itself) and is not known, so it cannot be put back.
+                  {t("mouse.blind.unknown.sent", { software })}
                 {:else}
-                  PeriHub has not sent an effect yet. The effect the keyboard shows now was set by {software} (or by the
-                  keyboard itself): PeriHub cannot read it, so it cannot put it back after a change. Note it in {software}
-                  first if you want to restore it.
+                  {t("mouse.blind.unknown.notSent", { software })}
                 {/if}
-                If you changed the effect somewhere else since, what PeriHub last sent is out of date.
+                {t("mouse.blind.outdated")}
               </div>
             {:else}
-              <div class="muted small unknown">If you changed the effect somewhere else since, what PeriHub last sent is out of date.</div>
+              <div class="muted small unknown">{t("mouse.blind.outdated")}</div>
             {/if}
           {/if}
         </td>

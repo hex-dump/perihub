@@ -2,6 +2,8 @@
 // data-theme (never "system"), data-accent and data-corners, which styles.css turns into colors and geometry.
 // public/theme-init.js does the same before the first paint and must read the same keys.
 
+import { t } from "./i18n/index.svelte";
+
 export type ThemeChoice = "system" | "dark" | "light" | "oled" | "nordic" | "retro";
 export type ResolvedTheme = "dark" | "light" | "oled" | "nordic" | "retro";
 export type AccentId = "orange" | "blue" | "green" | "purple" | "pink" | "teal";
@@ -16,27 +18,27 @@ export interface ThemeMeta {
 }
 
 export const THEMES: ThemeMeta[] = [
-  { id: "system", label: "System", description: "Follows your OS", preview: ["#111214", "#15171b", "#f5f4f0", "#373d48", "#f0f1f4"] },
-  { id: "dark", label: "Dark", description: "Matte charcoal", preview: ["#111214", "#15171b", "#181b20", "#272b33", "#f0f1f4"] },
-  { id: "light", label: "Light", description: "Warm paper", preview: ["#f4f3ef", "#ebe9e2", "#ffffff", "#dcd9d0", "#171614"] },
-  { id: "oled", label: "OLED Pitch", description: "True black", preview: ["#000000", "#07080a", "#0d0f12", "#22262e", "#f5f6f8"] },
-  { id: "nordic", label: "Nordic Slate", description: "Cool studio", preview: ["#131820", "#171e28", "#1d2532", "#2b3748", "#edf2f7"] },
-  { id: "retro", label: "Retro Bench", description: "Warm espresso", preview: ["#13120f", "#181612", "#1f1c17", "#342f26", "#f2ede2"] },
+  { id: "system", get label() { return t("settings.theme.system"); }, get description() { return t("settings.theme.systemDesc"); }, preview: ["#111214", "#15171b", "#f5f4f0", "#373d48", "#f0f1f4"] },
+  { id: "dark", get label() { return t("settings.theme.dark"); }, get description() { return t("settings.theme.darkDesc"); }, preview: ["#111214", "#15171b", "#181b20", "#272b33", "#f0f1f4"] },
+  { id: "light", get label() { return t("settings.theme.light"); }, get description() { return t("settings.theme.lightDesc"); }, preview: ["#f4f3ef", "#ebe9e2", "#ffffff", "#dcd9d0", "#171614"] },
+  { id: "oled", get label() { return t("settings.theme.oled"); }, get description() { return t("settings.theme.oledDesc"); }, preview: ["#000000", "#07080a", "#0d0f12", "#22262e", "#f5f6f8"] },
+  { id: "nordic", get label() { return t("settings.theme.nordic"); }, get description() { return t("settings.theme.nordicDesc"); }, preview: ["#131820", "#171e28", "#1d2532", "#2b3748", "#edf2f7"] },
+  { id: "retro", get label() { return t("settings.theme.retro"); }, get description() { return t("settings.theme.retroDesc"); }, preview: ["#13120f", "#181612", "#1f1c17", "#342f26", "#f2ede2"] },
 ];
 
 export const CORNERS: { id: CornerStyle; label: string }[] = [
-  { id: "rounded", label: "Rounded" },
-  { id: "sharp", label: "Sharp" },
+  { id: "rounded", get label() { return t("settings.corner.rounded"); } },
+  { id: "sharp", get label() { return t("settings.corner.sharp"); } },
 ];
 
 /** `swatch` is the accent on the dark theme; styles.css has the colors the interface really uses. */
 export const ACCENTS: { id: AccentId; label: string; swatch: string }[] = [
-  { id: "orange", label: "Orange", swatch: "#ff6a2b" },
-  { id: "blue", label: "Blue", swatch: "#4f9dff" },
-  { id: "green", label: "Green", swatch: "#9ccf3a" },
-  { id: "purple", label: "Purple", swatch: "#ac8aff" },
-  { id: "pink", label: "Pink", swatch: "#ff5fa2" },
-  { id: "teal", label: "Teal", swatch: "#22c8e4" },
+  { id: "orange", get label() { return t("settings.accent.orange"); }, swatch: "#ff6a2b" },
+  { id: "blue", get label() { return t("settings.accent.blue"); }, swatch: "#4f9dff" },
+  { id: "green", get label() { return t("settings.accent.green"); }, swatch: "#9ccf3a" },
+  { id: "purple", get label() { return t("settings.accent.purple"); }, swatch: "#ac8aff" },
+  { id: "pink", get label() { return t("settings.accent.pink"); }, swatch: "#ff5fa2" },
+  { id: "teal", get label() { return t("settings.accent.teal"); }, swatch: "#22c8e4" },
 ];
 
 export const THEME_KEY = "perihub.theme";

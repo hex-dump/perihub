@@ -106,6 +106,7 @@ fn run(args: &[&str]) -> Result<()> {
         false,
         Default::default(),
         Default::default(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         Box::new(|_| {}),

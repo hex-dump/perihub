@@ -1,3 +1,5 @@
+import { t } from "./i18n/index.svelte";
+
 // The maths of the mouse tester page. Nothing here talks to the device: it only looks at the events a
 // webview delivers to the page.
 
@@ -148,13 +150,13 @@ export class PollingMeter {
   private cap(average: number): string | null {
     const { source, refreshHz } = this.options;
     if (source === "frames") {
-      return "This window reports the mouse once for each frame of the screen, not once for each report of the mouse.";
+      return t("mouse.tester.cap.frames");
     }
     if (this.zero / this.count > MAX_ZERO_SHARE) {
-      return "This window delivers the movement in batches, so the times of the single reports are lost.";
+      return t("mouse.tester.cap.batches");
     }
     if (source === "coalesced" && this.burst <= 1 && refreshHz && average <= refreshHz * REFRESH_MARGIN) {
-      return "This window does not give the single reports between two frames, so the number only shows the refresh rate of the screen.";
+      return t("mouse.tester.cap.refresh");
     }
     return null;
   }
@@ -196,7 +198,9 @@ export interface ClickStats {
   lastKind: ClickKind;
 }
 
-export const BUTTON_NAMES = ["Left", "Middle", "Right", "Back", "Forward"] as const;
+export function buttonNames(): string[] {
+  return [t("mouse.tester.button.left"), t("mouse.tester.button.middle"), t("mouse.tester.button.right"), t("mouse.click.back"), t("mouse.click.forward")];
+}
 
 export function clickKind(gap: number | null): ClickKind {
   if (gap === null || gap > DOUBLE_MS) return "single";
