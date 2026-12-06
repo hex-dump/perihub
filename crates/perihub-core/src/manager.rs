@@ -247,6 +247,32 @@ struct DirectPaths {
     listed: Vec<String>,
     /// Why PeriHub does not open it, if it does not.
     closed: Option<String>,
+    /// The report descriptors of its interfaces, as lines for the test report (see [`direct::descriptor_lines`]).
+    descriptors: Vec<String>,
+}
+
+/// The report descriptors of the interfaces of a device on its own connection, from sysfs and without opening any
+/// node (a node that carries typing stays closed): the test report then shows whether an interface has a
+/// keyboard collection. Only on Linux, where the hidraw node holds a whole interface.
+#[cfg(target_os = "linux")]
+fn interface_descriptors(same: &[&DeviceInfo]) -> Vec<String> {
+    let mut nodes: Vec<(i32, Vec<u8>)> = Vec::new();
+    for o in same {
+        let path = o.path().to_str().unwrap_or_default();
+        let read = report_devices::read_sysfs(std::path::Path::new("/sys/class/hidraw"), path);
+        if let Some(descriptor) = read.descriptor {
+            let node = (o.interface_number(), descriptor);
+            if !nodes.contains(&node) {
+                nodes.push(node);
+            }
+        }
+    }
+    direct::descriptor_lines(&nodes)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn interface_descriptors(_same: &[&DeviceInfo]) -> Vec<String> {
+    Vec::new()
 }
 
 /// While a device on its own USB connection has not answered, it is asked again this often: each
@@ -309,7 +335,8 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
             Some("its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it".into())
         };
         let key = collections.first().map_or_else(|| d.path().to_owned(), |c| c.path().to_owned());
-        found.push(DirectPaths { model, key, collections, listed, closed });
+        let descriptors = interface_descriptors(&same);
+        found.push(DirectPaths { model, key, collections, listed, closed, descriptors });
         no_hidpp.push(hidpp.is_empty());
     }
     // One device can list a collection under another serial number (Windows lists the PRO K/DA's typing and
@@ -477,6 +504,9 @@ pub struct ReceiverReport {
     /// connects, `slots` what its HID++ collections answered, and `unsupported` holds the device
     /// itself, always, with what PeriHub could read of it; its "slot" is the HID++ device index.
     pub direct: bool,
+    /// For a device on its own connection: the report descriptors of its interfaces (Linux, from sysfs), one line
+    /// each, with their top-level collections and the bytes. Empty for a receiver.
+    pub descriptors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -1056,6 +1086,7 @@ impl Manager {
                     slots: answers,
                     unsupported,
                     direct: false,
+                    descriptors: Vec::new(),
                 }
             })
             .collect()
@@ -1345,12 +1376,14 @@ impl Manager {
                 if device.is_none() {
                     match UnsupportedDevice::read(&mut dev, index) {
                         Ok(mut read) => {
-                            read.read_only = true;
+                            // Only a model marked `drive` gets what a keyboard behind a receiver gets.
+                            read.read_only = !paths.model.drive;
                             log::info!(
-                                "Logitech {name} ({:04x}) on its {}: {}, read by its features, read-only",
+                                "Logitech {name} ({:04x}) on its {}: {}, read by its features{}",
                                 paths.model.product_id,
                                 paths.model.connection,
-                                read.label()
+                                read.label(),
+                                if read.read_only { ", read-only" } else { ", experimental" }
                             );
                             device = Some(read);
                         }
@@ -1358,7 +1391,15 @@ impl Manager {
                     }
                 }
                 if let Some(read) = &device {
-                    match LogitechTask::open(dev, read.clone(), None, LightsMemory::default(), KeysLink::default()) {
+                    // What it keeps about its lights and G keys, as for a keyboard behind a receiver.
+                    let (lights, keys) = if paths.model.drive {
+                        let lights =
+                            self.logitech_lights.lock_recover().entry(read.settings_key()).or_default().clone();
+                        (lights, self.logitech_keys.clone())
+                    } else {
+                        (LightsMemory::default(), KeysLink::default())
+                    };
+                    match LogitechTask::open(dev, read.clone(), None, lights, keys) {
                         Ok(task) => opened = Some((path.clone(), index, task)),
                         // Another device of the same model: read again before anything else.
                         Err(Error::OtherDevice) => device = None,
@@ -1425,6 +1466,7 @@ impl Manager {
                     open_slots: open_slots.unwrap_or_default(),
                     unsupported: vec![device],
                     direct: true,
+                    descriptors: paths.descriptors.clone(),
                 }
             })
             .collect()

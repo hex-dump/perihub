@@ -90,8 +90,8 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
-- **PRO 2 LIGHTSPEED and PRO X 2 DEX** (profile format 7) are recognized, with a cable and through
-  their LIGHTSPEED receiver (`c543`, `c54d`), and only read. Format 7 is a layout PeriHub cannot
+- **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:
+  its cable id is not known yet) and through their LIGHTSPEED receiver (`c543`, `c54d`), and only read. Format 7 is a layout PeriHub cannot
   write yet, and these mice have neither the usual adjustable DPI (`0x2201`) nor the usual polling
   rate (`0x8060`) feature: they use the extended ones (`0x2202`, `0x8061`), which PeriHub reads (DPI
   ranges of both axes and lift-off distance, DPI in use, polling rates up to 8000 Hz and the one in
@@ -99,7 +99,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   their onboard mode: another project found that a PRO X 2 loses its button assignments when it
   does. Nothing is changed and nothing is saved until testers confirm the readings against G HUB
   ([issues #32](https://github.com/hex-dump/perihub/issues/32) and
-  [#33](https://github.com/hex-dump/perihub/issues/33)).
+  [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
+  receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
+  profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
 - **Lights through `0x8071`** (the G903 HERO, the PRO 2 LIGHTSPEED): 👁 a mouse with `0x8071` and no `0x8070` gets
   its lighting zones read and shown (where each one is, the effects it offers, and what the profile's two LED blocks
   hold), and they are never changed: the sources disagree on which LED block of a profile drives which zone, and
@@ -188,6 +190,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | MX518 | `046d:c08e` | whole mouse | depends on its memory format |  |
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
+| PRO X 2 | wireless only | through a receiver | depends on its memory format | `40a9` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
 | G603 | wireless only | through a receiver | depends on its memory format | `406c` |
 | G604 | wireless only, Bluetooth `046d:b024` | through a receiver, or its Bluetooth node (whole mouse, read only) | depends on its memory format | `4085` |
@@ -207,6 +210,7 @@ the format a mouse reports in PeriHub's test report is what counts.
 | G502 X PLUS | 5 | | libratbag ([issue #1344](https://github.com/libratbag/libratbag/issues/1344)) |
 | PRO 2 LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #33](https://github.com/hex-dump/perihub/issues/33)) |
 | PRO X 2 DEX | 7 | 255 bytes | PeriHub ([issue #32](https://github.com/hex-dump/perihub/issues/32)) |
+| PRO X 2 | 7 | 255 bytes | PeriHub ([issue #207](https://github.com/hex-dump/perihub/issues/207)) |
 | G Pro X Superlight 2 (not recognized yet) | 6, then 7 after a firmware update | | libratbag ([issue #1572](https://github.com/libratbag/libratbag/issues/1572)) |
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
@@ -237,17 +241,27 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech keyboards on their own connection
 
-👁 Read-only: Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Nobody has tried PeriHub on one yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM: the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): on Windows
   only. Its HID++ collections share USB interface 1 with what is typed on it, so on Linux, where
   one device node holds both, PeriHub neither opens it nor asks for a udev rule.
+- **G815** keyboard ([issue #212](https://github.com/hex-dump/perihub/issues/212)): 🧪 experimental, on its USB cable
+  (`046d:c33f`). It is read like the others; then, as on a G915 behind its receiver, PeriHub can drive its lights in
+  host mode (an effect per zone, the logo and the keys, colours per key, brightness, dimming when idle) and use its
+  G, M and MR keys to run software macros, all in the keyboard's RAM, behind the **No warranty** box, with the keys
+  and the lights given back when PeriHub stops. Its onboard profiles are read, never written. The commands come from
+  g810-led's notes of the G815 and the features of the G915, and nobody has tried PeriHub on a G815 yet: a test
+  report from **Test my device** will tell ([protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md),
+  "The G815 on its cable"). Its HID++ interface also holds a keyboard (a public Linux log shows it), so on Linux it stays
+  closed, as the PRO K/DA does; on Windows it works. Its test report carries the report descriptor of each
+  interface, read without opening the keyboard, to show what could be opened on Linux.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -256,11 +270,12 @@ offered, and the connection refuses anything but reads. The test report has ever
   test report shows what the keyboard answers ([docs/protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md)).
 
 <!-- generated: table logitech-direct -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| PRO K/DA | `046d:c339` | — |
-| PRO X RAPID | `046d:c35b` | interface 2 |
-| MX Keys Mini | `046d:b369` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| PRO K/DA | `046d:c339` | — | 👁 Read-only |
+| PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
+| MX Keys Mini | `046d:b369` | — | 👁 Read-only |
+| G815 | `046d:c33f` | — | 🧪 Experimental |
 <!-- end generated -->
 
 ## Corsair

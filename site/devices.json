@@ -478,6 +478,19 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "PRO X 2",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-pro-x-2.html",
+      "usb_ids": [],
+      "wireless_id": "40a9",
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G305",
       "kind": "mouse",
       "level": "by_memory_format",
@@ -555,6 +568,20 @@
       "page": "devices/logitech-mx-keys-mini.html",
       "usb_ids": [
         "046d:b369"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G815",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/logitech-g815.html",
+      "usb_ids": [
+        "046d:c33f"
       ],
       "linux": {
         "kind": "closed"
