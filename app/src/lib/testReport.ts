@@ -620,8 +620,14 @@ const BRANDS: Record<number, string> = {
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
 export const MAX_URL = MAX_LINK;
-/** Said in the details when the link could not carry them all. */
-export const SHORTENED = "(shortened: Copy the details and paste them)";
+/** Said in the details when the link could not carry them all. PeriHub has copied the whole report by then. */
+export const SHORTENED = "(shortened to fit the link: PeriHub copied the whole report, paste it over this note)";
+/** Said instead when even the whole report is too long for one box on GitHub: it goes in as a file. */
+export const SHORTENED_ATTACH = "(shortened: the whole report is too long for this box, so attach the file saved from PeriHub to this issue)";
+/** What GitHub takes in one issue or comment box (65536 characters, with the rest of the form around it). */
+export const MAX_BOX = 60000;
+/** The text fits in one box on GitHub. */
+export const fitsInBox = (text: string): boolean => text.length <= MAX_BOX;
 
 /** The reports of an interface's collections: "usage page ff00, usage 0001: id 10 (in 7, out 7), id 11 (in 20)". */
 function reportLengths(collections: DescriptorCollection[]): string {
@@ -717,13 +723,16 @@ export function deviceRequestUrl(device: ReportDevice, version: string, system: 
   return deviceRequestLink(device, version, system, recording).url;
 }
 
-/** [deviceRequestUrl], and whether the details had to be shortened to fit the link. */
+/** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
+ * does not fit in one box either, so the note in the details says to attach it as a file. */
 export function deviceRequestLink(
   device: ReportDevice,
   version: string,
   system: string,
   recording: string | null = null,
+  attach = false,
 ): { url: string; shortened: boolean } {
+  const note = attach ? SHORTENED_ATTACH : SHORTENED;
   const name = reportDeviceName(device);
   const link = (details: string) => {
     const kind = deviceKind(device);
@@ -741,7 +750,7 @@ export function deviceRequestLink(
   };
   const full = link(deviceDetails(device, version, system, true, recording));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
-  const short = (details: string) => link([details, SHORTENED].join("\n"));
+  const short = (details: string) => link([details, note].join("\n"));
   // 1. The USB recording, as many of its lines as fit (none: the section is left out).
   if (recording) {
     const rows = recording.split("\n");
@@ -759,6 +768,6 @@ export function deviceRequestLink(
   const withFeatures = deviceDetails(device, version, system, false);
   if (fitsGithubLink(short(withFeatures))) return { url: short(withFeatures), shortened: true };
   const lines = deviceDetails(device, version, system, false, null, false).split("\n");
-  while (lines.length > 1 && !fitsGithubLink(link([...lines, SHORTENED].join("\n")))) lines.pop();
-  return { url: link([...lines, SHORTENED].join("\n")), shortened: true };
+  while (lines.length > 1 && !fitsGithubLink(link([...lines, note].join("\n")))) lines.pop();
+  return { url: link([...lines, note].join("\n")), shortened: true };
 }

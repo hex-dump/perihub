@@ -445,6 +445,10 @@ pub struct PeripheralInfo {
     pub transcript: String,
     /// A keyboard's physical layout, when its protocol has a read for it.
     pub layout: Option<crate::kblayout::DeviceLayout>,
+    /// The ids of the settings sent with `send_blind` since the device was connected, the last one sent at the
+    /// end (one entry per id): what game lighting uses to know what to send again to give a device back.
+    #[serde(skip)]
+    pub blind_order: Vec<&'static str>,
 }
 
 /// The HID calls the drivers use: a device, or a simulated one in the tests.

@@ -545,6 +545,40 @@ mod tests {
         assert!(fake.sent.lock().unwrap().iter().all(|p| p[0] == 0x09), "channel 1 only");
     }
 
+    /// Game lighting: only a model a tester confirmed takes part; the game's colour goes out as the user's does
+    /// (software mode, then frames), and the way back is hardware mode, or the colour that was on before.
+    #[test]
+    fn game_lighting_takes_a_confirmed_model_and_gives_it_back_to_hardware_mode_or_the_colour_before() {
+        use crate::game_lighting::allow;
+        let fake = FakeMouse::default();
+        let mut task = open(&fake);
+        assert!(!allow::corsair_may_take_part(&task.info), "nobody confirmed the model");
+        task.info.tested = true;
+        assert!(allow::corsair_may_take_part(&task.info));
+        let (red, mine) = (Rgb { r: 255, g: 0, b: 0 }, Rgb { r: 1, g: 2, b: 3 });
+        // As the engine does: the first frame, then the confirmation a game cannot ask for.
+        let info = task.set_lighting(red).unwrap();
+        task.keep_lighting();
+        assert_eq!(info.lighting, Some(red));
+        assert!(task.confirm_by.is_none());
+        let writes = |fake: &FakeMouse| fake.commands().iter().filter(|(c, _)| *c == 0x06).count();
+        let frames = writes(&fake);
+        task.set_lighting(mine).unwrap();
+        assert_eq!(writes(&fake), frames + 1, "one more frame, in software mode already");
+        // No lighting before: the way back is hardware mode.
+        let info = task.turn_off_lighting().unwrap();
+        assert_eq!(info.lighting, None);
+        assert_eq!(&fake.sent.lock().unwrap().last().unwrap()[..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
+        // PeriHub's own lighting was on: the colour from before is sent again, and the mouse stays in software mode.
+        task.set_lighting(mine).unwrap();
+        let modes = |fake: &FakeMouse| fake.commands().iter().filter(|c| **c == (0x01, 0x03)).count();
+        let before = modes(&fake);
+        task.set_lighting(red).unwrap();
+        task.set_lighting(mine).unwrap();
+        assert_eq!(modes(&fake), before, "no mode change while the game gives the colour back");
+        assert_eq!(task.info.lighting, Some(mine));
+    }
+
     #[test]
     fn dropping_the_task_gives_the_mouse_back() {
         let fake = FakeMouse::default();

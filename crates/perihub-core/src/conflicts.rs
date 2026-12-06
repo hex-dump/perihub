@@ -86,6 +86,53 @@ fn logitech_programs_in(names: &[String]) -> Vec<&'static str> {
     found
 }
 
+/// SteelSeries GG or Engine is installed (its folders exist) or running. Discovery data and installation paths
+/// are only inspected.
+pub(crate) fn steelseries_gg_present() -> bool {
+    steelseries_gg_installed() || steelseries_gg_running()
+}
+
+/// GG or Engine is installed: its program or data folder exists (Windows only).
+pub(crate) fn steelseries_gg_installed() -> bool {
+    if cfg!(windows) {
+        use std::path::PathBuf;
+        let programs = ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .map(PathBuf::from);
+        let installed = programs.into_iter().any(|root| {
+            root.join("SteelSeries").join("GG").exists()
+                || root.join("SteelSeries").join("SteelSeries Engine 3").exists()
+        });
+        let data =
+            std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        return installed
+            || ["SteelSeries Engine 3", "GG"].iter().any(|name| data.join("SteelSeries").join(name).exists());
+    }
+    false
+}
+
+/// GG or Engine is running now.
+pub(crate) fn steelseries_gg_running() -> bool {
+    steelseries_running_in(&process_names())
+}
+
+fn steelseries_running_in(names: &[String]) -> bool {
+    names.iter().any(|name| {
+        matches!(
+            name.as_str(),
+            "steelseriesgg.exe"
+                | "steelseriesgg.e"
+                | "steelseriesggclient.exe"
+                | "steelseriesggcl"
+                | "steelseriesggupdate.exe"
+                | "steelseriesengine3.exe"
+                | "steelseriesengi"
+                | "steelseriesengine3client.exe"
+        )
+    })
+}
+
 /// Conflicting programs that are running now. They only exist on Windows.
 pub fn running() -> Vec<Conflict> {
     running_in(&process_names())
