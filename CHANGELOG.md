@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.11.0 — 2026-12-06
+
+PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.
 
 ### New devices
 - **Logitech PRO X 2 through a LIGHTSPEED receiver, read by a tester** ([#207](https://github.com/hex-dump/perihub/issues/207)): the PRO X 2 (wireless id `40a9`, behind a `c54d` receiver, Windows) is now named instead of shown as an unknown device. PeriHub read its firmware, battery, DPI (100 to 44000), polling rates (125 to 8000 Hz) and its profile format 7 in 16 sectors of 255 bytes, as for the PRO X 2 DEX, and sent nothing: the format stays read-only. Its cable id is not known yet. The report is kept as the replay test `logitech-pro-x-2-receiver.json`.
