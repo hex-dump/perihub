@@ -298,11 +298,12 @@ describe("the form", () => {
 });
 
 describe("checklist", () => {
+  const lit = { ...mouse, led_zones: [{ index: 0, location: 1, feature: 0x8070, effects: [0, 1], slot: 0 }] } as MouseInfo;
   const first = (s: Partial<DeviceStatus>, u: ReportDevice[] = []) => candidates(status(s), u)[0];
 
   it("depends on the kind of device", () => {
     const ids = (c: ReturnType<typeof first>) => checklist(c).map((i) => i.id);
-    expect(ids(first({ mouse }))).toEqual(["name", "again", "dpi", "polling", "buttons", "leds"]);
+    expect(ids(first({ mouse: lit }))).toEqual(["name", "again", "dpi", "polling", "buttons", "leds"]);
     expect(ids(first({ corsair: [{ ...corsair, kind: "keyboard" }] }))).toEqual(["name", "again", "leds", "keys", "change", "kept"]);
     expect(ids(first({ receivers: [receiver([])] }))).toEqual(["name", "again"]);
     expect(ids(first({}, [unknown]))).toEqual([]);
@@ -312,6 +313,19 @@ describe("checklist", () => {
     const ids = (p: PeripheralInfo) => checklist(first({ peripherals: [p] })).map((i) => i.id);
     expect(ids(peripheral)).toContain("buttons");
     expect(ids({ ...peripheral, profiles: 1, buttons: [], readable: false } as PeripheralInfo)).not.toContain("buttons");
+  });
+
+  it("does not ask about lighting of a device that reports none (issue #219)", () => {
+    const ids = (c: ReturnType<typeof first>) => checklist(c).map((i) => i.id);
+    // A G502 X: "LEDs: none reported".
+    expect(mouse.led_zones).toEqual([]);
+    expect(ids(first({ mouse }))).toEqual(["name", "again", "dpi", "polling", "buttons"]);
+    expect(ids(first({ corsair: [{ ...corsair, leds: 0 }] }))).not.toContain("leds");
+    expect(ids(first({ corsair: [corsair] }))).toContain("leds");
+    expect(ids(first({ peripherals: [peripheral] }))).not.toContain("leds");
+    const light = { ...peripheral, settings: { ...peripheral.settings, leds: [{}] }, limits: { ...peripheral.limits, leds: [{}] } } as unknown as PeripheralInfo;
+    expect(ids(first({ peripherals: [light] }))).toContain("leds");
+    expect(ids(first({ g300: g300 }))).toContain("leds");
   });
 
   it("asks about changes only for a device that can be changed", () => {
@@ -328,7 +342,7 @@ describe("checklist", () => {
   });
 
   it("writes only what was answered", () => {
-    const items = checklist(first({ mouse }));
+    const items = checklist(first({ mouse: lit }));
     expect(checklistText(items, {})).toBe("");
     expect(checklistText(items, { dpi: "", name: "worked", polling: "failed", leds: "worked" })).toBe(
       [
