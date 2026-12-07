@@ -22,7 +22,7 @@ tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "~2.14"
-tauri-plugin-dialog = "~2.8"
+tauri-plugin-dialog = "~2.9"
 tauri-plugin-notification = "~2.8"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -30,6 +30,8 @@ tauri-plugin-notification = "~2.8"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.100"
-windows-result = "0.100"
-windows-sys = { version = "0.61", features = ["Win32_System_Recovery", "Win32_System_Threading"] }
+windows-registry = "0.101"
+windows-result = "0.101"
+windows-sys = { version = "0.101", features = ["Win32_Storage_Packaging_Appx", "Win32_System_Recovery", "Win32_System_Threading"] }
+# The Microsoft Store package's startup task and how Windows started PeriHub (store.rs).
+windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation"] }

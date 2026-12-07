@@ -2,8 +2,12 @@
 //!
 //! References: libratbag (MIT) and data read from the real device.
 
+pub mod buttons;
+pub mod controls;
 pub mod direct;
+pub mod gkeys;
 pub mod host;
+pub mod keyboard_state;
 pub mod lighting;
 pub mod macros;
 pub mod models;
@@ -35,6 +39,10 @@ pub mod feature {
     pub const DEVICE_INFO: u16 = 0x0003;
     pub const DEVICE_NAME: u16 = 0x0005;
     pub const BATTERY_STATUS: u16 = 0x1000;
+    /// Easy-Switch: the computers a keyboard or mouse can connect to.
+    pub const CHANGE_HOST: u16 = 0x1814;
+    /// The backlight of a keyboard (the second version of the feature; 0x1981 is the first).
+    pub const BACKLIGHT2: u16 = 0x1982;
     /// LED software control: the lights without colour (DPI and profile indicators, a logo that breathes).
     pub const LED_SW_CONTROL: u16 = 0x1300;
     pub const BATTERY_VOLTAGE: u16 = 0x1001;
@@ -55,6 +63,20 @@ pub mod feature {
     pub const FULL_KEY_CUSTOMIZATION: u16 = 0x1B05;
     pub const DISABLE_CONTROLS: u16 = 0x4523;
     pub const LOGI_MODIFIERS: u16 = 0x8051;
+    /// The G keys of a keyboard (G1 to G5 on the G915): what they send, and whether PeriHub gets them.
+    pub const GKEY: u16 = 0x8010;
+    /// The M keys (M1 to M3) and their lights.
+    pub const MKEYS: u16 = 0x8020;
+    /// The MR key (macro recording) and its light.
+    pub const MR: u16 = 0x8030;
+    /// Special keys and mouse buttons, version 4 and up: the controls and their remapping.
+    pub const REPROG_CONTROLS_V4: u16 = 0x1B04;
+    /// The ratchet of the scroll wheel (SmartShift).
+    pub const SMART_SHIFT: u16 = 0x2110;
+    /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
+    pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
+    pub const HIRES_WHEEL: u16 = 0x2121;
+    pub const THUMBWHEEL: u16 = 0x2150;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -86,6 +108,8 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::DEVICE_INFO,
     feature::DEVICE_NAME,
     feature::BATTERY_STATUS,
+    feature::CHANGE_HOST,
+    feature::BACKLIGHT2,
     feature::LED_SW_CONTROL,
     feature::BATTERY_VOLTAGE,
     feature::UNIFIED_BATTERY,
@@ -104,6 +128,14 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::FULL_KEY_CUSTOMIZATION,
     feature::DISABLE_CONTROLS,
     feature::LOGI_MODIFIERS,
+    feature::GKEY,
+    feature::MKEYS,
+    feature::MR,
+    feature::REPROG_CONTROLS_V4,
+    feature::SMART_SHIFT,
+    feature::SMART_SHIFT_ENHANCED,
+    feature::HIRES_WHEEL,
+    feature::THUMBWHEEL,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -117,6 +149,11 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::DEVICE_NAME, 1),
     (feature::DEVICE_NAME, 2),
     (feature::BATTERY_STATUS, 0),
+    // Easy-Switch: how many computers and which one is current. Not function 1, which switches to another one.
+    (feature::CHANGE_HOST, 0),
+    // The backlight: its state (0) and its number of levels (2). Not function 1, which sets it.
+    (feature::BACKLIGHT2, 0),
+    (feature::BACKLIGHT2, 2),
     // The lights without colour: how many (0), what each one is and can show (1), what it shows now (4). Not 2 (who
     // drives them: no source says which answer is which) nor the functions that set or save (3, 5).
     (feature::LED_SW_CONTROL, 0),
@@ -162,7 +199,45 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     // The list of the keyboard's controls: its size, then one entry at a time.
     (feature::CONTROL_LIST, 0),
     (feature::CONTROL_LIST, 1),
+    // How many M keys a keyboard has (Solaar reads it so). Not function 1, which lights them, nor 0x8010 and
+    // 0x8030, whose function 0 no public source names a read (0x8030 function 0 lights the MR key).
+    (feature::MKEYS, 0),
+    // The wheels, buttons and Easy-Switch of the MX mice (docs/protocols/logitech-mouse-controls.md): SmartShift
+    // (0), the high-resolution wheel's capabilities, mode and ratchet switch (0, 1, 3), the thumb wheel's status (1),
+    // the controls' count, information and reporting (0, 1, 2).
+    (feature::SMART_SHIFT, 0),
+    (feature::SMART_SHIFT_ENHANCED, 1),
+    (feature::HIRES_WHEEL, 0),
+    (feature::HIRES_WHEEL, 1),
+    (feature::HIRES_WHEEL, 3),
+    (feature::THUMBWHEEL, 1),
+    (feature::REPROG_CONTROLS_V4, 0),
+    (feature::REPROG_CONTROLS_V4, 1),
+    (feature::REPROG_CONTROLS_V4, 2),
 ];
+
+/// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
+/// (0x03) a control's presses, and the same with its movement (raw XY, 0x22 and 0x33). Never a persistent divert.
+pub const REPORTING_FLAGS_SENT: [u8; 5] = [0x00, 0x02, 0x03, 0x22, 0x33];
+
+/// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
+/// function 1, the device would leave this one); 0x1B04 function 3 with reporting flags other than
+/// [`REPORTING_FLAGS_SENT`] or anything after the remapping (persistent divert, forced raw XY, analytics), and a
+/// divert of the left button (see docs/protocols/logitech-mouse-controls.md).
+fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
+    let reporting = || {
+        let flags = params.get(2).copied().unwrap_or(0);
+        let Some(&[hi, lo]) = params.get(..2) else { return true };
+        let cid = u16::from_be_bytes([hi, lo]);
+        !REPORTING_FLAGS_SENT.contains(&flags)
+            || params.iter().skip(5).any(|&b| b != 0)
+            || cid == controls::LEFT_BUTTON
+            || (flags != 0 && !controls::software_button(cid))
+            || (flags & 0x20 != 0 && cid != 0xc3)
+    };
+    (feature == feature::CHANGE_HOST && function != 0)
+        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && reporting())
+}
 
 /// Functions that read or change, by their first parameter: 0 reads ("get"), anything else changes
 /// (see docs/protocols/logitech-keyboard-lighting.md). A read-only device gets them only with 0.
@@ -178,8 +253,8 @@ const READ_ONLY_GETS: &[(u16, u8)] = &[
 ];
 
 /// What a program sends while it drives a keyboard's lights in host mode, as Logitech G HUB does
-/// with its on-board memory mode off (docs/protocols/logitech-keyboard-lighting.md): everything
-/// stays in the keyboard's RAM. Nothing else that changes is sent, not even with [`Access::Host`]:
+/// with its on-board memory mode off, and while it gets a keyboard's G keys
+/// (docs/protocols/logitech-keyboard-lighting.md): everything stays in the keyboard's RAM. Nothing else that changes is sent, not even with [`Access::Host`]:
 /// no timers or startup effects (written to the keyboard's memory), no profile files, no power-off.
 fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
     let first = params.first().copied().unwrap_or(0);
@@ -187,6 +262,14 @@ fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
         (feature::BRIGHTNESS_CONTROL, 2) => true,
         // Host mode on (05) and back to the keyboard's own profiles (03).
         (feature::PROFILE_MANAGEMENT, 6) => matches!(first, 0x05 | 0x03),
+        // The same on a keyboard with onboard profiles instead (the G915): host mode (2) and back to the
+        // onboard profiles (1), as Solaar and g810-led send them (docs/protocols/logitech-keyboard-lighting.md).
+        (feature::ONBOARD_PROFILES, 1) => matches!(first, 0x01 | 0x02),
+        // The G and M keys tell PeriHub when they are pressed (1), or do what they did before (0).
+        (feature::GKEY, 2) => matches!(first, 0x00 | 0x01),
+        // The lights of the M keys (a bit each) and of the MR key (on or off).
+        (feature::MKEYS, 1) => true,
+        (feature::MR, 0) => matches!(first, 0x00 | 0x01),
         // Take the lights with the keyboard telling when it is idle (01 03 06), give them back (01 00 00).
         (feature::RGB_EFFECTS, 5) => params.starts_with(&[1, 3, 6]) || params.starts_with(&[1, 0, 0]),
         // An effect, kept in RAM only: the last byte is the persistence, 1 = RAM.
@@ -889,7 +972,7 @@ impl HidppDevice {
                     self.keep_event(&report[..n]);
                 }
             }
-            if !any && Instant::now() >= deadline {
+            if (!any || wait_ms > 0) && Instant::now() >= deadline {
                 break;
             }
         }
@@ -923,6 +1006,9 @@ impl HidppDevice {
         // Every call that is not a read changes something, if only in RAM: none in read-only mode.
         let change =
             (!is_read_call(feature, function, params)).then(|| format!("HID++ {feature:#06x} function {function}"));
+        if is_never_sent(feature, function, params) {
+            return Err(Error::Invalid(format!("PeriHub never sends HID++ {feature:#06x} function {function}")));
+        }
         if let Some(kind) = &change {
             crate::writes::allow(&self.label, kind, params)?;
         }
@@ -1079,8 +1165,8 @@ impl HidppDevice {
 
     // ---- 0x4540 keyboard international layouts ----
 
-    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. What the
-    /// codes mean is not documented (see [`crate::kblayout::logitech`]).
+    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. Only the
+    /// codes a tester confirmed are named (see [`crate::kblayout::logitech`]).
     pub fn keyboard_layout_code(&mut self) -> Result<u8> {
         Ok(self.call(feature::KEYBOARD_LAYOUT, 0, &[])?[0])
     }
@@ -1891,6 +1977,13 @@ pub(crate) mod tests {
             (PER_KEY_LIGHTING_V2, 5, vec![4, 10, 0xFF, 0, 0]),
             (PER_KEY_LIGHTING_V2, 6, vec![0xFF, 0, 0, 4, 5]),
             (PER_KEY_LIGHTING_V2, 7, vec![0]),
+            // A keyboard with onboard profiles (the G915): host mode and back, its G keys, its M and MR lights.
+            (feature::ONBOARD_PROFILES, 1, vec![2]),
+            (feature::ONBOARD_PROFILES, 1, vec![1]),
+            (feature::GKEY, 2, vec![1]),
+            (feature::GKEY, 2, vec![0]),
+            (feature::MKEYS, 1, vec![4]),
+            (feature::MR, 0, vec![1]),
         ];
         for (feature, function, params) in &sent {
             assert!(is_host_call(*feature, *function, params), "{feature:#06x}/{function} {params:02x?}");
@@ -1924,6 +2017,12 @@ pub(crate) mod tests {
             (feature::CONTROL_LIST, 2, vec![1]),
             (feature::ONBOARD_PROFILES, 6, vec![0]),
             (feature::ADJUSTABLE_DPI, 3, vec![0, 3, 0x20]),
+            // Onboard profiles: no other mode, no profile switch, no memory write; no other G key or MR value.
+            (feature::ONBOARD_PROFILES, 1, vec![3]),
+            (feature::ONBOARD_PROFILES, 3, vec![0, 1]),
+            (feature::ONBOARD_PROFILES, 6, vec![0, 1, 0, 0, 0, 0xFF]),
+            (feature::GKEY, 2, vec![2]),
+            (feature::MR, 0, vec![2]),
         ];
         for (feature, function, params) in &refused {
             assert!(

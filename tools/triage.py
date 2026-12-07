@@ -717,7 +717,7 @@ def app_report(answers: dict[str, str]) -> list[str] | None:
 def tested_memory_formats(source: str) -> set[tuple[int, int]]:
     """The memory formats listed in perihub-core/src/confirmed.rs."""
     table = re.search(r"pub const MEMORY: [^=]*= &\[(.*?)\];", source, re.S)
-    return {(int(a), int(b)) for a, b in re.findall(r"memory\((\d+),\s*(\d+),\s*\d+\)", table.group(1))} if table else set()
+    return {(int(a), int(b)) for a, b in re.findall(r"memory\((\d+),\s*(\d+),\s*\d+(?:,\s*\"[^\"]*\")?\)", table.group(1))} if table else set()
 
 
 def without_transcript(lines: list[str]) -> list[str] | None:

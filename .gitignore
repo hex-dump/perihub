@@ -8,5 +8,6 @@ docs/screenshots/
 docs/social-preview.png
 .perihub-build
 .aider*
+.agents/
 .claude/worktrees/
 /node_modules/

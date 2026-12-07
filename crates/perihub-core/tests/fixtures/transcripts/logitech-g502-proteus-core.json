@@ -13,7 +13,7 @@
   "notes": [
     "The mouse reports memory model 1, profile format 1, macro format 1, 3 profiles of which 3 are factory profiles, 11 buttons and 16 sectors of 256 bytes. Its profile list enables the three profiles (CRC da 84). PeriHub 0.9.8 did not know format 1, so it also read profile 1 (sector 0x0001, CRC 28 9d) and factory profile 1 (sector 0x0101, no CRC) once: crates/perihub-core/tests/g502_proteus_core_format1.rs checks them byte by byte.",
     "The tester ticked the DPI levels, the default level, the profiles and the buttons as right, and sent no values. The unit id of the device information answer is hidden (xx), as PeriHub records it.",
-    "The report was recorded before PeriHub read the lights without colour (0x1300, index 05 of this mouse's feature table), so the replay of this file is listed in NEEDS_CAPTURE (replay/tests.rs) until a report with those reads replaces it."
+    "The report was recorded before PeriHub read the lights without colour (0x1300, index 05 of this mouse's feature table), so this file has no answer for them and is listed in NEEDS_CAPTURE (replay/tests.rs). The replay of this mouse is logitech-g502-proteus-core-193.json, the second report (issue #193), which has the 0x1300 answers; this file stays for the profile bytes that crates/perihub-core/tests/g502_proteus_core_format1.rs checks."
   ],
   "expect": {
     "dpi": {

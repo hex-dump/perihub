@@ -143,5 +143,37 @@ class ChangelogLinks(unittest.TestCase):
         notes = "- From [libratbag #774](https://github.com/libratbag/libratbag/issues/774) and PR #777."
         self.assertEqual(notify.changelog_lines(notes), {})
 
+    def test_details_paragraphs_do_not_notify_incidental_issues(self):
+        notes = (
+            "- **Triage improved**\n"
+            "  <details><summary>Details</summary>\n\n"
+            "  Never says no docs (as [#80](https://github.com/hex-dump/perihub/issues/80) was).\n\n"
+            "  </details>\n"
+        )
+        self.assertEqual(notify.changelog_lines(notes), {})
+
+
+class ReleaseComments(unittest.TestCase):
+    def test_quotes_all_matching_lines_and_skips_switch_hint_while_test_branch_active(self):
+        notes = (
+            "- **Fix A** ([#40](https://github.com/hex-dump/perihub/issues/40))\n"
+            "- **Fix B** ([#40](https://github.com/hex-dump/perihub/issues/40))\n"
+        )
+        posted = []
+        comments = [
+            comment(1, "github-actions[bot]", f"{notify.TESTBUILD_MARK}:test/pro-kda:{S1} -->"),
+        ]
+        with mock.patch.object(notify, "previous_tag", lambda v: None), \
+             mock.patch.object(notify, "open_issue", lambda n: True), \
+             mock.patch.object(notify, "api", lambda p: comments), \
+             mock.patch.object(notify, "active_test_issues", lambda: {40}), \
+             mock.patch.object(notify, "post", lambda n, body, apply: posted.append((n, body))):
+            notify.release("0.9.9", "https://example/v0.9.9", notes, True)
+        self.assertEqual(len(posted), 1)
+        body = posted[0][1]
+        self.assertIn("> Fix A (#40)", body)
+        self.assertIn("> Fix B (#40)", body)
+        self.assertNotIn("switch to the release", body)
+
 if __name__ == "__main__":
     unittest.main()

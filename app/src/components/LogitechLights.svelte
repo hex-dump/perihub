@@ -6,6 +6,7 @@
   import { api, errorText, type LightsLook, type LogitechLive, type UnsupportedReceiverDevice } from "../lib/api";
   import {
     EFFECT,
+    canonicalEffect,
     effectName,
     effectTakesColor,
     effectTakesPeriod,
@@ -18,6 +19,7 @@
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
   import NoWarranty from "./NoWarranty.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     receiverId: number;
@@ -87,9 +89,10 @@
   });
 
   function effectsOf(zone: (typeof zones)[number]) {
-    const list = zone.effects.filter((e) => settableEffect(e.id)).map((e) => ({ value: e.id, label: effectName(e.id) }));
+    const ids = [...new Set(zone.effects.filter((e) => settableEffect(e.id)).map((e) => canonicalEffect(e.id)))];
+    const list = ids.map((id) => ({ value: id, label: effectName(id) }));
     if (zone.location === 1 && lighting.keys.length && zone.effects.some((e) => e.id === EFFECT.fixed)) {
-      list.splice(2, 0, { value: PER_KEY, label: "Colours per key" });
+      list.splice(2, 0, { value: PER_KEY, label: t("devices.lights.perKey") });
     }
     return list;
   }
@@ -153,18 +156,18 @@
     guarded(() => {
       const wanted = look();
       run(
-        host ? "Showing it on the keyboard…" : "Taking the lights over…",
+        host ? t("devices.lights.showing") : t("devices.lights.taking"),
         () => api.logitechDriveLights(receiverId, device.slot, wanted),
-        `The ${name} shows it.`,
+        t("devices.lights.shows", { name }),
       );
     });
   }
 
   function giveBack() {
     run(
-      "Giving the lights back…",
+      t("devices.lights.givingBack"),
       () => api.logitechGiveBackLights(receiverId, device.slot),
-      `The ${name} has its own lights back, also at the next start.`,
+      t("devices.lights.givenBack", { name }),
     );
   }
 
@@ -172,43 +175,39 @@
     if (brightness === null) return;
     const value = brightness;
     guarded(() =>
-      run("Setting the brightness…", () => api.logitechSetBrightness(receiverId, device.slot, value), `Brightness set to ${value}.`),
+      run(t("devices.lights.settingBrightness"), () => api.logitechSetBrightness(receiverId, device.slot, value), t("devices.lights.brightnessSet", { value })),
     );
   }
 
   function powerText(power: "full" | "dimmed" | "off"): string {
-    if (power === "dimmed") return "dimmed: nobody is using it";
-    if (power === "off") return "lights off: nobody has used it for a while";
-    return "lights on";
+    if (power === "dimmed") return t("devices.lights.dimmed");
+    if (power === "off") return t("devices.lights.off");
+    return t("devices.lights.on");
   }
 </script>
 
 <div class="col lights">
   {#if readOnly.on}
-    <div class="notice info">Read-only mode is on: PeriHub only reads the {name}'s lights. Turn it off in Settings or the tray to drive them.</div>
+    <div class="notice info">{t("devices.lights.readOnlyMode", { name })}</div>
   {/if}
   {#if live?.gave_back}
-    <div class="notice info">PeriHub gave the {name} its own lights back: {live.gave_back}.</div>
+    <div class="notice info">{t("devices.lights.gaveBack", { name, reason: live.gave_back })}</div>
   {/if}
   {#if host}
     <p class="status">
-      <b>PeriHub drives the lights</b> · {powerText(host.power)}
-      {#if host.retaken}<span class="muted">· taken again {host.retaken} {host.retaken === 1 ? "time" : "times"}</span>{/if}
+      <b>{t("devices.lights.drives")}</b> · {powerText(host.power)}
+      {#if host.retaken}<span class="muted">{t("devices.lights.retaken", { count: host.retaken })}</span>{/if}
     </p>
   {:else if !live?.drive_at_start}
     <p class="small muted">
-      PeriHub can drive the lights as G HUB does with its on-board memory mode off. Everything stays in the keyboard's
-      RAM. PeriHub dims the lights and then turns them off when you stop typing, as the keyboard's own timers say. Once
-      you press "Drive the lights", PeriHub takes them every time the keyboard connects and at every start, until you
-      press "Give the lights back". It lets G HUB and Solaar have them while they run, and takes them again when they
-      quit.
+      {t("devices.lights.intro")}
     </p>
   {/if}
   {#if live?.drive_at_start}
     <p class="small at-start" role="status">
-      <b>PeriHub drives these lights at every start</b>, and whenever the {name} connects.
-      {#if !host && live.waiting}Not now: {live.waiting}.{/if}
-      Press "{host ? "Give the lights back" : "Stop driving them"}" to stop.
+      <b>{t("devices.lights.atStart")}</b>{t("devices.lights.atStartTail", { name })}
+      {#if !host && live.waiting}{t("devices.lights.notNow", { reason: live.waiting })}{/if}
+      {t("devices.lights.pressToStop", { button: host ? t("devices.lights.giveBack") : t("devices.lights.stopDriving") })}
     </p>
   {/if}
 
@@ -219,19 +218,19 @@
         <legend>{zoneName(zone.location, device.kind)}</legend>
         <div class="row fields">
           <label class="col">
-            <span class="small muted">Effect</span>
-            <select bind:value={edit.effect} disabled={!!busy} aria-label={`Effect, ${zoneName(zone.location, device.kind)}`}>
+            <span class="small muted">{t("devices.lights.effect")}</span>
+            <select bind:value={edit.effect} disabled={!!busy} aria-label={t("devices.lights.effectZone", { zone: zoneName(zone.location, device.kind) })}>
               {#each effectsOf(zone) as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
             </select>
           </label>
           {#if edit.effect === PER_KEY || effectTakesColor(edit.effect)}
             <label class="col">
-              <span class="small muted">{edit.effect === PER_KEY ? "All keys" : "Colour"}</span>
+              <span class="small muted">{edit.effect === PER_KEY ? t("devices.lights.allKeys") : t("devices.lights.colour")}</span>
               <input
                 type="color"
                 value={edit.color}
                 disabled={!!busy}
-                aria-label={`Colour, ${zoneName(zone.location, device.kind)}`}
+                aria-label={t("devices.lights.colourZone", { zone: zoneName(zone.location, device.kind) })}
                 oninput={(e) => {
                   edit.color = (e.target as HTMLInputElement).value;
                   if (edit.effect === PER_KEY) allGroups(edit.color);
@@ -242,15 +241,15 @@
           {#if effectTakesPeriod(edit.effect)}
             {@const [min, max] = PERIODS[edit.effect]}
             <label class="col">
-              <span class="small muted">One round, in seconds</span>
-              <input type="number" {min} {max} step="0.5" bind:value={edit.seconds} disabled={!!busy} aria-label="Seconds" />
+              <span class="small muted">{t("devices.lights.round")}</span>
+              <input type="number" {min} {max} step="0.5" bind:value={edit.seconds} disabled={!!busy} aria-label={t("devices.lights.seconds")} />
             </label>
           {/if}
           {#if edit.effect === EFFECT.wave}
-            {@const caps = zone.effects.find((e) => e.id === EFFECT.wave)?.caps ?? 0}
+            {@const caps = zone.effects.find((e) => canonicalEffect(e.id) === EFFECT.wave)?.caps ?? 0}
             <label class="col">
-              <span class="small muted">Direction</span>
-              <select bind:value={edit.direction} disabled={!!busy} aria-label="Direction">
+              <span class="small muted">{t("devices.lights.direction")}</span>
+              <select bind:value={edit.direction} disabled={!!busy} aria-label={t("devices.lights.direction")}>
                 {#each waveDirections(caps) as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
               </select>
             </label>
@@ -277,11 +276,11 @@
   {/each}
 
   <div class="row actions">
-    <button class="primary" disabled={!!busy || readOnly.on} onclick={show}>{host ? "Show on the keyboard" : "Drive the lights"}</button>
+    <button class="primary" disabled={!!busy || readOnly.on} onclick={show}>{host ? t("devices.lights.showOnKeyboard") : t("devices.lights.driveLights")}</button>
     {#if host}
-      <button disabled={!!busy || readOnly.on} onclick={giveBack}>Give the lights back</button>
+      <button disabled={!!busy || readOnly.on} onclick={giveBack}>{t("devices.lights.giveBack")}</button>
     {:else if live?.drive_at_start}
-      <button disabled={!!busy} onclick={giveBack}>Stop driving them</button>
+      <button disabled={!!busy} onclick={giveBack}>{t("devices.lights.stopDriving")}</button>
     {/if}
     <span class="grow"></span>
     {#if busy}
@@ -295,26 +294,24 @@
     {@const b = lighting.brightness}
     <div class="row actions">
       <label class="row grow bright">
-        Brightness
-        <input type="range" min={b.min} max={b.max} step="1" bind:value={brightness} disabled={!!busy} aria-label="Brightness" />
+        {t("devices.lighting.brightness")}
+        <input type="range" min={b.min} max={b.max} step="1" bind:value={brightness} disabled={!!busy} aria-label={t("devices.lighting.brightness")} />
         <span class="value">{brightness}</span>
       </label>
-      <button disabled={!!busy || readOnly.on || brightness === live?.lighting?.brightness} onclick={setBrightness}>Set brightness</button>
+      <button disabled={!!busy || readOnly.on || brightness === live?.lighting?.brightness} onclick={setBrightness}>{t("devices.lights.setBrightness")}</button>
     </div>
-    <p class="small muted">The {name} keeps the brightness, as it does with its own brightness key.</p>
+    <p class="small muted">{t("devices.lights.keepsBrightness", { name })}</p>
   {/if}
 
   {#if waiting}
     <div class="ask col">
       <p>
-        <b>Change the lights of the {name}?</b> Nobody has tried this on such a keyboard yet. PeriHub only sends effects
-        and colours the keyboard says it has, and keeps them in its RAM: turning it off and on again brings its own
-        lights back.
+        <b>{t("devices.lights.askTitle", { name })}</b> {t("devices.lights.askBody")}
       </p>
       <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
       <div class="row end">
-        <button onclick={() => ((waiting = null), (understood = false))}>Cancel</button>
-        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>Continue</button>
+        <button onclick={() => ((waiting = null), (understood = false))}>{t("devices.qmk.cancel")}</button>
+        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.lights.continue")}</button>
       </div>
     </div>
   {/if}

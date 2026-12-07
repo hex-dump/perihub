@@ -3,6 +3,7 @@
   // i / columns, column i % columns. Keys are named where a source names the position; the rest by row and column.
   import type { PeripheralLimits } from "../lib/api";
   import { keyActionLabel } from "../lib/keys";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     colors: string[];
@@ -18,22 +19,20 @@
 
   let { colors, limits, editable, disabled, onchange, onfill, mode }: Props = $props();
 
-  /** The name of the lighting mode that shows them, from the keyboard's modes ("Custom (per key)" on EVision). */
-  const modeName = $derived(mode ?? "Custom (per key)");
   /** Without limits the keyboard gave no map: the rows of OpenRGB's EVision matrix are 21 wide. */
   const columns = $derived(limits?.columns ?? 21);
   const canChange = $derived(editable && !!limits);
   let fill = $state("#ffffff");
 
   function name(i: number): string {
-    const where = `row ${Math.floor(i / columns) + 1}, column ${(i % columns) + 1}`;
+    const where = t("devices.perKey.position", { row: Math.floor(i / columns) + 1, column: (i % columns) + 1 });
     const key = limits?.keys[i];
-    return key ? `${keyActionLabel(key)} (${where})` : `LED ${i + 1} (${where})`;
+    return key ? t("devices.perKey.named", { name: keyActionLabel(key), where }) : t("devices.perKey.led", { n: i + 1, where });
   }
 </script>
 
 <p class="muted small">
-  They show when the lighting mode is {modeName}.{#if limits} {limits.note}{/if}
+  {mode ? t("devices.perKey.introMode", { mode }) : t("devices.perKey.intro")}{#if limits} {limits.note}{/if}
 </p>
 <div class="grid" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
   {#each colors as color, i (i)}
@@ -41,15 +40,15 @@
       <input type="color" class="cell" class:named={!!limits?.keys[i]} aria-label={name(i)} title={name(i)} value={color}
         {disabled} onchange={(e) => onchange(i, e.currentTarget.value)} />
     {:else}
-      <span class="cell" role="img" aria-label={`${name(i)}: ${color}`} title={`${name(i)}: ${color}`}
+      <span class="cell" role="img" aria-label={t("devices.perKey.cell", { name: name(i), color })} title={t("devices.perKey.cell", { name: name(i), color })}
         style:background={color}></span>
     {/if}
   {/each}
 </div>
 {#if canChange}
   <div class="row fill">
-    <input type="color" aria-label="Colour for every LED" bind:value={fill} {disabled} />
-    <button {disabled} onclick={() => onfill(fill)}>Set every LED</button>
+    <input type="color" aria-label={t("devices.perKey.fillLabel")} bind:value={fill} {disabled} />
+    <button {disabled} onclick={() => onfill(fill)}>{t("devices.perKey.fill")}</button>
   </div>
 {/if}
 

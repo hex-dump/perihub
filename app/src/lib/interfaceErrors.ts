@@ -3,6 +3,7 @@
 // why. Each error goes into PeriHub's log file, and an error nobody caught is also said on screen, in
 // plain HTML: it is shown even when the pages stopped updating.
 import { api } from "./api";
+import { t } from "./i18n/index.svelte";
 
 /** The error, with the first lines of where it happened, on one line. */
 export function describeError(error: unknown): string {
@@ -38,9 +39,7 @@ function showBanner(error: unknown) {
     document.body.prepend(banner);
   }
   const message = error instanceof Error ? error.message : String(error);
-  banner.textContent =
-    `Something went wrong in PeriHub's window: ${message}. If a page stops changing, press Ctrl+R to reload it. ` +
-    "The error is also in PeriHub's log file (Settings → Open log folder).";
+  banner.textContent = t("shell.interfaceError.banner", { message });
 }
 
 /** Logs the errors nobody caught, and says the thrown ones on screen. Returns what stops it. */

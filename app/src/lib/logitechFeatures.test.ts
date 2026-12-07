@@ -3,7 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./api", () => ({}));
 
 import type { UnsupportedReceiverDevice } from "./api";
-import { capabilities, kindIcon, kindName, keyGroups, lightsDrivable, perKeyKeys, waveDirections } from "./logitechFeatures";
+import {
+  capabilities,
+  canonicalEffect,
+  gkeysUsable,
+  kindIcon,
+  kindName,
+  keyGroups,
+  lightsDrivable,
+  perKeyKeys,
+  settableEffect,
+  waveDirections,
+} from "./logitechFeatures";
 
 /** The feature table of the MX Master 3S, as Solaar's device documentation lists it (ids only). */
 const MX_MASTER_3S = [
@@ -149,5 +160,20 @@ describe("driving a keyboard's lights", () => {
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8101]), dpi })).toBe(false);
     // A device PeriHub only reads (on its own USB connection, issue #40).
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8101]), read_only: true })).toBe(false);
+    // A keyboard with onboard profiles and per-key lighting (G915, issue #157).
+    expect(lightsDrivable({ ...base, features: features([0x8071, 0x8100, 0x8081]) })).toBe(true);
+    expect(lightsDrivable({ ...base, features: features([0x8071, 0x8100]) })).toBe(false);
+  });
+
+  it("maps older 0x8071 effect ids and detects G keys", () => {
+    expect(canonicalEffect(0x03)).toBe(0x15);
+    expect(canonicalEffect(0x04)).toBe(0x16);
+    expect(canonicalEffect(0x0b)).toBe(0x17);
+    expect(settableEffect(0x03)).toBe(true);
+    expect(settableEffect(0x04)).toBe(true);
+    expect(settableEffect(0x0b)).toBe(true);
+    expect(gkeysUsable(device([0x8010, 0x8020, 0x8030]))).toBe(true);
+    expect(gkeysUsable({ ...device([0x8010]), read_only: true })).toBe(false);
+    expect(gkeysUsable(device([0x8020, 0x8030]))).toBe(false);
   });
 });

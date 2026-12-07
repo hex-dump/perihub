@@ -172,15 +172,21 @@ fn the_collector_keeps_the_device_and_drops_the_rest() {
     // Known address: everything of it is kept.
     let mut known = Collector::new(link, 0x046D, 0xC08B, [(3, 2)]);
     frames.iter().cloned().for_each(|f| known.push(f));
-    assert_eq!(known.finish().0.len(), 124);
+    assert_eq!(known.finish().frames.len(), 124);
     // Another device's address: its reports are dropped, only control frames wait for the
     // device to be found, and a device descriptor with the ids finds it.
     let mut unknown = Collector::new(link, 0x046D, 0xC08B, [(3, 9)]);
     frames.iter().cloned().for_each(|f| unknown.push(f));
-    assert!(unknown.finish().0.is_empty());
+    let unknown = unknown.finish();
+    assert!(unknown.frames.is_empty());
+    // Of the device at 3:2, only its ids and its packets per second.
+    assert_eq!(unknown.others.len(), 1);
+    assert_eq!((unknown.others[0].bus, unknown.others[0].address), (3, 2));
+    assert_eq!(unknown.others[0].seconds.values().sum::<u32>(), 124);
     let mut searching = Collector::new(link, 0x046D, 0xC08B, []);
     frames.iter().cloned().for_each(|f| searching.push(f));
-    let (kept, addresses, cut) = searching.finish();
+    let collected = searching.finish();
+    let (kept, addresses, cut) = (collected.frames, collected.addresses, collected.cut);
     assert!(!cut && addresses.is_empty());
     assert!(kept.iter().all(|f| packet::parse(link, f).unwrap().kind == Kind::Control));
     // The 8 frames of endpoint 0x82 (4 answers, 4 requests for the next one) are not control frames.
@@ -229,7 +235,7 @@ fn usbmon_streams_are_read_and_summarized_like_usbpcap() {
     target.addresses = vec![(1, 7)];
     let mut collector = Collector::new(Link::UsbLinux, 0x046D, 0xC08B, target.addresses.clone());
     frames.into_iter().for_each(|f| collector.push(f));
-    let (frames, ..) = collector.finish();
+    let frames = collector.finish().frames;
     assert_eq!(frames.len(), 4, "the isochronous packet is dropped at once");
     let text = summarize(Link::UsbLinux, &frames, &target, &[], "usbmon").text;
     assert!(text.contains("→ SET_REPORT output id 10 if1: 10ff001a00005a"), "{text}");
@@ -308,4 +314,164 @@ fn the_text_is_capped() {
     let text = summarize(link, &many, &described(), &steps, "USBPcap").text;
     assert!(text.len() <= summary::MAX_TEXT, "{}", text.len());
     assert!(text.contains("(cut here: about"), "{}", &text[text.len() - 300..]);
+}
+
+/// A USBPcap frame: its 27-byte header (28 for a control transfer, with its stage), then the data.
+/// IRP id 0 is what USBPcapCMD gives the descriptors it copies at the start of a capture.
+fn usbpcap(time_us: i64, irp: u64, address: u16, endpoint: u8, transfer: u8, stage: Option<u8>, data: &[u8]) -> Frame {
+    let header: u16 = if stage.is_some() { 28 } else { 27 };
+    let from_device = stage.map_or(endpoint & 0x80 != 0, |s| s != 0);
+    let mut d = Vec::new();
+    d.extend_from_slice(&header.to_le_bytes());
+    d.extend_from_slice(&irp.to_le_bytes());
+    d.extend_from_slice(&0u32.to_le_bytes());
+    d.extend_from_slice(&0u16.to_le_bytes());
+    d.push(u8::from(from_device));
+    d.extend_from_slice(&2u16.to_le_bytes());
+    d.extend_from_slice(&address.to_le_bytes());
+    d.push(endpoint);
+    d.push(transfer);
+    d.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    d.extend(stage);
+    d.extend_from_slice(data);
+    Frame { time_us, data: d }
+}
+
+/// A control request and its answer, `answer` coming back from the device.
+fn control(time_us: i64, irp: u64, address: u16, setup: [u8; 8], answer: &[u8]) -> [Frame; 2] {
+    [usbpcap(time_us, irp, address, 0x80, 2, Some(0), &setup), usbpcap(time_us, irp, address, 0x80, 2, Some(3), answer)]
+}
+
+fn from_hex(hex: &str) -> Vec<u8> {
+    (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect()
+}
+
+/// The Lorgar AZAR_WT (320f:5075) of issue #198: its device and configuration descriptors, as its
+/// recording shows them.
+fn azar() -> (Vec<u8>, Vec<u8>) {
+    let device = from_hex("12010002000000400f327550000101020001");
+    let config = from_hex(
+        "09023b00020100a0c8090400000103010100092111010001224f000705810340000109040100010301020009211101000122c20007058203400001",
+    );
+    assert_eq!((device.len(), config.len()), (18, 0x3B));
+    (device, config)
+}
+
+const GET_DEVICE: [u8; 8] = [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00];
+const GET_CONFIG: [u8; 8] = [0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x3B, 0x00];
+
+/// What #198's second recording looked like, and what the recorder now makes of it: the device at
+/// 2:6 (USBPcap's copy of its descriptors), another device at 2:3, the device again at 2:7 after it
+/// was reset (only its configuration descriptor seen there), and an address that never named itself.
+fn reenumerated(t: i64) -> Vec<Frame> {
+    let (device, config) = azar();
+    let mouse = from_hex("12010002000000406d042bc5001201020001");
+    let set_report = [0x21, 0x09, 0x04, 0x02, 0x01, 0x00, 0x40, 0x00];
+    let mut request = vec![0x04, 0x02, 0x00, 0x01];
+    request.resize(64, 0);
+    let mut frames = Vec::new();
+    frames.extend(control(t, 0, 6, GET_DEVICE, &device));
+    frames.extend(control(t, 0, 6, GET_CONFIG, &config));
+    frames.push(usbpcap(t + 1_000_000, 11, 6, 0x81, 1, None, &[0, 0, 4, 0, 0, 0, 0, 0]));
+    frames.extend(control(t + 2_000_000, 12, 3, GET_DEVICE, &mouse));
+    for k in 0..3 {
+        frames.push(usbpcap(t + 2_100_000 + k, 13, 3, 0x81, 1, None, &[1, 0, 1, 0]));
+    }
+    frames.extend(control(t + 50_000_000, 14, 7, GET_CONFIG, &config));
+    frames.push(usbpcap(t + 51_000_000, 15, 7, 0x00, 2, Some(0), &[&set_report[..], &request].concat()));
+    frames.push(usbpcap(t + 51_000_100, 15, 7, 0x00, 2, Some(3), &[]));
+    frames.push(usbpcap(t + 60_000_000, 16, 9, 0x81, 1, None, &[5, 5]));
+    frames
+}
+
+#[test]
+fn the_device_is_followed_to_a_new_address_and_the_others_are_counted() {
+    let t = 1_796_000_000_000_000;
+    let mut collector = Collector::new(Link::UsbPcap, 0x320F, 0x5075, [(2, 6)]);
+    reenumerated(t).into_iter().for_each(|f| collector.push(f));
+    let collected = collector.finish();
+    // Its own configuration descriptor at 2:7 makes 2:7 the device's.
+    assert_eq!(collected.addresses.into_iter().collect::<Vec<_>>(), [(2, 6), (2, 7)]);
+    // The others: ids and packets per second, nothing else.
+    let ids: Vec<_> = collected.others.iter().map(|o| ((o.bus, o.address), o.ids)).collect();
+    assert_eq!(ids, [((2, 3), Some((0x046D, 0xC52B))), ((2, 9), None)]);
+    assert_eq!(collected.others[0].seconds.values().sum::<u32>(), 5);
+    assert!(
+        collected
+            .frames
+            .iter()
+            .all(|f| matches!(packet::parse(Link::UsbPcap, f), Some(p) if [6, 7].contains(&p.address)))
+    );
+}
+
+#[test]
+fn a_silent_step_says_what_else_the_bus_did() {
+    let t = 1_796_000_000_000_000;
+    let mut collector = Collector::new(Link::UsbPcap, 0x320F, 0x5075, [(2, 6)]);
+    reenumerated(t).into_iter().for_each(|f| collector.push(f));
+    let collected = collector.finish();
+    let target = Target {
+        vendor_id: 0x320F,
+        product_id: 0x5075,
+        addresses: collected.addresses.into_iter().collect(),
+        others: Some(collected.others),
+        ..Default::default()
+    };
+    let step = |at: i64, name: &str| Step { at_ms: (t + at) / 1000, name: name.into() };
+    let steps = [
+        step(500_000, "Polling rate"),
+        step(40_000_000, "Lighting"),
+        step(55_000_000, "Buttons"),
+        step(58_000_000, "Macros"),
+    ];
+    let text = summarize(Link::UsbPcap, &collected.frames, &target, &steps, "USBPcap").text;
+    let part = |from: &str, to: Option<&str>| {
+        let start = text.find(from).unwrap();
+        let end = to.map_or(text.len(), |to| text.find(to).unwrap());
+        text[start..end].to_string()
+    };
+    assert!(text.contains("USB recording of 320f:5075 (USBPcap, bus 2 address 6, bus 2 address 7)"), "{text}");
+    // USBPcap's copy of the descriptors is not taken for a device plugged in again.
+    let before = part("Before the first step", Some("Step 1"));
+    assert!(before.contains("← GET_DESCRIPTOR device: 12010002000000400f327550000101020001 (USBPcap's copy, made as the capture started)"), "{text}");
+    assert!(before.contains("→ SET_CONFIGURATION") || before.contains("GET_DESCRIPTOR configuration"), "{text}");
+    assert!(!text.contains("The capture started"), "{text}");
+    // A key press only: not "nothing".
+    assert!(part("Step 1", Some("Step 2")).contains("(only transfers left out for privacy: 1)"), "{text}");
+    // The device at its new address.
+    let lighting = part("Step 2", Some("Step 3"));
+    assert!(lighting.contains("→ SET_REPORT output id 04 if1: 04020001(00×60)"), "{text}");
+    assert!(!lighting.contains("(USBPcap's copy"), "{text}");
+    // Silent, and the bus too.
+    let buttons = part("Step 3", Some("Step 4"));
+    assert!(buttons.contains("(nothing sent or received)"), "{text}");
+    assert!(buttons.contains("No other device on the recorded bus had traffic either."), "{text}");
+    // Silent, but another address spoke.
+    let macros = part("Step 4", None);
+    assert!(
+        macros.contains("a device whose descriptor the recording did not see at bus 2 address 9 (about 1 packet)"),
+        "{text}"
+    );
+    // The other device's ids, and never its data.
+    assert!(!text.contains("01000100"), "{text}");
+    // Without counts from the recorder, nothing is said of the others.
+    let unknown = Target { others: None, ..target };
+    let text = summarize(Link::UsbPcap, &collected.frames, &unknown, &steps, "USBPcap").text;
+    assert!(!text.contains("No other device") && !text.contains("address 9"), "{text}");
+}
+
+#[test]
+fn a_capture_that_started_late_says_so() {
+    let t = 1_796_000_000_000_000;
+    let (device, config) = azar();
+    let mut frames = Vec::new();
+    frames.extend(control(t, 0, 6, GET_DEVICE, &device));
+    frames.extend(control(t, 0, 6, GET_CONFIG, &config));
+    let target = Target { vendor_id: 0x320F, product_id: 0x5075, addresses: vec![(2, 6)], ..Default::default() };
+    let steps = [Step { at_ms: (t - 82_600_000) / 1000, name: "Polling rate".into() }];
+    let text = summarize(Link::UsbPcap, &frames, &target, &steps, "USBPcap").text;
+    assert!(text.contains("The capture started 82.6 s after step 1 began"), "{text}");
+    // The G502's recording was made with real requests only: none of them is taken for a copy.
+    let (link, frames) = g502();
+    assert!(frames.iter().filter_map(|f| packet::parse(link, f)).all(|p| !p.injected));
 }

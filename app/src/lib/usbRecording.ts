@@ -1,6 +1,8 @@
 // "Record the official software" on the Send a report page: the steps the user goes through while
 // PeriHub records what the official software sends the device (docs/captures.md).
 
+import { t } from "./i18n/index.svelte";
+
 /** What official software can change, as the device request form lists it; each one ticked is a step. */
 export interface Capability {
   id: string;
@@ -9,30 +11,34 @@ export interface Capability {
   step: string;
 }
 
-export const CAPABILITIES: Capability[] = [
-  { id: "dpi", label: "DPI", step: "DPI: change one DPI level to another value, then to a third one" },
-  { id: "polling", label: "Polling rate", step: "Polling rate: pick each rate the software offers, one after the other" },
-  { id: "lighting", label: "Lighting", step: "Lighting: change the effect, then the colour, then the brightness" },
-  { id: "buttons", label: "Button remapping", step: "Buttons: give one button another action, then put it back" },
-  { id: "macros", label: "Macros", step: "Macros: record a short macro and assign it to a button" },
-  { id: "profiles", label: "Onboard profiles", step: "Profiles: switch to another profile, then back" },
-  { id: "battery", label: "Battery or sleep", step: "Battery: open the page that shows the battery, and change the sleep time if there is one" },
-];
+export function capabilities(): Capability[] {
+  return [
+    { id: "dpi", label: t("settings.rec.dpi.label"), step: t("settings.rec.dpi.step") },
+    { id: "polling", label: t("settings.rec.polling.label"), step: t("settings.rec.polling.step") },
+    { id: "lighting", label: t("settings.rec.lighting.label"), step: t("settings.rec.lighting.step") },
+    { id: "buttons", label: t("settings.rec.buttons.label"), step: t("settings.rec.buttons.step") },
+    { id: "macros", label: t("settings.rec.macros.label"), step: t("settings.rec.macros.step") },
+    { id: "profiles", label: t("settings.rec.profiles.label"), step: t("settings.rec.profiles.step") },
+    { id: "battery", label: t("settings.rec.battery.label"), step: t("settings.rec.battery.step") },
+  ];
+}
 
 /** The last step of every recording. */
-export const PUT_BACK = "Put back every setting you changed";
+export function putBackStep(): string {
+  return t("settings.rec.putBack");
+}
 
 /** The longest note or step a user can write: the recording has to fit in a report. */
 export const MAX_STEP = 200;
 
 /** The steps for what was ticked, in the form's order, then one per line of "something else", then putting back. */
 export function recordingSteps(picked: string[], other: string): string[] {
-  const steps = CAPABILITIES.filter((c) => picked.includes(c.id)).map((c) => c.step);
+  const steps = capabilities().filter((c) => picked.includes(c.id)).map((c) => c.step);
   for (const line of other.split("\n")) {
     const text = line.trim().slice(0, MAX_STEP);
     if (text) steps.push(text);
   }
-  return steps.length ? [...steps, PUT_BACK] : [];
+  return steps.length ? [...steps, putBackStep()] : [];
 }
 
 /** A step's name in the recording: its first words, and what the user noted they changed. */

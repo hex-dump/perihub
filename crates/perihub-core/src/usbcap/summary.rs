@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use super::Other;
 use super::descriptors::{self, DeviceDescriptor, Inputs, Interface};
 use super::packet::{self, Kind, Transfer};
 use super::pcap::{Frame, Link};
@@ -20,6 +21,9 @@ pub struct Target {
     pub usb_descriptors: Option<Vec<u8>>,
     /// The HID report descriptor of each interface, as the system gives it.
     pub report_descriptors: Vec<(u8, Vec<u8>)>,
+    /// The other devices the recording saw on the same bus: ids and packets per second only
+    /// ([None] when the recorder did not count them).
+    pub others: Option<Vec<Other>>,
 }
 
 /// One step of the user's list: its name, and when it started (milliseconds since 1970).
@@ -212,6 +216,9 @@ fn line(t: &Transfer, device: &Device) -> String {
     if !t.data.is_empty() {
         let _ = write!(s, ": {}", hex_short(&t.data));
     }
+    if t.injected {
+        s.push_str(" (USBPcap's copy, made as the capture started)");
+    }
     s
 }
 
@@ -289,6 +296,47 @@ fn inputs_text(inputs: &Inputs) -> String {
     }
 }
 
+/// A part of the text: what the device did between `from` and `to` (microseconds since 1970), as
+/// lines with their time into the part.
+struct Section {
+    title: String,
+    from: i64,
+    to: i64,
+    lines: Vec<(i64, String)>,
+}
+
+/// What the other devices did between `from` and `to` (microseconds since 1970), for a step in
+/// which the device was silent: their ids and about how many packets, nothing else.
+fn others_text(others: &[Other], from: i64, to: i64) -> String {
+    let active: Vec<String> = others
+        .iter()
+        .filter_map(|o| {
+            let packets: u32 = o
+                .seconds
+                .iter()
+                .filter(|(second, _)| {
+                    let at = second.saturating_mul(1_000_000);
+                    at.saturating_add(999_999) >= from && at < to
+                })
+                .map(|(_, n)| n)
+                .sum();
+            let name = o.ids.map_or_else(
+                || "a device whose descriptor the recording did not see".to_string(),
+                |(vendor, product)| format!("{vendor:04x}:{product:04x}"),
+            );
+            (packets > 0).then(|| {
+                let plural = if packets == 1 { "" } else { "s" };
+                format!("{name} at bus {} address {} (about {packets} packet{plural})", o.bus, o.address)
+            })
+        })
+        .collect();
+    if active.is_empty() {
+        "  No other device on the recorded bus had traffic either.".to_string()
+    } else {
+        format!("  Other devices on the recorded bus in this step (ids and packet counts only): {}", active.join("; "))
+    }
+}
+
 /// The recording as text, step by step. `source` names the tool ("USBPcap 1.5.4.0", "usbmon").
 pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], source: &str) -> Summary {
     let all = packet::transfers(frames.iter().filter_map(|f| packet::parse(link, f)));
@@ -300,7 +348,9 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
             .iter()
             .filter(|t| descriptor_request(t).is_some_and(|(kind, ..)| kind == DESCRIPTOR_DEVICE))
             .filter_map(|t| descriptors::device_descriptor(&t.data))
-            .map(|d| format!("{:04x}:{:04x}", d.vendor_id, d.product_id))
+            .map(|d| (d.vendor_id, d.product_id))
+            .chain(target.others.iter().flatten().filter_map(|o| o.ids))
+            .map(|(vendor, product)| format!("{vendor:04x}:{product:04x}"))
             .collect();
         let _ = writeln!(text, "USB recording ({source}): the device {id} was not found in it.");
         let _ = write!(
@@ -316,6 +366,8 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
     }
     let mine: Vec<&Transfer> = all.iter().filter(|t| addresses.contains(&(t.bus, t.address))).collect();
     let device = Device::new(&mine, target);
+    let times: Vec<i64> = mine.iter().map(|t| t.time_us).collect();
+    let started = mine.iter().filter(|t| t.injected).map(|t| t.time_us).min();
     let mut left = LeftOut::default();
     let kept: Vec<&Transfer> = mine.into_iter().filter(|t| kept(t, &device, &mut left)).collect();
 
@@ -357,17 +409,30 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
         text,
         "→ goes to the device, ← comes from it; (00×N): N zero bytes; ×N: N times in a row; +s: seconds into the step"
     );
+    let first_step = steps.iter().map(|s| s.at_ms * 1000).min();
+    if let (Some(started), Some(first)) = (started, first_step)
+        && started > first + 1_000_000
+    {
+        let _ = writeln!(
+            text,
+            "The capture started {:.1} s after step 1 began (where USBPcap's copy of the descriptors is): what the software did before that is not in the recording.",
+            (started - first) as f64 / 1_000_000.0
+        );
+    }
 
     // The steps, in the order they started; what came before the first one is a step of its own.
     let mut bounds: Vec<(i64, String)> = steps.iter().map(|s| (s.at_ms * 1000, s.name.clone())).collect();
     bounds.sort_by_key(|b| b.0);
     let start = bounds.first().map_or(i64::MIN, |b| b.0);
-    let mut sections: Vec<(String, Vec<(i64, String)>)> = Vec::new();
+    // Each section with the times it covers.
+    let mut sections: Vec<Section> = Vec::new();
     let before: Vec<&&Transfer> = kept.iter().filter(|t| bounds.is_empty() || t.time_us < start).collect();
     if !before.is_empty() || bounds.is_empty() {
         let from = before.first().map_or(0, |t| t.time_us);
         let name = if bounds.is_empty() { "Recording".to_string() } else { "Before the first step".to_string() };
-        sections.push((name, before.iter().map(|t| (t.time_us - from, line(t, &device))).collect()));
+        let lines = before.iter().map(|t| (t.time_us - from, line(t, &device))).collect();
+        let to = if bounds.is_empty() { i64::MAX } else { start };
+        sections.push(Section { title: name, from: i64::MIN, to, lines });
     }
     for (n, (from, name)) in bounds.iter().enumerate() {
         let to = bounds.get(n + 1).map_or(i64::MAX, |b| b.0);
@@ -376,14 +441,24 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
             .filter(|t| t.time_us >= *from && t.time_us < to)
             .map(|t| (t.time_us - from, line(t, &device)))
             .collect();
-        sections.push((format!("Step {}: {name} (at {:.1} s)", n + 1, (from - start) as f64 / 1_000_000.0), lines));
+        let title = format!("Step {}: {name} (at {:.1} s)", n + 1, (from - start) as f64 / 1_000_000.0);
+        sections.push(Section { title, from: *from, to, lines });
     }
-    let total: usize = sections.iter().map(|s| s.1.len()).sum();
+    let total: usize = sections.iter().map(|s| s.lines.len()).sum();
     let mut written = 0;
-    'sections: for (title, lines) in &sections {
+    'sections: for Section { title, from, to, lines } in &sections {
         let _ = write!(text, "\n{title}\n");
         if lines.is_empty() {
-            text.push_str("  (nothing sent or received)\n");
+            let hidden = times.iter().filter(|t| (*from..*to).contains(t)).count();
+            if hidden > 0 {
+                let _ = writeln!(text, "  (only transfers left out for privacy: {hidden})");
+            } else {
+                text.push_str("  (nothing sent or received)\n");
+                if let Some(others) = &target.others {
+                    text.push_str(&others_text(others, *from, *to));
+                    text.push('\n');
+                }
+            }
         }
         let folded = fold(lines);
         let per_line = lines.len().max(1) as f64 / folded.len().max(1) as f64;

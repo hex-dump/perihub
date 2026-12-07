@@ -1,14 +1,18 @@
+import { LANGUAGE_KEY, currentLanguage, detectLanguage, isLanguageChoice, loadLanguage, type LanguageChoice } from "./i18n/index.svelte";
 import {
   ACCENT_KEY,
+  CORNERS_KEY,
   THEME_KEY,
   applyToDocument,
   isAccent,
+  isCornerStyle,
   isTheme,
   isLinux,
   setNativeTheme,
   setReportedTheme,
   systemQuery,
   type AccentId,
+  type CornerStyle,
   type ThemeChoice,
 } from "./theme";
 
@@ -27,7 +31,18 @@ function saved<T extends string>(key: string, valid: (v: unknown) => v is T, fal
 export const prefs = $state({
   theme: saved<ThemeChoice>(THEME_KEY, isTheme, "system"),
   accent: saved<AccentId>(ACCENT_KEY, isAccent, "orange"),
+  corners: saved<CornerStyle>(CORNERS_KEY, isCornerStyle, "rounded"),
+  language: saved<LanguageChoice>(LANGUAGE_KEY, isLanguageChoice, "system"),
 });
+
+function systemLanguages(): readonly string[] {
+  return typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+}
+
+/** The language of the interface: the one chosen in Settings, or the system's. */
+export function resolvedLanguage() {
+  return prefs.language === "system" ? detectLanguage(systemLanguages()) : prefs.language;
+}
 
 function store(key: string, value: string) {
   try {
@@ -40,24 +55,42 @@ function store(key: string, value: string) {
 export function setTheme(theme: ThemeChoice) {
   prefs.theme = theme;
   store(THEME_KEY, theme);
-  applyToDocument(prefs.theme, prefs.accent);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
   void setNativeTheme(theme);
+}
+
+/** Changes the language of the interface and keeps the choice. */
+export async function setLanguage(language: LanguageChoice) {
+  prefs.language = language;
+  store(LANGUAGE_KEY, language);
+  await loadLanguage(resolvedLanguage());
+}
+
+/** Loads the language of the interface. Call once at startup, before the first screen. */
+export async function initLanguage() {
+  if (currentLanguage() !== resolvedLanguage()) await loadLanguage(resolvedLanguage());
 }
 
 export function setAccent(accent: AccentId) {
   prefs.accent = accent;
   store(ACCENT_KEY, accent);
-  applyToDocument(prefs.theme, prefs.accent);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
 }
 
-/** Shows the saved theme and accent, and follows the system while the theme is "System". Call once at startup. */
+export function setCorners(corners: CornerStyle) {
+  prefs.corners = corners;
+  store(CORNERS_KEY, corners);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+}
+
+/** Shows the saved theme, accent and corner style, and follows the system while the theme is "System". Call once at startup. */
 export function initTheme(): () => void {
-  applyToDocument(prefs.theme, prefs.accent);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
   // The system is already what the window follows, unless a choice made it differ or it cannot (Linux).
   if (prefs.theme !== "system" || isLinux()) void setNativeTheme(prefs.theme);
   const onChange = () => {
     if (prefs.theme !== "system") return;
-    applyToDocument(prefs.theme, prefs.accent);
+    applyToDocument(prefs.theme, prefs.accent, prefs.corners);
     if (isLinux()) void setNativeTheme(prefs.theme);
   };
   const query = systemQuery();

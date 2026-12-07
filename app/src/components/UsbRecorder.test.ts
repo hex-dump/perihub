@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 
 import type { ReportDevice, UsbRecordProgress, UsbRecorderInfo } from "../lib/api";
-import { PUT_BACK } from "../lib/usbRecording";
+import { putBackStep } from "../lib/usbRecording";
 import UsbRecorder from "./UsbRecorder.svelte";
 
 const device: ReportDevice = {
@@ -84,7 +84,7 @@ describe("Record the official software", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Done, finish" }));
     await flush();
     const steps = api.usbRecordStop.mock.calls[0][0] as { at_ms: number; name: string }[];
-    expect(steps.map((s) => s.name)).toEqual(["Lighting (Breathing)", PUT_BACK]);
+    expect(steps.map((s) => s.name)).toEqual(["Lighting (Breathing)", putBackStep()]);
     expect(steps[0].at_ms).toBeLessThanOrEqual(steps[1].at_ms);
     send({ state: "cleanup", text: "USBPcap was removed: nothing of it is left." });
     send({ state: "done", text: "USB recording of 1234:00ab" });

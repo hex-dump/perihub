@@ -5,16 +5,19 @@
   import { api, errorText, type WriteEntry } from "../lib/api";
   import { deviceTestFormUrl, reportVersion, type DeviceTestFields } from "../lib/testReport";
   import { fitsGithubLink } from "../lib/githubLink";
+  import { t } from "../lib/i18n/index.svelte";
   import { readOnly, withWriteLog } from "../lib/readOnly.svelte";
 
   interface Props {
     /** What PeriHub knows about the device, for this version and system. */
     fields: (version: string, system: string) => DeviceTestFields;
+    /** In the notice at the top of a page: "Send test report" as the main button, the copy beside it. */
+    compact?: boolean;
   }
 
   const COPIED_MS = 3000;
 
-  let { fields }: Props = $props();
+  let { fields, compact = false }: Props = $props();
   let version = $state("");
   let system = $state("");
   let copied = $state(false);
@@ -82,22 +85,41 @@
   }
 </script>
 
-<div class="row wrap">
-  <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
-    {copied ? "Copied" : "Copy test report"}
-  </button>
-  <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
-    Open test form
-  </button>
+<div class="row wrap" class:compact>
+  {#if compact}
+    <button type="button" class="primary" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      {t("settings.testReport.send")}
+    </button>
+    <button type="button" class="ghost" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
+    </button>
+  {:else}
+    <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
+    </button>
+    <button type="button" class="tiny" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      {t("settings.testReport.open")}
+    </button>
+  {/if}
 </div>
 {#if pasted}
-  <div class="notice info">The report is too long for a link: PeriHub copied it. Paste it into the empty Test report box of the form.</div>
+  <div class="notice info report-note">{t("settings.testReport.pasted")}</div>
 {/if}
-{#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}
 
 <style>
   .wrap {
     gap: 8px;
     flex-wrap: wrap;
+  }
+
+  .compact button {
+    padding: 5px 14px;
+    font-size: 13px;
+  }
+
+  /* In the notice's row of buttons, a message takes its own line. */
+  .compact ~ .report-note {
+    flex: 1 0 100%;
   }
 </style>

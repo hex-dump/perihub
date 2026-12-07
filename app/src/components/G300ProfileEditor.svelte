@@ -4,6 +4,7 @@
   // The left and right buttons keep what they have; a button set to something PeriHub cannot write
   // (a mouse button above 5, an unknown code) can be kept as it is.
   import { untrack } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import type { G300Button, G300Profile, G300Settings, KeyInfo } from "../lib/api";
   import { keyLabel, MODIFIERS } from "../lib/keys";
 
@@ -21,14 +22,14 @@
   let { profile, keys, names, describe, busy, onsave, oncancel }: Props = $props();
 
   const COLORS: { value: string; label: string }[] = [
-    { value: "#ffffff", label: "White" },
-    { value: "#ff0000", label: "Red" },
-    { value: "#00ff00", label: "Green" },
-    { value: "#0000ff", label: "Blue" },
-    { value: "#ffff00", label: "Yellow" },
-    { value: "#00ffff", label: "Cyan" },
-    { value: "#ff00ff", label: "Magenta" },
-    { value: "#000000", label: "Off" },
+    { value: "#ffffff", get label() { return t("mouse.color.white"); } },
+    { value: "#ff0000", get label() { return t("mouse.color.red"); } },
+    { value: "#00ff00", get label() { return t("mouse.color.green"); } },
+    { value: "#0000ff", get label() { return t("mouse.color.blue"); } },
+    { value: "#ffff00", get label() { return t("mouse.color.yellow"); } },
+    { value: "#00ffff", get label() { return t("mouse.color.cyan"); } },
+    { value: "#ff00ff", get label() { return t("mouse.color.magenta"); } },
+    { value: "#000000", get label() { return t("mouse.color.off"); } },
   ];
   const RATES = [125, 250, 500, 1000];
   const DPIS = Array.from({ length: 10 }, (_, i) => (i + 1) * 250);
@@ -45,22 +46,22 @@
     | "dpi_shift"
     | "dpi_default";
   const FUNCTIONS: { kind: Kind; label: string }[] = [
-    { kind: "mouse", label: "Mouse click" },
-    { kind: "key", label: "Keyboard key" },
-    { kind: "dpi_up", label: "DPI +" },
-    { kind: "dpi_down", label: "DPI –" },
-    { kind: "dpi_cycle", label: "Cycle DPI" },
-    { kind: "dpi_default", label: "Default DPI" },
-    { kind: "dpi_shift", label: "DPI shift (hold)" },
-    { kind: "profile_cycle", label: "Next profile" },
-    { kind: "none", label: "Nothing" },
+    { kind: "mouse", get label() { return t("mouse.g300.fn.mouse"); } },
+    { kind: "key", get label() { return t("mouse.g300.fn.key"); } },
+    { kind: "dpi_up", get label() { return t("mouse.fn.dpiUp"); } },
+    { kind: "dpi_down", get label() { return t("mouse.fn.dpiDown"); } },
+    { kind: "dpi_cycle", get label() { return t("mouse.fn.dpiCycle"); } },
+    { kind: "dpi_default", get label() { return t("mouse.fn.dpiDefault"); } },
+    { kind: "dpi_shift", get label() { return t("mouse.g300.action.dpiShift"); } },
+    { kind: "profile_cycle", get label() { return t("mouse.fn.profileNext"); } },
+    { kind: "none", get label() { return t("mouse.g300.action.none"); } },
   ];
   const CLICKS = [
-    { button: 1, label: "Left click" },
-    { button: 2, label: "Right click" },
-    { button: 3, label: "Middle click" },
-    { button: 4, label: "Back" },
-    { button: 5, label: "Forward" },
+    { button: 1, get label() { return t("mouse.click.left"); } },
+    { button: 2, get label() { return t("mouse.click.right"); } },
+    { button: 3, get label() { return t("mouse.click.middle"); } },
+    { button: 4, get label() { return t("mouse.click.back"); } },
+    { button: 5, get label() { return t("mouse.click.forward"); } },
   ];
   /** The G300 keeps the left and right modifiers apart: the four on the left are offered. */
   const LEFT_MODIFIERS = MODIFIERS.filter((m) => m.bit <= 0x08);
@@ -127,43 +128,43 @@
 
 <div class="editor col">
   <label class="field">
-    <span>Light</span>
+    <span>{t("mouse.g300.light")}</span>
     <select value={draft.color} onchange={(e) => (draft.color = value(e))}>
       {#each COLORS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
     </select>
   </label>
   <label class="field">
-    <span>Report rate</span>
+    <span>{t("mouse.g300.reportRate")}</span>
     <select value={String(draft.report_rate_hz)} onchange={(e) => (draft.report_rate_hz = Number(value(e)))}>
       {#each RATES as hz (hz)}<option value={String(hz)}>{hz} Hz</option>{/each}
     </select>
   </label>
 
   <fieldset>
-    <legend>DPI levels</legend>
+    <legend>{t("mouse.perf.dpiLevels")}</legend>
     {#each draft.dpi_levels as dpi, i (i)}
       <div class="row level">
         <span class="muted small">{i + 1}</span>
-        <select aria-label={`DPI level ${i + 1}`} value={String(dpi)} onchange={(e) => (draft.dpi_levels[i] = Number(value(e)))}>
+        <select aria-label={t("mouse.g300.dpiLevelN", { n: i + 1 })} value={String(dpi)} onchange={(e) => (draft.dpi_levels[i] = Number(value(e)))}>
           {#each DPIS as d (d)}<option value={String(d)}>{d}</option>{/each}
         </select>
         <label class="row small">
           <input type="radio" name={`default-${original.number}`} checked={draft.default_level === i}
             onchange={() => (draft.default_level = i)} />
-          Default
+          {t("mouse.perf.default")}
         </label>
       </div>
     {/each}
   </fieldset>
 
   <label class="field">
-    <span>DPI shift</span>
+    <span>{t("mouse.g300.dpiShift")}</span>
     <select
       value={draft.shift_dpi === null ? "off" : String(draft.shift_dpi)}
       onchange={(e) => (draft.shift_dpi = value(e) === "off" ? null : Number(value(e)))}
     >
-      <option value="off">Off</option>
-      {#each DPIS as d (d)}<option value={String(d)}>{d} DPI while held</option>{/each}
+      <option value="off">{t("mouse.color.off")}</option>
+      {#each DPIS as d (d)}<option value={String(d)}>{t("mouse.g300.whileHeld", { dpi: d })}</option>{/each}
     </select>
   </label>
 
@@ -174,17 +175,17 @@
           <th>{names[i]}</th>
           <td>
             {#if i < 2}
-              <span>{describe(button)}</span> <span class="muted small">(cannot be changed)</span>
+              <span>{describe(button)}</span> <span class="muted small">{t("mouse.g300.fixed")}</span>
             {:else}
               <div class="row wrap">
-                <select aria-label={`${names[i]} function`} value={kindOf(i)} onchange={(e) => setKind(i, value(e) as Kind)}>
+                <select aria-label={t("mouse.g300.fnAria", { name: names[i] })} value={kindOf(i)} onchange={(e) => setKind(i, value(e) as Kind)}>
                   {#if onlyKept(original.buttons[i])}
-                    <option value="keep">Keep: {describe(original.buttons[i])}</option>
+                    <option value="keep">{t("mouse.g300.keep", { what: describe(original.buttons[i]) })}</option>
                   {/if}
                   {#each FUNCTIONS as f (f.kind)}<option value={f.kind}>{f.label}</option>{/each}
                 </select>
                 {#if button.type === "mouse" && button.button <= 5}
-                  <select aria-label={`${names[i]} click`} value={String(button.button)}
+                  <select aria-label={t("mouse.g300.clickAria", { name: names[i] })} value={String(button.button)}
                     onchange={(e) => (draft.buttons[i] = { type: "mouse", button: Number(value(e)) })}>
                     {#each CLICKS as c (c.button)}<option value={String(c.button)}>{c.label}</option>{/each}
                   </select>
@@ -197,9 +198,9 @@
                     </label>
                   {/each}
                   <span class="muted">+</span>
-                  <select aria-label={`${names[i]} key`} value={String(button.key)}
+                  <select aria-label={t("mouse.g300.keyAria", { name: names[i] })} value={String(button.key)}
                     onchange={(e) => button.type === "key" && (draft.buttons[i] = { ...button, key: Number(value(e)) })}>
-                    {#if button.modifiers !== 0}<option value="0">(no key)</option>{/if}
+                    {#if button.modifiers !== 0}<option value="0">{t("mouse.g300.noKey")}</option>{/if}
                     {#if button.key !== 0 && !keyChoices.some((k) => k.usage === button.key)}
                       <option value={String(button.key)}>{keyLabel(button.key)}</option>
                     {/if}
@@ -215,8 +216,8 @@
   </table>
 
   <div class="row end">
-    <button disabled={busy} onclick={oncancel}>Cancel</button>
-    <button class="primary" disabled={busy || unchanged} onclick={() => onsave($state.snapshot(draft))}>Save to the mouse</button>
+    <button disabled={busy} onclick={oncancel}>{t("mouse.g300.cancel")}</button>
+    <button class="primary" disabled={busy || unchanged} onclick={() => onsave($state.snapshot(draft))}>{t("mouse.g300.save")}</button>
   </div>
 </div>
 

@@ -2,6 +2,7 @@
   // Backups PeriHub saved before writing to a device, newest first, each one with a Restore button.
   import { onMount } from "svelte";
   import { errorText, type BackupEntry } from "../lib/api";
+  import { t } from "../lib/i18n/index.svelte";
   import { describeBackup } from "../lib/backups";
   import ConfirmButton from "./ConfirmButton.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
@@ -62,18 +63,15 @@
 
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="backups-title" use:trapFocus>
-    <h2 id="backups-title">Backups of the {device}</h2>
-    <p class="muted small">
-      Each backup is the device's memory just before PeriHub wrote to it. To undo your last save, restore the newest
-      one. The current state is backed up first, so a restore can be undone too.
-    </p>
+    <h2 id="backups-title">{t("dialogs.backups.title", { device })}</h2>
+    <p class="muted small">{t("dialogs.backups.intro")}</p>
 
     {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
     {#if backups === null}
-      <p class="loading">Loading…</p>
+      <p class="loading">{t("dialogs.backups.loading")}</p>
     {:else if backups.length === 0}
-      <p class="muted">No backups yet: PeriHub saves one the first time it writes to the {device}.</p>
+      <p class="muted">{t("dialogs.backups.empty", { device })}</p>
     {:else}
       <ul class="list">
         {#each visible ?? [] as backup (backup.id)}
@@ -82,19 +80,19 @@
               <span>{describeBackup(backup.label)}</span>
               <span class="muted small">{when(backup.created)}</span>
             </div>
-            <ConfirmButton disabled={!!restoring || readOnly.on} onconfirm={() => run(backup.id)} confirmLabel="Restore this backup?">
-              {restoring === backup.id ? "Restoring…" : "Restore"}
+            <ConfirmButton disabled={!!restoring || readOnly.on} onconfirm={() => run(backup.id)} confirmLabel={t("dialogs.backups.confirm")}>
+              {restoring === backup.id ? t("dialogs.backups.restoring") : t("dialogs.backups.restore")}
             </ConfirmButton>
           </li>
         {/each}
       </ul>
       {#if !showAll && backups.length > SHOWN}
-        <button class="link" onclick={() => (showAll = true)}>Show {backups.length - SHOWN} older backups</button>
+        <button class="link" onclick={() => (showAll = true)}>{t("dialogs.backups.older", { count: backups.length - SHOWN })}</button>
       {/if}
     {/if}
 
     <div class="row end">
-      <button data-autofocus disabled={!!restoring} onclick={onclose}>Close</button>
+      <button data-autofocus disabled={!!restoring} onclick={onclose}>{t("dialogs.close")}</button>
     </div>
   </div>
 </div>

@@ -8,6 +8,9 @@ use perihub_core::corsair::device::CorsairInfo;
 use perihub_core::effects::KeyboardLighting;
 use perihub_core::focus::{self, FocusSupport};
 use perihub_core::g300::{G300Info, G300Settings};
+use perihub_core::hidpp::buttons::ButtonRule;
+use perihub_core::hidpp::controls::{ControlChange, ControlsWanted};
+use perihub_core::hidpp::gkeys::GKeySettings;
 use perihub_core::hidpp::host::Look;
 use perihub_core::hidpp::profile::{LedEffect, ProfileSettings};
 use perihub_core::keyboard::{Keymap, KeymapRestore};
@@ -30,8 +33,12 @@ const TEST_FORM_URLS: &[&str] = &[
     "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
 ];
 
-/// The links of the Support entry in the sidebar.
-const SUPPORT_URLS: &[&str] = &["https://buymeacoffee.com/hexdump1", "https://github.com/hex-dump/perihub"];
+/// The links of the Support entry in the sidebar and the GitHub Discussions feedback link.
+const SUPPORT_URLS: &[&str] = &[
+    "https://buymeacoffee.com/hexdump1",
+    "https://github.com/hex-dump/perihub",
+    "https://github.com/hex-dump/perihub/discussions",
+];
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> perihub_core::Result<T> + Send + 'static) -> CmdResult<T> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
@@ -263,6 +270,56 @@ pub async fn logitech_reset_dpi(state: State<'_, AppState>, receiver_id: u16, sl
     save_logitech_dpi(&state, key, None)
 }
 
+/// Changes one of the wheels or buttons of a device PeriHub knows by its features (experimental), and keeps
+/// everything changed on it to set it again every time the device connects.
+#[tauri::command]
+pub async fn logitech_set_control(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    change: ControlChange,
+) -> CmdResult<()> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    let (key, wanted) =
+        blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_control(change))).await?;
+    save_logitech_controls(&state, key, wanted)
+}
+
+/// Gives the buttons of a device PeriHub knows by its features the actions `rules` (experimental), replacing those it
+/// had: PeriHub takes those buttons and does the actions while it runs, every time the device connects. An action
+/// for a given app needs PeriHub to follow the app in focus, which starts here.
+#[tauri::command]
+pub async fn logitech_set_actions(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    rules: Vec<ButtonRule>,
+) -> CmdResult<()> {
+    writes_allowed()?;
+    if rules.iter().any(|r| r.app.is_some()) {
+        crate::watch_focus(&app, &state.profiles);
+    }
+    let manager = state.manager.clone();
+    let (key, wanted) =
+        blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_actions(rules))).await?;
+    save_logitech_controls(&state, key, wanted)
+}
+
+/// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops setting
+/// them.
+#[tauri::command]
+pub async fn logitech_reset_controls(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    let (key, failed) = blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.reset_controls())).await?;
+    if !failed.is_empty() {
+        return Err(format!("could not put back: {}", failed.join("; ")));
+    }
+    save_logitech_controls(&state, key, ControlsWanted::default())
+}
+
 /// Takes the lights of a keyboard PeriHub knows by its features over (host mode, experimental) and
 /// shows `look`, or shows it if PeriHub drives them already. The look and the wish are saved in the
 /// settings: PeriHub takes the lights with it every time the keyboard connects, at every start too,
@@ -306,6 +363,26 @@ pub async fn logitech_give_back_lights(
     config.save().map_err(|e| e.to_string())
 }
 
+/// Sets what the G keys, M keys and MR key of a keyboard PeriHub knows by its features run, and whether
+/// PeriHub gets them (experimental). Saved in the settings: PeriHub gets them every time the keyboard
+/// connects, at every start too, until the user turns it off. Turning them on is refused by the core in
+/// read-only mode; turning them off only gives them back.
+#[tauri::command]
+pub async fn logitech_set_gkeys(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    settings: GKeySettings,
+) -> CmdResult<()> {
+    let manager = state.manager.clone();
+    let kept = settings.clone();
+    let key = blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_gkeys(settings))).await?;
+    let mut config = state.config.lock().unwrap();
+    config.logitech_gkeys.insert(key, kept);
+    state.manager.set_logitech_gkeys(config.logitech_gkeys.clone());
+    config.save().map_err(|e| e.to_string())
+}
+
 /// Sets the brightness of a keyboard's lights (experimental); the keyboard keeps it, as with its key.
 #[tauri::command]
 pub async fn logitech_set_brightness(
@@ -329,6 +406,17 @@ pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> Cmd
         config.qmk_keyboards.push(key.clone());
     }
     state.manager.set_qmk_enabled(&key, on);
+    config.save().map_err(|e| e.to_string())
+}
+
+fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted) -> CmdResult<()> {
+    let mut config = state.config.lock().unwrap();
+    if wanted.is_empty() {
+        config.logitech_controls.remove(&key);
+    } else {
+        config.logitech_controls.insert(key.clone(), wanted.clone());
+    }
+    state.manager.set_logitech_controls(key, wanted);
     config.save().map_err(|e| e.to_string())
 }
 
@@ -750,8 +838,8 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
         battery: config.battery,
         updates_supported: crate::updates::supported(),
         package_manager: crate::updates::package_manager().map(String::from),
-        log_dir: crate::logfile::dir().display().to_string(),
-        config_dir: perihub_core::config::config_dir().display().to_string(),
+        log_dir: crate::store::shown_path(&crate::logfile::dir()).display().to_string(),
+        config_dir: crate::store::shown_path(&perihub_core::config::config_dir()).display().to_string(),
         system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         build: option_env!("PERIHUB_BUILD").map(String::from),
         no_tray_reason: crate::tray_support::unavailable_reason(),
@@ -791,10 +879,14 @@ pub fn app_read_only() -> bool {
 pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     let state = app.state::<AppState>();
     if on && !perihub_core::writes::read_only() {
+        state.game_lighting.suspend(true);
         state.manager.release_corsair();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
+    if !on {
+        state.game_lighting.suspend(false);
+    }
     let saved = {
         let mut config = state.config.lock().unwrap();
         config.read_only = on;
@@ -827,7 +919,8 @@ pub fn app_clear_write_log() {
 /// Opens the folder of the log file in the file manager, to attach it to a bug report.
 #[tauri::command]
 pub fn app_open_log_folder() -> CmdResult<()> {
-    let dir = crate::logfile::dir();
+    // Explorer is outside the Microsoft Store package: it opens the folder where the files really are.
+    let dir = crate::store::shown_path(&crate::logfile::dir());
     let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
     std::process::Command::new(program)
         .arg(&dir)
@@ -893,6 +986,9 @@ mod tests {
         "kb_restore_backup",
         "logitech_set_dpi",
         "logitech_reset_dpi",
+        "logitech_set_control",
+        "logitech_set_actions",
+        "logitech_reset_controls",
         "logitech_drive_lights",
         "logitech_set_brightness",
         "mouse_save_profile",
@@ -934,6 +1030,8 @@ mod tests {
         // Without host mode it only stops PeriHub taking the lights; giving them back is refused by
         // the core in read-only mode, and the app gives them back before read-only mode goes on.
         "logitech_give_back_lights",
+        // Turning the G keys on is refused by the core in read-only mode; off only gives them back.
+        "logitech_set_gkeys",
         "qmk_set_enabled",
         "mouse_backups",
         "g300_info",

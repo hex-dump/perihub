@@ -3,8 +3,17 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
-  import { deviceDetails, deviceKind, deviceRequestLink, reportDeviceName, reportVersion, reportUsbId as usbId } from "../lib/testReport";
+  import {
+    deviceDetails,
+    deviceKind,
+    deviceRequestLink,
+    fitsInBox,
+    reportDeviceName,
+    reportVersion,
+    reportUsbId as usbId,
+  } from "../lib/testReport";
   import { uniqueBy } from "../lib/unique";
+  import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
 
   interface Props {
@@ -33,8 +42,11 @@
   const recordingId = $derived(recording ? usbId(recording) : null);
   /** Finished recordings, by USB id: they go into that device's request. */
   let recordings = $state<Record<string, string>>({});
-  /** Said after a request whose recording did not fit in the link. */
-  let pasteHint = $state<string | null>(null);
+  /** Said after a request whose recording did not fit in the link (or a copy too long for one box on GitHub):
+   * the device, the size of the whole report, and whether it has to go in as a file. */
+  let pasteHint = $state<{ id: string; size: number; file: boolean; copied: boolean } | null>(null);
+  /** Where the report file was saved, for the device it was saved for. */
+  let saved = $state<{ id: string; path: string } | null>(null);
 
   const listed = $derived(
     uniqueBy(
@@ -75,19 +87,30 @@
     return () => clearInterval(timer);
   });
 
+  /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
+  const whole = (device: ReportDevice) => deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null);
+
   async function request(device: ReportDevice | null) {
     pasteHint = null;
     const recorded = device ? (recordings[usbId(device)] ?? null) : null;
-    const link = device ? deviceRequestLink(device, version, system, recorded) : { url: BLANK_FORM, shortened: false };
+    const text = device && recorded ? whole(device) : "";
+    // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
+    const file = !fitsInBox(text);
+    const link = device ? deviceRequestLink(device, version, system, recorded, file) : { url: BLANK_FORM, shortened: false };
     // A recording that does not fit in the link is copied whole, for the user to paste (before
     // anything is awaited: browsers allow writing to the clipboard only straight after the click).
     if (device && recorded && link.shortened) {
-      try {
-        await navigator.clipboard.writeText(deviceDetails(device, version, system, true, recorded));
-        pasteHint = usbId(device);
-      } catch (e) {
-        error = errorText(e);
+      let done = false;
+      if (!file) {
+        try {
+          await navigator.clipboard.writeText(text);
+          done = true;
+        } catch (e) {
+          error = errorText(e);
+        }
       }
+      // Said whatever happened: the buttons of the notice can copy or save it again.
+      pasteHint = { id: usbId(device), size: text.length, file, copied: done };
     }
     api.openTestForm(link.url).catch((e) => (error = errorText(e)));
   }
@@ -96,10 +119,24 @@
   async function copy(device: ReportDevice) {
     try {
       // The whole text, with the raw descriptors, which the link may have had to leave out.
-      await navigator.clipboard.writeText(deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null));
+      const text = whole(device);
+      await navigator.clipboard.writeText(text);
       error = null;
       copied = usbId(device);
       setTimeout(() => (copied = null), COPIED_MS);
+      // Too long for one box on GitHub: it can be copied, but not pasted into the form whole.
+      if (!fitsInBox(text)) pasteHint = { id: usbId(device), size: text.length, file: true, copied: true };
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  /** The whole report in a text file, to attach to the request. */
+  async function saveFile(device: ReportDevice) {
+    try {
+      const path = await api.saveReportFile(whole(device), "perihub-report-" + usbId(device).replace(":", "-"));
+      error = null;
+      if (path) saved = { id: usbId(device), path };
     } catch (e) {
       error = errorText(e);
     }
@@ -107,33 +144,25 @@
 </script>
 
 <header class="page-head">
-  <h1>Send a report for your device</h1>
+  <h1>{t("settings.report.title")}</h1>
 </header>
 
 <p class="lead">
-  {#if alone}<b>PeriHub found no mouse or keyboard it supports.</b>{/if}
-  Pick yours below: PeriHub opens a device request on GitHub with its name, its USB id, the HID collections it
-  shows and the layout of its report descriptors (read without opening anything that needs administrator rights), so
-  its support can be looked into. While this page is open PeriHub also reads, once, what the device's vendor-defined
-  feature reports hold, only from interfaces it can open without extra rights and never from a mouse or keyboard
-  interface; it writes nothing to the device and reads nothing you type. Tick what it can do in its official
-  software on the form. No serial number is included, and nothing is sent until you submit the
-  form, which needs a GitHub account. <b>Record the official software</b> adds what that software sends the device
-  while you change its settings, which is what a maintainer needs to support them.
+  {#if alone}<b>{t("settings.report.none")}</b>{/if}
+  {t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}
 </p>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
 {#if devices === null}
-  <p class="loading">Looking for devices…</p>
+  <p class="loading">{t("settings.report.looking")}</p>
 {:else if listed.length === 0}
   <div class="card col">
-    <p>No other USB or Bluetooth device found. If yours is connected, plug it straight into the computer (not through a
-      hub or a dock) and wait a few seconds.</p>
-    <button type="button" class="self-start" disabled={!version} onclick={() => request(null)}>Open an empty request</button>
+    <p>{t("settings.report.noOther")}</p>
+    <button type="button" class="self-start" disabled={!version} onclick={() => request(null)}>{t("settings.report.empty")}</button>
   </div>
 {:else}
   <p class="muted small hint">
-    A device may show its chip maker's name (SONiX, Holtek, Telink…) instead of its brand: the USB id tells it apart.
+    {t("settings.report.chipHint")}
   </p>
   <div class="col list">
     {#each listed as device (usbId(device))}
@@ -141,27 +170,53 @@
         <span class="col tight grow">
           <b>{reportDeviceName(device)}</b>
           <span class="muted small">
-            USB ID {usbId(device)} · {device.bus} · {device.collections.length}
-            {device.collections.length === 1 ? "collection" : "collections"}
+            {t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}
           </span>
         </span>
         {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
           <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
-            {recordings[usbId(device)] ? "Record again" : "Record the official software"}
+            {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
           </button>
         {/if}
         <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
-          {copied === usbId(device) ? "Copied" : "Copy report"}
+          {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
         </button>
-        <button type="button" disabled={!version} onclick={() => request(device)}>Request support</button>
+        {#if recordings[usbId(device)]}
+          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
+        {/if}
+        <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
-        <span class="muted small recorded">The USB recording goes into this device's request.</span>
+        <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
       {/if}
-      {#if pasteHint === usbId(device)}
-        <div class="notice warn" role="status">
-          The recording did not fit in the link, so the whole report is copied: in the form, select everything in
-          <b>What PeriHub saw</b> and paste in its place.
+      {#if pasteHint?.id === usbId(device)}
+        <div class="notice warn col" role="status">
+          {#if pasteHint.file}
+            <span>
+              The whole report ({pasteHint.size.toLocaleString("en")} characters) is too long for one box on GitHub, which takes
+              about 65,000. The form has only the start of it. <b>Save to file</b>, then drag that file into the form or into
+              a comment under the request (GitHub accepts .txt files).
+            </span>
+          {:else}
+            <span>
+              The recording did not fit in the link, so the form has only the start of it.
+              {#if pasteHint.copied}
+                {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
+              {:else}
+                PeriHub could not copy the whole report: press <b>Copy whole report</b>, or <b>Save to file</b> and attach
+                the file to the request.
+              {/if}
+            </span>
+          {/if}
+          <span class="row">
+            {#if !pasteHint.file}
+              <button type="button" class="tiny" onclick={() => copy(device)}>
+                {copied === usbId(device) ? t("settings.testReport.copied") : "Copy whole report"}
+              </button>
+            {/if}
+            <button type="button" class="tiny" onclick={() => saveFile(device)}>Save to file</button>
+          </span>
+          {#if saved?.id === usbId(device)}<span class="small">Saved: {saved.path}</span>{/if}
         </div>
       {/if}
     {/each}

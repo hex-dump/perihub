@@ -213,7 +213,7 @@ fn read_node(api: &HidApi, d: &DeviceInfo, _path: &str) -> NodeDetails {
 /// `class_dir` (`/sys/class/hidraw`). The node's `device` is the HID device, whose parent is the
 /// USB interface, whose parent is the USB device.
 #[cfg(target_os = "linux")]
-fn read_sysfs(class_dir: &Path, node_path: &str) -> NodeDetails {
+pub(crate) fn read_sysfs(class_dir: &Path, node_path: &str) -> NodeDetails {
     let Some(name) = Path::new(node_path).file_name().and_then(OsStr::to_str).filter(|n| n.starts_with("hidraw"))
     else {
         return NodeDetails::default();

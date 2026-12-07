@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import {
     api,
     errorText,
@@ -16,10 +17,17 @@
   import TestReport from "../components/TestReport.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import { receiverName, receiverTest } from "../lib/testReport";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
+  import {
+    logitechMouseKey,
+    MAX_PROFILE_NAME_LENGTH,
+    profileName,
+    setProfileName,
+  } from "../lib/profileNames.svelte";
   import MousePerformance from "./MousePerformance.svelte";
   import MouseButtons from "./MouseButtons.svelte";
   import MouseLighting from "./MouseLighting.svelte";
@@ -34,7 +42,7 @@
     initialTab?: string;
   }
 
-  let { info, error: connectError, asleep, receivers = [], initialTab }: Props = $props();
+  let { info, error: connectError, asleep, receivers = [], initialTab: _initialTab }: Props = $props();
   /** Paired devices PeriHub can only describe: their notice replaces the connection error. */
   const unsupported = $derived(receivers.some((r) => r.unsupported.length > 0));
 
@@ -43,17 +51,25 @@
   let mouse = $state<MouseState | null>(null);
   let selected = $state(1);
   let draft = $state<ProfileSettings | null>(null);
-  type Tab = "performance" | "buttons" | "lighting";
-  const startTab = untrack(() => initialTab);
-  let tab = $state<Tab>(startTab === "buttons" || startTab === "lighting" ? startTab : "performance");
+  const deviceKey = $derived(info ? logitechMouseKey(info.product_id) : "");
+  const activeProfileData = $derived.by(() => {
+    const m = mouse;
+    return m ? (m.profiles.find((p) => p.number === m.active_profile) ?? null) : null;
+  });
+  const activePollingText = $derived(
+    activeProfileData
+      ? activeProfileData.settings.report_rate_hz
+        ? `${activeProfileData.settings.report_rate_hz} Hz`
+        : reportRateLabel(activeProfileData.settings.report_rate_ms)
+      : null,
+  );
+  const selectedCustomName = $derived(deviceKey ? profileName(deviceKey, selected) : "");
   /**
-   * The Lighting tab needs LED zones. They come from the mouse's color LED effects feature (0x8070 or
+   * The Lighting section needs LED zones. They come from the mouse's color LED effects feature (0x8070 or
    * 0x8071), the only way PeriHub finds them, so a mouse that lists none has no lights PeriHub can drive. A mouse
-   * with only lights without colour (0x1300) has the tab too, to show them.
+   * with only lights without colour (0x1300) has the section too, to show them.
    */
   const hasLights = $derived(!!info && (info.led_zones.length > 0 || (info.sw_leds?.length ?? 0) > 0));
-  /** The tab on show: Lighting falls back to the first tab on a mouse without lights. */
-  const shownTab = $derived<Tab>(tab === "lighting" && !hasLights ? "performance" : tab);
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
@@ -104,19 +120,19 @@
     } catch (e) {
       // Without this answer the backup is put back by itself: say so instead of letting the
       // user believe the save stayed.
-      error = `The save could not be kept: ${errorText(e)} PeriHub puts the backup back when a change is not kept, so check the device's current settings.`;
+      error = t("mouse.page.keepFailed", { error: errorText(e) });
     }
   }
 
   async function undo() {
     confirmKeep = false;
-    busy = "Putting the backup back…";
+    busy = t("mouse.page.puttingBack");
     error = message = null;
     try {
       const restored = await api.undoLastWrite();
       previewing = false;
       adopt(restored.state);
-      message = "Changes undone: the backup is back on the mouse.";
+      message = t("mouse.page.undone");
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -125,8 +141,8 @@
   }
 
   function batteryText(b: Battery): string {
-    if (b.state === "full") return "Charged";
-    return `${b.estimated ? "About " : ""}${b.percent}%`;
+    if (b.state === "full") return t("mouse.battery.charged");
+    return b.estimated ? t("mouse.battery.about", { percent: b.percent }) : `${b.percent}%`;
   }
 
   const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -174,7 +190,7 @@
       // save that was not kept when it can.
       confirmKeep = false;
       pendingWrite = null;
-      run("Reading profiles from the mouse…", api.mouseState).then((s) => s && adopt(s, false));
+      run(t("mouse.page.readingProfiles"), api.mouseState).then((s) => s && adopt(s, false));
     }
     if (!info) {
       loadedFor = null;
@@ -199,18 +215,18 @@
   }
 
   function save() {
-    guarded("Save to mouse", saveNow);
+    guarded(t("mouse.page.saveToMouse"), saveNow);
   }
 
   async function saveNow() {
     if (!draft) return;
     previewEpoch++;
     const settings = clone(draft);
-    const next = await run(`Saving profile ${selected} to the mouse…`, () => api.saveProfile(selected, settings));
+    const next = await run(t("mouse.page.saving", { n: selected }), () => api.saveProfile(selected, settings));
     if (next) {
       previewing = false;
       adopt(next);
-      message = `Profile ${selected} saved to the mouse.`;
+      message = t("mouse.page.saved", { n: selected });
       askToKeep();
     }
   }
@@ -223,16 +239,16 @@
   }
 
   function factory() {
-    guarded("Reset this profile", factoryNow);
+    guarded(t("mouse.page.resetProfile"), factoryNow);
   }
 
   async function factoryNow() {
     previewEpoch++;
-    const next = await run(`Restoring profile ${selected}…`, () => api.restoreFactory(selected));
+    const next = await run(t("mouse.page.restoring", { n: selected }), () => api.restoreFactory(selected));
     if (next) {
       previewing = false;
       adopt(next);
-      message = `Profile ${selected} restored to factory settings.`;
+      message = t("mouse.page.restored", { n: selected });
       askToKeep();
     }
   }
@@ -241,7 +257,7 @@
 
   async function restoreBackup(id: string) {
     previewEpoch++;
-    busy = "Restoring the backup…";
+    busy = t("mouse.page.restoringBackup");
     error = message = null;
     try {
       const restored = await api.restoreMouseBackup(id);
@@ -256,7 +272,7 @@
 
   async function activate(number: number) {
     previewEpoch++;
-    const next = await run("Switching profile…", () => api.setActiveProfile(number));
+    const next = await run(t("mouse.page.switching"), () => api.setActiveProfile(number));
     if (next) {
       previewing = false;
       mouse = next;
@@ -264,16 +280,10 @@
   }
 
   async function toggleEnabled(number: number, box: HTMLInputElement) {
-    const next = await run("Updating profiles…", () => api.setProfileEnabled(number, box.checked));
+    const next = await run(t("mouse.page.updatingProfiles"), () => api.setProfileEnabled(number, box.checked));
     if (next) mouse = next;
     // A change the mouse did not take: the box goes back to what the mouse has.
     else box.checked = mouse?.profiles.find((p) => p.number === number)?.enabled ?? box.checked;
-  }
-
-  async function changeTab(next: typeof tab) {
-    if (next === tab) return;
-    tab = next;
-    await revertPreview();
   }
 
   // The mouse's own buttons change the active profile and DPI: follow them while this page is visible.
@@ -305,43 +315,59 @@
   });
 </script>
 
-<header class="page-head">
+<header class="page-head device-head">
   <div class="col tight grow">
-    <h1>Logitech {info?.model ?? asleep ?? "mouse"}</h1>
+    <div class="row head-title">
+      <h1>{t("mouse.page.title", { name: info?.model ?? asleep ?? t("mouse.page.mouseFallback") })}</h1>
+      {#if info?.experimental}
+        <Status kind="experimental" label={t("mouse.page.experimental")} chip />
+      {:else if info && !info.verified}
+        <Status kind="readonly" label={t("mouse.page.readOnly")} chip />
+      {/if}
+    </div>
     <span class="muted small">
       {#if info}
-        Firmware {info.firmware.map((f) => `${f.name} ${f.version}`).join(" · ")}
-        {#if info.receiver}· through its {receiverName(info.link?.receiver_id)}{:else if overBluetooth}· over Bluetooth{/if}
+        {t("mouse.page.firmware", { versions: info.firmware.map((f) => `${f.name} ${f.version}`).join(" · ") })}
+        {#if info.receiver}{t("mouse.page.throughReceiver", { receiver: receiverName(info.link?.receiver_id) })}{:else if overBluetooth}{t("mouse.page.overBluetooth")}{/if}
       {:else if asleep}
-        Turned off or asleep
+        {t("mouse.page.asleepShort")}
       {:else}
-        Not connected
+        {t("mouse.page.notConnected")}
       {/if}
     </span>
   </div>
-  {#if info && mouse && battery}
-    {@const low = battery.percent <= 15 && battery.state === "discharging"}
-    <div class="now battery" class:low title="The mouse's battery">
-      <strong>{batteryText(battery)}</strong>
-      {#if low}
-        <Status kind="warn" label="Battery low" />
-      {:else}
-        <span class="small muted">{battery.state === "charging" ? "Battery, charging" : "Battery"}</span>
-      {/if}
-    </div>
-  {/if}
   {#if info && mouse}
-    <div class="now" title="The DPI the mouse is using right now">
-      <strong>{mouse.current_dpi}</strong>
-      <span class="small muted">DPI now</span>
+    <div class="telemetry" aria-label={t("mouse.page.liveState")}>
+      <div class="metric" title={t("mouse.page.dpiNowTitle")}>
+        <span class="metric-label">{t("mouse.page.dpiNow")}</span>
+        <strong class="metric-val live">{mouse.current_dpi}</strong>
+      </div>
+      {#if activePollingText}
+        <span class="metric-sep" aria-hidden="true"></span>
+        <div class="metric" title={t("mouse.page.pollingTitle")}>
+          <span class="metric-label">{t("mouse.page.polling")}</span>
+          <strong class="metric-val">{activePollingText}</strong>
+        </div>
+      {/if}
+      {#if battery}
+        {@const low = battery.percent <= 15 && battery.state === "discharging"}
+        <span class="metric-sep" aria-hidden="true"></span>
+        <div class="metric battery" class:low title={t("mouse.page.batteryTitle")}>
+          {#if low}
+            <Status kind="warn" label={t("mouse.page.batteryLow")} />
+          {:else}
+            <span class="metric-label">{battery.state === "charging" ? t("mouse.page.batteryCharging") : t("mouse.page.battery")}</span>
+          {/if}
+          <strong class="metric-val">{batteryText(battery)}</strong>
+        </div>
+      {/if}
     </div>
   {/if}
 </header>
 
 {#if asleep && !info}
   <div class="notice info">
-    <b>{asleep === "Wireless mouse" ? "The wireless mouse" : `The ${asleep}`} is turned off or asleep.</b> Turn it on
-    or move it: PeriHub finds it again within a few seconds.
+    <b>{asleep === "Wireless mouse" ? t("mouse.page.asleepWireless") : t("mouse.page.asleepNamed", { name: asleep })}</b> {t("mouse.page.asleepHint")}
   </div>
 {/if}
 {#if connectError && !info && !unsupported}<div class="notice error" role="alert">{connectError}</div>{/if}
@@ -349,9 +375,7 @@
   {#each receivers as receiver, r (r)}
     {#each receiver.unsupported as device, d (d)}
       <div class="notice info">
-        <b>{device.name ?? "A device"} is paired with your {receiver.name}.</b> PeriHub does not support it yet, so it
-        only reads it and changes nothing. Its page in the sidebar shows what it can do, with a test report that helps
-        add it.
+        <b>{t("mouse.page.unsupportedPaired", { device: device.name ?? t("mouse.page.aDevice"), receiver: receiver.name })}</b> {t("mouse.page.unsupportedHint")}
       </div>
     {/each}
     {#if receiver.unifying}
@@ -364,13 +388,11 @@
       <div class="notice info">
         {#if receiver.reachable && connectError}
           <!-- Something answered but could not be opened: the error above says what. -->
-          A test report of your {receiver.name} on PeriHub's GitHub page helps find out why.
+          {t("mouse.page.receiverReportWhy", { receiver: receiver.name })}
         {:else if receiver.reachable}
-          <b>PeriHub sees your {receiver.name}, but nothing paired with it has answered.</b> Move the mouse to wake it up.
-          If this stays, a test report on PeriHub's GitHub page helps find out why.
+          <b>{t("mouse.page.receiverSilent", { receiver: receiver.name })}</b> {t("mouse.page.receiverSilentHint")}
         {:else}
-          <b>PeriHub sees your {receiver.name} but cannot reach what is paired with it.</b> A test report on PeriHub's
-          GitHub page helps find out why.
+          <b>{t("mouse.page.receiverUnreachable", { receiver: receiver.name })}</b> {t("mouse.page.receiverUnreachableHint")}
         {/if}
         <div class="row report">
           <DeviceTestReport fields={(version, system) => receiverTest(receiver, null, version, system)} />
@@ -380,74 +402,47 @@
   {/each}
 {/if}
 {#if info && overBluetooth}
-  <div class="notice info">
-    <b>Read-only over Bluetooth.</b> PeriHub shows the {info.model}'s profiles, buttons, DPI levels, polling rate and battery
-    as the mouse reports them, but it changes nothing while the mouse is connected over Bluetooth: nothing has been written
-    to a Logitech mouse that way yet. To change and save its profiles, connect it through its LIGHTSPEED receiver. A mouse
-    test report on PeriHub's GitHub page tells whether what you see here matches G HUB.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  <ExperimentalNotice lead={t("mouse.page.bt.lead")} summary={t("mouse.page.bt.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { model: info.model })}
+  </ExperimentalNotice>
 {:else if info?.experimental && info.receiver}
-  <div class="notice error" role="alert">
-    <b>Experimental: saving through the receiver.</b> PeriHub has saved to this memory format with the USB cable, and
-    over the radio, as Logitech G HUB does, on one mouse so far (a G502 HERO Wireless on a POWERPLAY mat). You can change and save the {info.model}'s profiles at your own risk:
-    every save is backed up, and undone after 15 seconds unless you keep it. Keep the mouse charged and close to its
-    receiver while saving. Whether it works or not, please send your feedback with a mouse test report.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expRadio.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.expRadio.title")}</b> {t("mouse.page.expRadio.body", { model: info.model })}
+  </ExperimentalNotice>
 {:else if info?.experimental}
-  <div class="notice error" role="alert">
-    <b>Experimental: not tested yet.</b> PeriHub has never saved to a mouse whose memory uses this format (profile
-    format {info.onboard.profile_format}, {info.onboard.sector_size}-byte sectors). You can change and save the
-    {info.model}'s profiles at your own risk: every save is backed up, and undone after 15 seconds unless you keep it.
-    Whether it works or not, please send your feedback with a mouse test report: one report makes this format tested
-    for every mouse that uses it.
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.exp.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.exp.title")}</b> {t("mouse.page.exp.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+  </ExperimentalNotice>
 {:else if info && !info.verified}
-  <div class="notice info">
+  <ExperimentalNotice
+    lead={t("mouse.page.roLead")}
+    summary={info.receiver && info.writable_format ? t("mouse.page.roRadio.summary") : t("mouse.page.ro.summary")}
+  >
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver && info.writable_format}
-      <b>Read-only through the receiver.</b> PeriHub has not been tested on this mouse's memory format yet (profile
-      format {info.onboard.profile_format}, {info.onboard.sector_size}-byte sectors), and it never saves over the radio.
-      Connect the {info.model} with its USB cable to change and save its profiles, as an experimental feature.
+      <b>{t("mouse.page.roRadio.title")}</b> {t("mouse.page.roRadio.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {:else}
-      <b>Read-only.</b> The {info.model} keeps its profiles in a memory format PeriHub cannot write yet (profile format
-      {info.onboard.profile_format}, {info.onboard.sector_size}-byte sectors), so it only reads the mouse: you can look
-      at its profiles, but nothing can be changed.
+      <b>{t("mouse.page.ro.title")}</b> {t("mouse.page.ro.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {/if}
-    A mouse test report on PeriHub's GitHub page helps get it supported.
-    {#if info.pending_undo}
-      <p class="small">
-        <b>A save to this mouse was not kept</b> before PeriHub closed or the mouse was unplugged. Connect it with its USB
-        cable: PeriHub puts the backup back.
-      </p>
-    {/if}
-    <div class="row report">
-      <TestReport mouse={info} />
-    </div>
-  </div>
+    {t("mouse.page.roReport")}
+  </ExperimentalNotice>
+  {#if info.pending_undo}
+    <p class="small pending">
+      <b>{t("mouse.page.pendingUndo.title")}</b> {t("mouse.page.pendingUndo.body")}
+    </p>
+  {/if}
 {:else if info && !info.writable}
-  <div class="notice info">
+  <ExperimentalNotice lead={t("mouse.page.off.lead")} summary={info.receiver ? t("mouse.page.off.summaryRadio") : t("mouse.page.off.summaryFormat")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver}
-      Through its {receiverName(info.link?.receiver_id)} PeriHub switches profiles and DPI levels, but it does not save:
-      a write over the radio has never been tried. Connect the {info.model} with its USB cable to save.
-      <div class="row report">
-        <TestReport mouse={info} />
-      </div>
+      {t("mouse.page.off.radio", { receiver: receiverName(info.link?.receiver_id), model: info.model })}
     {:else}
-      This mouse now reports a memory format PeriHub cannot write (profile format {info.onboard.profile_format},
-      {info.onboard.sector_size}-byte sectors): saving is disabled. A mouse test report helps add it.
-      <div class="row report">
-        <TestReport mouse={info} />
-      </div>
+      {t("mouse.page.off.format", { format: info.onboard.profile_format, size: info.onboard.sector_size })}
     {/if}
-  </div>
+  </ExperimentalNotice>
 {/if}
 {#if info && pendingWrite}
   {#await import("../components/ExperimentalDialog.svelte") then { default: ExperimentalDialog }}
@@ -465,32 +460,24 @@
 {#if info?.host_mode}
   <div class="notice" class:error={editable} class:info={!editable}>
     {#if info.switches_back}
-      Another program controls the mouse right now, so it is not using the profiles shown here: buttons, macros and DPI
-      levels may not work as saved. When that program is closed, PeriHub gives the mouse back its profiles within a few
-      seconds.
+      {t("mouse.page.hostBack")}
     {:else}
-      Another program, such as G HUB, left this mouse under software control: it is not using the profiles shown here,
-      so what you save may seem to do nothing. Close that program. PeriHub does not take the mouse back by itself on a
-      model nobody has tested as a whole.
+      {t("mouse.page.hostLeft")}
     {/if}
   </div>
 {/if}
 
 {#if info && mouse?.profile_list === "damaged"}
   <div class="notice error" role="alert">
-    <b>The profile list in this mouse's memory is damaged</b> (its checksum does not match), so PeriHub cannot tell
-    which profiles the mouse uses and will not save to it. Restore a backup with <b>Backups…</b>, or save a profile
-    once with Logitech G HUB or Onboard Memory Manager. Please send a mouse test report too (Settings → Problems).
+    <b>{t("mouse.page.damaged.title")}</b> {t("mouse.page.damaged.body", { backups: t("mouse.page.backups") })}
   </div>
 {:else if info && mouse?.profile_list === "factory"}
   <div class="notice info">
-    <b>Nothing has been saved to this mouse yet</b>, so it uses its factory profiles: those are the ones shown here.
+    <b>{t("mouse.page.factory.title")}</b>, {t("mouse.page.factory.body")}
     {#if info.verified}
-      Your first save also creates the mouse's own profile list, with a copy of the factory profiles, so everything
-      you don't change stays as it is.
+      {t("mouse.page.factory.verified")}
     {:else if info.experimental}
-      PeriHub creates that first profile list only on mice whose memory format has been tested: save a profile once
-      with Logitech G HUB or Onboard Memory Manager, then PeriHub can save to this mouse.
+      {t("mouse.page.factory.experimental")}
     {/if}
   </div>
 {/if}
@@ -499,88 +486,110 @@
   <div class="profiles">
     {#each mouse.profiles as profile (profile.number)}
       {@const active = profile.number === mouse.active_profile}
+      {@const customName = profileName(deviceKey, profile.number)}
       <div class="profile" class:selected={profile.number === selected} class:disabled={!profile.enabled}>
         <button class="pick" onclick={() => selectProfile(profile.number)} disabled={!!busy}
-          title={profile.number === selected ? "Shown below" : "Show and edit this profile"}>
+          title={profile.number === selected ? t("mouse.page.shownBelow") : t("mouse.page.showEdit")}>
           <span class="title">
-            <strong>Profile {profile.number}</strong>
-            {#if active}<Status kind="ok" label="Active" title="The profile the mouse is using now" />{/if}
+            <strong>{t("mouse.page.profileN", { n: profile.number })}</strong>
+            {#if active}<Status kind="ok" label={t("mouse.page.active")} title={t("mouse.page.activeTitle")} />{/if}
           </span>
-          <span class="small muted">{profile.settings.dpi_levels.join(" / ")} DPI</span>
-          <span class="small muted">{profile.settings.report_rate_hz ? `${profile.settings.report_rate_hz} Hz` : reportRateLabel(profile.settings.report_rate_ms)}</span>
+          {#if customName}
+            <span class="custom-name" title={customName}>{customName}</span>
+          {/if}
+          <span class="specs">{t("mouse.page.dpiLevels", { levels: profile.settings.dpi_levels.join(" / ") })}</span>
+          <span class="specs">{profile.settings.report_rate_hz ? `${profile.settings.report_rate_hz} Hz` : reportRateLabel(profile.settings.report_rate_ms)}</span>
         </button>
         <div class="actions">
-          {#if !active}
-            <button class="tiny" disabled={!!busy || !profile.enabled || !editable} onclick={() => activate(profile.number)}>
-              Make active
-            </button>
-          {/if}
-          <label class="row enabled" title="Disabled profiles are skipped by the profile switch button">
+          <label class="row enabled" title={t("mouse.page.enabledTitle")}>
             <input
               type="checkbox"
               checked={profile.enabled}
               disabled={!!busy || !writable || !info.verified || info.experimental}
               title={!info.verified
-                ? "Needs a tested memory format"
+                ? t("mouse.page.needsFormat")
                 : info.experimental
-                  ? "Needs the USB cable"
+                  ? t("mouse.page.needsCable")
                   : undefined}
               onchange={(e) => toggleEnabled(profile.number, e.target as HTMLInputElement)}
             />
-            Enabled
+            {t("mouse.page.enabled")}
           </label>
+          {#if !active}
+            <button class="tiny" disabled={!!busy || !profile.enabled || !editable} onclick={() => activate(profile.number)}>
+              {t("mouse.page.makeActive")}
+            </button>
+          {/if}
         </div>
       </div>
     {/each}
   </div>
 
-  {#if error}<div class="notice error" role="alert">{error}</div>{/if}
-
-  <div class="tabs">
-    <button class:active={shownTab === "performance"} onclick={() => changeTab("performance")}>DPI and polling</button>
-    <button class:active={shownTab === "buttons"} onclick={() => changeTab("buttons")}>Buttons</button>
-    {#if hasLights}
-      <button class:active={shownTab === "lighting"} onclick={() => changeTab("lighting")}>Lighting</button>
+  <div class="profile-label-bar">
+    <label class="profile-label-field" for="profile-custom-name">
+      <span>{t("mouse.page.nameFor", { n: selected })}</span>
+      <input
+        id="profile-custom-name"
+        type="text"
+        aria-label={t("mouse.page.nameAria", { n: selected })}
+        placeholder={t("mouse.page.namePlaceholder")}
+        maxlength={MAX_PROFILE_NAME_LENGTH}
+        value={selectedCustomName}
+        disabled={!!busy}
+        oninput={(e) => setProfileName(deviceKey, selected, (e.target as HTMLInputElement).value)}
+      />
+    </label>
+    {#if selectedCustomName}
+      <button class="tiny ghost" disabled={!!busy} onclick={() => setProfileName(deviceKey, selected, "")}>{t("mouse.page.clear")}</button>
     {/if}
+    <span class="small muted">{t("mouse.page.nameNote")}</span>
   </div>
 
-  <!-- A read-only mouse (memory format PeriHub cannot write): every control in the editor is disabled. -->
-  <!-- The buttons tab disables its own editors, so that its Normal / G-Shift switch still works. -->
-  <fieldset disabled={!editable && shownTab !== "buttons"}>
-    {#if shownTab === "performance"}
-      {#key previewEpoch}
-        <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
-          activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null} />
-      {/key}
-    {:else if shownTab === "buttons"}
+  {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+
+  <div class="mouse-workspace">
+    <div class="workspace-col">
+      <fieldset disabled={!editable}>
+        {#key previewEpoch}
+          <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
+            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null} />
+        {/key}
+        {#if hasLights}
+          <div class="sub-pane">
+            <h2 class="pane-heading">{t("mouse.page.lighting")}</h2>
+            {#key previewEpoch}
+              <MouseLighting {info} bind:settings={draft} onpreview={() => (previewing = true)} />
+            {/key}
+          </div>
+        {/if}
+      </fieldset>
+    </div>
+    <div class="workspace-col">
+      <h2 class="pane-heading">{t("mouse.page.buttons")}</h2>
       <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
         macroSpace={mouse.macro_space} readOnly={!editable} />
-    {:else}
-      {#key previewEpoch}
-        <MouseLighting {info} bind:settings={draft} onpreview={() => (previewing = true)} />
-      {/key}
-    {/if}
-  </fieldset>
+    </div>
+  </div>
 
   <footer class="row">
-    <ConfirmButton class="danger" disabled={!!busy || !writable} onconfirm={factory} confirmLabel="Reset this profile?">
-      Factory settings
+    <ConfirmButton class="danger" disabled={!!busy || !writable} onconfirm={factory} confirmLabel={t("mouse.page.resetConfirm")}>
+      {t("mouse.page.factorySettings")}
     </ConfirmButton>
-    <button disabled={!!busy || !writable} onclick={() => (showBackups = true)}>Backups…</button>
+    <button disabled={!!busy || !writable} onclick={() => (showBackups = true)}>{t("mouse.page.backups")}</button>
     <div class="grow"></div>
     {#if busy}
       <span class="muted small" role="status">{busy}</span>
     {:else if message}
       <span class="saved small" role="status">{message}</span>
     {:else if leftClickMissing}
-      <span class="warn small">No button does a left click any more: assign one before saving.</span>
+      <span class="warn small">{t("mouse.page.leftMissing")}</span>
     {:else if dirty}
-      <span class="unsaved">Unsaved changes</span>
+      <span class="unsaved">{t("mouse.page.unsaved")}</span>
     {/if}
-    <button disabled={!dirty || !!busy} onclick={discard}>Discard</button>
+    <button disabled={!dirty || !!busy} onclick={discard}>{t("mouse.page.discard")}</button>
     <button class="primary" disabled={!dirty || !!busy || leftClickMissing || !writable} onclick={save}
-      title="Writes the profile to the mouse's onboard memory: it then works on any computer, even without PeriHub">
-      Save to mouse
+      title={t("mouse.page.saveTitle")}>
+      {t("mouse.page.saveToMouse")}
     </button>
   </footer>
 
@@ -594,7 +603,7 @@
     {/await}
   {/if}
 {:else if info}
-  {#if error}<div class="notice error" role="alert">{error}</div>{:else}<p class="loading">{busy ?? "Loading…"}</p>{/if}
+  {#if error}<div class="notice error" role="alert">{error}</div>{:else}<p class="loading">{busy ?? t("mouse.page.loading")}</p>{/if}
 {/if}
 
 <style>
@@ -606,41 +615,62 @@
     gap: 4px;
   }
 
-  .now {
+  .device-head {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .telemetry {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    align-items: center;
+    gap: 16px;
     padding: 8px 14px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: var(--panel);
     border: 1px solid var(--line);
-    line-height: 1.15;
   }
 
-  .now strong {
-    font-size: 24px;
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .metric-val {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-size: 15px;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--accent);
-  }
-
-  .now + .now {
-    margin-left: 10px;
-  }
-
-  /* The accent stays for the DPI in use; the battery takes the warning color, and says so, only when it is low. */
-  .now.battery strong {
+    line-height: 1.15;
     color: var(--text);
   }
 
-  .now.battery.low strong {
+  .metric-val.live {
+    color: var(--accent);
+  }
+
+  .metric.battery.low .metric-val {
     color: var(--warn);
+  }
+
+  .metric-sep {
+    width: 1px;
+    height: 24px;
+    background: var(--line);
   }
 
   .profiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
     gap: 10px;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
 
   .profile {
@@ -656,7 +686,7 @@
 
   .profile.selected {
     border-color: var(--accent);
-    background: var(--panel-3);
+    background: var(--panel-2);
     box-shadow: inset 0 0 0 1px var(--accent);
   }
 
@@ -668,7 +698,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
+    gap: 3px;
     background: transparent;
     border: none;
     padding: 0;
@@ -686,18 +716,64 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px 6px;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
   }
 
   .title strong {
-    font-size: 15px;
+    font-size: 14px;
+  }
+
+  .custom-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .specs {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--muted);
   }
 
   .actions {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .profile-label-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 8px 12px;
+    margin-bottom: 18px;
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+
+  .profile-label-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .profile-label-field input {
+    width: 220px;
+    padding: 5px 10px;
+    font-size: 13px;
   }
 
   .tiny {
@@ -716,20 +792,52 @@
     margin-bottom: 14px;
   }
 
+  .mouse-workspace {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 24px 32px;
+    align-items: start;
+    padding: 20px 0 28px;
+    flex: 1 0 auto;
+  }
+
+  .workspace-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .sub-pane {
+    padding-top: 20px;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pane-heading {
+    margin: 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
   fieldset {
     border: none;
     margin: 0;
     min-width: 0;
-    padding: 20px 0 90px;
+    padding: 0;
   }
 
   footer {
     position: sticky;
-    bottom: calc(-1 * var(--pad-y));
-    margin: 0 calc(-1 * var(--pad-x)) calc(-1 * var(--pad-y));
-    padding: 14px var(--pad-x);
+    bottom: 0;
+    margin-top: auto;
+    padding: 12px 16px;
     background: var(--panel);
-    border-top: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     box-shadow: var(--shadow-bar);
   }
 
@@ -739,6 +847,15 @@
 
   .saved {
     color: var(--ok);
+  }
+
+  .head-title {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pending {
+    margin: -8px 0 14px;
   }
 
   .report {

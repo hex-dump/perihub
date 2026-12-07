@@ -268,6 +268,8 @@ main:focus { outline: none; }
 .dev-name { font-weight: 650; }
 .dev-sub { display: block; margin-top: 2px; font-size: 0.88rem; color: var(--faint); }
 .dev-does { color: #c8cdd8; }
+.dev-credit { display: block; margin-top: var(--space-1); font-size: 0.88rem; color: var(--faint); }
+.dev-credit a { color: var(--accent-2); }
 .dev-match { display: block; margin-top: var(--space-1); font-size: 0.9rem; color: var(--accent-2); }
 .dev-tag { margin-left: var(--space-2); padding: 0 0.5rem; border: 1px solid var(--line-control); border-radius: 999px; font-size: 0.78rem; font-weight: 650; color: var(--muted); }
 .brand-body > .models-list, .logi-explain { margin-top: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line-strong); }
@@ -381,6 +383,9 @@ details summary:hover { color: var(--accent); }
 .device-top { padding: var(--space-6) 0 var(--space-6); }
 .device-top h1 { font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.7rem); }
 .crumbs { margin-bottom: var(--space-4); font-size: 0.9rem; color: var(--muted); }
+.lang-switch ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-4); font-size: 0.9rem; }
+.lang-switch [aria-current] { color: var(--text); font-weight: 650; }
+.lang-note { margin-top: 0; }
 .level-line { display: flex; align-items: center; margin: 0 0 var(--space-4); font-weight: 650; }
 .device-top .steps { max-width: 62ch; }
 .device-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
@@ -403,6 +408,118 @@ details summary:hover { color: var(--accent); }
 @media (max-width: 860px) {
   .device-cols { grid-template-columns: 1fr; }
 }
+
+/* Pages written for a search (G HUB alternative, Logitech mouse on Linux…): the download next to the app, then a board of
+   the brand's models by support level, then the details. Sections are told apart by space and headings, not by boxes. */
+.alt-sec { padding: var(--space-8) 0 0; }
+.alt-sec:last-child { padding-bottom: var(--space-8); }
+.alt h2 { font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.9rem); }
+
+.alt-hero { padding: var(--space-5) 0 0; }
+.page-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-5); margin-bottom: var(--space-6); font-size: 0.9rem; }
+.page-bar .crumbs { margin: 0; color: var(--faint); }
+.page-bar .crumbs a, .page-bar .lang-switch a { color: var(--muted); text-decoration: none; }
+.page-bar .crumbs a:hover, .page-bar .lang-switch a:hover { color: var(--text); text-decoration: underline; }
+.page-bar .lang-switch ul { margin: 0; gap: var(--space-1) var(--space-3); font-size: inherit; }
+.page-bar .lang-switch a, .page-bar .crumbs a { display: inline-block; padding: 0.2rem 0; }
+.hero-cols { display: grid; gap: var(--space-6); align-items: center; }
+.alt-hero h1 { font-size: clamp(2rem, 1.3rem + 2vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 18ch; margin-bottom: var(--space-4); }
+.alt-hero .lead { font-size: 1.1rem; max-width: 52ch; }
+.alt-hero .lang-note { max-width: 52ch; font-size: 0.92rem; }
+.alt-hero .get { margin-top: var(--space-4); }
+.alt-hero .get .meta { font-size: 0.9rem; }
+.win-note { max-width: 52ch; margin: var(--space-3) 0 0; padding-left: var(--space-3); border-left: 3px solid var(--warn); font-size: 0.9rem; color: var(--muted); }
+.win-note b { color: var(--text); font-weight: 600; }
+html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; }
+.shot { margin: 0; }
+.shot img { border-radius: var(--radius); border: 1px solid var(--line-strong); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.shot figcaption { margin-top: var(--space-2); font-size: 0.88rem; color: var(--faint); }
+@media (min-width: 64rem) {
+  .hero-cols { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: var(--space-7); align-items: start; }
+  .alt-shot { margin-top: var(--space-2); }
+  .no-shot .hero-cols { grid-template-columns: minmax(0, 46rem); }
+  .with-board .hero-cols { align-items: start; }
+}
+
+/* The board: one column per support level, its colour on the rule above it and its name written next to the LED. */
+.board-head { display: grid; gap: var(--space-1) var(--space-6); margin-bottom: var(--space-5); }
+.board-head h2 { margin: 0; }
+.board-head p { margin: 0; color: var(--muted); max-width: 60ch; }
+@media (min-width: 56rem) { .board-head { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; } }
+.levels { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--space-6) var(--space-5); }
+.level { --lv: var(--grey); padding-top: var(--space-4); border-top: 3px solid var(--lv); }
+.lv-ok { --lv: var(--ok); }
+.lv-test { --lv: var(--warn); }
+.lv-dep { --lv: var(--line-control); }
+.level h3 { display: flex; align-items: center; margin: 0 0 var(--space-1); font-size: 1.05rem; }
+.level .count { margin-left: 0.5ch; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.level-means { margin: 0 0 var(--space-3); font-size: 0.92rem; color: var(--muted); }
+.level .models { margin-bottom: var(--space-3); }
+.level-note { margin: 0; font-size: 0.93rem; color: var(--muted); }
+.level .models a { white-space: nowrap; }
+/* One level alone does not stretch across the page. */
+.levels:has(> li:only-child), .levels:has(> li:only-child) ~ .board-foot { max-width: 40rem; }
+.board-foot { margin: var(--space-6) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); max-width: 90ch; }
+.board-foot b { color: var(--text); font-weight: 600; }
+
+/* A page with no picture of the app has its main list of models next to the download. */
+.hero-board { padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.hero-board h2 { font-size: 1.3rem; margin-bottom: var(--space-1); }
+.hero-board-intro { color: var(--muted); font-size: 0.95rem; }
+.hero-board .levels { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+
+/* Why: the heading on the left, the reasons on the right. */
+.why-cols { display: grid; gap: var(--space-3) var(--space-7); }
+.why-cols h2 { margin: 0; }
+.why-text p { color: var(--muted); max-width: 64ch; font-size: 1.05rem; }
+.why-text p:last-child { margin-bottom: 0; }
+.why-text b { color: var(--text); font-weight: 600; }
+@media (min-width: 56rem) { .why-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+
+/* What it does: a list of settings, name on the left, detail on the right. */
+.sec-intro { color: var(--muted); max-width: 64ch; margin-top: calc(-1 * var(--space-2)); }
+.does-cols { display: grid; gap: var(--space-6); align-items: start; }
+.rows { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.rows li { display: grid; gap: var(--space-1) var(--space-5); padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.rows h3 { margin: 0; font-size: 1rem; }
+.rows p { margin: 0; color: var(--muted); }
+.rows p b { color: var(--text); font-weight: 600; }
+@media (min-width: 40rem) { .rows li { grid-template-columns: 12rem minmax(0, 1fr); } }
+@media (min-width: 64rem) {
+  .with-shot .does-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-7); }
+  .with-shot .rows li { grid-template-columns: 10rem minmax(0, 1fr); }
+  .with-shot .shot { position: sticky; top: calc(var(--header-h) + var(--space-5)); }
+}
+.does:not(.with-shot) .rows, .does:not(.with-shot) .sec-after { max-width: 62rem; }
+.sec-after { margin: var(--space-4) 0 0; font-size: 0.9rem; color: var(--muted); max-width: 90ch; }
+
+/* Switching: a real sequence, so numbered. */
+.step-row { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--space-5) var(--space-6); }
+.step-row li { counter-increment: step; color: var(--muted); }
+.step-row li::before { content: counter(step); display: block; margin-bottom: var(--space-2); font-size: 2rem; font-weight: 700; line-height: 1; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.step-row b { color: var(--text); font-weight: 600; }
+@media (max-width: 39.99rem) {
+  /* The number beside the text. Not a grid: the text and its bold and linked words would each become a cell. */
+  .step-row li { position: relative; padding-left: 2.25rem; }
+  .step-row li::before { position: absolute; left: 0; top: 0; margin: 0; font-size: 1.5rem; }
+}
+
+/* Limits and questions, side by side. */
+.closing-cols { display: grid; gap: var(--space-7); align-items: start; }
+@media (min-width: 60rem) { .closing-cols:not(.faq-only) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+.faq-only .faq-col { max-width: 52rem; }
+.limit-list { margin: 0; padding-left: 1.1rem; color: var(--muted); }
+.limit-list li { margin-bottom: var(--space-3); padding-left: var(--space-1); }
+.limit-list li::marker { color: var(--warn); }
+.faq { border-bottom: 1px solid var(--line); }
+.faq details { border-top: 1px solid var(--line); }
+.faq summary { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); padding: var(--space-4) 0; color: var(--text); font-weight: 600; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; flex: none; font-size: 1.3rem; line-height: 1; color: var(--accent-2); }
+.faq details[open] summary::after { content: "\2212"; }
+.faq summary:hover { color: var(--accent-2); }
+.faq details p { margin: 0 0 var(--space-4); color: var(--muted); max-width: 64ch; }
+@media (forced-colors: active) { .level { border-top-color: CanvasText; } }
 
 /* Tablets and narrow windows */
 @media (max-width: 860px) {
