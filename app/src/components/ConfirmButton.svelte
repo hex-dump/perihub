@@ -1,6 +1,7 @@
 <script lang="ts">
   // Two-click button for destructive actions: the second click confirms, no dialog box.
   import type { Snippet } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     onconfirm: () => void;
@@ -10,7 +11,7 @@
     children: Snippet;
   }
 
-  let { onconfirm, confirmLabel = "Are you sure?", disabled = false, class: klass = "", children }: Props = $props();
+  let { onconfirm, confirmLabel = t("shell.confirm.areYouSure"), disabled = false, class: klass = "", children }: Props = $props();
   let armed = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 

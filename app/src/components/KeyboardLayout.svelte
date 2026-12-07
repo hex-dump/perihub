@@ -3,6 +3,7 @@
   // choice when detection is wrong (kept for this keyboard).
   import { onMount } from "svelte";
   import { layoutCaps } from "../lib/keys";
+  import { t } from "../lib/i18n/index.svelte";
   import {
     LEGEND_SETS, PHYSICALS, keyboardLayout, layoutName, layoutSources, layoutStatus, layouts, legendsName,
     loadSystemLayout, physicalName, setLayoutChoice, type DeviceLayout, type LayoutChoice,
@@ -35,23 +36,23 @@
 <div class="col layout">
   <div class="row small muted">
     <span class="grow">
-      Layout: <b class="name">{layoutName(layout)}</b>{drawn ? `, ${layoutCaps(layout.physical).length} keys` : ""}, {layoutStatus(layout)}
+      {t("devices.layoutBar.layout")} <b class="name">{layoutName(layout)}</b>{drawn ? t("devices.layoutBar.keys", { count: layoutCaps(layout.physical).length }) : ""}, {layoutStatus(layout)}
     </span>
-    <button type="button" class="ghost tiny" onclick={() => (editing = !editing)}>{editing ? "Done" : "Change"}</button>
+    <button type="button" class="ghost tiny" onclick={() => (editing = !editing)}>{editing ? t("devices.layoutBar.done") : t("devices.layoutBar.change")}</button>
   </div>
   {#if editing}
     <div class="row small wrap">
       <label class="row">
-        Shape
+        {t("devices.layoutBar.shape")}
         <select value={choice.physical ?? ""} onchange={(e) => pick("physical", (e.target as HTMLSelectElement).value)}>
-          <option value="">Detected ({physicalName(detected.physical)})</option>
+          <option value="">{t("devices.layoutBar.detected", { name: physicalName(detected.physical) })}</option>
           {#each PHYSICALS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
         </select>
       </label>
       <label class="row">
-        Key legends
+        {t("devices.layoutBar.legends")}
         <select value={choice.legends ?? ""} onchange={(e) => pick("legends", (e.target as HTMLSelectElement).value)}>
-          <option value="">Detected ({legendsName(detected.legends)})</option>
+          <option value="">{t("devices.layoutBar.detected", { name: legendsName(detected.legends) })}</option>
           {#each LEGEND_SETS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
         </select>
       </label>

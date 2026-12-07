@@ -1,6 +1,7 @@
 <script lang="ts">
   // Before the first save to the memory of a device of another brand: what could go wrong, what
   // PeriHub does about it, and the "No warranty" box to tick. Asked once per device.
+  import { t } from "../lib/i18n/index.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import { trapFocus } from "../lib/focusTrap";
 
@@ -28,49 +29,38 @@
 
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="save-title" use:trapFocus>
-    <h2 id="save-title">Save to the {device}'s memory?</h2>
-    <p>
-      PeriHub knows how to talk to the {device} from published documentation ({source}), not from a test on a real
-      device. Saving to its memory should work the way that documentation describes, but nobody has proven it with
-      PeriHub yet.
-    </p>
+    <h2 id="save-title">{t("dialogs.peripheral.title", { device })}</h2>
+    <p>{t("dialogs.peripheral.intro", { device, source })}</p>
     {#if unreadable}
       <ul>
         <li>
-          <b>What could go wrong:</b> an effect that stays in the keyboard's memory and does not look or behave as
-          expected, until it is changed again with PeriHub or with the manufacturer's app.
+          <b>{t("dialogs.peripheral.wrongLabel")}</b>
+          {t("dialogs.peripheral.wrongUnreadable")}
         </li>
         <li>
-          <b>What PeriHub does to protect the device:</b> it sends only the commands in its list for this device, never
-          anything that touches firmware, and only values the keyboard accepts. The keyboard cannot report which effect it
-          shows, so PeriHub cannot back it up, read it back or undo it by itself. It remembers each effect it sends, and
-          <b>Put back</b> sends the one from before again. The effect the keyboard has now was set by other software and
-          cannot be read: note it there first if you want to restore it.
+          <b>{t("dialogs.peripheral.protectLabel")}</b>
+          {t("dialogs.peripheral.protectUnreadable1")}
+          <b>{t("dialogs.peripheral.putBack")}</b>
+          {t("dialogs.peripheral.protectUnreadable2")}
         </li>
       </ul>
     {:else}
       <ul>
         <li>
-          <b>What could go wrong:</b> settings saved wrong, or a device that does not behave as set until it is fixed with
-          PeriHub's backup or the manufacturer's app.
+          <b>{t("dialogs.peripheral.wrongLabel")}</b>
+          {t("dialogs.peripheral.wrong")}
         </li>
         <li>
-          <b>What PeriHub does to protect the device:</b> it sends only the commands in its list for this device, never
-          anything that touches firmware, and only values the device accepts. It keeps the settings the device had when PeriHub connected and
-          reads the settings back after saving. Then it asks whether to keep the changes, and after 15 seconds without an
-          answer it saves those earlier settings back by itself. If PeriHub is closed or the device unplugged before that, it does so the next time
-          the device is connected.
+          <b>{t("dialogs.peripheral.protectLabel")}</b>
+          {t("dialogs.peripheral.protect")}
         </li>
       </ul>
     {/if}
-    <p class="muted small">
-      PeriHub asks this only before your first save to the {device}. Whether it works or not, please send a test report:
-      it makes the device tested for everyone who has one.
-    </p>
+    <p class="muted small">{t("dialogs.peripheral.note", { device })}</p>
     <NoWarranty {device} bind:accepted={understood} />
     <div class="row end">
-      <button data-autofocus onclick={onclose}>Cancel</button>
-      <button class="primary" disabled={!understood} onclick={onconfirm}>Save to memory</button>
+      <button data-autofocus onclick={onclose}>{t("dialogs.cancel")}</button>
+      <button class="primary" disabled={!understood} onclick={onconfirm}>{t("dialogs.peripheral.save")}</button>
     </div>
   </div>
 </div>

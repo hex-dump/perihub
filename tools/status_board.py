@@ -6,7 +6,7 @@
 RELEASED.json is site/devices.json of the latest release, BRANCHES.json the devices of each test/* branch
 (tools/test-branch-devices.sh); main's site/devices.json is read from the checkout. Without --apply the board is
 printed; with it, the issue with the marker is edited (made, pinned and locked the first time), only when its text
-changes. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
+changes, and a request whose device is written (in the latest release or on main) loses its "ready to add" label. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
 """
 
 import json
@@ -91,6 +91,26 @@ def place(
     return "other", "no USB ID yet"
 
 
+def written(
+    issues: list[dict],
+    released: list[dict],
+    main: list[dict],
+    branches: dict[str, list[dict]],
+    upstream: dict[str, list[str]] | None = None,
+) -> list[int]:
+    """The requests still labelled "ready to add" whose device is written: in the latest release or on main. The label
+    says a maintainer still has work to do (tools/remind.py reads it so too), and the triage only puts it on a new
+    issue, so nothing else takes it off."""
+    out = []
+    for issue in sorted(issues, key=lambda i: i["number"]):
+        labels = {label["name"] for label in issue["labels"]}
+        if "pull_request" in issue or "device request" not in labels or "ready to add" not in labels:
+            continue
+        if place(issue, released, main, branches, upstream or {})[0] in ("released", "next"):
+            out.append(issue["number"])
+    return out
+
+
 def board(
     issues: list[dict],
     released: list[dict],
@@ -141,9 +161,16 @@ def main() -> None:
     issues = [json.loads(line) for line in out.splitlines() if line.strip()]
     upstream = json.loads((ROOT / "tools/upstream-seen.json").read_text())
     text = board(issues, released, main_devices, branches, datetime.now(timezone.utc), upstream)
+    done = written(issues, released, main_devices, branches, upstream)
     if not apply:
         print(text)
+        if done:
+            print("\n\"ready to add\" to take off: " + ", ".join(f"#{n}" for n in done))
         return
+    # Before the board: its group does not hang on this label once the device is written, so the text stays the same.
+    for number in done:
+        gh("issue", "edit", str(number), "--repo", REPO, "--remove-label", "ready to add")
+        print(f"#{number}: \"ready to add\" taken off, the device is written")
     found = gh("issue", "list", "--repo", REPO, "--state", "open", "--search", f"in:title {TITLE}", "--json", "number,body,title")
     mine = [i for i in json.loads(found) if MARK in (i["body"] or "") and i["title"] == TITLE]
     # The time line changes every run: compare without it, so the issue is only edited when something moved.

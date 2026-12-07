@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PeriHub's MSIX package for the Microsoft Store, filled in by build.ps1: @IDENTITY_NAME@, @PUBLISHER@ and
+     @PUBLISHER_DISPLAY_NAME@ come from Partner Center (Product identity), @VERSION@ from tauri.conf.json. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>PeriHub</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Configure gaming mice and keyboards of several brands in one open-source app.</Description>
+  </Properties>
+
+  <!-- Windows 10 2004 and later. The web view is the system's WebView2 runtime. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <!-- The id is Tauri's identifier (tauri.conf.json): notifications go out under <family>!<identifier>, and
+         with any other id Windows files them under an app the package does not declare. -->
+    <Application Id="io.github.hexdump.perihub" Executable="perihub.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="PeriHub"
+        Description="Configure gaming mice and keyboards of several brands in one open-source app."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- "Start with Windows" in Settings (app/src-tauri/src/store.rs): off until the user turns it on. -->
+        <desktop:Extension Category="windows.startupTask" Executable="perihub.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="PeriHubStartup" Enabled="false" DisplayName="PeriHub" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <!-- A desktop app: it opens the devices' HID interfaces like the installer's PeriHub does. -->
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

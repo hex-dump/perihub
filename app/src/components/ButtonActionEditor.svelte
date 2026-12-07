@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import { api, errorText, type ButtonAction, type KeyInfo, type Macro, type SoftwareMacro } from "../lib/api";
   import { CONSUMER_KEYS, keyLabel, MODIFIERS, MOUSE_CLICKS, SPECIAL_FUNCTIONS } from "../lib/keys";
   import { macroSummary, softSummary, type MacroSource } from "../lib/macros";
@@ -37,13 +38,13 @@
 
   type Kind = ButtonAction["type"] | "software";
   const KINDS: { kind: Kind; label: string }[] = [
-    { kind: "mouse", label: "Mouse click" },
-    { kind: "key", label: "Keyboard key" },
-    { kind: "consumer", label: "Media key" },
-    { kind: "macro", label: "Macro" },
-    { kind: "software", label: "Macro run by PeriHub" },
-    { kind: "special", label: "Mouse function" },
-    { kind: "disabled", label: "Disabled" },
+    { kind: "mouse", get label() { return t("mouse.g300.fn.mouse"); } },
+    { kind: "key", get label() { return t("mouse.g300.fn.key"); } },
+    { kind: "consumer", get label() { return t("mouse.action.media"); } },
+    { kind: "macro", get label() { return t("mouse.action.macro"); } },
+    { kind: "software", get label() { return t("mouse.action.software"); } },
+    { kind: "special", get label() { return t("mouse.action.special"); } },
+    { kind: "disabled", get label() { return t("mouse.action.disabled"); } },
   ];
 
   function changeKind(kind: Kind) {
@@ -92,15 +93,15 @@
 
 <div class="row wrap editor">
   <select bind:this={kindSelect} value={soft ? "software" : action.type} onchange={(e) => changeKind(value(e) as Kind)}>
-    {#if action.type === "raw"}<option value="raw" disabled>Custom value</option>{/if}
+    {#if action.type === "raw"}<option value="raw" disabled>{t("mouse.action.custom")}</option>{/if}
     {#each KINDS as k (k.kind)}
       <option value={k.kind}>{k.label}</option>
     {/each}
   </select>
 
   {#if soft}
-    <span class="small summary">{softSummary(soft)} · sends {keyLabel(soft.key)}</span>
-    <button onclick={() => soft && (editingSoft = JSON.parse(JSON.stringify(soft)))}>Edit…</button>
+    <span class="small summary">{t("mouse.action.sends", { summary: softSummary(soft), key: keyLabel(soft.key) })}</span>
+    <button onclick={() => soft && (editingSoft = JSON.parse(JSON.stringify(soft)))}>{t("mouse.action.edit")}</button>
   {:else if action.type === "mouse"}
     <select value={String(action.button)} onchange={(e) => onchange({ type: "mouse", button: Number(value(e)) })}>
       {#each MOUSE_CLICKS as click (click.button)}
@@ -124,7 +125,7 @@
   {:else if action.type === "consumer"}
     <select value={String(action.usage)} onchange={(e) => onchange({ type: "consumer", usage: Number(value(e)) })}>
       {#if !CONSUMER_KEYS.some((c) => action.type === "consumer" && c.usage === action.usage)}
-        <option value={String(action.usage)}>Code 0x{action.usage.toString(16)}</option>
+        <option value={String(action.usage)}>{t("mouse.action.code", { code: action.usage.toString(16) })}</option>
       {/if}
       {#each CONSUMER_KEYS as c (c.usage)}
         <option value={String(c.usage)}>{c.label}</option>
@@ -139,14 +140,14 @@
   {:else if action.type === "macro"}
     <span class="small summary">{macroSummary(action.content)}</span>
     {#if action.content}
-      <button onclick={() => action.type === "macro" && (editing = $state.snapshot(action.content))}>Edit…</button>
+      <button onclick={() => action.type === "macro" && (editing = $state.snapshot(action.content))}>{t("mouse.action.edit")}</button>
     {:else}
-      <span class="muted small">Set by another program: pick a type to replace it.</span>
+      <span class="muted small">{t("mouse.action.foreign")}</span>
     {/if}
   {:else if action.type === "raw"}
-    <span class="muted small">Set by another program: pick a type to replace it.</span>
+    <span class="muted small">{t("mouse.action.foreign")}</span>
   {:else if action.type === "disabled" && allowDisabledHint}
-    <span class="muted small">The button does nothing while G-Shift is held.</span>
+    <span class="muted small">{t("mouse.action.gshiftNothing")}</span>
   {/if}
 </div>
 

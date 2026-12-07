@@ -69,6 +69,15 @@ preset (see [quick-actions.md](quick-actions.md)).
 The command-line tool never saves to a mouse whose memory format is untested, and never uses
 experimental lighting.
 
+## Translating the app
+
+The interface texts are in `app/src/lib/i18n/locales/<language>/<area>.ts`: English is the source (`en`), the
+others have the same keys. In the code use `t("area.key", { name })`; a message that depends on a count has one
+variant per plural category of the language (`key.one`, `key.other`, and `few`/`many` where the language has them) and
+is asked with `{ count }`. Text that goes into a report for the maintainer stays English (`inEnglish`, or the
+`english` translator). `app/src/lib/i18n/i18n.test.ts` fails on a missing or unused key, a wrong plural variant or a
+lost placeholder. Not translated yet: the tray menu and the notifications, which are written in Rust.
+
 ## Architecture
 
 ```
@@ -138,7 +147,7 @@ box, the read-back and the undo). It becomes supported when a tester's report sh
 (a `test/…` branch) lets a tester try it earlier; nothing waits for it. The confirmations are data, in one
 table: `crates/perihub-core/src/confirmed.rs`, which lists the USB ids of devices of other brands and
 Corsair devices, and the Logitech memory formats (profile format and sector size), each with the
-issue whose report confirmed it. The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
+issue whose report confirmed it and the GitHub login of its author (`cargo xtask confirm` reads it with `gh`, or takes `--login`; the website thanks them from `site/devices.json`). The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
 the interface shows it as tested, and `mouse::support` reads the formats from the same table.
 
 ```sh
@@ -238,7 +247,7 @@ Removed, Known limitations. `python3 tools/release.py lint` checks them, and CI 
 | Links | Mondays | broken links in the README, docs and website, in one issue |
 | Security advisories | Mondays | known vulnerabilities in the Rust crates and npm packages |
 | Dependabot | weekly | one pull request per ecosystem (Cargo, npm, Actions) |
-| Screenshots | by hand, a published release | `docs/screenshots` and the social preview from the interface with simulated devices (`npm run screenshots`, `app/preview`), committed to the `assets` branch (`screenshots/`, `social-preview.png`) when they change, then starts Website; the README and the website read them from there |
+| Screenshots | by hand, a published release | `docs/screenshots` and the social preview from the interface with simulated devices (`npm run screenshots`, `app/preview`; Chrome or Chromium, else Firefox, Zen or LibreWolf, see `FIREFOX`), committed to the `assets` branch (`screenshots/`, `social-preview.png`) when they change, then starts Website; the README and the website read them from there |
 
 ### Devices added without a person
 

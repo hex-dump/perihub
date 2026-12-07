@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { api, debounce, type MouseInfo, type ProfileSettings } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
   import Term from "../components/Term.svelte";
@@ -48,27 +49,26 @@
 
   // Logarithmic slider scale: more precision at low DPI, the values people actually use.
   const toSlider = (dpi: number) => Math.log(dpi / caps.min) / Math.log(caps.max / caps.min);
-  const fromSlider = (t: number) => caps.min * Math.pow(caps.max / caps.min, t);
+  const fromSlider = (x: number) => caps.min * Math.pow(caps.max / caps.min, x);
   onDestroy(() => preview.cancel());
 </script>
 
 <div class="sections">
   <section class="section">
     <div class="section-head">
-      <h2><Term term="dpi">DPI</Term> levels</h2>
-      <span class="muted small mono">{caps.min}–{caps.max} DPI · step {caps.step}</span>
+      <h2><Term term="dpi">{t("mouse.perf.dpiLevels")}</Term></h2>
+      <span class="muted small mono">{t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step })}</span>
     </div>
     <p class="muted small section-desc">
-      The <b>default</b> level is active when the profile is selected; the <b>sniper</b> level applies while
-      you hold the DPI Shift button. Moving a slider lets you try that DPI on the mouse right away.
+      {t("mouse.perf.desc")}
     </p>
 
     <div class="dpi-head">
-      <span class="small muted">Stage</span>
-      <span class="small muted">DPI</span>
+      <span class="small muted">{t("mouse.perf.stage")}</span>
+      <span class="small muted">{t("mouse.perf.dpi")}</span>
       <span></span>
-      <span class="small muted center">Default</span>
-      <span class="small muted center"><Term term="sniper">Sniper</Term></span>
+      <span class="small muted center">{t("mouse.perf.default")}</span>
+      <span class="small muted center"><Term term="sniper">{t("mouse.perf.sniper")}</Term></span>
       <span></span>
     </div>
     <div class="dpi-list">
@@ -76,7 +76,7 @@
         <div class="dpi-row" class:current={i === activeLevel}>
           <span class="level" class:current={i === activeLevel}>
             <strong>{i + 1}</strong>
-            {#if i === activeLevel}<span class="small">now</span>{/if}
+            {#if i === activeLevel}<span class="small">{t("mouse.perf.now")}</span>{/if}
           </span>
           <input
             type="number"
@@ -99,21 +99,21 @@
             onchange={() => (settings.default_dpi_index = i)} />
           <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
             disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label="Remove level">✕</button>
+          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
         </div>
       {/each}
     </div>
     <div class="add-row">
-      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>+ Add level</button>
+      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
     </div>
   </section>
 
   <section class="section">
     <div class="section-head">
-      <h2><Term term="polling">Polling rate</Term></h2>
-      <span class="muted small">Reports per second sent over USB</span>
+      <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
+      <span class="muted small">{t("mouse.perf.pollingSub")}</span>
     </div>
-    <p class="muted small section-desc">1000 Hz is recommended for gaming.</p>
+    <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
     {#if info.report_rates_ms.length > 0}
       <div class="segmented mono">
         {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}
@@ -124,8 +124,8 @@
       </div>
     {:else}
       <div class="notice info">
-        PeriHub cannot change the polling rate of this mouse yet.
-        {#if settings.report_rate_hz}This profile uses {settings.report_rate_hz} Hz.{/if}
+        {t("mouse.perf.pollingFixed")}
+        {#if settings.report_rate_hz}{t("mouse.perf.pollingUses", { hz: settings.report_rate_hz })}{/if}
       </div>
     {/if}
   </section>
@@ -173,9 +173,11 @@
   .dpi-head,
   .dpi-row {
     display: grid;
-    grid-template-columns: 64px 96px 1fr 74px 68px 36px;
+    /* The slider takes what is left: with a plain 1fr its own minimum width pushed the radio buttons and the
+       remove button out of the row, away from their headings. */
+    grid-template-columns: 48px 88px minmax(60px, 1fr) 56px 56px 28px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
 
   .dpi-head {
@@ -213,6 +215,11 @@
   .dpi-row input[type="number"] {
     width: 100%;
     text-align: right;
+  }
+
+  .dpi-row input[type="range"] {
+    width: 100%;
+    min-width: 0;
   }
 
   .center {

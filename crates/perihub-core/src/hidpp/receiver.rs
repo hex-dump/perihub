@@ -26,8 +26,8 @@ pub const RECEIVERS: &[u16] =
 /// `packaging/linux/70-perihub.rules`, and the optional `73-perihub-unifying.rules`.
 pub const UNIFYING: [u16; 2] = [0xC52B, 0xC532];
 
-/// The Logi Bolt receiver, for the MX and other office mice and keyboards. PeriHub does not support
-/// any device behind it yet: it only describes them in a test report (issue #17).
+/// The Logi Bolt receiver, for the MX and other office mice and keyboards. The devices behind it are read
+/// by their features (see [`UnsupportedDevice`] and `crate::logitech`): issues #17 and #179.
 pub const BOLT: u16 = 0xC548;
 
 /// Slots a receiver can have. LIGHTSPEED receivers use the first one or two.
@@ -183,6 +183,10 @@ pub struct UnsupportedDevice {
     pub read_errors: Vec<String>,
     /// A keyboard's layout code (0x4540), if it has that feature.
     pub layout: Option<crate::kblayout::DeviceLayout>,
+    /// The computers it can switch between (Easy-Switch, 0x1814), if it has that feature.
+    pub easy_switch: Option<super::keyboard_state::EasySwitch>,
+    /// Its backlight (0x1982), if it has that feature.
+    pub backlight: Option<super::keyboard_state::Backlight>,
     /// Every request and answer of the reading, in full, as a transcript (`crate::replay`) in
     /// JSON, for test reports: set by whoever knows the receiver's USB ids. The unit id is left out.
     pub transcript: String,
@@ -228,6 +232,8 @@ impl UnsupportedDevice {
             read_only: false,
             read_errors: Vec::new(),
             layout: None,
+            easy_switch: None,
+            backlight: None,
             transcript: String::new(),
         };
         let mut failed = |what: &str, error: Error| match error {
@@ -323,6 +329,18 @@ impl UnsupportedDevice {
             match dev.keyboard_layout_code() {
                 Ok(code) => device.layout = Some(crate::kblayout::logitech(code)),
                 Err(error) => failed("keyboard layout (0x4540)", error)?,
+            }
+        }
+        if has(feature::CHANGE_HOST) {
+            match dev.easy_switch() {
+                Ok(hosts) => device.easy_switch = Some(hosts),
+                Err(error) => failed("Easy-Switch (0x1814)", error)?,
+            }
+        }
+        if let Some(entry) = device.features.iter().find(|f| f.id == feature::BACKLIGHT2) {
+            match dev.backlight(entry.version) {
+                Ok(backlight) => device.backlight = Some(backlight),
+                Err(error) => failed("backlight (0x1982)", error)?,
             }
         }
         let lighting =

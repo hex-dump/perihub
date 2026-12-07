@@ -1,0 +1,960 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "046d",
+    "product_id": "c541",
+    "name": "Logitech G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD (407c) through a LIGHTSPEED receiver"
+  },
+  "family": "hidpp-receiver",
+  "access": "read-only",
+  "slot": 1,
+  "recorded_by": "PeriHub 0.10.0 on windows x86_64",
+  "events": [
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 02 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 02 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 05 xx xx xx xx 00 0e b3 54 40 7c c3 3e 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 02 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 0b 2c",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 47 39 31 35 20 57 49 52 45 4c 45 53 53 20 52 47"
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 42 20 4d 45 43 48 41 4e 49 43 41 4c 20 47 41 4d"
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b 20",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 49 4e 47 20 4b 45 59 42 4f 41 52 44 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 05 xx xx xx xx 00 0e b3 54 40 7c c3 3e 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 05 xx xx xx xx 00 0e b3 54 40 7c c3 3e 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 01 42 4f 54 77 01 00 35 00 00 00 69 1b eb fb 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 05 00 00 00 00 00 00 a9",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 00 4d 50 4b 09 04 00 42 01 40 7c 8a 23 a7 6b 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 0b 25",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 03 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1d 4b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 07",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 10 01 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 08",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 14 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 09",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 15 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 71",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 81 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1b 04 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1b c0 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 41",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 45 22",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 45 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 11",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 10",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 12",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 13",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 30",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 15",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 81",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 16",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 17",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 c2",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 18",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 d0 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 19",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 02 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 03 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 06 60 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 13 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 05 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 30 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 90 60 09",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 20",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 91 60 09",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 21",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 a1 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 22",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 00 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 23",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e b0 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 24",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 61 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 25",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 b0 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 2b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 2b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 60",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 16",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 16 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 16 0b 8b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 81",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 15",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 15 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 15 0b 01 04 01 03 03 08 10 00 ff 36 04 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 10 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 07 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 07 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 07 0b 0e 86",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 45 40",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 10",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 10 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 10 0b 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 18 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 08 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 08 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 08 0b 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 40",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 14",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 14 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 14 0b 00 64 05 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 71",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 0a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b ff ff",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b ff 00 02 00 02 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 00 ff",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 00 00 00 02 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 00 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 00 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 00 02 00 03 c0 05 03 e0",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 00 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 00 03 00 0a c0 01 1e 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 ff",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 00 00 01 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 01 00 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 02 00 0a c0 01 1e 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 03 00 03 c0 05 03 e0",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 04 00 04 dc e1 00 1e",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 05 00 0b 00 00 00 32",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 0b 01 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 0b 01 06 00 0c 00 1b 02 34",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 3b 00 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 ff 0a 3b 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 3b 00 00 40",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 ff 0a 3b 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0a 7b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0a 7b 00 00 00 00 3c 00 78",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 81",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 0b 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0b 0b 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 0b 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0b 0b 00 01 00 00 00 00 00 7a 00 00 f0 01 00 00 04 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 0b 0b 00 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0b 0b 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 10 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 10 0b 07",
+      "len": 20
+    }
+  ],
+  "source": "issue #157 (PeriHub 0.10.0, Windows, the keyboard's lights driven by another program at the time)",
+  "expect": {
+    "slot": 1,
+    "name": "G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD",
+    "kind": 0,
+    "protocol": "4.2",
+    "wireless_id": 16508,
+    "firmware": [
+      "BOT 77.01.0035",
+      " 00.00.00a9",
+      "MPK 09.04.0042"
+    ],
+    "dpi": null,
+    "onboard": {
+      "memory_model": 1,
+      "profile_format": 4,
+      "macro_format": 1,
+      "profile_count": 3,
+      "rom_profile_count": 3,
+      "button_count": 8,
+      "sector_count": 16,
+      "sector_size": 255,
+      "has_gshift": true
+    },
+    "read_errors": []
+  }
+}

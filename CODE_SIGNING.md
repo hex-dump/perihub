@@ -2,11 +2,9 @@
 
 ## Windows
 
-The Windows installers (`PeriHub_…_x64-setup.exe` and `PeriHub_…_x64_en-US.msi`) are not code-signed yet, so SmartScreen may warn when you run them (**More info → Run anyway**). PeriHub is applying to [SignPath Foundation](https://signpath.org) for its free code signing for open source projects. Once the project is accepted, the installers and `perihub.exe` will be signed, and this page will say:
+The Windows installers (`PeriHub_…_x64-setup.exe` and `PeriHub_…_x64_en-US.msi`) are not code-signed, so SmartScreen may warn when you run them (**More info → Run anyway**). PeriHub applied to [SignPath Foundation](https://signpath.org) for its free code signing for open source projects and was not accepted.
 
-> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-Only files built from this repository by the [release workflow](.github/workflows/release.yml) on GitHub Actions will be signed, and every signing request is approved by hand. A signature also does not make the warning go away at once: SmartScreen trusts a publisher after its signed releases have been downloaded for a while.
+PeriHub from the Microsoft Store (an MSIX package, [packaging/msix](packaging/msix)) is signed by Microsoft when the Store publishes it.
 
 ## Linux
 
@@ -25,6 +23,6 @@ Pull requests from other people are reviewed by the maintainer before they are m
 
 ## Privacy
 
-PeriHub does not transfer any information to other networked systems unless the user asks for it, with one exception on Windows: when it starts and then once a day, PeriHub asks GitHub for the latest release, and it can be turned off in **Settings → Updates**. An update is downloaded only when the user clicks **Update and restart**. On Linux, and on Windows when Scoop installed PeriHub, nothing is checked.
+PeriHub does not transfer any information to other networked systems unless the user asks for it, with one exception on Windows: when it starts and then once a day, PeriHub asks GitHub for the latest release, and it can be turned off in **Settings → Updates**. An update is downloaded only when the user clicks **Update and restart**. On Linux, and on Windows when Scoop or the Microsoft Store installed PeriHub, nothing is checked.
 
 There is no account, no ads and no telemetry. Opening the test form or a macro's website starts the user's browser, which connects on its own. See [Safety](README.md#safety) for what PeriHub reads from the devices.

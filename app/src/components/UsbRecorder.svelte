@@ -4,7 +4,8 @@
   // (perihub_core::usbcap, docs/captures.md). It never sends anything: the user sends the request.
   import { onDestroy, onMount } from "svelte";
   import { api, errorText, type ReportDevice, type UsbRecorderInfo, type UsbRecordProgress } from "../lib/api";
-  import { CAPABILITIES, recordingSteps, stepName } from "../lib/usbRecording";
+  import { capabilities, recordingSteps, stepName } from "../lib/usbRecording";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     device: ReportDevice;
@@ -19,7 +20,7 @@
     nextAction?: string;
   }
 
-  let { device, info, onrecorded, onclose, onbusy, nextButton = "Request support", nextAction = "open it" }: Props = $props();
+  let { device, info, onrecorded, onclose, onbusy, nextButton, nextAction }: Props = $props();
 
   type Phase = "setup" | "starting" | "recording" | "finishing" | "done" | "failed" | "cancelled";
   let phase = $state<Phase>("setup");
@@ -82,7 +83,7 @@
     cleanup = [];
     result = null;
     error = null;
-    status = info.windows ? "Waiting for administrator rights…" : "Waiting for your password…";
+    status = info.windows ? t("settings.usb.waitAdmin") : t("settings.usb.waitPassword");
     phase = "starting";
     try {
       await api.usbRecordStart(device);
@@ -101,7 +102,7 @@
       return;
     }
     phase = "finishing";
-    status = "Finishing the recording…";
+    status = t("settings.usb.finishing");
     try {
       await api.usbRecordStop(started.map((at_ms, i) => ({ at_ms, name: names[i] ?? stepName(steps[i], "") })));
     } catch (e) {
@@ -111,7 +112,7 @@
   }
 
   function cancel() {
-    status = "Cancelling…";
+    status = t("settings.usb.cancelling");
     phase = "finishing";
     api.usbRecordCancel().catch((e) => {
       error = errorText(e);
@@ -120,50 +121,40 @@
   }
 </script>
 
-<div class="card col recorder" role="region" aria-label="Record the official software">
+<div class="card col recorder" role="region" aria-label={t("settings.usb.title")}>
   <div class="row">
-    <b class="grow">Record the official software</b>
-    {#if !busy}<button class="ghost tiny" onclick={onclose}>Close</button>{/if}
+    <b class="grow">{t("settings.usb.title")}</b>
+    {#if !busy}<button class="ghost tiny" onclick={onclose}>{t("settings.common.close")}</button>{/if}
   </div>
 
   {#if phase === "setup"}
     {#if !info.available}
-      <div class="notice warn">Recording is not available here: {info.reason}.</div>
+      <div class="notice warn">{t("settings.usb.unavailable", { reason: info.reason ?? "" })}</div>
     {:else}
       <p class="small">
-        PeriHub records the messages between the official software and this device while you change one setting at a
-        time, and puts them in the request as text. With them a maintainer can add what PeriHub cannot read from the
-        device alone.
+        {t("settings.usb.intro")}
       </p>
       <ul class="small">
         {#if info.windows}
           <li>
-            PeriHub downloads <b>USBPcap</b> 1.5.4.0 (a free USB capture driver by Tomasz Moń) from its own GitHub
-            release, checks that it is the expected file, installs it <b>for this recording only</b> and removes it
-            completely at the end. Windows asks once for administrator rights. If USBPcap is already installed (with
-            Wireshark, say), PeriHub uses it and leaves it installed.
+            {t("settings.usb.win.a")}<b>USBPcap</b>{t("settings.usb.win.b")}<b>{t("settings.usb.win.c")}</b>{t("settings.usb.win.d")}
           </li>
           <li>
-            Your USB devices <b>disconnect for a couple of seconds twice</b>: when the recording starts and when it
-            ends. A keyboard or mouse on the same port works again right after.
+            {t("settings.usb.disc.a")}<b>{t("settings.usb.disc.b")}</b>{t("settings.usb.disc.c")}
           </li>
         {:else}
           <li>
-            PeriHub reads the device's USB bus with the kernel's <b>usbmon</b>, which asks for your password once.
-            Nothing is installed, and usbmon is unloaded at the end if it was not loaded before. This works when the
-            official software runs in a Windows virtual machine or in Wine.
+            {t("settings.usb.lin.a")}<b>usbmon</b>{t("settings.usb.lin.b")}
           </li>
         {/if}
         <li>
-          Only what the official software and this device send each other goes into the report. <b>Never what you
-          type</b>: key presses, mouse movements, sound, every other device and the serial number are left out. You
-          can read the text before you send the request; nothing is sent by PeriHub.
+          {t("settings.usb.only.a")}<b>{t("settings.usb.only.b")}</b>{t("settings.usb.only.c")}
         </li>
-        <li>Open the official software yourself. Do not type on a keyboard while recording.</li>
+        <li>{t("settings.usb.openSoftware")}</li>
       </ul>
-      <span class="small muted">What can its official software change? Each box is a step.</span>
+      <span class="small muted">{t("settings.usb.whatChange")}</span>
       <div class="row wrap caps">
-        {#each CAPABILITIES as c (c.id)}
+        {#each capabilities() as c (c.id)}
           <label class="row small">
             <input
               type="checkbox"
@@ -175,31 +166,31 @@
         {/each}
       </div>
       <label class="field">
-        Something else (one per line)
-        <textarea rows="2" bind:value={other} placeholder="Debounce time, lift-off distance, sensor settings…"></textarea>
+        {t("settings.usb.else")}
+        <textarea rows="2" bind:value={other} placeholder={t("settings.usb.elsePlaceholder")}></textarea>
       </label>
       <label class="row small">
         <input type="checkbox" bind:checked={understood} />
         {info.windows
-          ? "I understand that USBPcap is installed for the recording and removed after it, and what is recorded."
-          : "I understand what is recorded."}
+          ? t("settings.usb.understoodWin")
+          : t("settings.usb.understood")}
       </label>
       <div class="row">
-        <button disabled={!understood || planned.length === 0} onclick={start}>Start recording</button>
-        {#if planned.length}<span class="small muted">{planned.length} steps</span>{/if}
+        <button disabled={!understood || planned.length === 0} onclick={start}>{t("settings.usb.start")}</button>
+        {#if planned.length}<span class="small muted">{t("settings.usb.steps", { count: planned.length })}</span>{/if}
       </div>
     {/if}
   {:else if phase === "recording"}
     <div class="col tight">
-      <span class="small muted">Step {current + 1} of {steps.length}</span>
+      <span class="small muted">{t("settings.usb.stepOf", { n: current + 1, total: steps.length })}</span>
       <b>{steps[current]}</b>
       <span class="small muted">
-        Make the change in the official software, wait about 3 seconds, then press Done. One change at a time.
+        {t("settings.usb.makeChange")}
       </span>
     </div>
     <label class="field">
-      What you changed (optional)
-      <input type="text" bind:value={note} maxlength="200" placeholder="e.g. 800 to 1600, Breathing, red" />
+      {t("settings.usb.changed")}
+      <input type="text" bind:value={note} maxlength="200" placeholder={t("settings.usb.changedPlaceholder")} />
     </label>
     <ol class="small steps">
       {#each steps as step, i (i)}
@@ -207,22 +198,29 @@
       {/each}
     </ol>
     <div class="row">
-      <button onclick={next}>{current < steps.length - 1 ? "Done, next step" : "Done, finish"}</button>
-      <button class="ghost" onclick={cancel}>Cancel</button>
+      <button onclick={next}>{current < steps.length - 1 ? t("settings.usb.doneNext") : t("settings.usb.doneFinish")}</button>
+      <button class="ghost" onclick={cancel}>{t("settings.common.cancel")}</button>
     </div>
   {:else if phase === "starting" || phase === "finishing"}
     <p class="loading">{status}</p>
-    {#if phase === "starting"}<button class="ghost self-start" onclick={cancel}>Cancel</button>{/if}
+    {#if phase === "starting"}<button class="ghost self-start" onclick={cancel}>{t("settings.common.cancel")}</button>{/if}
   {:else if phase === "done"}
-    <div class="notice ok">The recording is in the request: press <b>{nextButton}</b> to {nextAction}.</div>
+    <div class="notice ok">{t("settings.usb.done.a")}<b>{nextButton ?? t("settings.usb.nextButton")}</b>{t("settings.usb.done.b", { action: nextAction ?? t("settings.usb.nextAction") })}</div>
     <details>
-      <summary class="small">See the recording</summary>
+      <summary class="small">{t("settings.usb.see")}</summary>
       <pre class="term recording">{result}</pre>
     </details>
   {:else if phase === "cancelled"}
-    <div class="notice info">Recording cancelled: nothing was kept.</div>
+    <div class="notice info">{t("settings.usb.cancelled")}</div>
   {:else if phase === "failed"}
-    <div class="notice error" role="alert">The recording failed: {error}</div>
+    <div class="notice error" role="alert">{t("settings.usb.failed", { error: error ?? "" })}</div>
+    {#if info.windows}
+      <p class="small muted">
+        Nothing is sent anywhere. You can still send the request without a recording. To try again, install USBPcap
+        yourself (from desowin.org/usbpcap, or with Wireshark) and restart Windows: PeriHub then uses it and leaves it
+        installed. PeriHub's log (Settings, Open log folder) has the details.
+      </p>
+    {/if}
   {/if}
 
   {#each cleanup as line, i (i)}
@@ -232,7 +230,7 @@
   {/each}
 
   {#if phase === "done" || phase === "failed" || phase === "cancelled"}
-    <button class="ghost self-start" onclick={() => (phase = "setup")}>Record again</button>
+    <button class="ghost self-start" onclick={() => (phase = "setup")}>{t("settings.usb.again")}</button>
   {/if}
 </div>
 

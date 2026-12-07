@@ -7,6 +7,7 @@
   import { APEX_3_TKL, keyboardLayout } from "../lib/keyboardLayout.svelte";
   import { capLabel, LAYOUT_HEIGHT, LAYOUT_WIDTH, layoutCaps, type KeyCap } from "../lib/keys";
   import type { FormFactor } from "../lib/keyboardFormFactor";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     lighting: KeyboardLighting;
@@ -145,8 +146,8 @@
             style:height="{cap.h * unit - 3}px"
             style:--led={led}
             title={isFnKey
-              ? `SteelSeries key · holds the secondary layer · Zone ${z + 1}`
-              : `${capLabel(cap.usage, layout.legends, layout.physical)} · Zone ${z + 1}${cap.locked ? " (not remappable)" : ""}`}
+              ? t("devices.lit.steelSeriesKey", { zone: z + 1 })
+              : t(cap.locked ? "devices.lit.keyLocked" : "devices.lit.key", { label: capLabel(cap.usage, layout.legends, layout.physical), zone: z + 1 })}
             onclick={() => onselectkey?.(cap.usage, z)}
           >
             <span class="cap-top">

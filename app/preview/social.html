@@ -35,5 +35,9 @@
       <p>Instead of G HUB, GG, iCUE and Synapse. Open source, for Windows and Linux. No account, no telemetry.</p>
     </div>
     <iframe class="shot" src="./index.html#keyboard:lighting" title="PeriHub"></iframe>
+    <!-- ?settle (Firefox screenshots, see scripts/screenshots.mjs) goes on to the interface inside. -->
+    <script>
+      if (location.search.includes("settle")) document.querySelector(".shot").src = "./index.html?settle#keyboard:lighting";
+    </script>
   </body>
 </html>

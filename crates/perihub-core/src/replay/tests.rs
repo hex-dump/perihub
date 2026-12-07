@@ -195,6 +195,28 @@ fn the_katar_pro_replay_is_what_the_corsair_code_records() {
     recorded_fixture("corsair-katar-pro.json", &recorded);
 }
 
+/// The G915 of issue #157 as PeriHub 0.10.0 read it: PeriHub can drive its lights (host mode through its
+/// onboard profiles, the older effect ids) and get its five G keys.
+#[test]
+fn the_g915_of_issue_157_can_have_its_lights_driven_and_its_g_keys_used() {
+    use crate::hidpp::host::{self, Look, ModeFeature, ZoneLook, effect};
+    let t = fixture("logitech-g915-receiver.json");
+    let slot = t.slot.unwrap();
+    let replay = Replay::new(&t, Classifier::Hidpp).unwrap();
+    let mut dev = HidppDevice::behind_receiver(replay.collection(MAIN), None, slot, true).unwrap();
+    let device = UnsupportedDevice::read(&mut dev, slot).unwrap();
+    assert!(crate::logitech::lights_drivable(&device) && crate::logitech::gkeys_usable(&device));
+    let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+    assert_eq!(ModeFeature::of(&features), Some(ModeFeature::OnboardProfiles));
+    let lighting = device.lighting.unwrap();
+    assert_eq!(lighting.keys.iter().filter(|k| crate::hidpp::gkeys::G_KEY_IDS.contains(k)).count(), 5);
+    // A wave on the keys (zone 1) and a colour cycle on the logo (zone 0), by the ids PeriHub keeps: the
+    // keyboard lists them as 0x04 and 0x03.
+    let wave = ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) };
+    let cycle = ZoneLook { zone: 0, effect: effect::CYCLE, color: None, period_ms: Some(5000), direction: None };
+    assert!(host::check(&Look { zones: vec![wave, cycle], keys: Vec::new() }, &lighting).is_ok());
+}
+
 /// A HID++ request: report id, device index, feature index, function and software id, parameters.
 fn hidpp(device: u8, index: u8, function: u8) -> Vec<u8> {
     let mut request = vec![0u8; 20];
@@ -287,15 +309,27 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// transcript was rebuilt from values, with no bytes, and has no answer for the battery read of
 /// the receiver page (the G303 does list 0x1004, so the read is right). The K580 transcript has no
 /// answer for the colours per key (command 10), which PeriHub 0.9.7 did not read; its other answers
-/// are still checked by `peripheral::evision`'s tests. The G502 Proteus Core transcript was recorded before PeriHub
-/// read the lights without colour (0x1300): its profile bytes are checked by
-/// `tests/g502_proteus_core_format1.rs`, and the 0x1300 answers of a real one come from libratbag's logs, in the
-/// tests of `mouse`. No answer is invented.
+/// are still checked by `peripheral::evision`'s tests. The first G502 Proteus Core transcript (issue #159) was
+/// recorded before PeriHub read the lights without colour (0x1300), so it has no answer for them: it stays for its
+/// profile bytes, which `tests/g502_proteus_core_format1.rs` checks, and that mouse is replayed from its second
+/// report, `logitech-g502-proteus-core-193.json` (issue #193), which has the 0x1300 answers of a real one. The MX
+/// Keys transcript (through a Unifying receiver) was recorded before PeriHub read the hosts (0x1814) and the
+/// backlight (0x1982) of a keyboard: those reads are checked on a simulated keyboard in
+/// `hidpp::keyboard_state` and `hidpp::direct`. The BlackWidow V4 X transcript (a real one, issue #169) was recorded
+/// when PeriHub only read that keyboard: it now also reads the macro light and shows the brightness and the game mode
+/// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
+/// the game mode, are checked in `peripheral::razer_keyboard`'s tests). No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
+    ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
-        "issue #159: needs a test report from a version that reads the lights without colour (0x1300)",
+        "issue #159: recorded before the lights without colour (0x1300) were read; the mouse is replayed from \
+         logitech-g502-proteus-core-193.json (issue #193), this file stays for its profile bytes",
+    ),
+    (
+        "razer-blackwidow-v4-x.json",
+        "issue #169: needs a test report from a version that reads the macro light of the V4 X",
     ),
 ];
 

@@ -7,7 +7,11 @@
   import { api, errorText, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { peripheralTest } from "../lib/testReport";
-  import Status from "../components/Status.svelte";
+  import DeviceHead from "../components/DeviceHead.svelte";
+  import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
+  import Section from "../components/Section.svelte";
+  import NoteChip from "../components/NoteChip.svelte";
+  import ActionBar from "../components/ActionBar.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
   import PeripheralSaveDialog from "../components/PeripheralSaveDialog.svelte";
@@ -17,6 +21,7 @@
   import KeyRemap from "../components/KeyRemap.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
   import { MAX_PROFILE_NAME_LENGTH, profileName, setProfileName } from "../lib/profileNames.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
     info: PeripheralInfo | null;
@@ -109,7 +114,7 @@
     if (!info || !shown) return;
     const key = info.key;
     const settings = $state.snapshot(shown) as PeripheralSettings;
-    return run(save ? "Saving to the device's memory…" : "Sending the change…", async () => {
+    return run(save ? t("devices.peripheral.saving") : t("devices.peripheral.sending"), async () => {
       live = await api.peripheralChange(key, settings, save, draft ? draftProfile : (info?.active_profile ?? null));
       draft = null;
       confirmKeep = true;
@@ -129,9 +134,9 @@
     confirmKeep = false;
     try {
       if (info) await api.peripheralKeepChanges(info.key);
-      message = "Changes kept.";
+      message = t("devices.peripheral.kept");
     } catch (e) {
-      error = `The save could not be kept: ${errorText(e)} PeriHub puts the backup back when a change is not kept, so check the device's current settings.`;
+      error = t("devices.peripheral.keepFailed", { error: errorText(e) });
     }
   }
 
@@ -139,65 +144,84 @@
     confirmKeep = false;
     if (!info) return;
     const key = info.key;
-    return run("Putting the settings from before back…", async () => {
+    return run(t("devices.peripheral.puttingBack"), async () => {
       live = await api.peripheralUndo(key);
-      message = "Changes undone: the settings from before are back.";
+      message = t("devices.peripheral.undone");
     });
   }
 
   function optionLabel(id: string, value: number | undefined): string {
     const choice = info?.limits.options.find((c) => c.id === id);
-    return choice?.values.find(([v]) => v === value)?.[1] ?? (value === undefined ? "not read" : `${value}`);
+    return choice?.values.find(([v]) => v === value)?.[1] ?? (value === undefined ? t("devices.common.notRead") : `${value}`);
   }
 
   function modeName(led: number, mode: number): string {
-    return info?.limits.leds[led]?.modes.find(([m]) => m === mode)?.[1] ?? `Other (mode ${mode})`;
+    return info?.limits.leds[led]?.modes.find(([m]) => m === mode)?.[1] ?? t("devices.peripheral.otherMode", { mode });
   }
+
+  /** What the device reports, in the heading: the same figures the pages of supported devices show there. */
+  const metrics = $derived.by(() => {
+    if (!info) return [];
+    const m: { label: string; value: string; tone?: "accent" | "warn" }[] = [];
+    if (info.firmware) m.push({ label: t("devices.common.firmware"), value: info.firmware });
+    if (info.battery) {
+      m.push({
+        label: t("devices.common.battery"),
+        value: t(info.battery.charging ? "devices.peripheral.batteryCharging" : "devices.peripheral.batteryLevel", { level: info.battery.level }),
+        tone: info.battery.level <= 15 && !info.battery.charging ? "warn" : undefined,
+      });
+    }
+    if (shown?.polling_hz) m.push({ label: t("devices.common.polling"), value: t("devices.common.hz", { hz: shown.polling_hz }) });
+    return m;
+  });
+  const hasRight = $derived(!!info && (info.buttons.length > 0 || (!!shown?.keys?.length && !!info.limits.keys)));
 </script>
 
-<header class="page-head">
-  <h1>{info ? name : "Device"}</h1>
-  {#if info}
-    {#if info.tested}
-      <Status kind="ok" label="Tested" chip />
-    {:else}
-      <Status kind={info.editable ? "experimental" : "readonly"} label={info.editable ? "Experimental" : "Read-only"} chip />
-    {/if}
-  {/if}
-</header>
+<DeviceHead
+  title={info ? name : t("devices.peripheral.device")}
+  sub={info ? t("devices.peripheral.sub", { kind: info.kind === "keyboard" ? t("devices.common.keyboard") : t("devices.common.mouse"), source: info.source }) : undefined}
+  status={info
+    ? info.tested
+      ? { kind: "ok", label: t("devices.peripheral.statusTested") }
+      : { kind: info.editable ? "experimental" : "readonly", label: info.editable ? t("devices.peripheral.statusExperimental") : t("devices.peripheral.statusReadOnly") }
+    : null}
+  {metrics}
+/>
 
 {#if connectError && !info}<div class="notice error" role="alert">{connectError}</div>{/if}
 
 {#if info}
   {#if info.problem}
     <div class="notice error" role="alert">
-      <b>PeriHub read something it did not expect from the {name}:</b> {info.problem}. It changes nothing on it. A test
-      report would help support it.
+      <b>{t("devices.peripheral.problemLead", { name })}</b> {info.problem}. {t("devices.peripheral.problemTail")}
     </div>
   {/if}
-  <div class="notice info">
+  <ExperimentalNotice
+    lead={info.tested ? t("devices.peripheral.leadTested") : info.editable ? t("devices.peripheral.leadExperimental") : t("devices.peripheral.leadReadOnly")}
+    summary={info.tested
+      ? t("devices.peripheral.summaryTested")
+      : info.editable
+        ? t("devices.peripheral.summaryEditable")
+        : t("devices.peripheral.summaryReadOnly")}
+  >
+    {#snippet actions()}
+      <DeviceTestReport compact fields={(version, system) => peripheralTest(info!, version, system)} />
+    {/snippet}
     {#if info.tested}
-      <b>A tester confirmed the {name} on real hardware.</b> PeriHub knows its protocol from {info.source}. Changes keep
-      their safety checks for now: a backup, a read-back, and the 15-second undo. If something does not match your
-      device, please send a test report.
+      <b>{t("devices.peripheral.testedLead", { name })}</b> {t("devices.peripheral.testedBody", { source: info.source })}
     {:else}
-      <b>Nobody has tried PeriHub on the {name} yet.</b> PeriHub knows its protocol from {info.source}: what is below was
-      read from the device{#if info.editable}, and changing it is experimental{/if}. Whether it matches your device or
-      not, please send a test report.
+      <b>{t("devices.peripheral.untestedLead", { name })}</b> {info.editable ? t("devices.peripheral.untestedBodyEditable", { source: info.source }) : t("devices.peripheral.untestedBody", { source: info.source })}
     {/if}
-    {#if info.pending_undo}
-      <p class="small"><b>A change to this device was not kept</b> before PeriHub closed or it was unplugged.</p>
-    {/if}
-    <div class="row report">
-      <DeviceTestReport fields={(version, system) => peripheralTest(info!, version, system)} />
-    </div>
-  </div>
+  </ExperimentalNotice>
+  {#if info.pending_undo}
+    <p class="small pending"><b>{t("devices.peripheral.pendingLead")}</b> {t("devices.peripheral.pendingTail")}</p>
+  {/if}
 
   {#if confirmKeep}
-    <KeepChangesDialog model={info.model} undoText="puts the settings from before back"
+    <KeepChangesDialog model={info.model} undoText={t("devices.peripheral.undoText")}
       checkText={info.kind === "keyboard"
-        ? info.limits.keys ? "look at its lighting, try the keys you changed" : "look at its lighting"
-        : "move it, click, check what you changed"}
+        ? info.limits.keys ? t("devices.peripheral.checkKeys") : t("devices.peripheral.checkLighting")
+        : t("devices.peripheral.checkMouse")}
       onkeep={keep} onundo={undo} />
   {/if}
   {#if asking}
@@ -213,231 +237,316 @@
   {#if message}<div class="notice ok">{message}</div>{/if}
 
   {#if info.kind === "keyboard"}
-    <section class="card"><KeyboardLayout deviceKey={info.key} device={info.layout} /></section>
+    <section class="card kb"><KeyboardLayout deviceKey={info.key} device={info.layout} /></section>
   {/if}
 
   {#if shown}
-    <section class="card">
-      <dl>
-        {#if info.firmware}<dt>Firmware</dt><dd>{info.firmware}</dd>{/if}
-        {#if info.battery}
-          <dt>Battery</dt><dd>{info.battery.level} %{info.battery.charging ? ", charging" : ""}</dd>
-        {/if}
-        {#if info.profiles > 1}
-          {@const activeNum = info.active_profile}
-          {@const customName = activeNum ? profileName(info.key, activeNum) : ""}
-          <dt>Profile</dt>
-          <dd class="profile-row">
-            <span>
-              {activeNum ?? "?"} of {info.profiles}
-              {#if customName}<span class="custom-name">— {customName}</span>{/if}
-              <span class="muted small">(the one in use; PeriHub {info.editable && (info.can_save || info.changes_stay) ? "reads and changes" : "reads"} only this one)</span>
-            </span>
-            {#if activeNum}
-              {#if renamingProfile === activeNum}
-                <form class="rename-inline" onsubmit={(e) => { e.preventDefault(); commitRename(activeNum); }}>
-                  <input
-                    type="text"
-                    class="rename-input"
-                    aria-label={`Name for Profile ${activeNum}`}
-                    placeholder="Profile name"
-                    maxlength={MAX_PROFILE_NAME_LENGTH}
-                    bind:value={renameDraft}
-                    use:focusInput
-                    onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancelRename(); } }}
-                    onblur={() => commitRename(activeNum)}
-                  />
-                </form>
-              {:else}
-                <button
-                  class="tiny ghost"
-                  disabled={!!busy}
-                  onclick={() => startRename(activeNum)}
-                  aria-label={customName ? `Rename Profile ${activeNum}` : `Name Profile ${activeNum}`}
-                  title="Name this profile in PeriHub (kept in the app only, not saved to the device)"
-                >
-                  {customName ? "Rename" : "Name"}
-                </button>
-              {/if}
-            {/if}
-          </dd>
-        {/if}
-        {#each info.details ?? [] as [label, value] (label)}
-          <dt>{label}</dt><dd>{value}</dd>
-        {/each}
-      </dl>
-
-      {#if !info.readable}
-        <BlindSettings {info} onchange={(i) => (live = i)} />
-      {:else}
-      <dl class="settings">
-        {#if shown.dpi_levels.length > 0 || info.limits.dpi}
-        <dt>{shown.dpi_levels.length === 1 ? "DPI" : "DPI levels"}</dt>
-        <dd class="levels">
-          {#each shown.dpi_levels as dpi, i (i)}
-            {#if info.editable && info.limits.dpi}
-              <input type="number" aria-label={`DPI level ${i + 1}`} min={info.limits.dpi.min} max={info.limits.dpi.max}
-                step={info.limits.dpi.step} value={dpi} disabled={!!busy}
-                onchange={(e) => edit((s) => (s.dpi_levels[i] = Number(e.currentTarget.value)))} />
+    {#if info.profiles > 1}
+      {@const activeNum = info.active_profile}
+      {@const customName = activeNum ? profileName(info.key, activeNum) : ""}
+      <div class="profile-bar">
+        <span class="muted">{t("devices.peripheral.profile")}</span>
+        <span class="profile-row">
+          <span>
+            {t("devices.peripheral.profileOf", { n: activeNum ?? "?", total: info.profiles })}
+            {#if customName}<span class="custom-name">— {customName}</span>{/if}
+            <span class="muted small">{info.editable && (info.can_save || info.changes_stay) ? t("devices.peripheral.scopeChange") : t("devices.peripheral.scopeRead")}</span>
+          </span>
+          {#if activeNum}
+            {#if renamingProfile === activeNum}
+              <form class="rename-inline" onsubmit={(e) => { e.preventDefault(); commitRename(activeNum); }}>
+                <input
+                  type="text"
+                  class="rename-input"
+                  aria-label={t("devices.peripheral.nameFor", { n: activeNum })}
+                  placeholder={t("devices.peripheral.profileName")}
+                  maxlength={MAX_PROFILE_NAME_LENGTH}
+                  bind:value={renameDraft}
+                  use:focusInput
+                  onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancelRename(); } }}
+                  onblur={() => commitRename(activeNum)}
+                />
+              </form>
             {:else}
-              <span class="level" class:current={i + 1 === info.active_dpi}>{dpi}</span>
+              <button
+                class="tiny ghost"
+                disabled={!!busy}
+                onclick={() => startRename(activeNum)}
+                aria-label={customName ? t("devices.peripheral.renameProfile", { n: activeNum }) : t("devices.peripheral.nameProfile", { n: activeNum })}
+                title={t("devices.peripheral.nameTitle")}
+              >
+                {customName ? t("devices.peripheral.rename") : t("devices.peripheral.name")}
+              </button>
             {/if}
-          {/each}
-          {#if info.active_dpi}<span class="muted small">level {info.active_dpi} in use</span>{/if}
-          {#if info.editable && !info.limits.dpi}<span class="muted small">(not changed on this device)</span>{/if}
-        </dd>
-        {/if}
-
-        {#if shown.polling_hz !== null || info.limits.polling_hz.length > 0}
-        <dt>Polling rate</dt>
-        <dd>
-          {#if info.editable && info.limits.polling_hz.length > 0}
-            <select aria-label="Polling rate" value={shown.polling_hz} disabled={!!busy}
-              onchange={(e) => edit((s) => (s.polling_hz = Number(e.currentTarget.value)))}>
-              {#each info.limits.polling_hz as hz (hz)}<option value={hz}>{hz} Hz</option>{/each}
-            </select>
-          {:else}
-            {shown.polling_hz ? `${shown.polling_hz} Hz` : "not read"}
           {/if}
-        </dd>
-        {/if}
+        </span>
+      </div>
+    {/if}
 
-        {#each info.limits.options as choice (choice.id)}
-          <dt>{choice.label}</dt>
-          <dd>
-            {#if info.editable}
-              <select aria-label={choice.label} value={shown.options[choice.id]} disabled={!!busy}
-                onchange={(e) => edit((s) => (s.options[choice.id] = Number(e.currentTarget.value)))}>
-                {#each choice.values as [value, label] (value)}<option value={value}>{label}</option>{/each}
-              </select>
-            {:else}
-              {optionLabel(choice.id, shown.options[choice.id])}
+    {#if !info.readable}
+      <div class="dev-grid">
+        <div class="dev-col">
+          {#if info.details?.length}
+            <Section title={t("devices.peripheral.whatRead")}>
+              <dl>
+                {#each info.details ?? [] as [label, value] (label)}
+                  <dt>{label}</dt><dd>{value}</dd>
+                {/each}
+              </dl>
+            </Section>
+          {/if}
+          <Section title={t("devices.peripheral.settings")}>
+            <BlindSettings {info} onchange={(i) => (live = i)} />
+          </Section>
+        </div>
+      </div>
+    {:else}
+      <div class="dev-grid">
+        <div class="dev-col">
+          {#if shown.dpi_levels.length > 0 || info.limits.dpi || shown.polling_hz !== null || info.limits.polling_hz.length > 0 || info.limits.options.length > 0}
+            <Section title={t("devices.peripheral.performance")} meta={info.limits.dpi ? t("devices.peripheral.dpiRange", { min: info.limits.dpi.min, max: info.limits.dpi.max, step: info.limits.dpi.step }) : undefined}>
+              <div class="settings">
+                {#if shown.dpi_levels.length > 0 || info.limits.dpi}
+                  <div class="setting">
+                    <span class="label">{shown.dpi_levels.length === 1 ? t("devices.peripheral.dpi") : t("devices.peripheral.dpiLevels")}</span>
+                    <div class="levels">
+                      {#each shown.dpi_levels as dpi, i (i)}
+                        {#if info.editable && info.limits.dpi}
+                          <input type="number" aria-label={t("devices.peripheral.dpiLevel", { n: i + 1 })} min={info.limits.dpi.min} max={info.limits.dpi.max}
+                            step={info.limits.dpi.step} value={dpi} disabled={!!busy}
+                            onchange={(e) => edit((s) => (s.dpi_levels[i] = Number(e.currentTarget.value)))} />
+                        {:else}
+                          <span class="level" class:current={i + 1 === info.active_dpi}>{dpi}</span>
+                        {/if}
+                      {/each}
+                      {#if info.active_dpi}<span class="muted small">{t("devices.peripheral.levelInUse", { n: info.active_dpi })}</span>{/if}
+                      {#if info.editable && !info.limits.dpi}<span class="muted small">{t("devices.peripheral.dpiNotChanged")}</span>{/if}
+                    </div>
+                  </div>
+                {/if}
+
+                {#if shown.polling_hz !== null || info.limits.polling_hz.length > 0}
+                  <div class="setting">
+                    <span class="label" id="poll-label">{t("devices.peripheral.pollingRate")}</span>
+                    {#if info.editable && info.limits.polling_hz.length > 0}
+                      <div class="segmented mono" role="group" aria-labelledby="poll-label">
+                        {#each info.limits.polling_hz as hz (hz)}
+                          <button type="button" class:active={shown.polling_hz === hz} aria-pressed={shown.polling_hz === hz}
+                            disabled={!!busy} onclick={() => edit((s) => (s.polling_hz = hz))}>{t("devices.common.hz", { hz })}</button>
+                        {/each}
+                      </div>
+                    {:else}
+                      <span>{shown.polling_hz ? t("devices.common.hz", { hz: shown.polling_hz }) : t("devices.common.notRead")}</span>
+                    {/if}
+                  </div>
+                {/if}
+
+                {#each info.limits.options as choice (choice.id)}
+                  <div class="setting">
+                    <span class="label">{choice.label}</span>
+                    {#if info.editable}
+                      <select aria-label={choice.label} value={shown.options[choice.id]} disabled={!!busy}
+                        onchange={(e) => edit((s) => (s.options[choice.id] = Number(e.currentTarget.value)))}>
+                        {#each choice.values as [value, label] (value)}<option value={value}>{label}</option>{/each}
+                      </select>
+                    {:else}
+                      <span>{optionLabel(choice.id, shown.options[choice.id])}</span>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            </Section>
+          {/if}
+
+          {#if shown.leds.length > 0}
+            <Section title={t("devices.peripheral.lighting")}>
+              <table>
+                <tbody>
+                  {#each shown.leds as led, i (i)}
+                    {@const limits = info.limits.leds[i]}
+                    <tr>
+                      <th>{limits?.name ?? t("devices.peripheral.led", { n: i + 1 })}</th>
+                      <td class="led">
+                        {#if info.editable && limits}
+                          {#if limits.modes.length > 0}
+                          <select aria-label={t("devices.peripheral.ledMode", { name: limits.name })} value={led.mode} disabled={!!busy}
+                            onchange={(e) => edit((s) => (s.leds[i].mode = Number(e.currentTarget.value)))}>
+                            {#if !limits.modes.some(([m]) => m === led.mode)}
+                              <option value={led.mode} disabled>{modeName(i, led.mode)}</option>
+                            {/if}
+                            {#each limits.modes as [mode, label] (mode)}<option value={mode}>{label}</option>{/each}
+                          </select>
+                          {/if}
+                          {#if limits.color}
+                            <input type="color" aria-label={t("devices.peripheral.ledColour", { name: limits.name })} value={led.color} disabled={!!busy}
+                              onchange={(e) => edit((s) => (s.leds[i].color = e.currentTarget.value))} />
+                          {/if}
+                          {#if limits.brightness_step && led.brightness !== null}
+                            <input type="range" aria-label={t("devices.peripheral.ledBrightness", { name: limits.name })} min="0" max="100"
+                              step={limits.brightness_step} value={led.brightness} disabled={!!busy}
+                              onchange={(e) => edit((s) => (s.leds[i].brightness = Number(e.currentTarget.value)))} />
+                            <span class="small mono">{led.brightness} %</span>
+                          {/if}
+                        {:else if limits && limits.modes.length === 0 && !limits.color}
+                          {led.brightness !== null ? `${led.brightness} %` : t("devices.common.notRead")}
+                        {:else}
+                          <span class="swatch" style:background={led.color}></span>{modeName(i, led.mode)}{#if led.brightness !== null}, {led.brightness} %{/if}
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </Section>
+          {/if}
+
+          {#if info.blind.some((b) => !b.remembered)}
+            <Section title={info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? t("devices.peripheral.notSaved") : t("devices.peripheral.colour")}>
+              <BlindSettings {info} onchange={(i) => (live = i)} />
+            </Section>
+          {/if}
+          {#if info.blind.some((b) => b.remembered)}
+            <Section title={t("devices.peripheral.lightingEffects")}>
+              <BlindSettings {info} stored onchange={(i) => (live = i)} />
+            </Section>
+          {/if}
+
+          {#if info.details?.length}
+            <Section title={t("devices.peripheral.whatRead")}>
+              <dl>
+                {#each info.details ?? [] as [label, value] (label)}
+                  <dt>{label}</dt><dd>{value}</dd>
+                {/each}
+              </dl>
+            </Section>
+          {/if}
+        </div>
+
+        {#if hasRight}
+          <div class="dev-col">
+            {#if info.buttons.length > 0}
+              <Section title={t("devices.peripheral.buttons")} meta={t("devices.peripheral.buttonsMeta")}>
+                <table>
+                  <tbody>
+                    {#each info.buttons as button (button.name)}
+                      <tr><th>{button.name}</th><td>{button.action}</td></tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </Section>
             {/if}
-          </dd>
-        {/each}
-      </dl>
-
-      {#if shown.leds.length > 0}
-        <h2>Lighting</h2>
-        <table>
-          <tbody>
-            {#each shown.leds as led, i (i)}
-              {@const limits = info.limits.leds[i]}
-              <tr>
-                <th>{limits?.name ?? `LED ${i + 1}`}</th>
-                <td class="led">
-                  {#if info.editable && limits}
-                    {#if limits.modes.length > 0}
-                    <select aria-label={`${limits.name} mode`} value={led.mode} disabled={!!busy}
-                      onchange={(e) => edit((s) => (s.leds[i].mode = Number(e.currentTarget.value)))}>
-                      {#if !limits.modes.some(([m]) => m === led.mode)}
-                        <option value={led.mode} disabled>{modeName(i, led.mode)}</option>
-                      {/if}
-                      {#each limits.modes as [mode, label] (mode)}<option value={mode}>{label}</option>{/each}
-                    </select>
-                    {/if}
-                    {#if limits.color}
-                      <input type="color" aria-label={`${limits.name} colour`} value={led.color} disabled={!!busy}
-                        onchange={(e) => edit((s) => (s.leds[i].color = e.currentTarget.value))} />
-                    {/if}
-                    {#if limits.brightness_step && led.brightness !== null}
-                      <input type="range" aria-label={`${limits.name} brightness`} min="0" max="100"
-                        step={limits.brightness_step} value={led.brightness} disabled={!!busy}
-                        onchange={(e) => edit((s) => (s.leds[i].brightness = Number(e.currentTarget.value)))} />
-                      <span class="small">{led.brightness} %</span>
-                    {/if}
-                  {:else if limits && limits.modes.length === 0 && !limits.color}
-                    {led.brightness !== null ? `${led.brightness} %` : "not read"}
-                  {:else}
-                    <span class="swatch" style:background={led.color}></span>{modeName(i, led.mode)}{#if led.brightness !== null}, {led.brightness} %{/if}
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {/if}
+          </div>
+        {/if}
+      </div>
 
       {#if shown.key_colors?.length}
-        <h2>Colours per key</h2>
-        <PerKeyColors colors={shown.key_colors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy}
-          onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
-          onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
+        <div class="wide">
+          <Section title={t("devices.peripheral.colourPerKey")}>
+            <PerKeyColors colors={shown.key_colors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy}
+              onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
+              onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
+          </Section>
+        </div>
       {/if}
 
       {#if shown.keys?.length && info.limits.keys}
-        <h2>Keys</h2>
-        <KeyRemap keys={shown.keys} limits={info.limits.keys} editable={info.editable} disabled={!!busy}
-          onchange={(i, action) => edit((s) => (s.keys![i] = action))} />
+        <div class="wide">
+          <Section title={t("devices.peripheral.keys")}>
+            <KeyRemap keys={shown.keys} limits={info.limits.keys} editable={info.editable} disabled={!!busy}
+              onchange={(i, action) => edit((s) => (s.keys![i] = action))} />
+          </Section>
+        </div>
       {/if}
 
-      {#if info.blind.some((b) => !b.remembered)}
-        <h2>{info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? "Not saved in the device" : "Colour"}</h2>
-        <BlindSettings {info} onchange={(i) => (live = i)} />
-      {/if}
-      {#if info.blind.some((b) => b.remembered)}
-        <h2>Lighting effects</h2>
-        <BlindSettings {info} stored onchange={(i) => (live = i)} />
-      {/if}
-
-      {#if info.buttons.length > 0}
-        <h2>Buttons <span class="muted small">(as read; not changed yet)</span></h2>
-        <table>
-          <tbody>
-            {#each info.buttons as button (button.name)}
-              <tr><th>{button.name}</th><td>{button.action}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      {/if}
-
-      {#if info.editable && info.changes_stay}
-        <div class="notice warn change">
-          <b>Experimental.</b> PeriHub treats every change on this device as stored in its memory{#if info.blind.length > 0}{" "}(except what is sent on its own above, with the note
-            written there){/if}: its protocol has no change that is
-          known to last only until it is turned off. PeriHub asks for the No warranty box the first
-          time, saves the settings first, reads them back after the change, and puts them back after 15 seconds unless
-          you keep the change.
-        </div>
-        <div class="row actions">
-          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>Discard</button>
-          <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>Save to memory…</button>
-        </div>
-      {:else if info.editable}
-        <div class="notice warn change">
-          <b>Experimental.</b> <b>Apply</b> sends the change without saving it to the device's memory: it should last
-          until the device is turned off, but nobody has confirmed that on this device. PeriHub saves the settings first,
-          reads them back after the change, and puts them back after 15 seconds unless you keep the change.
-          {#if info.can_save}<b>Save to memory</b> also stores it in the device.{/if}
-        </div>
-        <div class="row actions">
-          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>Discard</button>
-          <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>Apply</button>
-          {#if info.can_save}
-            <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>Save to memory…</button>
+      {#if info.editable}
+        <ActionBar>
+          {#if info.changes_stay}
+            <NoteChip note={t("devices.peripheral.stayNote")}>
+              <b>{t("devices.peripheral.experimental")}</b> {t("devices.peripheral.stayBody", { except: info.blind.length > 0 ? t("devices.peripheral.stayExcept") : "" })}
+            </NoteChip>
+          {:else}
+            <NoteChip note={t("devices.peripheral.applyNote")}>
+              <b>{t("devices.peripheral.experimental")}</b> <b>{t("devices.peripheral.apply")}</b> {t("devices.peripheral.applyBody")}
+              {#if info.can_save}<b>{t("devices.peripheral.saveToMemory")}</b> {t("devices.peripheral.saveAlso")}{/if}
+            </NoteChip>
           {/if}
-        </div>
+          <span class="grow"></span>
+          {#if changed}<span class="unsaved">{t("devices.peripheral.unsaved")}</span>{/if}
+          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
+          {#if info.changes_stay}
+            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+          {:else}
+            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
+            {#if info.can_save}
+              <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+            {/if}
+          {/if}
+        </ActionBar>
       {/if}
-      {/if}
-    </section>
+    {/if}
   {/if}
 {:else if !connectError}
-  <div class="notice info">The device is not connected.</div>
+  <div class="notice info">{t("devices.peripheral.notConnected")}</div>
 {/if}
 
 <style>
-
-  h2 {
-    margin: 16px 0 8px;
-    font-size: 1rem;
+  .kb {
+    margin-bottom: 18px;
   }
 
-  .report {
-    margin-top: 10px;
+  .pending {
+    margin: -6px 0 14px;
   }
 
-  dl.settings {
-    margin-top: 8px;
+  .profile-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 8px 12px;
+    margin-bottom: 18px;
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+
+  .wide {
+    padding-bottom: 28px;
+  }
+
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .setting {
+    display: grid;
+    grid-template-columns: minmax(110px, 30%) 1fr;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .label,
+  dt,
+  th {
+    color: var(--muted);
+    font-weight: normal;
+    text-align: left;
+  }
+
+  .mono {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .segmented {
+    justify-self: start;
+    flex-wrap: wrap;
   }
 
   dl {
@@ -446,13 +555,6 @@
     gap: 8px 16px;
     margin: 0;
     align-items: center;
-  }
-
-  dt,
-  th {
-    color: var(--muted);
-    font-weight: normal;
-    text-align: left;
   }
 
   dd {
@@ -468,6 +570,7 @@
 
   .levels input {
     width: 90px;
+    text-align: right;
   }
 
   /* The level in use is a value in use: the accent, as on the other mouse pages. */
@@ -483,15 +586,20 @@
 
   th,
   td {
-    padding: 4px 0;
+    padding: 6px 0;
   }
 
   th {
     width: 35%;
   }
 
+  tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
   .led {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
@@ -504,16 +612,6 @@
     border-radius: 3px;
     border: 1px solid var(--line-strong);
     vertical-align: -1px;
-  }
-
-  .change {
-    margin-top: 16px;
-  }
-
-  .actions {
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 8px;
   }
 
   .profile-row {
@@ -537,5 +635,11 @@
     width: 180px;
     padding: 3px 8px;
     font-size: 13px;
+  }
+
+  .tiny {
+    padding: 3px 10px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 </style>

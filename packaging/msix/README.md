@@ -1,0 +1,51 @@
+# Microsoft Store package (MSIX)
+
+PeriHub goes to the Microsoft Store as an MSIX package: the Store signs it and updates it, so it needs
+no code signing certificate of ours. The package holds the same `perihub.exe` as the installer; it
+sees that it runs from a package (`app/src-tauri/src/store.rs`) and then:
+
+- leaves updates to the Store (Settings says so, and PeriHub's own updater stays off);
+- starts with Windows through the package's startup task (`PeriHubStartup` in the manifest), in the tray;
+- does not offer the USB recorder: it installs USBPcap, a driver that is not Microsoft's, which the
+  Store's policies do not allow (10.2.4). PeriHub from the website still records;
+- shows the folders where Windows really keeps its settings and logs
+  (`%LOCALAPPDATA%\Packages\<package>\LocalCache\…`).
+
+## Build
+
+The [Microsoft Store package](../../.github/workflows/msix.yml) workflow builds it on every push to a
+`store/…` branch, on every release tag and by hand, with two files in its artifact:
+
+- `PeriHub_X.Y.Z_x64-test.msix` and `.cer`: a test identity, signed with a throwaway certificate, to try
+  the package on a computer;
+- `PeriHub_X.Y.Z_x64.msix`: the identity from Partner Center, unsigned, to upload to the Store. It is
+  built only when the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and
+  `MSIX_PUBLISHER_DISPLAY_NAME` are set (Partner Center, the app, Product identity:
+  Package/Identity/Name, Package/Identity/Publisher, Package/Properties/PublisherDisplayName).
+
+By hand on Windows, from the repository's folder:
+
+```powershell
+cd app; npm ci; npm run tauri -- build --no-bundle; cd ..
+packaging\msix\build.ps1 -Version 0.10.0 -Out target\msix\PeriHub-test.msix -TestSign
+```
+
+## Try the test package
+
+In PowerShell as administrator, with the two files of the artifact:
+
+```powershell
+Import-Certificate -FilePath PeriHub_X.Y.Z_x64-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage PeriHub_X.Y.Z_x64-test.msix
+```
+
+It installs next to PeriHub from the installer (another identity) and shares its settings folder only
+if that folder already exists. Remove it with `Get-AppxPackage PeriHub.Test | Remove-AppxPackage`,
+and the certificate from Trusted People (`certlm.msc`).
+
+## Submit to the Store
+
+In Partner Center the app is an MSIX app. Each submission needs the package, the privacy policy
+(`https://hex-dump.github.io/perihub/privacy.html`), the age rating questionnaire, screenshots and the
+description. `runFullTrust` is a restricted capability: the submission asks why, and the answer is
+that PeriHub is a desktop app that opens the HID interfaces of the user's mice and keyboards.

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use perihub_core::confirmed;
+
 use crate::catalog::{self, Access, Device, Kind, Level};
 use crate::docs;
 
@@ -15,6 +17,28 @@ struct Catalog<'a> {
     /// What the file is, for whoever finds it.
     about: &'static str,
     devices: Vec<Entry<'a>>,
+}
+
+#[derive(Serialize)]
+struct ConfirmedBy {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    login: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    issue: Option<u32>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    maintainer: bool,
+}
+
+fn confirmed_by(d: &Device) -> Option<ConfirmedBy> {
+    if d.level != Level::Supported {
+        return None;
+    }
+    let c = confirmed::credit(d.vendor_id, &d.product_ids)?;
+    Some(if c.issue == 0 {
+        ConfirmedBy { login: None, issue: None, maintainer: true }
+    } else {
+        ConfirmedBy { login: Some(c.login), issue: Some(c.issue), maintainer: false }
+    })
 }
 
 #[derive(Serialize)]
@@ -38,6 +62,10 @@ struct Entry<'a> {
     bluetooth_id: Option<String>,
     /// What the Linux udev rule opens.
     linux: Access,
+    /// Who tested a supported model on real hardware: a tester's GitHub login and the issue of the report, or the
+    /// maintainer (no login, no issue). The website thanks them (`perihub_core::confirmed`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    confirmed_by: Option<ConfirmedBy>,
     /// What is particular to this model, when the driver's table says (Razer and ASUS mice).
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
@@ -71,6 +99,7 @@ pub fn render(devices: &[Device]) -> String {
                 wireless_id: d.wireless_id.map(|id| format!("{id:04x}")),
                 bluetooth_id: d.bluetooth_id.map(|id| format!("{id:04x}")),
                 linux: d.access,
+                confirmed_by: confirmed_by(d),
                 note: docs::note(d),
             })
             .collect(),
