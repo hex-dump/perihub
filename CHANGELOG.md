@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **G502 LIGHTSPEED: PeriHub called it "G502 HERO Wireless"** ([#221](https://github.com/hex-dump/perihub/issues/221)): the 2019 G502 LIGHTSPEED (wireless id `407f`, cable id `046d:c08d`) reports itself as "G502 LIGHTSPEED Wireless Gaming Mouse" but was listed under the name of the wired G502 HERO. It now shows as **G502 LIGHTSPEED**. Only the name changes: the model is the same one tested in #28 and #124, so its memory format, lights and what PeriHub saves are untouched.
+
 ## 0.11.0 — 2026-12-06
 
 PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.

@@ -81,7 +81,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   switches the profile and DPI level, and saves over the radio as G HUB does, as an experimental
   feature (No warranty box, 15-second undo, not below 15% battery); otherwise it only reads. A G903 HERO
   was reached and read through a `c539` receiver on Linux and Windows
-  ([issues #22](https://github.com/hex-dump/perihub/issues/22) and [#115](https://github.com/hex-dump/perihub/issues/115)), and a G502 HERO Wireless through a
+  ([issues #22](https://github.com/hex-dump/perihub/issues/22) and [#115](https://github.com/hex-dump/perihub/issues/115)), and a G502 LIGHTSPEED through a
   POWERPLAY mat (`c53a`) on Windows was read and saved to ([issues #4](https://github.com/hex-dump/perihub/issues/4)
   and [#28](https://github.com/hex-dump/perihub/issues/28)): the only mouse saved to over the radio so far.
 - **The G604** (`4085` through its receiver) is also recognized over **Bluetooth** (`046d:b024`, issue
@@ -166,7 +166,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | G502 HERO | `046d:c08b` | whole mouse | ✅ Supported |  |
 | G502 Proteus Core | `046d:c07d` | whole mouse | depends on its memory format |  |
 | G502 Proteus Spectrum | `046d:c332` | whole mouse | depends on its memory format |  |
-| G502 HERO Wireless | `046d:c08d` | whole mouse | depends on its memory format | `407f` |
+| G502 LIGHTSPEED | `046d:c08d` | whole mouse | depends on its memory format | `407f` |
 | G502 X | `046d:c099` | whole mouse | depends on its memory format |  |
 | G502 X Wireless | `046d:c098` | whole mouse | ✅ Supported | `409f` |
 | G502 X PLUS | `046d:c095` | whole mouse | depends on its memory format | `4099` |
