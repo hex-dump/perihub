@@ -81,10 +81,10 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
-      "name": "G502 HERO Wireless",
+      "name": "G502 LIGHTSPEED",
       "kind": "mouse",
       "level": "by_memory_format",
-      "page": "devices/logitech-g502-hero-wireless.html",
+      "page": "devices/logitech-g502-lightspeed.html",
       "usb_ids": [
         "046d:c08d"
       ],
