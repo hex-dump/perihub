@@ -51,6 +51,16 @@ describe("redact", () => {
     expect(hidden.map((h) => h.what).sort()).toEqual(["email address", "hardware address", "long id", "unique id"].sort());
   });
 
+  it("keeps the hex of a report descriptor line but still hides ids around it (issue #212)", () => {
+    const hex = "05010906a101050719e029e715002501750195088102c0";
+    const line = `  interface 1: 0001/0006 (keyboard), ff43/0602; hex ${hex}`;
+    const { text, hidden } = redact(`${line}\nserial: AB12CD34EF\nunit id: 0123456789abcdef0123`);
+    expect(text).toBe(`${line}\nserial: [id hidden]\nunit id: [id hidden]`);
+    expect(hidden).toEqual([{ what: "serial number or unit id", count: 2 }]);
+    // A long hex run anywhere else is still an id.
+    expect(redact(`token ${hex}`).text).toBe("token [id hidden]");
+  });
+
   it("leaves what a report is made of: USB ids, byte dumps, versions and numbers", () => {
     const report = [
       "PeriHub 0.9.0 on linux x86_64",
