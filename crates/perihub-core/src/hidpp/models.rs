@@ -57,7 +57,9 @@ pub const MODELS: &[MouseModel] = &[
     MouseModel { verified: true, ..model(G502_HERO, "G502 HERO") },
     model(0xC07D, "G502 Proteus Core"),
     model(0xC332, "G502 Proteus Spectrum"),
-    wireless(0xC08D, 0x407F, "G502 HERO Wireless"),
+    // Issues #28, #124, #221: the 2019 G502 LIGHTSPEED, which reports itself as "G502 LIGHTSPEED Wireless Gaming
+    // Mouse". It has the HERO sensor, but it is not the "G502 HERO" wired model, so no "HERO" in the name.
+    wireless(0xC08D, 0x407F, "G502 LIGHTSPEED"),
     model(0xC099, "G502 X"),
     MouseModel { verified: true, ..wireless(G502_X_WIRELESS, 0x409F, "G502 X Wireless") },
     wireless(0xC095, 0x4099, "G502 X PLUS"),
@@ -132,6 +134,9 @@ mod tests {
         }
         assert_eq!(find_wireless(0x4093).unwrap().name, "G Pro X Superlight");
         assert_eq!(find_wireless(0x4074).unwrap().name, "G305");
+        // Issue #221: wireless id 407f is the G502 LIGHTSPEED (issues #28, #124), not a "HERO".
+        assert_eq!(find_wireless(0x407F).unwrap().name, "G502 LIGHTSPEED");
+        assert_eq!(find(0xC08D).unwrap().name, "G502 LIGHTSPEED");
         assert_eq!(find(0xC094).unwrap().name, "G Pro X Superlight");
         // Wireless ids read from the mice themselves (issues #32, #33, #34).
         assert_eq!(find_wireless(0x409E).unwrap().name, "G303 Shroud Edition");
