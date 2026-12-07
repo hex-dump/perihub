@@ -4,6 +4,14 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- The weekly Links check built the website without the screenshots and social preview, which live on the `assets` branch, and stopped at the first step; it now fetches them as the Website workflow does.
+
+### Security
+- **serde_json 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650): the weekly advisory check failed on serde_json 1.0.154 (a RawValue read from a Map skipped validation; parsing a Value from untrusted input could overflow the stack). PeriHub parses JSON from devices, GitHub and its own files, not from other users, and does not read a RawValue from a Map, so nothing was exploitable, but the lock file now has the fixed version.
+
 ## 0.11.0 — 2026-12-06
 
 PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.
