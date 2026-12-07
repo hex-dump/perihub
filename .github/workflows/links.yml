@@ -21,6 +21,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The screenshots and social preview live on the assets branch, not on main (as in pages.yml).
+          git fetch --depth=1 origin assets
+          git archive FETCH_HEAD screenshots social-preview.png | tar -x -C docs
           gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets > "$RUNNER_TEMP/release.json"
           python3 site/build.py "$RUNNER_TEMP/release.json" _site
 

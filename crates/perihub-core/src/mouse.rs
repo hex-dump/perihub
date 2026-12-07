@@ -43,6 +43,9 @@ const MODE_CHECK: Duration = Duration::from_secs(5);
 /// them and no other program took the mouse: opening the mouse page again and again read the whole memory each
 /// time, well over a hundred requests (issue #156).
 const MEMORY_REUSE: Duration = Duration::from_secs(30);
+/// How long App profiles switch with the list of enabled profiles they last read (issue #124). PeriHub's own
+/// writes to the memory and another program taking the mouse make them read it again before the next switch.
+const LIST_REUSE: Duration = Duration::from_secs(5 * 60);
 /// After an experimental save, the backup goes back by itself unless the change is kept
 /// (see [`MouseTask::keep_changes`]). The interface counts down 15 seconds and undoes it itself;
 /// this is the fallback if the window was closed or stopped answering.
@@ -272,6 +275,9 @@ pub struct MouseTask {
     list: ProfileList,
     /// The profiles last read by [`MouseTask::state`] (see [`MEMORY_REUSE`]).
     memory: Option<MemoryRead>,
+    /// When the enabled profiles were last read from the mouse's list, while that reading still holds: `None`
+    /// after a write to the memory or another program taking the mouse (see [`LIST_REUSE`]).
+    list_checked: Option<Instant>,
 }
 
 /// The profiles and the free macro space read from the mouse's memory, when, and after how many changes
@@ -541,6 +547,7 @@ impl MouseTask {
             undo_at: None,
             list: ProfileList::Own,
             memory: None,
+            list_checked: None,
         };
         let directory = task.read_directory()?;
         task.info.profile_list = task.list;
@@ -659,6 +666,8 @@ impl MouseTask {
             ModeAction::SwitchBack if crate::writes::read_only() => true,
             ModeAction::SwitchBack => {
                 log::info!("the mouse was left under software control: switching back to its onboard profiles");
+                // The program that had it may have changed the profile list.
+                self.list_checked = None;
                 self.dev.set_onboard_mode(ONBOARD_MODE)?;
                 // After a wake-up the G502 HERO came back with no active profile (0).
                 let active = self.dev.active_profile()?;
@@ -672,6 +681,7 @@ impl MouseTask {
             log::info!("mouse under the control of another program: {host_mode}");
             // The other program may change the memory: it is read again.
             self.memory = None;
+            self.list_checked = None;
         }
         Ok(())
     }
@@ -899,6 +909,7 @@ impl MouseTask {
         let directory = self.read_directory()?;
         let enabled = self.enabled_profiles(directory.as_deref())?;
         self.sync_enabled_profiles(&enabled);
+        self.list_checked = Some(Instant::now());
         let mut profiles = Vec::new();
         let mut macro_sectors = HashMap::new();
         let mut used = self.reserved_sectors(directory.as_deref());
@@ -1076,6 +1087,8 @@ impl MouseTask {
     }
 
     fn write_verified(&mut self, sector: u16, data: &[u8]) -> Result<()> {
+        // The list of enabled profiles may change: App profiles read it again before their next switch.
+        self.list_checked = None;
         self.dev.write_sector(sector, data, &self.info.onboard)?;
         let back = self.dev.read_sector(sector, self.sector_size())?;
         if back != data {
@@ -1430,6 +1443,16 @@ impl MouseTask {
         self.read_active_profile()
     }
 
+    /// Every request to the mouse gets a line in the log for `duration` (see [`HidppDevice::trace_requests_for`]).
+    pub fn trace_requests_for(&mut self, duration: Duration) {
+        self.dev.trace_requests_for(duration);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn tracing_requests(&self) -> bool {
+        self.dev.tracing_requests()
+    }
+
     /// Active profile and DPI, which the mouse's buttons change without PeriHub, and the battery.
     pub fn live(&mut self) -> Result<MouseLive> {
         self.battery_read.read(Instant::now());
@@ -1473,6 +1496,7 @@ impl MouseTask {
         let directory = self.read_directory()?;
         let enabled = self.enabled_profiles(directory.as_deref())?;
         self.sync_enabled_profiles(&enabled);
+        self.list_checked = Some(Instant::now());
         Ok(enabled.get(number as usize - 1).copied().unwrap_or(false))
     }
 
@@ -1487,6 +1511,38 @@ impl MouseTask {
         if !self.is_profile_enabled(number)? {
             return Err(Error::Invalid(format!("profile {number} is disabled on the mouse")));
         }
+        self.select_enabled(number)
+    }
+
+    /// App profiles: selects profile `number` if the mouse's list has it enabled; `false`, and nothing sent, if
+    /// it is disabled. The list is the one read less than [`LIST_REUSE`] ago, unless PeriHub wrote to the memory
+    /// or another program took the mouse since: then it is read again. So a switch over the radio is one write,
+    /// not sixteen reads of the list and a write each time the app in focus changes (issue #124).
+    pub fn switch_profile_if_enabled(&mut self, number: u8) -> Result<bool> {
+        self.check_controllable()?;
+        if !self.profile_enabled_recently(number)? {
+            return Ok(false);
+        }
+        self.select_enabled(number)?;
+        Ok(true)
+    }
+
+    /// [`Self::is_profile_enabled`], from the list read less than [`LIST_REUSE`] ago if it still holds.
+    fn profile_enabled_recently(&mut self, number: u8) -> Result<bool> {
+        self.check_number(number)?;
+        if number > self.selectable_profiles() {
+            return Ok(false);
+        }
+        match self.list_checked {
+            Some(at) if at.elapsed() < LIST_REUSE => {
+                Ok(self.info.enabled_profiles.get(number as usize - 1).copied().unwrap_or(false))
+            }
+            _ => self.is_profile_enabled(number),
+        }
+    }
+
+    /// Selects profile `number`, which the caller found enabled.
+    fn select_enabled(&mut self, number: u8) -> Result<()> {
         match self.select_profile(number) {
             // The mouse refuses while another program controls it: check, then try once more.
             Err(Error::Hidpp(HidppErrorCode(0x02))) => {
@@ -1552,8 +1608,18 @@ impl DeviceTask for MouseTask {
             match self.check_mode() {
                 Ok(()) => {}
                 // The mouse is gone, or asleep behind its receiver: the manager opens it again
-                // when it is back.
-                Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
+                // when it is back. When it last answered lines its going away up with what was sent to it
+                // (issue #124).
+                Err(e @ (Error::Hid(_) | Error::Unreachable)) => {
+                    match self.dev.since_last_answer() {
+                        Some(ago) => log::info!(
+                            "mouse: no answer to the presence check (0x8100 function 2); its last answer came {} ms before",
+                            ago.as_millis()
+                        ),
+                        None => log::info!("mouse: no answer to the presence check (0x8100 function 2)"),
+                    }
+                    return Err(e);
+                }
                 // Anything else (a busy mouse, a refused command) must not close the connection.
                 Err(e) => log::debug!("mouse mode check: {e}"),
             }
@@ -3669,6 +3735,24 @@ mod tests {
         assert_eq!(task.info.enabled_profiles, vec![true, true, true, true, false]);
         task.set_active_profile(3).unwrap();
         assert_eq!(sim.lock().unwrap().selected, [[0, 3]]);
+        forget_test_files();
+    }
+
+    /// App profiles switch with the profile list they last read (issue #124), and read it again after PeriHub
+    /// wrote to the memory: a profile disabled since is not switched to.
+    #[test]
+    fn app_profile_switches_read_the_list_again_after_a_write_to_the_memory() {
+        let mut sim = Sim::g502();
+        sim.user[0] = profile::build_directory(&[true, true, true, false, false], 256);
+        let (mut task, sim) = open_sim(sim, G502_HERO, false);
+        assert!(task.switch_profile_if_enabled(2).unwrap());
+        assert!(task.list_checked.is_some());
+        assert!(task.switch_profile_if_enabled(1).unwrap());
+        assert!(!task.switch_profile_if_enabled(4).unwrap(), "disabled in the list read before");
+
+        task.set_profile_enabled(2, false).unwrap();
+        assert!(!task.switch_profile_if_enabled(2).unwrap());
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]]);
         forget_test_files();
     }
 

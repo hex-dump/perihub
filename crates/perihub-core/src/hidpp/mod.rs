@@ -693,19 +693,27 @@ pub struct HidppDevice {
     reopen: Option<Reopen>,
     /// Requests sent that may have changed something (see [`Self::changes`]).
     changes: u64,
+    /// Taken for each request until its answer (or its time limit): shared by everything PeriHub opens on the
+    /// same receiver, so that only one request at a time is on its way to the devices behind it (issue #124).
+    bus: receiver::Bus,
+    /// Until when every request gets a line in the log, with how long its answer took (see
+    /// [`Self::trace_requests_for`]).
+    trace_until: Option<Instant>,
+    /// When the device last answered a request (an error it sends back counts: it answered).
+    last_answer: Option<Instant>,
 }
 
 impl HidppDevice {
     /// `read_only` limits the device to [`READ_ONLY_CALLS`] until [`Self::grant`] says otherwise.
     pub fn new(dev: impl Transport + 'static, device_index: u8, read_only: bool) -> Result<Self> {
-        Self::open(Box::new(dev), None, device_index, Link::Cable, read_only)
+        Self::open(Box::new(dev), None, device_index, Link::Cable, read_only, receiver::Bus::default())
     }
 
     /// A mouse connected over Bluetooth Low Energy. `dev` is its vendor HID++ collection (usage page 0xFF43,
     /// usage 0x0202 on Windows; on Linux the hidraw node that holds it), which only takes long reports. A directly
     /// connected HID++ 2.0 device answers to the index 0xFF there as it does on its cable.
     pub fn over_bluetooth(dev: impl Transport + 'static, read_only: bool) -> Result<Self> {
-        Self::open(Box::new(dev), None, models::WIRED_INDEX, Link::Bluetooth, read_only)
+        Self::open(Box::new(dev), None, models::WIRED_INDEX, Link::Bluetooth, read_only, receiver::Bus::default())
     }
 
     /// The mouse in `slot` of a LIGHTSPEED receiver. `long` is the receiver's long HID++
@@ -716,7 +724,19 @@ impl HidppDevice {
         slot: u8,
         read_only: bool,
     ) -> Result<Self> {
-        Self::open(Box::new(long), short, slot, Link::Receiver, read_only)
+        Self::behind_receiver_on(receiver::Bus::default(), long, short, slot, read_only)
+    }
+
+    /// [`Self::behind_receiver`], taking turns on `bus` with everything else PeriHub opened on that receiver
+    /// (see [`receiver::bus`]).
+    pub fn behind_receiver_on(
+        bus: receiver::Bus,
+        long: impl Transport + 'static,
+        short: Option<Box<dyn Transport>>,
+        slot: u8,
+        read_only: bool,
+    ) -> Result<Self> {
+        Self::open(Box::new(long), short, slot, Link::Receiver, read_only, bus)
     }
 
     fn open(
@@ -725,6 +745,7 @@ impl HidppDevice {
         device_index: u8,
         link: Link,
         read_only: bool,
+        bus: receiver::Bus,
     ) -> Result<Self> {
         let access = if read_only { Access::ReadOnly } else { Access::Full };
         let label = match link {
@@ -748,6 +769,9 @@ impl HidppDevice {
             tape,
             reopen: None,
             changes: 0,
+            bus,
+            trace_until: None,
+            last_answer: None,
         };
         let (major, _) = device.protocol_version()?;
         if major < 2 {
@@ -810,6 +834,33 @@ impl HidppDevice {
         self.changes
     }
 
+    /// For `duration` from now, every request gets a line in the log: the feature, the function and how long its
+    /// answer took (or what went wrong). Never the parameters. App profiles turn it on around a switch, so that the
+    /// log shows, to the millisecond, what reached a mouse that drops off its receiver (issue #124).
+    pub fn trace_requests_for(&mut self, duration: Duration) {
+        self.trace_until = Some(Instant::now() + duration);
+    }
+
+    pub fn tracing_requests(&self) -> bool {
+        self.trace_until.is_some_and(|until| Instant::now() < until)
+    }
+
+    /// How long ago the device last answered a request, if it ever did.
+    pub fn since_last_answer(&self) -> Option<Duration> {
+        self.last_answer.map(|at| at.elapsed())
+    }
+
+    /// The feature at `index`, for the log: its number, or the index if PeriHub did not look it up.
+    fn feature_at(&self, index: u8) -> String {
+        if index == 0 {
+            return "0x0000".into();
+        }
+        self.features
+            .iter()
+            .find(|(_, i)| **i == index)
+            .map_or_else(|| format!("index {index}"), |(feature, _)| format!("{feature:#06x}"))
+    }
+
     /// Sends `packet`. A write the system left pending (Windows) closes the handle, which cancels it, and opens a
     /// new one: the old handle's write slot stays taken otherwise. A read is sent once more on the new handle; a
     /// change is not, since the first one may have reached the device after all. Then the device counts as busy
@@ -853,7 +904,32 @@ impl HidppDevice {
     }
 
     /// `read`: the request only reads (see [`is_read_call`]), so it may be sent twice.
+    /// The bus is held from the write to the answer, the presence check after a missed answer included: nothing
+    /// else PeriHub sends to that receiver goes out in between.
     fn transact(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
+        let bus = std::sync::Arc::clone(&self.bus);
+        let _turn = receiver::take_turn(&bus);
+        let sent = Instant::now();
+        let result = self.transact_in_turn(index, function, params, read);
+        if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
+            self.last_answer = Some(Instant::now());
+        }
+        if self.tracing_requests() {
+            let outcome = match &result {
+                Ok(_) => "answered".to_string(),
+                Err(error) => format!("{error}"),
+            };
+            log::info!(
+                "{}: HID++ {} function {function}: {outcome} after {} ms",
+                self.label,
+                self.feature_at(index),
+                sent.elapsed().as_millis()
+            );
+        }
+        result
+    }
+
+    fn transact_in_turn(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
         match self.exchange(index, function, params, read) {
             // A Bluetooth mouse that does not answer, or that the system cannot write to any more, is asleep or
             // out of range, as one behind a receiver that does not answer is: the manager asks again when it
@@ -2250,5 +2326,96 @@ pub(crate) mod tests {
         let error = dev.active_dpi_index().unwrap_err();
         assert!(error.is_write_stall(), "{error}");
         assert_eq!(tried.lock().unwrap().len(), 1);
+    }
+
+    /// Issue #124: requests from two connections to the same receiver (the mouse's thread and another one)
+    /// never go out over each other: each waits for the answer to the other's before it writes.
+    #[test]
+    fn connections_sharing_a_receiver_take_turns() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        /// Notes a write that goes out while another request on the receiver still waits for its answer.
+        struct Watched {
+            inner: FakeDevice,
+            waiting: Arc<AtomicBool>,
+            overlaps: Arc<AtomicUsize>,
+        }
+
+        impl Transport for Watched {
+            fn write(&self, data: &[u8]) -> Result<()> {
+                if self.waiting.swap(true, Ordering::SeqCst) {
+                    self.overlaps.fetch_add(1, Ordering::SeqCst);
+                }
+                std::thread::sleep(Duration::from_millis(2));
+                self.inner.write(data)
+            }
+
+            fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+                let n = self.inner.read_timeout(buf, millis)?;
+                if n > 0 {
+                    self.waiting.store(false, Ordering::SeqCst);
+                }
+                Ok(n)
+            }
+        }
+
+        let waiting = Arc::new(AtomicBool::new(false));
+        let overlaps = Arc::new(AtomicUsize::new(0));
+        let bus = receiver::Bus::default();
+        let threads: Vec<_> = [1u8, 2]
+            .into_iter()
+            .map(|slot| {
+                let link = Watched {
+                    inner: fake_mouse(&[feature::ROOT], |_, _| Vec::new()),
+                    waiting: waiting.clone(),
+                    overlaps: overlaps.clone(),
+                };
+                let mut dev = HidppDevice::behind_receiver_on(bus.clone(), link, None, slot, true).unwrap();
+                std::thread::spawn(move || {
+                    for _ in 0..30 {
+                        dev.protocol_version().unwrap();
+                    }
+                })
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        assert_eq!(overlaps.load(Ordering::SeqCst), 0, "a request went out while another waited for its answer");
+    }
+
+    /// Issue #124: when the device last answered is kept (a mouse the receiver says is unreachable did not
+    /// answer), and every request gets a line in the log only while asked to.
+    #[test]
+    fn the_last_answer_is_kept_and_requests_are_traced_only_while_asked() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let gone = Arc::new(AtomicBool::new(false));
+        let away = gone.clone();
+        let fake = FakeDevice::new(move |request| {
+            if away.load(Ordering::SeqCst) {
+                vec![receiver_error(request, 0x09)]
+            } else {
+                vec![reply(request, &[4, 2, request[6]])]
+            }
+        });
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let answered = dev.since_last_answer().expect("it answered while it was opened");
+        assert!(answered < Duration::from_secs(5));
+        assert_eq!(dev.feature_at(0), "0x0000");
+        assert_eq!(dev.feature_at(7), "index 7", "a feature PeriHub did not look up");
+
+        assert!(!dev.tracing_requests());
+        dev.trace_requests_for(Duration::from_secs(10));
+        assert!(dev.tracing_requests());
+        dev.protocol_version().unwrap();
+
+        std::thread::sleep(Duration::from_millis(20));
+        gone.store(true, Ordering::SeqCst);
+        assert!(matches!(dev.protocol_version(), Err(Error::Unreachable)));
+        assert!(dev.since_last_answer().unwrap() >= Duration::from_millis(20), "no answer is no answer");
+
+        dev.trace_requests_for(Duration::ZERO);
+        assert!(!dev.tracing_requests());
     }
 }
