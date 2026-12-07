@@ -1,0 +1,74 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "320f",
+    "product_id": "505b",
+    "name": "EVision RGB keyboard 320f 505b"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.10.0 on windows x86_64",
+  "source": "issue #220, test report of an EVision keyboard 320f:505b (PeriHub 0.10.0, USB cable, Windows)",
+  "notes": [
+    "An EVision keyboard with the id 320f:505b, USB cable, Windows, PeriHub 0.10.0. The id is shared by keyboards with different firmware; this one does not answer as the keyboard OpenEVision describes.",
+    "The lighting header at 0 reads 00 03 02 02 00 00 80 00: mode 0, which no source names (OpenRGB's two controllers and OpenEVision number the modes from 1). Read as layout 2 instead (a profile number at 0, then the profile's header) the same bytes would be profile 0, mode 3, brightness 2, speed 2: the capabilities read, which tells the newer controller, was not sent by 0.10.0.",
+    "The key table at c0 is in a second form no source describes: 20 00 usage, 20 bit 00, 30 lo hi, a0 01 00, and the d0 a2 01 to d0 a2 08 entries of the 320f:5064 of issue #218. Entry by entry it is the 5064's table with 20 for 02 02 and 02 01, 30 for 03 and a0 01 00 for the Fn entry 05 02 02; where the 5064 has an international key (85, 87 to 8b, 90, 91) this one has 20 00 00.",
+    "The colours per key (command 10 at 0) come back with status ff and no data; 0.10.0 did not ask them again.",
+    "PeriHub now also tries the capabilities read (03) on such a 505b, which this report has no answer for: the replay test leaves this transcript out (NEEDS_CAPTURE), and peripheral::evision's tests play its answers with no answer to command 03."
+  ],
+  "expect": {
+    "firmware": null,
+    "readable": true,
+    "editable": false,
+    "problem": "unexpected answer: lighting mode 0, key table in the second form (20 …)",
+    "settings": {
+      "leds": [
+        {
+          "brightness": 75,
+          "color": "#008000",
+          "mode": 0
+        }
+      ]
+    }
+  },
+  "events": [
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0d 00 05 08","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 03 02 02 00 00 80","len":64},
+    {"op":"write","data":"04 fd 00 05 38 c0","len":64},
+    {"op":"read","data":"04 fd 00 05 38 c0 00 00 20 00 29 20 00 35 20 00 2b 20 00 39 20 02 00 20 01 00 20 00 53 d0 a2 01 20 00 3a 20 00 1e 20 00 14 20 00 04 20 00 64 20 08 00 20 00 54 d0 a2 02 20 00 3b 20 00 1f 20 00"},
+    {"op":"write","data":"04 35 01 05 38 f8","len":64},
+    {"op":"read","data":"04 35 01 05 38 f8 00 00 1a 20 00 16 20 00 1d 20 04 00 20 00 55 d0 a2 03 20 00 3c 20 00 20 20 00 08 20 00 07 20 00 1b 20 00 00 20 00 56 d0 a2 04 20 00 3d 20 00 21 20 00 15 20 00 09 20 00 06 20"},
+    {"op":"write","data":"04 6e 00 05 38 30 01","len":64},
+    {"op":"read","data":"04 6e 00 05 38 30 01 00 00 00 20 00 5f d0 a2 05 20 00 3e 20 00 22 20 00 17 20 00 0a 20 00 19 20 00 2c 20 00 60 d0 a2 06 20 00 3f 20 00 23 20 00 1c 20 00 0b 20 00 05 20 00 00 20 00 61 d0 a2 07"},
+    {"op":"write","data":"04 a6 00 05 38 68 01","len":64},
+    {"op":"read","data":"04 a6 00 05 38 68 01 00 20 00 40 20 00 24 20 00 18 20 00 0d 20 00 11 20 00 00 20 00 5c d0 a2 08 20 00 41 20 00 25 20 00 0c 20 00 0e 20 00 10 20 00 00 20 00 5d 20 00 00 20 00 42 20 00 26 20 00"},
+    {"op":"write","data":"04 de 00 05 38 a0 01","len":64},
+    {"op":"read","data":"04 de 00 05 38 a0 01 00 12 20 00 0f 20 00 36 20 40 00 20 00 5e 20 00 00 20 00 43 20 00 27 20 00 13 20 00 33 20 00 37 a0 01 00 20 00 57 30 ea 00 20 00 44 20 00 2d 20 00 2f 20 00 34 20 00 38 20"},
+    {"op":"write","data":"04 16 01 05 38 d8 01","len":64},
+    {"op":"read","data":"04 16 01 05 38 d8 01 00 00 65 20 00 5a 30 83 01 20 00 45 20 00 2e 20 00 30 20 00 32 20 00 00 20 10 00 20 00 5b 30 cd 00 30 e2 00 20 00 2a 20 00 31 20 00 28 20 20 00 20 00 50 20 00 62 30 e9 00"},
+    {"op":"write","data":"04 47 00 05 30 10 02","len":64},
+    {"op":"read","data":"04 47 00 05 30 10 02 00 20 00 47 20 00 49 20 00 4c 20 00 4b 20 00 52 20 00 51 20 00 63 20 00 00 20 00 48 20 00 4a 20 00 4d 20 00 4e 20 00 59 20 00 4f 20 00 58 20","len":64},
+    {"op":"write","data":"04 48 00 10 38","len":64},
+    {"op":"read","data":"04 48 00 10 38 00 00 ff","len":64},
+    {"op":"mark","text":"latest reading"},
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0d 00 05 08","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 03 02 02 00 00 80","len":64},
+    {"op":"write","data":"04 fd 00 05 38 c0","len":64},
+    {"op":"read","data":"04 fd 00 05 38 c0 00 00 20 00 29 20 00 35 20 00 2b 20 00 39 20 02 00 20 01 00 20 00 53 d0 a2 01 20 00 3a 20 00 1e 20 00 14 20 00 04 20 00 64 20 08 00 20 00 54 d0 a2 02 20 00 3b 20 00 1f 20 00"},
+    {"op":"write","data":"04 35 01 05 38 f8","len":64},
+    {"op":"read","data":"04 35 01 05 38 f8 00 00 1a 20 00 16 20 00 1d 20 04 00 20 00 55 d0 a2 03 20 00 3c 20 00 20 20 00 08 20 00 07 20 00 1b 20 00 00 20 00 56 d0 a2 04 20 00 3d 20 00 21 20 00 15 20 00 09 20 00 06 20"},
+    {"op":"write","data":"04 6e 00 05 38 30 01","len":64},
+    {"op":"read","data":"04 6e 00 05 38 30 01 00 00 00 20 00 5f d0 a2 05 20 00 3e 20 00 22 20 00 17 20 00 0a 20 00 19 20 00 2c 20 00 60 d0 a2 06 20 00 3f 20 00 23 20 00 1c 20 00 0b 20 00 05 20 00 00 20 00 61 d0 a2 07"},
+    {"op":"write","data":"04 a6 00 05 38 68 01","len":64},
+    {"op":"read","data":"04 a6 00 05 38 68 01 00 20 00 40 20 00 24 20 00 18 20 00 0d 20 00 11 20 00 00 20 00 5c d0 a2 08 20 00 41 20 00 25 20 00 0c 20 00 0e 20 00 10 20 00 00 20 00 5d 20 00 00 20 00 42 20 00 26 20 00"},
+    {"op":"write","data":"04 de 00 05 38 a0 01","len":64},
+    {"op":"read","data":"04 de 00 05 38 a0 01 00 12 20 00 0f 20 00 36 20 40 00 20 00 5e 20 00 00 20 00 43 20 00 27 20 00 13 20 00 33 20 00 37 a0 01 00 20 00 57 30 ea 00 20 00 44 20 00 2d 20 00 2f 20 00 34 20 00 38 20"},
+    {"op":"write","data":"04 16 01 05 38 d8 01","len":64},
+    {"op":"read","data":"04 16 01 05 38 d8 01 00 00 65 20 00 5a 30 83 01 20 00 45 20 00 2e 20 00 30 20 00 32 20 00 00 20 10 00 20 00 5b 30 cd 00 30 e2 00 20 00 2a 20 00 31 20 00 28 20 20 00 20 00 50 20 00 62 30 e9 00"},
+    {"op":"write","data":"04 47 00 05 30 10 02","len":64},
+    {"op":"read","data":"04 47 00 05 30 10 02 00 20 00 47 20 00 49 20 00 4c 20 00 4b 20 00 52 20 00 51 20 00 63 20 00 00 20 00 48 20 00 4a 20 00 4d 20 00 4e 20 00 59 20 00 4f 20 00 58 20","len":64}
+  ]
+}

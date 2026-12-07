@@ -120,6 +120,8 @@ The lighting header (8 bytes, both layouts):
 Modes: 1 wave (short), 2 wave (long), 3 colour wheel, 4 spectrum cycle, 5 breathing, 6 static, 7 reactive,
 8 reactive ripple, 9 reactive line, 10 starlight (fast), 11 blooming, 12 vertical rainbow wave, 13 hurricane,
 14 accumulate, 15 starlight (slow), 16 visor, 17 surmount, 18 circular rainbow wave, 20 custom (per-key colours).
+No source names a mode 0 (nor 19): both of OpenRGB's controllers and OpenEVision number the keyboard's modes from 1. A
+header with mode 0 has been seen once (issue #220, see "Seen on a keyboard"); what it shows is not known.
 OpenRGB's older controller offers all of them except 15 and 17; OpenEVision offers all of them on `320f:505b`, 15 and
 17 included, and writes them like the others. "Surmount" takes its colour from a separate parameter instead of the RGB
 bytes: OpenRGB names it at offset `11` with the values 1 to 4 (red, yellow, green, blue) for the older controller,
@@ -141,6 +143,15 @@ known from the keyboard's factory table (OpenEVision keeps a backup of it, taken
 before any write, and names each entry by what it held then), so a key cannot be named from the table alone once it
 is changed. Two more copies of the table (at `2c0` and `4c0`) have an unknown purpose. An entry of any other shape is not
 described by any source: the test report prints the bytes of those, grouped, to tell what they are.
+
+**A second form of the key table**, described by no source, seen on a `320f:505b` (issue #220): `20` where the
+documented form has `02`, with the modifier bits in the middle byte and the usage in the last (`20 00 29` Esc, `20 02 00`
+left Shift), `30 lo hi` for a media usage, `a0 01 00` where the documented table has its Fn entry, `20 00 00` empty,
+and the same `d0 a2 NN` entries. That reading comes from the keyboards' own answers only: entry by entry, this table
+is the table of the `320f:5064` of issue #218 (documented form) with those bytes swapped, except where the 5064 has a
+key the 505b does not (its international keys: the 505b has `20 00 00`) and one entry (104: Print Screen on the
+5064, mute `30 e2 00` on the 505b). Whether `20 <bit> <usage>` with both set is a key with a modifier is not known
+(no entry has both). PeriHub counts such a table by kinds in the test report, and never writes it.
 
 How OpenEVision changes the table: one write of 3 bytes per changed entry, command `06` at `c0 + 3 × entry`, all of
 them between one begin and one end, in the order of the entries; entries that do not change are not sent. "Writing
@@ -245,6 +256,14 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   layout 2 from then on; otherwise the page says what the first read got back (on the Lorgar: status `ff` and no
   data, which is not shown to be a refusal, see "Seen on a keyboard"). Only reads: no begin or end, nothing else.
   The keyboard stays read only either way.
+- On `320f:505b`, which keyboards with other firmware share (OpenRGB issue #6128 and merge request !3340 above,
+  issue #220 below): a keyboard whose header has a mode no source names, or whose key table is in the second form,
+  is **only read** (no lighting, key or colour change is offered or accepted, even if the mode is in range), and
+  the capabilities read of OpenRGB's newer controller (`03`, 7 bytes, then 56 bytes and the board id when it answers
+  `aa 55`) is tried once while it stays connected, each answer listed on the page and in the test report, so that
+  the next report shows whether it is the newer controller. On `320f:5000` such a keyboard is only read too, and
+  nothing else is sent. A keyboard that does not give its colours per key (no answer, or a status other than 0) is
+  not asked for them again while it stays connected, and the page says what came back.
 - Never sent: the live colours (`12`/`13`, RAM only: the colours per key are written as they are kept, with no
   preview), offsets `0f` and `11`, any other offset, and anything on the other ids.
 
@@ -262,6 +281,33 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
   looks like an empty position at the end of each group, the second like five numbered entries, and the K580 has five macro keys, but nobody has checked this, so PeriHub does not name them.
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
+
+### `320f:5064` (issue #218)
+
+On Windows with PeriHub 0.10.0, read only. It answers the reads of layout 1 as documented (the answers are in
+`crates/perihub-core/tests/fixtures/transcripts/evision-5064-218.json`). Header `0b 03 03 00 ff …` (Blooming,
+brightness 3, speed 3), then `04 03 03 00 ff …` (Spectrum cycle) at the next reading: the lighting was changed on the
+keyboard in between, and the header followed. The random colour byte is `ff`, where OpenRGB's older controller and
+OpenEVision write 0 or 1. The key table is in the documented form: 106 keys, 7 modifiers, 4 media (`e9`, `ea`, `cd`,
+`183`), the Fn entry `05 02 02`, two `02 00 00` and eight `d0 a2 01` to `d0 a2 08`.
+
+### A `320f:505b` with other firmware (issue #220)
+
+On Windows with PeriHub 0.10.0, its vendor collection the usual one (usage page `ff1c`, usage `92`, report `04`)
+(`crates/perihub-core/tests/fixtures/transcripts/evision-505b-220.json`). It does not answer as the 505b OpenEVision
+describes:
+
+- The header at 0 reads `00 03 02 02 00 00 80 00`. As layout 1 that is mode 0, which no source names, brightness 3,
+  speed 2, direction 2, colour `#008000`. As layout 2 (a profile number at 0, then the profile's header, the
+  arrangement of the AJAZZ AK820 captures of OpenRGB issue #6128 on the same id) the same bytes are profile 0, mode 3
+  (colour wheel), brightness 2, speed 2. Both fit; 0.10.0 did not send the capabilities read that tells the newer
+  controller (`aa 55`), and the tester has not said yet what the keyboard shows.
+- The key table at `c0` answers, 128 entries in the second form above: 97 keys, 10 empty, 7 modifiers, 5 media, the
+  Fn entry, and `d0 a2 01` to `d0 a2 08`.
+- The colours per key (`10`, 56 bytes at 0) come back as the request with status `ff` and no data, as the Lorgar's
+  reads do.
+
+So nothing is changed on it (see "What PeriHub does").
 
 ### Lorgar AZAR_WT (`320f:5075`, issue #198)
 
