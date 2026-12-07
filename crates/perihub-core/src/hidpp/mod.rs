@@ -2,8 +2,12 @@
 //!
 //! References: libratbag (MIT) and data read from the real device.
 
+pub mod buttons;
+pub mod controls;
 pub mod direct;
+pub mod gkeys;
 pub mod host;
+pub mod keyboard_state;
 pub mod lighting;
 pub mod macros;
 pub mod models;
@@ -40,6 +44,12 @@ pub mod feature {
     pub const DEVICE_INFO: u16 = 0x0003;
     pub const DEVICE_NAME: u16 = 0x0005;
     pub const BATTERY_STATUS: u16 = 0x1000;
+    /// Easy-Switch: the computers a keyboard or mouse can connect to.
+    pub const CHANGE_HOST: u16 = 0x1814;
+    /// The backlight of a keyboard (the second version of the feature; 0x1981 is the first).
+    pub const BACKLIGHT2: u16 = 0x1982;
+    /// LED software control: the lights without colour (DPI and profile indicators, a logo that breathes).
+    pub const LED_SW_CONTROL: u16 = 0x1300;
     pub const BATTERY_VOLTAGE: u16 = 0x1001;
     pub const UNIFIED_BATTERY: u16 = 0x1004;
     /// Keyboard international layouts: a keyboard's layout code.
@@ -58,7 +68,24 @@ pub mod feature {
     pub const FULL_KEY_CUSTOMIZATION: u16 = 0x1B05;
     pub const DISABLE_CONTROLS: u16 = 0x4523;
     pub const LOGI_MODIFIERS: u16 = 0x8051;
+    /// The G keys of a keyboard (G1 to G5 on the G915): what they send, and whether PeriHub gets them.
+    pub const GKEY: u16 = 0x8010;
+    /// The M keys (M1 to M3) and their lights.
+    pub const MKEYS: u16 = 0x8020;
+    /// The MR key (macro recording) and its light.
+    pub const MR: u16 = 0x8030;
+    /// Special keys and mouse buttons, version 4 and up: the controls and their remapping.
+    pub const REPROG_CONTROLS_V4: u16 = 0x1B04;
+    /// The ratchet of the scroll wheel (SmartShift).
+    pub const SMART_SHIFT: u16 = 0x2110;
+    /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
+    pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
+    pub const HIRES_WHEEL: u16 = 0x2121;
+    pub const THUMBWHEEL: u16 = 0x2150;
 }
+
+/// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
+pub type Reopen = Box<dyn FnMut() -> Result<Box<dyn Transport>> + Send>;
 
 /// A HID connection, as [`HidppDevice`] uses it. Tests replace the device with a simulated one.
 pub trait Transport: Send {
@@ -86,6 +113,9 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::DEVICE_INFO,
     feature::DEVICE_NAME,
     feature::BATTERY_STATUS,
+    feature::CHANGE_HOST,
+    feature::BACKLIGHT2,
+    feature::LED_SW_CONTROL,
     feature::BATTERY_VOLTAGE,
     feature::UNIFIED_BATTERY,
     feature::KEYBOARD_LAYOUT,
@@ -103,6 +133,14 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::FULL_KEY_CUSTOMIZATION,
     feature::DISABLE_CONTROLS,
     feature::LOGI_MODIFIERS,
+    feature::GKEY,
+    feature::MKEYS,
+    feature::MR,
+    feature::REPROG_CONTROLS_V4,
+    feature::SMART_SHIFT,
+    feature::SMART_SHIFT_ENHANCED,
+    feature::HIRES_WHEEL,
+    feature::THUMBWHEEL,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -116,6 +154,16 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::DEVICE_NAME, 1),
     (feature::DEVICE_NAME, 2),
     (feature::BATTERY_STATUS, 0),
+    // Easy-Switch: how many computers and which one is current. Not function 1, which switches to another one.
+    (feature::CHANGE_HOST, 0),
+    // The backlight: its state (0) and its number of levels (2). Not function 1, which sets it.
+    (feature::BACKLIGHT2, 0),
+    (feature::BACKLIGHT2, 2),
+    // The lights without colour: how many (0), what each one is and can show (1), what it shows now (4). Not 2 (who
+    // drives them: no source says which answer is which) nor the functions that set or save (3, 5).
+    (feature::LED_SW_CONTROL, 0),
+    (feature::LED_SW_CONTROL, 1),
+    (feature::LED_SW_CONTROL, 4),
     (feature::BATTERY_VOLTAGE, 0),
     (feature::UNIFIED_BATTERY, 1),
     (feature::KEYBOARD_LAYOUT, 0),
@@ -156,7 +204,45 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     // The list of the keyboard's controls: its size, then one entry at a time.
     (feature::CONTROL_LIST, 0),
     (feature::CONTROL_LIST, 1),
+    // How many M keys a keyboard has (Solaar reads it so). Not function 1, which lights them, nor 0x8010 and
+    // 0x8030, whose function 0 no public source names a read (0x8030 function 0 lights the MR key).
+    (feature::MKEYS, 0),
+    // The wheels, buttons and Easy-Switch of the MX mice (docs/protocols/logitech-mouse-controls.md): SmartShift
+    // (0), the high-resolution wheel's capabilities, mode and ratchet switch (0, 1, 3), the thumb wheel's status (1),
+    // the controls' count, information and reporting (0, 1, 2).
+    (feature::SMART_SHIFT, 0),
+    (feature::SMART_SHIFT_ENHANCED, 1),
+    (feature::HIRES_WHEEL, 0),
+    (feature::HIRES_WHEEL, 1),
+    (feature::HIRES_WHEEL, 3),
+    (feature::THUMBWHEEL, 1),
+    (feature::REPROG_CONTROLS_V4, 0),
+    (feature::REPROG_CONTROLS_V4, 1),
+    (feature::REPROG_CONTROLS_V4, 2),
 ];
+
+/// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
+/// (0x03) a control's presses, and the same with its movement (raw XY, 0x22 and 0x33). Never a persistent divert.
+pub const REPORTING_FLAGS_SENT: [u8; 5] = [0x00, 0x02, 0x03, 0x22, 0x33];
+
+/// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
+/// function 1, the device would leave this one); 0x1B04 function 3 with reporting flags other than
+/// [`REPORTING_FLAGS_SENT`] or anything after the remapping (persistent divert, forced raw XY, analytics), and a
+/// divert of the left button (see docs/protocols/logitech-mouse-controls.md).
+fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
+    let reporting = || {
+        let flags = params.get(2).copied().unwrap_or(0);
+        let Some(&[hi, lo]) = params.get(..2) else { return true };
+        let cid = u16::from_be_bytes([hi, lo]);
+        !REPORTING_FLAGS_SENT.contains(&flags)
+            || params.iter().skip(5).any(|&b| b != 0)
+            || cid == controls::LEFT_BUTTON
+            || (flags != 0 && !controls::software_button(cid))
+            || (flags & 0x20 != 0 && cid != 0xc3)
+    };
+    (feature == feature::CHANGE_HOST && function != 0)
+        || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && reporting())
+}
 
 /// Functions that read or change, by their first parameter: 0 reads ("get"), anything else changes
 /// (see docs/protocols/logitech-keyboard-lighting.md). A read-only device gets them only with 0.
@@ -172,8 +258,8 @@ const READ_ONLY_GETS: &[(u16, u8)] = &[
 ];
 
 /// What a program sends while it drives a keyboard's lights in host mode, as Logitech G HUB does
-/// with its on-board memory mode off (docs/protocols/logitech-keyboard-lighting.md): everything
-/// stays in the keyboard's RAM. Nothing else that changes is sent, not even with [`Access::Host`]:
+/// with its on-board memory mode off, and while it gets a keyboard's G keys
+/// (docs/protocols/logitech-keyboard-lighting.md): everything stays in the keyboard's RAM. Nothing else that changes is sent, not even with [`Access::Host`]:
 /// no timers or startup effects (written to the keyboard's memory), no profile files, no power-off.
 fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
     let first = params.first().copied().unwrap_or(0);
@@ -181,6 +267,14 @@ fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
         (feature::BRIGHTNESS_CONTROL, 2) => true,
         // Host mode on (05) and back to the keyboard's own profiles (03).
         (feature::PROFILE_MANAGEMENT, 6) => matches!(first, 0x05 | 0x03),
+        // The same on a keyboard with onboard profiles instead (the G915): host mode (2) and back to the
+        // onboard profiles (1), as Solaar and g810-led send them (docs/protocols/logitech-keyboard-lighting.md).
+        (feature::ONBOARD_PROFILES, 1) => matches!(first, 0x01 | 0x02),
+        // The G and M keys tell PeriHub when they are pressed (1), or do what they did before (0).
+        (feature::GKEY, 2) => matches!(first, 0x00 | 0x01),
+        // The lights of the M keys (a bit each) and of the MR key (on or off).
+        (feature::MKEYS, 1) => true,
+        (feature::MR, 0) => matches!(first, 0x00 | 0x01),
         // Take the lights with the keyboard telling when it is idle (01 03 06), give them back (01 00 00).
         (feature::RGB_EFFECTS, 5) => params.starts_with(&[1, 3, 6]) || params.starts_with(&[1, 0, 0]),
         // An effect, kept in RAM only: the last byte is the persistence, 1 = RAM.
@@ -340,6 +434,25 @@ pub fn profile_led_slot(product_id: u16, index: u8, location: u16) -> Option<u8>
     ((slot as usize) < profile::LED_SLOTS).then_some(slot)
 }
 
+/// A light without colour that a mouse reports through 0x1300, read only: a group of LEDs of one kind, such as the
+/// three DPI indicators or the logo of a G502 Proteus Core. The layout of the answers is in
+/// docs/protocols/logitech-onboard-profiles.md.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SwLed {
+    pub index: u8,
+    /// What the light is, as libratbag names the numbers: 1 battery, 2 DPI, 3 profile, 4 logo, 5 cosmetic.
+    pub kind: u8,
+    /// How many LEDs the group has.
+    pub count: u8,
+    /// The modes it can show, a mask with the bits of [`SwLed::mode`]: 0x01 off, 0x02 on, 0x04 blink, 0x08 travel,
+    /// 0x10 ramp up, 0x20 ramp down, 0x40 heartbeat, 0x80 breathing.
+    pub modes: u16,
+    /// The mode it showed when PeriHub asked (one of the bits above), `None` if the mouse refused to say.
+    pub mode: Option<u8>,
+}
+
+/// At most this many 0x1300 lights are read: the device says how many it has.
+const MAX_SW_LEDS: u8 = 16;
 /// At most this many 0x8071 zones and effects per zone are read: the device says how many it has.
 const MAX_RGB_ZONES: u8 = 16;
 const MAX_RGB_EFFECTS: u8 = 32;
@@ -589,6 +702,10 @@ pub struct HidppDevice {
     label: String,
     /// Every request and answer, for the transcript of a test report (`crate::replay`).
     tape: crate::replay::Recording,
+    /// Opens the connection again after a write the system left pending (see [`Error::is_write_stall`]).
+    reopen: Option<Reopen>,
+    /// Requests sent that may have changed something (see [`Self::changes`]).
+    changes: u64,
 }
 
 impl HidppDevice {
@@ -642,6 +759,8 @@ impl HidppDevice {
             short,
             label,
             tape,
+            reopen: None,
+            changes: 0,
         };
         let (major, _) = device.protocol_version()?;
         if major < 2 {
@@ -692,12 +811,74 @@ impl HidppDevice {
         self.label = label;
     }
 
-    fn transact(&mut self, index: u8, function: u8, params: &[u8]) -> Result<[u8; 16]> {
-        self.transact_within(index, function, params, TIMEOUT)
+    /// How to open the connection again when a write stays pending (on Windows, see [`Error::is_write_stall`]).
+    /// Without it such a write ends the connection, as any other HID error does.
+    pub fn reopen_with(&mut self, reopen: Reopen) {
+        self.reopen = Some(reopen);
     }
 
-    fn transact_within(&mut self, index: u8, function: u8, params: &[u8], timeout: Duration) -> Result<[u8; 16]> {
-        match self.exchange(index, function, params, timeout) {
+    /// How many requests that are not reads were sent (or tried) since the device was opened: what was read
+    /// before a change may be out of date.
+    pub fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    /// Sends `packet`. A write the system left pending (Windows) closes the handle, which cancels it, and opens a
+    /// new one: the old handle's write slot stays taken otherwise. A read is sent once more on the new handle; a
+    /// change is not, since the first one may have reached the device after all. Then the device counts as busy
+    /// ([`Error::Timeout`]), not as gone: the connection stays.
+    fn send(&mut self, packet: &[u8], read: bool) -> Result<()> {
+        let error = match self.dev.write(packet) {
+            Err(error) if error.is_write_stall() && self.reopen.is_some() => error,
+            other => return other,
+        };
+        log::warn!("{}: {error}; opening its connection again", self.label);
+        self.reopen_connection()?;
+        if !read {
+            return Err(Error::Timeout);
+        }
+        match self.dev.write(packet) {
+            Err(error) if error.is_write_stall() => {
+                log::warn!("{}: {error} again; opening its connection again", self.label);
+                self.reopen_connection()?;
+                Err(Error::Timeout)
+            }
+            other => other,
+        }
+    }
+
+    /// Replaces the connection with a new one, recorded as the old one was. The old handle is closed once the new
+    /// one is open (hidapi cancels its pending I/O when it closes it); if no new one opens, the error is the
+    /// system's, which ends the connection as an unplugged device does.
+    fn reopen_connection(&mut self) -> Result<()> {
+        let reopen = self.reopen.as_mut().expect("checked by the caller");
+        let fresh = reopen()?;
+        self.dev = self.tape.transport(fresh, crate::replay::MAIN);
+        // Answers that came for the old handle are not read on the new one; anything already waiting is dropped
+        // all the same, so that no late answer is taken for the next one.
+        let mut buf = [0u8; 64];
+        for _ in 0..64 {
+            if self.dev.read_timeout(&mut buf, 0)? == 0 {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// `read`: the request only reads (see [`is_read_call`]), so it may be sent twice.
+    fn transact(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
+        self.transact_within(index, function, params, read, TIMEOUT)
+    }
+
+    fn transact_within(
+        &mut self,
+        index: u8,
+        function: u8,
+        params: &[u8],
+        read: bool,
+        timeout: Duration,
+    ) -> Result<[u8; 16]> {
+        match self.exchange(index, function, params, read, timeout) {
             // A Bluetooth mouse that does not answer, or that the system cannot write to any more, is asleep or
             // out of range, as one behind a receiver that does not answer is: the manager asks again when it
             // is back, instead of giving up on it. (A refusal to open it comes earlier, and is shown.)
@@ -724,7 +905,7 @@ impl HidppDevice {
             || (self.is_over_bluetooth() && (self.device_index, reply_index) == (models::WIRED_INDEX, 0x00))
     }
 
-    fn exchange(&mut self, index: u8, function: u8, params: &[u8], timeout: Duration) -> Result<[u8; 16]> {
+    fn exchange(&mut self, index: u8, function: u8, params: &[u8], read: bool, timeout: Duration) -> Result<[u8; 16]> {
         if params.len() > LONG_LEN - 4 {
             return Err(Error::Invalid("too many HID++ parameters".into()));
         }
@@ -735,7 +916,7 @@ impl HidppDevice {
         packet[2] = index;
         packet[3] = address;
         packet[4..4 + params.len()].copy_from_slice(params);
-        self.dev.write(&packet)?;
+        self.send(&packet, read)?;
 
         let deadline = Instant::now() + timeout;
         let mut buf = [0u8; 64];
@@ -815,7 +996,7 @@ impl HidppDevice {
                     self.keep_event(&report[..n]);
                 }
             }
-            if !any && Instant::now() >= deadline {
+            if (!any || wait_ms > 0) && Instant::now() >= deadline {
                 break;
             }
         }
@@ -837,7 +1018,7 @@ impl HidppDevice {
         let index = match self.features.get(&id) {
             Some(&index) => index,
             None => {
-                let index = self.transact(0, 0, &id.to_be_bytes())?[0];
+                let index = self.transact(0, 0, &id.to_be_bytes(), true)?[0];
                 self.features.insert(id, index);
                 index
             }
@@ -849,6 +1030,9 @@ impl HidppDevice {
         // Every call that is not a read changes something, if only in RAM: none in read-only mode.
         let change =
             (!is_read_call(feature, function, params)).then(|| format!("HID++ {feature:#06x} function {function}"));
+        if is_never_sent(feature, function, params) {
+            return Err(Error::Invalid(format!("PeriHub never sends HID++ {feature:#06x} function {function}")));
+        }
         if let Some(kind) = &change {
             crate::writes::allow(&self.label, kind, params)?;
         }
@@ -865,10 +1049,13 @@ impl HidppDevice {
             _ => {}
         }
         let index = self.feature_index(feature)?;
+        if change.is_some() {
+            self.changes += 1;
+        }
         let bluetooth_change = change.is_some() && self.is_over_bluetooth();
         let timeout = if bluetooth_change { BLUETOOTH_CHANGE_TIMEOUT } else { TIMEOUT };
         let started = Instant::now();
-        let result = self.transact_within(index, function, params, timeout);
+        let result = self.transact_within(index, function, params, change.is_none(), timeout);
         match (&change, &result) {
             // Over Bluetooth, where no write had been seen before issue #43, the write log (and so the test report)
             // keeps what the mouse answered and how long it took.
@@ -886,7 +1073,7 @@ impl HidppDevice {
     }
 
     pub fn protocol_version(&mut self) -> Result<(u8, u8)> {
-        let reply = self.transact(0, 1, &[0, 0, 0x5A])?;
+        let reply = self.transact(0, 1, &[0, 0, 0x5A], true)?;
         Ok((reply[0], reply[1]))
     }
 
@@ -1011,8 +1198,8 @@ impl HidppDevice {
 
     // ---- 0x4540 keyboard international layouts ----
 
-    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. What the
-    /// codes mean is not documented (see [`crate::kblayout::logitech`]).
+    /// The keyboard's layout code: function 0, first byte, as Solaar and OpenRGB read it. Only the
+    /// codes a tester confirmed are named (see [`crate::kblayout::logitech`]).
     pub fn keyboard_layout_code(&mut self) -> Result<u8> {
         Ok(self.call(feature::KEYBOARD_LAYOUT, 0, &[])?[0])
     }
@@ -1156,6 +1343,30 @@ impl HidppDevice {
             });
         }
         Ok(zones)
+    }
+
+    /// The lights of 0x1300 (LED software control), for a mouse that has it: functions 0 (the count), 1 (one light's
+    /// type, number of LEDs and modes) and 4 (what it shows), which read. A light whose state cannot be read is listed
+    /// without one. Nothing is set, not even in RAM.
+    pub fn sw_leds(&mut self) -> Result<Vec<SwLed>> {
+        let count = self.call(feature::LED_SW_CONTROL, 0, &[])?[0];
+        let mut leds = Vec::new();
+        for index in 0..count.min(MAX_SW_LEDS) {
+            let info = self.call(feature::LED_SW_CONTROL, 1, &[index])?;
+            let mode = match self.call(feature::LED_SW_CONTROL, 4, &[index]) {
+                Ok(state) => Some(state[1]),
+                Err(Error::Hidpp(_)) => None,
+                Err(other) => return Err(other),
+            };
+            leds.push(SwLed {
+                index,
+                kind: info[1],
+                count: info[2],
+                modes: u16::from_be_bytes([info[3], info[4]]),
+                mode,
+            });
+        }
+        Ok(leds)
     }
 
     /// Applies a LED effect immediately, in RAM only (preview): saved profiles are not touched.
@@ -1808,6 +2019,13 @@ pub(crate) mod tests {
             (PER_KEY_LIGHTING_V2, 5, vec![4, 10, 0xFF, 0, 0]),
             (PER_KEY_LIGHTING_V2, 6, vec![0xFF, 0, 0, 4, 5]),
             (PER_KEY_LIGHTING_V2, 7, vec![0]),
+            // A keyboard with onboard profiles (the G915): host mode and back, its G keys, its M and MR lights.
+            (feature::ONBOARD_PROFILES, 1, vec![2]),
+            (feature::ONBOARD_PROFILES, 1, vec![1]),
+            (feature::GKEY, 2, vec![1]),
+            (feature::GKEY, 2, vec![0]),
+            (feature::MKEYS, 1, vec![4]),
+            (feature::MR, 0, vec![1]),
         ];
         for (feature, function, params) in &sent {
             assert!(is_host_call(*feature, *function, params), "{feature:#06x}/{function} {params:02x?}");
@@ -1841,6 +2059,12 @@ pub(crate) mod tests {
             (feature::CONTROL_LIST, 2, vec![1]),
             (feature::ONBOARD_PROFILES, 6, vec![0]),
             (feature::ADJUSTABLE_DPI, 3, vec![0, 3, 0x20]),
+            // Onboard profiles: no other mode, no profile switch, no memory write; no other G key or MR value.
+            (feature::ONBOARD_PROFILES, 1, vec![3]),
+            (feature::ONBOARD_PROFILES, 3, vec![0, 1]),
+            (feature::ONBOARD_PROFILES, 6, vec![0, 1, 0, 0, 0, 0xFF]),
+            (feature::GKEY, 2, vec![2]),
+            (feature::MR, 0, vec![2]),
         ];
         for (feature, function, params) in &refused {
             assert!(
@@ -1927,6 +2151,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn notifications_with_software_id_f_on_the_feature_asked_are_no_reply_and_no_event() {
+        // A G915 (issue #157) sends reports "11 01 0b 6f ..." of feature index 0x0b (0x8081, the one PeriHub asks
+        // about at that moment) with software id 0xf, between its replies: they are neither the reply (software id
+        // 0xb) nor an event (software id 0), and the reply behind them is still found.
+        let note = |function: u8, data: &[u8]| {
+            let mut report = event_report(1, function, data);
+            report[3] |= 0x0F;
+            report
+        };
+        let (fake, _) =
+            host_keyboard(vec![note(6, &[0xa1, 0x26, 0x46, 0x29]), note(1, &[0xb8, 0xd2, 0x99, 0xff]), note(7, &[])]);
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let reply = dev.call(feature::RGB_EFFECTS, 5, &[0]).unwrap();
+        assert_eq!(reply[0], 0, "the reply, not a notification");
+        assert!(dev.events(0).unwrap().is_empty(), "software id f is no event");
+    }
+
+    #[test]
     fn events_waiting_on_the_connection_are_read() {
         let (fake, _) = host_keyboard(Vec::new());
         let pending = fake.pending.clone();
@@ -1939,5 +2181,116 @@ pub(crate) mod tests {
         let events = dev.events(0).unwrap();
         let read: Vec<(u16, u8, u8)> = events.iter().map(|e| (e.feature, e.event, e.data[0])).collect();
         assert_eq!(read, [(feature::RGB_EFFECTS, 1, 1), (feature::RGB_EFFECTS, 1, 0)]);
+    }
+
+    /// The error hidapi gives on Windows for a write the system did not finish in time (issues #40 and #156).
+    fn write_stall() -> Error {
+        Error::Hid(hidapi::HidError::HidApiError {
+            message: "hid_write/WaitForSingleObject: (0x000003E5) Overlapped I/O operation is in progress.".into(),
+        })
+    }
+
+    /// A connection whose next `stalls` writes the system leaves pending. Every write tried is kept in `tried`.
+    struct Stalling {
+        inner: FakeDevice,
+        stalls: Arc<std::sync::atomic::AtomicUsize>,
+        tried: Arc<Mutex<Vec<Vec<u8>>>>,
+    }
+
+    impl Transport for Stalling {
+        fn write(&self, data: &[u8]) -> Result<()> {
+            use std::sync::atomic::Ordering;
+            self.tried.lock().unwrap().push(data.to_vec());
+            if self.stalls.load(Ordering::SeqCst) > 0 {
+                self.stalls.fetch_sub(1, Ordering::SeqCst);
+                return Err(write_stall());
+            }
+            self.inner.write(data)
+        }
+
+        fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+            self.inner.read_timeout(buf, millis)
+        }
+    }
+
+    /// A mouse with 0x8100 at index 1 on a connection that may stall, and how many times it was opened again.
+    #[allow(clippy::type_complexity)]
+    fn stalling_mouse(
+        reopens: bool,
+    ) -> (HidppDevice, Arc<std::sync::atomic::AtomicUsize>, Arc<Mutex<Vec<Vec<u8>>>>, Arc<std::sync::atomic::AtomicUsize>)
+    {
+        const FEATURES: &[u16] = &[feature::ROOT, feature::ONBOARD_PROFILES];
+        let stalls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tried = Arc::new(Mutex::new(Vec::new()));
+        let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let connection = {
+            let (stalls, tried) = (stalls.clone(), tried.clone());
+            move || Stalling {
+                inner: fake_mouse(FEATURES, |_, _| vec![2]),
+                stalls: stalls.clone(),
+                tried: tried.clone(),
+            }
+        };
+        let mut dev = HidppDevice::new(connection(), models::WIRED_INDEX, false).unwrap();
+        if reopens {
+            let opened = opened.clone();
+            dev.reopen_with(Box::new(move || {
+                opened.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(Box::new(connection()) as Box<dyn Transport>)
+            }));
+        }
+        // The feature index is known before anything stalls.
+        assert_eq!(dev.active_dpi_index().unwrap(), 2);
+        tried.lock().unwrap().clear();
+        (dev, stalls, tried, opened)
+    }
+
+    #[test]
+    fn a_read_whose_write_stays_pending_is_sent_again_on_a_new_connection() {
+        use std::sync::atomic::Ordering;
+        let (mut dev, stalls, tried, opened) = stalling_mouse(true);
+        stalls.store(1, Ordering::SeqCst);
+        assert_eq!(dev.active_dpi_index().unwrap(), 2, "answered on the new connection");
+        assert_eq!(opened.load(Ordering::SeqCst), 1);
+        let tried = tried.lock().unwrap();
+        assert_eq!(tried.len(), 2, "the same read twice");
+        assert_eq!(tried[0], tried[1]);
+        assert_eq!(dev.changes(), 0, "a read changes nothing");
+    }
+
+    #[test]
+    fn a_change_whose_write_stays_pending_is_not_sent_twice() {
+        use std::sync::atomic::Ordering;
+        let (mut dev, stalls, tried, opened) = stalling_mouse(true);
+        dev.grant(Access::Ram);
+        stalls.store(1, Ordering::SeqCst);
+        // It may have reached the mouse after all: the mouse counts as busy, the connection stays.
+        assert!(matches!(dev.set_active_dpi_index(1), Err(Error::Timeout)));
+        assert_eq!(opened.load(Ordering::SeqCst), 1);
+        assert_eq!(tried.lock().unwrap().len(), 1);
+        assert_eq!(dev.changes(), 1, "counted, since it may have changed the mouse");
+        // The new connection works.
+        dev.set_active_dpi_index(1).unwrap();
+        assert_eq!(dev.active_dpi_index().unwrap(), 2);
+    }
+
+    #[test]
+    fn a_device_that_stays_stalled_is_busy_not_gone() {
+        use std::sync::atomic::Ordering;
+        let (mut dev, stalls, _, opened) = stalling_mouse(true);
+        stalls.store(2, Ordering::SeqCst);
+        assert!(matches!(dev.active_dpi_index(), Err(Error::Timeout)));
+        assert_eq!(opened.load(Ordering::SeqCst), 2, "each pending write is cancelled by closing its connection");
+        assert_eq!(dev.active_dpi_index().unwrap(), 2);
+    }
+
+    #[test]
+    fn without_a_way_to_open_it_again_a_stalled_write_is_a_hid_error() {
+        use std::sync::atomic::Ordering;
+        let (mut dev, stalls, tried, _) = stalling_mouse(false);
+        stalls.store(1, Ordering::SeqCst);
+        let error = dev.active_dpi_index().unwrap_err();
+        assert!(error.is_write_stall(), "{error}");
+        assert_eq!(tried.lock().unwrap().len(), 1);
     }
 }

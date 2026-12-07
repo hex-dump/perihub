@@ -1,0 +1,66 @@
+name: Microsoft Store package
+
+# PeriHub's MSIX package for the Microsoft Store (packaging/msix): perihub.exe of this commit, packed
+# with a test identity and signed with a throwaway certificate, to try it on a computer, and, once the
+# repository variables hold the identity from Partner Center, packed with it and unsigned, to upload
+# to the Store (which signs it). Both are in the run's artifact.
+on:
+  push:
+    branches: ["store/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: MSIX package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      # The app alone, without the installers: the package holds the same perihub.exe.
+      - name: perihub.exe
+        working-directory: app
+        run: npm run tauri -- build --no-bundle
+
+      - name: Packages
+        shell: pwsh
+        env:
+          IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          packaging/msix/build.ps1 -Version $version -Out "target/msix/PeriHub_${version}_x64-test.msix" -TestSign
+          if ($env:IDENTITY_NAME -and $env:PUBLISHER -and $env:PUBLISHER_DISPLAY_NAME) {
+            packaging/msix/build.ps1 -Version $version -Out "target/msix/PeriHub_${version}_x64.msix" `
+              -IdentityName $env:IDENTITY_NAME -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME
+          } else {
+            Write-Output "::notice::No Store package: the repository variables MSIX_IDENTITY_NAME, MSIX_PUBLISHER and MSIX_PUBLISHER_DISPLAY_NAME are not set (packaging/msix/README.md)"
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: msix
+          path: |
+            target/msix/*.msix
+            target/msix/*.cer
+          if-no-files-found: error

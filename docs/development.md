@@ -69,6 +69,15 @@ preset (see [quick-actions.md](quick-actions.md)).
 The command-line tool never saves to a mouse whose memory format is untested, and never uses
 experimental lighting.
 
+## Translating the app
+
+The interface texts are in `app/src/lib/i18n/locales/<language>/<area>.ts`: English is the source (`en`), the
+others have the same keys. In the code use `t("area.key", { name })`; a message that depends on a count has one
+variant per plural category of the language (`key.one`, `key.other`, and `few`/`many` where the language has them) and
+is asked with `{ count }`. Text that goes into a report for the maintainer stays English (`inEnglish`, or the
+`english` translator). `app/src/lib/i18n/i18n.test.ts` fails on a missing or unused key, a wrong plural variant or a
+lost placeholder. Not translated yet: the tray menu and the notifications, which are written in Rust.
+
 ## Architecture
 
 ```
@@ -138,7 +147,7 @@ box, the read-back and the undo). It becomes supported when a tester's report sh
 (a `test/…` branch) lets a tester try it earlier; nothing waits for it. The confirmations are data, in one
 table: `crates/perihub-core/src/confirmed.rs`, which lists the USB ids of devices of other brands and
 Corsair devices, and the Logitech memory formats (profile format and sector size), each with the
-issue whose report confirmed it. The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
+issue whose report confirmed it and the GitHub login of its author (`cargo xtask confirm` reads it with `gh`, or takes `--login`; the website thanks them from `site/devices.json`). The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
 the interface shows it as tested, and `mouse::support` reads the formats from the same table.
 
 ```sh
@@ -183,8 +192,17 @@ device, "can be added directly" (label `ready to add`: the device goes into the 
 test build earlier if one is made, posted on the issue to try with **Test my device**; a clean report makes it
 supported) when the id is in
 `tools/upstream-seen.json` for a vendor PeriHub has a driver for (libratbag for Logitech, OpenRazer for
-Razer, rivalcfg for SteelSeries), and "needs USB captures" (label `needs captures`, linking [captures.md](captures.md))
-otherwise.
+Razer, rivalcfg for SteelSeries), or when the HID descriptors of the request show the configuration collection of a
+device family PeriHub has a driver for (`tools/platforms.py`: the collection, and its report ids and lengths where
+the request has them). Otherwise the answer says what was checked (the catalogue and the test branches, the upstream
+projects, the vendor collections it saw) and that a recording of the official software is the optional help (label
+`needs captures`, linking [captures.md](captures.md)); it promises no search for documentation. An id any upstream
+project lists never gets `needs captures`. A device only main has (not the latest release) is told it is already added
+and comes with the next release. The ids are read from PeriHub's own report in the request ("USB ID:", and the
+"wireless id" of a mouse behind its receiver) and from the form's USB ID field, in any way they are written
+(`046D:C094`, `0x046d 0xc094`, `VID_046D&PID_C094`...); where they differ, the report's goes first. A device is
+found by any of the catalogue's ids: its USB ids, its `wireless_id` (behind a Logitech receiver) and its
+`bluetooth_id`; a mouse is preferred to the receiver it is paired with.
 
 ## Releasing
 
@@ -218,9 +236,9 @@ Removed, Known limitations. `python3 tools/release.py lint` checks them, and CI 
 | Release comment | a release is published | one comment on each open issue the notes or commits name, saying the version is out; nothing is closed |
 | AUR package | a release is published | PKGBUILD and .SRCINFO for it, committed to the `aur` branch (not main, which takes no pushes from bots) |
 | Website | main, a published release | builds and publishes `site/` |
-| Triage | a new issue | answers requests (the device's level, "ready to add" or "needs captures"), asks old test reports to retry, labels brand and kind; a clean test report starts Confirm a device |
+| Triage | a new issue | answers requests (the device's level; "ready to add" when a project documents it or its descriptors show the collection of a family PeriHub has a driver for, `tools/platforms.py`; else "needs captures" with what was checked), asks old test reports to retry, labels brand and kind; a clean test report starts Confirm a device, and an id that can be added without a person starts Auto-add a device |
 | Refresh test branches | a release is published, or by hand (one `test/…` branch or all) | every `test/…` branch whose own commits name an open issue with `Test: #N` gets main merged in (`tools/refresh-test-branches.sh`: generated files from main and `cargo xtask gen`, files with generated blocks keep both sides' lines, the branch's CHANGELOG entries move under Unreleased with `tools/changelog_carry.py`), then its Test build is started, whose notify job posts the new link and deletes the old one. A branch with any other conflict is left alone and named in the run's summary (the run fails) |
-| Auto-add a device | triage when a request is "ready to add" with an id a generator can write, or by hand (`issue` and `usb`) | for OpenRazer's mice (`tools/triage.py` `MECHANICAL`, `tools/auto_add.py` `GENERATORS`): the id goes in `tools/auto-add.json`, `tools/openrazer_facts.py` writes the table from the source at the commit the table names, `cargo xtask gen` and the checks run, and the commit (`Test: #N`) goes on `test/auto-VVVV-PPPP`; the branch is pushed, Test build is started by hand (a push made with the workflow token starts nothing), and a pull request to main (not a draft) is opened for the maintainer to merge after CI, so the device is in the next release as experimental; a clean test report makes it supported. If the generator cannot produce the id or a check fails, nothing is commented and the issue gets the label `needs maintainer`. Nothing is pushed to main |
+| Auto-add a device | triage when a request is "ready to add" with an id that can be added without a person, or by hand (`issue`, `usb`, and `family` for a request whose collection matches but has no report descriptor) | two ways (`tools/auto_add.py`): OpenRazer's mice (`tools/triage.py` `MECHANICAL`, `GENERATORS`): the id goes in `tools/auto-add.json` and `tools/openrazer_facts.py` writes the table from the source at the commit the table names; a sibling id of a family whose configuration collection and reports the request shows (`tools/platforms.py`, checked again from the issue): the id goes into the family's table in its driver, read only, named after the request's Device model, and keeps the family's Linux rule. Then `cargo xtask gen`, a line under New devices in CHANGELOG.md, the checks, and the commit (`Test: #N`) on `test/auto-VVVV-PPPP`; the branch is pushed, Test build is started by hand (a push made with the workflow token starts nothing), and a pull request to main (not a draft) is opened for the maintainer to merge after CI (close and reopen it: a pull request opened by a workflow starts no CI), so the device is in the next release; a clean test report makes it supported. If it cannot be written or a check fails, nothing is commented and the issue gets the label `needs maintainer`. Nothing is pushed to main |
 | Confirm a device | triage, or by hand | `cargo xtask confirm` for the report in an issue, checks, and a pull request that makes the device supported; for a device only on a `test/…` branch, the commit goes to that branch and the pull request is from it to main |
 | Status board | issues, releases, main's catalogue, daily, or by hand | `tools/status_board.py` keeps the pinned, locked issue "Device support: where every request stands": every open device request grouped by where it stands (latest release, next release, test build, being written, needs a recording), edited only when something moved |
 | Reminders | every day | `tools/remind.py`: one reminder when an author has not answered the maintainer's question for 7 days (device requests, test reports and unlabeled issues). Where closing is surely right it says so, and the issue is closed as "not planned" with the label `no answer` 14 days after the question and at least 7 after that warning. Only then: the label `waiting for reporter`, no label but device request, test report, needs captures, mouse, keyboard, question and `brand: …` (so never `ready to add`, `needs maintainer`, `keep open`, bugs, packaging), no open pull request or `test/…` branch names it, not the maintainer's own. When its author comments, Waiting for reporter reopens it |
@@ -229,14 +247,27 @@ Removed, Known limitations. `python3 tools/release.py lint` checks them, and CI 
 | Links | Mondays | broken links in the README, docs and website, in one issue |
 | Security advisories | Mondays | known vulnerabilities in the Rust crates and npm packages |
 | Dependabot | weekly | one pull request per ecosystem (Cargo, npm, Actions) |
-| Screenshots | by hand, a published release | `docs/screenshots` and the social preview from the interface with simulated devices (`npm run screenshots`, `app/preview`), committed to the `assets` branch (`screenshots/`, `social-preview.png`) when they change, then starts Website; the README and the website read them from there |
+| Screenshots | by hand, a published release | `docs/screenshots` and the social preview from the interface with simulated devices (`npm run screenshots`, `app/preview`; Chrome or Chromium, else Firefox, Zen or LibreWolf, see `FIREFOX`), committed to the `assets` branch (`screenshots/`, `social-preview.png`) when they change, then starts Website; the README and the website read them from there |
 
 ### Devices added without a person
 
 Which ids can be added by the Auto-add workflow is decided in two places that agree (a test keeps them in step):
-`tools/triage.py` (`MECHANICAL`, a pure function `auto_addable` that needs only the catalogue and the ids the
-upstream projects list) and `tools/auto_add.py` (`GENERATORS`, the (project, vendor) pairs whose table a script
-writes from the project's source). Only OpenRazer's mice (1532) are such a pair today: at the commit the table
+`tools/triage.py` (`MECHANICAL` and `tools/platforms.py`, a pure function `auto_addable` that needs only the catalogue,
+the ids the upstream projects list and the request's descriptors) and `tools/auto_add.py` (`GENERATORS`, the
+(project, vendor) pairs whose table a script writes from the project's source, and the same `tools/platforms.py`).
+
+**Sibling ids.** `tools/platforms.py` is the one table of the configuration collections of the families PeriHub has a
+driver for, each with the driver it comes from (`tools/test_platforms.py` checks the driver still has that interface,
+usage page and report): the Artery W669 keyboards (`wraith.rs`), EVision (`evision.rs`), YJX (`yjx.rs`), and,
+recognized but never added without a person, Logitech HID++ (models written by hand) and QMK (found by its collection,
+whatever the id). A request whose collection, report ids and lengths match exactly one family that has `sibling` is
+added read only, as `2e3c:c365` (#123) was by hand; one with the collection but no report descriptor (PeriHub older than
+0.9.7) is "ready to add" for a maintainer, who can start Auto-add with `family`. Razer and SteelSeries have no vendor
+collection that tells their protocol apart (Razer uses a feature report of the mouse's own collection), so they are
+not in it. To try it without GitHub: `python3 tools/auto_add.py 2e3c:c365 123 --request issue.json --dry-run`, with
+the issue from `gh api repos/hex-dump/perihub/issues/123` (in a checkout where the id is not in the catalogue yet).
+
+**OpenRazer.** Only OpenRazer's mice (1532) are such a pair today: at the commit the table
 names, every Razer mouse is in the table except the receivers, docks and wireless dongles the generator leaves out,
 and `tools/auto-add.json` (`{"allow": ["1532:00c1"]}`) lets an id through. Not the others: libratbag's Logitech
 devices and the other brands have no generator (their drivers and models are written by hand), rivalcfg's table
@@ -257,14 +288,15 @@ connected, and measures memory and CPU. Memory is the private working set, which
 Manager shows in the Memory column, of PeriHub and, with the window open, the WebView2 processes it
 starts. CPU is their processor time over 2 minutes.
 
-| Version | Date | Machine | Tray | Window open |
+| Version | Date | WebView2 | Tray | Window open |
 |---|---|---|---|---|
-| 0.8.2 | 13 November 2026 | AMD EPYC 7763, WebView2 156 | 3 MB, 0.08% of a core | 39 MB, 0.35% |
-| 0.5.5 | 8 November 2026 | AMD EPYC 9V45, WebView2 156 | 3 MB, 0.05% of a core | 39 MB, 0.2% |
-| 0.4.0 | 20 October 2026 | Intel Xeon Platinum 8573C, WebView2 154 | 2 MB | 42 MB |
-| 0.3.0 | 19 October 2026 | AMD EPYC 7763 | 49 MB, about 2% | |
+| 0.9.8 | 26 November 2026 | 157 | 3 MB, 0.04% of a core | 45 MB, 0.55% |
+| 0.8.2 | 13 November 2026 | 156 | 3 MB, 0.08% of a core | 39 MB, 0.35% |
+| 0.5.5 | 8 November 2026 | 156 | 3 MB, 0.05% of a core | 39 MB, 0.2% |
+| 0.4.0 | 20 October 2026 | 154 | 2 MB | 42 MB |
+| 0.3.0 | 19 October 2026 | | 49 MB, about 2% | |
 
-On a real PC (Windows 11, 16 logical processors) with both devices connected and the wave effect,
+On a real PC (Windows 11) with both devices connected and the wave effect,
 PeriHub 0.4.1 used 0.57–0.68% of one core in the tray, almost all of it to animate the wave.
 
 On a real PC (Windows 11) with both devices connected, PeriHub 0.8.2 had been in the tray for 30

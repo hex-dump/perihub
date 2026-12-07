@@ -42,6 +42,11 @@ struct Places {
 
 /// The games found, sorted by name. Never fails: a launcher that is not installed gives nothing.
 pub fn installed_games() -> Vec<InstalledGame> {
+    find(&real_places())
+}
+
+/// This computer's own folders.
+fn real_places() -> Places {
     let windows = cfg!(windows);
     let mut places = Places { windows, home: dirs::home_dir(), appdata: dirs::config_dir(), ..Places::default() };
     if windows {
@@ -56,7 +61,7 @@ pub fn installed_games() -> Vec<InstalledGame> {
             .find_map(|v| std::env::var_os(v).filter(|p| !p.is_empty()).map(PathBuf::from))
             .or_else(|| Some(PathBuf::from(r"C:\ProgramData")));
     }
-    find(&places)
+    places
 }
 
 fn find(places: &Places) -> Vec<InstalledGame> {
@@ -92,7 +97,8 @@ fn steam_tool(appid: &str, name: &str) -> bool {
         || name.starts_with("Steamworks Common")
 }
 
-fn steam(places: &Places) -> Vec<InstalledGame> {
+/// The Steam library folders that exist, by their real path, each once.
+fn steam_library_dirs(places: &Places) -> Vec<PathBuf> {
     // Folders by their real path, so the usual symlinks to one Steam folder count once.
     let mut libraries: Vec<PathBuf> = Vec::new();
     let mut add = |p: PathBuf| {
@@ -113,6 +119,17 @@ fn steam(places: &Places) -> Vec<InstalledGame> {
             }
         }
     }
+    libraries
+}
+
+/// The Steam library folders of this computer (read only, like [`installed_games`]): where a game's own
+/// folder is, for what has to be put next to a game's files.
+pub fn steam_libraries() -> Vec<PathBuf> {
+    steam_library_dirs(&real_places())
+}
+
+fn steam(places: &Places) -> Vec<InstalledGame> {
+    let libraries = steam_library_dirs(places);
 
     let mut seen = HashSet::new();
     let mut games = Vec::new();

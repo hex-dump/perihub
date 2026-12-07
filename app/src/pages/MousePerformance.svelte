@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { api, debounce, type MouseInfo, type ProfileSettings } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
   import Term from "../components/Term.svelte";
@@ -48,66 +49,73 @@
 
   // Logarithmic slider scale: more precision at low DPI, the values people actually use.
   const toSlider = (dpi: number) => Math.log(dpi / caps.min) / Math.log(caps.max / caps.min);
-  const fromSlider = (t: number) => caps.min * Math.pow(caps.max / caps.min, t);
+  const fromSlider = (x: number) => caps.min * Math.pow(caps.max / caps.min, x);
   onDestroy(() => preview.cancel());
 </script>
 
-<div class="col gap">
-  <div class="card col">
-    <div class="row">
-      <h2 class="grow"><Term term="dpi">DPI</Term> levels</h2>
-      <span class="muted small">{caps.min}–{caps.max} DPI, step {caps.step}</span>
+<div class="sections">
+  <section class="section">
+    <div class="section-head">
+      <h2><Term term="dpi">{t("mouse.perf.dpiLevels")}</Term></h2>
+      <span class="muted small mono">{t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step })}</span>
     </div>
-    <p class="muted small">
-      The <b>default</b> level is active when the profile is selected; the <b>sniper</b> level applies while
-      you hold the DPI Shift button. Moving a slider lets you try that DPI on the mouse right away.
+    <p class="muted small section-desc">
+      {t("mouse.perf.desc")}
     </p>
 
-    <div class="levels">
-      <span class="small muted">Level</span>
-      <span class="small muted">DPI</span>
-      <span class="small muted"></span>
-      <span class="small muted center">Default</span>
-      <span class="small muted center"><Term term="sniper">Sniper</Term></span>
+    <div class="dpi-head">
+      <span class="small muted">{t("mouse.perf.stage")}</span>
+      <span class="small muted">{t("mouse.perf.dpi")}</span>
       <span></span>
+      <span class="small muted center">{t("mouse.perf.default")}</span>
+      <span class="small muted center"><Term term="sniper">{t("mouse.perf.sniper")}</Term></span>
+      <span></span>
+    </div>
+    <div class="dpi-list">
       {#each settings.dpi_levels as dpi, i (i)}
-        <span class="level" class:current={i === activeLevel}>
-          <strong>{i + 1}</strong>
-          {#if i === activeLevel}<span class="small">now</span>{/if}
-        </span>
-        <input
-          type="number"
-          min={caps.min}
-          max={caps.max}
-          step={caps.step || 1}
-          value={dpi}
-          onchange={(e) => setLevel(i, Number((e.target as HTMLInputElement).value))}
-        />
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.001"
-          value={toSlider(dpi)}
-          oninput={(e) => setLevel(i, fromSlider(Number((e.target as HTMLInputElement).value)))}
-        />
-        <input class="center" type="radio" name="default-dpi" checked={settings.default_dpi_index === i}
-          onchange={() => (settings.default_dpi_index = i)} />
-        <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
-          disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-        <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label="Remove level">✕</button>
+        <div class="dpi-row" class:current={i === activeLevel}>
+          <span class="level" class:current={i === activeLevel}>
+            <strong>{i + 1}</strong>
+            {#if i === activeLevel}<span class="small">{t("mouse.perf.now")}</span>{/if}
+          </span>
+          <input
+            type="number"
+            class="mono"
+            min={caps.min}
+            max={caps.max}
+            step={caps.step || 1}
+            value={dpi}
+            onchange={(e) => setLevel(i, Number((e.target as HTMLInputElement).value))}
+          />
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.001"
+            value={toSlider(dpi)}
+            oninput={(e) => setLevel(i, fromSlider(Number((e.target as HTMLInputElement).value)))}
+          />
+          <input class="center" type="radio" name="default-dpi" checked={settings.default_dpi_index === i}
+            onchange={() => (settings.default_dpi_index = i)} />
+          <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
+            disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
+          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
+        </div>
       {/each}
     </div>
-    <div>
-      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>+ Add level</button>
+    <div class="add-row">
+      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
     </div>
-  </div>
+  </section>
 
-  <div class="card col">
-    <h2><Term term="polling">Polling rate</Term></h2>
-    <p class="muted small">How many times per second the mouse reports its position. 1000 Hz is recommended for gaming.</p>
+  <section class="section">
+    <div class="section-head">
+      <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
+      <span class="muted small">{t("mouse.perf.pollingSub")}</span>
+    </div>
+    <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
     {#if info.report_rates_ms.length > 0}
-      <div class="segmented">
+      <div class="segmented mono">
         {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}
           <button class:active={settings.report_rate_ms === ms} onclick={() => (settings.report_rate_ms = ms)}>
             {reportRateLabel(ms)}
@@ -116,23 +124,82 @@
       </div>
     {:else}
       <div class="notice info">
-        PeriHub cannot change the polling rate of this mouse yet.
-        {#if settings.report_rate_hz}This profile uses {settings.report_rate_hz} Hz.{/if}
+        {t("mouse.perf.pollingFixed")}
+        {#if settings.report_rate_hz}{t("mouse.perf.pollingUses", { hz: settings.report_rate_hz })}{/if}
       </div>
     {/if}
-  </div>
+  </section>
 </div>
 
 <style>
-  .gap {
-    gap: 16px;
+  .sections {
+    display: flex;
+    flex-direction: column;
   }
 
-  .levels {
+  .section {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section:first-child {
+    padding-top: 0;
+  }
+
+  .section:last-child {
+    border-bottom: none;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .section-desc {
+    margin-bottom: 4px;
+  }
+
+  .mono {
+    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dpi-head,
+  .dpi-row {
     display: grid;
-    grid-template-columns: 70px 110px 1fr 90px 70px 40px;
+    /* The slider takes what is left: with a plain 1fr its own minimum width pushed the radio buttons and the
+       remove button out of the row, away from their headings. */
+    grid-template-columns: 48px 88px minmax(60px, 1fr) 56px 56px 28px;
     align-items: center;
-    gap: 10px 14px;
+    gap: 10px;
+  }
+
+  .dpi-head {
+    padding: 0 12px;
+  }
+
+  .dpi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dpi-row {
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .dpi-row.current {
+    border-color: rgb(var(--accent-rgb) / 0.55);
+    background: var(--accent-soft);
   }
 
   .level {
@@ -145,13 +212,23 @@
     color: var(--accent);
   }
 
-  .levels input[type="number"] {
+  .dpi-row input[type="number"] {
     width: 100%;
+    text-align: right;
+  }
+
+  .dpi-row input[type="range"] {
+    width: 100%;
+    min-width: 0;
   }
 
   .center {
     justify-self: center;
     text-align: center;
+  }
+
+  .add-row {
+    margin-top: 4px;
   }
 
   .segmented {

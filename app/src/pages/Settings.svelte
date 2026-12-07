@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { t } from "../lib/i18n/index.svelte";
   import { deviceLines } from "../lib/deviceLines";
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
@@ -6,11 +7,12 @@
   import { currentNotes } from "../lib/whatsNew";
   import { api, errorText, type AppSettings, type BatteryAlerts, type DeviceStatus, type WriteEntry } from "../lib/api";
   import { readOnly, setReadOnly, writeTime } from "../lib/readOnly.svelte";
-  import { INSTALL_NOTE, checkForUpdate, installUpdate, installingText, updates } from "../lib/updates.svelte";
+  import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
   import TestReport from "../components/TestReport.svelte";
   import SupportedDevices from "../components/SupportedDevices.svelte";
-  import { ACCENTS, THEMES } from "../lib/theme";
-  import { prefs, setAccent, setTheme } from "../lib/prefs.svelte";
+  import { ACCENTS, CORNERS, THEMES } from "../lib/theme";
+  import { prefs, setAccent, setCorners, setLanguage, setTheme } from "../lib/prefs.svelte";
+  import { LANGUAGES, type LanguageChoice } from "../lib/i18n/languages";
 
   interface Props {
     status: DeviceStatus;
@@ -98,259 +100,290 @@
   }
 </script>
 
-<header class="page-head">
-  <h1>Settings</h1>
+<header class="page-head settings-head">
+  <div class="col tight grow">
+    <h1>{t("settings.page.title")}</h1>
+    <span class="muted small">{t("settings.page.subtitle")}</span>
+  </div>
+  <button class="danger" onclick={() => api.quit()}>{t("settings.page.quit")}</button>
 </header>
 
-<div class="col gap">
-  {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
-  <div class="card col">
-    <h2>Startup</h2>
-    {#if settings}
-      <label class="row">
-        <input type="checkbox" checked={settings.autostart}
-          onchange={(e) => update({ autostart: e.currentTarget.checked }, e.currentTarget)} />
-        Start PeriHub when I log in (hidden in the system tray)
-      </label>
-      <label class="row">
-        <input type="checkbox" checked={settings.start_hidden}
-          onchange={(e) => update({ start_hidden: e.currentTarget.checked }, e.currentTarget)} />
-        Always start hidden
-      </label>
-    {/if}
-    {#if settings?.no_tray_reason}
-      <p class="notice">Close to tray is unavailable. {settings.no_tray_reason}</p>
-    {:else}
-      <p class="muted small">
-        Closing the window does not quit PeriHub: it keeps running to animate the keyboard lighting and to
-        reapply colors when the keyboard is plugged back in. Reopen it from the tray icon or by launching it again.
-      </p>
-    {/if}
-  </div>
-
-  <div class="card col">
-    <h2>Read-only mode</h2>
-    <label class="row">
-      <input type="checkbox" checked={readOnly.on} disabled={switching}
-        onchange={(e) => toggleReadOnly(e.currentTarget)} />
-      Read-only mode: PeriHub reads your devices but sends them no changes
-    </label>
-    <p class="muted small">
-      Use it to look at a device without any risk, for example one PeriHub has not been tested with. It takes effect at
-      once, also from the tray menu, and stays on until you turn it off. Saving, lighting, DPI previews, undo and app
-      profiles wait until then. Software macros still run: they type on your computer and send nothing to the devices.
-    </p>
-    <details ontoggle={(e) => e.currentTarget.open && loadWrites()}>
-      <summary class="small">Writes sent this session</summary>
-      <div class="col writes">
-        <p class="muted small">
-          Every change PeriHub sent to a device since it started, and every one read-only mode refused. Kept in memory
-          only, and added to test reports without the bytes.
-        </p>
-        {#if writes.length}
-          <ol class="small">
-            {#each writes as w, i (i)}
-              <li>
-                <span class="muted">{writeTime(w.time)}</span> {w.device}: {w.kind}
-                <code>{w.data}</code>
-                <span class:refused={!w.result.startsWith("ok")}>{w.result}</span>
-              </li>
-            {/each}
-          </ol>
-        {:else}
-          <p class="small">Nothing was sent to a device yet.</p>
-        {/if}
-        <div class="row">
-          <button class="tiny" onclick={loadWrites}>Refresh</button>
-          <button class="tiny" disabled={!writes.length} onclick={clearWrites}>Clear</button>
+<div class="settings-grid">
+  <div class="settings-col">
+    <section class="panel-group">
+      <h2>{t("settings.page.appearance")}</h2>
+      <div class="col theme-block">
+        <span class="label" id="theme-label">{t("settings.page.theme")}</span>
+        <div class="theme-grid" role="group" aria-labelledby="theme-label">
+          {#each THEMES as theme (theme.id)}
+            {@const [bg, side, surface, line, ink] = theme.preview}
+            <button
+              class="theme-card"
+              class:active={prefs.theme === theme.id}
+              aria-pressed={prefs.theme === theme.id}
+              aria-label={theme.label}
+              onclick={() => setTheme(theme.id)}
+            >
+              <span class="theme-preview" style:background={bg} style:border-color={line} aria-hidden="true">
+                <span class="tp-side" style:background={side} style:border-right-color={line}>
+                  <span class="tp-bar" style:background="var(--accent)"></span>
+                  <span class="tp-bar" style:background={line}></span>
+                </span>
+                <span class="tp-main">
+                  <span class="tp-bar" style:background={ink} style:width="56%"></span>
+                  <span class="tp-pill" style:background={surface} style:border-color={line}></span>
+                </span>
+              </span>
+              <span class="theme-name">{theme.label}</span>
+              <span class="theme-desc muted">{theme.description}</span>
+            </button>
+          {/each}
         </div>
       </div>
-    </details>
-  </div>
-
-  <div class="card col">
-    <h2>Battery</h2>
-    {#if settings}
-      <label class="row">
-        <input type="checkbox" checked={settings.battery.enabled}
-          onchange={(e) => updateBattery({ enabled: e.currentTarget.checked }, e.currentTarget)} />
-        Tell me when the battery of a wireless device is low
-      </label>
-      <label class="row wrap">
-        <span class="label">Low below</span>
-        <select value={settings.battery.low_percent} disabled={!settings.battery.enabled}
-          onchange={(e) => updateBattery({ low_percent: Number(e.currentTarget.value) }, e.currentTarget)}>
-          {#each lowLevels(settings.battery.low_percent) as level (level)}
-            <option value={level}>{level}%</option>
+      <div class="setting-row">
+        <span class="label" id="accent-label">{t("settings.page.accent")}</span>
+        <div class="row swatches" role="radiogroup" aria-labelledby="accent-label">
+          {#each ACCENTS as accent (accent.id)}
+            <input type="radio" name="accent" class="swatch" style:--swatch={accent.swatch} value={accent.id}
+              aria-label={accent.label} title={accent.label} checked={prefs.accent === accent.id}
+              onchange={() => setAccent(accent.id)} />
+          {/each}
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label" id="corners-label">{t("settings.page.corners")}</span>
+        <div class="segmented" role="group" aria-labelledby="corners-label">
+          {#each CORNERS as corner (corner.id)}
+            <button class:active={prefs.corners === corner.id} aria-pressed={prefs.corners === corner.id}
+              onclick={() => setCorners(corner.id)}>{corner.label}</button>
+          {/each}
+        </div>
+      </div>
+      <label class="setting-row">
+        <span class="label">{t("settings.page.language")}</span>
+        <select value={prefs.language} onchange={(e) => void setLanguage(e.currentTarget.value as LanguageChoice)}>
+          <option value="system">{t("settings.page.languageSystem")}</option>
+          {#each LANGUAGES as language (language.code)}
+            <option value={language.code}>{language.name}</option>
           {/each}
         </select>
       </label>
-      <label class="row">
-        <input type="checkbox" checked={settings.battery.full} disabled={!settings.battery.enabled}
-          onchange={(e) => updateBattery({ full: e.currentTarget.checked }, e.currentTarget)} />
-        Also tell me when it is fully charged
-      </label>
-    {/if}
-    <p class="muted small">
-      You get one notification each time a battery goes below the limit, and another only after it was charged.
-      The tray icon shows the battery of each wireless device. PeriHub reads Razer and SteelSeries batteries
-      along with its usual checks, and Logitech batteries every 5 minutes.
-    </p>
-  </div>
-
-  <div class="card col">
-    <h2>Appearance</h2>
-    <div class="row wrap">
-      <span class="label" id="theme-label">Theme</span>
-      <div class="segmented" role="group" aria-labelledby="theme-label">
-        {#each THEMES as theme (theme.id)}
-          <button class:active={prefs.theme === theme.id} aria-pressed={prefs.theme === theme.id}
-            onclick={() => setTheme(theme.id)}>{theme.label}</button>
-        {/each}
-      </div>
-    </div>
-    <div class="row wrap">
-      <span class="label" id="accent-label">Accent color</span>
-      <div class="row swatches" role="radiogroup" aria-labelledby="accent-label">
-        {#each ACCENTS as accent (accent.id)}
-          <input type="radio" name="accent" class="swatch" style:--swatch={accent.swatch} value={accent.id}
-            aria-label={accent.label} title={accent.label} checked={prefs.accent === accent.id}
-            onchange={() => setAccent(accent.id)} />
-        {/each}
-      </div>
-    </div>
-    <p class="muted small">
-      System follows the light or dark setting of your computer and changes with it. The accent color is used for
-      the main buttons, the selection and the value in use.
-    </p>
-  </div>
-
-  {#if settings?.package_manager === "Scoop"}
-    <div class="card col">
-      <h2>Updates</h2>
-      <p>PeriHub was installed with Scoop, which also updates it: <code>scoop update perihub</code>.</p>
-    </div>
-  {:else if settings?.updates_supported}
-    <div class="card col">
-      <h2>Updates</h2>
-      <label class="row">
-        <input type="checkbox" checked={settings.check_updates}
-          onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
-        Look for a new version when PeriHub starts and once a day
-      </label>
-      <div class="row wrap">
-        {#if updates.available}
-          <span>PeriHub {updates.available.version} is available.</span>
-          <button class="primary" disabled={updates.installing} onclick={installUpdate}>
-            {updates.installing ? installingText(updates.progress) : "Update and restart"}
-          </button>
-        {:else}
-          <button disabled={updates.checking} onclick={checkForUpdate}>
-            {updates.checking ? "Checking…" : "Check now"}
-          </button>
-          {#if updates.checked}<span class="muted small">PeriHub {version} is the latest version.</span>{/if}
-        {/if}
-      </div>
-      {#if updates.installing}<p class="muted small">{INSTALL_NOTE}</p>{/if}
-      {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
       <p class="muted small">
-        PeriHub asks GitHub for the latest release: nothing else is sent. When it finds a new version it downloads it
-        right away, so the update starts at once, but installs it only when you click “Update and restart”, after its
-        signature is checked. The installer shows no window: PeriHub closes and opens again by itself. Your settings and the devices' memory are not touched.
+        {t("settings.page.appearanceNote")}
       </p>
-    </div>
-  {/if}
+    </section>
 
-  <div class="card col">
-    <h2>Where settings are stored</h2>
-    <ul class="small">
-      <li><b>In the device</b>: a mouse keeps its DPI, polling, buttons, macros and lighting in its own memory, and the Apex keeps its key mapping. They work without PeriHub. The Apex does not keep its lighting: PeriHub reapplies it.</li>
-      <li>
-        <b>PeriHub's settings</b>: <code>config.json</code> in the settings folder. It holds the keyboard lighting, saved lighting, app profiles, macros run by PeriHub and the options on this page.
-        {#if settings}<br /><code>{settings.config_dir}</code>{/if}
-      </li>
-      <li>
-        <b>Backups</b>: before every write to a device, PeriHub saves what it is about to replace in the <code>backups</code> folder inside the settings folder, one folder per device. They are never deleted. While an experimental save is neither kept nor undone, a <code>pending-undo</code> file in the same folder lets PeriHub undo it after a restart.
-      </li>
-      <li>
-        <b>Log</b>: <code>perihub.log</code>, and <code>perihub.old.log</code> once it passes 1 MB, in the log folder (see Problems below).
-      </li>
-      <li><b>Macro files</b>: only where you choose, when you export a macro. PeriHub keeps no other copy.</li>
-      <li>
-        <b>Start with the system</b>:
-        {#if status.sandboxed}
-          the desktop's background permission, asked through the Flatpak portal. PeriHub also keeps an <code>autostart-requested</code> file in the settings folder.
-        {:else if settings?.system.startsWith("windows")}
-          a PeriHub value under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> in the registry. Task Manager can turn it off.
-        {:else}
-          an entry in <code>~/.config/autostart</code>.
-        {/if}
-      </li>
-      {#if settings?.system.startsWith("windows")}
-        <li><b>Updates</b>: a downloaded update waits in PeriHub's cache folder until you install it.</li>
-      {:else}
-        <li>
-          <b>Linux permissions</b>: the udev rules, in <code>/etc/udev/rules.d</code> (<code>70-perihub.rules</code> comes with the package).
-          The optional ones, <code>71</code> to <code>73</code>, are added only when you allow them in PeriHub{#if status.sandboxed}; in a Flatpak you run the commands PeriHub shows{/if}.
-        </li>
+    <section class="panel-group">
+      <h2>{t("settings.page.startup")}</h2>
+      {#if settings}
+        <label class="row">
+          <input type="checkbox" checked={settings.autostart}
+            onchange={(e) => update({ autostart: e.currentTarget.checked }, e.currentTarget)} />
+          {t("settings.page.autostart")}
+        </label>
+        <label class="row">
+          <input type="checkbox" checked={settings.start_hidden}
+            onchange={(e) => update({ start_hidden: e.currentTarget.checked }, e.currentTarget)} />
+          {t("settings.page.startHidden")}
+        </label>
       {/if}
-    </ul>
-  </div>
+      {#if settings?.no_tray_reason}
+        <p class="notice">{t("settings.page.noTray", { reason: settings.no_tray_reason })}</p>
+      {:else}
+        <p class="muted small">
+          {t("settings.page.trayNote")}
+        </p>
+      {/if}
 
-  <div class="card col">
-    <h2>Devices</h2>
-    <div class="small">
-      {#each lines as line (line)}
-        <div>{line}</div>
-      {/each}
-    </div>
-    <SupportedDevices />
-    <p class="small">Is your mouse or keyboard missing? <a href="#report">Send a report for it</a>.</p>
-    <p class="muted small">
-      Quit SteelSeries GG, Logitech G HUB and Logitech Gaming Software while using PeriHub: two programs talking to the same device get in each other's way.
-    </p>
-  </div>
+      <hr class="sep" />
 
-  <div class="card col">
-    <h2>Problems</h2>
-    <p class="small">
-      If something does not work, open an issue on GitHub and attach <code>perihub.log</code>. It records devices
-      connecting, errors and updates, never your key presses or the apps you use.
-    </p>
-    {#if settings}
-      <div class="row wrap">
-        <code class="small">{settings.log_dir}</code>
-        <button onclick={() => api.openLogFolder().catch((e) => (error = errorText(e)))}>Open log folder</button>
-      </div>
-    {/if}
-    {#if status.mouse}
-      <p class="small">
-        Testing a mouse? The report below has what the test form asks about it: no key presses, apps or log lines.
+      <h2>{t("settings.page.battery")}</h2>
+      {#if settings}
+        <label class="row">
+          <input type="checkbox" checked={settings.battery.enabled}
+            onchange={(e) => updateBattery({ enabled: e.currentTarget.checked }, e.currentTarget)} />
+          {t("settings.page.batteryLow")}
+        </label>
+        <label class="setting-row">
+          <span class="label">{t("settings.page.lowBelow")}</span>
+          <select value={settings.battery.low_percent} disabled={!settings.battery.enabled}
+            onchange={(e) => updateBattery({ low_percent: Number(e.currentTarget.value) }, e.currentTarget)}>
+            {#each lowLevels(settings.battery.low_percent) as level (level)}
+              <option value={level}>{level}%</option>
+            {/each}
+          </select>
+        </label>
+        <label class="row">
+          <input type="checkbox" checked={settings.battery.full} disabled={!settings.battery.enabled}
+            onchange={(e) => updateBattery({ full: e.currentTarget.checked }, e.currentTarget)} />
+          {t("settings.page.batteryFull")}
+        </label>
+      {/if}
+      <p class="muted small">
+        {t("settings.page.batteryNote")}
       </p>
-      <TestReport mouse={status.mouse} />
-    {/if}
+
+      {#if settings?.package_manager === "Scoop"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.scoop")}<code>scoop update perihub</code>.</p>
+      {:else if settings?.package_manager === "Microsoft Store"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.microsoftStore")}</p>
+      {:else if settings?.updates_supported}
+        <hr class="sep" />
+        <h2>Updates</h2>
+        <label class="row">
+          <input type="checkbox" checked={settings.check_updates}
+            onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
+          {t("settings.page.checkUpdates")}
+        </label>
+        <div class="row wrap">
+          {#if updates.available}
+            <span>{t("settings.page.available", { version: updates.available.version })}</span>
+            <button class="primary" disabled={updates.installing} onclick={installUpdate}>
+              {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
+            </button>
+          {:else}
+            <button disabled={updates.checking} onclick={checkForUpdate}>
+              {updates.checking ? t("settings.page.checking") : t("settings.page.checkNow")}
+            </button>
+            {#if updates.checked}<span class="muted small">{t("settings.page.latest", { version })}</span>{/if}
+          {/if}
+        </div>
+        {#if updates.installing}<p class="muted small">{installNote()}</p>{/if}
+        {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
+        <p class="muted small">
+          {t("settings.page.updatesNote")}
+        </p>
+      {/if}
+    </section>
   </div>
 
-  <div class="card col">
-    <h2>About</h2>
-    <div class="row wrap about">
-      <div class="col about-text">
-        <span>PeriHub {version}</span>
-        {#if settings?.build}<span class="small muted">Test build {settings.build}: its test reports say so.</span>{/if}
-        <span class="small muted">Free and open source (MIT). It builds on the work of other projects: Credits lists every one, with its license.</span>
-      </div>
-      <div class="row">
-        {#if currentNotes && currentNotes.version === version}
-          <button onclick={() => (showNotes = true)}>What's new</button>
-        {/if}
-        <button onclick={() => (showCredits = true)}>Credits</button>
-      </div>
-    </div>
-  </div>
+  <div class="settings-col">
+    <section class="panel-group">
+      <h2>{t("settings.page.readOnly")}</h2>
+      <label class="row">
+        <input type="checkbox" checked={readOnly.on} disabled={switching}
+          onchange={(e) => toggleReadOnly(e.currentTarget)} />
+        {t("settings.page.readOnlyLabel")}
+      </label>
+      <p class="muted small">
+        {t("settings.page.readOnlyNote")}
+      </p>
+      <details ontoggle={(e) => e.currentTarget.open && loadWrites()}>
+        <summary class="small">{t("settings.page.writes")}</summary>
+        <div class="col writes">
+          <p class="muted small">
+            {t("settings.page.writesNote")}
+          </p>
+          {#if writes.length}
+            <ol class="small">
+              {#each writes as w, i (i)}
+                <li>
+                  <span class="muted">{writeTime(w.time)}</span> {w.device}: {w.kind}
+                  <code>{w.data}</code>
+                  <span class:refused={!w.result.startsWith("ok")}>{w.result}</span>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="small">{t("settings.page.writesNone")}</p>
+          {/if}
+          <div class="row">
+            <button class="tiny" onclick={loadWrites}>{t("settings.page.refresh")}</button>
+            <button class="tiny" disabled={!writes.length} onclick={clearWrites}>{t("settings.page.clear")}</button>
+          </div>
+        </div>
+      </details>
+    </section>
 
-  <div>
-    <button class="danger" onclick={() => api.quit()}>Quit PeriHub</button>
+    <section class="panel-group">
+      <h2>{t("settings.page.devices")}</h2>
+      <div class="small">
+        {#each lines as line, i (i)}
+          <div>{line}</div>
+        {/each}
+      </div>
+      <SupportedDevices />
+      <p class="small">{t("settings.page.missing.a")}<a href="#report">{t("settings.page.missing.b")}</a>.</p>
+      <p class="muted small">
+        {t("settings.page.quitOthers")}
+      </p>
+
+      <hr class="sep" />
+
+      <h2>{t("settings.page.problems")}</h2>
+      <p class="small">
+        {t("settings.page.issue.a")}<code>perihub.log</code>{t("settings.page.issue.b")}
+      </p>
+      {#if settings}
+        <div class="row wrap">
+          <code class="small">{settings.log_dir}</code>
+          <button onclick={() => api.openLogFolder().catch((e) => (error = errorText(e)))}>{t("settings.page.openLogs")}</button>
+        </div>
+      {/if}
+      {#if status.mouse}
+        <p class="small">
+          {t("settings.page.testingMouse")}
+        </p>
+        <TestReport mouse={status.mouse} />
+      {/if}
+
+      <hr class="sep" />
+
+      <details>
+        <summary class="small">{t("settings.page.stored")}</summary>
+        <ul class="small storage-list">
+          <li><b>{t("settings.page.st.device")}</b>{t("settings.page.st.deviceText")}</li>
+          <li>
+            <b>{t("settings.page.st.settings")}</b>{t("settings.page.st.colon")} <code>config.json</code>
+            {#if settings}<br /><code>{settings.config_dir}</code>{/if}
+          </li>
+          <li>
+            <b>{t("settings.page.st.backups")}</b>{t("settings.page.st.backupsA")}<code>backups</code>{t("settings.page.st.backupsB")}
+          </li>
+          <li>
+            <b>{t("settings.page.st.log")}</b>{t("settings.page.st.colon")} <code>perihub.log</code>{t("settings.page.st.rotated")}
+          </li>
+          <li>
+            <b>{t("settings.page.st.start")}</b>{t("settings.page.st.colon")}
+            {#if status.sandboxed}
+              {t("settings.page.st.flatpak")}<code>autostart-requested</code>).
+            {:else if settings?.system.startsWith("windows")}
+              <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>.
+            {:else}
+              <code>~/.config/autostart</code>.
+            {/if}
+          </li>
+          {#if !settings?.system.startsWith("windows")}
+            <li>
+              <b>{t("settings.page.st.linux")}</b>{t("settings.page.st.linuxA")}<code>/etc/udev/rules.d</code> (<code>70-perihub.rules</code>{t("settings.page.st.linuxB")}<code>71</code>–<code>73</code>{t("settings.page.st.linuxC")}).
+            </li>
+          {/if}
+        </ul>
+      </details>
+    </section>
+
+    <section class="panel-group">
+      <h2>{t("settings.page.about")}</h2>
+      <div class="row wrap about">
+        <div class="col about-text">
+          <strong>PeriHub {version}</strong>
+          {#if settings?.build}<span class="small muted">{t("settings.page.testBuild", { build: settings.build })}</span>{/if}
+          <span class="small muted">{t("settings.page.free")}</span>
+        </div>
+        <div class="row">
+          {#if currentNotes && currentNotes.version === version}
+            <button onclick={() => (showNotes = true)}>{t("settings.page.whatsNew")}</button>
+          {/if}
+          <button onclick={() => (showCredits = true)}>{t("settings.page.credits")}</button>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -366,14 +399,151 @@
 {/if}
 
 <style>
-  .about { justify-content: space-between; align-items: center; }
-  .about-text { gap: 2px; flex: 1 1 260px; }
-  .gap {
-    gap: 16px;
+  .settings-head {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+    align-items: flex-end;
+    flex-wrap: wrap;
   }
+
+  .tight {
+    gap: 3px;
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+    gap: 20px 28px;
+    align-items: start;
+  }
+
+  .settings-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .panel-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .setting-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+
+  .sep {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 6px 0 2px;
+  }
+
+  .storage-list {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .about { justify-content: space-between; align-items: center; }
+  .about-text { gap: 2px; flex: 1 1 220px; }
 
   .label {
     min-width: 110px;
+  }
+
+  .theme-block {
+    gap: 8px;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .theme-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    text-align: left;
+  }
+
+  .theme-card:hover:not(:disabled) {
+    border-color: var(--line-hover);
+    background: var(--panel-3);
+  }
+
+  .theme-card.active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .theme-preview {
+    height: 44px;
+    border-radius: calc(var(--radius-sm) - 2px);
+    border: 1px solid transparent;
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    overflow: hidden;
+  }
+
+  .tp-side {
+    padding: 5px;
+    border-right: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tp-main {
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .tp-bar {
+    height: 4px;
+    border-radius: 2px;
+    width: 72%;
+    display: block;
+  }
+
+  .tp-pill {
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    width: 85%;
+    display: block;
+  }
+
+  .theme-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .theme-desc {
+    font-size: 12px;
+    font-weight: 400;
   }
 
   .swatches {

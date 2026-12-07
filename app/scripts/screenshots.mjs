@@ -1,7 +1,8 @@
 // Screenshots of the interface for the README and the website (docs/screenshots) and the social
 // preview (docs/social-preview.png), from the preview build (vite.preview.config.ts, preview/fake.ts).
 // Output goes to SHOTS_DIR (default: docs/), created if missing: Chrome does not make folders.
-// Needs Chrome or Chromium: set CHROME to its path if it is not found.
+// Needs Chrome or Chromium (CHROME sets its path); if there is none, a Firefox-family browser is used (FIREFOX, else
+// firefox, zen-browser, librewolf).
 //   npm run screenshots
 import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
@@ -17,25 +18,44 @@ const config = resolve(app, "vite.preview.config.ts");
 
 // [file, page as the app's address says it, width, height]
 const shots = [
-  ["screenshots/keyboard-lighting.png", "index.html#keyboard:lighting", 1160, 780],
-  ["screenshots/keyboard-keys.png", "index.html#keyboard:keys", 1160, 780],
+  // The keyboard page is one screen: the drawn keyboard is at the top, the lighting and keys panels under it.
+  ["screenshots/keyboard-lighting.png", "index.html#keyboard:deck", 1160, 780],
+  ["screenshots/keyboard-keys.png", "index.html#keyboard:keymap", 1160, 780],
   ["screenshots/mouse-dpi.png", "index.html#mouse:performance", 1160, 780],
   ["screenshots/mouse-buttons.png", "index.html#mouse:buttons", 1160, 780],
   ["screenshots/mouse-lighting.png", "index.html#mouse:lighting", 1160, 780],
+  // For the website's Razer and Corsair pages: experimental devices, from ?devices=more.
+  ["screenshots/razer-mouse.png", "index.html?devices=more&quiet#peripheral:1532-0084", 1160, 780],
+  ["screenshots/corsair-mouse.png", "index.html?devices=more&quiet#corsair:1b7a", 1160, 780],
   ["social-preview.png", "social.html", 1280, 640],
+  // The README's picture at the top: the keyboard page with the mouse page in front of it.
+  ["screenshots/hero.png", "hero.html", 1500, 990],
 ];
 
 function chrome() {
   const names = process.env.CHROME ? [process.env.CHROME] : ["google-chrome-stable", "google-chrome", "chromium", "chromium-browser"];
   for (const name of names) {
-    if (spawnSync(name, ["--version"], { stdio: "ignore" }).status === 0) return name;
+    if (spawnSync(name, ["--version"], { stdio: "ignore" }).status === 0) return { bin: name };
   }
-  throw new Error("Chrome or Chromium not found: set CHROME");
+  if (!process.env.CHROME) {
+    const others = process.env.FIREFOX ? [process.env.FIREFOX] : ["firefox", "zen-browser", "librewolf"];
+    for (const name of others) {
+      if (spawnSync(name, ["--version"], { stdio: "ignore" }).status === 0) return { bin: name, firefox: true };
+    }
+  }
+  throw new Error("Chrome, Chromium or Firefox not found: set CHROME or FIREFOX");
 }
 
-const browser = chrome();
+// The query comes before the #, whatever the address already has.
+const withSettle = (page) => page.replace(/^([^#?]*)(\?[^#]*)?/, (_m, path, query) => path + (query ? query + "&settle" : "?settle"));
+
+const found = chrome();
+const browser = found.bin;
+const firefox = Boolean(found.firefox);
 await build({ configFile: config, root: app, logLevel: "warn" });
-const server = await preview({ configFile: config, root: app, logLevel: "warn" });
+// settle.js answers after two seconds: with ?settle the page's load event waits for it (Firefox, which has no time budget).
+const settle = { name: "settle", configurePreviewServer(s) { s.middlewares.use("/preview/settle.js", (_req, res) => setTimeout(() => { res.setHeader("content-type", "text/javascript"); res.end(""); }, 2000)); } };
+const server = await preview({ configFile: config, root: app, logLevel: "warn", plugins: [settle] });
 const base = server.resolvedUrls.local[0] + "preview/";
 // A profile of its own, so a Chrome the user has open is left alone.
 const profile = mkdtempSync(join(tmpdir(), "perihub-shots-"));
@@ -44,9 +64,10 @@ try {
     const out = join(docs, file);
     mkdirSync(dirname(out), { recursive: true });
     // Asynchronous: the preview server runs in this process and must keep answering.
-    await promisify(execFile)(
-      browser,
-      [
+    // Firefox: one at a time, the profile folder must exist already.
+    const args = firefox
+      ? ["--headless", "--no-remote", "--profile", profile, "--screenshot", out, `--window-size=${width},${height}`, base + withSettle(page)]
+      : [
         "--headless=new",
         "--disable-gpu",
         "--hide-scrollbars",
@@ -57,12 +78,12 @@ try {
         "--virtual-time-budget=5000",
         `--screenshot=${out}`,
         base + page,
-      ],
-      { timeout: 60_000 },
-    );
+      ];
+    await promisify(execFile)(browser, args, { timeout: 60_000 });
     console.log(file);
   }
 } finally {
   rmSync(profile, { recursive: true, force: true });
   await new Promise((done) => server.httpServer.close(done));
 }
+

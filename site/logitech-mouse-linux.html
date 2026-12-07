@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is there a Logitech G HUB for Linux?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Neither G HUB nor SteelSeries GG exists on Linux, which is why PeriHub was written for both Windows and Linux."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does PeriHub have to keep running?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Not for settings saved in the mouse: profiles, DPI, buttons and macros keep working with PeriHub closed. Software macros and app profiles need it running, and so does re-applying the DPI of receiver devices that have no onboard memory."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "It says permission denied. What now?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "With the AppImage or Flatpak, install the udev rule by hand: the command is in the USB permissions section of the README. The .deb, .rpm and Arch packages do it for you."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I run it next to Solaar or Piper?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PeriHub shows a warning when Solaar or logiops runs, because they may undo its DPI changes on receiver devices. Its README does not cover Piper, so use one tool at a time on a given mouse."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="alt" tabindex="-1">
+    <section class="alt-hero">
+      <div class="wrap">
+        <div class="page-bar">
+          <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">All devices</a></p>
+        </div>
+        <div class="hero-cols">
+          <div class="alt-text">
+            <h1>Configure a Logitech gaming mouse on Linux: DPI, buttons and lighting</h1>
+            <p class="lead">PeriHub sets DPI, buttons and lighting on supported <b>Logitech G mice</b> on Linux and saves them in the mouse. Below is what works today, and how it differs from Solaar and Piper.</p>
+            <!--include get-->
+            <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+          </div>
+          <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/mouse-dpi.png" width="1160" height="780" alt="PeriHub showing the five onboard profiles of a Logitech G502 HERO and its DPI levels"><figcaption>G502 HERO: profiles and DPI levels, in the same window on Windows and on Linux</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec board" id="models">
+      <div class="wrap">
+        <div class="board-head">
+          <h2>Logitech mice on Linux</h2>
+          <p>Each model has its own page with what PeriHub reads and changes on it.</p>
+        </div>
+        <ol class="levels" role="list">
+          <li class="level lv-ok">
+            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">3</span></h3>
+            <p class="level-means">Tested on real hardware.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
+            </ul>
+            <p class="level-note">On Linux the G502 HERO is tested. The G502 X Wireless and the G300 were confirmed by users on Windows; nobody has saved to either on Linux yet. A G502 X Wireless read on Linux had a newer firmware whose memory format PeriHub cannot write yet, so it stays read-only.</p>
+          </li>
+          <li class="level lv-dep">
+            <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse <span class="count">28</span></h3>
+            <p class="level-means">Set by the memory format each mouse reports.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g-pro.html">G Pro</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g403.html">G403</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g703.html">G703</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g903.html">G903</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g305.html">G305</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g604.html">G604</a></li>
+            </ul>
+            <p class="level-note">The G604 over Bluetooth is read only; use its LIGHTSPEED receiver to change it. Unifying receivers need an optional udev rule on Linux, because what you type on keyboards paired to them uses the same interface; Solaar's own rule already opens it.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+    <section class="alt-sec alt-why">
+      <div class="wrap">
+        <div class="why-cols">
+          <h2>G HUB has no Linux version</h2>
+          <div class="why-text">
+            <p>On Linux a Logitech mouse moves the pointer straight away. Changing its DPI steps, remapping the side buttons or choosing a light colour needs a tool that talks to the mouse's own settings, and Logitech's G HUB has no Linux version.</p>
+            <p>PeriHub was started by a G502 HERO owner who moved their gaming PC to Linux. The same app runs on Windows, and settings saved in the mouse follow it to any PC.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec does with-shot">
+      <div class="wrap">
+        <h2>How it works on Linux</h2>
+        <div class="does-cols">
+          <ul class="rows" role="list">
+            <li><h3>Install</h3><p>A .deb (Debian, Ubuntu), an .rpm (Fedora, openSUSE), a Flatpak, an AppImage, or the <code>perihub-bin</code> package built from the repository on Arch and CachyOS.</p></li>
+            <li><h3>USB access</h3><p>The .deb and .rpm install a udev rule. With the AppImage or Flatpak you add it by hand. It covers only the devices PeriHub knows, and only for the user at the screen.</p></li>
+            <li><h3>Change settings</h3><p>Pick a profile, then change DPI, buttons and lighting. DPI and lighting are previewed live; nothing is written until you press <b>Save to mouse</b>, and a backup is kept.</p></li>
+            <li><h3>App profiles</h3><p>The mouse profile can follow the game in focus, on Hyprland, KDE Plasma and GNOME. Other Linux desktops are not covered yet.</p></li>
+          </ul>
+          <figure class="shot"><img src="%%ROOT%%screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="PeriHub showing the lighting of a Logitech G502 HERO, with the colour cycle effect"><figcaption>G502 HERO: lighting</figcaption></figure>
+        </div>
+        <p class="sec-after">On the G502 HERO that means up to 5 DPI levels from 100 to 25600, polling rate up to 1000 Hz, 11 buttons plus G-Shift, macros, and the logo and DPI indicator lights. The G300 keeps three profiles with 8 light colours, report rate and 4 DPI levels (confirmed on Windows so far).</p>
+      </div>
+    </section>
+    <section class="alt-sec does">
+      <div class="wrap">
+        <h2>PeriHub, Solaar and Piper</h2>
+        <div class="does-cols">
+          <ul class="rows" role="list">
+            <li><h3>Solaar</h3><p>A Linux manager for many Logitech keyboards and mice on Unifying, Bolt, Lightspeed or Nano receivers, and many on USB or Bluetooth. Its own README lists pairing, device settings, custom buttons and rules. See <a href="https://github.com/pwr-Solaar/Solaar">Solaar</a>.</p></li>
+            <li><h3>Piper</h3><p>A GTK app for gaming mice that is a frontend to the ratbagd service from libratbag, so its device list is libratbag's, which per its README covers devices from Logitech, Etekcity, GSkill, Roccat and SteelSeries. See <a href="https://github.com/libratbag/piper">Piper</a>.</p></li>
+            <li><h3>PeriHub</h3><p>One app for Windows and Linux and for several brands. Three Logitech mice are tested on real hardware; the rest depend on the memory format they report. Writes are backed up and read back.</p></li>
+          </ul>
+        </div>
+        <p class="sec-after">Solaar is built for receivers and pairing, and PeriHub never sends a receiver's pairing commands. PeriHub also builds on libratbag's published documentation of Logitech's protocol, and credits it in its README. We have not compared the three feature by feature, so check each project's own pages for your exact mouse.</p>
+      </div>
+    </section>
+    <section class="alt-sec closing">
+      <div class="wrap">
+        <div class="closing-cols faq-only">
+          <div class="faq-col">
+            <h2>Questions</h2>
+            <div class="faq">
+              <details><summary>Is there a Logitech G HUB for Linux?</summary><p>No. Neither G HUB nor SteelSeries GG exists on Linux, which is why PeriHub was written for both Windows and Linux.</p></details>
+              <details><summary>Does PeriHub have to keep running?</summary><p>Not for settings saved in the mouse: profiles, DPI, buttons and macros keep working with PeriHub closed. Software macros and app profiles need it running, and so does re-applying the DPI of receiver devices that have no onboard memory.</p></details>
+              <details><summary>It says permission denied. What now?</summary><p>With the AppImage or Flatpak, install the udev rule by hand: the command is in the <a href="https://github.com/hex-dump/perihub#usb-permissions">USB permissions</a> section of the README. The .deb, .rpm and Arch packages do it for you.</p></details>
+              <details><summary>Can I run it next to Solaar or Piper?</summary><p>PeriHub shows a warning when Solaar or logiops runs, because they may undo its DPI changes on receiver devices. Its README does not cover Piper, so use one tool at a time on a given mouse.</p></details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

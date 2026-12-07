@@ -6,7 +6,7 @@
 RELEASED.json is site/devices.json of the latest release, BRANCHES.json the devices of each test/* branch
 (tools/test-branch-devices.sh); main's site/devices.json is read from the checkout. Without --apply the board is
 printed; with it, the issue with the marker is edited (made, pinned and locked the first time), only when its text
-changes. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
+changes, and a request whose device is written (in the latest release or on main) loses its "ready to add" label. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
 """
 
 import json
@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from triage import fields, next_steps, usb_id  # noqa: E402
+from triage import fields, find, knows, next_steps, request_ids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "hex-dump/perihub"
@@ -54,21 +54,30 @@ def matches(device: dict, issue: dict) -> bool:
     return device["brand"].lower() in issue["title"].lower() or device["name"].lower() in issue["title"].lower()
 
 
+def asked_ids(issue: dict) -> list[str]:
+    """The ids a request gives, PeriHub's own report first (tools/triage.py request_ids)."""
+    answers = fields(issue.get("body") or "")
+    reported, typed = request_ids(answers, answers.get("What PeriHub saw", ""))
+    return reported or typed
+
+
 def place(
     issue: dict, released: list[dict], main: list[dict], branches: dict[str, list[dict]], upstream: dict[str, list[str]]
 ) -> tuple[str, str]:
     """The group of a device request, and a short note (level, branch...)."""
     labels = {label["name"] for label in issue["labels"]}
     answers = fields(issue.get("body") or "")
-    usb = usb_id(answers.get("USB ID (vendor:product)", ""))
+    ids = asked_ids(issue)
+    usb = ids[0] if ids else None
     if usb:
         for group, devices in (("released", released), ("next", main)):
-            known = [d for d in devices if usb in d["usb_ids"]]
-            if known and not matches(known[0], issue):
+            # Every id the catalogue gives a device (behind a receiver, over Bluetooth), as the triage reads them.
+            hit = find(ids, devices)
+            if hit and not matches(hit[0], issue):
                 return "other", "the USB ID given is of another device"
-            if known:
-                return group, LEVEL_WORDS.get(known[0]["level"], known[0]["level"])
-        having = sorted(b for b, ds in branches.items() if any(usb in d["usb_ids"] for d in ds))
+            if hit:
+                return group, LEVEL_WORDS.get(hit[0]["level"], hit[0]["level"])
+        having = sorted(b for b, ds in branches.items() if any(knows(usb, d) for d in ds))
         if having:
             return "branch", f"`{having[0]}`"
     if "ready to add" in labels:
@@ -78,8 +87,28 @@ def place(
     if usb:
         # Older requests, from before the labels: what the triage would say today.
         _, label = next_steps(usb, "", main, upstream, branches, answers.get("What PeriHub saw", ""))
-        return ("writing" if label == "ready to add" else "recording"), ""
+        return {"ready to add": "writing", "needs captures": "recording"}.get(label, "other"), ""
     return "other", "no USB ID yet"
+
+
+def written(
+    issues: list[dict],
+    released: list[dict],
+    main: list[dict],
+    branches: dict[str, list[dict]],
+    upstream: dict[str, list[str]] | None = None,
+) -> list[int]:
+    """The requests still labelled "ready to add" whose device is written: in the latest release or on main. The label
+    says a maintainer still has work to do (tools/remind.py reads it so too), and the triage only puts it on a new
+    issue, so nothing else takes it off."""
+    out = []
+    for issue in sorted(issues, key=lambda i: i["number"]):
+        labels = {label["name"] for label in issue["labels"]}
+        if "pull_request" in issue or "device request" not in labels or "ready to add" not in labels:
+            continue
+        if place(issue, released, main, branches, upstream or {})[0] in ("released", "next"):
+            out.append(issue["number"])
+    return out
 
 
 def board(
@@ -96,7 +125,7 @@ def board(
         if "pull_request" in issue or "device request" not in labels or "wontfix" in labels:
             continue
         group, note = place(issue, released, main, branches, upstream or {})
-        usb = usb_id(fields(issue.get("body") or "").get("USB ID (vendor:product)", "")) or "?"
+        usb = (asked_ids(issue) or ["?"])[0]
         notes = [n for n in (note, "⏳ waiting for an answer" if "waiting for reporter" in labels else "") if n]
         rows[group].append(f"| #{issue['number']} | {name_of(issue)} | `{usb}` | {' · '.join(notes)} |")
     total = sum(len(r) for r in rows.values())
@@ -132,9 +161,16 @@ def main() -> None:
     issues = [json.loads(line) for line in out.splitlines() if line.strip()]
     upstream = json.loads((ROOT / "tools/upstream-seen.json").read_text())
     text = board(issues, released, main_devices, branches, datetime.now(timezone.utc), upstream)
+    done = written(issues, released, main_devices, branches, upstream)
     if not apply:
         print(text)
+        if done:
+            print("\n\"ready to add\" to take off: " + ", ".join(f"#{n}" for n in done))
         return
+    # Before the board: its group does not hang on this label once the device is written, so the text stays the same.
+    for number in done:
+        gh("issue", "edit", str(number), "--repo", REPO, "--remove-label", "ready to add")
+        print(f"#{number}: \"ready to add\" taken off, the device is written")
     found = gh("issue", "list", "--repo", REPO, "--state", "open", "--search", f"in:title {TITLE}", "--json", "number,body,title")
     mine = [i for i in json.loads(found) if MARK in (i["body"] or "") and i["title"] == TITLE]
     # The time line changes every run: compare without it, so the issue is only edited when something moved.

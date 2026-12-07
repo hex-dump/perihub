@@ -68,7 +68,9 @@ recording and removed after it.
 - **Install.** It installs it, registers the filter driver (`USBPcap.inf`, DefaultInstall) and restarts
   the USB host controllers, so no restart of Windows is needed.
 - **Record.** It records the root hubs that have the device with USBPcapCMD, reading each capture through a
-  pipe, and keeps only the device.
+  pipe, and keeps only the device (also at a new address, when it is reset or plugged in again). The steps
+  start only once USBPcapCMD really captures: before that it asks every device on the root hub for its
+  descriptors, which can take from a few seconds to more than a minute, and nothing is captured meanwhile.
 - **Remove.** At the end it removes USBPcap completely, whatever happened (also on an error or a cancel,
   or when PeriHub closes): USBPcap out of the USB class's UpperFilters (other filters stay), the
   controllers restarted again, its service deleted, `USBPcap.sys`, its Program Files folder and its Apps
@@ -98,7 +100,7 @@ Only the transfers between this device and the official software, one line each 
 
 | Kept | Always left out |
 |---|---|
-| The control requests the software sends: SET_REPORT, GET_REPORT, vendor requests | Every other device on the bus |
+| The control requests the software sends: SET_REPORT, GET_REPORT, vendor requests | Every other device on the bus (in a step where the device sent and received nothing, only the other devices' USB ids and how many packets each had) |
 | Reports from the device's vendor-specific interfaces | Sound and video |
 | Reports whose id belongs to a vendor-defined collection of the interface's HID report descriptor | The string descriptors that can hold the serial number |
 | | Key presses, mouse movements and media keys, and any report that cannot be told apart from them |

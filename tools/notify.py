@@ -8,8 +8,8 @@
       already on main or on another origin/test/* branch are not new. A plain "#N" does nothing.
   notify.py release VERSION RELEASE_URL [--notes FILE] [--apply]
       VERSION is published: one comment on each open issue the CHANGELOG notes of that version name,
-      quoting those lines, unless the maintainer commented since the previous release that the fix
-      ships (next version, will ship, fixed in...). It mentions switching from a test build only if
+      quoting those lines (also when the maintainer said it would ship: that comment promised this
+      one). The CHANGELOG names an issue as "issue #N" or as a link to it. It mentions switching from a test build only if
       an automatic test build comment was posted since the previous release.
   notify.py waiting EVENT.json [--apply]
       the issue_comment event: the maintainer asked something, so the issue is waiting for its
@@ -180,24 +180,20 @@ def previous_tag(version: str) -> str | None:
     return max(older, key=key) if older else None
 
 
-# A maintainer comment that already promised the fix: "will ship", "in the next version/release",
-# "fixed in", "coming in". Deliberately loose, a false match only means one comment less.
-PROMISED = re.compile(
-    r"\b(next (release|version|update)|will (ship|be (in|part of|included|released|fixed|out))|"
-    r"(ships|shipping|included|fixed|coming|landing|lands) in|in the (next|upcoming) )",
-    re.I,
-)
 MAX_LINE = 160
 
 
 def changelog_lines(notes: str) -> dict[int, list[str]]:
-    """For each issue number, the CHANGELOG lines of the notes that name it, as plain short text."""
+    """For each issue number, the top-level CHANGELOG bullets of the notes that name it, as plain short text.
+    Indented <details> paragraphs are skipped so incidental examples ("as #80 was") do not notify other issues."""
     out: dict[int, list[str]] = {}
     for line in notes.splitlines():
-        if not line.strip() or line.startswith("#"):
+        if not line.startswith(("- ", "* ")):
             continue
-        # Only "issue #N", "issues #N and #M": other "#N" are pull requests of other projects.
+        # Only "issue #N", "issues #N and #M" and links to this repository's issues ("[#N](…/issues/N)"):
+        # other "#N" are pull requests of other projects.
         named = re.findall(r"issues? #\d{1,6}(?:(?:,| and|, and) #\d{1,6})*", line, re.I)
+        named += [f"#{n}" for n in re.findall(rf"github\.com/{REPO}/issues/(\d{{1,6}})\b", line)]
         for number in refs(" ".join(named)):
             text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line.strip().lstrip("-* ").strip())
             text = re.sub(r"[*_`]", "", text)
@@ -210,10 +206,30 @@ def changelog_lines(notes: str) -> dict[int, list[str]]:
     return out
 
 
+def active_test_issues(base: str = "origin/main") -> set[int]:
+    """Issues that still have an unmerged test/* branch waiting on them (with non-CHANGELOG changes over base)."""
+    found: set[int] = set()
+    try:
+        refs_out = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/test/")
+    except subprocess.CalledProcessError:
+        return found
+    for ref in refs_out.split():
+        # Skip branches whose non-CHANGELOG tree is already identical to base.
+        if subprocess.run(["git", "diff", "--quiet", base, ref, "--", ".", ":!CHANGELOG.md"], capture_output=True).returncode == 0:
+            continue
+        try:
+            log = git("log", "--format=%B", f"{base}..{ref}")
+        except subprocess.CalledProcessError:
+            continue
+        found.update(trailers(log))
+    return found
+
+
 def release(version: str, url: str, notes: str, apply: bool) -> None:
     mark = f"<!-- perihub-release:{version} -->"
     previous = previous_tag(version)
     since = when(git("log", "-1", "--format=%cI", previous).strip()) if previous else None
+    still_testing = active_test_issues()
     # Only the issues the CHANGELOG of this version names: there is a line to quote for them.
     for number, lines in changelog_lines(notes).items():
         if not open_issue(number):
@@ -224,12 +240,9 @@ def release(version: str, url: str, notes: str, apply: bool) -> None:
             print(f"#{number}: already told about {version}")
             continue
         recent = [c for c in comments if since is None or when(c["created_at"]) > since]
-        if any(c["user"]["login"] == MAINTAINER and PROMISED.search(c["body"]) for c in recent):
-            print(f"#{number}: the maintainer already said it ships")
-            continue
-        quoted = "\n".join(f"> {t}" for t in lines[:1])
+        quoted = "\n".join(f"> {t}" for t in dict.fromkeys(lines))
         body = f"{version} has this: {url}\n\n{quoted}"
-        if any(TESTBUILD_MARK in c["body"] for c in recent):
+        if number not in still_testing and any(TESTBUILD_MARK in c["body"] for c in recent):
             body += "\n\nIf you were using the test build, you can switch to the release."
         body += f"\n\n{mark}"
         print(f"#{number}: comment about {version}")

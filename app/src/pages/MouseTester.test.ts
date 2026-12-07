@@ -40,7 +40,7 @@ describe("MouseTester", () => {
 
   it("flags a press that follows the last one too fast", async () => {
     render(MouseTester);
-    const pad = screen.getByLabelText("Click here");
+    const pad = screen.getByLabelText("Mouse click test area");
     press(pad, 1000);
     expect(await screen.findByText(/No unwanted double clicks/)).toBeTruthy();
     press(pad, 1020);
@@ -49,7 +49,7 @@ describe("MouseTester", () => {
 
   it("does not flag slow clicks", async () => {
     render(MouseTester);
-    const pad = screen.getByLabelText("Click here");
+    const pad = screen.getByLabelText("Mouse click test area");
     press(pad, 1000);
     press(pad, 1200);
     expect(await screen.findByText(/No unwanted double clicks/)).toBeTruthy();

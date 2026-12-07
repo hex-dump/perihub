@@ -1,7 +1,7 @@
 # Logitech HID++ devices on their own USB connection
 
 How PeriHub finds and reads a Logitech HID++ 2.0 device that is not behind a receiver: a keyboard on its
-USB cable. PeriHub is for mice and keyboards only; headsets are out of scope. The code is
+USB cable, or one connected over Bluetooth Low Energy (issue #181). PeriHub is for mice and keyboards only; headsets are out of scope. The code is
 `crates/perihub-core/src/hidpp/direct.rs` (the table and the probe) and `direct_devices` / `poll_direct` in
 `crates/perihub-core/src/manager.rs`. What is read once the device answers is the same as for a device
 behind a receiver that PeriHub knows only by its features (`UnsupportedDevice` in
@@ -25,12 +25,19 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 |---|---|---|---|
 | PRO K/DA keyboard, on its cable | `046d:c339` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0006` (keyboard), `000c/0001` (consumer keys), `ff43/0602`, `ff43/0604` |
+| PRO X RAPID keyboard, on its cable | `046d:c35b` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
+| | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
+| G815 keyboard, on its cable (issue #212, not seen by PeriHub yet) | `046d:c33f` | 1 | `ff43/0602` (20-byte reports) and `ff43/0604` (64-byte) from OpenRGB's detection; g810-led claims the same interface 1 to send its `11` reports. **A keyboard too**: a Linux log of a G815 (Manjaro forum, "Message about keyboard constantly pops up in journalctl") shows `hid-generic 0003:046D:C33F.10B3: input,hiddev98,hidraw6: USB HID v1.11 Keyboard` on `usb-…-6/input1`, with the input devices "Logitech G815 RGB MECHANICAL GAMING KEYBOARD Keyboard" and "… Mouse" on `1-6:1.1`: interface 1 has a keyboard collection and one hidraw node (so, on Linux, the typing) |
+| MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
 
-No public source says which `ff43` usage holds which report, so PeriHub does not rely on the usage numbers.
 On Windows each collection has a path of its own, and a write to a collection whose descriptor has no
-report with that id fails at once (hidapi gives an error). PeriHub tries the HID++ collections of the
-interface in turn, `ff43` before `ff00`, the higher usage first, and keeps the first where the device
-answers. Solaar does something similar on Windows: it asks each collection for an input report `10` of
+report with that id fails at once (hidapi gives an error), before anything reaches the device. On the
+PRO K/DA (issue #40, Windows) `ff43/0604` refused the long report with "WriteFile: Incorrect function" and
+`ff43/0602` answered "HID++ 4.2": as on the G213, whose descriptor gives `0602` the long report (id `11`,
+20 bytes) and `0604` the 64-byte one (id `12`, see logitech-g213.md). PeriHub tries the HID++ collections
+of the interface in turn, those known to carry the long report first (`ff43/0602`, `ff00/0002`), then
+`ff43` before `ff00`, the higher usage first, and keeps the first where the device answers. Solaar does something similar on Windows: it asks each collection for an input report `10` of
 7 bytes and `11` of 20 bytes, and takes those that have them as short and long HID++ collections.
 
 On Linux one hidraw node holds every collection of an interface, so the HID++ collections of interface 1
@@ -39,6 +46,12 @@ keyboard's typing: a collection whose path is shared with a keyboard collection 
 skipped, and on a model marked as such in the table a collection whose usage hidapi could not read
 (usage page 0) is skipped too. The udev rule leaves that keyboard closed. On Windows the HID++
 collection is opened on its own, and the keyboard's collections are never opened.
+
+Over Bluetooth Low Energy there is no USB interface number: the system lists each collection with a path of its own
+on Windows, and the HID++ one (`ff43/0202`, only the long report) is opened like a Bluetooth mouse's
+(`HidppDevice::over_bluetooth`: the device may answer on index `00` to a request sent to `ff`). On Linux one
+hidraw node holds the three collections, so the keyboard's typing is on it: PeriHub does not open it, as for the
+PRO K/DA. The device sleeps when idle and does not answer; PeriHub asks again every 30 seconds.
 
 ## The device index
 
@@ -53,7 +66,7 @@ the index is the receiver's slot. Without a receiver:
 PeriHub asks at `ff`, with the root's "get protocol version" (feature index 0, function 1, a read
 that changes nothing, with `5a` as the ping byte the device sends back). A device that answers with
 version 2 or newer is read; anything else (an error, a HID++ 1.0 answer, no answer within a second) goes
-into the test report as it came, as "usage page ff43, usage 0604, index ff: HID++ 4.2", and the next
+into the test report as it came, as "usage page ff43, usage 0602, index ff: HID++ 4.2", and the next
 collection is tried. A device that has not answered is asked again every 30 seconds.
 
 ## What is sent
@@ -71,6 +84,12 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 | `8070` colour LED effects | 0 zone count, 1 zone info, 2 effect info | the zones, their location and the effects each offers |
 | `8040`, `8071`, `8081`, `4540` | the reads of [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md) | brightness, zones and effects, startup effect, light timers, who drives the lights, per-key bitmap, layout |
 | `2201`, `8060`, `8100` | 1; 0; 0 | DPI range, polling rates, onboard memory description, if listed |
+| `1814`, `1982` | 0; 0 and 2 | the hosts and the backlight, see [logitech-keyboard-state.md](logitech-keyboard-state.md) |
 
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
+
+**The G815 is the one exception** (`DirectModel::drive`, issue #212): it is read first with these reads, and then
+gets what a G915 behind its receiver gets, as experimental: the lights in host mode and the G, M and MR keys (see
+[logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). The connection opens
+read-only, and only the Host access of a keyboard whose features allow it lifts that, after the No warranty box.

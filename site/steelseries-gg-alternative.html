@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Which SteelSeries devices are fully supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The Apex 3 TKL and Apex Pro keyboards and the Rival 700 / Rival 710 mouse have been tested on real hardware. The Apex 7, 7 TKL, 5 and the other 32 mice are experimental, and the Apex 3 is recognized only."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I keep SteelSeries GG running?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Quit it and turn off its autostart: two programs talking to the same device get in each other's way."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does my Apex 3 TKL go back to the rainbow when PeriHub is closed?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The Apex 3 TKL does not store colours, with GG too. PeriHub reapplies them as soon as it sees the keyboard, and keeps running in the tray when you close its window."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it work on Linux?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, for the Apex 3 TKL. Reactive lighting and macro keys need an optional udev rule that PeriHub offers to install, with a warning about what it allows."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="alt" tabindex="-1">
+    <section class="alt-hero">
+      <div class="wrap">
+        <div class="page-bar">
+          <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">All devices</a></p>
+        </div>
+        <div class="hero-cols">
+          <div class="alt-text">
+            <h1>A free, open-source SteelSeries GG alternative for Windows and Linux</h1>
+            <p class="lead">PeriHub fully supports the <b>SteelSeries Apex 3 TKL</b>: lighting, brightness, key remapping and macros, tested on real hardware. Other SteelSeries keyboards and mice are recognized, with the limits below.</p>
+            <!--include get-->
+            <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+          </div>
+          <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/keyboard-lighting.png" width="1160" height="780" alt="PeriHub showing the lighting zones of a SteelSeries Apex 3 TKL"><figcaption>Apex 3 TKL: lighting</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec board" id="models">
+      <div class="wrap">
+        <div class="board-head">
+          <h2>SteelSeries devices in PeriHub</h2>
+          <p>Each model has its own page with what PeriHub reads and changes on it.</p>
+        </div>
+        <ol class="levels" role="list">
+          <li class="level lv-ok">
+            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">3</span></h3>
+            <p class="level-means">Tested on real hardware.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/steelseries-apex-3-tkl.html">Apex 3 TKL</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-apex-pro.html">Apex Pro</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-rival-700-rival-710.html">Rival 700 / Rival 710</a></li>
+            </ul>
+            <p class="level-note">The Apex 3 TKL is tested on Windows and on Linux; users confirmed the Apex Pro and the Rival 700 / Rival 710 on Windows.</p>
+          </li>
+          <li class="level lv-test">
+            <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
+            <p class="level-means">Nobody has tried them yet.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/steelseries-apex-7.html">Apex 7</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-apex-7-tkl.html">Apex 7 TKL</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-apex-5.html">Apex 5</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-aerox-3.html">Aerox 3</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-prime.html">Prime</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-rival-3.html">Rival 3</a></li>
+              <li><a href="%%ROOT%%devices/steelseries-sensei-ten.html">Sensei TEN</a></li>
+            </ul>
+            <p class="level-note">The Apex 7, 7 TKL and 5 can have their brightness changed, plus one colour and a display picture sent without saving. The other 32 SteelSeries mice (Rival, Sensei, Aerox, Prime, Kana, Kinzu) cannot report their settings, so DPI, polling rate and colours are sent one at a time and never saved.</p>
+          </li>
+          <li class="level lv-ro">
+            <h3><span class="led ro" aria-hidden="true"></span>Recognized</h3>
+            <p class="level-means">PeriHub sends it nothing yet.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a></li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+    </section>
+    <section class="alt-sec alt-why">
+      <div class="wrap">
+        <div class="why-cols">
+          <h2>GG, Linux and the Apex 3 TKL</h2>
+          <div class="why-text">
+            <p>To light a keyboard or move a key you install SteelSeries GG. Neither GG nor Logitech's G HUB exists on Linux, and PeriHub started to fix that for one desk with an Apex 3 TKL and a G502 HERO.</p>
+            <p>Key remapping is saved in the keyboard, so it works without PeriHub. Lighting on the Apex 3 TKL is not stored by the keyboard, with GG too, so PeriHub reapplies it as soon as it sees the keyboard and waits in the tray with the window closed.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec does with-shot">
+      <div class="wrap">
+        <h2>What you can change on the Apex 3 TKL</h2>
+        <div class="does-cols">
+          <ul class="rows" role="list">
+            <li><h3>Lighting</h3><p>8 zones: static, gradient, breathing, colour cycle, wave, reactive (the zone of each key you press lights up), built-in rainbow, or off.</p></li>
+            <li><h3>Key remapping</h3><p>Any key, on the normal layer and on the layer you get while holding the SteelSeries key, shown in the layout PeriHub detects: ANSI, ISO, JIS or ABNT2.</p></li>
+            <li><h3>Brightness and macros</h3><p>Brightness from 0 to 100% in 17 steps, in sync with SteelSeries + F11/F12. A key such as SteelSeries + 1 can start a software macro run by PeriHub.</p></li>
+          </ul>
+          <figure class="shot"><img src="%%ROOT%%screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="PeriHub showing the key remapping of a SteelSeries Apex 3 TKL"><figcaption>Apex 3 TKL: key remapping</figcaption></figure>
+        </div>
+        <p class="sec-after">On Linux, reactive lighting and macro keys need a second udev rule. With it installed, every program running under your user account can read what you type on that keyboard, so install it only if you want those features.</p>
+      </div>
+    </section>
+    <section class="alt-sec closing">
+      <div class="wrap">
+        <div class="closing-cols">
+          <div class="limits-col">
+            <h2>Not there yet</h2>
+            <ul class="limit-list">
+              <li>GameSense is not available yet. SteelSeries Sonar and Moments are out of scope.</li>
+              <li>Key actuation points (OmniPoint), key remapping, macros and onboard profiles of the Apex Pro, 7, 7 TKL and 5 have no public source yet.</li>
+              <li>No macOS, and the Windows installer is not code-signed yet.</li>
+            </ul>
+          </div>
+          <div class="faq-col">
+            <h2>Questions</h2>
+            <div class="faq">
+              <details><summary>Which SteelSeries devices are fully supported?</summary><p>The Apex 3 TKL and Apex Pro keyboards and the Rival 700 / Rival 710 mouse have been tested on real hardware. The Apex 7, 7 TKL, 5 and the other 32 mice are experimental, and the Apex 3 is recognized only.</p></details>
+              <details><summary>Can I keep SteelSeries GG running?</summary><p>No. Quit it and turn off its autostart: two programs talking to the same device get in each other's way.</p></details>
+              <details><summary>Why does my Apex 3 TKL go back to the rainbow when PeriHub is closed?</summary><p>The Apex 3 TKL does not store colours, with GG too. PeriHub reapplies them as soon as it sees the keyboard, and keeps running in the tray when you close its window.</p></details>
+              <details><summary>Does it work on Linux?</summary><p>Yes, for the Apex 3 TKL. Reactive lighting and macro keys need an optional udev rule that PeriHub offers to install, with a warning about what it allows.</p></details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

@@ -214,6 +214,7 @@ pub fn render(path: &str, old: &str, devices: &[Device]) -> String {
         "table" => block(table(devices, selector).lines().map(str::to_owned), indent),
         "names" => block(names(devices, selector).lines().map(str::to_owned), indent),
         "count" => select::names(devices, selector).len().to_string(),
+        "brands" => select::brands(devices, selector).to_string(),
         _ => panic!("{path}: unknown generated block {kind:?}"),
     })
 }

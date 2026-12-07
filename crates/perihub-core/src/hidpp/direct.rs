@@ -1,5 +1,5 @@
-//! Logitech HID++ 2.0 devices on a USB connection of their own, without a receiver, such as a
-//! keyboard on its cable. PeriHub only reads them until someone tests one: nothing but the reads of
+//! Logitech HID++ 2.0 devices on a connection of their own, without a receiver, such as a keyboard on
+//! its USB cable, or one connected over Bluetooth Low Energy. PeriHub only reads them until someone tests one: nothing but the reads of
 //! [`super::READ_ONLY_CALLS`] is ever sent (docs/protocols/logitech-usb-hidpp.md).
 //!
 //! Newer Logitech devices put HID++ in collections of the vendor usage page 0xFF43 instead of
@@ -29,7 +29,8 @@ pub struct DirectModel {
     pub product_id: u16,
     pub name: &'static str,
     pub kind: DirectKind,
-    /// The USB interface with the HID++ collections, as the device reports them.
+    /// The USB interface with the HID++ collections, as the device reports them. -1 for a device over
+    /// Bluetooth, which has no interface number.
     pub interface: i32,
     /// How it connects, as its page and its test report say it.
     pub connection: &'static str,
@@ -37,9 +38,16 @@ pub struct DirectModel {
     /// every collection of an interface: PeriHub never opens it there, and the udev rule leaves it
     /// closed. On Windows the HID++ collection has a path of its own.
     pub typing: bool,
+    /// Connected over Bluetooth Low Energy: `product_id` is the id it has there, and its HID++ collection is
+    /// asked like a Bluetooth mouse's (`HidppDevice::over_bluetooth`).
+    pub bluetooth: bool,
+    /// PeriHub gives the keyboard what it gives one behind a receiver that it knows by its features: the lights
+    /// in host mode and the G, M and MR keys, as experimental, behind the No warranty box (everything else is
+    /// only read). Without it the connection is read-only, nothing is ever sent but reads.
+    pub drive: bool,
 }
 
-/// The devices PeriHub reads on their own USB connection. Interfaces and collections come from the
+/// The devices PeriHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
 pub const DIRECT: &[DirectModel] = &[
     // Issue #40: interface 0 keyboard; interface 1 keyboard, consumer keys and HID++ (FF43, usages
@@ -51,6 +59,47 @@ pub const DIRECT: &[DirectModel] = &[
         interface: 1,
         connection: "USB cable",
         typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #146: interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
+    // only HID++ (FF00, usages 0001 and 0002), so no typing shares it.
+    DirectModel {
+        product_id: 0xC35B,
+        name: "PRO X RAPID",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #181 (Windows): connected over Bluetooth, which gives no interface number. Its collections are the
+    // keyboard (0001/0006), consumer keys (000c/0001) and HID++ (ff43/0202, the long report only). On Linux one
+    // hidraw node holds all three, so typing shares it.
+    DirectModel {
+        product_id: 0xB369,
+        name: "MX Keys Mini",
+        kind: DirectKind::Keyboard,
+        interface: -1,
+        connection: "Bluetooth connection",
+        typing: true,
+        bluetooth: true,
+        drive: false,
+    },
+    // Issue #212: the G815 on its cable. Its HID++ collections are 0xFF43 usages 0602 (20-byte reports) and 0604
+    // (64-byte) on interface 1 (OpenRGB's detection; g810-led claims interface 1 as well). A Linux log of a G815 (Manjaro
+    // forum) shows a keyboard input on interface 1, so it carries typing: closed on Linux (on Windows the HID++
+    // collection has a path of its own).
+    DirectModel {
+        product_id: 0xC33F,
+        name: "G815",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: true,
     },
 ];
 
@@ -81,6 +130,34 @@ impl DirectModel {
     }
 }
 
+/// The lines of a test report that show the report descriptors of a device's interfaces (one per interface,
+/// `(interface number, descriptor)`): the top-level collections as `usage page/usage`, a keyboard one marked, and
+/// the descriptor in hex. They tell whether an interface carries what is typed (a `0001/0006` collection) without
+/// anyone opening it: on Linux the descriptors come from sysfs.
+pub fn descriptor_lines(nodes: &[(i32, Vec<u8>)]) -> Vec<String> {
+    let mut nodes: Vec<&(i32, Vec<u8>)> = nodes.iter().collect();
+    nodes.sort();
+    nodes
+        .into_iter()
+        .map(|(interface, descriptor)| {
+            let top = crate::hid_descriptor::summarize(descriptor).map_or_else(
+                || "collections not read".to_owned(),
+                |collections| {
+                    collections
+                        .iter()
+                        .map(|c| {
+                            let keyboard = if (c.usage_page, c.usage) == (0x0001, 0x0006) { " (keyboard)" } else { "" };
+                            format!("{:04x}/{:04x}{keyboard}", c.usage_page, c.usage)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                },
+            );
+            format!("interface {interface}: {top}; hex {}", crate::hid_descriptor::hex(descriptor))
+        })
+        .collect()
+}
+
 /// What its page and test report show of a device that has not answered yet: its name from the
 /// table, and `why` among what could not be read.
 pub fn not_read(model: &DirectModel, why: String) -> UnsupportedDevice {
@@ -101,6 +178,8 @@ pub fn not_read(model: &DirectModel, why: String) -> UnsupportedDevice {
         onboard: None,
         lighting: None,
         layout: None,
+        easy_switch: None,
+        backlight: None,
         led_zones: Vec::new(),
         battery: None,
         battery_reply: None,
@@ -121,23 +200,37 @@ pub fn hidpp_collection(usage_page: u16) -> bool {
     matches!(usage_page, USAGE_PAGE_HIDPP | USAGE_PAGE_HIDPP_OLD | 0)
 }
 
-/// The order the collections are tried in: 0xFF43 first, then the higher usages, which on the
-/// devices seen so far are the long reports' collections.
-pub fn try_order(usage_page: u16, usage: u16) -> (bool, Reverse<u16>) {
-    (usage_page != USAGE_PAGE_HIDPP, Reverse(usage))
+/// The collections known to carry the long HID++ report (id 0x11, 20 bytes): 0xFF00/0x0002 on the
+/// older devices and the receivers, 0xFF43/0x0602 on the newer ones (the G213's descriptor,
+/// docs/protocols/logitech-g213.md, and the PRO K/DA's answers in issue #40), and 0xFF43/0x0202 on the
+/// ones over Bluetooth (the descriptor of the MX Keys Mini, issue #181, and of the G604, issue #43). 0xFF43/0x0604 carries
+/// the 64-byte report (id 0x12) instead: Windows refuses a long report there before anything reaches
+/// the device ("Incorrect function").
+pub fn long_collection(usage_page: u16, usage: u16) -> bool {
+    matches!((usage_page, usage), (USAGE_PAGE_HIDPP, 0x0602 | 0x0202) | (USAGE_PAGE_HIDPP_OLD, 0x0002))
+}
+
+/// The order the collections are tried in: those known to carry the long report first, then 0xFF43
+/// before 0xFF00, the higher usages first.
+pub fn try_order(usage_page: u16, usage: u16) -> (bool, bool, Reverse<u16>) {
+    (!long_collection(usage_page, usage), usage_page != USAGE_PAGE_HIDPP, Reverse(usage))
 }
 
 /// Asks the device for its HID++ version (a read: root function 1) at each of [`INDEXES`], on a
 /// collection `open` opens again for every try, and returns the device at the first index where it
 /// answers as HID++ 2.0 or newer, read-only. Every answer goes into `answers` for the test report,
 /// as "`label`, index ff: HID++ 4.2". A collection that refuses the write is not asked again.
+/// `bluetooth`: the device is connected over Bluetooth Low Energy (see [`DirectModel::bluetooth`]).
 pub fn connect(
     open: &mut dyn FnMut() -> Result<Box<dyn Transport>>,
     label: &str,
+    bluetooth: bool,
     answers: &mut Vec<String>,
 ) -> Option<(HidppDevice, u8)> {
     for &index in INDEXES {
-        let result = open().and_then(|dev| HidppDevice::new(dev, index, true));
+        let result = open().and_then(|dev| {
+            if bluetooth { HidppDevice::over_bluetooth(dev, true) } else { HidppDevice::new(dev, index, true) }
+        });
         match result {
             Ok(mut dev) => {
                 let version = dev.protocol_version().map(|(major, minor)| format!("HID++ {major}.{minor}"));
@@ -239,14 +332,45 @@ mod tests {
     }
 
     #[test]
-    fn the_newer_hidpp_collections_are_tried_first() {
-        let mut found = [(0xFF00, 0x0002), (0xFF43, 0x0602), (0xFF43, 0x0604), (0x000C, 0x0001)];
+    fn the_long_report_collections_are_tried_first() {
+        // Issue #40: on the PRO K/DA, 0604 refused the long report on Windows and 0602 answered.
+        let mut found = [(0xFF00, 0x0001), (0xFF00, 0x0002), (0xFF43, 0x0604), (0xFF43, 0x0602), (0x000C, 0x0001)];
         found.sort_by_key(|&(page, usage)| try_order(page, usage));
-        assert_eq!(&found[..3], [(0xFF43, 0x0604), (0xFF43, 0x0602), (0xFF00, 0x0002)]);
+        assert_eq!(&found[..4], [(0xFF43, 0x0602), (0xFF00, 0x0002), (0xFF43, 0x0604), (0xFF00, 0x0001)]);
+        assert!(!long_collection(0xFF43, 0x0604) && !long_collection(0xFF00, 0x0001));
         assert!(hidpp_collection(0xFF43) && hidpp_collection(0xFF00) && hidpp_collection(0));
         assert!(!hidpp_collection(0x0001) && !hidpp_collection(0x000C));
         assert_eq!(find(0xC339).unwrap().interface, 1);
+        // Issue #146: its HID++ collections (ff00) are alone on interface 2, with no typing.
+        let rapid = find(0xC35B).unwrap();
+        assert_eq!((rapid.interface, rapid.typing), (2, false));
         assert!(find(0xC339).unwrap().typing, "its HID++ interface also carries the keyboard");
+        // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
+        let g815 = find(0xC33F).unwrap();
+        assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
+    }
+
+    #[test]
+    fn the_descriptors_of_the_interfaces_go_into_the_report_with_their_collections() {
+        // A keyboard (0001/0006, report id 1), consumer keys (000c/0001, id 3) and a vendor collection (ff43/0602).
+        let interface_1: Vec<u8> = vec![
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0xC0, // keyboard
+            0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x03, 0x95, 0x01, 0x75, 0x10, 0x81, 0x00, 0xC0, // consumer
+            0x06, 0x43, 0xFF, 0x0A, 0x02, 0x06, 0xA1, 0x01, 0x85, 0x11, 0x95, 0x13, 0x75, 0x08, 0x81, 0x00, 0xC0,
+        ];
+        let lines = descriptor_lines(&[(1, interface_1.clone()), (0, vec![0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0xC0])]);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].starts_with("interface 0: 0001/0006 (keyboard); hex 05010906a101c0"), "{lines:?}");
+        assert!(lines[1].starts_with("interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 0501"), "{lines:?}");
+        assert!(lines[1].ends_with(&crate::hid_descriptor::hex(&interface_1)));
+        // A descriptor that cannot be read still shows its bytes.
+        assert!(descriptor_lines(&[(2, vec![0xFF])])[0].starts_with("interface 2: collections not read; hex ff"));
+    }
+
+    #[test]
+    fn only_the_g815_is_driven_every_other_direct_device_is_only_read() {
+        let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
+        assert_eq!(driven, ["G815"]);
     }
 
     #[test]
@@ -267,6 +391,8 @@ mod tests {
             interface: 1,
             connection: "USB cable",
             typing: true,
+            bluetooth: false,
+            drive: false,
         }];
         assert!(find_in(&MISTAKE, 0xC336).is_none());
         // No id is in both tables: every direct model passes, no model with a driver does.
@@ -285,7 +411,7 @@ mod tests {
     fn a_collection_that_refuses_the_write_is_not_asked_again() {
         let mut answers = Vec::new();
         let mut open = || Ok(Box::new(Refusing) as Box<dyn Transport>);
-        assert!(connect(&mut open, "usage page ff43, usage 0602", &mut answers).is_none());
+        assert!(connect(&mut open, "usage page ff43, usage 0602", false, &mut answers).is_none());
         assert_eq!(answers.len(), 1);
         assert!(answers[0].starts_with("usage page ff43, usage 0602, index ff: HID error"), "{answers:?}");
     }
@@ -297,7 +423,7 @@ mod tests {
         let mut fake = Some(fake);
         let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
         let mut answers = Vec::new();
-        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0604", &mut answers).unwrap();
+        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0604", false, &mut answers).unwrap();
         assert_eq!(index, 0xFF);
         assert_eq!(answers, ["usage page ff43, usage 0604, index ff: HID++ 4.2"]);
 
@@ -327,6 +453,127 @@ mod tests {
         }
         // Nothing else gets through on this connection.
         assert!(dev.preview_led_effect(&device.led_zones[0], &super::super::profile::LedEffect::Off).is_err());
+    }
+
+    /// A keyboard over Bluetooth Low Energy, in the shape of the MX Keys Mini (issue #181): a Bluetooth device answers on
+    /// index 0xFF as well as on 0x00. The features are made up for the test: a battery, a layout and the ones
+    /// the page names without reading them.
+    fn bluetooth_keyboard() -> FakeDevice {
+        const FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::UNIFIED_BATTERY,
+            0x1814,
+            0x1982,
+            feature::KEYBOARD_LAYOUT,
+        ];
+        FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                // One entity, transport bits for Bluetooth Low Energy, product id b369.
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x10, 0xB3, 0x69],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'M', b'P', b'K', 0x12, 0x01, 0x00, 0x13],
+                (Some(feature::DEVICE_NAME), 0) => vec![12],
+                (Some(feature::DEVICE_NAME), 1) => b"MX Keys Mini".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![0],
+                // 80 %, "good" level, discharging.
+                (Some(feature::UNIFIED_BATTERY), 1) => vec![80, 0x08, 0x00],
+                (Some(feature::KEYBOARD_LAYOUT), 0) => vec![1],
+                // Three hosts, the first one current.
+                (Some(0x1814), 0) => vec![3, 0],
+                // Backlight on, all three modes offered, mode 3, level 2, delays of 10 s, 10 s and 30 s.
+                (Some(0x1982), 0) => vec![1, 0x18, 0x38, 0, 0, 2, 2, 0, 2, 0, 6, 0],
+                _ => {
+                    let mut error = vec![REPORT_LONG, request[1], 0xFF, request[2], request[3], 0x07];
+                    error.resize(20, 0);
+                    return vec![error];
+                }
+            };
+            // The answers of a Bluetooth device come on index 0x00.
+            let mut report = reply(request, &payload);
+            report[1] = 0x00;
+            vec![report]
+        })
+    }
+
+    #[test]
+    fn a_keyboard_over_bluetooth_is_read_on_its_own_collection_with_reads_only() {
+        // Issue #181: no interface number, three collections, HID++ on ff43/0202 with the long report only.
+        let model = find(0xB369).unwrap();
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.bluetooth),
+            ("MX Keys Mini", DirectKind::Keyboard, -1, true)
+        );
+        assert!(model.typing, "on Linux one node holds the typing too: never opened there");
+        assert!(long_collection(0xFF43, 0x0202) && hidpp_collection(0xFF43));
+        assert!(
+            !hidpp_collection(0x0001) && !hidpp_collection(0x000C),
+            "the keyboard and consumer collections stay shut"
+        );
+        assert!(DIRECT.iter().filter(|m| m.bluetooth).all(|m| m.interface == -1 && m.typing));
+
+        let fake = bluetooth_keyboard();
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0202", true, &mut answers).unwrap();
+        assert_eq!((index, dev.is_over_bluetooth()), (0xFF, true));
+        assert_eq!(answers, ["usage page ff43, usage 0202, index ff: HID++ 4.5"]);
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = true;
+        assert_eq!(device.name.as_deref(), Some("MX Keys Mini"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(0), "4.5"));
+        assert_eq!(device.firmware, ["MPK 12.01.0013"]);
+        assert_eq!(device.battery.map(|b| b.percent), Some(80));
+        assert!(device.layout.as_ref().is_some_and(|l| l.read.contains('1')), "the layout code is read");
+        assert_eq!(device.easy_switch.map(|h| (h.hosts, h.current)), Some((3, 0)));
+        let backlight = device.backlight.unwrap();
+        assert!(backlight.enabled && backlight.permanent && (backlight.mode, backlight.level) == (3, 2));
+        assert_eq!((backlight.hands_out_s, backlight.hands_in_s, backlight.powered_s), (10, 10, 30));
+        assert_eq!(backlight.levels, None, "the feature's version in the table is 0: the levels are not asked");
+        let ids: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+        assert_eq!(ids, [0x0001, 0x0003, 0x0005, 0x1004, 0x1814, 0x1982, 0x4540]);
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::lights_drivable(&device) && !crate::logitech::dpi_changeable(&device));
+
+        // Every request goes to index 0xFF as a long report, and only reads are sent.
+        let features = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x1814, 0x1982, 0x4540];
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            if index > 0 {
+                assert!(is_read_call(features[index], function, &request[4..]), "{:04x} {function}", features[index]);
+            }
+        }
+        // Nothing else gets through on this connection.
+        assert!(dev.set_sensor_dpi(0, 1600).is_err());
+    }
+
+    #[test]
+    fn a_keyboard_over_bluetooth_that_does_not_answer_is_asleep_not_broken() {
+        let mut open = || Ok(Box::new(silent_device()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        assert!(connect(&mut open, "usage page ff43, usage 0202", true, &mut answers).is_none());
+        assert_eq!(answers.len(), 1);
+        assert!(answers[0].starts_with("usage page ff43, usage 0202, index ff: "), "{answers:?}");
+    }
+
+    fn silent_device() -> FakeDevice {
+        FakeDevice::new(|_| Vec::new())
     }
 
     #[test]

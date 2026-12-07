@@ -1,4 +1,5 @@
 import type { KeyAction, KeyBinding, SpecialFunction } from "./api";
+import { t } from "./i18n/index.svelte";
 import { systemLegends, type Legends, type Physical } from "./keyboardLayout.svelte";
 
 /** Key names that do not depend on the layout (HID usage → keycap label). */
@@ -95,11 +96,11 @@ export function capLabel(usage: number, legends: Legends, physical: Physical): s
 export function functionLabel(code: number): string {
   switch (code) {
     case 1: return ""; // F9: does nothing, so the key shows no label
-    case 2: return "Mic mute (F10)";
-    case 3: return "Brightness –";
-    case 4: return "Brightness +";
-    case 5: return "Win key lock";
-    default: return `Factory function ${code}`;
+    case 2: return t("mouse.key.micMute");
+    case 3: return t("mouse.key.brightnessDown");
+    case 4: return t("mouse.key.brightnessUp");
+    case 5: return t("mouse.key.winLock");
+    default: return t("mouse.key.factoryFn", { code });
   }
 }
 
@@ -231,62 +232,106 @@ export function isG502(productId: number): boolean {
   return productId === G502_HERO || productId === G502_X_WIRELESS;
 }
 
+/** The G604 (also found over Bluetooth, which has another USB id but the same model). */
+export const G604 = 0x4085;
+
+/**
+ * The G604's buttons in the order of its profile slots. The names are those of Logitech's setup guide (15
+ * programmable controls: main and secondary click, wheel click, DPI up and down, scroll up, right, down and left,
+ * and G4 to G9); the order of the slots follows libratbag's device description. The 16th slot has no control.
+ * Scroll up and scroll down are the wheel's own steps, bound as functions in slots 14 and 15.
+ */
+function g604ButtonNames(): string[] {
+  return [
+    t("mouse.click.left"),
+    t("mouse.click.right"),
+    t("mouse.g502.wheelClick"),
+    "G4",
+    "G5",
+    "G6",
+    "G7",
+    "G8",
+    "G9",
+    t("mouse.fn.dpiDown"),
+    t("mouse.fn.dpiUp"),
+    t("mouse.fn.tiltLeft"),
+    t("mouse.fn.tiltRight"),
+    t("mouse.fn.scrollDown"),
+    t("mouse.fn.scrollUp"),
+  ];
+}
+
 /** Labels of the G502 family buttons; other models get generic names. */
-const G502_BUTTON_NAMES = [
-  "Left click",
-  "Right click",
-  "Wheel click",
-  "Back",
-  "Forward",
-  "Sniper (DPI Shift)",
-  "DPI –",
-  "DPI +",
-  "Profile switch",
-  "Wheel tilt right",
-  "Wheel tilt left",
-];
+function g502ButtonNames(): string[] {
+  return [
+    t("mouse.click.left"),
+    t("mouse.click.right"),
+    t("mouse.g502.wheelClick"),
+    t("mouse.click.back"),
+    t("mouse.click.forward"),
+    t("mouse.fn.sniper"),
+    t("mouse.fn.dpiDown"),
+    t("mouse.fn.dpiUp"),
+    t("mouse.g502.profileSwitch"),
+    t("mouse.g502.tiltRight"),
+    t("mouse.g502.tiltLeft"),
+  ];
+}
+
+/** Labels of the models that have a list; the other models get generic names. */
+function modelButtonNames(productId: number): string[] | undefined {
+  if (isG502(productId)) return g502ButtonNames();
+  if (productId === G604) return g604ButtonNames();
+  return undefined;
+}
 
 export function mouseButtonName(productId: number, index: number): string {
-  return (isG502(productId) ? G502_BUTTON_NAMES[index] : undefined) ?? `Button ${index + 1}`;
+  return modelButtonNames(productId)?.[index] ?? t("mouse.button.generic", { n: index + 1 });
 }
 
 export const MOUSE_CLICKS: { button: number; label: string }[] = [
-  { button: 1, label: "Left click" },
-  { button: 2, label: "Right click" },
-  { button: 3, label: "Middle click" },
-  { button: 4, label: "Back" },
-  { button: 5, label: "Forward" },
+  { button: 1, get label() { return t("mouse.click.left"); } },
+  { button: 2, get label() { return t("mouse.click.right"); } },
+  { button: 3, get label() { return t("mouse.click.middle"); } },
+  { button: 4, get label() { return t("mouse.click.back"); } },
+  { button: 5, get label() { return t("mouse.click.forward"); } },
 ];
 
 export const SPECIAL_FUNCTIONS: { value: SpecialFunction; label: string }[] = [
-  { value: "dpi_up", label: "DPI +" },
-  { value: "dpi_down", label: "DPI –" },
-  { value: "dpi_cycle", label: "Cycle DPI" },
-  { value: "dpi_default", label: "Default DPI" },
-  { value: "dpi_shift", label: "Sniper (DPI Shift)" },
-  { value: "profile_next", label: "Next profile" },
-  { value: "profile_prev", label: "Previous profile" },
-  { value: "profile_cycle", label: "Cycle profiles" },
+  { value: "dpi_up", get label() { return t("mouse.fn.dpiUp"); } },
+  { value: "dpi_down", get label() { return t("mouse.fn.dpiDown"); } },
+  { value: "dpi_cycle", get label() { return t("mouse.fn.dpiCycle"); } },
+  { value: "dpi_default", get label() { return t("mouse.fn.dpiDefault"); } },
+  { value: "dpi_shift", get label() { return t("mouse.fn.sniper"); } },
+  { value: "profile_next", get label() { return t("mouse.fn.profileNext"); } },
+  { value: "profile_prev", get label() { return t("mouse.fn.profilePrev"); } },
+  { value: "profile_cycle", get label() { return t("mouse.fn.profileCycle"); } },
   { value: "g_shift", label: "G-Shift" },
-  { value: "tilt_left", label: "Scroll left" },
-  { value: "tilt_right", label: "Scroll right" },
+  { value: "tilt_left", get label() { return t("mouse.fn.tiltLeft"); } },
+  { value: "tilt_right", get label() { return t("mouse.fn.tiltRight"); } },
+  { value: "scroll_up", get label() { return t("mouse.fn.scrollUp"); } },
+  { value: "scroll_down", get label() { return t("mouse.fn.scrollDown"); } },
+  { value: "battery_status", get label() { return t("mouse.fn.batteryStatus"); } },
+  { value: "mode_switch", get label() { return t("mouse.fn.modeSwitch"); } },
+  { value: "host_switch", get label() { return t("mouse.fn.hostSwitch"); } },
+  { value: "no_action", get label() { return t("mouse.fn.noAction"); } },
 ];
 
 export const CONSUMER_KEYS: { usage: number; label: string }[] = [
-  { usage: 0xcd, label: "Play / Pause" },
-  { usage: 0xb5, label: "Next track" },
-  { usage: 0xb6, label: "Previous track" },
-  { usage: 0xb7, label: "Stop" },
-  { usage: 0xe2, label: "Mute" },
-  { usage: 0xe9, label: "Volume +" },
-  { usage: 0xea, label: "Volume –" },
-  { usage: 0x192, label: "Calculator" },
-  { usage: 0x194, label: "File explorer" },
-  { usage: 0x18a, label: "Mail" },
-  { usage: 0x223, label: "Browser: home" },
-  { usage: 0x224, label: "Browser: back" },
-  { usage: 0x225, label: "Browser: forward" },
-  { usage: 0x227, label: "Browser: refresh" },
+  { usage: 0xcd, get label() { return t("mouse.media.playPause"); } },
+  { usage: 0xb5, get label() { return t("mouse.media.next"); } },
+  { usage: 0xb6, get label() { return t("mouse.media.previous"); } },
+  { usage: 0xb7, get label() { return t("mouse.media.stop"); } },
+  { usage: 0xe2, get label() { return t("mouse.media.mute"); } },
+  { usage: 0xe9, get label() { return t("mouse.media.volumeUp"); } },
+  { usage: 0xea, get label() { return t("mouse.media.volumeDown"); } },
+  { usage: 0x192, get label() { return t("mouse.media.calculator"); } },
+  { usage: 0x194, get label() { return t("mouse.media.fileExplorer"); } },
+  { usage: 0x18a, get label() { return t("mouse.media.mail"); } },
+  { usage: 0x223, get label() { return t("mouse.media.browserHome"); } },
+  { usage: 0x224, get label() { return t("mouse.media.browserBack"); } },
+  { usage: 0x225, get label() { return t("mouse.media.browserForward"); } },
+  { usage: 0x227, get label() { return t("mouse.media.browserRefresh"); } },
 ];
 
 export const MODIFIERS: { bit: number; label: string }[] = [
@@ -303,32 +348,34 @@ export const MODIFIERS: { bit: number; label: string }[] = [
  * (issue #28).
  */
 export function ledZoneName(productId: number, location: number): string {
-  if (productId === G502_HERO && location === 1) return "DPI indicator";
-  if (productId === G502_HERO && location === 2) return "G logo";
-  if (productId === G502_HERO_WIRELESS && location === 1) return "G logo";
-  if (productId === G502_HERO_WIRELESS && location === 2) return "DPI indicator";
-  if (location === 1) return "Main lighting";
-  if (location === 2) return "Logo";
-  return `Zone ${location}`;
+  if (productId === G502_HERO && location === 1) return t("mouse.zone.dpiIndicator");
+  if (productId === G502_HERO && location === 2) return t("mouse.zone.gLogo");
+  if (productId === G502_HERO_WIRELESS && location === 1) return t("mouse.zone.gLogo");
+  if (productId === G502_HERO_WIRELESS && location === 2) return t("mouse.zone.dpiIndicator");
+  if (location === 1) return t("mouse.zone.main");
+  if (location === 2) return t("mouse.zone.logo");
+  return t("mouse.zone.generic", { n: location });
 }
 
 /** Media usages by name, for a key table entry. */
-const MEDIA_NAMES: Record<number, string> = {
-  ...Object.fromEntries(CONSUMER_KEYS.map((k) => [k.usage, k.label])),
-  0x183: "Media player",
-  0x196: "Browser",
-};
+function mediaNames(): Record<number, string> {
+  return {
+    ...Object.fromEntries(CONSUMER_KEYS.map((k) => [k.usage, k.label])),
+    0x183: t("mouse.media.player"),
+    0x196: t("mouse.media.browser"),
+  };
+}
 
 /** What an entry of a keyboard's key table does, as the page shows it. A modifier's bit k is the key with usage
  * 0xe0 + k, so it reads like that key. */
 export function keyActionLabel(action: KeyAction, legends: Legends = systemLegends()): string {
   switch (action.type) {
-    case "key": return action.usage === 0 ? "Disabled" : keyLabel(action.usage, legends);
+    case "key": return action.usage === 0 ? t("mouse.key.disabled") : keyLabel(action.usage, legends);
     case "modifier": {
       const bit = Math.log2(action.bit);
-      return Number.isInteger(bit) ? keyLabel(0xe0 + bit, legends) : `Modifiers 0x${action.bit.toString(16).padStart(2, "0")}`;
+      return Number.isInteger(bit) ? keyLabel(0xe0 + bit, legends) : t("mouse.key.modifiersRaw", { code: action.bit.toString(16).padStart(2, "0") });
     }
-    case "media": return MEDIA_NAMES[action.usage] ?? `Media 0x${action.usage.toString(16).padStart(3, "0")}`;
+    case "media": return mediaNames()[action.usage] ?? t("mouse.key.mediaRaw", { code: action.usage.toString(16).padStart(3, "0") });
     case "fn": return "Fn";
     case "other": return action.bytes.map((b) => b.toString(16).padStart(2, "0")).join(" ");
   }

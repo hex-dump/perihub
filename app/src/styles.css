@@ -66,38 +66,98 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Light theme: the same names, darker colors on pale surfaces. Text is at least 4.5:1 on every surface and the
+/* Light theme (Warm Paper): darker colors on pale surfaces. Text is at least 4.5:1 on every surface and the
    borders of controls 3:1 (tested in theme.test.ts). The theme is on <html data-theme>, set before the first
    paint by public/theme-init.js and then by prefs.svelte.ts. */
 :root[data-theme="light"] {
-  --bg: #f1f2f6;
+  --bg: #f4f3ef;
   --panel: #ffffff;
-  --panel-2: #f5f6fa;
-  --panel-3: #e6e8ef;
+  --panel-2: #f1efe9;
+  --panel-3: #e5e2d9;
   --field: #ffffff;
-  --line: #dadde6;
-  --line-strong: #858c9e;
-  --line-hover: #5f6679;
-  --text: #14161c;
-  --muted: #444b5c;
-  --faint: #566074;
+  --line: #dcd9d0;
+  --line-strong: #878379;
+  --line-hover: #5e5a52;
+  --text: #171614;
+  --muted: #4a4741;
+  --faint: #5b5750;
   --ok-rgb: 10 108 68;
   --warn-rgb: 128 86 0;
   --bad-rgb: 190 30 52;
-  --readonly-rgb: 68 75 92;
+  --readonly-rgb: 74 71 65;
   --experimental-rgb: 128 86 0;
   --accent-rgb: 172 50 6;
   --accent-2-rgb: 140 40 8;
   --on-accent: #ffffff;
   --stage: #1a1d25;
-  --board: #e8eaf1;
-  --idle: #9aa1b2;
-  --scrim: rgb(20 24 36 / 0.45);
-  --shadow-card: 0 1px 2px rgba(20, 24, 36, 0.08);
-  --shadow-bar: 0 -8px 24px rgba(20, 24, 36, 0.12);
-  --shadow-modal: 0 24px 64px rgba(20, 24, 36, 0.28);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23444b5c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --board: #e8e5dc;
+  --idle: #9a968c;
+  --scrim: rgb(20 20 18 / 0.45);
+  --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.06);
+  --shadow-bar: 0 -8px 24px rgba(20, 20, 18, 0.1);
+  --shadow-modal: 0 24px 64px rgba(20, 20, 18, 0.25);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%234a4741' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: light;
+}
+
+/* OLED Pitch: true black surfaces for OLED displays, razor-thin lines. */
+:root[data-theme="oled"] {
+  --bg: #000000;
+  --panel: #0a0b0e;
+  --panel-2: #12141a;
+  --panel-3: #1b1e26;
+  --field: #050608;
+  --line: #1e212a;
+  --line-strong: #323744;
+  --line-hover: #474e5e;
+  --text: #f3f5f8;
+  --muted: #a9b0c0;
+  --faint: #8a91a3;
+  --stage: #000000;
+  --board: #050608;
+  color-scheme: dark;
+}
+
+/* Nordic Slate: cool low-glare studio palette. */
+:root[data-theme="nordic"] {
+  --bg: #11161e;
+  --panel: #161c26;
+  --panel-2: #1c2430;
+  --panel-3: #242e3d;
+  --field: #0f141b;
+  --line: #283446;
+  --line-strong: #3a4a62;
+  --line-hover: #4e6280;
+  --text: #eef3f9;
+  --muted: #b0bfd4;
+  --faint: #8fa1ba;
+  --stage: #0a0e14;
+  --board: #0e131a;
+  color-scheme: dark;
+}
+
+/* Retro Bench: warm espresso hardware bench surfaces. */
+:root[data-theme="retro"] {
+  --bg: #13120f;
+  --panel: #1a1814;
+  --panel-2: #221f1a;
+  --panel-3: #2c2821;
+  --field: #100f0c;
+  --line: #342f26;
+  --line-strong: #4a4336;
+  --line-hover: #615847;
+  --text: #f3efe6;
+  --muted: #bdb4a4;
+  --faint: #9b9282;
+  --stage: #0b0a08;
+  --board: #100e0b;
+  color-scheme: dark;
+}
+
+/* Sharp corners option (Settings → Appearance). */
+:root[data-corners="sharp"] {
+  --radius: 4px;
+  --radius-sm: 3px;
 }
 
 /* Accent colors (Settings → Appearance): orange is the one above. Each has a version for the dark theme,
@@ -122,6 +182,13 @@ body {
   margin: 0;
   background: var(--bg);
   overflow: hidden;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, main, nav {
+    scroll-behavior: auto !important;
+  }
 }
 
 h1, h2, h3 {
@@ -130,9 +197,9 @@ h1, h2, h3 {
 }
 
 /* Type: the page title, a card's title, a small section label; text is 14 px, small text 13 px. */
-h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 16px; font-weight: 600; }
-h3 { font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
+h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 12px; font-weight: 600; color: var(--faint); }
 
 p { margin: 0; }
 
@@ -249,6 +316,16 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
 
 /* What a page is for, under its title: text, not a box. */
 .lead { color: var(--muted); max-width: 78ch; margin-bottom: var(--space-5); }
+
+/* The sections of a device's page in two columns (one on a narrow window), as on the pages of supported devices. */
+.dev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 24px 32px;
+  align-items: start;
+  padding: 4px 0 28px;
+}
+.dev-col { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 
 /* Waiting for a device or the system: a small turning ring and what is being done. */
 .loading { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); padding: var(--space-3) 0; }
@@ -377,8 +454,7 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 
 /* Unsaved changes, next to the button that saves them. */
-.unsaved { display: inline-flex; align-items: center; gap: 8px; color: var(--warn); font-size: 14px; font-weight: 600; }
-.unsaved::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: var(--radius-sm); background: var(--warn-soft); border: 1px solid rgb(var(--warn-rgb) / 0.3); }
 
 /* Scrollbars that follow the theme. */
 ::-webkit-scrollbar { width: 12px; height: 12px; }

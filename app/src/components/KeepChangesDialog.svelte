@@ -2,6 +2,7 @@
   // After a save to an untested mouse: keep the changes, or the backup goes back by itself, like a
   // screen resolution change. The countdown needs no click, in case the mouse stopped clicking.
   import { onDestroy, onMount } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { trapFocus } from "../lib/focusTrap";
 
   interface Props {
@@ -19,8 +20,8 @@
   let {
     model,
     seconds = 15,
-    undoText = "puts back the backup",
-    checkText = "move it, click, try the buttons you changed",
+    undoText,
+    checkText,
     onkeep,
     onundo,
   }: Props = $props();
@@ -60,14 +61,18 @@
 
 <div class="backdrop">
   <div class="dialog col" role="alertdialog" aria-modal="true" aria-labelledby="keep-title" aria-describedby="keep-text" use:trapFocus>
-    <h2 id="keep-title">Keep these changes?</h2>
+    <h2 id="keep-title">{t("dialogs.keep.title")}</h2>
     <p id="keep-text">
-      Check that the {model} works as expected: {checkText}. Without an answer, PeriHub
-      {undoText} in <b>{left}</b> seconds.
+      {t("dialogs.keep.text", {
+        model,
+        check: checkText ?? t("dialogs.keep.checkDefault"),
+        undo: undoText ?? t("dialogs.keep.undoDefault"),
+        seconds: left,
+      })}
     </p>
     <div class="row end">
-      <button data-autofocus bind:this={undoButton} onclick={() => finish(false)}>Undo now</button>
-      <button class="primary" onclick={() => finish(true)}>Keep changes</button>
+      <button data-autofocus bind:this={undoButton} onclick={() => finish(false)}>{t("dialogs.keep.undoNow")}</button>
+      <button class="primary" onclick={() => finish(true)}>{t("dialogs.keep.keep")}</button>
     </div>
   </div>
 </div>

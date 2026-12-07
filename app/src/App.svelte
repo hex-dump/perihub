@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { t } from "./lib/i18n/index.svelte";
   import { api, errorText, type DeviceStatus } from "./lib/api";
+  import { uniqueBy } from "./lib/unique";
   import { updates } from "./lib/updates.svelte";
   import { followReadOnly, readOnly, setReadOnly } from "./lib/readOnly.svelte";
   import Keyboard from "./pages/Keyboard.svelte";
   import AppProfiles from "./pages/AppProfiles.svelte";
+  import GameLighting from "./pages/GameLighting.svelte";
   import Mouse from "./pages/Mouse.svelte";
   import CorsairDevice from "./pages/CorsairDevice.svelte";
   import LogitechDevice from "./pages/LogitechDevice.svelte";
@@ -24,8 +27,9 @@
   import type { ReleaseNotes } from "./lib/changelog";
   import { notesToShow } from "./lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
-  import { markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
+  import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
   import logo from "../icon.svg";
+  import { logInterfaceError } from "./lib/interfaceErrors";
 
   type Page =
     | "keyboard"
@@ -39,6 +43,7 @@
     | "wizard"
     | "tester"
     | "profiles"
+    | "game-lighting"
     | "settings";
   const PAGES: Page[] = [
     "keyboard",
@@ -52,6 +57,7 @@
     "wizard",
     "tester",
     "profiles",
+    "game-lighting",
     "settings",
   ];
 
@@ -138,11 +144,14 @@
   const hex = (id: number) => id.toString(16).padStart(4, "0");
   /** Logitech devices behind a receiver that PeriHub only reads, each with a page of its own, and those
    * on their own USB connection (`direct`). */
-  const logitechDevices = $derived(
-    status.receivers.flatMap((receiver) => receiver.unsupported.map((device) => ({ receiver, device }))),
-  );
   const logitechKey = (receiver: ReceiverReport, device: UnsupportedReceiverDevice) =>
     `${hex(receiver.product_id)}-${device.slot}`;
+  const logitechDevices = $derived(
+    uniqueBy(
+      status.receivers.flatMap((receiver) => receiver.unsupported.map((device) => ({ receiver, device }))),
+      (d) => logitechKey(d.receiver, d.device),
+    ),
+  );
   /** The one on screen: the one in the address, or the first one. */
   const logitechShown = $derived(
     logitechDevices.find((d) => logitechKey(d.receiver, d.device) === tab) ??
@@ -212,10 +221,28 @@
   // scan is over (see `unconfirmedDevices`).
   let promptKey = $state<string | null>(null);
   const seenPrompts = new Set<string>();
-  const prompt = $derived(unconfirmedDevices(status).find((d) => d.key === promptKey) ?? null);
+  /** The device whose own page is open says it is unconfirmed itself (its notice has the same button). */
+  const promptPageOpen = (d: Unconfirmed): boolean => {
+    const t = d.candidate.target;
+    switch (t.type) {
+      case "mouse":
+        return page === "mouse";
+      case "corsair":
+        return page === "corsair" && corsairShown?.product_id === t.info.product_id;
+      case "peripheral":
+        return page === "peripheral" && peripheralShown?.key === t.info.key;
+      case "logitech":
+        return page === "logitech" && logitechShown?.device.slot === t.device.slot && logitechShown.receiver.product_id === t.receiver.product_id;
+      default:
+        return false;
+    }
+  };
+  const promptKnown = $derived(unconfirmedDevices(status).find((d) => d.key === promptKey) ?? null);
+  // Hidden, not dropped, while that device's page is open: it is back on any other page.
+  const prompt = $derived(promptKnown && !promptPageOpen(promptKnown) ? promptKnown : null);
   $effect(() => {
-    if (prompt) return;
-    const next = nextToPrompt(status, seenPrompts);
+    if (promptKnown) return;
+    const next = nextToPrompt(status, seenPrompts, promptPageOpen);
     promptKey = next?.key ?? null;
     if (next) {
       seenPrompts.add(next.key);
@@ -266,22 +293,87 @@
       window.removeEventListener("hashchange", onHash);
     };
   });
+  /** Smooth wheel scrolling on <main> (WebKitGTK's default wheel step is choppy). Respects prefers-reduced-motion. */
+  function smoothWheel(node: HTMLElement) {
+    let target = node.scrollTop;
+    let current = node.scrollTop;
+    let raf = 0;
+    let lastTime = 0;
+    const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    function tick(now: number) {
+      const dt = Math.min(0.05, lastTime ? (now - lastTime) / 1000 : 0.016);
+      lastTime = now;
+      const diff = target - current;
+      if (Math.abs(diff) < 0.5) {
+        current = target;
+        node.scrollTop = target;
+        raf = 0;
+        lastTime = 0;
+        return;
+      }
+      // Frame-rate independent exponential easing (smooth at 60Hz, 120Hz, 144Hz+).
+      current += diff * (1 - Math.exp(-dt * 14));
+      node.scrollTop = current;
+      raf = requestAnimationFrame(tick);
+    }
+
+    function onWheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.deltaY === 0 || reduced()) return;
+      // Let inner scrollable areas (e.g. dialogs, textareas, selects) handle their own wheel.
+      let el = e.target as HTMLElement | null;
+      while (el && el !== node) {
+        const style = getComputedStyle(el);
+        if ((style.overflowY === "auto" || style.overflowY === "scroll") && el.scrollHeight > el.clientHeight) return;
+        el = el.parentElement;
+      }
+      if (node.scrollHeight <= node.clientHeight) return;
+      e.preventDefault();
+      if (!raf) {
+        current = node.scrollTop;
+        target = current;
+        lastTime = 0;
+      }
+      const step = e.deltaMode === 1 ? e.deltaY * 36 : e.deltaMode === 2 ? e.deltaY * node.clientHeight : e.deltaY;
+      const max = node.scrollHeight - node.clientHeight;
+      target = Math.max(0, Math.min(max, target + step));
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    function onScroll() {
+      // If the user drags the scrollbar directly while not animating, keep target in sync.
+      if (!raf) {
+        current = node.scrollTop;
+        target = current;
+      }
+    }
+
+    node.addEventListener("wheel", onWheel, { passive: false });
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return {
+      destroy() {
+        node.removeEventListener("wheel", onWheel);
+        node.removeEventListener("scroll", onScroll);
+        if (raf) cancelAnimationFrame(raf);
+      },
+    };
+  }
 </script>
 
 <div class="shell">
-  <nav aria-label="PeriHub pages">
+  <nav aria-label={t("shell.nav.label")}>
     <div class="brand">
       <img class="logo" src={logo} alt="" />
       <span>PeriHub</span>
     </div>
 
-    <h3>Devices</h3>
+    <h3>{t("shell.nav.devices")}</h3>
     {#if loaded && !anyDevice}
       <button class:active={page === "report"} aria-current={page === "report" ? "page" : undefined} onclick={() => go("report")}>
         <Icon name="report" />
         <span class="col tight">
-          <span class="name">Send a report</span>
-          <Status kind="idle" label="No device found" />
+          <span class="name">{t("shell.nav.sendReport")}</span>
+          <Status kind="idle" label={t("shell.nav.noDevice")} />
         </span>
       </button>
     {/if}
@@ -291,13 +383,13 @@
         <span class="col tight">
           <span class="name">{!status.keyboard && status.unsupported_keyboard ? status.unsupported_keyboard : "Apex 3 TKL"}</span>
           {#if status.keyboard}
-            <Status kind="ok" label="Connected" />
+            <Status kind="ok" label={t("shell.status.connected")} />
           {:else if status.unsupported_keyboard}
-            <Status kind="idle" label="Not supported yet" />
+            <Status kind="idle" label={t("shell.status.notSupportedYet")} />
           {:else if status.keyboard_error}
-            <Status kind="warn" label="Not opened" />
+            <Status kind="warn" label={t("shell.status.notOpened")} />
           {:else}
-            <Status kind="idle" label="Not connected" />
+            <Status kind="idle" label={t("shell.status.notConnected")} />
           {/if}
         </span>
       </button>
@@ -306,15 +398,15 @@
       <button class:active={page === "mouse"} aria-current={page === "mouse" ? "page" : undefined} onclick={() => go("mouse")}>
         <Icon name="mouse" />
         <span class="col tight">
-          <span class="name">{status.mouse?.model ?? status.mouse_asleep ?? "Logitech mouse"}</span>
+          <span class="name">{status.mouse?.model ?? status.mouse_asleep ?? t("shell.nav.logitechMouse")}</span>
           {#if status.mouse}
-            <Status kind="ok" label="Connected" />
+            <Status kind="ok" label={t("shell.status.connected")} />
           {:else if status.mouse_asleep}
-            <Status kind="asleep" label="Asleep" />
+            <Status kind="asleep" label={t("shell.status.asleep")} />
           {:else if status.mouse_error}
-            <Status kind="warn" label="Not opened" />
+            <Status kind="warn" label={t("shell.status.notOpened")} />
           {:else}
-            <Status kind="idle" label="Not connected" />
+            <Status kind="idle" label={t("shell.status.notConnected")} />
           {/if}
         </span>
       </button>
@@ -325,7 +417,7 @@
         <Icon name="mouse" />
         <span class="col tight">
           <span class="name">Logitech G300</span>
-          <Status kind={status.g300 ? "ok" : "idle"} label={status.g300 ? "Connected" : "Not connected"} />
+          <Status kind={status.g300 ? "ok" : "idle"} label={status.g300 ? t("shell.status.connected") : t("shell.status.notConnected")} />
         </span>
       </button>
     {/if}
@@ -339,11 +431,11 @@
         <span class="col tight">
           <span class="name">Logitech {device.name ?? kindName(device.kind)}</span>
           {#if !receiver.open_slots.includes(device.slot)}
-            <Status kind="asleep" label={receiver.direct ? "Not answering" : "Asleep"} />
+            <Status kind="asleep" label={receiver.direct ? t("shell.status.notAnswering") : t("shell.status.asleep")} />
           {:else if device.dpi && !device.onboard && !device.read_only}
-            <Status kind="experimental" label="Experimental" />
+            <Status kind="experimental" label={t("shell.status.experimental")} />
           {:else}
-            <Status kind="readonly" label="Read-only" />
+            <Status kind="readonly" label={t("shell.status.readOnly")} />
           {/if}
         </span>
       </button>
@@ -359,7 +451,9 @@
           <span class="name">Corsair {device.model}</span>
           <Status
             kind={device.tested ? "ok" : "experimental"}
-            label={`${device.tested ? "Tested" : "Experimental"}${device.receiver ? " · wireless" : ""}`}
+            label={device.receiver
+              ? device.tested ? t("shell.status.testedWireless") : t("shell.status.experimentalWireless")
+              : device.tested ? t("shell.status.tested") : t("shell.status.experimental")}
           />
         </span>
       </button>
@@ -374,9 +468,9 @@
         <span class="col tight">
           <span class="name">{device.brand} {device.model}</span>
           {#if device.tested}
-            <Status kind="ok" label="Tested" />
+            <Status kind="ok" label={t("shell.status.tested")} />
           {:else}
-            <Status kind={device.editable ? "experimental" : "readonly"} label={device.editable ? "Experimental" : "Read-only"} />
+            <Status kind={device.editable ? "experimental" : "readonly"} label={device.editable ? t("shell.status.experimental") : t("shell.status.readOnly")} />
           {/if}
         </span>
       </button>
@@ -386,7 +480,7 @@
         <Icon name="keyboard" />
         <span class="col tight">
           <span class="name">QMK keyboards</span>
-          <Status kind="ok" label={`${status.qmk.length} found`} />
+          <Status kind="ok" label={t("shell.status.found", { count: status.qmk.length })} />
         </span>
       </button>
     {/if}
@@ -394,8 +488,8 @@
       <button class:active={page === "peripheral"} aria-current={page === "peripheral" ? "page" : undefined} onclick={() => go("peripheral")}>
         <Icon name="mouse" />
         <span class="col tight">
-          <span class="name">Other device</span>
-          <Status kind="warn" label="Not opened" />
+          <span class="name">{t("shell.nav.otherDevice")}</span>
+          <Status kind="warn" label={t("shell.status.notOpened")} />
         </span>
       </button>
     {/if}
@@ -404,7 +498,7 @@
         <Icon name="mouse" />
         <span class="col tight">
           <span class="name">Corsair</span>
-          <Status kind="idle" label="Not connected" />
+          <Status kind="idle" label={t("shell.status.notConnected")} />
         </span>
       </button>
     {/if}
@@ -412,12 +506,12 @@
     {#if anyDevice && page === "report"}
       <button class="active" aria-current="page">
         <Icon name="report" />
-        <span class="name">Send a report</span>
+        <span class="name">{t("shell.nav.sendReport")}</span>
       </button>
     {/if}
 
     <div class="grow"></div>
-    <h3>Tools</h3>
+    <h3>{t("shell.nav.tools")}</h3>
     <button
       class:active={page === "wizard"}
       aria-current={page === "wizard" ? "page" : undefined}
@@ -427,82 +521,83 @@
       }}
     >
       <Icon name="report" />
-      <span class="name">Test my device</span>
+      <span class="name">{t("shell.nav.testDevice")}</span>
     </button>
     <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => go("tester")}>
       <Icon name="mouse" />
-      <span class="name">Mouse tester</span>
+      <span class="name">{t("shell.nav.mouseTester")}</span>
     </button>
     <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => go("profiles")}>
       <Icon name="profiles" />
-      <span class="name">App profiles</span>
+      <span class="name">{t("shell.nav.appProfiles")}</span>
+    </button>
+    <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>
+      <Icon name="star" />
+      <span class="name">{t("gameLighting.nav")}</span>
     </button>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
-      <span class="name">Settings</span>
-      {#if updates.available}<span class="chip accent update">Update</span>{/if}
+      <span class="name">{t("shell.nav.settings")}</span>
+      {#if updates.available}<span class="chip accent update">{t("shell.nav.update")}</span>{/if}
     </button>
     <Support />
   </nav>
 
-  <main>
+  <main use:smoothWheel>
     <div class="content">
       {#if prompt}
-        <div class="notice info row confirm" role="region" aria-label="Test report">
+        <div class="notice info row confirm" role="region" aria-label={t("shell.prompt.region")}>
           <span class="grow">
-            Your {prompt.name} isn't confirmed yet. Sending a test report takes a couple of minutes and unlocks it for everyone.
+            {t("shell.prompt.text", { name: prompt.name })}
           </span>
-          <button class="tiny" onclick={testPrompted}>Send test report</button>
-          <button class="ghost tiny" aria-label="Dismiss" onclick={() => (promptKey = null)}><Icon name="close" /></button>
+          <button class="tiny" onclick={testPrompted}>{t("shell.prompt.send")}</button>
+          <button class="ghost tiny" aria-label={t("shell.prompt.dismiss")} onclick={() => (promptKey = null)}><Icon name="close" /></button>
         </div>
       {/if}
       {#if updates.installed && !whatsNew}
         <div class="notice ok row updated">
-          <span>PeriHub was updated to {updates.installed}.</span>
-          <button class="tiny" onclick={() => (updates.installed = null)}>Close</button>
+          <span>{t("shell.updated", { version: updates.installed })}</span>
+          <button class="tiny" onclick={() => (updates.installed = null)}>{t("shell.close")}</button>
         </div>
       {/if}
       {#if usbLeftover}
         <div class="notice warn row usb-leftover" role="alert">
           <span class="grow">
-            A USB recording did not finish, and USBPcap is still installed. PeriHub can remove it now (Windows asks for
-            administrator rights; USB devices disconnect for a couple of seconds).
+            {t("shell.usb.leftover")}
           </span>
-          <button class="tiny" disabled={usbCleaning} onclick={removeUsbPcap}>{usbCleaning ? "Removing…" : "Remove USBPcap"}</button>
+          <button class="tiny" disabled={usbCleaning} onclick={removeUsbPcap}>{usbCleaning ? t("shell.usb.removing") : t("shell.usb.remove")}</button>
         </div>
       {/if}
       {#if usbCleanup}
         <div class="notice row" class:ok={usbCleanup.startsWith("USBPcap was removed:")} class:warn={!usbCleanup.startsWith("USBPcap was removed:")}>
           <span class="grow">{usbCleanup}</span>
-          <button class="tiny" onclick={() => (usbCleanup = null)}>Close</button>
+          <button class="tiny" onclick={() => (usbCleanup = null)}>{t("shell.close")}</button>
         </div>
       {/if}
       {#if configProblem}
         <div class="notice warn row config-problem" role="alert">
           <span>{configProblem}</span>
-          <button class="tiny" onclick={() => (configProblem = null)}>Close</button>
+          <button class="tiny" onclick={() => (configProblem = null)}>{t("shell.close")}</button>
         </div>
       {/if}
       {#if readOnly.on}
         <div class="notice warn row read-only">
-          <span><b>Read-only mode is on.</b> PeriHub reads your devices but sends them no changes.</span>
-          <button class="tiny" onclick={turnOffReadOnly}>Turn off</button>
+          <span><b>{t("shell.readOnly.title")}</b> {t("shell.readOnly.text")}</span>
+          <button class="tiny" onclick={turnOffReadOnly}>{t("shell.readOnly.turnOff")}</button>
         </div>
-        {#if readOnlyError}<div class="notice error" role="alert">Could not turn read-only mode off: {readOnlyError}</div>{/if}
+        {#if readOnlyError}<div class="notice error" role="alert">{t("shell.readOnly.offFailed", { error: readOnlyError })}</div>{/if}
       {/if}
       {#each status.conflicts as name (name)}
         <div class="notice error conflict">
           {#if name === "Logitech Gaming Software"}
-            <b>{name} is running.</b> It keeps its own copy of a mouse's profiles and may write it back to the mouse,
-            or take control of it, while you use PeriHub. Quit it from its tray icon and turn off its autostart (Task
-            Manager → Startup apps).
+            <b>{t("shell.conflict.title", { name })}</b> {t("shell.conflict.lgs")}
           {:else}
-            <b>{name} is running.</b> It can take control of your devices when it starts and after every wake-up, so the
-            mouse stops using its onboard profiles, buttons and macros. Quit it from its tray icon and turn off its
-            autostart (Task Manager → Startup apps).
+            <b>{t("shell.conflict.title", { name })}</b> {t("shell.conflict.generic")}
           {/if}
         </div>
       {/each}
+      <!-- A page that throws says so here, and the others still open (issue #40). -->
+      {#key page}<svelte:boundary onerror={(e) => logInterfaceError(`page ${page}`, e)}>
       {#if page === "keyboard"}
         {#key tab}<Keyboard
             info={status.keyboard}
@@ -546,9 +641,18 @@
         <MouseTester />
       {:else if page === "profiles"}
         <AppProfiles {status} />
+      {:else if page === "game-lighting"}
+        <GameLighting />
       {:else if page === "settings"}
         <Settings {status} />
       {/if}
+      {#snippet failed(error, reset)}
+        <div class="notice error row page-error" role="alert">
+          <span class="grow">{t("shell.pageError", { error: errorText(error) })}</span>
+          <button class="tiny" onclick={reset}>{t("shell.tryAgain")}</button>
+        </div>
+      {/snippet}
+      </svelte:boundary>{/key}
     </div>
   </main>
 </div>
@@ -560,7 +664,7 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 232px 1fr;
+    grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr);
     height: 100vh;
   }
 
@@ -571,10 +675,20 @@
     padding: 20px 12px 16px;
     background: var(--panel);
     border-right: 1px solid var(--line);
+    overflow-y: auto;
+    scroll-behavior: smooth;
   }
 
   nav h3 {
-    margin: 22px 12px 6px;
+    margin: 16px 10px 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  nav .brand + h3 {
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: none;
   }
 
   nav button {
@@ -672,26 +786,26 @@
   }
 
   main {
-    --pad-x: 32px;
-    --pad-y: 28px;
-    overflow: auto;
+    --pad-x: clamp(20px, 3vw, 44px);
+    --pad-y: clamp(18px, 2.4vw, 32px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: auto;
     padding: var(--pad-y) var(--pad-x);
   }
 
-  /* Narrow windows (down to the minimum, 960 px) keep more room for the page. */
-  @media (max-width: 1100px) {
-    .shell {
-      grid-template-columns: 204px 1fr;
-    }
-
-    main {
-      --pad-x: 24px;
-      --pad-y: 22px;
-    }
+  .content {
+    width: 100%;
+    max-width: 1720px;
+    min-height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
   }
 
-  .content {
-    max-width: 1080px;
-    margin: 0 auto;
+  @media (max-width: 820px) {
+    .shell {
+      grid-template-columns: 184px minmax(0, 1fr);
+    }
   }
 </style>

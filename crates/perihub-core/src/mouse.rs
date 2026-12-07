@@ -16,14 +16,15 @@ use crate::hidpp::models::MouseModel;
 use crate::hidpp::profile::{self, ButtonAction, ExtendedProfile, LedEffect, ProfileSettings};
 use crate::hidpp::{
     Access, Battery, BatteryState, DpiCapabilities, ExtendedDpiNow, FeatureEntry, FirmwareEntity, HidppDevice, LedZone,
-    OnboardInfo, ROM_SECTOR_BASE, feature,
+    OnboardInfo, ROM_SECTOR_BASE, SwLed, feature,
 };
 use crate::worker::DeviceTask;
 
-/// Profile formats PeriHub writes, with one layout for all three, as libratbag and Solaar do: format 4 (the
-/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes (docs/protocols/logitech-onboard-profiles.md).
+/// Profile formats PeriHub writes, with one layout for all four, as libratbag and Solaar do: format 4 (the
+/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, and format 1 (the G502 Proteus Core's,
+/// issue #159) has them where the others do but leaves the LED blocks blank (docs/protocols/logitech-onboard-profiles.md).
 /// The others can be read but not written.
-pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[2, 3, 4];
+pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4];
 /// Sector sizes PeriHub writes: 256 bytes, or 255 with the CRC one byte earlier (other mice, and
 /// newer G502 HERO firmware: issue #20).
 pub const WRITABLE_SECTOR_SIZES: std::ops::RangeInclusive<usize> =
@@ -38,6 +39,10 @@ const ONBOARD_MODE: u8 = 1;
 const HOST_MODE: u8 = 2;
 /// How often the mouse is checked for another program having taken control of it.
 const MODE_CHECK: Duration = Duration::from_secs(5);
+/// How long the profiles [`MouseTask::state`] read are given again, while PeriHub sent nothing that may change
+/// them and no other program took the mouse: opening the mouse page again and again read the whole memory each
+/// time, well over a hundred requests (issue #156).
+const MEMORY_REUSE: Duration = Duration::from_secs(30);
 /// After an experimental save, the backup goes back by itself unless the change is kept
 /// (see [`MouseTask::keep_changes`]). The interface counts down 15 seconds and undoes it itself;
 /// this is the fallback if the window was closed or stopped answering.
@@ -81,6 +86,8 @@ pub struct MouseInfo {
     /// which PeriHub only reads for now.
     pub extended: Option<ExtendedReads>,
     pub led_zones: Vec<LedZone>,
+    /// The lights without colour (0x1300) of a mouse that has no coloured zone: PeriHub only reads and shows them.
+    pub sw_leds: Vec<SwLed>,
     /// The HID++ features the mouse lists, for test reports: they show what a mouse has that
     /// PeriHub does not read yet.
     pub features: Vec<FeatureEntry>,
@@ -264,6 +271,17 @@ pub struct MouseTask {
     undo_at: Option<Instant>,
     /// The mouse's profile list, as last read (see [`MouseTask::read_directory`]).
     list: ProfileList,
+    /// The profiles last read by [`MouseTask::state`] (see [`MEMORY_REUSE`]).
+    memory: Option<MemoryRead>,
+}
+
+/// The profiles and the free macro space read from the mouse's memory, when, and after how many changes
+/// ([`HidppDevice::changes`]).
+struct MemoryRead {
+    at: Instant,
+    changes: u64,
+    profiles: Vec<MouseProfile>,
+    macro_space: u32,
 }
 
 impl Drop for MouseTask {
@@ -430,6 +448,24 @@ fn read_led_zones(
     }
 }
 
+/// The lights without colour of a mouse that lists 0x1300 and has no coloured zone (a G502 Proteus Core): asked only
+/// then, so that the other mice are asked nothing more than before. A 0x1300 answer PeriHub cannot use leaves the
+/// list empty instead of the mouse unopened.
+fn read_sw_leds(dev: &mut HidppDevice, zones: &[LedZone], features: &[FeatureEntry]) -> Result<Vec<SwLed>> {
+    if !zones.is_empty() || !features.iter().any(|f| f.id == feature::LED_SW_CONTROL) {
+        return Ok(Vec::new());
+    }
+    match dev.sw_leds() {
+        Ok(leds) => Ok(leds),
+        Err(Error::FeatureMissing(_)) => Ok(Vec::new()),
+        Err(Error::Hidpp(code)) => {
+            log::warn!("the lights without colour (0x1300) could not be read: {code:?}");
+            Ok(Vec::new())
+        }
+        Err(other) => Err(other),
+    }
+}
+
 /// Features that some mice lack (no LEDs, a different polling rate feature) leave an empty list.
 fn missing_as_empty<T>(result: Result<Vec<T>>) -> Result<Vec<T>> {
     match result {
@@ -472,6 +508,7 @@ impl MouseTask {
         for zone in led_zones.iter_mut().filter(|z| z.feature == feature::COLOR_LED_EFFECTS) {
             zone.slot = crate::hidpp::profile_led_slot(model.product_id, zone.index, zone.location);
         }
+        let sw_leds = read_sw_leds(&mut dev, &led_zones, &features)?;
         let info = MouseInfo {
             product_id: model.product_id,
             model: model.name.into(),
@@ -489,6 +526,7 @@ impl MouseTask {
             report_rates_ms,
             extended: None,
             led_zones,
+            sw_leds,
             features,
             writable: support.writable,
             writable_format: support.writable_format,
@@ -512,6 +550,7 @@ impl MouseTask {
             last_backup: None,
             undo_at: None,
             list: ProfileList::Own,
+            memory: None,
         };
         let directory = task.read_directory()?;
         task.info.profile_list = task.list;
@@ -641,6 +680,8 @@ impl MouseTask {
         };
         if self.host_mode.swap(host_mode, Ordering::SeqCst) != host_mode {
             log::info!("mouse under the control of another program: {host_mode}");
+            // The other program may change the memory: it is read again.
+            self.memory = None;
         }
         Ok(())
     }
@@ -834,7 +875,37 @@ impl MouseTask {
         }
     }
 
+    /// The profiles, and the active profile and DPI. The profiles are read again only after a change PeriHub sent,
+    /// another program taking the mouse, or [`MEMORY_REUSE`]; the rest is read every time.
     pub fn state(&mut self) -> Result<MouseState> {
+        let now = Instant::now();
+        let changes = self.dev.changes();
+        let kept = self
+            .memory
+            .as_ref()
+            .filter(|m| m.changes == changes && now.duration_since(m.at) < MEMORY_REUSE)
+            .map(|m| (m.profiles.clone(), m.macro_space));
+        let (profiles, macro_space) = match kept {
+            Some(kept) => kept,
+            None => {
+                self.memory = None;
+                let (profiles, macro_space) = self.read_memory()?;
+                self.memory = Some(MemoryRead { at: now, changes, profiles: profiles.clone(), macro_space });
+                (profiles, macro_space)
+            }
+        };
+        Ok(MouseState {
+            active_profile: self.read_active_profile()?,
+            active_dpi_index: self.active_dpi_index()?,
+            current_dpi: self.dev.current_dpi()?,
+            profiles,
+            macro_space,
+            profile_list: self.list,
+        })
+    }
+
+    /// Every profile in the mouse's memory, and the macro space left, in bytes.
+    fn read_memory(&mut self) -> Result<(Vec<MouseProfile>, u32)> {
         let directory = self.read_directory()?;
         let enabled = self.enabled_profiles(directory.as_deref())?;
         self.sync_enabled_profiles(&enabled);
@@ -851,14 +922,7 @@ impl MouseTask {
             profiles.push(MouseProfile { number, enabled: enabled[number as usize - 1], settings });
         }
         let free = (self.profile_count() + 1..self.info.onboard.sector_count).filter(|s| !used.contains(s)).count();
-        Ok(MouseState {
-            active_profile: self.read_active_profile()?,
-            active_dpi_index: self.active_dpi_index()?,
-            current_dpi: self.dev.current_dpi()?,
-            profiles,
-            macro_space: free as u32 * (self.sector_size() as u32 - 2),
-            profile_list: self.list,
-        })
+        Ok((profiles, free as u32 * (self.sector_size() as u32 - 2)))
     }
 
     /// The directory and the profile sectors, by number and as the directory lists them:
@@ -1684,8 +1748,16 @@ mod tests {
         assert_eq!(support(g403, &format_4, false, false), read_only, "the command line");
         assert_eq!(support(g403, &format_4, true, true), read_only, "through a receiver");
 
+        // Format 1 (the G502 Proteus Core of issue #159, 256-byte sectors): the same layout where PeriHub writes, the
+        // profile checked byte for byte (crates/perihub-core/tests/g502_proteus_core_format1.rs). Experimental with
+        // the cable, read-only through a receiver until a tester confirms it.
+        let format_1 = OnboardInfo { profile_format: 1, ..g502.clone() };
+        assert_eq!(support(g403, &format_1, false, true), experimental);
+        assert_eq!(support(g403, &format_1, false, false), read_only, "the command line");
+        assert_eq!(support(g403, &format_1, true, true), read_only, "through a receiver");
+
         // Memories PeriHub cannot write.
-        for format in [0, 1, 5, 6, 7, 10] {
+        for format in [0, 5, 6, 7, 10] {
             let other = OnboardInfo { profile_format: format, ..g502.clone() };
             assert_eq!(support(g403, &other, false, true), unknown, "profile format {format}");
         }
@@ -1818,6 +1890,18 @@ mod tests {
         feature::RGB_EFFECTS,
     ];
 
+    /// The features of a mouse with lights without colour (0x1300) and no coloured zone.
+    const SW_LED_SIM_FEATURES: &[u16] = &[
+        feature::ROOT,
+        feature::DEVICE_INFO,
+        feature::DEVICE_NAME,
+        feature::ADJUSTABLE_DPI,
+        feature::REPORT_RATE,
+        feature::ONBOARD_PROFILES,
+        feature::FEATURE_SET,
+        feature::LED_SW_CONTROL,
+    ];
+
     /// The features of a PRO X 2 style mouse: extended DPI and polling rate instead of 0x2201 and 0x8060.
     const PRO_FEATURES: &[u16] = &[
         feature::ROOT,
@@ -1887,6 +1971,9 @@ mod tests {
         gone: Arc<AtomicBool>,
         /// Goes away once this many sectors were written, before the sector is read back.
         asleep_after_writes: Option<usize>,
+        /// 0x1300 functions 1 and 4: what each light is, and what it shows (function 0 counts them).
+        sw_led_info: Vec<Vec<u8>>,
+        sw_led_state: Vec<Vec<u8>>,
     }
 
     impl Sim {
@@ -1946,6 +2033,8 @@ mod tests {
                 onboard_extra: Vec::new(),
                 gone: Arc::default(),
                 asleep_after_writes: None,
+                sw_led_info: Vec::new(),
+                sw_led_state: Vec::new(),
             }
         }
 
@@ -2050,6 +2139,9 @@ mod tests {
                         .ok_or(INVALID_ARGUMENT)?
                         .clone(),
                 },
+                (feature::LED_SW_CONTROL, 0) => vec![self.sw_led_info.len() as u8],
+                (feature::LED_SW_CONTROL, 1) => self.sw_led_info.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
+                (feature::LED_SW_CONTROL, 4) => self.sw_led_state.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::ADJUSTABLE_DPI, 3) => vec![],
                 // 1, 2, 4 and 8 ms.
                 (feature::REPORT_RATE, 0) => vec![0x8B],
@@ -2246,6 +2338,76 @@ mod tests {
 
     fn forget_test_files() {
         let _ = std::fs::remove_dir_all(config::config_dir());
+    }
+
+    /// Opening the mouse page again reads the profiles once, not every time (issue #156): until PeriHub sends a
+    /// change, only the active profile and DPI are asked again.
+    #[test]
+    fn the_profiles_are_read_again_only_after_a_change() {
+        let (fake, _sim) = sim_transport(Sim::g502(), None);
+        let written = fake.written.clone();
+        let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+        let mut task = MouseTask::open(dev, model_of(G502_HERO), false).unwrap();
+        let sent = || written.lock().unwrap().len();
+
+        let before = sent();
+        let first = task.state().unwrap();
+        let whole = sent() - before;
+        assert!(whole > 50, "the whole memory: {whole} requests");
+
+        let before = sent();
+        let again = task.state().unwrap();
+        assert_eq!(sent() - before, 3, "active profile, DPI level and DPI only");
+        assert_eq!(serde_json::to_string(&again.profiles).unwrap(), serde_json::to_string(&first.profiles).unwrap());
+
+        task.set_active_dpi_index(1).unwrap();
+        let before = sent();
+        task.state().unwrap();
+        assert_eq!(sent() - before, whole, "a change sent: everything is read again");
+    }
+
+    /// A mode check whose write Windows leaves pending opens the mouse again instead of ending its thread
+    /// (issue #156).
+    #[test]
+    fn a_stalled_mode_check_keeps_the_mouse() {
+        struct Stalls(FakeDevice, Arc<std::sync::atomic::AtomicBool>);
+        impl crate::hidpp::Transport for Stalls {
+            fn write(&self, data: &[u8]) -> Result<()> {
+                if self.1.swap(false, Ordering::SeqCst) {
+                    return Err(Error::Hid(hidapi::HidError::HidApiError {
+                        message: "hid_write/WaitForSingleObject: (0x000003E5) Overlapped I/O operation is in progress."
+                            .into(),
+                    }));
+                }
+                self.0.write(data)
+            }
+            fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+                self.0.read_timeout(buf, millis)
+            }
+        }
+        let stall = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (fake, sim) = sim_transport(Sim::g502(), None);
+        let mut dev = HidppDevice::new(Stalls(fake, stall.clone()), models::WIRED_INDEX, true).unwrap();
+        let reopened = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = reopened.clone();
+        dev.reopen_with(Box::new(move || {
+            flag.store(true, Ordering::SeqCst);
+            // The same simulated mouse behind a new connection.
+            let mouse = sim.clone();
+            let features = mouse.lock().unwrap().features;
+            Ok(Box::new(FakeDevice::new(move |request| {
+                let (index, function) = (request[2] as usize, request[3] >> 4);
+                match mouse.lock().unwrap().answer(features[index], function, &request[4..]) {
+                    Ok(payload) => vec![reply(request, &payload)],
+                    Err(_) => Vec::new(),
+                }
+            })) as Box<dyn crate::hidpp::Transport>)
+        }));
+        let mut task = MouseTask::open(dev, model_of(G502_HERO), false).unwrap();
+        stall.store(true, Ordering::SeqCst);
+        task.last_mode_check = Instant::now() - MODE_CHECK;
+        task.tick().expect("the thread goes on");
+        assert!(reopened.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -2652,6 +2814,82 @@ mod tests {
             !changed.is_empty() && changed.iter().all(|&i| (219..230).contains(&i) || i >= size - 2),
             "{changed:?}"
         );
+    }
+
+    /// A G502 Proteus Core's 0x1300 answers, as PeriHub 0.9.9 read them from a real one (issue #193, replayed byte for
+    /// byte in `logitech-g502-proteus-core-193.json`): three lights, the DPI indicators (type 2, 3 LEDs, off or on),
+    /// the profile indicators (type 3, 3 LEDs, off or on) and the logo (type 4, 1 LED, breathing). The answers to
+    /// function 1 are the ones libratbag's issue #975 logs for another G502 Proteus Core; the states are what each
+    /// light showed at that moment, and differ (see [`libratbag_975_states`]).
+    fn proteus_core_lights() -> Sim {
+        let (memory, onboard) = g502_memory();
+        let mut sim = Sim::new(memory, onboard);
+        sim.features = SW_LED_SIM_FEATURES;
+        sim.sw_led_info = vec![
+            vec![0x00, 0x02, 0x03, 0x00, 0x03, 0x07],
+            vec![0x01, 0x03, 0x03, 0x00, 0x03, 0x00],
+            vec![0x02, 0x04, 0x01, 0x00, 0x80, 0x00],
+        ];
+        // Issue #193: both groups of indicators off, the logo breathing with 0x61 after its zero byte.
+        sim.sw_led_state = vec![vec![0x00, 0x01], vec![0x01, 0x01], vec![0x02, 0x80, 0x00, 0x61]];
+        sim
+    }
+
+    /// The states of the three lights in libratbag's issue #975 (its first read of function 4, from another G502
+    /// Proteus Core): the DPI indicators showed "on" there, and the logo's number was 0x20 (0x1E in its later reads).
+    fn libratbag_975_states() -> Vec<Vec<u8>> {
+        vec![vec![0x00, 0x02, 0x00, 0x00], vec![0x01, 0x01, 0x00, 0x00], vec![0x02, 0x80, 0x00, 0x20, 0x00]]
+    }
+
+    #[test]
+    fn the_lights_without_colour_of_a_mouse_with_no_coloured_zone_are_read_and_only_read() {
+        let (fake, _) = sim_transport(proteus_core_lights(), None);
+        let requests = fake.written.clone();
+        let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+        let task = MouseTask::open(dev, model_of(0xC07D), false).unwrap();
+        assert!(task.info.led_zones.is_empty());
+        let led = |index, kind, count, modes, mode| SwLed { index, kind, count, modes, mode: Some(mode) };
+        // What the report of issue #193 shows: both groups of indicators off, the logo breathing.
+        assert_eq!(task.info.sw_leds, [led(0, 2, 3, 0x03, 0x01), led(1, 3, 3, 0x03, 0x01), led(2, 4, 1, 0x80, 0x80)]);
+        // Functions 0, 1 and 4 only: nothing that sets a light or hands the lights to a program.
+        let index = SW_LED_SIM_FEATURES.iter().position(|&f| f == feature::LED_SW_CONTROL).unwrap() as u8;
+        let asked: Vec<u8> = requests.lock().unwrap().iter().filter(|r| r[2] == index).map(|r| r[3] >> 4).collect();
+        assert_eq!(asked, [0, 1, 4, 1, 4, 1, 4]);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_light_that_shows_on_is_read_as_on() {
+        // The states libratbag's issue #975 logged: the DPI indicators on, the logo's number another one.
+        let mut sim = proteus_core_lights();
+        sim.sw_led_state = libratbag_975_states();
+        let (task, _) = open_sim(sim, 0xC07D, false);
+        let modes: Vec<Option<u8>> = task.info.sw_leds.iter().map(|led| led.mode).collect();
+        assert_eq!(modes, [Some(0x02), Some(0x01), Some(0x80)]);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_mouse_that_lists_0x1300_and_has_coloured_zones_is_not_asked_for_its_other_lights() {
+        let mut sim = proteus_core_lights();
+        sim.features = &[
+            feature::ROOT,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::ADJUSTABLE_DPI,
+            feature::REPORT_RATE,
+            feature::ONBOARD_PROFILES,
+            feature::FEATURE_SET,
+            feature::COLOR_LED_EFFECTS,
+            feature::LED_SW_CONTROL,
+        ];
+        sim.led_info = vec![1, 0, 3, 0, 4];
+        sim.led_zone = vec![0, 0, 1, 1];
+        sim.led_effects = vec![vec![0, 0, 0, 0, 0, 0, 0, 0]];
+        let (task, _) = open_sim(sim, G502_HERO, false);
+        assert_eq!(task.info.led_zones.len(), 1);
+        assert!(task.info.sw_leds.is_empty());
+        forget_test_files();
     }
 
     #[test]
@@ -3377,8 +3615,10 @@ mod tests {
         assert_eq!(first.buttons[2], ButtonAction::Mouse { button: 3 });
         assert_eq!(first.buttons[3], ButtonAction::Special { function: profile::SpecialFunction::GShift });
         assert!(matches!(first.buttons[6], ButtonAction::Macro { sector: 6, offset: 0, .. }));
-        // The last three slots hold functions PeriHub has no name for: they are kept as they are.
-        assert_eq!(first.buttons[13], ButtonAction::Raw { bytes: [0x90, 0x10, 0xFF, 0x00] });
+        // The last three slots are the wheel's scroll down and scroll up, and a slot with no function (issue #167).
+        assert_eq!(first.buttons[13], ButtonAction::Special { function: profile::SpecialFunction::ScrollDown });
+        assert_eq!(first.buttons[14], ButtonAction::Special { function: profile::SpecialFunction::ScrollUp });
+        assert_eq!(first.buttons[15], ButtonAction::Special { function: profile::SpecialFunction::NoAction });
         assert!(first.gshift_buttons.iter().all(|b| *b == ButtonAction::Disabled));
         assert_eq!(state.profiles[2].settings.dpi_levels, [4750]);
         assert_eq!(state.profiles[4].settings.dpi_levels, [400, 800, 1600, 3200]);

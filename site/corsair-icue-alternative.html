@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can PeriHub replace iCUE today?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. For Corsair it reads the device and can try one colour for a session. DPI, buttons and onboard memory are not offered."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it work on Linux?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PeriHub runs on Linux and recognizes the Corsair models on both systems, but none has been tried on real hardware yet."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I run it next to iCUE, OpenRGB or ckb-next?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The experimental lighting is switched off while iCUE, OpenRGB, ckb-next or OpenLinkHub is running, so two programs do not fight over one device."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I get my Corsair model confirmed?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Send a test report from Test my device in PeriHub. It only reads the device."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="alt" tabindex="-1">
+    <section class="alt-hero">
+      <div class="wrap">
+        <div class="page-bar">
+          <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">All devices</a></p>
+        </div>
+        <div class="hero-cols">
+          <div class="alt-text">
+            <h1>A free, open-source Corsair iCUE alternative for Windows and Linux</h1>
+            <p class="lead">PeriHub recognizes <b>26 Corsair mice, 23 Corsair keyboards</b> and 6 receivers. No Corsair device has been tried on real hardware yet, so PeriHub reads them and can try one colour. It does not replace iCUE today.</p>
+            <!--include get-->
+            <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+          </div>
+          <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/corsair-mouse.png" width="1160" height="780" alt="PeriHub showing an experimental Corsair M65 RGB ULTRA: what it read, and the experimental lighting"><figcaption>The page of an experimental Corsair mouse (example values)</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec board" id="models">
+      <div class="wrap">
+        <div class="board-head">
+          <h2>Corsair devices in PeriHub</h2>
+          <p>Some of the models. All 26 mice, 23 keyboards and 6 receivers are on <a href="%%ROOT%%#devices">the device page</a>.</p>
+        </div>
+        <ol class="levels" role="list">
+          <li class="level lv-test">
+            <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
+            <p class="level-means">Nobody has tried them yet.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/corsair-m65-rgb-ultra.html">M65 RGB ULTRA</a></li>
+              <li><a href="%%ROOT%%devices/corsair-m75.html">M75</a></li>
+              <li><a href="%%ROOT%%devices/corsair-katar-pro.html">KATAR PRO</a></li>
+              <li><a href="%%ROOT%%devices/corsair-sabre-rgb-pro.html">SABRE RGB PRO</a></li>
+              <li><a href="%%ROOT%%devices/corsair-k70-pro.html">K70 PRO</a></li>
+              <li><a href="%%ROOT%%devices/corsair-k100-rgb.html">K100 RGB</a></li>
+            </ul>
+          </li>
+        </ol>
+        <p class="board-foot">PeriHub reads the device and offers one colour for the session, nothing more, until someone confirms it.</p>
+      </div>
+    </section>
+    <section class="alt-sec alt-why">
+      <div class="wrap">
+        <div class="why-cols">
+          <h2>Where Corsair support comes from</h2>
+          <div class="why-text">
+            <p>With Corsair devices next to other brands, you end up with one program per maker. PeriHub covers several brands in one small app, and its Corsair support is still early.</p>
+            <p>Corsair support is written from the protocol described in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> and <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, in PeriHub's own words with no code copied. It has not been checked on a real Corsair device.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec does">
+      <div class="wrap">
+        <h2>What it does and does not do</h2>
+        <div class="does-cols">
+          <ul class="rows" role="list">
+            <li><h3>Read</h3><p>PeriHub reads Corsair devices: what they are and what they report. It sends only property reads, apart from the lighting below.</p></li>
+            <li><h3>Try one colour</h3><p>On the device page, <b>Try experimental lighting</b> sends one colour to every LED or key for this session, at your own risk. The device gets its own settings back after 15 seconds unless you keep it, when you quit PeriHub, and as soon as anything fails.</p></li>
+            <li><h3>Not offered</h3><p>DPI, polling rate, buttons and the device's memory. The lighting option is also not offered while iCUE, OpenRGB, ckb-next or OpenLinkHub is running.</p></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="alt-sec switch">
+      <div class="wrap">
+        <h2>Help confirm a Corsair model</h2>
+        <ol class="step-row">
+          <li><b>Download</b> PeriHub above, install it and quit iCUE.</li>
+          <li>Connect the device and open <b>Test my device</b> in the sidebar.</li>
+          <li>Press <b>Open the form</b> and send the report. It only reads the device, and one report helps everyone with that model: <a href="%%ROOT%%help-test.html">Wanted: testers</a>.</li>
+        </ol>
+      </div>
+    </section>
+    <section class="alt-sec closing">
+      <div class="wrap">
+        <div class="closing-cols">
+          <div class="limits-col">
+            <h2>Not there yet</h2>
+            <ul class="limit-list">
+              <li>With more than one device on the same receiver, only the first one is shown.</li>
+              <li>The Slipstream V2 receiver is not recognized.</li>
+            </ul>
+          </div>
+          <div class="faq-col">
+            <h2>Questions</h2>
+            <div class="faq">
+              <details><summary>Can PeriHub replace iCUE today?</summary><p>No. For Corsair it reads the device and can try one colour for a session. DPI, buttons and onboard memory are not offered.</p></details>
+              <details><summary>Does it work on Linux?</summary><p>PeriHub runs on Linux and recognizes the Corsair models on both systems, but none has been tried on real hardware yet.</p></details>
+              <details><summary>Can I run it next to iCUE, OpenRGB or ckb-next?</summary><p>The experimental lighting is switched off while iCUE, OpenRGB, ckb-next or OpenLinkHub is running, so two programs do not fight over one device.</p></details>
+              <details><summary>How do I get my Corsair model confirmed?</summary><p>Send a test report from Test my device in PeriHub. It only reads the device.</p></details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

@@ -3,17 +3,19 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type MouseInfo, type WriteEntry } from "../lib/api";
   import { reportVersion, testFormUrl, testReport } from "../lib/testReport";
-  import { PASTE_NOTE } from "../lib/reportWizard";
   import { fitsGithubLink } from "../lib/githubLink";
+  import { t } from "../lib/i18n/index.svelte";
   import { readOnly, withWriteLog } from "../lib/readOnly.svelte";
 
   interface Props {
     mouse: MouseInfo;
+    /** In the notice at the top of a page: "Send test report" as the main button, the copy beside it. */
+    compact?: boolean;
   }
 
   const COPIED_MS = 3000;
 
-  let { mouse }: Props = $props();
+  let { mouse, compact = false }: Props = $props();
   let version = $state("");
   let system = $state("");
   let copied = $state(false);
@@ -66,22 +68,46 @@
         error = errorText(e);
         return;
       }
-      url = testFormUrl(mouse, version, system, PASTE_NOTE);
+      url = testFormUrl(mouse, version, system, "");
       pasted = true;
     }
     api.openTestForm(url).catch((e) => (error = errorText(e)));
   }
 </script>
 
-<div class="row wrap">
-  <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
-    {copied ? "Copied" : "Copy test report"}
-  </button>
-  <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
-    Open test form
-  </button>
+<div class="row wrap" class:compact>
+  {#if compact}
+    <button type="button" class="primary" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      {t("settings.testReport.send")}
+    </button>
+    <button type="button" class="ghost" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
+    </button>
+  {:else}
+    <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>
+      {copied ? t("settings.testReport.copied") : t("settings.testReport.copy")}
+    </button>
+    <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+      {t("settings.testReport.open")}
+    </button>
+  {/if}
 </div>
 {#if pasted}
-  <div class="notice info">The report is too long for a link: PeriHub copied it. Paste it into the Test report box of the form.</div>
+  <div class="notice info report-note">{t("settings.testReport.pasted")}</div>
 {/if}
-{#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}
+
+<style>
+  .compact {
+    gap: 8px;
+  }
+
+  .compact button {
+    padding: 5px 14px;
+    font-size: 13px;
+  }
+
+  .compact ~ .report-note {
+    flex: 1 0 100%;
+  }
+</style>

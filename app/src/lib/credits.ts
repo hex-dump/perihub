@@ -2,6 +2,8 @@
 // every package, with the license texts; this is what the Credits dialog in Settings shows, so
 // every project listed there is listed here too (credits.test.ts checks it).
 
+import { t } from "./i18n/index.svelte";
+
 export interface Credit {
   name: string;
   /** Where the project lives. Shown as text: the app has no way to open a website. */
@@ -22,28 +24,28 @@ export interface CreditGroup {
 }
 
 /** Said under the group of tools downloaded at run time, as in THIRD-PARTY-NOTICES.md. */
-export const RUNTIME_ONLY =
-  "Not part of PeriHub and not shipped with it: downloaded from the project's own release only when you use the feature that needs it, checked against a pinned SHA-256, and removed afterwards.";
+export const RUNTIME_ONLY = () => t("dialogs.credits.runtimeOnly");
 
 /** Said under the facts-only group, as in THIRD-PARTY-NOTICES.md. */
-export const FACTS_ONLY =
-  "These projects are under the GPL. PeriHub took only facts from them (commands, byte layouts, USB ids, interface numbers), described in its own words in docs/protocols, and wrote its own code. No code was copied.";
+export const FACTS_ONLY = () => t("dialogs.credits.factsOnly");
 
-export const NOT_AFFILIATED =
-  "PeriHub is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA or EVision; product names belong to their owners.";
+export const NOT_AFFILIATED = () => t("dialogs.credits.notAffiliated");
 
-export const OWN_LICENSE = "PeriHub is released under the MIT license.";
+export const OWN_LICENSE = () => t("dialogs.credits.ownLicense");
 
-export const NOTICES_FILE =
-  "The license texts are in THIRD-PARTY-NOTICES.md, which comes with every PeriHub package.";
+export const NOTICES_FILE = () => t("dialogs.credits.noticesFile");
 
 const NO_CODE = "No code was copied.";
 
 export const creditGroups: CreditGroup[] = [
   {
     id: "taken",
-    title: "Code and data taken from permissively licensed projects",
-    intro: "These licenses ask for their notices to go with every copy of PeriHub.",
+    get title() {
+      return t("dialogs.credits.taken.title");
+    },
+    get intro() {
+      return t("dialogs.credits.taken.intro");
+    },
     credits: [
       {
         name: "libratbag",
@@ -65,6 +67,7 @@ export const creditGroups: CreditGroup[] = [
           "The Logitech G600's profile format (Copyright © 2018 Thomas Hindoe Paaboel Andersen), rewritten in Rust (docs/protocols/logitech-g600.md).",
           "The Roccat Kone Pure, Kone XTD and Kone EMP settings (Copyright © 2015 Red Hat, Inc., and Copyright © 2021 Alexandre Laurent), read in Rust (docs/protocols/roccat-kone.md).",
           "The HID++ 1.0 registers, memory pages and profile layouts of the Logitech G9, G9x, G500, G500s, G700 and G700s (Copyright © 2015-2017 Red Hat, Inc.), rewritten in Rust (docs/protocols/logitech-hidpp10.md).",
+          "That the Logitech G815 (046d:c33f, data/devices/logitech-g815.device) is a HID++ 2.0 keyboard with no device index of its own (docs/protocols/logitech-keyboard-lighting.md).",
           "The extended DPI (0x2202) and polling rate (0x8061) features and the layout of Logitech profile format 7, from libratbag's open pull requests #1676 (Nathan Rossi) and #1806 (nt-slug), contributed under the project's MIT license (docs/protocols/logitech-onboard-profiles.md).",
           "The functions of the HID++ 2.0 RGB effects feature 0x8071 and the layout of its zone and effect information (docs/protocols/logitech-keyboard-lighting.md); that Logitech profile format 4 has the layout of formats 2 and 3 (issue #774, pull request #777), the 0x8071 zones of a G903 HERO (pull request #778), and how it ties a profile's LED blocks to the lighting zones (docs/protocols/logitech-onboard-profiles.md).",
         ],
@@ -161,15 +164,19 @@ export const creditGroups: CreditGroup[] = [
   },
   {
     id: "facts",
-    title: "Protocol documentation: facts only, no code",
-    intro: FACTS_ONLY,
+    get title() {
+      return t("dialogs.credits.facts.title");
+    },
+    get intro() {
+      return FACTS_ONLY();
+    },
     credits: [
       {
         name: "OpenRGB",
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md). " + NO_CODE,
+          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md), and that the Logitech G815's HID++ collections are on interface 1, usage page ff43, usages 0602 (20-byte reports) and 0604 (64-byte reports) (docs/protocols/logitech-usb-hidpp.md). " + NO_CODE,
         ],
       },
       {
@@ -178,6 +185,7 @@ export const creditGroups: CreditGroup[] = [
         license: "GPL-3.0",
         notes: [
           "(commit efa3c35) The same lighting commands as sent to the Logitech G213: the numbers of the effect groups and of the wave variants, that the keyboard needs no \"commit\", and the byte of an effect that stores it (docs/protocols/logitech-g213.md). " + NO_CODE,
+          "For the Logitech G815: that it is driven on its USB interface 1, the zones it lights and the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of 0x8071, and that its G keys are diverted with 0x8010 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
         ],
       },
       {
@@ -241,7 +249,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/pwr-Solaar/Solaar",
         license: "GPL-2.0",
         notes: [
-          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
+          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (docs/protocols/logitech-keyboard-state.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md); the functions and replies of the HID++ 2.0 features of the MX mice' wheels, buttons and Easy-Switch, 0x2110/0x2111, 0x2121, 0x2150, 0x1b04 and 0x1814, including control names, diversion flags and the notifications of a gesture button and of the thumb wheel (docs/protocols/logitech-mouse-controls.md). " + NO_CODE,
         ],
       },
       {
@@ -280,7 +288,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/openrazer/openrazer",
         license: "GPL-2.0",
         notes: [
-          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the BlackWidow V4 Mini HyperSpeed also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds and storage) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
+          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds, storage, transaction ids and the effects each keyboard has) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
         ],
       },
       {
@@ -331,8 +339,12 @@ export const creditGroups: CreditGroup[] = [
   },
   {
     id: "runtime",
-    title: "Tools downloaded when a feature needs them",
-    intro: RUNTIME_ONLY,
+    get title() {
+      return t("dialogs.credits.runtime.title");
+    },
+    get intro() {
+      return RUNTIME_ONLY();
+    },
     credits: [
       {
         name: "USBPcap",

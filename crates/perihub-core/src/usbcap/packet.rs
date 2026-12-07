@@ -41,6 +41,9 @@ pub struct Packet<'a> {
     pub setup: Option<[u8; 8]>,
     pub data: &'a [u8],
     pub ok: bool,
+    /// Not seen on the bus: USBPcapCMD's copy of the descriptors of a device already connected,
+    /// written at the start of a capture with IRP id 0 (`--inject-descriptors`).
+    pub injected: bool,
 }
 
 /// USBPcap's stages of a control transfer (`USBPCAP_CONTROL_STAGE_*`).
@@ -52,6 +55,10 @@ fn u16_at(d: &[u8], at: usize) -> u16 {
 
 fn u32_at(d: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(d[at..at + 4].try_into().unwrap())
+}
+
+fn u64_at(d: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(d[at..at + 8].try_into().unwrap())
 }
 
 /// The packet in `frame`, or [None] for a frame too short or of a kind not known.
@@ -85,7 +92,7 @@ fn parse_usbpcap(frame: &Frame) -> Option<Packet<'_>> {
         data = &data[8..];
     }
     Some(Packet {
-        id: u64::from_le_bytes(d[2..10].try_into().unwrap()),
+        id: u64_at(d, 2),
         time_us: frame.time_us,
         bus: u16_at(d, 17),
         address: u16_at(d, 19),
@@ -95,6 +102,7 @@ fn parse_usbpcap(frame: &Frame) -> Option<Packet<'_>> {
         setup,
         data,
         ok: u32_at(d, 10) == 0,
+        injected: u64_at(d, 2) == 0,
     })
 }
 
@@ -123,6 +131,7 @@ fn parse_usbmon(frame: &Frame, header: usize) -> Option<Packet<'_>> {
         setup: (submit && kind == Kind::Control && d[14] == 0).then(|| d[40..48].try_into().unwrap()),
         data,
         ok: submit || (d[8] == b'C' && status == 0),
+        injected: false,
     })
 }
 
@@ -140,6 +149,8 @@ pub struct Transfer {
     pub ok: bool,
     /// The device answered (a control request still waiting when the recording stopped did not).
     pub answered: bool,
+    /// USBPcapCMD's copy of a descriptor, made when the capture started ([`Packet::injected`]).
+    pub injected: bool,
 }
 
 impl Transfer {
@@ -176,6 +187,7 @@ pub fn transfers<'a>(packets: impl IntoIterator<Item = Packet<'a>>) -> Vec<Trans
                             data,
                             ok: true,
                             answered: false,
+                            injected: p.injected,
                         },
                     );
                 } else if let Some(t) = open.get_mut(&key) {
@@ -211,6 +223,7 @@ pub fn transfers<'a>(packets: impl IntoIterator<Item = Packet<'a>>) -> Vec<Trans
                     data: p.data.to_vec(),
                     ok: p.ok,
                     answered: true,
+                    injected: p.injected,
                 });
             }
         }

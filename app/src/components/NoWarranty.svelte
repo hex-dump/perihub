@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   // The disclaimer every experimental feature shows before it can be turned on, with the box the
   // user has to tick. Same words everywhere, so nobody can miss what they accept.
   interface Props {
@@ -11,18 +12,12 @@
 </script>
 
 <div class="warranty" role="note">
-  <p><b>No warranty. You use this at your own risk.</b></p>
-  <p>
-    This feature has never been tested on the {device}. PeriHub is free software provided "as is", without any
-    warranty, as its license says. If you turn it on, you alone are responsible for what happens: the author of PeriHub
-    accepts no responsibility for any damage, malfunction or loss, to the {device}, to other devices, to your data or
-    to anything else. If you are not willing to take that risk, press Cancel.
-  </p>
+  <p><b>{t("dialogs.warranty.title")}</b></p>
+  <p>{t("dialogs.warranty.body", { device })}</p>
 </div>
 <label class="row check">
   <input type="checkbox" bind:checked={accepted} />
-  I have read this. I use this experimental feature at my own risk, and the author of PeriHub is not responsible for
-  any damage.
+  {t("dialogs.warranty.accept")}
 </label>
 
 <style>

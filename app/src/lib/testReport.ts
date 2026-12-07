@@ -4,10 +4,10 @@ import type {
 } from "./api";
 import type {
   Battery, DescriptorCollection, DescriptorReports, HidppFeature, HidppLighting, InterfaceFeatures, LedZone, LightsLook, MouseInfo,
-  ReportDevice,
+  ReportDevice, SwLed, ControlsWanted, MouseControls,
 } from "./api";
 import { blindText } from "./blind";
-import { effectName, kindName, zoneName } from "./logitechFeatures";
+import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 
 const LOGITECH = "046d";
@@ -33,6 +33,12 @@ export function ledZoneText(z: LedZone): string {
   return `zone ${z.index} at ${z.location}${via}, effects ${z.effects.join(" ")}${slot}`;
 }
 
+/** One light without colour of a test report: "light 0, type 2 (DPI indicators), 3 LEDs, can show off, on, shows on". */
+export function swLedText(l: SwLed): string {
+  const leds = `${l.count} LED${l.count === 1 ? "" : "s"}`;
+  return `light ${l.index}, type ${l.kind} (${swLedKind(l.kind, english)}), ${leds}, can show ${swLedModes(l.modes, english)}, shows ${swLedMode(l.mode, english)}`;
+}
+
 /** What a device's lighting features told, in a few lines, with every reply as it came: the
  * replies tell the meaning of the bytes that is not documented yet (issue #30). */
 function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
@@ -42,7 +48,7 @@ function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
     p ? `${name} ${p.enabled ? "on" : "off"} (${p.colors.join(" ")})` : `${name} not read`;
   // Names only: the ids, settings and periods are in the replies below.
   const zones = e?.zones.map(
-    (z) => `${zoneName(z.location, kind)} (location ${z.location}): ${z.effects.map((f) => effectName(f.id)).join(", ") || "no effects"}`,
+    (z) => `${zoneName(z.location, kind, english)} (location ${z.location}): ${z.effects.map((f) => effectName(f.id, english)).join(", ") || "no effects"}`,
   );
   return [
     `Brightness: ${b ? `${b.min}-${b.max}, ${b.steps} levels${b.on_off ? ", can be turned off" : ""}` : "no 0x8040"}`,
@@ -192,9 +198,20 @@ export function testReport(mouse: MouseInfo, version: string, system: string): s
       : []),
     ...extendedLines(mouse),
     `LEDs: ${zones.join("; ") || "none reported"}`,
+    ...(mouse.sw_leds?.length ? [`Lights without colour (0x1300): ${mouse.sw_leds.map(swLedText).join("; ")}`] : []),
     `Features: ${featureList(mouse.features) || "not read"}`,
     ...transcriptLines(mouse.transcript),
   ].join("\n");
+}
+
+/** The fields as an address query. An empty report is left out: a Test report field filled in through the address
+ * cannot be pasted over (issues #124, #152, #156, #157), so a report that does not fit is copied and pasted into an
+ * empty field. */
+function query(fields: Record<string, string>): string {
+  return Object.entries(fields)
+    .filter(([name, value]) => name !== "report" || value !== "")
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join("&");
 }
 
 /** The test form on GitHub with the fields filled in that PeriHub knows. */
@@ -215,8 +232,7 @@ export function testFormUrl(
     os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report,
   };
-  const query = Object.entries(fields).map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
-  return `${TEST_FORM}&${query.join("&")}`;
+  return `${TEST_FORM}&${query(fields)}`;
 }
 
 const DEVICE_TEST_FORM = "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml";
@@ -239,8 +255,75 @@ export function deviceTestFormUrl(fields: DeviceTestFields, version: string, sys
     os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report: fields.report,
   };
-  const query = Object.entries(values).map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
-  return `${DEVICE_TEST_FORM}&${query.join("&")}`;
+  return `${DEVICE_TEST_FORM}&${query(values)}`;
+}
+
+type BacklightReading = NonNullable<UnsupportedReceiverDevice["backlight"]>;
+
+/** What the backlight feature answered, as the report gives it: the raw mode and level, so it can be checked. */
+function backlightReport(b: BacklightReading): string {
+  const offered = [b.automatic ? "automatic" : "", b.temporary ? "temporary" : "", b.permanent ? "permanent" : ""]
+    .filter(Boolean)
+    .join(", ");
+  return [
+    b.enabled ? "on" : "off",
+    `mode ${b.mode}`,
+    `level ${b.level}${b.levels ? ` of ${b.levels}` : ""}`,
+    `modes offered: ${offered || "none listed"}`,
+    `delays ${b.hands_out_s}/${b.hands_in_s}/${b.powered_s} s`,
+  ].join(", ");
+}
+
+const cidText = (cid: number) => `${controlName(cid, english)} (${cid.toString(16).padStart(4, "0")})`;
+
+/** A SmartShift setting in words: "ratchet, free spin past 10" or "free spin". 255 keeps it ratcheted. */
+function smartShiftText(s: { free_spin: boolean; threshold: number }): string {
+  if (s.free_spin) return "free spin";
+  return s.threshold === 255 ? "ratchet, always" : `ratchet, free spin past ${s.threshold}`;
+}
+
+/** What PeriHub sets on the wheels and buttons at every connection, in words. */
+export function wantedControlsText(w: ControlsWanted | undefined): string {
+  if (!w) return "none";
+  const parts: string[] = [];
+  if (w.smartshift) parts.push(`wheel ${smartShiftText(w.smartshift)}`);
+  if (w.high_resolution !== null) parts.push(`high resolution ${w.high_resolution ? "on" : "off"}`);
+  if (w.wheel_inverted !== null) parts.push(`wheel ${w.wheel_inverted ? "inverted" : "not inverted"}`);
+  if (w.thumb_inverted !== null) parts.push(`thumb wheel ${w.thumb_inverted ? "inverted" : "not inverted"}`);
+  if (w.actions?.length) parts.push(`${w.actions.length} software button rule${w.actions.length === 1 ? "" : "s"} (${w.actions.filter(r => r.gesture).length} gesture, ${w.actions.filter(r => r.app).length} app-specific, ${w.actions.filter(r => r.control === 0x2150).length} thumb wheel)`);
+  for (const r of w.remaps) parts.push(`${cidText(r.control)} does ${cidText(r.to)}`);
+  return parts.join(", ") || "none";
+}
+
+/** The wheels, buttons and Easy-Switch of a device behind a receiver, for its test report. */
+export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[] {
+  const lines: string[] = [];
+  if (c.smartshift) {
+    lines.push(`Wheel (${c.smartshift.enhanced ? "0x2111" : "0x2110"}): ${smartShiftText(c.smartshift)} (default threshold ${c.smartshift.default_threshold})`);
+  }
+  const w = c.hires_wheel;
+  if (w) {
+    const ratchet = w.ratchet === null ? "" : `, ratchet switch ${w.ratchet ? "ratcheted" : "free"}`;
+    lines.push(
+      `Wheel (0x2121): high resolution ${w.high_resolution ? "on" : "off"}, ${w.inverted ? "inverted" : "not inverted"}, ${w.multiplier} steps per notch${w.has_invert ? "" : ", cannot invert"}${ratchet}${w.diverted ? ", diverted to a program" : ""}`,
+    );
+  }
+  if (c.thumbwheel) {
+    lines.push(`Thumb wheel (0x2150): ${c.thumbwheel.inverted ? "inverted" : "not inverted"}${c.thumbwheel.diverted ? ", diverted to a program" : ""}`);
+  }
+  if (c.controls.length) {
+    const text = c.controls.map((k) => {
+      const remapped = k.mapped_to !== k.cid ? ` does ${cidText(k.mapped_to)}` : "";
+      const diverted = k.reporting !== null && (k.reporting & 0x15) !== 0 ? ", diverted to a program" : "";
+      const fixed = k.targets.length ? "" : ", fixed";
+      return `${cidText(k.cid)}${remapped}${fixed}${diverted}`;
+    });
+    lines.push(`Buttons (0x1b04): ${text.join("; ")}`);
+  }
+  lines.push(`Wheels and buttons set by PeriHub at every connection: ${wantedControlsText(saved)}`);
+  if (saved?.actions?.length) lines.push("Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.");
+  if (c.replies.length) lines.push(`Wheel and button replies: ${c.replies.join("; ")}`);
+  return lines;
 }
 
 function batteryText(battery: Battery | null): string {
@@ -263,8 +346,11 @@ export function receiverTest(
   const lines = receiver.direct
     ? [
         `PeriHub ${version} on ${system}`,
-        `Device: USB ID ${id}, on its ${receiver.name} (no receiver), read-only`,
+        `Device: USB ID ${id}, on its ${receiver.name} (no receiver), ${device && !device.read_only ? "experimental" : "read-only"}`,
         `HID collections: ${receiver.collections.join("; ") || "none"}`,
+        ...(receiver.descriptors?.length
+          ? ["Report descriptors (read from the system, without opening the device):", ...receiver.descriptors.map((l) => `  ${l}`)]
+          : []),
         `PeriHub opens its HID++ collection: ${reached}`,
         `HID++ answers: ${receiver.slots.join("; ") || "not asked yet"}`,
         `Open now: ${device && receiver.open_slots.includes(device.slot) ? "yes" : "no"}`,
@@ -288,7 +374,7 @@ export function receiverTest(
     const zones = device.led_zones.map(ledZoneText);
     lines.push(
       `${receiver.direct ? `Device index ${device.slot.toString(16).padStart(2, "0")}` : `Slot ${device.slot}`}: ${device.name ?? "name not read"}, HID++ ${device.protocol}`,
-      `Kind: ${kindName(device.kind)}${device.kind === null ? "" : ` (${device.kind})`}`,
+      `Kind: ${kindName(device.kind, english)}${device.kind === null ? "" : ` (${device.kind})`}`,
       `Device info (0x0003): ${device.device_info ?? "not read"}`,
       `Firmware: ${device.firmware.join(", ") || "not read"}`,
       `Features: ${featureList(device.features) || "not read"}`,
@@ -302,6 +388,10 @@ export function receiverTest(
       `LED zones (0x8070): ${zones.join("; ") || "none"}`,
     );
     if (device.kind === 0 || device.layout) lines.push(layoutReport(null, device.layout));
+    if (device.easy_switch) {
+      lines.push(`Easy-Switch (0x1814): ${device.easy_switch.hosts} hosts, connected to host ${device.easy_switch.current + 1}`);
+    }
+    if (device.backlight) lines.push(`Backlight (0x1982): ${backlightReport(device.backlight)}`);
     if (device.lighting) lines.push(...lightingLines(device.lighting, device.kind));
     if (live) {
       lines.push(
@@ -309,6 +399,10 @@ export function receiverTest(
         `DPI now: ${live.dpi ?? "not read"}`,
         `DPI set by PeriHub at every connection: ${live.saved_dpi ?? "none"}`,
       );
+      if (live.controls) lines.push(...controlsLines(live.controls, live.saved_controls));
+      if (live.taken_buttons?.length) lines.push(`Buttons handled by PeriHub: ${live.taken_buttons.map(cidText).join(", ")}`);
+      if (live.buttons_waiting) lines.push(`Software buttons waiting: ${live.buttons_waiting}`);
+      if (live.controls_error) lines.push(`Wheel or button error: ${live.controls_error}`);
       if (live.lighting) {
         const l = live.lighting;
         const control =
@@ -335,8 +429,30 @@ export function receiverTest(
           `Host mode this session: taken ${s.taken} (${s.on_connect} on reconnection), given back ${s.given_back}${s.last_reason ? ` (last: ${s.last_reason})` : ""}, timeouts ${s.timeouts}, idle notices ${s.idle_events}, in-use notices ${s.active_events}, taken again ${s.retaken}, looks shown ${s.shown}, wave resets ${s.resets}`,
         );
       }
+      if (live.gkeys) {
+        const g = live.gkeys;
+        const state = g.active
+          ? `active (M${g.bank})`
+          : g.settings.enabled
+            ? `enabled, not active${g.waiting ? ` (${g.waiting})` : ""}`
+            : "off";
+        lines.push(
+          `G keys (0x8010): ${g.info.g_keys} G, ${g.info.m_keys} M${g.info.mr ? ", MR" : ""}; ${state}; presses ${g.presses}${g.last ? ` (last: ${g.last})` : ""}`,
+        );
+      }
+      if (live.memory) {
+        const m = live.memory;
+        lines.push(
+          `Onboard profiles (0x8100, read only): mode ${m.mode}, active ${m.active}, list (${m.factory_list ? "factory" : "own"}): ${m.list.join(", ") || "empty"}`,
+        );
+        if (m.profile) {
+          lines.push(
+            `Onboard profile ${m.profile.sector.toString(16).padStart(4, "0")} (crc ${m.profile.crc_ok ? "ok" : "none/bad"}): buttons ${m.profile.buttons.join(" | ") || "none"}; leds ${m.profile.leds.join(" | ") || "none"}`,
+          );
+        }
+      }
     }
-    const errors = [...device.read_errors, ...(device.lighting?.errors ?? [])];
+    const errors = [...device.read_errors, ...(device.lighting?.errors ?? []), ...(live?.controls?.read_errors ?? [])];
     lines.push(`Could not read: ${errors.join("; ") || "nothing"}`, ...transcriptLines(device.transcript));
   } else {
     lines.push("Paired device: none answered");
@@ -512,8 +628,14 @@ const BRANDS: Record<number, string> = {
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
 export const MAX_URL = MAX_LINK;
-/** Said in the details when the link could not carry them all. */
-export const SHORTENED = "(shortened: Copy the details and paste them)";
+/** Said in the details when the link could not carry them all. PeriHub has copied the whole report by then. */
+export const SHORTENED = "(shortened to fit the link: PeriHub copied the whole report, paste it over this note)";
+/** Said instead when even the whole report is too long for one box on GitHub: it goes in as a file. */
+export const SHORTENED_ATTACH = "(shortened: the whole report is too long for this box, so attach the file saved from PeriHub to this issue)";
+/** What GitHub takes in one issue or comment box (65536 characters, with the rest of the form around it). */
+export const MAX_BOX = 60000;
+/** The text fits in one box on GitHub. */
+export const fitsInBox = (text: string): boolean => text.length <= MAX_BOX;
 
 /** The reports of an interface's collections: "usage page ff00, usage 0001: id 10 (in 7, out 7), id 11 (in 20)". */
 function reportLengths(collections: DescriptorCollection[]): string {
@@ -609,13 +731,16 @@ export function deviceRequestUrl(device: ReportDevice, version: string, system: 
   return deviceRequestLink(device, version, system, recording).url;
 }
 
-/** [deviceRequestUrl], and whether the details had to be shortened to fit the link. */
+/** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
+ * does not fit in one box either, so the note in the details says to attach it as a file. */
 export function deviceRequestLink(
   device: ReportDevice,
   version: string,
   system: string,
   recording: string | null = null,
+  attach = false,
 ): { url: string; shortened: boolean } {
+  const note = attach ? SHORTENED_ATTACH : SHORTENED;
   const name = reportDeviceName(device);
   const link = (details: string) => {
     const kind = deviceKind(device);
@@ -633,7 +758,7 @@ export function deviceRequestLink(
   };
   const full = link(deviceDetails(device, version, system, true, recording));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
-  const short = (details: string) => link([details, SHORTENED].join("\n"));
+  const short = (details: string) => link([details, note].join("\n"));
   // 1. The USB recording, as many of its lines as fit (none: the section is left out).
   if (recording) {
     const rows = recording.split("\n");
@@ -651,6 +776,6 @@ export function deviceRequestLink(
   const withFeatures = deviceDetails(device, version, system, false);
   if (fitsGithubLink(short(withFeatures))) return { url: short(withFeatures), shortened: true };
   const lines = deviceDetails(device, version, system, false, null, false).split("\n");
-  while (lines.length > 1 && !fitsGithubLink(link([...lines, SHORTENED].join("\n")))) lines.pop();
-  return { url: link([...lines, SHORTENED].join("\n")), shortened: true };
+  while (lines.length > 1 && !fitsGithubLink(link([...lines, note].join("\n")))) lines.pop();
+  return { url: link([...lines, note].join("\n")), shortened: true };
 }

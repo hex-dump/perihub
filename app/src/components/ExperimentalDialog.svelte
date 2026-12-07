@@ -1,6 +1,7 @@
 <script lang="ts">
   // Before the first save to a mouse whose memory format nobody has tested yet: what could go
   // wrong, what PeriHub does about it, and the "No warranty" box to tick. Asked once per mouse.
+  import { t } from "../lib/i18n/index.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import { trapFocus } from "../lib/focusTrap";
   interface Props {
@@ -21,9 +22,6 @@
   let { model, profileFormat, sectorSize, action, receiver = false, bluetooth = false, onconfirm, onclose }: Props =
     $props();
 
-  /** A connection without a cable: what could stop a save halfway is the link, not the memory format. */
-  const radio = $derived(receiver || bluetooth);
-
   let understood = $state(false);
 
   function keydown(e: KeyboardEvent) {
@@ -35,60 +33,50 @@
 
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="experimental-title" use:trapFocus>
-    <h2 id="experimental-title">Save to the {model}?</h2>
+    <h2 id="experimental-title">{t("dialogs.experimental.title", { model })}</h2>
     {#if bluetooth}
-      <p>
-        PeriHub has saved to the {model}'s memory format (profile format {profileFormat}, {sectorSize}-byte sectors) with
-        the USB cable and through a LIGHTSPEED receiver, but never over Bluetooth yet. Solaar and libratbag send the same
-        memory commands over Bluetooth as over the other connections, so saving should work, but nobody has tried it with
-        PeriHub.
-      </p>
+      <p>{t("dialogs.experimental.introBluetooth", { model, profileFormat, sectorSize })}</p>
     {:else if receiver}
-      <p>
-        PeriHub has saved to the {model}'s memory format with the USB cable, but through a LIGHTSPEED receiver only on
-        one mouse so far (a G502 HERO Wireless on a POWERPLAY mat). Logitech G HUB saves this way too, and the commands
-        are the same as with the cable, so saving should work, but it has not been proven on many mice yet.
-      </p>
+      <p>{t("dialogs.experimental.introReceiver", { model })}</p>
     {:else}
-      <p>
-        The {model} keeps its profiles in a memory format PeriHub has never saved to on a real mouse (profile format
-        {profileFormat}, {sectorSize}-byte sectors). PeriHub writes it the same way as on the mice it was tested on, so
-        saving should work, but it has not been proven.
-      </p>
+      <p>{t("dialogs.experimental.introFormat", { model, profileFormat, sectorSize })}</p>
     {/if}
     <ul>
       <li>
-        <b>What could go wrong:</b> {#if radio}a save that stops halfway, if the mouse turns off, falls asleep or loses
-          {bluetooth ? "its Bluetooth connection" : "its receiver"} while saving.{:else}a profile saved wrong, buttons or lighting that do not behave as set.{/if} In the worst
-        case the mouse keeps a broken profile until it is fixed with a backup or with Logitech G HUB.
+        <b>{t("dialogs.experimental.wrongLabel")}</b>
+        {bluetooth
+          ? t("dialogs.experimental.wrongBluetooth")
+          : receiver
+            ? t("dialogs.experimental.wrongReceiver")
+            : t("dialogs.experimental.wrongFormat")}
       </li>
       <li>
-        <b>What PeriHub does to protect the mouse:</b> it accepts only the DPI and polling values the mouse itself
-        reports, saves a backup before every write and reads every write back. After each save it asks whether to keep
-        the changes, and puts the backup back by itself after 15 seconds without an answer. If PeriHub is closed or the
-        mouse unplugged before that, it does so the next time the mouse is connected{#if radio}.
-          {bluetooth ? "Over Bluetooth" : "Through the receiver"} it does not save when the battery is below 15%.{:else}
-          with its cable.{/if}
+        <b>{t("dialogs.experimental.protectLabel")}</b>
+        {bluetooth
+          ? t("dialogs.experimental.protectBluetooth")
+          : receiver
+            ? t("dialogs.experimental.protectReceiver")
+            : t("dialogs.experimental.protectFormat")}
       </li>
       <li>
-        {#if bluetooth}
-          <b>What stays off:</b> enabling or disabling profiles, which PeriHub only does with a USB cable.
-        {:else if receiver}
-          <b>What stays off:</b> enabling or disabling profiles. Use the USB cable for that.
-        {:else}
-          <b>What stays off:</b> enabling or disabling profiles, and saving through a LIGHTSPEED receiver. Use the USB
-          cable.
-        {/if}
+        <b>{t("dialogs.experimental.offLabel")}</b>
+        {bluetooth
+          ? t("dialogs.experimental.offBluetooth")
+          : receiver
+            ? t("dialogs.experimental.offReceiver")
+            : t("dialogs.experimental.offFormat")}
       </li>
     </ul>
     <p class="muted small">
-      PeriHub asks this only before your first save to the {model}{#if receiver} through its receiver{:else if bluetooth}
-        over Bluetooth{/if}. Whether it works or not, please send a mouse test report{#if !radio}: one report makes this memory format tested for every
-        mouse that uses it{/if}.
+      {bluetooth
+        ? t("dialogs.experimental.noteBluetooth", { model })
+        : receiver
+          ? t("dialogs.experimental.noteReceiver", { model })
+          : t("dialogs.experimental.noteFormat", { model })}
     </p>
     <NoWarranty device={`Logitech ${model}`} bind:accepted={understood} />
     <div class="row end">
-      <button data-autofocus onclick={onclose}>Cancel</button>
+      <button data-autofocus onclick={onclose}>{t("dialogs.cancel")}</button>
       <button class="primary" disabled={!understood} onclick={onconfirm}>{action}</button>
     </div>
   </div>

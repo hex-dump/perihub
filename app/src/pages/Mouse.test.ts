@@ -649,7 +649,7 @@ describe("a tested mouse", () => {
   it("saves through its receiver after the No warranty box, with the undo", async () => {
     await open({ ...info, product_id: 0xc08d, model: "G502 HERO Wireless", receiver: true, experimental: true });
     expect(screen.getByText(/Experimental: saving through the receiver/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
     expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
     await changeFirstLevel(1000);
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
@@ -679,7 +679,7 @@ describe("a tested mouse", () => {
     await open(g604);
     expect(screen.getByText(/Experimental: saving over Bluetooth/)).toBeTruthy();
     expect(screen.queryByText(/Read-only over Bluetooth/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
     expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
     await changeFirstLevel(1000);
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
@@ -702,7 +702,7 @@ describe("a tested mouse", () => {
     expect(firstLevel().matches(":disabled")).toBe(false);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
     // Issue #4: the tester was asked for a report from this page.
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 });
 
@@ -785,6 +785,21 @@ describe("Lighting", () => {
   const previews = () => api.previewLed.mock.calls.map(([zone, effect]) => [zone, effect.mode]);
 
   beforeEach(() => api.previewLed.mockResolvedValue(undefined));
+
+  it("shows the lights without colour of a mouse with no coloured zone, read only (issue #159)", async () => {
+    const sw_leds = [
+      { index: 0, kind: 2, count: 3, modes: 0x03, mode: 0x02 },
+      { index: 2, kind: 4, count: 1, modes: 0x80, mode: 0x80 },
+    ];
+    api.mouseState.mockImplementation(async () => state());
+    render(Mouse, { props: { info: { ...info, led_zones: [], sw_leds }, error: null, asleep: null, initialTab: "lighting" } });
+    await wait(0);
+    expect(screen.getByRole("heading", { name: "Lights without colour" })).toBeTruthy();
+    expect(screen.getByText(/DPI indicators/).closest("li")?.textContent).toContain("shows on, can show off, on");
+    expect(screen.getByText(/Logo/).closest("li")?.textContent).toContain("shows breathing, can show breathing");
+    expect(screen.queryByRole("checkbox", { name: /Same effect on all zones/ })).toBeNull();
+    expect(api.previewLed).not.toHaveBeenCalled();
+  });
 
   it("opens in sync when every zone shows the same effect, and out of sync otherwise", async () => {
     await openLighting([RED, RED]);
@@ -892,25 +907,23 @@ describe("a read-only mouse without lights (G502 X)", () => {
     });
   };
 
-  it("has no Lighting tab, and opens on DPI when asked for Lighting", async () => {
+  it("has no Lighting section, and still shows DPI when asked for Lighting", async () => {
     await open(readOnly);
-    expect(screen.queryByRole("button", { name: "Lighting" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Lighting" })).toBeNull();
     cleanup();
     render(Mouse, { props: { info: readOnly, error: null, asleep: null, initialTab: "lighting" } });
     await wait(0);
     expect(firstLevel()).toBeTruthy();
   });
 
-  it("keeps the Lighting tab on a mouse with LED zones", async () => {
+  it("shows the Lighting section on a mouse with LED zones", async () => {
     await open({ ...readOnly, led_zones: [{ index: 0, location: 1, effects: [0, 1], feature: 0x8070, slot: 0 }] });
-    expect(screen.getByRole("button", { name: "Lighting" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Lighting" })).toBeTruthy();
   });
 
   it("lets you look at the G-Shift layer even though the controls are disabled", async () => {
     withGShift();
     await open(readOnly);
-    await fireEvent.click(screen.getByRole("button", { name: "Buttons" }));
-    await wait(0);
     const gshift = screen.getByRole("button", { name: "G-Shift" }) as HTMLButtonElement;
     expect(gshift.disabled).toBe(false);
     await fireEvent.click(gshift);
@@ -920,5 +933,15 @@ describe("a read-only mouse without lights (G502 X)", () => {
     const editors = screen.getAllByRole("combobox") as HTMLSelectElement[];
     expect(editors.length).toBeGreaterThan(0);
     expect(editors.every((e) => e.matches(":disabled"))).toBe(true);
+  });
+
+  it("lets you set an in-app profile name without writing to the mouse", async () => {
+    localStorage.clear();
+    await open(readOnly);
+    const input = screen.getByRole("textbox", { name: "Name for Profile 1" });
+    await fireEvent.input(input, { target: { value: "FPS" } });
+    expect(screen.getByText("FPS")).toBeTruthy();
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    localStorage.clear();
   });
 });

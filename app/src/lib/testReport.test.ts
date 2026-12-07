@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./api", () => ({}));
 
 import type { CorsairInfo, MouseInfo, ReceiverReport } from "./api";
-import { corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
+import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
 
 const cable: MouseInfo = {
   product_id: 0xc08b,
@@ -156,6 +156,22 @@ describe("testReport", () => {
     expect(report).toContain("LEDs: zone 0 at 1 (8071), effects 0 1 3 10; zone 1 at 2 (8071), effects 0 1 3 10");
     expect(ledZoneText({ ...rgb, slot: 1 })).toBe("zone 0 at 1 (8071), effects 0 1 3 10, profile slot 1");
     expect(ledZoneText({ ...rgb, index: 2, slot: null })).toBe("zone 2 at 1 (8071), effects 0 1 3 10, no profile slot");
+  });
+
+  // Issue #159: a G502 Proteus Core has no coloured zone; its 0x1300 lights are listed on a line of their own.
+  it("lists the lights without colour of 0x1300, and nothing when the mouse has none", () => {
+    const leds = [
+      { index: 0, kind: 2, count: 3, modes: 0x03, mode: 0x02 },
+      { index: 2, kind: 4, count: 1, modes: 0x80, mode: null },
+    ];
+    const report = testReport({ ...cable, led_zones: [], sw_leds: leds }, "0.9.9", "linux x86_64");
+    expect(report).toContain("LEDs: none reported");
+    expect(report).toContain(
+      "Lights without colour (0x1300): light 0, type 2 (DPI indicators), 3 LEDs, can show off, on, shows on; " +
+        "light 2, type 4 (Logo), 1 LED, can show breathing, shows not read",
+    );
+    expect(testReport(cable, "0.9.9", "linux x86_64")).not.toContain("Lights without colour");
+    expect(testReport({ ...cable, sw_leds: [] }, "0.9.9", "linux x86_64")).not.toContain("Lights without colour");
   });
 
   // Issue #22: "LEDs: none reported" on a G903 HERO; the feature list shows what it has instead.
@@ -383,6 +399,50 @@ describe("receiverTest", () => {
     expect(report).toContain("Features: 0001 v1, 8070 v4");
     expect(report).toContain("LED zones (0x8070): zone 0 at 1, effects 0 1 3");
     expect(report).not.toContain("Receiver: USB cable, USB ID 046d:c339");
+  });
+
+  // Issue #212: on Linux the interface is left closed, and its descriptors come from sysfs.
+  it("shows the report descriptors of a device's interfaces and says experimental for a driven one", () => {
+    const g815 = {
+      ...proKda,
+      product_id: 0xc33f,
+      descriptors: ["interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 05010906a101c0"],
+    };
+    const driven = { ...proKda.unsupported[0], name: "G815", read_only: false };
+    const report = receiverTest(g815, driven, "0.10.0", "linux x86_64").report.split("\n");
+    expect(report[1]).toBe("Device: USB ID 046d:c33f, on its USB cable (no receiver), experimental");
+    expect(report.slice(3, 5)).toEqual([
+      "Report descriptors (read from the system, without opening the device):",
+      "  interface 1: 0001/0006 (keyboard), 000c/0001, ff43/0602; hex 05010906a101c0",
+    ]);
+    // Nothing about descriptors when there are none (Windows).
+    expect(receiverTest(proKda, proKda.unsupported[0], "0.9.0", "windows x86_64").report).not.toContain("Report descriptors");
+  });
+
+  // Issue #181: a keyboard over Bluetooth, with the backlight and Easy-Switch it reports.
+  it("gives the backlight and the hosts a keyboard reports, with the raw mode and level", () => {
+    const mini = {
+      ...proKda,
+      product_id: 0xb369,
+      name: "Bluetooth connection",
+      slots: ["usage page ff43, usage 0202, index ff: HID++ 4.5"],
+    };
+    const device = {
+      ...proKda.unsupported[0],
+      name: "MX Keys Mini",
+      protocol: "4.5",
+      easy_switch: { hosts: 3, current: 1 },
+      backlight: {
+        enabled: true, automatic: true, temporary: true, permanent: true,
+        mode: 3, level: 2, levels: 7, hands_out_s: 10, hands_in_s: 10, powered_s: 30,
+      },
+    };
+    const report = receiverTest(mini, device, "0.9.9", "windows x86_64").report.split("\n");
+    expect(report[1]).toBe("Device: USB ID 046d:b369, on its Bluetooth connection (no receiver), read-only");
+    expect(report).toContain("Easy-Switch (0x1814): 3 hosts, connected to host 2");
+    expect(report).toContain(
+      "Backlight (0x1982): on, mode 3, level 2 of 7, modes offered: automatic, temporary, permanent, delays 10/10/30 s",
+    );
   });
 
   it("says what a device on its own USB connection answered when it could not be read", () => {
@@ -651,5 +711,34 @@ describe("the transcript at the end of a test report", () => {
     };
     const report = corsairTest(katar, "0.9.3", "linux x86_64").report;
     expect(report.endsWith(`Experimental lighting: off\n${heading}\n${transcript.trimEnd()}`)).toBe(true);
+  });
+});
+
+describe("controlsLines (issue #179)", () => {
+  it("reports wheel and button settings, app-only diversion and replies without naming private apps", () => {
+    const lines = controlsLines(
+      {
+        smartshift: { free_spin: false, threshold: 10, default_threshold: 10 },
+        hires_wheel: { multiplier: 15, has_invert: true, has_ratchet_switch: true, high_resolution: false, inverted: true, diverted: false, ratchet: true },
+        thumbwheel: { diverted: true, inverted: false },
+        controls: [
+          { cid: 0x50, task: 0x38, flags: 0x01, position: 0, group: 0, group_mask: 0, mapped_to: 0x50, reporting: 0, targets: [] },
+          { cid: 0x53, task: 0x3c, flags: 0x31, position: 0, group: 3, group_mask: 4, mapped_to: 0x56, reporting: 0, targets: [0x53, 0x56] },
+          { cid: 0xc3, task: 0xa9, flags: 0x31, position: 0, group: 4, group_mask: 4, mapped_to: 0xc3, reporting: 1, targets: [0xc3, 0x56] },
+        ],
+        replies: ["2110 function 0: 02 0a 0a"],
+        read_errors: [],
+      },
+      { smartshift: { free_spin: false, threshold: 255 }, high_resolution: null, wheel_inverted: true, thumb_inverted: null, remaps: [{ control: 0x53, to: 0x56 }], actions: [{control: 0xc3, gesture: "up", app: "private-app", action: {type: "nothing"}}] },
+    );
+    expect(lines).toEqual([
+      "Wheel (0x2110): ratchet, free spin past 10 (default threshold 10)",
+      "Wheel (0x2121): high resolution off, inverted, 15 steps per notch, ratchet switch ratcheted",
+      "Thumb wheel (0x2150): not inverted, diverted to a program",
+      "Buttons (0x1b04): Left click (0050), fixed; Back (0053) does Forward (0056); Gesture button (00c3), diverted to a program",
+      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific, 0 thumb wheel), Back (0053) does Forward (0056)",
+      "Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
+      "Wheel and button replies: 2110 function 0: 02 0a 0a",
+    ]);
   });
 });

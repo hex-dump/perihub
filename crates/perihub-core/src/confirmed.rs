@@ -6,7 +6,8 @@
 //!   size), not by its model: any mouse with a confirmed format counts as tested (see
 //!   `mouse::support`).
 //!
-//! Every entry names the GitHub issue whose report confirmed it; 0 means before issues were used.
+//! Every entry names the GitHub issue whose report confirmed it, and the GitHub login of the tester who opened it
+//! (the website thanks them); 0 and an empty login mean the maintainer's own hardware, before issues were used.
 //! The tables are sorted and one entry per line (`cargo xtask confirm` keeps them so).
 
 /// A USB id a tester confirmed.
@@ -15,6 +16,8 @@ pub struct UsbConfirmation {
     pub vendor_id: u16,
     pub product_id: u16,
     pub issue: u32,
+    /// The GitHub login of the issue's author: empty for the maintainer.
+    pub login: &'static str,
 }
 
 /// A Logitech memory format a tester saved to on a real mouse.
@@ -23,22 +26,35 @@ pub struct MemoryConfirmation {
     pub profile_format: u8,
     pub sector_size: u16,
     pub issue: u32,
+    pub login: &'static str,
 }
 
 // Unused while no id is confirmed: the table below gets its entries from `cargo xtask confirm`.
 #[allow(dead_code)]
-const fn usb(vendor_id: u16, product_id: u16, issue: u32) -> UsbConfirmation {
-    UsbConfirmation { vendor_id, product_id, issue }
+const fn usb(vendor_id: u16, product_id: u16, issue: u32, login: &'static str) -> UsbConfirmation {
+    UsbConfirmation { vendor_id, product_id, issue, login }
 }
 
-const fn memory(profile_format: u8, sector_size: u16, issue: u32) -> MemoryConfirmation {
-    MemoryConfirmation { profile_format, sector_size, issue }
+const fn memory(profile_format: u8, sector_size: u16, issue: u32, login: &'static str) -> MemoryConfirmation {
+    MemoryConfirmation { profile_format, sector_size, issue, login }
 }
 
 /// Devices of other brands and Corsair devices, by USB id (vendor, product).
 #[rustfmt::skip]
 pub const USB: &[UsbConfirmation] = &[
-    usb(0x1038, 0x1730, 97),
+    usb(0x1038, 0x1610, 111, "ProtoMixing"),
+    usb(0x1038, 0x1730, 97, "ProtoMixing"),
+    usb(0x1532, 0x0067, 163, "culteasyup"),
+];
+
+/// Models confirmed by hand, before `cargo xtask confirm` existed, whose support is written in the driver and not
+/// listed in the table above: the website credits the tester (or the maintainer). Sorted like the others.
+#[rustfmt::skip]
+pub const BY_HAND: &[UsbConfirmation] = &[
+    usb(0x046d, 0xc08b, 0, ""),
+    usb(0x046d, 0xc098, 15, "Fomius"),
+    usb(0x046d, 0xc246, 21, "omeggga"),
+    usb(0x1038, 0x1622, 0, ""),
 ];
 
 /// Memories PeriHub has saved to on real mice, with their USB cable: format 2 in 256-byte sectors on
@@ -48,13 +64,18 @@ pub const USB: &[UsbConfirmation] = &[
 /// firmware, so it is read from the mouse every time.
 #[rustfmt::skip]
 pub const MEMORY: &[MemoryConfirmation] = &[
-    memory(2, 256, 0),
-    memory(3, 255, 15),
+    memory(2, 256, 0, ""),
+    memory(3, 255, 15, "Fomius"),
 ];
 
 /// Whether a tester confirmed the device with this USB id.
 pub fn usb_confirmed(vendor_id: u16, product_id: u16) -> bool {
     USB.iter().any(|c| c.vendor_id == vendor_id && c.product_id == product_id)
+}
+
+/// Who confirmed a model, by any of its USB ids: a tester's issue and login, or the maintainer (issue 0).
+pub fn credit(vendor_id: u16, product_ids: &[u16]) -> Option<&'static UsbConfirmation> {
+    USB.iter().chain(BY_HAND).find(|c| c.vendor_id == vendor_id && product_ids.contains(&c.product_id))
 }
 
 /// Whether a tester confirmed a model: any of its USB ids (a wireless mouse has one on its cable and
@@ -89,8 +110,10 @@ mod tests {
 
     #[test]
     fn tables_are_sorted_without_repeats() {
-        let usb: Vec<_> = USB.iter().map(|c| (c.vendor_id, c.product_id)).collect();
-        assert!(usb.windows(2).all(|w| w[0] < w[1]), "{usb:04x?}");
+        for table in [USB, BY_HAND] {
+            let usb: Vec<_> = table.iter().map(|c| (c.vendor_id, c.product_id)).collect();
+            assert!(usb.windows(2).all(|w| w[0] < w[1]), "{usb:04x?}");
+        }
         let memory: Vec<_> = MEMORY.iter().map(|c| (c.profile_format, c.sector_size)).collect();
         assert!(memory.windows(2).all(|w| w[0] < w[1]), "{memory:?}");
     }
@@ -105,5 +128,31 @@ mod tests {
             assert!(known, "{:04x}:{:04x} is in no driver table", c.vendor_id, c.product_id);
             assert!(c.issue > 0, "{:04x}:{:04x} has no issue", c.vendor_id, c.product_id);
         }
+    }
+
+    #[test]
+    fn every_login_is_a_github_login_and_only_the_maintainer_has_none() {
+        let valid = |l: &str| {
+            !l.is_empty()
+                && l.len() <= 39
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        };
+        for c in USB.iter().chain(BY_HAND) {
+            assert!(c.login.is_empty() == (c.issue == 0), "{:04x}:{:04x}", c.vendor_id, c.product_id);
+            assert!(c.issue == 0 || valid(c.login), "{:04x}:{:04x}: {:?}", c.vendor_id, c.product_id, c.login);
+        }
+        for c in MEMORY {
+            assert!(c.login.is_empty() == (c.issue == 0), "{}:{}", c.profile_format, c.sector_size);
+            assert!(c.issue == 0 || valid(c.login), "{:?}", c.login);
+        }
+    }
+
+    #[test]
+    fn credit_finds_a_tester_or_the_maintainer() {
+        assert_eq!(credit(0x1038, &[0x1730]).map(|c| (c.issue, c.login)), Some((97, USB[1].login)));
+        assert_eq!(credit(0x046d, &[0xc08b]).map(|c| c.issue), Some(0));
+        assert!(credit(0x046d, &[0x0001]).is_none());
     }
 }

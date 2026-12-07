@@ -82,16 +82,16 @@ const BRIGHTNESS_MAX: u8 = 100;
 const BRIGHTNESS_STEP: u8 = 10;
 
 /// The areas, by the number that goes in byte 4 (area 0 is the whole keyboard), with OpenRGB's names.
-const AREAS: [(&str, &str); 5] = [
+pub(crate) const AREAS: [(&str, &str); 5] = [
     ("area-1", "Left area"),
     ("area-2", "Middle area"),
     ("area-3", "Right area"),
     ("area-4", "Arrows and home keys"),
     ("area-5", "Numpad"),
 ];
-const ALL_ID: &str = "colour";
-const BREATHING_ID: &str = "breathing";
-const EFFECT_ID: &str = "effect";
+pub(crate) const ALL_ID: &str = "colour";
+pub(crate) const BREATHING_ID: &str = "breathing";
+pub(crate) const EFFECT_ID: &str = "effect";
 const SPEED_ID: &str = "speed";
 const BRIGHTNESS_ID: &str = "brightness";
 
@@ -582,6 +582,34 @@ mod tests {
         }
         assert_eq!(commands(&hid).len(), 6);
         assert_eq!(task.info.blind[0].last, Some(color("#ffb4aa")));
+    }
+
+    /// Game lighting: the colour goes out like the user's, and the keyboard is given back by sending the lighting
+    /// PeriHub sent last again (here an effect), which the game's colour had replaced.
+    #[test]
+    fn game_lighting_sends_colours_and_gives_the_keyboard_back_with_the_last_lighting() {
+        use crate::game_lighting::allow::{self, Back};
+        let hid = keyboard(LIGHTING);
+        let mut task = start(&hid, "game");
+        assert!(allow::sink_for(&task.info, true).is_none(), "nothing sent, nothing to go back to");
+        task.set_blind("effect", &BlindValue::Choice("Colour cycle".into())).unwrap();
+        let cycle = commands(&hid).last().unwrap().clone();
+        // The speed is not the lighting: the effect stays the one to go back to.
+        task.set_blind("speed", &BlindValue::Number(3000)).unwrap();
+        let sink = allow::sink_for(&task.info, true).expect("offered");
+        assert!(sink.experimental && sink.min_interval >= std::time::Duration::from_millis(250));
+        let back = allow::way_back(&task.info, &sink, true).unwrap();
+        assert_eq!(back, Back::Resend("effect", BlindValue::Choice("Colour cycle".into())));
+        let before = commands(&hid).len();
+        task.set_blind(sink.id, &color("#ff0000")).unwrap();
+        task.set_blind(sink.id, &color("#00ff00")).unwrap();
+        let sent = commands(&hid)[before..].to_vec();
+        assert_eq!(sent, [bytes("11ff0c3a0001ff000002"), bytes("11ff0c3a000100ff0002")].map(|b| b.to_vec()).to_vec());
+        let Back::Resend(id, value) = back else { panic!("a resend") };
+        task.set_blind(id, &value).unwrap();
+        let again = commands(&hid).last().unwrap().clone();
+        assert_eq!(again[..4], cycle[..4], "the same command of the colour cycle");
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 
     #[test]

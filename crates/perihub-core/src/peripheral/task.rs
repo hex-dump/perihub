@@ -240,6 +240,7 @@ impl PeripheralTask {
             raw: Vec::new(),
             transcript: String::new(),
             layout: None,
+            blind_order: Vec::new(),
         };
         let mut task = Self {
             io,
@@ -406,6 +407,9 @@ impl PeripheralTask {
         self.info.sent = self.driver.sent();
         self.info.raw = self.io.take_raw();
         result?;
+        let sent_id = self.info.blind[index].id;
+        self.info.blind_order.retain(|id| *id != sent_id);
+        self.info.blind_order.push(sent_id);
         if self.info.blind[index].remembered {
             self.remember(index, |history| history.sent(value.clone()));
         } else {
