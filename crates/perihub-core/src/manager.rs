@@ -216,15 +216,28 @@ fn hidpp10_collection<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo, usage: u16
     })
 }
 
-/// The collection of a Logitech G213 that takes HID++ long reports, of the same interface as `of`. Its other vendor
-/// collection has reports of another length. On Windows each has a path of its own.
-fn g213_collection<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a DeviceInfo> {
+/// The collection of a Logitech G213 or PRO K/DA that takes HID++ long reports (`long`), or the PRO K/DA's collection
+/// of very long reports (`!long`), of the same interface as `of`. On Windows each has a path of its own.
+fn hidpp_keyboard_collection<'a>(
+    devices: &'a [DeviceInfo],
+    of: &DeviceInfo,
+    model: &peripheral::Model,
+    long: bool,
+) -> Option<&'a DeviceInfo> {
     devices.iter().find(|d| {
         d.vendor_id() == of.vendor_id()
             && d.product_id() == of.product_id()
             && d.serial_number() == of.serial_number()
             && d.interface_number() == of.interface_number()
-            && peripheral::logitech_g213::is_command_collection(d.usage_page(), d.usage())
+            && match model.protocol {
+                Protocol::LogitechG213 => {
+                    long && peripheral::logitech_g213::is_command_collection(d.usage_page(), d.usage())
+                }
+                Protocol::LogitechProKda => {
+                    peripheral::logitech_pro_kda::is_collection(d.usage_page(), d.usage(), long)
+                }
+                _ => false,
+            }
     })
 }
 
@@ -1753,12 +1766,13 @@ impl Manager {
                 *d = long.clone();
             }
         }
-        // The G213 is opened by its collection of HID++ long reports, and not at all where there is none.
+        // The G213 and the PRO K/DA are opened by their collection of HID++ long reports, and not at all where there
+        // is none.
         found.retain_mut(|(d, model)| {
-            if !matches!(model.protocol, Protocol::LogitechG213) {
+            if !matches!(model.protocol, Protocol::LogitechG213 | Protocol::LogitechProKda) {
                 return true;
             }
-            match g213_collection(&devices, d) {
+            match hidpp_keyboard_collection(&devices, d, model, true) {
                 Some(long) => {
                     *d = long.clone();
                     true
@@ -1854,6 +1868,10 @@ impl Manager {
             let short = match model.protocol {
                 Protocol::LogitechHidpp10(_) => {
                     hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
+                }
+                // Its colours per key go out as very long reports, on a collection of their own on Windows.
+                Protocol::LogitechProKda => {
+                    hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
                 }
                 _ => None,
             };

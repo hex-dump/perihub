@@ -49,19 +49,10 @@ pub struct DirectModel {
 
 /// The devices PeriHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
+///
+/// The PRO K/DA (issue #40) was read here until it got a driver of its own
+/// (`crate::peripheral::logitech_pro_kda`).
 pub const DIRECT: &[DirectModel] = &[
-    // Issue #40: interface 0 keyboard; interface 1 keyboard, consumer keys and HID++ (FF43, usages
-    // 0602 and 0604).
-    DirectModel {
-        product_id: 0xC339,
-        name: "PRO K/DA",
-        kind: DirectKind::Keyboard,
-        interface: 1,
-        connection: "USB cable",
-        typing: true,
-        bluetooth: false,
-        drive: false,
-    },
     // Issue #146: interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (FF00, usages 0001 and 0002), so no typing shares it.
     DirectModel {
@@ -108,8 +99,8 @@ const LOGITECH: u16 = 0x046D;
 
 /// The direct model with this product id, unless a driver of its own has the device. The HID++
 /// collections of such a device may be on the very usage page this module looks for (the Logitech
-/// G213's are on 0xFF43, docs/protocols/logitech-g213.md): a model there is opened by its driver
-/// only, never read a second time as a direct device.
+/// G213's and PRO K/DA's are on 0xFF43, docs/protocols/logitech-g213.md and logitech-pro-kda.md): a
+/// model there is opened by its driver only, never read a second time as a direct device.
 pub fn find(product_id: u16) -> Option<&'static DirectModel> {
     find_in(DIRECT, product_id)
 }
@@ -340,11 +331,11 @@ mod tests {
         assert!(!long_collection(0xFF43, 0x0604) && !long_collection(0xFF00, 0x0001));
         assert!(hidpp_collection(0xFF43) && hidpp_collection(0xFF00) && hidpp_collection(0));
         assert!(!hidpp_collection(0x0001) && !hidpp_collection(0x000C));
-        assert_eq!(find(0xC339).unwrap().interface, 1);
         // Issue #146: its HID++ collections (ff00) are alone on interface 2, with no typing.
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
-        assert!(find(0xC339).unwrap().typing, "its HID++ interface also carries the keyboard");
+        // Issue #40: the PRO K/DA has a driver of its own now, on the same collections.
+        assert!(find(0xC339).is_none());
         // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
@@ -578,8 +569,8 @@ mod tests {
 
     #[test]
     fn a_device_that_has_not_answered_shows_its_name_and_why() {
-        let device = not_read(find(0xC339).unwrap(), "no HID++ answer yet".into());
-        assert_eq!((device.name.as_deref(), device.kind, device.slot), (Some("PRO K/DA"), Some(0), 0xFF));
+        let device = not_read(find(0xC35B).unwrap(), "no HID++ answer yet".into());
+        assert_eq!((device.name.as_deref(), device.kind, device.slot), (Some("PRO X RAPID"), Some(0), 0xFF));
         assert!(device.read_only);
         assert_eq!(device.read_errors, ["no HID++ answer yet"]);
     }

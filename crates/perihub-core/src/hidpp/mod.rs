@@ -526,7 +526,7 @@ const VOLTAGE_CURVE: &[(u16, u8)] = &[
 
 /// One entry of the 0x0003 firmware list. The G502 X lists ten empty entries (no name,
 /// version 00.00.0000) after its real ones: those are left out.
-fn firmware_entity(r: &[u8]) -> Option<FirmwareEntity> {
+pub(crate) fn firmware_entity(r: &[u8]) -> Option<FirmwareEntity> {
     let name = String::from_utf8_lossy(&r[1..4]).trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string();
     if name.is_empty() && r[4..8].iter().all(|&b| b == 0) {
         return None;

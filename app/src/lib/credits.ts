@@ -185,7 +185,16 @@ export const creditGroups: CreditGroup[] = [
         license: "GPL-3.0",
         notes: [
           "(commit efa3c35) The same lighting commands as sent to the Logitech G213: the numbers of the effect groups and of the wave variants, that the keyboard needs no \"commit\", and the byte of an effect that stores it (docs/protocols/logitech-g213.md). " + NO_CODE,
+          "For the G PRO (046d:c339, the PRO K/DA's id): the feature indexes it sends to, the per-key packet and its \"commit\", the effect packet with its storage byte, and the startup effect (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
           "For the Logitech G815: that it is driven on its USB interface 1, the zones it lights and the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of 0x8071, and that its G keys are diverted with 0x8010 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "OpenRGB, Logitech HID++ 2.0 controller (Controllers/LogitechController/LogitechHIDPP20Controller)",
+        link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
+        license: "GPL-2.0-or-later",
+        notes: [
+          "Master of 2026-11 and its merge requests 3360, 3485, 3547 and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a collection of their own, that each write is answered, the keys of the G PRO, that these keyboards ignore the intensity of an effect, and that 0x8070's effect info gives the effect's default period (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
         ],
       },
       {
@@ -249,7 +258,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/pwr-Solaar/Solaar",
         license: "GPL-2.0",
         notes: [
-          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (docs/protocols/logitech-keyboard-state.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md); the functions and replies of the HID++ 2.0 features of the MX mice' wheels, buttons and Easy-Switch, 0x2110/0x2111, 0x2121, 0x2150, 0x1b04 and 0x1814, including control names, diversion flags and the notifications of a gesture button and of the thumb wheel (docs/protocols/logitech-mouse-controls.md). " + NO_CODE,
+          "The Logitech receiver ids, and how it reads and writes onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (docs/protocols/logitech-onboard-profiles.md); that a Logitech device on Bluetooth Low Energy is asked on device index 0xFF and may answer on 0x00 (same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak HID++ 1.0 on USB interface 1, and how it codes the DPI of the G9 and G9x (docs/protocols/logitech-hidpp10.md); how it reads a Logitech keyboard's layout code, HID++ 0x4540 (docs/protocols/keyboard-layouts.md); what the HID++ 2.0 root feature answers (docs/protocols/logitech-g213.md); the names of the HID++ 2.0 features of the PRO K/DA, and how it reads and sets 0x40a2, 0x8060 and the effect of a 0x8070 zone (docs/protocols/logitech-pro-kda.md); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (docs/protocols/logitech-keyboard-state.md); the functions and replies of the HID++ 2.0 lighting features 0x8040, 0x8071, 0x8081 and 0x4540, how a program takes a keyboard's lights over and gives them back, and the G HUB captures and hardware tests in its pull request 3149 (docs/protocols/logitech-keyboard-lighting.md); the functions and replies of the HID++ 2.0 features of the MX mice' wheels, buttons and Easy-Switch, 0x2110/0x2111, 0x2121, 0x2150, 0x1b04 and 0x1814, including control names, diversion flags and the notifications of a gesture button and of the thumb wheel (docs/protocols/logitech-mouse-controls.md). " + NO_CODE,
         ],
       },
       {
@@ -266,6 +275,7 @@ export const creditGroups: CreditGroup[] = [
         license: "MIT",
         notes: [
           "Its copy of Logitech's public HID++ 2.0 feature specifications \"x8071 – RGB Effects\", \"x8081 – Per-Key Lighting\" and \"x8040 – Brightness Control\": the byte layouts of the effects, power modes, activity notices and per-key colours (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
+          "From the same copy, \"x8070 - Color LED Effects\" version 7, \"x8060 - Report Rate\", \"x4522 - Disable Keys By Usage\" and \"x40A2 Fn Inversion\": the functions, parameters and persistence bytes PeriHub sends to the PRO K/DA (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
           "Its research notes on 0x8100: which LED block of a profile drove which zone in its tests on a G502 SE HERO (docs/protocols/logitech-onboard-profiles.md). " + NO_CODE,
         ],
       },

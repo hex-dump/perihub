@@ -646,6 +646,11 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c06b", ENV{ID_USB
 # Logitech G700s
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07c", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
+# Logitech PRO K/DA (experimental, untested; Logitech's HID++ specifications and facts from g810-led, OpenRGB and
+# Solaar): not opened on Linux. Its HID++ collections (usage page ff43) are on interface 1, which also holds two keyboard
+# collections, and Linux has one hidraw node per interface: a rule that opened it would let any program running as the
+# user read what is typed. Windows only for now.
+
 # Roccat mice (read only, untested; protocol from libratbag): interface 0, the boot mouse interface,
 # where the kernel's own Roccat drivers find their configuration. Interface 1, with the keys the
 # mouse's buttons can send, stays closed.

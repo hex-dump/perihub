@@ -13,9 +13,11 @@
     disabled: boolean;
     onchange: (index: number, color: string) => void;
     onfill: (color: string) => void;
+    /** The name of the mode that shows them, when the keyboard calls it something else than EVision does. */
+    mode?: string;
   }
 
-  let { colors, limits, editable, disabled, onchange, onfill }: Props = $props();
+  let { colors, limits, editable, disabled, onchange, onfill, mode }: Props = $props();
 
   /** Without limits the keyboard gave no map: the rows of OpenRGB's EVision matrix are 21 wide. */
   const columns = $derived(limits?.columns ?? 21);
@@ -30,7 +32,7 @@
 </script>
 
 <p class="muted small">
-  {t("devices.perKey.intro")}{#if limits} {limits.note}{/if}
+  {mode ? t("devices.perKey.introMode", { mode }) : t("devices.perKey.intro")}{#if limits} {limits.note}{/if}
 </p>
 <div class="grid" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
   {#each colors as color, i (i)}

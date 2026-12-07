@@ -401,7 +401,7 @@
           {/if}
 
           {#if info.blind.some((b) => !b.remembered)}
-            <Section title={info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? t("devices.peripheral.notSaved") : t("devices.peripheral.colour")}>
+            <Section title={info.blind.every((b) => b.id.startsWith("game-mode")) ? t("devices.peripheral.gameMode") : info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? t("devices.peripheral.notSaved") : t("devices.peripheral.colour")}>
               <BlindSettings {info} onchange={(i) => (live = i)} />
             </Section>
           {/if}
@@ -443,6 +443,7 @@
         <div class="wide">
           <Section title={t("devices.peripheral.colourPerKey")}>
             <PerKeyColors colors={shown.key_colors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy}
+              mode={info.limits.leds.flatMap((l) => l.modes).find(([, name]) => name === "Colours per key")?.[1]}
               onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
               onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
           </Section>
