@@ -7,7 +7,12 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### Fixed
+- The weekly Links check built the website without the screenshots and social preview, which live on the `assets` branch, and stopped at the first step; it now fetches them as the Website workflow does.
+- **Test reports keep the report descriptors** ([#212](https://github.com/hex-dump/perihub/issues/212)): the privacy filter of the report form hid the bytes of each "Report descriptors" line as "[id hidden]", so the descriptor a tester was asked for never arrived. The bytes of those lines now stay; serial numbers and unit ids are still hidden.
 - **G502 LIGHTSPEED: PeriHub called it "G502 HERO Wireless"** ([#221](https://github.com/hex-dump/perihub/issues/221)): the 2019 G502 LIGHTSPEED (wireless id `407f`, cable id `046d:c08d`) reports itself as "G502 LIGHTSPEED Wireless Gaming Mouse" but was listed under the name of the wired G502 HERO. It now shows as **G502 LIGHTSPEED**. Only the name changes: the model is the same one tested in #28 and #124, so its memory format, lights and what PeriHub saves are untouched.
+
+### Security
+- **serde_json 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650): the weekly advisory check failed on serde_json 1.0.154 (a RawValue read from a Map skipped validation; parsing a Value from untrusted input could overflow the stack). PeriHub parses JSON from devices, GitHub and its own files, not from other users, and does not read a RawValue from a Map, so nothing was exploitable, but the lock file now has the fixed version.
 
 ## 0.11.0 — 2026-12-06
 
