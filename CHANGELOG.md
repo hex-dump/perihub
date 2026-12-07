@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **A new look on a Logitech keyboard that left host mode by itself takes the lights again** ([#157](https://github.com/hex-dump/perihub/issues/157)): when a G915 (or another keyboard PeriHub drives) went back to its own lights between two of PeriHub's checks, such as after a deep sleep, the next **Show on the keyboard** was refused with "Logitech internal error (0x05)", and PeriHub gave the lights back and stopped driving them until the keyboard connected again. Now, when the keyboard says it drives its own lights again, PeriHub takes them again with the new look, as its own check every few seconds already did; a refusal while the keyboard still says a program drives its lights gives them back as before. Nothing new is sent to the keyboard: the same host mode and claim as **Drive the lights**, in RAM only.
+
 ## 0.11.0 — 2026-12-06
 
 PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.

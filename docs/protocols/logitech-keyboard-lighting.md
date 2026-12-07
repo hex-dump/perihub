@@ -151,7 +151,9 @@ When a call fails while PeriHub drives the lights:
   three in a row, as when the keyboard is gone (the receiver says it is asleep or out of reach), the device's
   thread ends **without** giving the lights back;
 - refused (such as error 5 once the keyboard left host mode on its own): PeriHub takes the lights again, and
-  gives them back only if that fails too.
+  gives them back only if that fails too. The same goes for a look the user shows: refused while function 5
+  reads 0, the lights are taken again with that look (issue #157, a G915 that answered error 5 to **Show on the
+  keyboard** and was given back); refused while it reads 3, they are given back as before.
 
 Before, any failed call gave the lights back, and a keyboard that went away for a moment came back still in host
 mode (function 5 reads 3): PeriHub then refused to take it again, as if another program drove it, and its page
