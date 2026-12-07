@@ -41,7 +41,8 @@ Sources studied (read only, for the protocol facts):
   `research/drive-download.zip`) has `0x8070` and `0x8071` but no `0x8100`. See
   [Profile format 4](#profile-format-4-the-g903-hero) and [Lights through 0x8071](#lights-through-0x8071-on-a-mouse).
 
-- For profile format 1 and the lights without colour of the G502 Proteus Core (issue [#159](https://github.com/hex-dump/perihub/issues/159)):
+- For profile format 1 and the lights without colour of the G502 Proteus Core (issue [#159](https://github.com/hex-dump/perihub/issues/159),
+  and the second report [#193](https://github.com/hex-dump/perihub/issues/193) for the lights):
   libratbag's `src/hidpp20.c` and `src/hidpp20.h` (MIT: the name "G402" for memory model 1 and profile format 1, the
   layout of a profile, the functions of `0x1300`), its issues [#280](https://github.com/libratbag/libratbag/issues/280)
   (a G502 Proteus Core written to with libratbag, and what went wrong with a profile list that disabled every
@@ -176,6 +177,41 @@ No source shows a format 4 field where PeriHub writes something else, so format 
   each entry, and its CRC (`40 37`) matches: PeriHub reads it like any other list
   (`crates/perihub-core/tests/fixtures/transcripts/logitech-g903-hero-receiver.json`).
 
+## Special functions (the 0x90 bindings)
+
+A button binding of 4 bytes that starts with `0x90` is a function of the mouse itself; the second byte says which.
+The codes are the ones libratbag (`HIDPP20_BUTTON_SPECIAL_*` in `hidpp20.h`) and Solaar (`ButtonFunctions` in
+`hidpp20.py`) list, and both agree:
+
+| Code | Function | Code | Function |
+|---|---|---|---|
+| `00` | no function | `0A` | cycle profiles |
+| `01` | tilt left (scroll left) | `0B` | G-Shift |
+| `02` | tilt right (scroll right) | `0C` | battery status |
+| `03` | DPI up | `0D` | enable profile (the last byte is the profile) |
+| `04` | DPI down | `0E` | performance mode switch |
+| `05` | cycle DPI | `0F` | host switch |
+| `06` | default DPI | `10` | scroll down |
+| `07` | DPI shift | `11` | scroll up |
+| `08` | next profile | | |
+| `09` | previous profile | | |
+
+- The last two bytes do not matter for these functions, except for `0D`: the G502 HERO has `FF FF` there, the
+  G604 `FF 00`, and Solaar writes `FF 00`. PeriHub keeps them when the function is not changed, and writes `FF FF`
+  when it is.
+- PeriHub names every code above but `0D`, which stays a raw binding kept byte for byte (it needs a profile number
+  PeriHub has no way to ask for yet).
+- **Scroll up and scroll down** (`11` and `10`) are the G604's wheel controls: Logitech's setup guide lists 15
+  programmable controls, among them "scroll up", "scroll right", "scroll down" and "scroll left", and in the
+  profile of issue #43 the slots 14 and 15 hold `90 10 FF 00` and `90 11 FF 00`. Issue #167 (a G604 behind a
+  receiver) reported that PeriHub showed those two buttons as a custom value. The profile of its tester is not in
+  the report's transcript (the profiles are read when the page opens), so what its mouse holds is the same
+  bindings as in the profile of #43, not something read from that mouse.
+- **The G604's slots**, from libratbag's device description (the SVG of Piper, which numbers the buttons by slot)
+  and the names in Logitech's guide: 1 left click, 2 right click, 3 wheel click, 4 to 9 G4 to G9 (G5 and G6 are
+  back and forward by default), 10 DPI down, 11 DPI up, 12 scroll left, 13 scroll right, 14 scroll down, 15 scroll
+  up, 16 no control. The guide numbers the controls in another order; PeriHub uses the slots.
+
 ## Profile format 5 (the G502 X PLUS)
 
 The G502 X PLUS of issue [#149](https://github.com/hex-dump/perihub/issues/149) (`046d:c095`, `4099` through its
@@ -243,7 +279,10 @@ where PeriHub writes something else, but nobody has saved to this mouse with Per
 The G502 Proteus Core has no `0x8070` and no `0x8071`: its lights have one colour (blue), and the mouse lists
 `0x1300` (LED software control, index 5 in its feature table). Logitech's public HID++ folder has no document on it.
 libratbag's header and `hidpp20.c` give the functions, and its issue #975 holds the answers of a real G502 Proteus
-Core to them (the same function list, index 5 there as well), which is what PeriHub's reading and its test use.
+Core to them (the same function list, index 5 there as well). PeriHub's own reading of a second one is in issue
+[#193](https://github.com/hex-dump/perihub/issues/193) (PeriHub 0.9.9 on Windows, the USB cable), replayed byte for byte
+by `crates/perihub-core/tests/fixtures/transcripts/logitech-g502-proteus-core-193.json`: it is what PeriHub's reading
+and its test use.
 
 | Function | Parameters | Answer | PeriHub |
 |---|---|---|---|
@@ -251,7 +290,7 @@ Core to them (the same function list, index 5 there as well), which is what Peri
 | 1 | the light | the light, its type, how many LEDs, the modes it can show (big-endian mask, 2 bytes), 1 byte of what it can keep | reads |
 | 2 | none | who drives the lights: libratbag says 0 means a program, its own code treats 0 as the firmware; the answer was 0 on a mouse nothing drove | never sent |
 | 3 | 0 or 1 | gives the lights to a program or back to the firmware | never sent |
-| 4 | the light | the light, its mode (1 byte, the same bits as the mask), a byte that was 0, then for a breathing light 2 bytes that changed between two reads (0x20, 0x1E) | reads |
+| 4 | the light | the light, its mode (1 byte, the same bits as the mask), a byte that was 0, then for a breathing light a number that changed between reads (0x20 and 0x1E in libratbag's log, 0x61 in #193; every byte after it was 0) | reads |
 | 5 | the light, mode, 3 numbers | sets a light (in libratbag a mode and its times) | never sent |
 | 6 | | named in libratbag's header, never used there | never sent |
 
@@ -262,6 +301,24 @@ What libratbag's log of a G502 Proteus Core (#975) answers: 3 lights. Light 0, t
 `0003` (off, on), state 2 (on). Light 1, type 3 (profile indicators), 3 LEDs, modes `0003`, state 1 (off, by libratbag's names). Light 2,
 type 4 (the logo), 1 LED, modes `0080` (breathing), state `80` with a changing number after it, which fits a logo that
 breathes. The user of that issue says the logo pulses and does not obey libratbag's attempts to set it.
+
+What PeriHub 0.9.9 read from a G502 Proteus Core with its USB cable (issue #193, on Windows, firmware U 88.02.0017, the
+same firmware as in #159): the root feature gave 0x1300 index `05` and PeriHub sent functions 0, 1 and 4 and nothing
+else. Function 0 answered 3. Function 1 answered `00 02 03 00 03 07` for light 0, `01 03 03 00 03`
+for light 1 and `02 04 01 00 80` for light 2, the rest of each answer being 0. Function 4 answered `00 01`,
+`01 01` and `02 80 00 61`. In words: light 0, type 2 (DPI indicators), 3 LEDs, modes `0003`, state 1 (off); light 1,
+type 3 (profile indicators), 3 LEDs, modes `0003`, state 1 (off); light 2, type 4 (logo), 1 LED, modes `0080`, state
+`80` (breathing) with 0x61 after the zero byte. The profile list, the DPI range and the polling rates it read are those
+of the first report of this mouse (#159).
+
+- **What matches libratbag's log.** Every answer of function 1 byte for byte (3 lights, their types, LED counts and
+  mode masks, the `07` after light 0's mask), and the logo's state as a breathing light with a number after its zero
+  byte.
+- **What differs.** The state of light 0: `00 02` (on) in #975, `00 01` (off) in #193. The number after the logo's
+  zero byte: 0x20 and then 0x1E in #975, 0x61 in #193. Each is the state when that mouse was asked, and the two logs
+  come from two mice, so nothing says that either is wrong. The report of #193 does not say what the lights showed, so
+  it is not known whether the state of function 4 follows what the LEDs display. PeriHub reads only the mode byte (the
+  second one), and its tests (`mouse.rs`) hold the answers of #193 and, for a light that is on, those of #975.
 
 - **Reading.** A mouse whose feature table lists `0x1300` and that has no `0x8070` or `0x8071` zone is asked functions
   0, 1 and 4, once when it connects; the other mice are asked nothing new. A light whose state cannot be read is kept
@@ -415,8 +472,9 @@ reads the same way as the receiver of any other mouse):
 - The profile list (sector 0) enables profiles 1 to 3 and not 4 and 5; profile 3 is the active one
   (`0x8100` function 4 answers 3). The first profile (sector 1) has 4000 DPI, 1 ms and the name
   "Firefox", and its 16 buttons are left, right and middle click, a G-shift button, the two side
-  buttons, seven macros (all in sector 6) and three slots with a function PeriHub has no name for
-  (`90 10 FF 00`, `90 11 FF 00`, `90 00 FF 00`): PeriHub keeps those bytes as they are.
+  buttons, seven macros (all in sector 6) and three slots with a function (`90 10 FF 00`, `90 11 FF 00`,
+  `90 00 FF 00`). PeriHub 0.10.0 had no name for these and showed them as a custom value that could not be put
+  back (issue #167); see [Special functions](#special-functions-the-0x90-bindings).
 - `crates/perihub-core/tests/fixtures/g604/` holds the first eight sectors of that log, as the mouse
   answered them, and the tests build the simulated mouse from them. The log has no unit id; the one the
   tests give the mouse is made up and stays out of the transcript like the others.

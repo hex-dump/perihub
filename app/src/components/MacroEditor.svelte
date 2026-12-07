@@ -2,6 +2,7 @@
   // Editor for a macro stored in the mouse, or (with `soft`) for a macro run by PeriHub: kind or
   // mode, steps recorded from the keyboard or added by hand.
   import { untrack } from "svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { trapFocus } from "../lib/focusTrap";
   import {
     api, errorText, type KeyInfo, type Macro, type MacroKind, type MacroStep, type SoftMode, type SoftStep,
@@ -10,7 +11,7 @@
   import { CONSUMER_KEYS, keyLabel, MOUSE_CLICKS } from "../lib/keys";
   import {
     DEFAULT_DELAY_MS, MACRO_KINDS, MAX_DELAY_MS, MODIFIER_KEYS, macroSize, recordedStep, releaseOf, SOFT_MODES,
-    stepLabel, type MacroSource,
+    pressedName, stepLabel, type MacroSource,
   } from "../lib/macros";
 
   interface Props {
@@ -142,7 +143,7 @@
       const m = await api.importMacro();
       if (m) {
         load(m);
-        fileMessage = "Macro imported: check it, then click Done.";
+        fileMessage = t("mouse.editor.imported");
       }
     } catch (e) {
       fileError = errorText(e);
@@ -157,7 +158,7 @@
         press: $state.snapshot(press) as MacroStep[],
         release: kind === "sequence" ? ($state.snapshot(release) as MacroStep[]) : [],
       };
-      if (await api.exportMacro(m, `PeriHub macro - ${button}`)) fileMessage = "Macro exported.";
+      if (await api.exportMacro(m, `PeriHub macro - ${button}`)) fileMessage = t("mouse.editor.exported");
     } catch (e) {
       fileError = errorText(e);
     }
@@ -220,13 +221,13 @@
 
   const problem = $derived.by(() => {
     if (software) {
-      if (!name.trim()) return "Give the macro a name.";
-      if (mode === "repeat" && !(times >= 1 && times <= 10000)) return "Choose between 1 and 10000 repetitions.";
-      return press.length ? null : "Add at least one step.";
+      if (!name.trim()) return t("mouse.editor.problem.name");
+      if (mode === "repeat" && !(times >= 1 && times <= 10000)) return t("mouse.editor.problem.times");
+      return press.length ? null : t("mouse.editor.problem.steps");
     }
-    if (kind === "forever") return "PeriHub cannot save a macro that repeats until the profile changes: choose another kind.";
+    if (kind === "forever") return t("mouse.editor.problem.forever");
     const empty = kind === "sequence" ? !press.length && !release.length : !press.length;
-    return empty ? "Add at least one step." : null;
+    return empty ? t("mouse.editor.problem.steps") : null;
   });
 
   const size = $derived(
@@ -241,7 +242,7 @@
       const i = down.findIndex((d) => JSON.stringify(releaseOf(d)) === JSON.stringify(step));
       if (i >= 0) down.splice(i, 1);
     }
-    return down.map((s) => stepLabel(s).replace(/^Press /, ""));
+    return down.map((s) => pressedName(s));
   });
 
   function save() {
@@ -270,23 +271,23 @@
         <span class="index muted small">{i + 1}</span>
         {#if step.type === "delay"}
           <label class="row delay">
-            Wait
+            {t("mouse.editor.wait")}
             <input type="number" min="0" max={MAX_DELAY_MS} value={step.ms} onchange={(e) => setDelay(steps, i, e)} />
-            ms
+            {t("mouse.editor.ms")}
           </label>
         {:else}
           <span>{stepLabel(step)}</span>
         {/if}
         <div class="grow"></div>
-        <button class="ghost tiny" aria-label="Move up" title="Move up" disabled={i === 0 || recording}
+        <button class="ghost tiny" aria-label={t("mouse.editor.up")} title={t("mouse.editor.up")} disabled={i === 0 || recording}
           onclick={() => move(steps, i, -1)}>↑</button>
-        <button class="ghost tiny" aria-label="Move down" title="Move down" disabled={i === steps.length - 1 || recording}
+        <button class="ghost tiny" aria-label={t("mouse.editor.down")} title={t("mouse.editor.down")} disabled={i === steps.length - 1 || recording}
           onclick={() => move(steps, i, 1)}>↓</button>
-        <button class="ghost tiny" aria-label="Remove" title="Remove" disabled={recording}
+        <button class="ghost tiny" aria-label={t("mouse.editor.remove")} title={t("mouse.editor.remove")} disabled={recording}
           onclick={() => steps.splice(i, 1)}>×</button>
       </li>
     {:else}
-      <li class="muted small">No steps yet: record keys or add steps below.</li>
+      <li class="muted small">{t("mouse.editor.noSteps")}</li>
     {/each}
   </ol>
 {/snippet}
@@ -294,10 +295,10 @@
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="macro-title" use:trapFocus>
     <div class="row wrap">
-      <h2 id="macro-title" class="grow">{software ? "Macro run by PeriHub" : "Macro"} for “{button}”</h2>
+      <h2 id="macro-title" class="grow">{software ? t("mouse.editor.titleSoft", { button }) : t("mouse.editor.title", { button })}</h2>
       {#if library.length}
         <select class="copy" value="" onchange={copyFrom} disabled={recording}>
-          <option value="" disabled>Copy a macro from another button…</option>
+          <option value="" disabled>{t("mouse.editor.copy")}</option>
           {#each library as source, i (i)}<option value={String(i)}>{source.label}</option>{/each}
         </select>
       {/if}
@@ -305,8 +306,8 @@
 
     {#if software}
       <label class="row small">
-        Name
-        <input class="name" bind:value={name} maxlength="60" placeholder="e.g. Auto-click" disabled={recording} />
+        {t("mouse.editor.name")}
+        <input class="name" bind:value={name} maxlength="60" placeholder={t("mouse.editor.namePlaceholder")} disabled={recording} />
       </label>
     {/if}
     <div class="col tight">
@@ -324,7 +325,7 @@
         </div>
         {#if software && mode === "repeat"}
           <label class="row small">
-            <input class="times" type="number" min="1" max="10000" bind:value={times} disabled={recording} /> times
+            <input class="times" type="number" min="1" max="10000" bind:value={times} disabled={recording} /> {t("mouse.editor.times")}
           </label>
         {/if}
       </div>
@@ -332,24 +333,23 @@
     </div>
     {#if !software && kind === "forever"}
       <div class="notice info">
-        This macro repeats until the mouse changes profile: pressing the button again starts it over. PeriHub cannot
-        save this kind, because nothing else stops it. Choose another kind to keep its steps.
+        {t("mouse.editor.foreverNote")}
       </div>
     {/if}
 
     <div class="row wrap">
       {#if recording}
-        <button class="primary" onclick={stopRecording}>Stop recording</button>
-        <span class="rec small">● Type the keys of the macro, then click Stop.</span>
+        <button class="primary" onclick={stopRecording}>{t("mouse.editor.stopRec")}</button>
+        <span class="rec small">{t("mouse.editor.recHint")}</span>
       {:else}
-        <button onclick={startRecording}>Record keys</button>
-        <label class="row small"><input type="checkbox" bind:checked={recordDelays} /> Record the pauses</label>
+        <button onclick={startRecording}>{t("mouse.editor.record")}</button>
+        <label class="row small"><input type="checkbox" bind:checked={recordDelays} /> {t("mouse.editor.recordPauses")}</label>
       {/if}
       <div class="grow"></div>
       <label class="row small">
-        Standard pause
+        {t("mouse.editor.stdPause")}
         <input class="ms" type="number" min="1" max={MAX_DELAY_MS} bind:value={defaultDelay} disabled={recording} />
-        ms
+        {t("mouse.editor.ms")}
       </label>
     </div>
 
@@ -357,13 +357,13 @@
       {#if !software && kind === "sequence"}
         <div class="col tight">
           <button class="part" class:active={part === "press"} onclick={() => (part = "press")} disabled={recording}>
-            When pressed
+            {t("mouse.editor.whenPressed")}
           </button>
           {@render stepList(press, "press")}
         </div>
         <div class="col tight">
           <button class="part" class:active={part === "release"} onclick={() => (part = "release")} disabled={recording}>
-            When released
+            {t("mouse.editor.whenReleased")}
           </button>
           {@render stepList(release, "release")}
         </div>
@@ -374,22 +374,22 @@
 
     <div class="row wrap add">
       <select value={addKind} onchange={(e) => (addKind = value(e) as AddKind)} disabled={recording}>
-        <option value="key">Key</option>
-        <option value="mouse">Mouse click</option>
-        <option value="media">Media key</option>
-        <option value="scroll">Scroll</option>
-        <option value="delay">Pause</option>
+        <option value="key">{t("mouse.editor.add.key")}</option>
+        <option value="mouse">{t("mouse.g300.fn.mouse")}</option>
+        <option value="media">{t("mouse.action.media")}</option>
+        <option value="scroll">{t("mouse.editor.add.scroll")}</option>
+        <option value="delay">{t("mouse.editor.add.pause")}</option>
         {#if software}
-          <option value="text">Type text</option>
-          <option value="open">Open a website or program</option>
+          <option value="text">{t("mouse.editor.add.text")}</option>
+          <option value="open">{t("mouse.editor.add.open")}</option>
         {/if}
       </select>
       {#if addKind === "key"}
         <select bind:value={addKey} disabled={recording}>
-          <optgroup label="Modifiers">
+          <optgroup label={t("mouse.editor.modifiers")}>
             {#each MODIFIER_KEYS as m (m.bit)}<option value={`m:${m.bit}`}>{m.label}</option>{/each}
           </optgroup>
-          <optgroup label="Keys">
+          <optgroup label={t("mouse.editor.keys")}>
             {#each keys as key (key.usage)}<option value={`k:${key.usage}`}>{keyLabel(key.usage)}</option>{/each}
           </optgroup>
         </select>
@@ -403,54 +403,51 @@
         </select>
       {:else if addKind === "scroll"}
         <select value={String(addScroll)} onchange={(e) => (addScroll = Number(value(e)))} disabled={recording}>
-          <option value="1">Up</option>
-          <option value="-1">Down</option>
+          <option value="1">{t("mouse.editor.up2")}</option>
+          <option value="-1">{t("mouse.editor.down2")}</option>
         </select>
       {:else if addKind === "text" || addKind === "open"}
         <input class="grow text" bind:value={addText} disabled={recording}
-          placeholder={addKind === "text" ? "Text to type, accents included" : "https://… or the full path of a file or program"} />
+          aria-label={addKind === "text" ? t("mouse.editor.textAria") : t("mouse.editor.openAria")}
+          placeholder={addKind === "text" ? t("mouse.editor.textPlaceholder") : t("mouse.editor.openPlaceholder")} />
       {/if}
-      <button onclick={add} disabled={recording}>Add</button>
+      <button onclick={add} disabled={recording}>{t("mouse.editor.addBtn")}</button>
       <span class="muted small">
-        {#if addKind === "delay"}A pause of the standard length.{:else if addKind === "scroll"}One notch.{:else if addKind === "text"}Typed
-          as it is, whatever the keyboard layout. Some games ignore typed text.{:else if addKind === "open"}Opened with
-          its default app; nothing is run through a command line.{:else}Press and release, with the standard pause between them.{/if}
+        {#if addKind === "delay"}{t("mouse.editor.help.delay")}{:else if addKind === "scroll"}{t("mouse.editor.help.scroll")}{:else if addKind === "text"}{t("mouse.editor.help.text")}{:else if addKind === "open"}{t("mouse.editor.help.open")}{:else}{t("mouse.editor.help.tap")}{/if}
       </span>
     </div>
     <span class="muted small">
-      Shortcuts the system keeps for itself, such as Alt+Tab or the Windows key, may not reach PeriHub while recording:
-      add them with “Key”.
+      {t("mouse.editor.shortcuts")}
     </span>
 
     {#if leftDown.length}
-      <div class="notice info">Still pressed when the macro ends: {leftDown.join(", ")}. Add the release if it is not meant to stay down.</div>
+      <div class="notice info">{t("mouse.editor.stillPressed", { keys: leftDown.join(", ") })}</div>
     {/if}
 
     {#if fileError}<div class="notice error" role="alert">{fileError}</div>{/if}
     {#if fileMessage}<div class="notice ok">{fileMessage}</div>{/if}
 
     <footer class="row">
-      <button class="ghost" disabled={recording} onclick={() => { press = []; release = []; }}>Clear</button>
+      <button class="ghost" disabled={recording} onclick={() => { press = []; release = []; }}>{t("mouse.page.clear")}</button>
       {#if !software}
-        <button class="ghost" disabled={recording} onclick={importFile}>Import…</button>
-        <button class="ghost" disabled={recording || (!press.length && !release.length)} onclick={exportFile}>Export…</button>
+        <button class="ghost" disabled={recording} onclick={importFile}>{t("mouse.editor.import")}</button>
+        <button class="ghost" disabled={recording || (!press.length && !release.length)} onclick={exportFile}>{t("mouse.editor.export")}</button>
       {/if}
       <div class="grow"></div>
       {#if problem}<span class="warn small">{problem}</span>{/if}
-      <button data-autofocus onclick={oncancel}>Cancel</button>
-      <button class="primary" disabled={!!problem} onclick={save}>Done</button>
+      <button data-autofocus onclick={oncancel}>{t("mouse.g300.cancel")}</button>
+      <button class="primary" disabled={!!problem} onclick={save}>{t("mouse.editor.done")}</button>
     </footer>
     {#if software}
       <span class="muted small">
-        PeriHub runs this macro while it is running (also in the tray). The {keyboard ? "key" : "button"} starts it by
-        sending {initialSoft?.key ? keyLabel(initialSoft.key) : "an unused key (F19, F24, F13–F18)"}, which
-        {keyboard ? "“Save to keyboard” stores in the keyboard" : "“Save to mouse” stores in the mouse"}.
+        {t(keyboard ? "mouse.editor.softNoteKeyboard" : "mouse.editor.softNoteMouse", {
+          sends: initialSoft?.key ? keyLabel(initialSoft.key) : t("mouse.editor.unusedKey"),
+        })}
       </span>
     {:else}
       <span class="muted small">
-        The macro is stored in the mouse with “Save to mouse” and works without PeriHub. It takes {size} bytes{#if space !== undefined};
-          about {space} bytes are free in the mouse{/if}.
-        {#if space !== undefined && size > space}<b class="warn">It may not fit: shorten it or remove macros you no longer use.</b>{/if}
+        {#if space !== undefined}{t("mouse.editor.storedFree", { size, space })}{:else}{t("mouse.editor.stored", { size })}{/if}
+        {#if space !== undefined && size > space}<b class="warn">{t("mouse.editor.noFit")}</b>{/if}
       </span>
     {/if}
   </div>

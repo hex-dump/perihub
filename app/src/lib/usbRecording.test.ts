@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReportDevice } from "./api";
-import { CAPABILITIES, MAX_STEP, PUT_BACK, recordingSteps, stepName } from "./usbRecording";
-import { MAX_URL, RECORDING_HEADING, SHORTENED, deviceDetails, deviceRequestLink } from "./testReport";
+import { capabilities, MAX_STEP, putBackStep, recordingSteps, stepName } from "./usbRecording";
+import { MAX_BOX, MAX_URL, RECORDING_HEADING, SHORTENED, SHORTENED_ATTACH, deviceDetails, deviceRequestLink, fitsInBox } from "./testReport";
 
 const device: ReportDevice = {
   vendor_id: 0x1234,
@@ -19,11 +19,11 @@ const device: ReportDevice = {
 describe("the steps of a recording", () => {
   it("follow the boxes in the form's order, then each line of something else, then putting back", () => {
     expect(recordingSteps(["lighting", "dpi"], "  Debounce time \n\n Lift-off distance")).toEqual([
-      CAPABILITIES[0].step,
-      CAPABILITIES[2].step,
+      capabilities()[0].step,
+      capabilities()[2].step,
       "Debounce time",
       "Lift-off distance",
-      PUT_BACK,
+      putBackStep(),
     ]);
   });
 
@@ -32,8 +32,8 @@ describe("the steps of a recording", () => {
   });
 
   it("are named by their first words and the user's note, kept short", () => {
-    expect(stepName(CAPABILITIES[0].step, " 800 to 1600 ")).toBe("DPI (800 to 1600)");
-    expect(stepName(PUT_BACK, "")).toBe(PUT_BACK);
+    expect(stepName(capabilities()[0].step, " 800 to 1600 ")).toBe("DPI (800 to 1600)");
+    expect(stepName(putBackStep(), "")).toBe(putBackStep());
     expect(stepName("x", "y".repeat(500)).length).toBeLessThanOrEqual(MAX_STEP + 4);
     expect(recordingSteps([], "z".repeat(500))[0].length).toBe(MAX_STEP);
   });
@@ -64,6 +64,17 @@ describe("a recording in the device request", () => {
     expect(details.endsWith(SHORTENED)).toBe(true);
     // The details before the recording are all there: only the recording's end went.
     expect(details).toContain("USB ID: 1234:00ab");
+  });
+
+  it("says to attach a file when the whole report is too long for one box on GitHub", () => {
+    const long = recording + "\n" + Array.from({ length: 400 }, (_, k) => `   +${k}.000 ← in ep82 if1: 11ff${k}`).join("\n");
+    const note = (attach: boolean) => new URL(deviceRequestLink(device, "0.9.6", "linux x86_64", long, attach).url).searchParams.get("details")!;
+    expect(note(false).endsWith(SHORTENED)).toBe(true);
+    expect(note(true).endsWith(SHORTENED_ATTACH)).toBe(true);
+    expect(note(true)).not.toContain(SHORTENED);
+    expect(fitsInBox("x".repeat(MAX_BOX))).toBe(true);
+    expect(fitsInBox("x".repeat(MAX_BOX + 1))).toBe(false);
+    expect(MAX_BOX).toBeLessThan(65536);
   });
 
   it("is the first thing a long link drops: recording, then raw descriptors, then feature reports, then the end", () => {

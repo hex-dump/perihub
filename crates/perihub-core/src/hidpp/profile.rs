@@ -56,9 +56,14 @@ pub fn write_crc(sector: &mut [u8]) {
     sector[n - 2..].copy_from_slice(&crc.to_be_bytes());
 }
 
+/// The functions of a `0x90` button binding, by their second byte. The codes are the ones libratbag
+/// (`HIDPP20_BUTTON_SPECIAL_*`) and Solaar (`ButtonFunctions`) list. Code `0x0D` (enable a profile) is not here:
+/// it carries the profile number in the last byte, so it stays a `Raw` binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpecialFunction {
+    /// Code `0x00`: a button that has the function slot but does nothing (the G604's 16th slot is one).
+    NoAction,
     TiltLeft,
     TiltRight,
     DpiUp,
@@ -70,29 +75,46 @@ pub enum SpecialFunction {
     ProfilePrev,
     ProfileCycle,
     GShift,
+    /// Code `0x0C`: shows the battery level on the mouse's lights.
+    BatteryStatus,
+    /// Code `0x0E`: switches between the mouse's performance modes.
+    ModeSwitch,
+    /// Code `0x0F`: switches to the next host (Easy-Switch).
+    HostSwitch,
+    /// Code `0x10`: one notch of the scroll wheel down. The G604's two extra wheel controls (the manual's
+    /// "scroll up" and "scroll down") are bound this way.
+    ScrollDown,
+    /// Code `0x11`: one notch of the scroll wheel up.
+    ScrollUp,
 }
 
 impl SpecialFunction {
-    const ALL: [SpecialFunction; 11] = [
-        Self::TiltLeft,
-        Self::TiltRight,
-        Self::DpiUp,
-        Self::DpiDown,
-        Self::DpiCycle,
-        Self::DpiDefault,
-        Self::DpiShift,
-        Self::ProfileNext,
-        Self::ProfilePrev,
-        Self::ProfileCycle,
-        Self::GShift,
+    const ALL: [(SpecialFunction, u8); 17] = [
+        (Self::NoAction, 0x00),
+        (Self::TiltLeft, 0x01),
+        (Self::TiltRight, 0x02),
+        (Self::DpiUp, 0x03),
+        (Self::DpiDown, 0x04),
+        (Self::DpiCycle, 0x05),
+        (Self::DpiDefault, 0x06),
+        (Self::DpiShift, 0x07),
+        (Self::ProfileNext, 0x08),
+        (Self::ProfilePrev, 0x09),
+        (Self::ProfileCycle, 0x0A),
+        (Self::GShift, 0x0B),
+        (Self::BatteryStatus, 0x0C),
+        (Self::ModeSwitch, 0x0E),
+        (Self::HostSwitch, 0x0F),
+        (Self::ScrollDown, 0x10),
+        (Self::ScrollUp, 0x11),
     ];
 
     fn code(self) -> u8 {
-        Self::ALL.iter().position(|&f| f == self).unwrap() as u8 + 1
+        Self::ALL.iter().find(|(f, _)| *f == self).map(|&(_, code)| code).unwrap()
     }
 
     fn from_code(code: u8) -> Option<Self> {
-        Self::ALL.get((code as usize).checked_sub(1)?).copied()
+        Self::ALL.iter().find(|&&(_, c)| c == code).map(|&(f, _)| f)
     }
 }
 
@@ -613,9 +635,68 @@ mod tests {
             let action = ButtonAction::decode([0x90, 0x05, tail[0], tail[1]]);
             assert_eq!(action, ButtonAction::Special { function: SpecialFunction::DpiCycle }, "{tail:02x?}");
         }
-        // Codes past G-Shift (battery, profile select…) stay raw: some of them use the last byte.
+        // Enable profile carries the profile number in its last byte: it stays raw. So does a code nobody lists.
         assert!(matches!(ButtonAction::decode([0x90, 0x0D, 0xFF, 0x02]), ButtonAction::Raw { .. }));
-        assert!(matches!(ButtonAction::decode([0x90, 0x00, 0xFF, 0xFF]), ButtonAction::Raw { .. }));
+        assert!(matches!(ButtonAction::decode([0x90, 0x12, 0xFF, 0x00]), ButtonAction::Raw { .. }));
+    }
+
+    /// The codes libratbag and Solaar list, each both ways.
+    #[test]
+    fn every_special_function_has_the_code_the_sources_give() {
+        let expected = [
+            (SpecialFunction::NoAction, 0x00),
+            (SpecialFunction::TiltLeft, 0x01),
+            (SpecialFunction::TiltRight, 0x02),
+            (SpecialFunction::DpiUp, 0x03),
+            (SpecialFunction::DpiDown, 0x04),
+            (SpecialFunction::DpiCycle, 0x05),
+            (SpecialFunction::DpiDefault, 0x06),
+            (SpecialFunction::DpiShift, 0x07),
+            (SpecialFunction::ProfileNext, 0x08),
+            (SpecialFunction::ProfilePrev, 0x09),
+            (SpecialFunction::ProfileCycle, 0x0A),
+            (SpecialFunction::GShift, 0x0B),
+            (SpecialFunction::BatteryStatus, 0x0C),
+            (SpecialFunction::ModeSwitch, 0x0E),
+            (SpecialFunction::HostSwitch, 0x0F),
+            (SpecialFunction::ScrollDown, 0x10),
+            (SpecialFunction::ScrollUp, 0x11),
+        ];
+        for (function, code) in expected {
+            assert_eq!(function.code(), code, "{function:?}");
+            let action = ButtonAction::Special { function };
+            assert_eq!(action.encode().unwrap(), [0x90, code, 0xFF, 0xFF]);
+            assert_eq!(ButtonAction::decode([0x90, code, 0xFF, 0x00]), action);
+        }
+    }
+
+    /// The G604's wheel controls (issue #167): buttons 14 and 15 of a profile are `90 10 FF 00` and `90 11 FF 00`,
+    /// and the 16th slot `90 00 FF 00`. They are named now, and a profile that is saved without touching them
+    /// keeps every byte, whether or not the user changed something else on the way.
+    #[test]
+    fn the_g604_wheel_controls_are_named_and_saved_as_they_were() {
+        let mut original = blank_sector();
+        let bytes = [[0x90, 0x10, 0xFF, 0x00], [0x90, 0x11, 0xFF, 0x00], [0x90, 0x00, 0xFF, 0x00]];
+        for (i, b) in bytes.iter().enumerate() {
+            original[OFF_BUTTONS + 4 * (13 + i)..OFF_BUTTONS + 4 * (14 + i)].copy_from_slice(b);
+        }
+        write_crc(&mut original);
+        let mut settings = ProfileSettings::parse(&original, 16).unwrap();
+        assert_eq!(settings.buttons[13], ButtonAction::Special { function: SpecialFunction::ScrollDown });
+        assert_eq!(settings.buttons[14], ButtonAction::Special { function: SpecialFunction::ScrollUp });
+        assert_eq!(settings.buttons[15], ButtonAction::Special { function: SpecialFunction::NoAction });
+
+        let mut copy = original.clone();
+        settings.apply(&mut copy).unwrap();
+        assert_eq!(copy, original);
+
+        // Changed to something else and back: the usual bytes (the last two are ignored by the mouse).
+        settings.buttons[13] = ButtonAction::Mouse { button: 1 };
+        settings.apply(&mut copy).unwrap();
+        settings.buttons[13] = ButtonAction::Special { function: SpecialFunction::ScrollDown };
+        settings.apply(&mut copy).unwrap();
+        assert_eq!(copy[OFF_BUTTONS + 52..OFF_BUTTONS + 56], [0x90, 0x10, 0xFF, 0xFF]);
+        assert_eq!(ProfileSettings::parse(&copy, 16).unwrap(), settings);
     }
 
     #[test]

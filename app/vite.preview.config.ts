@@ -22,7 +22,7 @@ export default mergeConfig(
     build: {
       outDir: "preview-dist",
       emptyOutDir: true,
-      rollupOptions: { input: { index: here("./preview/index.html"), social: here("./preview/social.html") } },
+      rollupOptions: { input: { index: here("./preview/index.html"), social: here("./preview/social.html"), hero: here("./preview/hero.html") } },
     },
   }),
 );

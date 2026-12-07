@@ -2,6 +2,7 @@
 // protocol has a read for it, and its legends, from the layout the system types with
 // (crates/perihub-core/src/kblayout.rs). The user can set either one for a keyboard when detection is
 // wrong; the choice is kept in the embedded browser's storage.
+import { englishMessages, fill, t, type MessageKey, type Params } from "./i18n/index.svelte";
 import { api, type DeviceLayout, type Legends, type Physical, type SystemLayout } from "./api";
 
 export type { DeviceLayout, Legends, Physical, SystemLayout };
@@ -19,20 +20,32 @@ export const PHYSICALS: { id: Physical; label: string }[] = [
   { id: "abnt", label: "ABNT2" },
 ];
 
-export const LEGEND_SETS: { id: Legends; label: string }[] = [
-  { id: "us", label: "US English" },
-  { id: "uk", label: "UK English" },
-  { id: "it", label: "Italian" },
-  { id: "de", label: "German" },
-  { id: "fr", label: "French" },
-  { id: "es", label: "Spanish" },
-  { id: "pt", label: "Portuguese" },
-  { id: "se", label: "Swedish/Finnish" },
-  { id: "no", label: "Norwegian" },
-  { id: "dk", label: "Danish" },
-  { id: "jp", label: "Japanese" },
-  { id: "br", label: "Brazilian" },
-];
+const LEGEND_KEYS: Record<Legends, MessageKey> = {
+  us: "devices.legends.us",
+  uk: "devices.legends.uk",
+  it: "devices.legends.it",
+  de: "devices.legends.de",
+  fr: "devices.legends.fr",
+  es: "devices.legends.es",
+  pt: "devices.legends.pt",
+  se: "devices.legends.se",
+  no: "devices.legends.no",
+  dk: "devices.legends.dk",
+  jp: "devices.legends.jp",
+  br: "devices.legends.br",
+};
+
+/** The legend sets, named for the interface (in the language chosen now). */
+export const LEGEND_SETS: { id: Legends; label: string }[] = (Object.keys(LEGEND_KEYS) as Legends[]).map((id) => ({
+  id,
+  get label() {
+    return t(LEGEND_KEYS[id]);
+  },
+}));
+
+type Tx = (key: MessageKey, params?: Params) => string;
+/** The text of the test report stays English. */
+const english: Tx = (key, params) => fill(englishMessages[key] ?? key, params);
 
 /** Where a half of the layout comes from. */
 export type From = "you" | "keyboard" | "system" | "language" | "default";
@@ -168,41 +181,48 @@ export function keyboardLayout(
 }
 
 export const physicalName = (p: Physical) => PHYSICALS.find((x) => x.id === p)!.label;
-export const legendsName = (l: Legends) => LEGEND_SETS.find((x) => x.id === l)!.label;
+export const legendsName = (l: Legends, tx: Tx = t) => tx(LEGEND_KEYS[l]);
 
 /** "Italian (ISO)". */
-export function layoutName(layout: KeyboardLayout): string {
-  return `${legendsName(layout.legends)} (${physicalName(layout.physical)})`;
+export function layoutName(layout: KeyboardLayout, tx: Tx = t): string {
+  return tx("devices.layout.name", { legends: legendsName(layout.legends, tx), shape: physicalName(layout.physical) });
 }
 
 /** "detected", "set by you", "guessed from the system's language"… */
-export function layoutStatus(layout: KeyboardLayout): string {
+export function layoutStatus(layout: KeyboardLayout, tx: Tx = t): string {
   const detected = (from: From) => from === "keyboard" || from === "system";
-  if (layout.physicalFrom === "you" || layout.legendsFrom === "you") return "set by you";
-  if (detected(layout.physicalFrom) && detected(layout.legendsFrom)) return "detected";
-  if (detected(layout.physicalFrom)) return "shape detected, legends guessed";
-  return layout.legendsFrom === "language" ? "guessed from the system's language" : "not detected";
+  if (layout.physicalFrom === "you" || layout.legendsFrom === "you") return tx("devices.layout.setByYou");
+  if (detected(layout.physicalFrom) && detected(layout.legendsFrom)) return tx("devices.layout.detected");
+  if (detected(layout.physicalFrom)) return tx("devices.layout.shapeDetected");
+  return layout.legendsFrom === "language" ? tx("devices.layout.guessedLanguage") : tx("devices.layout.notDetected");
 }
 
-const FROM_TEXT: Record<From, string> = {
-  you: "set by you",
-  keyboard: "read from the keyboard",
-  system: "from the system's layout",
-  language: "from the system's language",
-  default: "US by default",
+const FROM_SHAPE: Record<From, MessageKey> = {
+  you: "devices.layout.shapeYou",
+  keyboard: "devices.layout.shapeKeyboard",
+  system: "devices.layout.shapeSystem",
+  language: "devices.layout.shapeLanguage",
+  default: "devices.layout.shapeDefault",
+};
+const FROM_LEGENDS: Record<From, MessageKey> = {
+  you: "devices.layout.legendsYou",
+  keyboard: "devices.layout.legendsKeyboard",
+  system: "devices.layout.legendsSystem",
+  language: "devices.layout.legendsLanguage",
+  default: "devices.layout.legendsDefault",
 };
 
 /** Where each half comes from, in a sentence for the page. */
 export function layoutSources(layout: KeyboardLayout, device: DeviceLayout | null | undefined, system = layouts.system) {
   const shape = layout.physicalFrom === "keyboard" && device
-    ? `Shape read from the keyboard (${device.read}${device.region ? `, ${device.region}` : ""})`
-    : `Shape ${FROM_TEXT[layout.physicalFrom]}`;
+    ? t("devices.layout.shapeRead", { read: `${device.read}${device.region ? `, ${device.region}` : ""}` })
+    : t(FROM_SHAPE[layout.physicalFrom]);
   const legends = layout.legendsFrom === "system" && system
-    ? `key legends from the system's layout “${system.name}” (${system.source})`
-    : `key legends ${FROM_TEXT[layout.legendsFrom]}`;
-  const unknown = device && !device.physical ? `. The keyboard answered ${device.read}, which PeriHub cannot decode yet` : "";
-  const notDrawn = system && !system.legends ? `. PeriHub has no legends for the system's layout “${system.name}”` : "";
-  return `${shape}; ${legends}${unknown}${notDrawn}.`;
+    ? t("devices.layout.legendsFromSystem", { name: system.name, source: system.source })
+    : t(FROM_LEGENDS[layout.legendsFrom]);
+  const unknown = device && !device.physical ? t("devices.layout.unknown", { read: device.read }) : "";
+  const notDrawn = system && !system.legends ? t("devices.layout.notDrawn", { name: system.name }) : "";
+  return t("devices.layout.sources", { shape, legends, unknown, notDrawn });
 }
 
 /** The test report's line: what is shown, and where it comes from. Layout names only, nothing personal. */
@@ -211,6 +231,6 @@ export function layoutReport(key: string | null, device: DeviceLayout | null | u
   const detected = keyboardLayout(null, device, system);
   const read = device ? device.read + (device.region ? ` (${device.region})` : "") : "no read";
   const os = system ? `${system.name} (${system.source})` : "not read";
-  const chosen = layout.physicalFrom === "you" || layout.legendsFrom === "you" ? `; detected: ${layoutName(detected)}` : "";
-  return `Keyboard layout: ${layoutName(layout)}, ${layoutStatus(layout)}${chosen}; keyboard: ${read}; system: ${os}`;
+  const chosen = layout.physicalFrom === "you" || layout.legendsFrom === "you" ? `; detected: ${layoutName(detected, english)}` : "";
+  return `Keyboard layout: ${layoutName(layout, english)}, ${layoutStatus(layout, english)}${chosen}; keyboard: ${read}; system: ${os}`;
 }

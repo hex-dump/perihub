@@ -425,9 +425,21 @@ def function_static_int(source, name):
 # the interface OpenRazer sends to also carries typed keys, so the rule must not open it.
 LINUX_OPENED = {0x02B9, 0x02BA}
 # Keyboards PeriHub also changes (the brightness, the game mode, one colour on the custom frame, the lighting effects
-# of the keyboard's own memory and the macro light), not only reads. Only the one with a requester; the others
-# follow once a tester has confirmed it.
-CHANGES = {0x02B9, 0x02BA}
+# of the keyboard's own memory and the macro light), not only reads: the V4 Mini HyperSpeed (a requester, issue #24)
+# and, as an experimental feature, the popular families whose facts OpenRazer gives in full: BlackWidow V3 and V4,
+# Huntsman (except the 8KHz models, whose storage OpenRazer picks while it runs), Ornata V3 and Cynosa V2. A keyboard
+# whose commands the tool cannot check in OpenRazer stops it, and stays read-only until it is left out of this set.
+CHANGES = {
+    0x02B9, 0x02BA,
+    # BlackWidow V3, V3 Pro (wired, receiver), V3 TK, V3 Mini HyperSpeed (wired, receiver)
+    0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271,
+    # BlackWidow V4, V4 Pro, V4 X, V4 75%, V4 Tenkeyless and Low-profile Tenkeyless HyperSpeed (wired, receiver)
+    0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2, 0x02D4, 0x02D5, 0x02D7,
+    # Huntsman Elite, Huntsman, Tournament Edition, Mini, Mini JP, V2 Tenkeyless, V2, V2 Analog, Mini Analog, V3 Pro, V3 Pro TKL, V3 Pro Mini
+    0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
+    # Ornata V3 (two ids), V3 X (two ids), V3 Tenkeyless, Cynosa V2
+    0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+}
 # Names PeriHub already used, kept so that settings saved with them still match.
 NAMES = {0x02B9: "BlackWidow V4 Mini HyperSpeed", 0x02BA: "BlackWidow V4 Mini HyperSpeed (wireless)"}
 NOT_KEYBOARDS = r"Blade|Book|Tartarus|Orbweaver|Nostromo"
@@ -571,36 +583,80 @@ def check_constants(common):
             sys.exit(f"{name} is no longer 0x{value:02X} in razercommon.h")
 
 
+# The lighting effects PeriHub's keyboard driver offers, in the order of its table (EFFECTS in razer_keyboard.rs): the
+# effect number, the builder OpenRazer's driver uses (without the "razer_chroma_extended_matrix_effect_" start) and the
+# method the daemon needs to offer it. The ripple effect is the daemon's own drawing and is left out.
+EFFECT_ROWS = [
+    (0x00, "none", "set_none_effect"),
+    (0x01, "static", "set_static_effect"),
+    (0x02, "breathing_random", "set_breath_random_effect"),
+    (0x02, "breathing_single", "set_breath_single_effect"),
+    (0x02, "breathing_dual", "set_breath_dual_effect"),
+    (0x03, "spectrum", "set_spectrum_effect"),
+    (0x04, "wave", "set_wave_effect"),
+    (0x04, "wave", "set_wave_effect"),
+    (0x05, "reactive", "set_reactive_effect"),
+    (0x07, "starlight_random", "set_starlight_random_effect"),
+    (0x07, "starlight_single", "set_starlight_single_effect"),
+    (0x07, "starlight_dual", "set_starlight_dual_effect"),
+]
+
+
 def lighting_params(define, m, driver):
-    """What PeriHub needs of OpenRazer's lighting effects and macro light for one keyboard: the transaction id
-    all its effects are sent with, and how its macro light effect is sent. It stops the tool unless every effect
-    is built for this product id, stored (VARSTORE) on the backlight, with one transaction id; the daemon offers
-    them and the wave directions 1 and 2; and the macro light's state is written and read stored with ff and its
-    effect read stored with ff."""
+    """What PeriHub needs of OpenRazer's lighting effects and macro light for one keyboard: the transaction id of
+    each effect, which effects the keyboard has, the wave's two direction numbers, and how its macro light is
+    sent. It stops the tool unless every effect the driver builds for this product id is built stored (VARSTORE)
+    on the backlight with one transaction id, the daemon offers the basic ones and the wave directions, and the
+    macro light's state is written and read stored with ff and its effect read stored with ff.
+    The effects a keyboard does not have (the driver names none for it, or the daemon does not offer it) are left
+    out of its list. Returns the text of the Effects and the optional macro light, and the transaction id of the
+    effects (the one most of them use)."""
     name = m["name"]
     methods = m.get("METHODS", [])
-    tids = set()
+    found_builders, tid_of = set(), {}
     for func, builders in EFFECT_BUILDERS.items():
         code = group_of(function(driver, func), define)
         if code is None:
-            sys.exit(f"{name}: {func} does not name it")
+            continue
         found = re.findall(r"request\s*=\s*(razer_\w+)\(", code)
-        if sorted(found) != sorted(builders):
-            sys.exit(f"{name}: {func} builds {found}, not {builders}")
-        if code.count("VARSTORE, BACKLIGHT_LED") != len(builders):
+        if not found or not set(found) <= set(builders) or len(set(found)) != len(found):
+            sys.exit(f"{name}: {func} builds {found}, not a part of {builders}")
+        if code.count("VARSTORE, BACKLIGHT_LED") != len(found):
             sys.exit(f"{name}: {func} is not stored on the backlight")
         ids = set(re.findall(r"transaction_id\.id\s*=\s*(0x[0-9A-Fa-f]+)", code))
         if len(ids) != 1:
             sys.exit(f"{name}: {func} has no single transaction id")
-        tids |= {int(i, 16) for i in ids}
-    if len(tids) != 1:
-        sys.exit(f"{name}: its effects use different transaction ids: {sorted(tids)}")
-    for method in DAEMON_EFFECT_METHODS:
-        if method not in methods:
-            sys.exit(f"{name}: the daemon does not offer {method}")
-    if tuple(m.get("WAVE_DIRS", ())) != (1, 2):
-        sys.exit(f"{name}: wave directions {m.get('WAVE_DIRS')}")
+        found_builders |= set(found)
+        number = {"none": 0, "static": 1, "breath": 2, "spectrum": 3, "wave": 4, "reactive": 5, "starlight": 7}[
+            func.rsplit("_", 1)[1]
+        ]
+        tid_of[number] = int(ids.pop(), 16)
+    for need in (0x00, 0x01):
+        if need not in tid_of:
+            sys.exit(f"{name}: the driver builds no effect {need:02x} for it")
+    offered = 0
+    for i, (number, builder, method) in enumerate(EFFECT_ROWS):
+        if f"razer_chroma_extended_matrix_effect_{builder}" in found_builders and method in methods:
+            offered |= 1 << i
+    if not offered & 0b11:
+        sys.exit(f"{name}: the daemon does not offer the off and static effects")
+    # The wave: the daemon sends 1 (left to right) or 2 (right to left) and, where the keyboard's numbers are
+    # others, the first of them in place of what it does not have (set_wave_effect).
+    dirs = tuple(m.get("WAVE_DIRS", (1, 2)))
+    if dirs not in ((1, 2), (0, 1)):
+        sys.exit(f"{name}: wave directions {dirs}")
+    wave = [1 if 1 in dirs else dirs[0], 2 if 2 in dirs else dirs[0]]
+    # The transaction id most effects use is the keyboard's; the others are written next to it.
+    counts = {}
+    for tid in tid_of.values():
+        counts[tid] = counts.get(tid, 0) + 1
+    main = max(counts, key=lambda t: (counts[t], t == tid_of[0x00]))
+    other = sorted((number, tid) for number, tid in tid_of.items() if tid != main)
+    others = "&[" + ", ".join(f"(0x{n:02X}, 0x{t:02X})" for n, t in other) + "]"
+    effects = f"Effects {{ tid: 0x{main:02X}, other_tids: {others}, offered: 0x{offered:03X}, wave: [{wave[0]}, {wave[1]}] }}"
     # The macro light: the state for every keyboard, stored, with ff; the effect per product id.
+    if "get_macro_mode" not in methods or "set_macro_mode" not in methods:
+        return effects, "None", main
     state_w = function(driver, "razer_attr_write_macro_led_state")
     state_r = function(driver, "razer_attr_read_macro_led_state")
     effect_r = function(driver, "razer_attr_read_macro_led_effect")
@@ -612,51 +668,69 @@ def lighting_params(define, m, driver):
         if f"request = {builder}({args});" not in body or "request.transaction_id.id = 0xFF;" not in body or "switch" in body:
             sys.exit(f"{name}: the macro light is no longer written and read the way PeriHub does it")
     code = group_of(function(driver, "razer_attr_write_macro_led_effect"), define)
+    if code is None or "set_macro_effect" not in methods:
+        # No effect for the macro light: only its state.
+        return effects, "Some(MacroLight { effect: MacroEffect::None })", main
     found = re.fullmatch(
         r"\s*request = razer_chroma_standard_set_led_effect\((NOSTORE|VARSTORE), MACRO_LED, enabled\);\s*request\.transaction_id\.id = (0x[0-9A-Fa-f]+);\s*break;\s*",
-        code or "",
+        code,
     )
     if not found:
         sys.exit(f"{name}: the macro light effect is not written in a way PeriHub knows")
-    stored = found.group(1) == "VARSTORE"
-    tid = tids.copy().pop()
-    return (
-        f"Effects {{ tid: 0x{tid:02X} }}, "
-        f"macro_light: MacroLight {{ effect_stored: {str(stored).lower()}, effect_tid: 0x{int(found.group(2), 16):02X} }}"
-    )
+    kind = "Stored" if found.group(1) == "VARSTORE" else "Unstored"
+    return effects, f"Some(MacroLight {{ effect: MacroEffect::{kind}(0x{int(found.group(2), 16):02X}) }})", main
 
 
 def change_params(define, m, read_brightness, read_game, brightness_set, game_set, frame_set, custom_set, driver):
-    """The `change` parameter of a keyboard PeriHub changes. It stops the tool unless OpenRazer changes the
-    brightness and the game mode with the transaction id it reads them with, draws the custom frame row by row
-    and then shows it with the custom effect (with one transaction id), and the daemon draws it on a matrix."""
+    """The `change` parameter of a keyboard PeriHub changes. It stops the tool unless OpenRazer writes the
+    brightness (extended command) and the game mode the way it reads them, draws the custom frame row by row
+    and then shows it with the custom effect, and the daemon draws it on a matrix. A keyboard whose brightness
+    OpenRazer cannot read gets no brightness change: nothing could check it. The game mode is read and
+    written stored (`Params.game`) or, on a few keyboards, not stored (`game_unstored`)."""
     name = m["name"]
     bs, gs = brightness_set.get(define), game_set.get(define)
     fs, cs = frame_set.get(define), custom_set.get(define)
-    if not (read_brightness and read_brightness[:2] == ("razer_chroma_extended_matrix_get_brightness", "VARSTORE,BACKLIGHT_LED")):
-        sys.exit(f"{name}: the brightness is not read with the extended command")
-    if bs != ("razer_chroma_extended_matrix_brightness", "VARSTORE,BACKLIGHT_LED,brightness", read_brightness[2]):
-        sys.exit(f"{name}: the brightness is not written the way it is read")
-    if not (read_game and read_game[:2] == ("razer_chroma_standard_get_led_state", "VARSTORE,GAME_LED")):
+    brightness = "None"
+    if read_brightness and read_brightness[:2] in (
+        ("razer_chroma_extended_matrix_get_brightness", "VARSTORE,BACKLIGHT_LED"),
+        ("razer_chroma_standard_get_led_brightness", "VARSTORE,BACKLIGHT_LED"),
+    ):
+        if not bs or bs[:2] != ("razer_chroma_extended_matrix_brightness", "VARSTORE,BACKLIGHT_LED,brightness"):
+            sys.exit(f"{name}: the brightness is not written with the extended command")
+        brightness = f"Some(0x{bs[2]:02X})"
+    game_unstored = "None"
+    if read_game and read_game[:2] == ("razer_chroma_standard_get_led_state", "VARSTORE,GAME_LED"):
+        if gs != ("razer_chroma_standard_set_led_state", "VARSTORE,GAME_LED,enabled", read_game[2]):
+            sys.exit(f"{name}: the game mode is not written the way it is read")
+    elif read_game and read_game[:2] == ("razer_chroma_standard_get_led_state", "NOSTORE,GAME_LED"):
+        if gs != ("razer_chroma_standard_set_led_state", "NOSTORE,GAME_LED,enabled", read_game[2]):
+            sys.exit(f"{name}: the game mode is not written the way it is read")
+        game_unstored = f"Some(0x{read_game[2]:02X})"
+    else:
         sys.exit(f"{name}: the game mode is not read the way PeriHub reads it")
-    if gs != ("razer_chroma_standard_set_led_state", "VARSTORE,GAME_LED,enabled", read_game[2]):
-        sys.exit(f"{name}: the game mode is not written the way it is read")
     if not (fs and fs[0] == "razer_chroma_extended_matrix_set_custom_frame" and fs[1].startswith("row_id,start_col,stop_col,")):
         sys.exit(f"{name}: the custom frame is not the standard row command")
-    if cs != ("razer_chroma_extended_matrix_effect_custom_frame", "", fs[2]):
-        sys.exit(f"{name}: the custom effect does not use the transaction id of the frame")
+    if not (cs and cs[:2] == ("razer_chroma_extended_matrix_effect_custom_frame", "")):
+        sys.exit(f"{name}: the custom effect is not the extended one")
+    # Where OpenRazer does not wait for an answer to the rows and to the command that shows them (the keyboard
+    # does not like it), it sends them without reading one.
+    answers = []
+    for func in ("razer_attr_write_matrix_custom_frame", "razer_attr_write_matrix_effect_custom"):
+        code = group_of(function(driver, func), define) or ""
+        answers.append("want_response = false;" not in code)
+    if answers[0] != answers[1]:
+        sys.exit(f"{name}: the rows of the custom frame and the command that shows them differ in the answer")
     methods = m.get("METHODS", [])
     dims = m.get("MATRIX_DIMS")
     if not (m.get("HAS_MATRIX") and "set_key_row" in methods and "set_custom_effect" in methods):
         sys.exit(f"{name}: the daemon does not draw a custom frame on it")
-    if not (isinstance(dims, list) and len(dims) == 2 and 1 <= dims[0] <= 6 and 1 <= dims[1] <= 25):
+    if not (isinstance(dims, list) and len(dims) == 2 and 1 <= dims[0] <= 9 and 1 <= dims[1] <= 25):
         sys.exit(f"{name}: matrix size {dims}")
-    lighting = lighting_params(define, m, driver)
-    if not lighting.startswith(f"Effects {{ tid: 0x{fs[2]:02X} }}"):
-        sys.exit(f"{name}: its effects do not use the transaction id of the frame")
+    effects, macro, _ = lighting_params(define, m, driver)
     return (
-        f"Some(Change {{ frame: Frame {{ tid: 0x{fs[2]:02X}, rows: {dims[0]}, columns: {dims[1]} }}, "
-        f"effects: {lighting} }})"
+        f"Some(Change {{ frame: Frame {{ tid: 0x{fs[2]:02X}, show_tid: 0x{cs[2]:02X}, rows: {dims[0]}, columns: {dims[1]}, "
+        f"answers: {str(answers[0]).lower()} }}, effects: {effects}, macro_light: {macro}, brightness: {brightness}, "
+        f"game_unstored: {game_unstored} }})"
     )
 
 
@@ -708,7 +782,7 @@ def main_keyboards(root, commit):
         "//! interface of the reports, the wait before the answer and the transaction id of each read. No code",
         "//! was copied. Do not edit by hand.",
         "",
-        "use super::razer_keyboard::{Brightness, Change, Effects, Frame, MacroLight, Params};",
+        "use super::razer_keyboard::{Brightness, Change, Effects, Frame, MacroEffect, MacroLight, Params};",
         "use super::{Kind, Model, Protocol};",
         "",
         "pub const MODELS: &[Model] = &[",

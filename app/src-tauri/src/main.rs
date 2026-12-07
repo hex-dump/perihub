@@ -6,12 +6,14 @@ mod battery;
 mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
+mod game_lighting;
 mod key_access;
 mod logfile;
 mod macro_files;
 mod qmk_access;
 mod quick;
 mod soft_macros;
+mod store;
 #[cfg(target_os = "linux")]
 mod system_theme;
 mod tray_support;
@@ -25,6 +27,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use perihub_core::Manager;
 use perihub_core::app_profiles::AppProfileEngine;
 use perihub_core::config::{self, AppConfig, DeviceLock};
+use perihub_core::game_lighting::{GameLighting, ManagerLights};
 use perihub_core::softmacro::SoftMacroEngine;
 use tauri::{AppHandle, Emitter, Manager as _, RunEvent, WindowEvent};
 
@@ -35,6 +38,7 @@ pub struct AppState {
     pub config_problem: Option<String>,
     pub profiles: Arc<AppProfileEngine>,
     pub soft: Arc<SoftMacroEngine>,
+    pub game_lighting: Arc<GameLighting>,
     /// Keeps perihub-cli away from the devices while the app runs.
     _devices: Option<DeviceLock>,
 }
@@ -103,7 +107,11 @@ fn main() {
         .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
+    if store::started_by_startup_task() {
+        args.push(HIDDEN_ARG.to_string());
+    }
 
     tauri::Builder::default()
         // Launching a second time brings the already open window to the front, except autostart's
@@ -166,18 +174,24 @@ fn main() {
             // The device listener starts before the app profiles exist: they are set right after.
             let profiles_slot = Arc::new(OnceLock::<Arc<AppProfileEngine>>::new());
             let soft_slot = Arc::new(OnceLock::<(Arc<SoftMacroEngine>, Manager)>::new());
-            let (slot, soft_listener) = (profiles_slot.clone(), soft_slot.clone());
+            let lighting_slot = Arc::new(OnceLock::<std::sync::Weak<GameLighting>>::new());
+            let (slot, soft_listener, lighting_listener) =
+                (profiles_slot.clone(), soft_slot.clone(), lighting_slot.clone());
             let manager = Manager::start(
                 config.keyboard.clone(),
                 // The interface asks whether to keep every save to a mouse whose memory format is untested.
                 true,
                 config.logitech_dpi.clone(),
+                config.logitech_controls.clone(),
                 config.logitech_looks.clone(),
                 config.logitech_drive.clone(),
                 config.qmk_keyboards.clone(),
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
+                    }
+                    if let Some(lighting) = lighting_listener.get().and_then(std::sync::Weak::upgrade) {
+                        lighting.devices_changed();
                     }
                     if let Some((soft, manager)) = soft_listener.get() {
                         soft.watch_mouse(manager.mouse_id());
@@ -191,15 +205,23 @@ fn main() {
             );
             let soft = SoftMacroEngine::new(config.software_macros.clone());
             let _ = soft_slot.set((soft.clone(), manager.clone()));
+            // The G keys of Logitech keyboards run software macros (see perihub_core::hidpp::gkeys).
+            manager.set_logitech_gkeys(config.logitech_gkeys.clone());
+            let macros = soft.clone();
+            manager.set_gkey_handler(Arc::new(move |key| macros.press(key)));
             soft.watch_mouse(manager.mouse_id());
             soft.watch_keyboard(manager.keyboard_triggers());
             let profiles =
                 AppProfileEngine::new(manager.clone(), config.app_profiles.clone(), config.lighting_presets.clone());
             let _ = profiles_slot.set(profiles.clone());
             profiles.devices_changed(&manager.status());
-            if config.app_profiles.enabled {
+            // Buttons with an action for a given app need the app in focus too.
+            let app_actions = config.logitech_controls.values().any(|w| w.actions.iter().any(|r| r.app.is_some()));
+            if config.app_profiles.enabled || app_actions {
                 watch_focus(app.handle(), &profiles);
             }
+            let game_lighting = GameLighting::new(ManagerLights::new(manager.clone()), config.game_lighting.clone());
+            let _ = lighting_slot.set(Arc::downgrade(&game_lighting));
             let start_hidden = starts_hidden(&args, config.start_hidden);
             app.manage(AppState {
                 manager,
@@ -207,6 +229,7 @@ fn main() {
                 config_problem,
                 profiles,
                 soft,
+                game_lighting,
                 _devices: devices,
             });
 
@@ -292,9 +315,13 @@ fn main() {
             commands::logitech_live,
             commands::logitech_set_dpi,
             commands::logitech_reset_dpi,
+            commands::logitech_set_control,
+            commands::logitech_set_actions,
+            commands::logitech_reset_controls,
             commands::logitech_drive_lights,
             commands::logitech_give_back_lights,
             commands::logitech_set_brightness,
+            commands::logitech_set_gkeys,
             commands::mouse_save_profile,
             commands::mouse_restore_factory,
             commands::mouse_backups,
@@ -323,6 +350,12 @@ fn main() {
             commands::profiles_set,
             commands::profiles_setup_focus,
             commands::games_installed,
+            game_lighting::game_lighting_get,
+            game_lighting::game_lighting_status,
+            game_lighting::game_lighting_set,
+            game_lighting::game_lighting_install,
+            game_lighting::game_lighting_remove,
+            game_lighting::game_lighting_preview,
             commands::app_get_settings,
             commands::app_set_settings,
             commands::app_quit,
@@ -353,13 +386,17 @@ fn main() {
             usb_record::usb_record_stop,
             usb_record::usb_record_cancel,
             usb_record::usb_record_clean_leftover,
+            usb_record::report_save_file,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")
-        .run(|_app, event| match event {
+        .run(|app, event| match event {
             // Without windows PeriHub keeps running in the tray; Quit sets an exit code.
             RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
             RunEvent::Exit => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.game_lighting.shutdown();
+                }
                 perihub_core::focus::stop();
                 perihub_core::quick::stop();
             }

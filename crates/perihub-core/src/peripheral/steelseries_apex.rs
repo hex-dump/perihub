@@ -101,9 +101,10 @@ pub const GROUPS: [(&str, &str); 7] = [
     ("keys-modifiers", "Modifiers and the SteelSeries key"),
     ("keys-other", "Other keys (Esc, Enter, Space, punctuation…)"),
 ];
-const ALL_ID: &str = "colour-all";
-const ONBOARD_ID: &str = "lighting";
-const ONBOARD_NAME: &str = "Back to the keyboard's own lighting";
+/// The ids and the name of the choice that game lighting uses (see `crate::game_lighting::allow`).
+pub(crate) const ALL_ID: &str = "colour-all";
+pub(crate) const ONBOARD_ID: &str = "lighting";
+pub(crate) const ONBOARD_NAME: &str = "Back to the keyboard's own lighting";
 const DISPLAY_ID: &str = "display";
 const DISPLAY_CLEAR: &str = "Clear the display";
 const DISPLAY_FILL: &str = "Light every pixel";

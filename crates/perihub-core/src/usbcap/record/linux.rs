@@ -140,6 +140,7 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
         addresses: devices.iter().map(|d| (d.bus, d.address)).collect(),
         usb_descriptors: Some(first.descriptors.clone()).filter(|d| !d.is_empty()),
         report_descriptors: request.report_descriptors,
+        others: None,
     };
     events(Event::Status("Waiting for your password…".into()));
     let mut child = Command::new("pkexec")
@@ -193,17 +194,21 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
         }
         match (code, collector) {
             (Some(0), Ok(collector)) => {
-                let (frames, addresses, cut) = collector.finish();
-                let target = Target { addresses: addresses.into_iter().collect(), ..target };
+                let collected = collector.finish();
+                let target = Target {
+                    addresses: collected.addresses.into_iter().collect(),
+                    others: Some(collected.others),
+                    ..target
+                };
                 for line in said {
                     events(Event::Cleanup(line));
                 }
                 events(Event::Finished(Box::new(Recorded {
                     link: Link::UsbLinux,
-                    frames,
+                    frames: collected.frames,
                     target,
                     source: "usbmon",
-                    cut,
+                    cut: collected.cut,
                 })));
             }
             (code, _) => events(Event::Failed(failure(code, &said))),

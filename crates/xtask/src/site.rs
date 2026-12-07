@@ -41,6 +41,7 @@ fn link(name: &str, devices: &[Device]) -> String {
 pub fn render(old: &str, devices: &[Device]) -> String {
     let html = fill(old, PATH, |kind, selector, indent| match kind {
         "count" => select::names(devices, selector).len().to_string(),
+        "brands" => select::brands(devices, selector).to_string(),
         "list" => block(
             select::names(devices, selector).into_iter().map(|n| format!("<li>{}</li>", link(n, devices))),
             indent,

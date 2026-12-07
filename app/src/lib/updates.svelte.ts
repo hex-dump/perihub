@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.svelte";
 import { api, errorText, type UpdateInfo, type UpdateProgress } from "./api";
 
 /** Update state, shared by the sidebar and the settings page. */
@@ -16,16 +17,19 @@ export const updates = $state({
 
 /** What the update button says while it works. */
 export function installingText(progress: UpdateProgress | null): string {
-  if (!progress) return "Starting…";
-  if (!progress.total) return "Downloading…";
+  if (!progress) return t("shell.update.starting");
+  if (!progress.total) return t("shell.update.downloading");
   if (progress.received < progress.total) {
-    return `Downloading ${Math.floor((progress.received * 100) / progress.total)}%…`;
+    return t("shell.update.downloadingPercent", { percent: Math.floor((progress.received * 100) / progress.total) });
   }
-  return "Installing…";
+  return t("shell.update.installing");
 }
 
 /** What happens once the installer starts: there is no installer window. */
-export const INSTALL_NOTE = "PeriHub closes, installs the update without any window and opens again by itself in a few seconds.";
+export function installNote(): string {
+  return t("shell.update.installNote");
+}
+
 
 export async function checkForUpdate() {
   if (updates.checking || updates.installing) return;

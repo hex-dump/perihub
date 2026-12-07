@@ -8,6 +8,8 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use crate::usbcap::Other;
+
 pub const VERSION: &str = "1.5.4.0";
 pub const SETUP_URL: &str = "https://github.com/desowin/usbpcap/releases/download/1.5.4.0/USBPcapSetup-1.5.4.0.exe";
 pub const SETUP_FILE: &str = "USBPcapSetup-1.5.4.0.exe";
@@ -184,6 +186,171 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// The text of what PowerShell wrote to stderr. With -EncodedCommand it comes as CLIXML
+/// (`#< CLIXML` and `<S S="Error">…_x000D__x000A_</S>` parts), which nobody can read: this gives the error
+/// lines, without PowerShell's "At line:… char:…" position lines. Plain text is returned as it is.
+pub fn powershell_error_text(stderr: &str) -> String {
+    let stderr = stderr.trim();
+    if !stderr.starts_with("#< CLIXML") {
+        return stderr.to_string();
+    }
+    let mut text = String::new();
+    let mut rest = stderr;
+    while let Some(at) = rest.find("<S S=\"Error\">") {
+        rest = &rest[at + "<S S=\"Error\">".len()..];
+        let end = rest.find("</S>").unwrap_or(rest.len());
+        text.push_str(&rest[..end]);
+        rest = &rest[end..];
+    }
+    let text = text
+        .replace("_x000D__x000A_", "\n")
+        .replace("_x000A_", "\n")
+        .replace("_x000D_", "")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&");
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take_while(|l| !l.starts_with("At line:") && !l.starts_with('+'))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Why a PowerShell step failed, never empty: what it printed, what it said on stderr, and its exit code.
+pub fn powershell_failure(stdout: &str, stderr: &str, code: Option<i32>) -> String {
+    let said = [stdout.trim().to_string(), powershell_error_text(stderr)]
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let code = code.map_or("no exit code".to_string(), |c| format!("exit code {c}"));
+    if said.is_empty() { format!("PowerShell failed without a message ({code})") } else { format!("{said} ({code})") }
+}
+
+/// Runs `command` and waits at most `limit` for it: a program that waits for an answer nobody sees (a
+/// window behind others) must not hold the recording for ever. On the limit the program is killed (what
+/// it started stays) and the error says so.
+pub fn run_limited(
+    command: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> Result<std::process::Output, String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    use std::sync::mpsc;
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot start the program: {e}"))?;
+    let read = |mut pipe: Option<Box<dyn Read + Send>>| {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(pipe) = pipe.as_mut() {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            let _ = tx.send(bytes);
+        });
+        rx
+    };
+    let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let deadline = std::time::Instant::now() + limit;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(50))
+            }
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "it did not finish in {} seconds (a Windows window may be waiting for an answer behind other windows)",
+                    limit.as_secs()
+                ));
+            }
+            Err(e) => return Err(format!("cannot wait for the program: {e}")),
+        }
+    };
+    // What the program started and left running may hold the pipes: not waited for.
+    let grace = std::time::Duration::from_secs(2);
+    Ok(std::process::Output {
+        status,
+        stdout: out.recv_timeout(grace).unwrap_or_default(),
+        stderr: err.recv_timeout(grace).unwrap_or_default(),
+    })
+}
+
+/// How to go on after a failure of the Windows recorder: the error and one next step for the user,
+/// chosen by what went wrong. Installing USBPcap by hand always works as a way round: PeriHub uses a
+/// USBPcap that is already there.
+pub fn with_next_step(error: &str) -> String {
+    const BY_HAND: &str = "Or install USBPcap yourself (desowin.org/usbpcap, or the USBPcap option of Wireshark's installer), restart Windows and record again: PeriHub then uses it and leaves it installed.";
+    let lower = error.to_lowercase();
+    let step: String = if lower.contains("administrator rights were not given") {
+        "Press Yes in the Windows window that asks for permission (it may be behind this window or in the taskbar), then record again.".into()
+    } else if lower.contains("as administrator") || lower.contains("did not start the recorder") {
+        format!(
+            "This account may not be allowed to run programs as administrator, or a security program blocked PeriHub: sign in with an administrator account. {BY_HAND}"
+        )
+    } else if lower.contains("not the expected file") {
+        format!("Nothing was run. A security program or a proxy may have changed the download. {BY_HAND}")
+    } else if lower.contains("download") || lower.contains("curl") {
+        format!(
+            "Check the internet connection (a VPN, a proxy or an antivirus can block it) and record again. {BY_HAND}"
+        )
+    } else if lower.contains("is missing") {
+        "Remove USBPcap in Settings, Apps (if it is listed), restart Windows and record again: PeriHub installs it again for the recording.".into()
+    } else if lower.contains("did not start (service") || lower.contains("no usb root hub") {
+        "Restart Windows, then record again.".into()
+    } else if lower.contains("ended before it started") {
+        format!(
+            "The administrator window may have been closed, or a security program stopped it. Record again. {BY_HAND}"
+        )
+    } else if lower.contains("stopped during the recording") {
+        "Plug the device in again and record again.".into()
+    } else if lower.contains("did not finish in") {
+        format!(
+            "Look in the taskbar for a Windows window that waits for an answer, and answer it, then record again. {BY_HAND}"
+        )
+    } else {
+        format!("PeriHub's log has the details (Settings, Open log folder). {BY_HAND}")
+    };
+    format!("{}. {step}", error.trim().trim_end_matches('.'))
+}
+
+/// Another device, as the helper tells the app (after `O `): `bus address vid:pid` (`-` when its
+/// ids are not known), then `second=packets` pairs separated by commas.
+pub fn other_line(other: &Other) -> String {
+    let ids = other.ids.map_or_else(|| "-".to_string(), |(vendor, product)| format!("{vendor:04x}:{product:04x}"));
+    let seconds: Vec<String> = other.seconds.iter().map(|(second, n)| format!("{second}={n}")).collect();
+    format!("{} {} {ids} {}", other.bus, other.address, seconds.join(","))
+}
+
+/// The other device in a line made by [`other_line`].
+pub fn parse_other(line: &str) -> Option<Other> {
+    let mut parts = line.split(' ');
+    let (bus, address, ids) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?);
+    let ids = match ids.split_once(':') {
+        Some((vendor, product)) => {
+            Some((u16::from_str_radix(vendor, 16).ok()?, u16::from_str_radix(product, 16).ok()?))
+        }
+        None if ids == "-" => None,
+        None => return None,
+    };
+    let mut seconds = std::collections::BTreeMap::new();
+    for pair in parts.next().unwrap_or_default().split(',').filter(|p| !p.is_empty()) {
+        let (second, n) = pair.split_once('=')?;
+        seconds.insert(second.parse().ok()?, n.parse().ok()?);
+    }
+    Some(Other { bus, address, ids, seconds })
+}
+
 /// The product name, in hex, for the helper's command line (no spaces or quotes to escape).
 pub fn hex_text(text: &str) -> String {
     text.bytes().map(|b| format!("{b:02x}")).collect()
@@ -258,6 +425,83 @@ mod tests {
         assert_eq!(device_on_hub(config, Some("Other"), 0x046d, 0xc08b), (false, vec![]));
         let by_id = "value {arg=99}{value=5}{display=USB\\VID_046D&PID_C08B}\n";
         assert_eq!(device_on_hub(by_id, None, 0x046d, 0xc08b), (true, vec![5]));
+    }
+
+    #[test]
+    fn powershell_errors_are_readable() {
+        let clixml = "#< CLIXML\r\n<Objs Version=\"1.1.0.1\" xmlns=\"http://schemas.microsoft.com/powershell/2004/04\"><S S=\"Error\">the USBPcap installer ended with code 1_x000D__x000A_</S><S S=\"Error\">At line:4 char:35_x000D__x000A_</S><S S=\"Error\">+ if ($p.ExitCode -ne 0) { throw &quot;x&quot; }_x000D__x000A_</S></Objs>";
+        assert_eq!(powershell_error_text(clixml), "the USBPcap installer ended with code 1");
+        assert_eq!(powershell_error_text(" plain text \n"), "plain text");
+        assert_eq!(powershell_error_text(""), "");
+    }
+
+    #[test]
+    fn a_failed_powershell_step_is_never_silent() {
+        assert_eq!(powershell_failure("", "", Some(1)), "PowerShell failed without a message (exit code 1)");
+        assert_eq!(powershell_failure("", "", None), "PowerShell failed without a message (no exit code)");
+        assert_eq!(powershell_failure("out", "boom", Some(2)), "out boom (exit code 2)");
+    }
+
+    #[test]
+    fn every_failure_says_what_to_do_next() {
+        for error in [
+            "administrator rights were not given: nothing was installed or recorded",
+            "cannot start the recorder as administrator (error 5)",
+            "Windows did not start the recorder",
+            "the download of USBPcap failed: could not resolve host",
+            "cannot run curl to download USBPcap: not found",
+            "the USBPcap installer is not the expected file (SHA-256 00): it was not run",
+            "the USBPcap driver did not start (service: Stopped): restarting Windows may be needed",
+            "USBPcap shows no USB root hub",
+            r"USBPcap is registered on this computer but C:\Program Files\USBPcap\USBPcapCMD.exe is missing",
+            "the recorder ended before it started",
+            "USBPcapCMD stopped during the recording",
+            "the install did not finish: it did not finish in 300 seconds",
+            "something nobody foresaw",
+        ] {
+            let text = with_next_step(error);
+            assert!(text.starts_with(error.trim_end_matches('.')), "{text}");
+            assert!(text.len() > error.len() + 20, "{text}");
+            assert!(!text.contains(".."), "{text}");
+        }
+        assert!(with_next_step("the download of USBPcap failed: x").contains("desowin.org/usbpcap"));
+        assert!(with_next_step("USBPcap shows no USB root hub").contains("Restart Windows"));
+        assert!(with_next_step("a.").starts_with("a. "));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_does_not_end_is_stopped() {
+        use std::process::Command;
+        use std::time::Duration;
+        let done =
+            run_limited(Command::new("sh").args(["-c", "echo out; echo err >&2; exit 3"]), Duration::from_secs(10))
+                .unwrap();
+        assert_eq!(done.status.code(), Some(3));
+        assert_eq!(String::from_utf8_lossy(&done.stdout).trim(), "out");
+        assert_eq!(String::from_utf8_lossy(&done.stderr).trim(), "err");
+        let error = run_limited(Command::new("sh").args(["-c", "sleep 30"]), Duration::from_millis(300)).unwrap_err();
+        assert!(error.contains("did not finish in 0 seconds"), "{error}");
+        assert!(run_limited(&mut Command::new("/no/such/program"), Duration::from_secs(1)).is_err());
+    }
+
+    #[test]
+    fn other_devices_travel_as_lines() {
+        let other = Other {
+            bus: 2,
+            address: 7,
+            ids: Some((0x046D, 0xC52B)),
+            seconds: [(1_795_125_655, 12), (1_795_125_656, 3)].into(),
+        };
+        let line = other_line(&other);
+        assert_eq!(line, "2 7 046d:c52b 1795125655=12,1795125656=3");
+        assert_eq!(parse_other(&line), Some(other));
+        let unknown = Other { bus: 1, address: 9, ..Default::default() };
+        assert_eq!(other_line(&unknown), "1 9 - ");
+        assert_eq!(parse_other(&other_line(&unknown)), Some(unknown));
+        assert_eq!(parse_other("1 9 zz:00 "), None);
+        assert_eq!(parse_other("1 9 - 5=x"), None);
+        assert_eq!(parse_other("1"), None);
     }
 
     #[test]

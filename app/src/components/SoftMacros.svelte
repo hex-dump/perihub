@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   // Macros run by PeriHub: the list, the Stop button and, on Linux, the permission to simulate input.
   import { api, errorText, type SoftMacrosInfo } from "../lib/api";
   import { keyLabel } from "../lib/keys";
@@ -41,61 +42,57 @@
 </script>
 
 <div class="card col">
-  <h2>Macros run by PeriHub</h2>
+  <h2>{t("mouse.action.software")}</h2>
   <p class="muted small">
-    They can repeat until you press the button again, type text and open websites or programs. They work while PeriHub
-    is running, also in the tray. Mouse buttons and keyboard keys start one by sending a key of its own: F19, F24, then
-    F13–F18 (up to 8 macros).
+    {t("mouse.soft.intro")}
   </p>
 
   {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
   {#if !info.status.available}
-    <div class="notice error" role="alert">PeriHub cannot simulate a keyboard and a mouse yet, so these macros cannot run.</div>
+    <div class="notice error" role="alert">{t("mouse.soft.unavailable")}</div>
     {#if info.rule_supported}
       <div class="warning col">
-        <b>Before you allow it, know what it means:</b>
+        <b>{t("mouse.soft.before")}</b>
         <ul>
-          <li>PeriHub installs a rule that gives your user access to <code>/dev/uinput</code>, which creates virtual keyboards and mice.</li>
+          <li>{t("mouse.soft.rule")}</li>
           <li>
-            <b>Every program that runs under your user account gets the same access</b>, not only PeriHub: any of them
-            could type and click anything as if it were you, for example commands in a terminal or “Allow” in a dialog.
+            <b>{t("mouse.soft.everyTitle")}</b>{t("mouse.soft.everyBody")}
           </li>
-          <li>Without the rule a program needs administrator rights for that. Many gaming systems already have it, for game controllers.</li>
-          <li>You can remove it here at any time; it ends when the PC restarts or the device is set up again.</li>
+          <li>{t("mouse.soft.without")}</li>
+          <li>{t("mouse.soft.remove")}</li>
         </ul>
-        <label class="row small"><input type="checkbox" bind:checked={understood} /> I understand</label>
+        <label class="row small"><input type="checkbox" bind:checked={understood} /> {t("mouse.soft.understand")}</label>
         <div class="row">
           <button class="danger" disabled={!understood || busy} onclick={() => changeAccess(true)}>
-            Allow PeriHub to simulate a keyboard and a mouse
+            {t("mouse.soft.allow")}
           </button>
         </div>
       </div>
     {/if}
   {:else if info.rule_supported && !info.rule_installed}
     <p class="muted small">
-      This PC already lets programs of your user simulate a keyboard and a mouse (another program, such as Steam, set it up).
+      {t("mouse.soft.already")}
     </p>
   {/if}
   {#if info.rule_installed}
     <div class="row small">
-      <span class="muted">PeriHub's rule for /dev/uinput is installed.</span>
-      <button class="ghost" disabled={busy} onclick={() => changeAccess(false)}>Remove permission</button>
+      <span class="muted">{t("mouse.soft.installed")}</span>
+      <button class="ghost" disabled={busy} onclick={() => changeAccess(false)}>{t("mouse.soft.removePermission")}</button>
     </div>
   {/if}
 
   {#if info.status.keyboard_error}
     <div class="notice error" role="alert">
-      A key of the Apex 3 TKL starts a macro, but PeriHub cannot read the keyboard's keys: {info.status.keyboard_error}
+      {t("mouse.soft.keyboardError", { error: info.status.keyboard_error })}
     </div>
     <KeyAccessPermission
-      title="Starting macros from the keyboard needs permission to read what you type on it."
+      title={t("mouse.soft.keyboardPermission")}
       ongranted={onchange}
     />
   {:else if info.status.keyboard_read}
     <p class="muted small">
-      PeriHub reads the keys of the Apex 3 TKL, because one of them starts a macro. It acts only on the macro keys and
-      drops every other key as it arrives.
+      {t("mouse.soft.keyboardRead")}
     </p>
   {/if}
 
@@ -108,19 +105,19 @@
             <strong>{m.name}</strong>
             <span class="small muted">{softSummary(m)}</span>
           </div>
-          {#if info.status.running.includes(m.key)}<Status kind="ok" label="Running" chip />{/if}
-          <ConfirmButton class="ghost" disabled={busy} onconfirm={() => run(() => api.deleteSoftMacro(m.key))} confirmLabel="Delete?">
-            Delete
+          {#if info.status.running.includes(m.key)}<Status kind="ok" label={t("mouse.soft.running")} chip />{/if}
+          <ConfirmButton class="ghost" disabled={busy} onconfirm={() => run(() => api.deleteSoftMacro(m.key))} confirmLabel={t("mouse.soft.deleteConfirm")}>
+            {t("mouse.soft.delete")}
           </ConfirmButton>
         </div>
       {/each}
     </div>
     <div class="row">
-      <button disabled={!info.status.running.length} onclick={() => run(api.stopSoftMacros)}>Stop running macros</button>
-      <span class="muted small">Buttons and keys whose macro is deleted keep sending its key until you change them.</span>
+      <button disabled={!info.status.running.length} onclick={() => run(api.stopSoftMacros)}>{t("mouse.soft.stop")}</button>
+      <span class="muted small">{t("mouse.soft.deletedNote")}</span>
     </div>
   {:else}
-    <p class="muted small">None yet: choose “Macro run by PeriHub” for a mouse button or a keyboard key.</p>
+    <p class="muted small">{t("mouse.soft.none")}</p>
   {/if}
 </div>
 

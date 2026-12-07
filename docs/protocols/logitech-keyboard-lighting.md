@@ -61,7 +61,9 @@ There is **no function that reads the effect in use**: what the keys show now ca
 
 Effect ids as Solaar names them: 0 off, 1 fixed colour, 2 pulse, 3 cycle, 4 wave, 8 startup, 9 demo,
 0x0a breathing, 0x0b ripple, 0x0e decomposition, 0x0f signature 1, 0x10 signature 2, 0x15 cycle, 0x16 wave,
-0x17 ripple.
+0x17 ripple. Older keyboards with 0x8071 v0 (such as the G915, issue #157) list 0x03, 0x04 and 0x0b instead of
+0x15, 0x16 and 0x17; PeriHub maps them to the newer ids in its settings and sends the byte layout of the id each
+keyboard lists.
 
 **The ten effect bytes of function 1** (the specification's table; offsets from the first of them, which is byte 2
 of the request). Periods are milliseconds, big-endian. Intensity: 0 the default (100), else 1–100.
@@ -83,11 +85,14 @@ G515.
 ### Host mode: what PeriHub does when it drives the lights
 
 To set effects and per-key colours a program takes the lights over, as G HUB does with its "on-board memory
-mode" off. `crates/perihub-core/src/hidpp/host.rs` does it on a keyboard that lists 0x8071 and 0x8101, once the
-user asked for it (see below for when it does it again by itself), never while G HUB or Solaar runs, and only
-when function 5 says the keyboard drives its own lights (0):
+mode" off. `crates/perihub-core/src/hidpp/host.rs` does it on a keyboard that lists 0x8071 and either 0x8101
+(profile management, G915 X LS / G515) or 0x8100 together with 0x8081 (onboard profiles on a per-key keyboard,
+such as the G915 of issue #157), once the user asked for it (see below for when it does it again by itself),
+never while G HUB or Solaar runs, and only when function 5 says the keyboard drives its own lights (0):
 
-1. 0x8101 function 6 `05`: host mode (G HUB, Solaar and logi-ghub-linux send it; it ends at a power cycle).
+1. Host mode: on 0x8101, function 6 `05` (G HUB, Solaar and logi-ghub-linux send it); on 0x8100, function 1 `02`
+   (host mode, as Solaar and g810-led send it; back to onboard profiles is function 1 `01`). Both end at a power
+   cycle.
 2. 0x8071 function 5 `01 03 06`. Byte 1 hands over the zones (0x01) and the power modes (0x02); byte 2 asks for
    the notices of effect sync (0x01), user activity (0x02) and no activity (0x04). Solaar sends `04`,
    logi-ghub-linux `06`: with `04` alone, it notes, a G915 X puts its own lighting back over the host's after a
@@ -278,3 +283,66 @@ write is why PeriHub stopped calling it for the test report (above).
 
 What would settle the open points: the 0x1b10 control list (function 1, one entry per index, a read), and a game
 mode capture with no key disabled, then with only one.
+
+## G keys, M keys and MR (0x8010, 0x8020, 0x8030)
+
+Older G-series keyboards such as the **G915** (issue #157, behind its LIGHTSPEED receiver `046d:c541`, slot 1,
+HID++ 4.2, features `8071 v0`, `8081 v0`, `8040 v0`, `8010 v0`, `8020 v0`, `8030 v0`, `8100 v0`) expose their
+programmable G keys, M bank keys and MR key through three HID++ 2.0 features (Solaar, GPL-2.0, facts only;
+implemented in `crates/perihub-core/src/hidpp/gkeys.rs`):
+
+| Feature | Function / event | Parameters / payload | Kind |
+|---|---|---|---|
+| `0x8010` GKEY | fn 2 divert | byte 0: `01` divert G/M/MR keys to host, `00` undivert | change (RAM) |
+| `0x8010` GKEY | event 0 | bytes 0–3: little-endian 32-bit bitmap of held G keys (bit 0 = G1) | notice |
+| `0x8020` MKEYS | fn 0 info | none → byte 0: number of M keys (3 on G915) | read |
+| `0x8020` MKEYS | fn 1 set LEDs | byte 0: bitmask of lit M keys (M1 = 1, M2 = 2, M3 = 4) | change (RAM) |
+| `0x8020` MKEYS | event 0 | byte 0: bitmap of held M keys | notice |
+| `0x8030` MR | fn 0 set LED | byte 0: `00` off, `01` on | change (RAM) |
+| `0x8030` MR | event 0 | byte 0: non-zero while MR is held | notice |
+
+How many G keys the keyboard has is read from `0x8081` per-key lighting: key ids `180..=188` are G1–G9 (the G915
+lists 180–184 = 5 G keys; the G915 X LS lists 180–188 = 9). Everything stays in RAM: closing PeriHub or turning
+the option off sends `0x8010` function 2 `00` so the keys return to their previous behaviour.
+
+**Onboard profiles (`0x8100`, read only on keyboards).** On keyboards that list `0x8100` (such as the G915: 3
+profiles, 8 buttons, 16 sectors of 255 bytes, profile format 4), PeriHub reads the mode (fn 2), active profile
+address (fn 4), profile list (sector `0x0000`, or factory list `0x0100` when sector 0 has no valid CRC), and the
+active profile's raw button slots (from byte 32) and two 11-byte LED blocks (from byte 208) for the test report
+only. Nothing is written to `0x8100` memory on keyboards: which slot is which G key and which LED block is which
+zone is not confirmed yet.
+
+## The G815 on its cable (issue #212)
+
+The Logitech G815 (`046d:c33f`, USB cable only) is listed by libratbag (`data/devices/logitech-g815.device`, MIT: a
+HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). No test report or capture of one has reached
+PeriHub yet: everything below comes from the commands g810-led (GPL-3.0, facts only; it drives the G815 as its
+`g815` model, `src/classes/Keyboard.cpp`) sends, over interface 1 of the keyboard. They are the same features as the
+G915's, so PeriHub gives the G815 what it gives the G915, as experimental, with the same cautions:
+
+| What g810-led sends (long report `11 ff`) | Feature | Meaning |
+|---|---|---|
+| `0a 2b 00` or `01` | `0x8010` function 2 (index 0x0a) | the G keys given back to the keyboard, or to the host |
+| `0f 5c 01 03 03` | `0x8071` function 5 (index 0x0f) | the lights go to the host (PeriHub sends `01 03 06`: the same claim with both activity notices, as on the G915 X LS) |
+| `0f 1c` zone, effect index, colour, period… | `0x8071` function 1 | one zone's effect: `00` the logo, `01` the keys; the byte after it is the **index** of the effect in the zone's list: for the keys 1 fixed colour, 2 breathing, 3 colour cycle, 4 wave, 5 ripple; for the logo 1 fixed colour, 2 colour cycle, 3 breathing |
+| `10 1c`, `10 6c`, `10 7f` | `0x8081` functions 1, 6 and 7 (index 0x10) | colours per key in groups, the frame and its end, as on the G915 |
+| `11 1a 01` or `02` | `0x8100` function 1 (index 0x11) | the keyboard's own onboard profiles (1), or host mode (2) |
+
+The effect order is the G915's own list (see above), so the layouts and ids PeriHub keeps for the G915 (`0x03`, `0x04`
+and `0x0b` for the cycle, the wave and the ripple) are the ones it expects. The feature indexes are those g810-led
+addresses; PeriHub never assumes them and asks the keyboard for them (root function 0). The tests simulate a G815 at
+exactly those indexes. What the real keyboard lists is not known: any zone or effect it does not list is simply not
+offered, and an answer that does not look as documented leaves the keyboard read-only with the reason.
+
+Open points, for a test report to settle: the version of 0x8071 and 0x8081 it lists, the number of M keys (a G815 has
+M1–M3 and MR, five G keys), whether the claim `01 03 06` is accepted as `01 03 03` is, whether `0x8040` brightness is
+there, and what exactly its interface 1 holds. A public Linux log of a G815 shows a keyboard input device on that interface
+(see logitech-usb-hidpp.md), so the typing shares its hidraw node: PeriHub keeps it closed on Linux, as for the PRO
+K/DA, and opens the HID++ collection only on Windows, where it has a path of its own. Linux can only open it with a
+change that tells the HID++ collection from the typing, which needs the descriptor: the test report of a device on its
+own connection therefore carries the report descriptor of each of its interfaces, read from sysfs without opening
+anything.
+
+What a G815 listed to Solaar (issue pwr-Solaar/Solaar#2968, the user's `solaar config` output, facts only): onboard
+profiles (3), two LED zones (logo and primary), brightness control, per-key lighting with G1–G5 and the logo, G key
+diversion, M1–M3 LEDs and the MR LED. That is what PeriHub drives here.
