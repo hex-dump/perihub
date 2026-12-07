@@ -74,12 +74,22 @@ const RULES: Rule[] = [
   { what: "long id", pattern: /\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b/gi, replace: ID },
 ];
 
+/** The bytes of a report descriptor in the line PeriHub writes for it ("interface 1: 0001/0006 (keyboard); hex 0501…"):
+ * a descriptor says what a device can send, not which unit it is, and its long run of hex would otherwise fall to
+ * the "long id" rule (issue #212). Only this exact line shape is spared; the rest of the line is still redacted. */
+const DESCRIPTOR_BYTES = /^(\s*interface \d+: [^\n]*; hex )((?:[0-9a-f]{2})+)$/gim;
+
 /** `text` without what could identify the user or the device. `names`: user names to hide wherever
  * they stand (see {@link userNames}). */
 export function redact(text: string, names: string[] = []): Redacted {
   const counts = new Map<string, number>();
   const count = (what: string, n = 1) => counts.set(what, (counts.get(what) ?? 0) + n);
-  let out = text;
+  // The descriptor bytes are set aside while the rules run and put back after.
+  const kept: string[] = [];
+  let out = text.replace(DESCRIPTOR_BYTES, (_m, head: string, bytes: string) => {
+    kept.push(bytes);
+    return `${head}\x00${kept.length - 1}\x00`;
+  });
   for (const { what, pattern, replace } of RULES) {
     out = out.replace(pattern, (...args) => {
       const match = args[0] as string;
@@ -94,6 +104,7 @@ export function redact(text: string, names: string[] = []): Redacted {
       return USER;
     });
   }
+  out = out.replace(/\x00(\d+)\x00/g, (_m, i: string) => kept[Number(i)]);
   return { text: out, hidden: [...counts].map(([what, count]) => ({ what, count })) };
 }
 
