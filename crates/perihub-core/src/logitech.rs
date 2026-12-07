@@ -520,7 +520,18 @@ impl LogitechTask {
         host::check(&look, &lighting)?;
         let kept = look.clone();
         let result = match self.host.as_mut() {
-            Some(host) => host.show(&mut self.dev, &lighting, look),
+            Some(host) => {
+                let mut shown = host.show(&mut self.dev, &lighting, look);
+                // Refused (such as error 5, "not allowed") because the keyboard left host mode on its own since
+                // the last check (it restarted, or slept deeply): taken again with the new look, as the thread's
+                // check does, rather than given back (issue #157). Refused while it still says a program drives
+                // its lights: given back below, as before.
+                if matches!(shown, Err(Error::Hidpp(_))) && matches!(host::who_drives(&mut self.dev), Ok(0)) {
+                    log::info!("{}: the keyboard took its lights back: taking them again", self.device.label());
+                    shown = host.retake(&mut self.dev, &lighting);
+                }
+                shown
+            }
             None => {
                 let others = (self.programs)();
                 if !others.is_empty() {
@@ -2699,6 +2710,35 @@ mod tests {
             assert!(error.contains("own lights back"), "{error}");
             assert!(!state.lock().unwrap().host_mode);
             assert!(task.live().unwrap().gave_back.is_some());
+        }
+
+        #[test]
+        fn a_new_look_on_a_keyboard_back_on_its_own_lights_takes_them_again() {
+            // Issue #157: the keyboard left host mode between two checks, then the user showed a new look.
+            let (mut task, state) = open(Some(look()));
+            {
+                let mut k = state.lock().unwrap();
+                k.control = 0;
+                k.host_mode = false;
+                k.calls.clear();
+            }
+            let mut blue = look();
+            blue.zones[0] = zone(0, effect::FIXED, Some(crate::color::Rgb::new(0, 0, 0xFF)));
+            task.drive_lights(blue.clone()).unwrap();
+            let sent = calls(&state);
+            // Refused (error 5), asked who drives the lights, then host mode and the claim again.
+            assert_eq!(sent[0].0, feature::RGB_EFFECTS);
+            assert!(sent.contains(&(feature::RGB_EFFECTS, 5, vec![])));
+            assert!(sent.contains(&(feature::PROFILE_MANAGEMENT, 6, vec![5])));
+            assert!(sent.contains(&(feature::RGB_EFFECTS, 5, vec![1, 3, 6])));
+            assert!(!sent.contains(&(feature::PROFILE_MANAGEMENT, 6, vec![3])), "not given back");
+            let live = task.live().unwrap();
+            assert!(live.gave_back.is_none(), "{live:?}");
+            assert_eq!(live.host.as_ref().map(|h| &h.look), Some(&blue));
+            assert_eq!(live.host.unwrap().status.retaken, 1);
+            assert_eq!(live.saved_look, Some(blue));
+            let k = state.lock().unwrap();
+            assert!(k.host_mode && k.control == 3);
         }
 
         #[test]
