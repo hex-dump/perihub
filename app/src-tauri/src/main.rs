@@ -101,8 +101,10 @@ fn main() {
             std::process::exit(perihub_core::usbcap::record::helper_main(&args[2..]));
         }
     }
-    // PeriHub's own messages at info level, other libraries only when something goes wrong.
+    // PeriHub's own messages at info level, other libraries only when something goes wrong. Times to the
+    // millisecond, to line a device's problem up with what was sent to it (issue #124).
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,perihub=info,perihub_core=info"))
+        .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
     let mut args: Vec<String> = std::env::args().collect();

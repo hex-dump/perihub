@@ -399,7 +399,9 @@ fn open_channel(api: &HidApi, info: &DeviceInfo) -> Result<hidapi::HidDevice> {
     info.open_device(api).map_err(Error::from)
 }
 
-fn probe(api: &HidApi, (long, short): &ReceiverPaths) -> Result<Probe> {
+/// Pings the slots of a receiver. `open`: the slots of the devices PeriHub has open on it (see [`ask_slots`]).
+fn probe(api: &HidApi, (long, short): &ReceiverPaths, open: &[u8]) -> Result<Probe> {
+    let bus = receiver::bus(long.path());
     let long_dev = open_channel(api, long)?;
     let short_dev = short.as_ref().map(|d| open_channel(api, d)).transpose()?;
     // On Windows the ping goes to the short collection, and the answer is read on both.
@@ -407,10 +409,26 @@ fn probe(api: &HidApi, (long, short): &ReceiverPaths) -> Result<Probe> {
         Some(dev) => (dev, Some(&long_dev)),
         None => (&long_dev, None),
     };
+    ask_slots(channel, long, &bus, open)
+}
+
+/// Pings each slot, taking a turn on the receiver's bus for each ping, so that none goes out while a device's
+/// thread waits for an answer through the same receiver. A slot in `open` holds a device PeriHub has open: its
+/// own thread asks it and notices when it is gone, so it is not pinged here (issue #124: every ten seconds the
+/// open mouse got a ping from here, over whatever its thread was sending it) and counts as online.
+fn ask_slots(channel: &dyn Transport, long: Option<&dyn Transport>, bus: &receiver::Bus, open: &[u8]) -> Result<Probe> {
     let mut found = Probe::default();
     let mut timeouts = 0;
     for slot in receiver::SLOTS {
-        let (presence, answer) = receiver::ping_answer(channel, long, slot)?;
+        if open.contains(&slot) {
+            found.answers.push(format!("slot {slot}: open in PeriHub"));
+            found.online.push(slot);
+            continue;
+        }
+        let (presence, answer) = {
+            let _turn = receiver::take_turn(bus);
+            receiver::ping_answer(channel, long, slot)?
+        };
         found.answers.push(format!("slot {slot}: {answer}"));
         match presence {
             Some(Presence::Online) => found.online.push(slot),
@@ -433,7 +451,7 @@ fn open_behind(api: &HidApi, (long, short): &ReceiverPaths, slot: u8, read_only:
         Some(info) => Some(Box::new(open_channel(api, info)?) as Box<dyn Transport>),
         None => None,
     };
-    HidppDevice::behind_receiver(open_channel(api, long)?, short_dev, slot, read_only)
+    HidppDevice::behind_receiver_on(receiver::bus(long.path()), open_channel(api, long)?, short_dev, slot, read_only)
 }
 
 /// The model of the device in `slot`, or a description of a device PeriHub does not support.
@@ -1106,7 +1124,7 @@ impl Manager {
             .filter(|(long, _)| Some(long.path()) != failed.as_deref() && Some(long.path()) != waiting.as_deref())
         {
             let path = paths.0.path().to_owned();
-            let found = probe(api, paths);
+            let found = probe(api, paths, &self.open_slots(&path));
             let answers = match &found {
                 Ok(found) => found.answers.clone(),
                 Err(error) => vec![format!("could not ask: {error}")],
@@ -1203,6 +1221,23 @@ impl Manager {
         changed
     }
 
+    /// The slots of the receiver at `path` whose device PeriHub has open: the mouse, and the devices it knows by
+    /// their features. Their threads ask them; the detection leaves them alone (see [`ask_slots`]).
+    fn open_slots(&self, path: &CStr) -> Vec<u8> {
+        let slots = self.slots.lock_recover();
+        let mouse = slots
+            .mouse
+            .as_ref()
+            .filter(|(worker, _)| worker.is_alive() && slots.mouse_path.as_deref() == Some(path))
+            .and_then(|(_, info)| info.link.as_ref().map(|link| link.slot));
+        let others = slots
+            .logitech
+            .iter()
+            .filter(|((p, _), (worker, _))| p.as_c_str() == path && worker.is_alive())
+            .map(|((_, slot), _)| *slot);
+        mouse.into_iter().chain(others).collect()
+    }
+
     /// Opens a thread for every device behind a receiver that PeriHub knows by its features and that
     /// answers, and drops the threads of the devices that stopped answering (they are opened again,
     /// with their DPI set again, when they are back). `watch_receivers` asks the receivers only while
@@ -1220,7 +1255,7 @@ impl Manager {
         if scan && let Some((mouse_path, mouse_slot)) = mouse_link {
             for paths in receivers {
                 let path = paths.0.path().to_owned();
-                let Ok(found) = probe(api, paths) else { continue };
+                let Ok(found) = probe(api, paths, &self.open_slots(&path)) else { continue };
                 self.slots.lock_recover().receiver_online.insert(path.clone(), found.online.clone());
                 for slot in found.online {
                     let known = self.slots.lock_recover().receiver_unsupported.contains_key(&(path.clone(), slot));
@@ -2145,6 +2180,59 @@ fn open_error_message(error: Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hidpp::tests::{FakeDevice, receiver_error, reply};
+
+    /// A LIGHTSPEED receiver with a mouse in slot 1; the other slots are empty.
+    fn receiver_with_mouse() -> FakeDevice {
+        FakeDevice::new(|request| match request[1] {
+            1 => vec![reply(request, &[4, 2, request[6]])],
+            _ => vec![receiver_error(request, 0x08)],
+        })
+    }
+
+    /// Issue #124: the detection pinged the slot of the open mouse every ten seconds, from its own connection,
+    /// over whatever the mouse's thread was sending it. The slot of a device PeriHub has open is not pinged.
+    #[test]
+    fn the_detection_does_not_ping_the_slot_of_an_open_mouse() {
+        let receiver = receiver_with_mouse();
+        let found = ask_slots(&receiver, None, &receiver::Bus::default(), &[1]).unwrap();
+        assert!(receiver.written.lock().unwrap().iter().all(|request| request[1] != 1), "slot 1 was pinged");
+        assert_eq!(found.online, [1]);
+        assert_eq!(found.answers[0], "slot 1: open in PeriHub");
+        assert_eq!(receiver.written.lock().unwrap().len(), 5, "slots 2 to 6 are still asked");
+
+        // With nothing open, slot 1 is asked as before.
+        let receiver = receiver_with_mouse();
+        let found = ask_slots(&receiver, None, &receiver::Bus::default(), &[]).unwrap();
+        assert_eq!(found.online, [1]);
+        assert_eq!(found.answers[0], "slot 1: HID++ 4.2");
+    }
+
+    /// The detection's pings wait for their turn on the receiver: none goes out while a device's thread waits
+    /// for an answer through the same receiver (issue #124).
+    #[test]
+    fn the_detection_waits_for_its_turn_on_the_receiver() {
+        let receiver = std::sync::Arc::new(receiver_with_mouse());
+        let bus = receiver::Bus::default();
+        let busy = receiver::take_turn(&bus);
+        let asking = {
+            let (receiver, bus) = (receiver.clone(), bus.clone());
+            std::thread::spawn(move || ask_slots(&*receiver, None, &bus, &[]).unwrap())
+        };
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(receiver.written.lock().unwrap().is_empty(), "a ping went out during another request");
+        drop(busy);
+        assert_eq!(asking.join().unwrap().online, [1]);
+        assert_eq!(receiver.written.lock().unwrap().len(), 6);
+    }
+
+    /// Every connection PeriHub opens to one receiver shares its bus; another receiver has its own.
+    #[test]
+    fn connections_to_one_receiver_share_its_bus() {
+        let a = receiver::bus(c"receiver-a");
+        assert!(std::sync::Arc::ptr_eq(&a, &receiver::bus(c"receiver-a")));
+        assert!(!std::sync::Arc::ptr_eq(&a, &receiver::bus(c"receiver-b")));
+    }
 
     /// A mouse that did not answer in time while it was opened is asked again a little later (issue #156), while
     /// one that failed otherwise waits until it is plugged in again.
