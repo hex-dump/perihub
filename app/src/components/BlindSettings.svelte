@@ -160,6 +160,12 @@
       <b>{t("mouse.blind.mixed.title", { name })}</b>
       {t("mouse.blind.mixed.body", { send: t("mouse.blind.send"), source, thing })}{#if info.settings.leds.length > 0}{" "}{t("mouse.blind.brightness")}{/if}
     </NoteChip>
+  {:else if info.editable && info.readable && settings.every((s) => s.id.startsWith("game-mode"))}
+    <!-- The keys a keyboard's game mode turns off (the Logitech PRO K/DA): no lighting. -->
+    <NoteChip note={t("mouse.blind.game.note", { thing })}>
+      <b>{t("mouse.blind.game.title", { name })}</b>
+      {t("mouse.blind.game.body", { send: t("mouse.blind.send"), source, thing })}
+    </NoteChip>
   {:else if info.editable && info.readable}
     <NoteChip note={t("mouse.blind.light.note", { thing })}>
       <b>{t("mouse.blind.light.title", { name })}</b>

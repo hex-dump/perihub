@@ -1210,6 +1210,59 @@ describe("an EVision keyboard with colours per key and a key table", () => {
   });
 });
 
+// Issue #40: the PRO K/DA reads its effects and colours per key, and sends the keys game mode turns off.
+describe("a Logitech PRO K/DA", () => {
+  const keys = ["A", "Left Alt"];
+  const proKda: PeripheralInfo = {
+    ...info,
+    key: "046d:c339",
+    vendor_id: 0x046d,
+    product_id: 0xc339,
+    brand: "Logitech",
+    model: "PRO K/DA",
+    kind: "keyboard",
+    source: "Logitech's HID++ specifications, g810-led, OpenRGB and Solaar (facts only)",
+    profiles: 1,
+    firmware: "U1 13.04.0019, BOT 14.00.c4b1",
+    active_profile: null,
+    active_dpi: null,
+    can_save: true,
+    settings: {
+      dpi_levels: [],
+      polling_hz: 1000,
+      options: { "fn-swap": 0, "keys-period": 5000 },
+      leds: [{ mode: 0xf0, brightness: null, color: "#ffffff" }],
+      key_colors: ["#ff0000", "#00ff00"],
+    },
+    limits: {
+      dpi: null,
+      polling_hz: [1000, 500, 250, 125],
+      options: [
+        { id: "fn-swap", label: "Fn inversion", values: [[0, "Off"], [1, "On"]] },
+        { id: "keys-period", label: "Keys: time of one cycle", values: [[5000, "5 s"]] },
+      ],
+      leds: [{ name: "Keys", modes: [[1, "Fixed colour"], [0xf0, "Colours per key"]], brightness_step: null, color: true }],
+      key_colors: { columns: 16, keys: [{ type: "key", usage: 4 }, null], note: "Read from the keyboard (0x8080)." },
+    },
+    buttons: [],
+    details: [["Game mode", "turns off up to 16 keys besides the Windows key; the keyboard cannot report which"]],
+    blind: [
+      { id: "game-mode-off", label: "Game mode: also turn off", kind: { type: "choice", values: keys }, last: null, remembered: false, previous: null },
+      { id: "game-mode-on", label: "Game mode: turn back on", kind: { type: "choice", values: keys }, last: null, remembered: false, previous: null },
+    ],
+  };
+
+  it("shows the colours per key under the keys' own mode, and game mode as settings it cannot read", () => {
+    render(Peripheral, { props: { info: proKda, error: null } });
+    const text = document.body.textContent!;
+    expect(text).toContain("They show when the lighting mode is Colours per key.");
+    expect(screen.getByRole("heading", { name: "Game mode" })).toBeTruthy();
+    expect(text).toContain("PeriHub cannot read these settings of the Logitech PRO K/DA");
+    expect(text).not.toContain("cannot read the lighting effect");
+    expect(screen.getByRole("button", { name: "Save to memory…" })).toBeTruthy();
+  });
+});
+
 describe("the notice and the warnings of an experimental device", () => {
   it("is one line with Send test report, and the whole explanation behind Details", async () => {
     render(Peripheral, { props: { info, error: null } });

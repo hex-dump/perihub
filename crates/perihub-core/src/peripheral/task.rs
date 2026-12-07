@@ -12,8 +12,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::{
     BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus,
-    check_settings, coolermaster, evga, evision, logitech_g213, logitech_g600, logitech_hidpp10, memory, nordic,
-    pulsar, qmk, razer, razer_keyboard, roccat, sinowealth, steelseries, steelseries_apex, wraith, yjx,
+    check_settings, coolermaster, evga, evision, logitech_g213, logitech_g600, logitech_hidpp10, logitech_pro_kda,
+    memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth, steelseries, steelseries_apex, wraith, yjx,
 };
 use crate::config;
 use crate::error::{Error, Result};
@@ -53,6 +53,12 @@ pub trait Driver: Send {
     fn changes_stay(&self) -> bool {
         false
     }
+    /// What in the change from `from` to `to` the device stores in its memory as soon as it is sent, on a device
+    /// whose other changes do not stay (such as a keyboard's startup effect): that change is made only with Save to
+    /// memory, behind the No warranty box. `None`: nothing.
+    fn stored_at_once(&self, _from: &Settings, _to: &Settings) -> Option<String> {
+        None
+    }
     /// The settings the device will read back for `wanted`, where the page's values do not map one to
     /// one onto the device's (a colour the device keeps as hue and saturation).
     fn normalize(&self, wanted: &Settings) -> Settings {
@@ -86,6 +92,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::Sinowealth(params) => Box::new(sinowealth::Sinowealth::new(params)),
         Protocol::Qmk(params) => Box::new(qmk::Qmk::new(params)),
         Protocol::LogitechG213 => Box::new(logitech_g213::G213::new()),
+        Protocol::LogitechProKda => Box::new(logitech_pro_kda::ProKda::new()),
         Protocol::LogitechG600 => Box::new(logitech_g600::G600::new()),
         Protocol::LogitechHidpp10(params) => Box::new(logitech_hidpp10::Hidpp10::new(params)),
         Protocol::Roccat(params) => Box::new(roccat::Roccat::new(params)),
@@ -479,6 +486,11 @@ impl PeripheralTask {
         check_settings(&self.info.limits, &before, wanted)?;
         if *wanted == before && !save {
             return Ok(self.info.clone());
+        }
+        if !save && let Some(what) = self.driver.stored_at_once(&before, wanted) {
+            return Err(Error::Invalid(format!(
+                "{what} is stored in the device's memory as soon as it is sent: use Save to memory, which asks for the No warranty box first"
+            )));
         }
         // Undoing a save puts back what the memory held, not what a kept Apply left in RAM.
         let restore = if save { self.in_memory.clone().unwrap_or_else(|| before.clone()) } else { before.clone() };

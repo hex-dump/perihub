@@ -78,6 +78,12 @@ impl<T: DeviceTask> Worker<T> {
                 let _ = reply_tx.send(f(task));
             }))
             .map_err(|_| Error::NotConnected)?;
-        reply_rx.recv_timeout(CALL_TIMEOUT).map_err(|_| Error::Timeout)?
+        match reply_rx.recv_timeout(CALL_TIMEOUT) {
+            Ok(result) => result,
+            Err(RecvTimeoutError::Timeout) => Err(Error::Timeout),
+            // The thread ended (the device went away) before it ran `f`: that is no slow answer. App profiles
+            // logged "did not respond in time" for a mouse that was already gone (issue #124).
+            Err(RecvTimeoutError::Disconnected) => Err(Error::NotConnected),
+        }
     }
 }

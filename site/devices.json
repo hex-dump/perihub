@@ -533,20 +533,6 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
-      "name": "PRO K/DA",
-      "kind": "keyboard",
-      "level": "read_only",
-      "page": "devices/logitech-pro-k-da.html",
-      "usb_ids": [
-        "046d:c339"
-      ],
-      "linux": {
-        "kind": "closed"
-      }
-    },
-    {
-      "family": "logitech-direct",
-      "brand": "Logitech",
       "name": "PRO X RAPID",
       "kind": "keyboard",
       "level": "read_only",
@@ -5194,6 +5180,20 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      }
+    },
+    {
+      "family": "logitech-pro-kda",
+      "brand": "Logitech",
+      "name": "PRO K/DA",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/logitech-pro-k-da.html",
+      "usb_ids": [
+        "046d:c339"
+      ],
+      "linux": {
+        "kind": "closed"
       }
     },
     {

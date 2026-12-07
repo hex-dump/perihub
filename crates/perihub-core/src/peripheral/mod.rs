@@ -16,6 +16,7 @@ pub mod evision;
 pub mod logitech_g213;
 pub mod logitech_g600;
 pub mod logitech_hidpp10;
+pub mod logitech_pro_kda;
 pub mod memory;
 pub mod nordic;
 pub mod pulsar;
@@ -84,6 +85,7 @@ pub enum Protocol {
     LogitechG213,
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
+    LogitechProKda,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
     Qmk(qmk::Params),
@@ -125,6 +127,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
+        .chain(logitech_pro_kda::MODELS)
         .chain(roccat::MODELS)
         .chain(pulsar::MODELS)
         .chain(coolermaster::MODELS)
@@ -142,11 +145,11 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
 /// PeriHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
-/// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213, whose vendor
-/// collection is on interface 1 with two keyboard collections.
+/// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213 and PRO K/DA, whose
+/// vendor collections are on interface 1 with keyboard collections.
 pub fn opened_on_linux(model: &Model) -> bool {
     match model.protocol {
-        Protocol::Wraith(_) | Protocol::Evision(_) | Protocol::LogitechG213 => false,
+        Protocol::Wraith(_) | Protocol::Evision(_) | Protocol::LogitechG213 | Protocol::LogitechProKda => false,
         Protocol::RazerKeyboard(p) => p.linux,
         _ => true,
     }
@@ -504,7 +507,8 @@ const NUMBERED_SHOWN: usize = 170;
 pub struct Io {
     hid: Box<dyn Hid>,
     /// A second collection of the same interface, where Windows gives it a path of its own: the
-    /// short HID++ collection of a Logitech HID++ 1.0 mouse.
+    /// short HID++ collection of a Logitech HID++ 1.0 mouse, or the very long one (report 0x12) of
+    /// the Logitech PRO K/DA.
     short: Option<Box<dyn Hid>>,
     commands: Vec<Command>,
     /// Commands that change something may be sent.
@@ -740,10 +744,10 @@ impl Io {
     }
 
     /// Logitech HID++: sends `report`, whose first byte is its report number (0x10 short, 0x11
-    /// long), and returns the first report from the device, short or long, that `answers` accepts
-    /// within `timeout`. A short report goes out through the short collection when it has a path
-    /// of its own; answers are read from both collections. `quiet`: the exchange is not kept for
-    /// the test report (the driver keeps a summary instead).
+    /// long, 0x12 very long), and returns the first report from the device, of any length, that
+    /// `answers` accepts within `timeout`. A short or very long report goes out through the second
+    /// collection when it has a path of its own; answers are read from both collections. `quiet`:
+    /// the exchange is not kept for the test report (the driver keeps a summary instead).
     pub fn hidpp_exchange(
         &mut self,
         report: &[u8],
@@ -751,8 +755,8 @@ impl Io {
         quiet: bool,
         answers: impl Fn(&[u8]) -> bool,
     ) -> Result<Vec<u8>> {
-        if !matches!(report.first(), Some(0x10 | 0x11)) {
-            return Err(Error::Invalid("a HID++ report starts with 0x10 or 0x11".into()));
+        if !matches!(report.first(), Some(0x10..=0x12)) {
+            return Err(Error::Invalid("a HID++ report starts with 0x10, 0x11 or 0x12".into()));
         }
         let command = self.command(report)?;
         let mut scratch = [0u8; 64];
@@ -764,7 +768,7 @@ impl Io {
             }
         }
         let out = match (&self.short, report[0]) {
-            (Some(short), 0x10) => short,
+            (Some(short), 0x10 | 0x12) => short,
             _ => &self.hid,
         };
         let sent = out.write(report).map(|_| ());

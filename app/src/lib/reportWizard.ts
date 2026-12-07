@@ -356,6 +356,23 @@ function offersButtons(t: Target): boolean {
   return t.type !== "peripheral" || t.info.buttons.length > 0 || t.info.profiles > 1;
 }
 
+/** A device that reports no lighting (a mouse whose report says "LEDs: none reported", a peripheral or Corsair device
+ * with no LED) has nothing to compare with: the wizard does not ask about it. A mouse with only lights without
+ * colour (0x1300) is not asked either: the report lists them for the maintainer. Devices read without a lighting
+ * count (G300, Logitech devices behind a receiver) are still asked. */
+function offersLighting(t: Target): boolean {
+  switch (t.type) {
+    case "mouse":
+      return t.mouse.led_zones.length > 0;
+    case "peripheral":
+      return t.info.settings.leds.length > 0 || t.info.limits.leds.length > 0;
+    case "corsair":
+      return t.info.leds > 0;
+    default:
+      return true;
+  }
+}
+
 /** What a tester may have tried, by kind of device. Everything is optional. */
 export function checklist(c: Candidate): CheckItem[] {
   const t = c.target;
@@ -370,11 +387,11 @@ export function checklist(c: Candidate): CheckItem[] {
       { id: "dpi", label: "The DPI PeriHub shows matches the mouse" },
       { id: "polling", label: "The polling rate PeriHub shows is right" },
       ...(offersButtons(t) ? [{ id: "buttons", label: "The buttons and profiles PeriHub shows match the mouse" }] : []),
-      { id: "leds", label: "The lighting PeriHub shows matches the mouse" },
+      ...(offersLighting(t) ? [{ id: "leds", label: "The lighting PeriHub shows matches the mouse" }] : []),
     );
   } else if (c.kind === "keyboard") {
     items.push(
-      { id: "leds", label: "The lighting PeriHub shows matches the keyboard" },
+      ...(offersLighting(t) ? [{ id: "leds", label: "The lighting PeriHub shows matches the keyboard" }] : []),
       { id: "keys", label: "The keys and settings PeriHub shows match the keyboard" },
     );
   } else {

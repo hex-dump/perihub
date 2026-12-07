@@ -15,6 +15,9 @@ report length. Solaar (GPL-2.0, master of 2026-11, `lib/logitech_receiver/base.p
 treats as receiverless HID++ 2.0 keyboards, and how it tells a HID++ collection on Windows. No decompiled
 Logitech software was used.
 
+The PRO K/DA (issue #40) was read this way until it got a driver of its own, which also changes it: see
+[logitech-pro-kda.md](logitech-pro-kda.md). What it answered here is kept below.
+
 ## The HID collections
 
 Older Logitech devices and the receivers have their HID++ reports in collections of the vendor usage page
