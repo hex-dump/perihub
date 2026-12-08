@@ -75,6 +75,16 @@ impl ModeFeature {
         }
     }
 
+    /// Whether the keyboard says it is in host mode, where it can say so: the mode of its onboard
+    /// profiles (0x8100 function 2, a read: 2 host mode, 1 its own profiles), as Solaar reads it. `None` on
+    /// 0x8101, whose reply PeriHub does not rely on for this.
+    fn is_host(self, dev: &mut HidppDevice) -> Result<Option<bool>> {
+        match self {
+            Self::ProfileManagement => Ok(None),
+            Self::OnboardProfiles => Ok(Some(dev.onboard_mode()? == ONBOARD_HOST)),
+        }
+    }
+
     /// The keyboard's own profiles again.
     fn own(self, dev: &mut HidppDevice) -> Result<()> {
         match self {
@@ -409,6 +419,12 @@ pub fn who_drives(dev: &mut HidppDevice) -> Result<u8> {
     Ok(dev.call(feature::RGB_EFFECTS, 5, &[0])?[1])
 }
 
+/// The keyboard asked the host to set its software settings again (0x1D4B event 0, byte 1 = 1): it has
+/// just been turned on or woke up, and has its own lighting back. Solaar sets everything again on it.
+pub fn reconfigure_asked(events: &[Event]) -> bool {
+    events.iter().any(|e| e.feature == feature::WIRELESS_DEVICE_STATUS && e.event == 0 && e.data[1] == 1)
+}
+
 /// Gives the lights back to the keyboard, then its own profiles: both are tried.
 pub fn give_back(dev: &mut HidppDevice, mode: ModeFeature) -> Result<()> {
     let lights = send(dev, feature::RGB_EFFECTS, 5, &RELEASE);
@@ -444,6 +460,9 @@ pub struct Host {
     needs_paint: bool,
     /// When the look was shown: the clock of the logo's breathing or colour cycle.
     shown_at: Instant,
+    /// The keyboard said it was in host mode right after PeriHub put it there (see [`ModeFeature::is_host`]):
+    /// so a later "own profiles" means it went back to them by itself.
+    mode_readable: bool,
     /// The colour the logo's key got last, so that an unchanged one is not sent again.
     logo_sent: Option<Rgb>,
 }
@@ -468,9 +487,12 @@ impl Host {
             needs_paint: false,
             shown_at: Instant::now(),
             logo_sent: None,
+            mode_readable: false,
             // 0xFFFF: never.
             sleep_after: (sleep_s != 0xFFFF).then(|| Duration::from_secs(sleep_s as u64)),
         };
+        // Looked up so that its notices are told apart (see [`reconfigure_asked`]); nothing is sent to it.
+        dev.has_feature(feature::WIRELESS_DEVICE_STATUS);
         // Notices from before are not about this session.
         dev.events(0)?;
         match host.claim(dev, lighting) {
@@ -486,20 +508,26 @@ impl Host {
 
     fn claim(&mut self, dev: &mut HidppDevice, lighting: &Lighting) -> Result<()> {
         self.mode.host(dev)?;
+        // Read back once: a keyboard that does not say "host mode" here is never judged by it later.
+        self.mode_readable = matches!(self.mode.is_host(dev), Ok(Some(true)));
         send(dev, feature::RGB_EFFECTS, 5, &CLAIM)?;
         // Lights on: with its own lights the keyboard dims them and turns them off by itself when
         // nobody types (and the user clicks with the mouse meanwhile). Once the power modes are
         // PeriHub's, it stays dimmed or off until told otherwise: the keys stayed dark at the
         // first take-over in issue #30.
         lights_on(dev)?;
-        // The first frame after the take-over can come before the keyboard has left its own mode:
-        // it is sent twice.
-        self.paint(dev, lighting, true)
+        self.paint(dev, lighting)
     }
 
-    /// Shows the look (dimmed while the keyboard is idle): the keys' zone, then the per-key frame
-    /// (`twice`: sent again), then the other zones, so that the logo's own effect comes last.
-    fn paint(&mut self, dev: &mut HidppDevice, lighting: &Lighting, twice: bool) -> Result<()> {
+    /// Shows the look (dimmed while the keyboard is idle): the keys' zone, then the per-key frame, sent
+    /// twice, then the other zones, so that the logo's own effect comes last.
+    ///
+    /// The frame goes twice after the keys' zone effect, every time: the first frame after the take-over
+    /// can come before the keyboard has left its own mode (Solaar sends it twice then), and on the G915
+    /// of issue #157 a frame sent once right after the keys' fixed colour left the modifiers, the media
+    /// and brightness keys and the G keys on the fixed colour, while the take-over, with its two frames,
+    /// showed every colour.
+    fn paint(&mut self, dev: &mut HidppDevice, lighting: &Lighting) -> Result<()> {
         self.needs_paint = true;
         let dimmed = self.status.power == Power::Dimmed;
         let (factor, intensity) = if dimmed { (DIMMED, DIMMED_INTENSITY) } else { (1.0, 0) };
@@ -522,7 +550,7 @@ impl Host {
             let keys: Vec<(u8, Rgb)> =
                 frame_keys(&self.look, lighting, logo).iter().map(|&(k, c)| (k, c.scale(factor))).collect();
             self.logo_sent = None;
-            for _ in 0..if twice { 2 } else { 1 } {
+            for _ in 0..2 {
                 // A frame that failed half-way is not shown: no end of frame.
                 for params in key_reports(&keys) {
                     send(dev, feature::PER_KEY_LIGHTING_V2, 6, &params)?;
@@ -561,7 +589,7 @@ impl Host {
         if self.status.power == Power::Off {
             self.wake(dev)?;
         }
-        self.paint(dev, lighting, false)
+        self.paint(dev, lighting)
     }
 
     /// The colour of the logo's key now, at full strength, when the per-key frame decides what the
@@ -607,7 +635,7 @@ impl Host {
     /// Paints again if the last paint failed half-way.
     pub fn catch_up(&mut self, dev: &mut HidppDevice, lighting: &Lighting) -> Result<()> {
         if self.needs_paint && self.status.power != Power::Off {
-            self.paint(dev, lighting, false)?;
+            self.paint(dev, lighting)?;
         }
         Ok(())
     }
@@ -635,7 +663,7 @@ impl Host {
                     self.status.idle_events += 1;
                     self.status.power = Power::Dimmed;
                     self.idle_since = Some(Instant::now());
-                    self.paint(dev, lighting, false)?;
+                    self.paint(dev, lighting)?;
                 }
                 (false, Power::Dimmed | Power::Off) => {
                     self.status.active_events += 1;
@@ -644,7 +672,7 @@ impl Host {
                     }
                     self.status.power = Power::Full;
                     self.idle_since = None;
-                    self.paint(dev, lighting, false)?;
+                    self.paint(dev, lighting)?;
                 }
                 _ => {}
             }
@@ -672,6 +700,16 @@ impl Host {
         self.status.power = Power::Full;
         self.idle_since = None;
         self.claim(dev, lighting)
+    }
+
+    /// The keyboard is back on its own lighting (reads only): it says it drives its own lights (0x8071
+    /// function 5 reads 0), or, where it says so (see [`ModeFeature::is_host`]), it is back on its own
+    /// profiles while it still says a program drives its lights.
+    pub fn lost(&mut self, dev: &mut HidppDevice) -> Result<bool> {
+        if who_drives(dev)? == 0 {
+            return Ok(true);
+        }
+        Ok(self.mode_readable && self.mode.is_host(dev)? == Some(false))
     }
 
     #[cfg(test)]
@@ -725,6 +763,16 @@ pub(crate) mod tests {
         pub(crate) power: u8,
         /// The receiver says the keyboard is not there (asleep, or out of reach).
         pub(crate) asleep: bool,
+        /// What the keys show, by key id, after the last end of frame (0x8081 function 7).
+        pub(crate) shown: BTreeMap<u8, [u8; 3]>,
+        /// The per-key colours sent since the last end of frame.
+        pub(crate) frame: Vec<(u8, [u8; 3])>,
+        /// The keys' zone (by index): its fixed colour (0x8071 function 1, effect index 1) is put on the keys
+        /// from 104 on (the modifiers, the brightness and media keys, the G keys) just after the next end of
+        /// frame, over the frame's colours. A model of what the G915 of issue #157 showed: a frame sent once
+        /// after the keys' fixed colour left those keys on it, the take-over's two frames did not.
+        pub(crate) fills_late: Option<u8>,
+        late_fill: Option<[u8; 3]>,
     }
 
     fn error(request: &[u8], code: u8) -> Vec<u8> {
@@ -750,6 +798,7 @@ pub(crate) mod tests {
         feature::GKEY,
         feature::MKEYS,
         feature::MR,
+        feature::WIRELESS_DEVICE_STATUS,
     ];
 
     /// The G815 of issue #212 on its cable, by the feature indexes g810-led sends to (it addresses 0x8010 at 0x0a,
@@ -816,6 +865,10 @@ pub(crate) mod tests {
                 }
                 // Effects and power modes only once a program has the lights, as the specification says.
                 (feature::RGB_EFFECTS, 1 | 8) if k.control != 3 => return vec![error(request, 5)],
+                (feature::RGB_EFFECTS, 1) if k.fills_late == Some(p[0]) && p[1] == 1 => {
+                    k.late_fill = Some([p[2], p[3], p[4]]);
+                    vec![]
+                }
                 (feature::RGB_EFFECTS, 8) => {
                     k.power = p[1];
                     p[..2].to_vec()
@@ -832,10 +885,28 @@ pub(crate) mod tests {
                     k.host_mode = p[0] == 2;
                     vec![]
                 }
+                (feature::ONBOARD_PROFILES, 2) => vec![if k.host_mode { 2 } else { 1 }],
                 (feature::MKEYS, 0) => vec![3],
                 (feature::PER_KEY_LIGHTING_V2, 6) if k.busy > 0 => {
                     k.busy -= 1;
                     return vec![error(request, 8)];
+                }
+                (feature::PER_KEY_LIGHTING_V2, 6) => {
+                    let color = [p[0], p[1], p[2]];
+                    let keys: Vec<(u8, [u8; 3])> =
+                        p[3..16].iter().filter(|&&key| key != 0).map(|&key| (key, color)).collect();
+                    k.frame.extend(keys);
+                    vec![]
+                }
+                (feature::PER_KEY_LIGHTING_V2, 7) => {
+                    let frame = std::mem::take(&mut k.frame);
+                    k.shown.extend(frame);
+                    if let Some(fill) = k.late_fill.take() {
+                        for (_, color) in k.shown.range_mut(104..LOGO_KEY) {
+                            *color = fill;
+                        }
+                    }
+                    vec![]
                 }
                 _ => vec![],
             };
@@ -1010,7 +1081,7 @@ pub(crate) mod tests {
         let mut fixed = look();
         fixed.zones[1] = zone(1, effect::FIXED, Some(green));
         host.show(&mut dev, &lighting, fixed).unwrap();
-        assert_eq!(logo_sent(&calls(&state)), [[0, 0xFF, 0]]);
+        assert_eq!(logo_sent(&calls(&state)), [[0, 0xFF, 0]; 2]);
         assert!(!host.animates(&lighting));
         host.animate(&mut dev, &lighting).unwrap();
         assert!(calls(&state).is_empty());
@@ -1019,7 +1090,7 @@ pub(crate) mod tests {
         let mut off = look();
         off.zones[1] = zone(1, effect::OFF, None);
         host.show(&mut dev, &lighting, off).unwrap();
-        assert_eq!(logo_sent(&calls(&state)), [[0, 0, 0]]);
+        assert_eq!(logo_sent(&calls(&state)), [[0, 0, 0]; 2]);
 
         // The keys on a wave: no frame, the logo zone's own effect shows.
         let wave =
@@ -1124,7 +1195,7 @@ pub(crate) mod tests {
         calls(&state);
         host.catch_up(&mut dev, &lighting).unwrap();
         let sent = calls(&state);
-        assert_eq!(sent.iter().filter(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 7).count(), 1);
+        assert_eq!(sent.iter().filter(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 7).count(), 2);
         host.catch_up(&mut dev, &lighting).unwrap();
         assert!(calls(&state).is_empty(), "once");
     }
@@ -1142,6 +1213,105 @@ pub(crate) mod tests {
         );
         let k = state.lock().unwrap();
         assert!(!k.host_mode && k.control == 0);
+    }
+
+    /// The G915 of issue #157, granted host access, whose keys' fixed colour lands late on its keys from 104 on
+    /// (see [`Keyboard::fills_late`]).
+    fn g915_keyboard() -> (HidppDevice, Arc<Mutex<Keyboard>>) {
+        let (mut dev, state, _) = keyboard_with(G915_FEATURES);
+        dev.grant(Access::Host);
+        state.lock().unwrap().fills_late = Some(1);
+        (dev, state)
+    }
+
+    /// Green keys, with `special` on the modifiers, the brightness and media keys and the G keys (what the
+    /// tester of issue #157 coloured), on a fixed green keys' zone (zone 1) and a fixed white logo (zone 0).
+    fn g915_look(special: Rgb) -> Look {
+        let green = Rgb::new(0, 0xFF, 0);
+        let keys = g915().keys.into_iter().filter(|&k| k != LOGO_KEY);
+        Look {
+            zones: vec![zone(1, effect::FIXED, Some(green)), zone(0, effect::FIXED, Some(Rgb::WHITE))],
+            keys: keys.map(|k| (k, if k >= 104 { special } else { green })).collect(),
+        }
+    }
+
+    /// The colour each key of `look` shows on the simulated keyboard, against what the look asks.
+    fn shown_wrong(state: &Arc<Mutex<Keyboard>>, look: &Look) -> Vec<u8> {
+        let k = state.lock().unwrap();
+        look.keys
+            .iter()
+            .filter(|(key, color)| k.shown.get(key) != Some(&color.to_bytes()))
+            .map(|(key, _)| *key)
+            .collect()
+    }
+
+    #[test]
+    fn a_new_look_shows_its_colours_on_the_modifiers_media_and_g_keys_of_a_g915() {
+        // Issue #157: after "Drive the lights" every colour showed, but a new look shown afterwards left the
+        // modifiers, the brightness and media keys and the G keys on the "All keys" colour. Every paint now
+        // sends the frame twice after the keys' zone, as the take-over did.
+        let (mut dev, state) = g915_keyboard();
+        let lighting = g915();
+        let mode = ModeFeature::OnboardProfiles;
+        let blue = g915_look(BLUE);
+        let mut host = Host::take(&mut dev, &lighting, blue.clone(), mode).unwrap();
+        assert!(shown_wrong(&state, &blue).is_empty());
+        calls(&state);
+        let red = g915_look(RED);
+        host.show(&mut dev, &lighting, red.clone()).unwrap();
+        assert_eq!(shown_wrong(&state, &red), Vec::<u8>::new());
+        // The order: the keys' zone, the frame and its end twice, then the logo's zone.
+        let sent: Vec<(u16, u8)> = calls(&state).iter().map(|(f, n, _)| (*f, *n)).collect();
+        let frame: Vec<(u16, u8)> = sent[1..sent.len() - 1].to_vec();
+        let (first, second) = frame.split_at(frame.len() / 2);
+        assert_eq!(first, second);
+        assert_eq!(first.last(), Some(&(feature::PER_KEY_LIGHTING_V2, 7)));
+        assert!(first[..first.len() - 1].iter().all(|c| *c == (feature::PER_KEY_LIGHTING_V2, 6)));
+        assert_eq!((sent[0], sent[sent.len() - 1]), ((feature::RGB_EFFECTS, 1), (feature::RGB_EFFECTS, 1)));
+        // Dimmed while idle, and lit again: the same.
+        host.on_events(&mut dev, &lighting, &[Event { feature: feature::RGB_EFFECTS, event: 1, data: [0; 16] }])
+            .unwrap();
+        host.on_events(&mut dev, &lighting, &[Event { feature: feature::RGB_EFFECTS, event: 1, data: [1; 16] }])
+            .unwrap();
+        assert_eq!(shown_wrong(&state, &red), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn a_g915_back_on_its_own_profiles_is_seen_even_while_it_says_a_program_drives_its_lights() {
+        let (mut dev, state) = g915_keyboard();
+        let lighting = g915();
+        let mut host = Host::take(&mut dev, &lighting, g915_look(BLUE), ModeFeature::OnboardProfiles).unwrap();
+        assert!(!host.lost(&mut dev).unwrap());
+        // Turned off and on: back on its own profiles, while 0x8071 function 5 still reads 3.
+        state.lock().unwrap().host_mode = false;
+        calls(&state);
+        assert!(host.lost(&mut dev).unwrap());
+        assert_eq!(
+            calls(&state),
+            [(feature::RGB_EFFECTS, 5, vec![]), (feature::ONBOARD_PROFILES, 2, vec![])],
+            "reads only"
+        );
+        host.retake(&mut dev, &lighting).unwrap();
+        assert!(state.lock().unwrap().host_mode && !host.lost(&mut dev).unwrap());
+        assert!(shown_wrong(&state, &g915_look(BLUE)).is_empty());
+        // A keyboard on 0x8101 is judged by function 5 alone.
+        let (mut dev, state, _) = keyboard();
+        let mut host = Host::take(&mut dev, &g915x(), look(), PM).unwrap();
+        calls(&state);
+        assert!(!host.lost(&mut dev).unwrap());
+        assert_eq!(calls(&state), [(feature::RGB_EFFECTS, 5, vec![])]);
+    }
+
+    #[test]
+    fn a_keyboard_asking_for_its_settings_again_is_told_apart() {
+        let notice = |byte1| Event {
+            feature: feature::WIRELESS_DEVICE_STATUS,
+            event: 0,
+            data: [1, byte1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        };
+        assert!(reconfigure_asked(&[notice(1)]));
+        assert!(!reconfigure_asked(&[notice(0)]));
+        assert!(!reconfigure_asked(&[Event { feature: feature::RGB_EFFECTS, event: 0, data: [1; 16] }]));
     }
 
     #[test]
@@ -1218,7 +1388,7 @@ pub(crate) mod tests {
         // Red at a quarter, and the breathing logo with intensity 25.
         assert_eq!(sent[0].2[..6], [0, 1, 0x40, 0, 0, 2]);
         assert_eq!(sent[sent.len() - 1].2[..9], [1, 2, 0, 0, 0x40, 0x13, 0x88, 0, 25]);
-        assert_eq!(sent.iter().filter(|c| c.1 == 7).count(), 1, "one frame");
+        assert_eq!(sent.iter().filter(|c| c.1 == 7).count(), 2, "the frame, twice");
 
         host.on_timer(&mut dev).unwrap();
         assert!(calls(&state).is_empty(), "not yet");
@@ -1382,7 +1552,8 @@ pub(crate) mod tests {
         assert!(state.lock().unwrap().host_mode);
         let sent = calls(&state);
         assert_eq!(sent[0], (feature::ONBOARD_PROFILES, 1, vec![2]), "host mode through 0x8100");
-        assert_eq!(sent[1], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
+        assert_eq!(sent[1], (feature::ONBOARD_PROFILES, 2, vec![]), "read back");
+        assert_eq!(sent[2], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
         // Keys: effect index 4 (the wave) of zone 1, as g810-led's "keys part, waves group" bytes.
         let wave = vec![1, 4, 0, 0, 0, 0, 0, 0, 0x92, 1, 0, 0x13, 1];
         assert!(sent.contains(&(feature::RGB_EFFECTS, 1, wave)), "{sent:?}");
@@ -1424,7 +1595,8 @@ pub(crate) mod tests {
         assert!(state.lock().unwrap().host_mode);
         let sent = calls(&state);
         assert_eq!(sent[0], (feature::ONBOARD_PROFILES, 1, vec![2]), "host mode through 0x8100");
-        assert_eq!(sent[1], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
+        assert_eq!(sent[1], (feature::ONBOARD_PROFILES, 2, vec![]), "read back");
+        assert_eq!(sent[2], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
         // The wave: 5000 ms in steps of 30 is 5010 (0x1392), its low byte in 6, the direction in 7, its high
         // byte in 9; effect index 4 of zone 1, in RAM.
         let wave = vec![1, 4, 0, 0, 0, 0, 0, 0, 0x92, 1, 0, 0x13, 1];

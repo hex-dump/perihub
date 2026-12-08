@@ -16,7 +16,8 @@ firmware MPK 26.00.0012, HID++ 4.2, with features 8071 v4, 8081 v0, 8040 v0, 810
 captures and hardware tests in its pull request 3149). [libratbag](https://github.com/libratbag/libratbag) (MIT,
 `src/hidpp20.c`, `src/hidpp20.h`). [logi-ghub-linux](https://github.com/theo-antonescu/logi-ghub-linux) (GPL-2.0,
 commit 021f4a2): its notes of a USB capture of G HUB on a G915 X (`docs/g915x-profile-management.md`) and its
-tests on a G915 X LS TKL. No code was copied: the Rust in `crates/perihub-core/src/hidpp/lighting.rs` and
+tests on a G915 X LS TKL. [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0,
+`Controllers/LogitechController/LogitechG915Controller/`, read 2026-12-08), for the G915 only. No code was copied: the Rust in `crates/perihub-core/src/hidpp/lighting.rs` and
 `crates/perihub-core/src/hidpp/host.rs` was written from this page. No decompiled Logitech software was used;
 OpenLogi was left out because it says it was checked against G HUB by static analysis. What comes from one source
 only is marked **unconfirmed**, and the test report carries every reply as it came, so that a tester's report
@@ -107,8 +108,9 @@ never while G HUB or Solaar runs, and only when function 5 says the keyboard dri
    mouse; a second take-over, after typing, was right). G HUB sends no function 8 in the captures, which never
    reach the off timer.
 4. The effect of the keys' zone (function 1, persistence 0x01), the per-key colours (0x8081), then the effects of
-   the other zones, the logo last. The first per-key frame after the take-over is sent twice, as Solaar does: it
-   can come before the keyboard has left its own mode. (G HUB never sets the logo zone on its own in the
+   the other zones, the logo last. The per-key frame (its colours and its end) is sent twice: Solaar replays the
+   first frame after a take-over, as it can come before the keyboard has left its own mode, and PeriHub sends it
+   twice every time it sends the keys' zone, a new look and dimming included (issue #157, below). (G HUB never sets the logo zone on its own in the
    captures: it sends one effect on all zones, `ff 06 …`, the keyboard's multi-zone effect 0x18 with two colours,
    a 3000 ms period and intensity 100, or 50 while idle.)
 
@@ -137,7 +139,11 @@ colours to a quarter (intensity 25 for the effects that have one), and turns the
 function 8 `01 03 00` after the second timer of function 7 (270 s): testers of the G515 report that the second
 notice never comes while a program drives the lights. On use it sends function 8 `01 01 00` (tried three times,
 100 ms apart), function 5 again and the look at full strength. Every 5 seconds it reads function 5: 0 means the
-keyboard went back to its own lights (it restarted), and PeriHub takes them again.
+keyboard went back to its own lights (it restarted), and PeriHub takes them again. On a keyboard put in host mode
+through 0x8100 it also reads the mode (0x8100 function 2, a read: 2 host mode, 1 its own profiles, as Solaar reads
+it) and takes the lights again when it reads 1, even while function 5 still reads 3; only if the keyboard read 2
+right after PeriHub set it, so that a keyboard that never says 2 is not taken again and again. For the first 10
+seconds after a take-over as the keyboard connects, and after taking them again, the check comes every second.
 
 To give the lights back: function 5 `01 00 00`, then 0x8101 function 6 `03`. PeriHub does it when the user asks,
 when G HUB or Solaar starts, and before it quits or installs an update. (G HUB, when its on-board memory mode is
@@ -182,6 +188,36 @@ persistence than 0x01, 0x8081 function 7 with anything but 0, 0x8101 functions o
 
 0x0020 (configuration change) function 1 with the value `00 00` hands the lights back on the G515, Solaar
 notes. PeriHub never calls 0x0020.
+
+### The G915 of issue #157: colours per key, and turning it off and on
+
+What the tester saw on 2026-12-08 with the test build of `test/g915-157` (Windows, `c541` receiver): every effect
+worked, and the lights dimmed when idle and came back at the first key. Two things did not:
+
+- **Colours per key.** After **Drive the lights** every key showed its colour; a new look shown afterwards left the
+  modifiers (Ctrl, Shift, Alt, Windows), the brightness and media keys and the G keys on the "All keys" colour, the
+  keys' fixed colour, while the main keys were right. **Give the lights back**, then **Drive the lights** again,
+  showed every colour. The take-over sent the keys' fixed colour, then the frame twice; a new look sent the keys'
+  fixed colour, then the frame once. PeriHub's reading (**unconfirmed**, no capture): on this keyboard the fixed
+  colour of the keys' zone reaches the keys from 104 on (key ids, see 0x8081 below) after the frame that follows
+  it, and so covers that frame there, not the next one. PeriHub now sends the frame twice after the keys' zone
+  every time, as at the take-over, and the tests simulate a keyboard that does exactly this. If it is not enough,
+  OpenRGB's G915 driver (GPL-2.0, facts only, `LogitechG915Controller.cpp`) shows another way, which its author
+  took from a USB capture of G HUB: for colours per key it sets both zones to their first effect (off) in RAM,
+  then sends only per-key frames, never a fixed colour on the zone. (It also calls 0x4522 functions 3 and 1 first;
+  PeriHub does not, as no public source says what they do.)
+- **Turning it off and on.** PeriHub took the lights again as the keyboard connected, its look showed for about a
+  second, then the keyboard's own lighting came back and stayed. The keyboard was taken within a moment of
+  connecting, and nothing then looked at whether it had gone back to its own profiles: the 5-second check read only
+  function 5, which can still read 3, and a take-over refused while the keyboard starts gave the lights back and
+  waited for the next connection. Now: the check also reads the 0x8100 mode (above), checks every second for the
+  first 10 seconds, and a take-over refused as the keyboard connects is tried again at the next check, three times,
+  before PeriHub waits for the next connection. And the G915 lists **0x1D4B** (wireless device status): its event
+  0 with byte 1 = 1 asks the host to set its software settings again, byte 2 = 1 saying it was just turned on
+  (Solaar, `notifications.py`: it then sets all its settings again, the take-over of the lights included). PeriHub
+  looks the feature up (root function 0) so that it can tell the notice apart, never calls it, and takes the
+  lights again at once when the notice comes. Nothing of this writes to the keyboard's memory: the mode switch,
+  the claim and the look are the same RAM calls as **Drive the lights**.
 
 ## 0x8081 per-key lighting
 

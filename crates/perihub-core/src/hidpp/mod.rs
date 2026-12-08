@@ -77,6 +77,9 @@ pub mod feature {
     pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
     pub const HIRES_WHEEL: u16 = 0x2121;
     pub const THUMBWHEEL: u16 = 0x2150;
+    /// Wireless device status: the device's notice (event 0) that it has just connected and asks the
+    /// host to set its software settings again (Solaar). PeriHub only reads the notice: it never calls it.
+    pub const WIRELESS_DEVICE_STATUS: u16 = 0x1D4B;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -136,6 +139,8 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
+    // Only looked up, so that its notices are told apart: no function of it is ever called.
+    feature::WIRELESS_DEVICE_STATUS,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and

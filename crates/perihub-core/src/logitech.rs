@@ -43,6 +43,14 @@ const CHECK_EVERY: Duration = Duration::from_secs(10);
 /// checks that it still has the lights and that no other Logitech program started.
 const EVENTS_EVERY: Duration = Duration::from_millis(200);
 const HOST_CHECK_EVERY: Duration = Duration::from_secs(5);
+/// Right after PeriHub took the lights as the keyboard connected, or took them again: checked every second for
+/// [`SOON_CHECKS`] checks, as a keyboard just turned on can put its own lighting back a moment later (issue #157:
+/// PeriHub's look showed for about a second after the G915 was turned on, then the keyboard's own).
+const HOST_CHECK_SOON: Duration = Duration::from_secs(1);
+const SOON_CHECKS: u32 = 10;
+/// Take-overs refused as the keyboard connects (it may still be starting) that are tried again at the next
+/// check, before PeriHub waits for the next connection.
+const CONNECT_TRIES: u32 = 3;
 /// Calls in a row the keyboard does not answer before the thread ends, to be opened again. One
 /// missed reply is common over the radio: the G915 X LS took up to 1.4 s to answer in the G HUB
 /// captures of issue #30.
@@ -200,6 +208,10 @@ pub struct LogitechTask {
     /// Set while PeriHub drives the keyboard's lights.
     host: Option<Host>,
     last_host_check: Instant,
+    /// Checks left at [`HOST_CHECK_SOON`] instead of [`HOST_CHECK_EVERY`].
+    soon_checks: u32,
+    /// Refused take-overs on this connection still tried again (see [`CONNECT_TRIES`]).
+    connect_tries: u32,
     gave_back: Option<String>,
     lights: LightsMemory,
     timeouts_in_a_row: u32,
@@ -404,6 +416,8 @@ impl LogitechTask {
             last_check: Instant::now(),
             host: None,
             last_host_check: Instant::now(),
+            soon_checks: 0,
+            connect_tries: CONNECT_TRIES,
             gave_back: None,
             lights: lights.clone(),
             timeouts_in_a_row: 0,
@@ -476,6 +490,7 @@ impl LogitechTask {
             Ok(_) => {
                 log::info!("{}: PeriHub drives the lights, as the user asked", self.device.label());
                 self.lights.log.lock().unwrap().on_connect += 1;
+                self.soon_checks = SOON_CHECKS;
                 Ok(())
             }
             Err(e @ (Error::Hid(_) | Error::Unreachable)) => Err(e),
@@ -486,6 +501,15 @@ impl LogitechTask {
                     log::info!("{}: not driving the lights yet: {e}", self.device.label());
                 }
                 self.waiting = Some(e.to_string().trim_start_matches("invalid value: ").to_string());
+                Ok(())
+            }
+            // Refused while the keyboard may still be starting: tried again at the next check, a few times.
+            Err(e) if self.connect_tries > 0 => {
+                self.connect_tries -= 1;
+                log::info!("{}: taking the lights failed ({e}): trying again in a moment", self.device.label());
+                self.auto_paused = false;
+                self.soon_checks = SOON_CHECKS;
+                self.waiting = Some(format!("taking them failed ({e}): PeriHub tries again in a moment"));
                 Ok(())
             }
             // The take-over failed and the keyboard got its lights back: not again until it
@@ -526,7 +550,7 @@ impl LogitechTask {
                 // the last check (it restarted, or slept deeply): taken again with the new look, as the thread's
                 // check does, rather than given back (issue #157). Refused while it still says a program drives
                 // its lights: given back below, as before.
-                if matches!(shown, Err(Error::Hidpp(_))) && matches!(host::who_drives(&mut self.dev), Ok(0)) {
+                if matches!(shown, Err(Error::Hidpp(_))) && matches!(host.lost(&mut self.dev), Ok(true)) {
                     log::info!("{}: the keyboard took its lights back: taking them again", self.device.label());
                     shown = host.retake(&mut self.dev, &lighting);
                 }
@@ -798,9 +822,10 @@ impl LogitechTask {
     /// again (issue #30: "the Drive the lights button is there again").
     fn drive_tick(&mut self) -> Result<()> {
         let Some(lighting) = self.device.lighting.clone() else { return Ok(()) };
-        let check = self.last_host_check.elapsed() >= HOST_CHECK_EVERY;
+        let check = self.last_host_check.elapsed() >= self.host_check_every();
         if check {
             self.last_host_check = Instant::now();
+            self.soon_checks = self.soon_checks.saturating_sub(1);
             self.last_check = Instant::now();
             let others = (self.programs)();
             if !others.is_empty() {
@@ -854,12 +879,22 @@ impl LogitechTask {
         // Read at the start of the tick (see `tick`).
         let events = std::mem::take(&mut self.pending_events);
         let Some(host) = self.host.as_mut() else { return Ok(()) };
+        // Just turned on or woken up, the keyboard asks for its settings again (0x1D4B): its own lighting
+        // is back, so the lights are taken again at once, as Solaar sets its settings again then.
+        if host::reconfigure_asked(&events) {
+            log::info!("{}: the keyboard asked for its settings again: taking the lights again", self.device.label());
+            self.soon_checks = SOON_CHECKS;
+            host.retake(&mut self.dev, lighting)?;
+            return host.animate(&mut self.dev, lighting);
+        }
         host.catch_up(&mut self.dev, lighting)?;
         host.on_events(&mut self.dev, lighting, &events)?;
         host.on_timer(&mut self.dev)?;
-        // The keyboard is on its own lights again: it restarted without PeriHub noticing.
-        if check && host::who_drives(&mut self.dev)? == 0 {
+        // The keyboard is on its own lights again: it restarted without PeriHub noticing, or went back to its own
+        // profiles a moment after PeriHub took it as it connected (see [`Host::lost`]).
+        if check && host.lost(&mut self.dev)? {
             log::info!("{}: the keyboard took its lights back: taking them again", self.device.label());
+            self.soon_checks = SOON_CHECKS;
             host.retake(&mut self.dev, lighting)?;
         }
         // The logo's breathing or colour cycle, played on its key under colours per key.
@@ -979,6 +1014,11 @@ impl LogitechTask {
             _ => false,
         };
         if animates { host::ANIMATE_EVERY } else { EVENTS_EVERY }
+    }
+
+    /// How often PeriHub checks that it still has the lights, or tries to take them (see [`HOST_CHECK_SOON`]).
+    fn host_check_every(&self) -> Duration {
+        if self.soon_checks > 0 { HOST_CHECK_SOON } else { HOST_CHECK_EVERY }
     }
 
     /// The user wants PeriHub to drive the lights, and there is a look to show.
@@ -1559,8 +1599,9 @@ impl DeviceTask for LogitechTask {
         // The user wants PeriHub to drive the lights and it does not: tried again every few
         // seconds, such as once G HUB or Solaar quit.
         let auto = self.wants_lights() && !self.auto_paused;
-        if auto && self.last_host_check.elapsed() >= HOST_CHECK_EVERY {
+        if auto && self.last_host_check.elapsed() >= self.host_check_every() {
             self.last_host_check = Instant::now();
+            self.soon_checks = self.soon_checks.saturating_sub(1);
             self.auto_take()?;
             if self.host.is_some() {
                 return Ok(self.drive_every());
@@ -1597,7 +1638,7 @@ impl DeviceTask for LogitechTask {
         }
         let mut next = CHECK_EVERY.saturating_sub(self.last_check.elapsed());
         if auto {
-            next = next.min(HOST_CHECK_EVERY.saturating_sub(self.last_host_check.elapsed()));
+            next = next.min(self.host_check_every().saturating_sub(self.last_host_check.elapsed()));
         }
         if !self.no_battery {
             next = next.min(self.battery.wait(Instant::now()));
@@ -2455,6 +2496,90 @@ mod tests {
             // Settings that name a key the keyboard does not have are refused.
             let bad = GKeySettings { enabled: true, banks: vec![vec![0x6E; 6]], mr: 0 };
             assert!(task.set_gkeys(bad).is_err());
+        }
+
+        /// The G915 of issue #157, whose lights the user drove (as saved in the settings), opened as it connects,
+        /// with `busy` per-key calls answered "busy" first.
+        fn g915_connects(busy: u32) -> (LogitechTask, Kb, Pending) {
+            let (dev, state, pending) =
+                crate::hidpp::host::tests::keyboard_with(crate::hidpp::host::tests::G915_WITH_KEYS);
+            state.lock().unwrap().busy = busy;
+            let look = Look {
+                zones: vec![zone(1, effect::FIXED, Some(RED)), zone(0, effect::FIXED, Some(RED))],
+                keys: vec![(104, RED)],
+            };
+            let memory = LightsMemory { saved: Some(look), ..LightsMemory::default() };
+            memory.wanted.store(true, Ordering::SeqCst);
+            let mut task = LogitechTask::open(dev, g915_device(), None, memory, KeysLink::default()).unwrap();
+            task.programs = Vec::new;
+            (task, state, pending)
+        }
+
+        #[test]
+        fn a_g915_back_on_its_own_lighting_just_after_connecting_is_taken_again_within_a_second() {
+            // Issue #157: turned off and on, the G915 showed PeriHub's look for about a second, then its own.
+            let (mut task, state, _) = g915_connects(0);
+            assert!(state.lock().unwrap().host_mode, "taken as it connected");
+            assert_eq!(task.host_check_every(), HOST_CHECK_SOON);
+            // Back on its own profiles, while it still says a program drives its lights.
+            {
+                let mut k = state.lock().unwrap();
+                k.host_mode = false;
+                assert_eq!(k.control, 3);
+                k.calls.clear();
+            }
+            task.last_host_check = Instant::now() - HOST_CHECK_SOON;
+            task.tick().unwrap();
+            let sent = calls(&state);
+            assert!(sent.contains(&(feature::ONBOARD_PROFILES, 2, vec![])), "the mode read");
+            assert!(sent.contains(&(feature::ONBOARD_PROFILES, 1, vec![2])), "host mode again");
+            assert!(state.lock().unwrap().host_mode);
+            let live = task.live().unwrap();
+            assert!(live.gave_back.is_none());
+            assert_eq!(live.host.unwrap().status.retaken, 1);
+            // After the first seconds, every 5 seconds again.
+            task.soon_checks = 0;
+            assert_eq!(task.host_check_every(), HOST_CHECK_EVERY);
+        }
+
+        #[test]
+        fn a_g915_asking_for_its_settings_again_gets_the_look_again_at_once() {
+            let (mut task, state, pending) = g915_connects(0);
+            calls(&state);
+            // 0x1D4B (index 8 here), event 0: reconnection, software reconfiguration asked, powered on.
+            let mut notice = vec![0u8; 20];
+            notice[..7].copy_from_slice(&[0x11, 1, 8, 0x00, 1, 1, 1]);
+            pending.lock().unwrap().push_back(notice);
+            task.tick().unwrap();
+            let sent = calls(&state);
+            assert!(sent.contains(&(feature::ONBOARD_PROFILES, 1, vec![2])));
+            assert!(sent.contains(&(feature::RGB_EFFECTS, 5, vec![1, 3, 6])));
+            assert!(sent.iter().any(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 7));
+            assert_eq!(task.live().unwrap().host.unwrap().status.retaken, 1);
+        }
+
+        #[test]
+        fn a_take_over_refused_as_the_g915_connects_is_tried_again_a_few_times() {
+            // The first take-over is refused (busy, four times: the call and its three retries).
+            let (mut task, state, _) = g915_connects(4);
+            let live = task.live().unwrap();
+            assert!(live.host.is_none());
+            assert!(live.waiting.unwrap().contains("in a moment"));
+            assert!(!state.lock().unwrap().host_mode, "given back meanwhile");
+            task.last_host_check = Instant::now() - HOST_CHECK_SOON;
+            task.tick().unwrap();
+            assert!(task.live().unwrap().host.is_some(), "taken at the next check");
+            assert!(state.lock().unwrap().host_mode);
+            // Refused every time: after three tries again, PeriHub waits for the next connection.
+            let (mut task, _, _) = g915_connects(4 * 4);
+            for _ in 0..CONNECT_TRIES {
+                assert!(!task.auto_paused);
+                task.last_host_check = Instant::now() - HOST_CHECK_SOON;
+                task.tick().unwrap();
+            }
+            let live = task.live().unwrap();
+            assert!(live.host.is_none() && task.auto_paused);
+            assert!(live.waiting.unwrap().contains("connects"));
         }
 
         /// A keyboard whose lights the user drove with `look()` (as saved in the settings).
