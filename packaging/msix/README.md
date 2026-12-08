@@ -1,6 +1,6 @@
 # Microsoft Store package (MSIX)
 
-PeriHub goes to the Microsoft Store as an MSIX package: the Store signs it and updates it, so it needs
+PeriHub is [in the Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327) (product id `9PP9VPW4F327`) as an MSIX package: the Store signs it and updates it, so it needs
 no code signing certificate of ours. The package holds the same `perihub.exe` as the installer; it
 sees that it runs from a package (`app/src-tauri/src/store.rs`) and then:
 
@@ -14,7 +14,7 @@ sees that it runs from a package (`app/src-tauri/src/store.rs`) and then:
 ## Build
 
 The [Microsoft Store package](../../.github/workflows/msix.yml) workflow builds it on every push to a
-`store/…` branch, on every release tag and by hand, with two files in its artifact:
+`store/…` branch, on every release tag (the Tag a release workflow starts it) and by hand, with two files in its artifact:
 
 - `PeriHub_X.Y.Z_x64-test.msix` and `.cer`: a test identity, signed with a throwaway certificate, to try
   the package on a computer;
@@ -47,5 +47,9 @@ and the certificate from Trusted People (`certlm.msc`).
 
 In Partner Center the app is an MSIX app. Each submission needs the package, the privacy policy
 (`https://hex-dump.github.io/perihub/privacy.html`), the age rating questionnaire, screenshots and the
-description. `runFullTrust` is a restricted capability: the submission asks why, and the answer is
+description.
+
+For each release, take `PeriHub_X.Y.Z_x64.msix` from the artifact of the run on the tag `vX.Y.Z` and
+upload it in a new submission, which keeps the listing of the last one. Microsoft checks it before the
+Store offers it, usually in a few days. `runFullTrust` is a restricted capability: the submission asks why, and the answer is
 that PeriHub is a desktop app that opens the HID interfaces of the user's mice and keyboards.

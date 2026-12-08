@@ -20,6 +20,7 @@
 <p align="center">
   <b>⬇️ Download:</b>
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x64-setup.exe">Windows installer</a> ·
+  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_amd64.deb">.deb</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub-0.11.0-1.x86_64.rpm">.rpm</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x86_64.flatpak">Flatpak</a> ·
@@ -100,7 +101,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 
 ## Quick start
 
-1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows; the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
+1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows, or PeriHub from the [Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327); the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
 2. **Quit the maker's app** (G HUB, GG, iCUE, Synapse…) and turn off its autostart: two programs talking to the same device get in each other's way.
 3. **Open PeriHub**: your devices appear in the sidebar. Not there? Its **Send a report** page helps you ask for them.
 
@@ -141,7 +142,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -335,6 +336,10 @@ Get the file for your system from the [releases page](https://github.com/hex-dum
 **Verify a download** (releases from the first one with build provenance on): `gh attestation verify FILE -R hex-dump/perihub` checks that GitHub Actions built the file from this repository. The release also has `SHA256SUMS.txt` (`sha256sum -c --ignore-missing SHA256SUMS.txt`), and `.sig` files that PeriHub's updater checks. See [code signing](CODE_SIGNING.md).
 
 ### Windows
+
+**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
+
+**With the installer**:
 
 1. Download `PeriHub_…_x64-setup.exe` and run it.
 2. The installer is not code-signed yet ([code signing policy](CODE_SIGNING.md)). If SmartScreen blocks it, click **More info → Run anyway**.
