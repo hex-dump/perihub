@@ -1682,7 +1682,7 @@
         {
           "name": "RGB keyboard 320f 5064",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "RGB keyboard 320f 5078",

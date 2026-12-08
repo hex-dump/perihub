@@ -3,7 +3,7 @@
 Keyboards on an EVision controller, sold under many brands (Redragon, Glorious, Ajazz, Tecware, Cosmic Byte, Surmen…).
 Their lighting, key assignments and macros are configured through one vendor HID collection, usage page `ff1c`, on
 USB interface 1. **On Linux PeriHub does not open them** (see "Linux" below); on Windows the collection is a device
-of its own. PeriHub reads every listed id, and on two ids it changes, as an experimental feature, everything the
+of its own. PeriHub reads every listed id, and on three ids it changes, as an experimental feature, everything the
 sources document: the lighting header, the colours per key and the key table.
 
 ## Sources, in PeriHub's own words
@@ -81,7 +81,7 @@ A read of more than 56 bytes is several requests, each with the offset moved on 
 
 There are two layouts of the configuration memory, told apart by the controller, not by anything the keyboard says:
 
-**Layout 1** (OpenRGB's older controller, `320f:505b` checked by OpenEVision, and `320f:5000` read on a keyboard, see
+**Layout 1** (OpenRGB's older controller, `320f:505b` checked by OpenEVision, and `320f:5000` and `320f:5064` read on a keyboard, see
 "Seen on a keyboard" below): the lighting header is at offset 0,
 8 bytes, and covers offsets `00`–`bf` (the rest of that range is not described). The key table follows at `c0`.
 
@@ -96,8 +96,8 @@ The lighting header (8 bytes, both layouts):
 | 0 | mode, a number from the list below |
 | 1 | brightness, 0 (off) to 4 |
 | 2 | speed, 0 (fastest) to 5 (slowest); 3 is the normal setting |
-| 3 | direction, a number: OpenRGB V1 writes its own direction numbers, 0 left and 1 right for the waves and the colour wheel, 2 up and 3 down for the vertical rainbow; OpenEVision writes 0 to 3 ("Direction 1" to "4") and says their meaning depends on the mode and is not documented |
-| 4 | random colour: 0 or 1 when written on layout 1 (OpenRGB V1 and OpenEVision); OpenRGB's V2 writes 255 |
+| 3 | direction, a number: OpenRGB V1 writes its own direction numbers, 0 left and 1 right for the waves and the colour wheel, 2 up and 3 down for the vertical rainbow; OpenEVision writes 0 to 3 ("Direction 1" to "4") and says their meaning depends on the mode and is not documented. A GMMK TKL (`320f:5064`) reads 255 after its own Fn shortcuts set the lighting (see "Seen on a keyboard") |
+| 4 | random colour: 0 or 1 when written on layout 1 (OpenRGB V1 and OpenEVision); OpenRGB's V2 writes 255. The GMMK TKL reads 255 with random colour on, set by its own shortcuts |
 | 5–7 | colour, R G B (used by the modes that have one) |
 
 Modes: 1 wave (short), 2 wave (long), 3 colour wheel, 4 spectrum cycle, 5 breathing, 6 static, 7 reactive,
@@ -180,7 +180,7 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 
 - Older controller (layout 1), vendor `320f`: `5000`, `502a`, `505b`, `5064`, `5078`, `5084`; vendor `0c45` (Sonix, whose
   controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8520`. OpenRGB names none of them by
-  product. Only `320f:505b` (by OpenEVision) and `320f:5000` (see below) have been seen answering the reads.
+  product. Only `320f:505b` (by OpenEVision), `320f:5000` and `320f:5064` (see below) have been seen answering the reads.
 - Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01) and `3299:0012` (the Endorfy
   Omnis, another maker's id).
 
@@ -190,12 +190,14 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   on `320f:5041` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
   (mode not in the list, brightness over 4, speed over 5) makes the page read-only with the reason.
-- On `320f:505b` and `320f:5000` only, at every reading: the header, the key table (seven reads from `c0`) and the
+- On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the
   colours per key (seven reads of command `10` from 0, 378 bytes). A keyboard that does not answer the colours, or
   refuses them, is not asked for them again while it stays connected, and the page says why.
-- On those two ids, as an **experimental** feature, PeriHub changes:
+- On those three ids, as an **experimental** feature, PeriHub changes:
   - the **lighting**: mode, brightness, colour, speed, and the direction (0 to 3) and random colour flag (0 or 1) when
-    they read in those ranges (otherwise they are written back as read). Every mode of the older controller's list;
+    they read in those ranges or as 255, the value the GMMK TKL's own shortcuts leave there (otherwise they are written
+    back as read). 255 is offered only when it was read, as "as the keyboard set it", and the undo may write it back;
+    no other value is sent. Every mode of the older controller's list;
     Custom (20) once the colours per key were read; Starlight (slow) and Surmount only on `320f:505b`, where
     OpenEVision sets them. All 8 bytes of the header go to offset 0;
   - the **colours per key**, LED by LED or all at once: only the 54-byte packets that hold a changed LED, at offsets
@@ -236,10 +238,25 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
 
-Why `320f:5000` may be changed: OpenRGB's older controller lists it next to `505b` and sends both the
-same writes (the header and the colours per key), and this keyboard answered as the documented layout 1, its key
-table in the documented forms. The other ids of OpenRGB's
-older controller are listed the same way, but no report has shown one yet, so those stay read only.
+A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 (issue #218, read only): it answers
+the reads as documented, and the tester confirmed that the lighting mode, the random colour, the colour and the
+brightness PeriHub showed followed every change made with the keyboard's Fn shortcuts. Headers seen:
+`0b 00 03 ff ff …` (blooming, brightness 0), `04 03 03 ff ff …` (spectrum cycle, brightness 3, random colour on),
+`04 02 03 ff 00 00 ff ff` (spectrum cycle, brightness 2, random colour off, colour #00ffff), `04 00 03 00 ff`. So on
+this keyboard the direction and the random colour byte read **255** after the keyboard's own shortcuts set them,
+which no source writes on layout 1 (OpenRGB's newer controller writes 255 as the random colour). The key table, read
+from `c0` in seven requests (`crates/perihub-core/tests/fixtures/transcripts/evision-gmmk-tkl.json`): 106 keys, 7
+modifiers, 4 media, 1 Fn, 2 entries `02 00 00` and eight `d0 a2 01` to `d0 a2 08` (no source names them; the GMMK TKL
+has no macro keys). Its entries come in groups of 8 by column of the keyboard (Esc, `, Tab, Caps Lock, left Shift,
+left Ctrl, then a numpad key and one `d0 a2 NN`), which is not the order of the colours per key (`row * 21 +
+column`): the table does not say which LED is which key. The colours per key were not asked on a read-only id, so it
+is not known yet whether this keyboard answers command `10`; PeriHub offers Custom only once it does, with the names
+of the full-size maps (OpenRGB uses its one full-size map for every id of the older controller, `5064` included).
+
+Why `320f:5000` and `320f:5064` may be changed: OpenRGB's older controller lists them next to `505b` and sends all
+three the same writes (the header and the colours per key), and these keyboards answered as the documented layout 1,
+their key tables in the documented forms. The other ids of OpenRGB's older controller are listed the same way, but no
+report has shown one yet, so those stay read only.
 
 ## Left out: waiting for captures
 
