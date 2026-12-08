@@ -185,6 +185,10 @@ describe("the test wizard", () => {
     await settle();
     expect(readings.openTestForm).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("denied");
+    // The report is there to select and copy by hand.
+    const box = screen.getByRole("textbox", { name: "Report text, to copy by hand" }) as HTMLTextAreaElement;
+    expect(box.readOnly).toBe(true);
+    expect(box.value).toContain("12 04 00 00");
   });
 
   it("stays on the reading when the device is gone", async () => {

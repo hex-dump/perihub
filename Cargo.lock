@@ -2821,6 +2821,7 @@ version = "0.11.0"
 dependencies = [
  "dirs 7.0.0",
  "env_logger",
+ "gtk",
  "log",
  "perihub-core",
  "serde",

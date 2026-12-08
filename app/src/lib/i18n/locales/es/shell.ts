@@ -91,6 +91,7 @@ export default {
   "shell.conflict.lgs": "Guarda su propia copia de los perfiles de un ratón y puede volver a escribirla en el ratón, o tomar su control, mientras usas PeriHub. Ciérralo desde el icono de la bandeja y desactiva su inicio automático (Administrador de tareas → Aplicaciones de inicio).",
   "shell.pageError": "Esta página tuvo un error: {error}. Las demás páginas siguen funcionando y el error está en el archivo de registro de PeriHub.",
   "shell.tryAgain": "Reintentar",
+  "shell.status.closedTyping": "No abierto (escritura)",
   "shell.status.notAnswering": "Sin respuesta",
   "shell.conflict.generic": "Puede tomar el control de tus dispositivos al iniciarse y tras cada reactivación, así que el ratón deja de usar sus perfiles, botones y macros integrados. Ciérralo desde el icono de la bandeja y desactiva su inicio automático (Administrador de tareas → Aplicaciones de inicio).",
 } as Record<string, string>;

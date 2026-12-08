@@ -5,6 +5,8 @@
   import { api, errorText, type WriteEntry } from "../lib/api";
   import { deviceTestFormUrl, reportVersion, type DeviceTestFields } from "../lib/testReport";
   import { fitsGithubLink } from "../lib/githubLink";
+  import { copyText } from "../lib/clipboard";
+  import ManualCopy from "./ManualCopy.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import { readOnly, withWriteLog } from "../lib/readOnly.svelte";
 
@@ -22,6 +24,8 @@
   let system = $state("");
   let copied = $state(false);
   let error = $state<string | null>(null);
+  /** The report, when no clipboard took it: shown to select and copy by hand. */
+  let manual = $state<string | null>(null);
   /** The report was too long for the form's address: it went to the clipboard instead. */
   let pasted = $state(false);
   /** The writes of this session, for the end of the report: read again before a click. */
@@ -53,15 +57,17 @@
     }
   });
 
-  // Browsers allow writing to the clipboard only straight after the click: no waiting before it.
   async function copy() {
+    const text = report().report;
     try {
-      await navigator.clipboard.writeText(report().report);
+      await copyText(text);
       error = null;
+      manual = null;
       copied = true;
       setTimeout(() => (copied = false), COPIED_MS);
     } catch (e) {
       error = errorText(e);
+      manual = text;
     }
   }
 
@@ -73,9 +79,11 @@
     pasted = false;
     if (!fitsGithubLink(url)) {
       try {
-        await navigator.clipboard.writeText(fields.report);
+        await copyText(fields.report);
+        manual = null;
       } catch (e) {
         error = errorText(e);
+        manual = fields.report;
         return;
       }
       url = deviceTestFormUrl({ ...fields, report: "" }, version, system);
@@ -106,6 +114,7 @@
   <div class="notice info report-note">{t("settings.testReport.pasted")}</div>
 {/if}
 {#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}
+{#if manual}<ManualCopy text={manual} />{/if}
 
 <style>
   .wrap {

@@ -90,6 +90,7 @@ export default {
   "shell.conflict.lgs": "Bir farenin profillerinin kendi kopyasını tutar ve siz PeriHub'ı kullanırken bunu fareye geri yazabilir ya da fareyi kontrolüne alabilir. Tepsi simgesinden kapatın ve otomatik başlatmasını devre dışı bırakın (Görev Yöneticisi → Başlangıç uygulamaları).",
   "shell.pageError": "Bu sayfada bir hata oluştu: {error}. Diğer sayfalar çalışmaya devam eder ve hata PeriHub'ın günlük dosyasında bulunur.",
   "shell.tryAgain": "Yeniden dene",
+  "shell.status.closedTyping": "Açılmadı (yazı girişi)",
   "shell.status.notAnswering": "Yanıt vermiyor",
   "shell.conflict.generic": "Başlarken ve her uyanmadan sonra cihazlarınızın kontrolünü alabilir; bu yüzden fare cihaz içi profillerini, düğmelerini ve makrolarını kullanmayı bırakır. Tepsi simgesinden kapatın ve otomatik başlatmasını devre dışı bırakın (Görev Yöneticisi → Başlangıç uygulamaları).",
 } as Record<string, string>;

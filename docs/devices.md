@@ -714,7 +714,7 @@ described in [protocols/logitech-g213.md](protocols/logitech-g213.md).
 - The G213 has no per-key colours, and PeriHub changes nothing else on it.
 - Its HID++ collection (usage page `ff43`) is on interface 1 with two keyboard collections. Windows gives each collection a path of
   its own, and PeriHub opens only the vendor one. On Linux they share one node that also carries what is typed, so PeriHub does not
-  open the keyboard there, and the udev rule does not list it.
+  open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as **Not opened (typing)**.
 
 <!-- generated: table g213 -->
 | Keyboard | USB ID | Opened on Linux |
@@ -751,7 +751,8 @@ changed, and wait for the next test.
 - The layout code (1 on the keyboard of issue #40) is shown as a number until a test report says which layout gave it.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
-  so PeriHub does not open the keyboard there, and the udev rule does not list it.
+  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
+  **Not opened (typing)**, with a page that says why and a test report with its collections and report descriptors.
 
 <!-- generated: table logitech-pro-kda -->
 | Keyboard | USB ID | Opened on Linux |

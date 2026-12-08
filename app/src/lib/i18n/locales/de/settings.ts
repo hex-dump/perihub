@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "Der Bericht ist zu lang für einen Link: PeriHub hat ihn kopiert. Klicke im Formular in das Feld Test report, markiere alles (Strg+A), um den Hinweis dort zu ersetzen, und füge dann ein (Strg+V).",
   "settings.testReport.copied": "Kopiert",
   "settings.testReport.copy": "Testbericht kopieren",
+  "settings.testReport.manual": "PeriHub konnte nicht auf die Zwischenablage zugreifen. Der Bericht steht unten und ist schon markiert: Strg+C drücken, dann dort einfügen, wo er hingehört.",
+  "settings.testReport.manualLabel": "Berichtstext zum Kopieren von Hand",
   "settings.report.title": "Bericht für dein Gerät senden",
   "settings.report.none": "PeriHub hat keine unterstützte Maus und keine unterstützte Tastatur gefunden.",
   "settings.report.lead.a": "Wähle unten deins aus: PeriHub öffnet auf GitHub eine Geräteanfrage mit dem Namen, der USB-ID, den angezeigten HID-Collections und dem Aufbau der Report-Deskriptoren (gelesen, ohne etwas zu öffnen, das Administratorrechte braucht), damit sich die Unterstützung prüfen lässt. Solange diese Seite offen ist, liest PeriHub außerdem einmal, was die herstellerdefinierten Feature-Reports des Geräts enthalten, nur von Schnittstellen, die es ohne zusätzliche Rechte öffnen kann, und nie von einer Maus- oder Tastaturschnittstelle; es schreibt nichts auf das Gerät und liest nichts mit, was du tippst. Kreuze im Formular an, was das Gerät in seiner offiziellen Software kann. Es wird keine Seriennummer übermittelt, und nichts wird gesendet, bevor du das Formular abschickst, wofür du ein GitHub-Konto brauchst. ",

@@ -92,6 +92,7 @@ export default {
   "shell.conflict.lgs": "Trzyma własną kopię profili myszy i może zapisać ją z powrotem w myszy albo przejąć nad nią kontrolę, gdy używasz PeriHub. Zamknij go z ikony w zasobniku i wyłącz jego autostart (Menedżer zadań → Aplikacje startowe).",
   "shell.pageError": "Na tej stronie wystąpił błąd: {error}. Pozostałe strony nadal działają, a błąd jest w pliku dziennika PeriHub.",
   "shell.tryAgain": "Spróbuj ponownie",
+  "shell.status.closedTyping": "Nie otwarto (pisanie)",
   "shell.status.notAnswering": "Nie odpowiada",
   "shell.conflict.generic": "Może przejąć kontrolę nad urządzeniami przy uruchomieniu i po każdym wybudzeniu, przez co mysz przestaje używać swoich profili, przycisków i makr z pamięci urządzenia. Zamknij go z ikony w zasobniku i wyłącz jego autostart (Menedżer zadań → Aplikacje startowe).",
 } as Record<string, string>;

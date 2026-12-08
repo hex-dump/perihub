@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "Il rapporto è troppo lungo per un link e PeriHub lo ha copiato. Nel modulo fai clic nella casella Test report, seleziona tutto (Ctrl+A) per sostituire la nota, poi incolla (Ctrl+V).",
   "settings.testReport.copied": "Copiato",
   "settings.testReport.copy": "Copia rapporto di prova",
+  "settings.testReport.manual": "PeriHub non è riuscito a usare gli appunti. Il rapporto è qui sotto, già selezionato: premi Ctrl+C per copiarlo e incollalo dove serve.",
+  "settings.testReport.manualLabel": "Testo del rapporto, da copiare a mano",
   "settings.report.title": "Invia un rapporto per il tuo dispositivo",
   "settings.report.none": "PeriHub non ha trovato mouse o tastiere supportati.",
   "settings.report.lead.a": "Scegli il dispositivo qui sotto. PeriHub apre una richiesta su GitHub con il nome, l’ID USB, le collezioni HID e la struttura dei descrittori dei report (letti senza aprire interfacce che richiedono privilegi di amministratore). Con questa pagina aperta legge anche una volta i feature report definiti dal produttore, solo da interfacce accessibili senza diritti aggiuntivi e mai da interfacce di mouse o tastiera. Non scrive sul dispositivo e non legge cosa digiti. Nel modulo spunta ciò che il software ufficiale sa fare. Il numero di serie è escluso e nulla viene inviato finché non invii il modulo con un account GitHub. ",

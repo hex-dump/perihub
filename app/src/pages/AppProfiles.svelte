@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { copyText } from "../lib/clipboard";
   import { api, debounce, errorText, type AppProfiles, type DeviceStatus, type InstalledGame, type ProfilesInfo } from "../lib/api";
     import { t } from "../lib/i18n/index.svelte";
   import { logitechMouseKey, profileName } from "../lib/profileNames.svelte";
@@ -54,10 +55,9 @@
     }
   }
 
-  // Browsers allow writing to the clipboard only straight after the click: no waiting before it.
   async function copyCommand(command: string) {
     try {
-      await navigator.clipboard.writeText(command);
+      await copyText(command);
       error = null;
       copied = true;
       setTimeout(() => (copied = false), 2000);

@@ -512,6 +512,24 @@ describe("Navigation", () => {
     expect(heading()).toEqual(["Logitech PRO K/DA"]);
   });
 
+  // Issue #40 (Linux): the keyboard's HID++ node also carries typing, so PeriHub never opens it. It is listed, and says why:
+  // not as a fault.
+  it("lists a keyboard that PeriHub keeps closed on Linux, without saying it does not answer", async () => {
+    const why = "its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it";
+    const closed = { ...cable, reachable: false, open_slots: [], slots: [why], unsupported: [{ ...kda, protocol: "not read", read_errors: [why], features: [] }] };
+    calls.status = vi.fn(async () => ({ ...empty(), receivers: [closed] }));
+    calls.appSettings = vi.fn(async () => ({ ...settings, system: "linux x86_64" }));
+    calls.logitechLive = vi.fn(async () => ({ battery: null, dpi: null, lighting: null, host: null }));
+    render(App);
+    await wait();
+    const side = document.querySelector("nav")?.textContent ?? "";
+    expect(side).toContain("Logitech PRO K/DA");
+    expect(side).toContain("Not opened (typing)");
+    expect(side).not.toContain("Not answering");
+    expect(screen.getByRole("main").textContent).toContain("Why it is closed: " + why);
+    expect(screen.getByRole("main").textContent).not.toContain("not answering");
+  });
+
   it("says a page hit an error, and the other pages still open", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [cable] }));
     // Settings without its battery alerts throws while it is drawn.

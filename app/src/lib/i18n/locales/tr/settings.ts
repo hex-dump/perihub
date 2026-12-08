@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "Rapor bağlantıya sığmayacak kadar uzun olduğu için PeriHub raporu kopyaladı. Formda Test raporu kutusuna tıklayın, oradaki notu değiştirmek için tümünü seçin (Ctrl+A) ve raporu yapıştırın (Ctrl+V).",
   "settings.testReport.copied": "Kopyalandı",
   "settings.testReport.copy": "Test raporunu kopyala",
+  "settings.testReport.manual": "PeriHub panoya erişemedi. Rapor aşağıda ve zaten seçili: kopyalamak için Ctrl+C'ye basın, sonra gerekli yere yapıştırın.",
+  "settings.testReport.manualLabel": "Elle kopyalanacak rapor metni",
   "settings.report.title": "Cihazınız için rapor gönderin",
   "settings.report.none": "PeriHub desteklediği bir fare veya klavye bulamadı.",
   "settings.report.lead.a": "Aşağıdan cihazınızı seçin. PeriHub, desteğin incelenebilmesi için GitHub'da cihaz adı, USB kimliği, sunduğu HID koleksiyonları ve rapor tanımlayıcılarının düzeniyle bir cihaz isteği açar. Bu bilgiler, yönetici hakları gerektiren bir arayüz açılmadan okunur. Bu sayfa açıkken PeriHub, cihazın üreticiye özgü özellik raporlarını bir kez okur. Yalnızca ek yetki olmadan açılabilen arayüzleri kullanır ve fare veya klavye arayüzlerini okumaz. Cihaza hiçbir şey yazmaz, yazdıklarınızı okumaz. Formda resmî yazılımın yapabildiklerini işaretleyin. Seri numarası eklenmez. GitHub hesabı gerektiren formu gönderene kadar hiçbir şey iletilmez. ",

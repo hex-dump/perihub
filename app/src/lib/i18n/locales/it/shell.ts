@@ -91,6 +91,7 @@ export default {
   "shell.conflict.lgs": "Conserva una propria copia dei profili di un mouse e potrebbe riscriverla nel mouse, o prenderne il controllo, mentre usi PeriHub. Chiudilo dalla sua icona nell'area di notifica e disattiva il suo avvio automatico (Gestione attività → App di avvio).",
   "shell.pageError": "Questa pagina ha incontrato un errore: {error}. Le altre pagine funzionano ancora, e l'errore è nel file di log di PeriHub.",
   "shell.tryAgain": "Riprova",
+  "shell.status.closedTyping": "Non aperto (digitazione)",
   "shell.status.notAnswering": "Non risponde",
   "shell.conflict.generic": "Può prendere il controllo dei tuoi dispositivi all'avvio e dopo ogni riattivazione, quindi il mouse smette di usare i suoi profili, tasti e macro integrati. Chiudilo dalla sua icona nell'area di notifica e disattiva il suo avvio automatico (Gestione attività → App di avvio).",
 } as Record<string, string>;
