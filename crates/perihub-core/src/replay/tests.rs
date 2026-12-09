@@ -318,11 +318,14 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// `hidpp::keyboard_state` and `hidpp::direct`. The BlackWidow V4 X transcript (a real one, issue #169) was recorded
 /// when PeriHub only read that keyboard: it now also reads the macro light and shows the brightness and the game mode
 /// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
-/// the game mode, are checked in `peripheral::razer_keyboard`'s tests). No answer is invented.
+/// the game mode, are checked in `peripheral::razer_keyboard`'s tests). The G213 transcript (issue #232) was recorded before
+/// PeriHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
+/// No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
     ("evision-k580.json", "issue #117: needs a test report from a version that reads the colours per key"),
     ("evision-gmmk-tkl.json", "issue #218: needs a test report from a version that reads the colours per key"),
+    ("logitech-g213-prodigy.json", "issue #232: needs a test report from a version that reads the firmware (0x0003)"),
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
