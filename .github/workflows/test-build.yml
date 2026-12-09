@@ -33,6 +33,7 @@ jobs:
   windows:
     name: Windows installer
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -78,6 +79,7 @@ jobs:
   linux:
     name: Linux AppImage and .deb
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -141,6 +143,7 @@ jobs:
     name: Flatpak bundle
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
@@ -189,6 +192,7 @@ jobs:
     needs: [windows, linux]
     if: github.ref_type == 'branch' && startsWith(github.ref_name, 'test/')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       issues: write
       contents: read
