@@ -39,6 +39,8 @@
   const kind = $derived(kindName(device?.kind ?? null).toLowerCase());
   /** PeriHub has the device open: it answers, and its DPI can be read and changed. */
   const open = $derived(!!device && !!receiver && receiver.open_slots.includes(device.slot));
+  /** A device on its own connection that PeriHub did not open, on purpose (its node carries typing): not a fault. */
+  const closed = $derived(!!receiver && receiver.direct && !receiver.reachable && !open);
   /** The DPI can be changed: adjustable DPI and no onboard profiles, whose active profile sets the DPI
    * (as in the core's `dpi_changeable`). */
   const changeable = $derived(!!device?.dpi && !device.onboard && !device.read_only);
@@ -152,7 +154,7 @@
   /** The line under the name. */
   const subline = $derived(
     device && receiver?.direct
-      ? t(open ? "devices.logitech.subDirect" : "devices.logitech.subDirectSilent", { kind: kindName(device.kind), receiver: receiver.name })
+      ? t(open ? "devices.logitech.subDirect" : closed ? "devices.logitech.subDirectClosed" : "devices.logitech.subDirectSilent", { kind: kindName(device.kind), receiver: receiver.name })
       : device && receiver
         ? t(open ? "devices.logitech.subVia" : "devices.logitech.subViaAsleep", { kind: kindName(device.kind), receiver: receiver.name, slot: device.slot })
         : t("devices.logitech.notConnected"),
@@ -194,7 +196,9 @@
       report on PeriHub's GitHub page helps.
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
-      {#if !open && device.read_errors.length}{t("devices.logitech.notAnswered", { error: device.read_errors[0] })}{/if}
+      {#if !open && device.read_errors.length}
+        {t(closed ? "devices.logitech.notOpened" : "devices.logitech.notAnswered", { error: device.read_errors[0] })}
+      {/if}
     {:else}
       <b>{t("devices.logitech.notSupportedBold")}</b> {t("devices.logitech.noticeUnsupported", { name, kind })}
     {/if}

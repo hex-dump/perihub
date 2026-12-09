@@ -6,6 +6,8 @@
   import { api, errorText, type DeviceStatus, type ReportDevice, type UsbRecorderInfo, type WriteEntry } from "../lib/api";
     import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
+  import ManualCopy from "../components/ManualCopy.svelte";
+  import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
   import { reportVersion } from "../lib/testReport";
   import { stateStatus } from "../lib/status";
@@ -65,6 +67,8 @@
   let copied = $state(false);
   let opened = $state(false);
   let error = $state<string | null>(null);
+  /** The report, when no clipboard took it: shown to select and copy by hand. */
+  let manual = $state<string | null>(null);
   /** What "Record the official software" can do here; null until asked. */
   let recorder = $state<UsbRecorderInfo | null>(null);
   /** The device being recorded, a copy: on Windows its USB devices disconnect for a moment when a recording starts. */
@@ -177,16 +181,18 @@
     }
   }
 
-  // Browsers allow writing to the clipboard only straight after the click: no waiting before it.
   async function copy() {
     if (!form) return;
+    const text = reportText(form);
     try {
-      await navigator.clipboard.writeText(reportText(form));
+      await copyText(text);
       error = null;
+      manual = null;
       copied = true;
       setTimeout(() => (copied = false), COPIED_MS);
     } catch (e) {
       error = errorText(e);
+      manual = text;
     }
   }
 
@@ -194,12 +200,15 @@
     if (!form) return;
     // Too long for an address: the report goes to the clipboard first, and is pasted into the form.
     if (paste) {
+      const text = reportText(form);
       try {
-        await navigator.clipboard.writeText(reportText(form));
+        await copyText(text);
+        manual = null;
         copied = true;
         setTimeout(() => (copied = false), COPIED_MS);
       } catch (e) {
         error = errorText(e);
+        manual = text;
         return;
       }
     }
@@ -253,6 +262,7 @@
 </ol>
 
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if manual}<ManualCopy text={manual} />{/if}
 
 {#if step === "pick"}
   <p class="lead">

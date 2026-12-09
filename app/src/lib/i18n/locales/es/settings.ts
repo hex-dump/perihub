@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "El informe es demasiado largo para un enlace: PeriHub lo ha copiado. En el formulario, haz clic en el cuadro Test report, selecciona todo (Ctrl+A) para reemplazar la nota que hay allí y pega (Ctrl+V).",
   "settings.testReport.copied": "Copiado",
   "settings.testReport.copy": "Copiar informe de prueba",
+  "settings.testReport.manual": "PeriHub no pudo acceder al portapapeles. El informe está debajo, ya seleccionado: pulsa Ctrl+C para copiarlo y pégalo donde corresponda.",
+  "settings.testReport.manualLabel": "Texto del informe, para copiar a mano",
   "settings.report.title": "Enviar un informe de tu dispositivo",
   "settings.report.none": "PeriHub no encontró ningún ratón ni teclado compatible.",
   "settings.report.lead.a": "Elige el tuyo abajo: PeriHub abre en GitHub una solicitud de dispositivo con su nombre, su id USB, las colecciones HID que muestra y la estructura de sus descriptores de informe (leída sin abrir nada que exija derechos de administrador), para poder estudiar su compatibilidad. Mientras esta página está abierta, PeriHub también lee una vez lo que contienen los informes de función definidos por el fabricante, solo de las interfaces que puede abrir sin derechos extra y nunca de una interfaz de ratón o de teclado; no escribe nada en el dispositivo ni lee lo que escribes. Marca en el formulario lo que puede hacer en su software oficial. No se incluye el número de serie y no se envía nada hasta que envías el formulario, para lo que hace falta una cuenta de GitHub. ",

@@ -694,7 +694,7 @@ described in [protocols/sinowealth-glorious.md](protocols/sinowealth-glorious.md
 
 ## Logitech G213 Prodigy
 
-🧪 Experimental, on Windows only for now: nobody has tried PeriHub on one yet ([issue #96](https://github.com/hex-dump/perihub/issues/96)).
+✅ Supported, on Windows only for now: a tester sent a clean report with changes that took effect on a real keyboard ([issue #232](https://github.com/hex-dump/perihub/issues/232); first requested in [issue #96](https://github.com/hex-dump/perihub/issues/96)).
 It is a keyboard that speaks Logitech's HID++ 2.0 on a vendor collection of its own. Its protocol comes from facts in
 [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and [g810-led](https://github.com/MatMoul/g810-led) (GPL: no code was copied)
 and in [G213Colors](https://github.com/SebiTimeWaster/G213Colors) and [gdevd](https://github.com/R1tschY/gdevd) (MIT), and is
@@ -714,7 +714,7 @@ described in [protocols/logitech-g213.md](protocols/logitech-g213.md).
 - The G213 has no per-key colours, and PeriHub changes nothing else on it.
 - Its HID++ collection (usage page `ff43`) is on interface 1 with two keyboard collections. Windows gives each collection a path of
   its own, and PeriHub opens only the vendor one. On Linux they share one node that also carries what is typed, so PeriHub does not
-  open the keyboard there, and the udev rule does not list it.
+  open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as **Not opened (typing)**.
 
 <!-- generated: table g213 -->
 | Keyboard | USB ID | Opened on Linux |
@@ -751,7 +751,8 @@ changed, and wait for the next test.
 - The layout code (1 on the keyboard of issue #40) is shown as a number until a test report says which layout gave it.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
-  so PeriHub does not open the keyboard there, and the udev rule does not list it.
+  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
+  **Not opened (typing)**, with a page that says why and a test report with its collections and report descriptors.
 
 <!-- generated: table logitech-pro-kda -->
 | Keyboard | USB ID | Opened on Linux |
@@ -988,21 +989,24 @@ colours, direction, full colour).
 
 ## EVision keyboards
 
-🧪 Experimental on `320f:505b` and `320f:5000`, 👁 read-only on the other ids, **on Windows only for now**. A Redragon K580 (`320f:5000`, [issue #117](https://github.com/hex-dump/perihub/issues/117)) has been read with PeriHub; no one has tried changing a keyboard yet.
+🧪 Experimental on `320f:505b`, `320f:5000` and `320f:5064`, 👁 read-only on the other ids, **on Windows only for now**. A Redragon K580 (`320f:5000`, [issue #117](https://github.com/hex-dump/perihub/issues/117)) and a Glorious GMMK TKL (`320f:5064`, [issue #218](https://github.com/hex-dump/perihub/issues/218)) have been read with PeriHub; no one has tried changing a keyboard yet.
 These are keyboards on an EVision controller, which many brands use (the Surmen V400 of
 [issue #80](https://github.com/hex-dump/perihub/issues/80) is a `320f:505b`). The protocol is described in
 [protocols/evision.md](protocols/evision.md) from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision
 controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision) (both GPL-2.0), a Windows app that tried it on
-a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists; only `320f:505b` and `320f:5000` have been seen answering, so only
-they may be changed.
+a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists; only `320f:505b`, `320f:5000` and `320f:5064` have been seen answering,
+so only they may be changed.
 
 - PeriHub reads the lighting in use (mode, brightness, speed, direction, random colour, colour) and, on the older layout,
   counts the key table for the test report. On `320f:5041`, which stores three profiles, it reads the profile in use and
-  its lighting. A value outside what OpenRGB documents leaves the keyboard read-only, with the reason.
-- On `320f:505b` and `320f:5000` only, **Save to memory** changes, after the **No warranty** box, with the same backup,
+  its lighting. A value outside what OpenRGB documents leaves the keyboard read-only, with the reason. PeriHub reads
+  the keyboard again every 5 seconds and the page asks for the latest reading every 5 seconds (the keyboard does not
+  say when its Fn shortcuts change something), so such a change shows on the page after a few seconds, at most about 10.
+- On `320f:505b`, `320f:5000` and `320f:5064` only, **Save to memory** changes, after the **No warranty** box, with the same backup,
   read-back and 15-second undo, everything the sources document:
   - the lighting: mode (Custom per key included; Starlight slow and Surmount on `320f:505b`), brightness, colour,
-    speed, direction and random colour;
+    speed, direction and random colour (on the GMMK TKL these read 255 after its own shortcuts: that value is
+    offered back as "as the keyboard set it");
   - the **colours per key**, LED by LED or all at once, in a grid of rows and columns named with OpenRGB's and
     OpenEVision's maps (not checked on every keyboard: a key may sit elsewhere, and macro keys have no name);
   - the **key table**: a key, a modifier or a media key can be set to another key, a modifier, a media key, or
@@ -1024,7 +1028,7 @@ they may be changed.
 | RGB keyboard 320f 505b | `320f:505b` | — | 🧪 Experimental |
 | RGB keyboard 320f 5000 | `320f:5000` | — | 🧪 Experimental |
 | RGB keyboard 320f 502a | `320f:502a` | — | 👁 Read-only |
-| RGB keyboard 320f 5064 | `320f:5064` | — | 👁 Read-only |
+| RGB keyboard 320f 5064 | `320f:5064` | — | 🧪 Experimental |
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |

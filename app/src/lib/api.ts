@@ -29,6 +29,10 @@ export interface SystemLayout {
   /** Where it was read: "localectl", "GNOME", "Windows"… */
   source: string;
   physical: Physical | null;
+  /** Windows only: GetKeyboardType(0), for the test report. */
+  keyboard_type?: number;
+  /** Windows only: GetKeyboardType(1), for the test report. */
+  keyboard_subtype?: number;
 }
 
 export type KeyboardLighting =
@@ -1409,6 +1413,8 @@ export const api = {
   writeLog: () => invoke<WriteEntry[]>("app_write_log"),
   clearWriteLog: () => invoke<void>("app_clear_write_log"),
   openLogFolder: () => invoke<void>("app_open_log_folder"),
+  /** Puts text on the system clipboard (Linux: WebKitGTK refuses the browser's own, issue #40); fails elsewhere. */
+  copyText: (text: string) => invoke<void>("app_copy_text", { text }),
   openTestForm: (url: string) => invoke<void>("app_open_test_form", { url }),
   /** Opens the release notes of a version on GitHub. */
   openReleaseNotes: (version: string) => invoke<void>("app_open_release_notes", { version }),

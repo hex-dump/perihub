@@ -42,6 +42,7 @@ const fn memory(profile_format: u8, sector_size: u16, issue: u32, login: &'stati
 /// Devices of other brands and Corsair devices, by USB id (vendor, product).
 #[rustfmt::skip]
 pub const USB: &[UsbConfirmation] = &[
+    usb(0x046d, 0xc336, 232, "4lexjm"),
     usb(0x1038, 0x1610, 111, "ProtoMixing"),
     usb(0x1038, 0x1730, 97, "ProtoMixing"),
     usb(0x1532, 0x0067, 163, "culteasyup"),

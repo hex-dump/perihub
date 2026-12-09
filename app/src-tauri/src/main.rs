@@ -3,6 +3,7 @@
 
 mod autostart;
 mod battery;
+mod clipboard;
 mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
@@ -366,6 +367,7 @@ fn main() {
             commands::app_write_log,
             commands::app_clear_write_log,
             commands::app_open_log_folder,
+            clipboard::app_copy_text,
             commands::app_open_test_form,
             commands::app_open_support_link,
             commands::app_open_release_notes,

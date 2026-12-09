@@ -73,18 +73,25 @@ An error comes back as `11 ff ff`, the feature index and the function and softwa
 
 ## What PeriHub reads
 
-Only the root feature, which every HID++ 2.0 device has. Nothing else is read, because a feature other than the root
-sits at an index that differs from device to device, and no source names the others for this keyboard.
+The root feature, which every HID++ 2.0 device has, and the firmware (see below). Nothing else is read, because a
+feature other than the root sits at an index that differs from device to device, and no source names the others for
+this keyboard.
 
 | Request | Answer |
 |---|---|
 | `11 ff 00 1a 00 00 5a`: protocol version (function 1, any byte as the ping value, `5a` here) | `11 ff 00 1a MM mm 5a`: version MM.mm, the ping value repeated |
 | `11 ff 00 0a hh ll`: where is the feature with id `hhll` (function 0) | `11 ff 00 0a II TT VV`: its index (0: not listed), its flags and its version |
+| `11 ff 02 1a NN`: device information (`0003`), function 1: the firmware entity `NN` | `11 ff 02 1a KK nnn vv vv pp pp`: the kind, three letters of name, and the version (major, minor, build) |
 
 PeriHub asks for the version, then for the index of `8070` (colour LED effects: where the lighting is expected) and of the
 features `0001` feature set, `0003` device information, `0005` device name, `8040` brightness control, `8071` RGB effects and
 `8081` per-key lighting, and puts every answer into the test report. All the sources send the lighting at index `0c`, and `0c`
 is where Logitech puts `8070` on the other keyboards whose lighting is sent the same way, so:
+
+The firmware is read only if `0003` is listed at index `02`, where the keyboard of issue #232 lists it (version 2): the
+entities are asked for one by one, from 0, until the keyboard answers with an error or four have been read. Function 0 of
+`0003`, which carries the unit id, is not called. A keyboard that lists `0003` elsewhere, or does not answer, is shown
+with "Firmware: not read".
 
 - **`8070` listed at `0c`: the lighting may be changed** (experimental).
 - Anything else, or no answer to the version: the page is read-only, with the reason.

@@ -65,6 +65,20 @@ describe("the lines the triage workflow reads", () => {
     );
   });
 
+  it("a Logitech keyboard PeriHub drives itself (G213): its Device line, the writes it sent and how its changes stand", () => {
+    // tools/triage.py confirms it from a clean report with these lines and a saved change that took effect (issue #232).
+    const g213 = {
+      ...peripheral, key: "046d:c336", brand: "Logitech", model: "G213 Prodigy", kind: "keyboard", source: "OpenRGB, g810-led, G213Colors and gdevd",
+      readable: false,
+    } as unknown as PeripheralInfo;
+    const report = peripheralTest(g213, "0.11.0", "windows x86_64").report;
+    expect(lines(report)[1]).toBe("Device: Logitech G213 Prodigy (keyboard), USB ID 046d:c336, protocol from OpenRGB, g810-led, G213Colors and gdevd");
+    expect(lines(report)).toContain("Settings: this device cannot be read back; PeriHub sends them one at a time");
+    expect(lines(report)).toContain("Changes: available (experimental)");
+    const entry = { time: 0, device: "Logitech G213 Prodigy", kind: "colour, whole keyboard", data: "11 ff 00 3a", bytes: 20, result: "ok" };
+    expect(writeLogLines([entry, entry], false)[0]).toBe("Writes this session: 2 sent, 0 refused:");
+  });
+
   it("a Corsair device: the Device line, what could not be read, and the lighting", () => {
     const report = corsairTest(corsair, "0.9.0", "linux x86_64").report;
     expect(lines(report)[1]).toBe("Device: Corsair M65 RGB ULTRA (mouse), USB ID 1b1c:1b9e");

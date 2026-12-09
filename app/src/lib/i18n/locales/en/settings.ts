@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "The report is too long for a link: PeriHub copied it. In the form, click in the Test report box, select everything (Ctrl+A) to replace the note there, then paste (Ctrl+V).",
   "settings.testReport.copied": "Copied",
   "settings.testReport.copy": "Copy test report",
+  "settings.testReport.manual": "PeriHub could not reach the clipboard. The report is below, already selected: press Ctrl+C to copy it, then paste it where it goes.",
+  "settings.testReport.manualLabel": "Report text, to copy by hand",
   "settings.report.title": "Send a report for your device",
   "settings.report.none": "PeriHub found no mouse or keyboard it supports.",
   "settings.report.lead.a": "Pick yours below: PeriHub opens a device request on GitHub with its name, its USB id, the HID collections it shows and the layout of its report descriptors (read without opening anything that needs administrator rights), so its support can be looked into. While this page is open PeriHub also reads, once, what the device's vendor-defined feature reports hold, only from interfaces it can open without extra rights and never from a mouse or keyboard interface; it writes nothing to the device and reads nothing you type. Tick what it can do in its official software on the form. No serial number is included, and nothing is sent until you submit the form, which needs a GitHub account. ",

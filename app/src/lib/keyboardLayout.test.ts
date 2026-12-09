@@ -132,6 +132,17 @@ describe("layoutReport", () => {
     );
   });
 
+  it("adds the Windows keyboard type to the system's name", async () => {
+    const { layoutReport } = await load();
+    // As in #232: a French system whose GetKeyboardType(0) said 7.
+    const french: SystemLayout = {
+      legends: "fr", name: "040c040c", source: "Windows", physical: "iso", keyboard_type: 7, keyboard_subtype: 0,
+    };
+    expect(layoutReport("046d:c336", null, french)).toBe(
+      "Keyboard layout: French (ISO), detected; keyboard: no read; system: 040c040c, keyboard type 7, subtype 0 (Windows)",
+    );
+  });
+
   it("goes into the Corsair test report for keyboards only", async () => {
     const { corsairTest } = await import("./testReport");
     const keyboard: CorsairInfo = {

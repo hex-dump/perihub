@@ -94,6 +94,36 @@ pub const DIRECT: &[DirectModel] = &[
     },
 ];
 
+/// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
+/// collections share interface 1, and so one hidraw node, with a keyboard collection that carries what is typed.
+/// On Linux they are listed here as closed devices (nothing is read, the node is never opened), so that the
+/// sidebar shows them and says why; elsewhere the driver opens them.
+const CLOSED_ON_LINUX: &[DirectModel] = &[
+    // Issue #40: interface 0 and 1 both have a keyboard collection; interface 1 also has the consumer keys and the
+    // HID++ collections ff43/0602 and ff43/0604.
+    DirectModel {
+        product_id: 0xC339,
+        name: "PRO K/DA",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // Its HID++ collection (ff43) is on interface 1 with two keyboard collections (docs/protocols/logitech-g213.md).
+    DirectModel {
+        product_id: 0xC336,
+        name: "G213 Prodigy",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+];
+
 /// Logitech's USB vendor id.
 const LOGITECH: u16 = 0x046D;
 
@@ -102,7 +132,12 @@ const LOGITECH: u16 = 0x046D;
 /// G213's and PRO K/DA's are on 0xFF43, docs/protocols/logitech-g213.md and logitech-pro-kda.md): a
 /// model there is opened by its driver only, never read a second time as a direct device.
 pub fn find(product_id: u16) -> Option<&'static DirectModel> {
-    find_in(DIRECT, product_id)
+    find_in(DIRECT, product_id).or_else(|| closed_on_linux(product_id))
+}
+
+/// A keyboard with a driver of its own that PeriHub keeps closed on Linux (see [`CLOSED_ON_LINUX`]); none elsewhere.
+fn closed_on_linux(product_id: u16) -> Option<&'static DirectModel> {
+    if cfg!(target_os = "linux") { CLOSED_ON_LINUX.iter().find(|m| m.product_id == product_id) } else { None }
 }
 
 fn find_in(table: &'static [DirectModel], product_id: u16) -> Option<&'static DirectModel> {
@@ -334,8 +369,15 @@ mod tests {
         // Issue #146: its HID++ collections (ff00) are alone on interface 2, with no typing.
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
-        // Issue #40: the PRO K/DA has a driver of its own now, on the same collections.
-        assert!(find(0xC339).is_none());
+        // Issue #40: the PRO K/DA has a driver of its own now, on the same collections; on Linux, where that driver
+        // does not open it, it is listed as a closed device.
+        assert_eq!(find(0xC339).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
+        assert_eq!(find(0xC336).is_some(), cfg!(target_os = "linux"));
+        // Every one of them is a model of a driver that is not opened on Linux, or the sidebar would show it twice.
+        for m in CLOSED_ON_LINUX {
+            let model = crate::peripheral::find(LOGITECH, m.product_id).expect("has a driver");
+            assert!(!crate::peripheral::opened_on_linux(model), "{}", m.name);
+        }
         // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
@@ -373,7 +415,8 @@ mod tests {
         assert!(matches!(g213.protocol, Protocol::LogitechG213));
         assert_eq!(g213.usage_page, Some(USAGE_PAGE_HIDPP));
         assert!(hidpp_collection(USAGE_PAGE_HIDPP));
-        assert!(find(0xC336).is_none());
+        // It is never opened as a direct device: on Linux, where its driver leaves it closed, it is only listed as closed.
+        assert!(find_in(DIRECT, 0xC336).is_none());
         // Even a row for it in the table is ignored.
         static MISTAKE: [DirectModel; 1] = [DirectModel {
             product_id: 0xC336,
@@ -393,7 +436,15 @@ mod tests {
         }
         for model in peripheral::models().filter(|m| m.vendor_id == LOGITECH) {
             for &id in model.product_ids {
-                assert!(find(id).is_none(), "{} {id:04x}", model.name);
+                assert!(find_in(DIRECT, id).is_none(), "{} {id:04x}", model.name);
+                // Only the ones a driver leaves closed on Linux are listed, and only there.
+                let closed = cfg!(target_os = "linux") && !crate::peripheral::opened_on_linux(model);
+                assert_eq!(
+                    find(id).is_some(),
+                    closed && CLOSED_ON_LINUX.iter().any(|m| m.product_id == id),
+                    "{} {id:04x}",
+                    model.name
+                );
             }
         }
     }

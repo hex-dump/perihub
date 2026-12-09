@@ -91,6 +91,7 @@ export default {
   "shell.conflict.lgs": "Il garde sa propre copie des profils d'une souris et peut la réécrire dans la souris, ou en prendre le contrôle, pendant que vous utilisez PeriHub. Quittez-le depuis son icône de la zone de notification et désactivez son démarrage automatique (Gestionnaire des tâches → Applications de démarrage).",
   "shell.pageError": "Cette page a rencontré une erreur : {error}. Les autres pages fonctionnent toujours, et l'erreur figure dans le fichier journal de PeriHub.",
   "shell.tryAgain": "Réessayer",
+  "shell.status.closedTyping": "Non ouvert (frappe)",
   "shell.status.notAnswering": "Ne répond pas",
   "shell.conflict.generic": "Il peut prendre le contrôle de vos appareils au démarrage et après chaque sortie de veille, si bien que la souris cesse d'utiliser ses profils, boutons et macros embarqués. Quittez-le depuis son icône de la zone de notification et désactivez son démarrage automatique (Gestionnaire des tâches → Applications de démarrage).",
 } as Record<string, string>;

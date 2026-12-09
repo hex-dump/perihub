@@ -539,6 +539,30 @@ pub(crate) fn firmware_entity(r: &[u8]) -> Option<FirmwareEntity> {
     Some(FirmwareEntity { kind: r[0], name, version: format!("{:02x}.{:02x}.{:02x}{:02x}", r[4], r[5], r[6], r[7]) })
 }
 
+/// How many firmware entities of 0x0003 are asked for at most.
+const MAX_FIRMWARE_ENTITIES: u8 = 4;
+
+/// The firmware of a device that lists 0x0003 ("KBD 01.02.0015"), for the drivers that talk HID++ 2.0 on their own
+/// connection. `entity` sends function 1 for the entity it is given and returns the parameters of the answer. The
+/// entities are asked one by one until the device answers with an error, and not by the count of function 0: that
+/// answer comes with the unit id, which stays out of the test report.
+pub(crate) fn firmware_from_entities(mut entity: impl FnMut(u8) -> Result<Vec<u8>>) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for n in 0..MAX_FIRMWARE_ENTITIES {
+        match entity(n) {
+            Ok(r) if r.len() >= 8 => {
+                if let Some(e) = firmware_entity(&r) {
+                    out.push(format!("{} {}", e.name, e.version));
+                }
+            }
+            Ok(_) => break,
+            Err(Error::Hidpp(_)) => break,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(out)
+}
+
 fn percent_from_voltage(millivolts: u16) -> u8 {
     let (top, bottom) = (VOLTAGE_CURVE[0], VOLTAGE_CURVE[VOLTAGE_CURVE.len() - 1]);
     if millivolts >= top.0 {

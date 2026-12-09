@@ -5053,13 +5053,17 @@
       "brand": "Logitech",
       "name": "G213 Prodigy",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/logitech-g213-prodigy.html",
       "usb_ids": [
         "046d:c336"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "4lexjm",
+        "issue": 232
       }
     },
     {
@@ -5529,7 +5533,7 @@
       "brand": "EVision",
       "name": "RGB keyboard 320f 5064",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/evision-rgb-keyboard-320f-5064.html",
       "usb_ids": [
         "320f:5064"
