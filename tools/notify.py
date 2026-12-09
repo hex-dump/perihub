@@ -35,7 +35,24 @@ NO_ANSWER = "no answer"
 # Markers of the automatic comments: they never count as a question to the reporter.
 MARKS = ("<!-- perihub-",)
 
-REQUEST = re.compile(r"\b(could you|can you|would you|will you|please|let me know)\b", re.I)
+# Request formulas the maintainer really writes (found in the comments on the open issues): the first are polite
+# forms, then "if you can / if you'd like / if you have a minute", "it would help", "tell me", "is still what I
+# need", and an action asked for with the place to put it ("paste the report here", "send a new report", "reply
+# with ..."). A note that only thanks or says what was released matches none of them.
+_APOS = "['\u2019]"
+REQUEST = re.compile(
+    r"\b("
+    r"could you|can you|would you|will you|please|let me know|let us know|(?<!will )(?<!would )(?<!to )tell (?:me|us)"
+    r"|if you (?:can|could|would|want to|have (?:a|some|the) (?:minute|moment|time))"
+    rf"|if you(?:{_APOS}d| would) (?:like|prefer|want) to (?:help|send|share|test|record|capture|check|confirm|add)"
+    r"|(?:it|that|this|which) (?:would|will) (?:help|be (?:great|perfect|useful|welcome))|would (?:also )?help"
+    r"|(?:is|are) (?:still )?(?:what|all) I need|what I need|we (?:still )?need|I(?:'d| would) need"
+    r"|feel free to (?:attach|send|paste|reply|post|write|add)"
+    r"|(?<!I'll )(?<!I'd )(?<!will )(?:send|paste|post|attach|write|add)\b[^.\n]{0,60}\b(?:here|in (?:a|your) (?:reply|comment))"
+    r"|reply (?:here|with)|a (?:new|fresh|clean) (?:\*\*)?(?:test my device|test|device test)\b[^.\n]{0,20}\breport"
+    r")\b",
+    re.I,
+)
 
 
 def asks(body: str) -> bool:
