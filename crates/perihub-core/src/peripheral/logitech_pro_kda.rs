@@ -766,19 +766,7 @@ impl ProKda {
             }
         }
         if probe.has(0x0003) {
-            // Entities one by one until the keyboard says there is no such one: the count of function 0 comes with
-            // the unit id, which stays out of the test report.
-            for entity in 0..4 {
-                match call(io, DEVICE_INFO, f(1), &[entity]) {
-                    Ok(r) => {
-                        if let Some(e) = crate::hidpp::firmware_entity(&r) {
-                            probe.firmware.push(format!("{} {}", e.name, e.version));
-                        }
-                    }
-                    Err(Error::Hidpp(_)) => break,
-                    Err(e) => return Err(e),
-                }
-            }
+            probe.firmware = crate::hidpp::firmware_from_entities(|n| call(io, DEVICE_INFO, f(1), &[n]))?;
         }
         if probe.has(0x0005) {
             match soft(call(io, NAME, f(0), &[]))? {

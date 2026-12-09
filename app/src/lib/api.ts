@@ -29,6 +29,10 @@ export interface SystemLayout {
   /** Where it was read: "localectl", "GNOME", "Windows"… */
   source: string;
   physical: Physical | null;
+  /** Windows only: GetKeyboardType(0), for the test report. */
+  keyboard_type?: number;
+  /** Windows only: GetKeyboardType(1), for the test report. */
+  keyboard_subtype?: number;
 }
 
 export type KeyboardLighting =

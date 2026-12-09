@@ -160,6 +160,12 @@ pub struct SystemLayout {
     pub source: &'static str,
     /// The shape it implies: from the system on Windows (a Japanese keyboard), else from the layout.
     pub physical: Option<Physical>,
+    /// Windows only: what `GetKeyboardType(0)` returned, for the test report.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyboard_type: Option<i32>,
+    /// Windows only: what `GetKeyboardType(1)` returned, for the test report.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyboard_subtype: Option<i32>,
 }
 
 /// The layout the system types with now, read without root and without opening any device.
@@ -178,8 +184,10 @@ pub fn system() -> Option<SystemLayout> {
     }
 }
 
-/// From a Windows keyboard layout handle and GetKeyboardType(0) (7 is a Japanese keyboard). The
-/// handle's high word names the layout when it is a language id; 0xFxxx (a variant such as
+/// From a Windows keyboard layout handle and GetKeyboardType(0). Type 7 is the Japanese keyboard, but
+/// issue #232 showed it on a French system, so it only makes the shape JIS when the layout is
+/// Japanese; any other layout takes its shape from its legends.
+/// The handle's high word names the layout when it is a language id; 0xFxxx (a variant such as
 /// US-International) and 0xExxx (an input method) do not, and then the language in the low word
 /// says it.
 pub fn from_windows(hkl: u32, keyboard_type: i32) -> SystemLayout {
@@ -187,8 +195,16 @@ pub fn from_windows(hkl: u32, keyboard_type: i32) -> SystemLayout {
     let device = (hkl >> 16) as u16;
     let layout = if device == 0 || device >> 12 >= 0xE { language } else { device };
     let legends = legends_for_langid(layout);
-    let physical = if keyboard_type == 7 { Some(Jis) } else { legends.map(physical_for) };
-    SystemLayout { legends, name: format!("{hkl:08x}"), source: "Windows", physical }
+    let japanese_keyboard = keyboard_type == 7 && legends == Some("jp");
+    let physical = if japanese_keyboard { Some(Jis) } else { legends.map(physical_for) };
+    SystemLayout {
+        legends,
+        name: format!("{hkl:08x}"),
+        source: "Windows",
+        physical,
+        keyboard_type: Some(keyboard_type),
+        keyboard_subtype: None,
+    }
 }
 
 #[cfg(windows)]
@@ -200,12 +216,12 @@ mod windows {
     /// one this thread starts with, which is the user's default.
     pub fn current() -> super::SystemLayout {
         // SAFETY: plain Win32 calls; no pointer is kept, the process id is not asked for.
-        let (hkl, kind) = unsafe {
+        let (hkl, kind, subtype) = unsafe {
             let window = GetForegroundWindow();
             let thread = if window.is_null() { 0 } else { GetWindowThreadProcessId(window, std::ptr::null_mut()) };
-            (GetKeyboardLayout(thread) as usize as u32, GetKeyboardType(0))
+            (GetKeyboardLayout(thread) as usize as u32, GetKeyboardType(0), GetKeyboardType(1))
         };
-        super::from_windows(hkl, kind)
+        super::SystemLayout { keyboard_subtype: Some(subtype), ..super::from_windows(hkl, kind) }
     }
 }
 
@@ -233,7 +249,14 @@ impl XkbNames {
         let legends = legends_for_xkb(&self.layout, &self.variant);
         let name =
             if self.variant.is_empty() { self.layout.clone() } else { format!("{}({})", self.layout, self.variant) };
-        SystemLayout { legends, name, source: self.source, physical: legends.map(physical_for) }
+        SystemLayout {
+            legends,
+            name,
+            source: self.source,
+            physical: legends.map(physical_for),
+            keyboard_type: None,
+            keyboard_subtype: None,
+        }
     }
 }
 
@@ -474,6 +497,12 @@ mod tests {
         // The Japanese input method on a Japanese keyboard.
         let jp = from_windows(0xE001_0411, 7);
         assert_eq!((jp.legends, jp.physical), (Some("jp"), Some(Jis)));
+        assert_eq!((jp.keyboard_type, jp.keyboard_subtype), (Some(7), None));
+        // Seen in #232: type 7 on a French system (040c040c). The legends decide the shape, not the type.
+        let fr = from_windows(0x040C_040C, 7);
+        assert_eq!((fr.legends, fr.physical, fr.keyboard_type), (Some("fr"), Some(Iso), Some(7)));
+        // Nor does it for a layout with no legends PeriHub draws (Swiss German): no shape is guessed.
+        assert_eq!(from_windows(0x0807_0807, 7).physical, None);
         // English (UK), German (Austria), Swiss German (not drawn), Brazilian, English (Australia).
         assert_eq!(from_windows(0x0809_0809, 4).legends, Some("uk"));
         assert_eq!(from_windows(0x0C07_0C07, 4).legends, Some("de"));

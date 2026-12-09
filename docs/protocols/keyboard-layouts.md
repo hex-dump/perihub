@@ -101,7 +101,9 @@ The same layout is used to type the text of software macros (`softmacro/layout.r
 `GetKeyboardLayout` of the thread of the window in front (PeriHub's own while the user looks at it). The low word
 of the handle is the language; the high word is the layout's language id, unless it starts with `F` (a variant
 such as US-International) or `E` (an input method), and then the language says it. `GetKeyboardType(0)` returning 7
-means a Japanese keyboard, so JIS.
+is the Japanese keyboard, so JIS when the layout is Japanese. Issue #232 showed a 7 on a
+system with the French layout (`040c040c`), so for any other layout the shape comes from the legends (French: ISO).
+The test report prints `GetKeyboardType(0)` and `GetKeyboardType(1)` next to the layout handle.
 
 ### Legends PeriHub draws
 
