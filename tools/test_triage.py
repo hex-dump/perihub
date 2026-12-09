@@ -325,6 +325,11 @@ class Confirms(unittest.TestCase):
         report = MOUSE.replace("profile format 2", "profile format 1")
         self.assertEqual(run(mouse_issue(report))["confirm"], {"memory_format": [1, 255]})
 
+    def test_a_g502_x_plus_saved_to_with_its_cable_confirms_format_5(self):
+        # Issue #149: format 5 is written like 2 to 4, and one clean report with the cable makes it tested.
+        report = MOUSE.replace("profile format 2", "profile format 5")
+        self.assertEqual(run(mouse_issue(report))["confirm"], {"memory_format": [5, 255]})
+
     def test_the_boxes_of_the_form_are_the_ones_the_script_asks_for(self):
         for form in (FORM, *LEGACY_FORMS):
             shows = options(form, "matches")
@@ -349,7 +354,7 @@ class Confirms(unittest.TestCase):
 
     def test_the_memory_rules_are_the_core_s(self):
         source = (ROOT / "crates/perihub-core/src/mouse.rs").read_text()
-        self.assertIn("WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4];", source)
+        self.assertIn("WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5];", source)
         self.assertIn("profile::MIN_WRITE_SECTOR_SIZE..=profile::VERIFIED_SECTOR_SIZE", source)
         profile = (ROOT / "crates/perihub-core/src/hidpp/profile.rs").read_text()
         self.assertIn("VERIFIED_SECTOR_SIZE: usize = 256;", profile)
@@ -464,7 +469,7 @@ class DoesNotConfirm(unittest.TestCase):
         self.none(mouse_issue(MOUSE), tested={(2, 255)})
         self.none(mouse_issue(MOUSE, usb="046d:c08b"))
         self.none(mouse_issue(MOUSE.replace("sectors of 255", "sectors of 512")))
-        self.none(mouse_issue(MOUSE.replace("profile format 2", "profile format 5")))
+        self.none(mouse_issue(MOUSE.replace("profile format 2", "profile format 6")))
         self.none(mouse_issue(MOUSE.replace("Features: 0001 v1, 8071 v4 (flags 40)", "Features: not read")))
         self.none(mouse_issue(MOUSE.replace("Support: experimental (memory format not tested yet)", "Support: read-only on this connection")))
 

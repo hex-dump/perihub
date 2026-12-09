@@ -2,7 +2,8 @@
 //! profile format 5 in 255-byte sectors. PeriHub 0.9.8 read its profile list, profile 1 and factory
 //! profile 1 for the test report; the sectors are put back together from that transcript
 //! (`fixtures/transcripts/logitech-g502-x-plus-receiver.json`) and checked against what the tester
-//! wrote on the issue that profile 1 holds. Nothing here says that format 5 can be written.
+//! wrote on the issue that profile 1 holds. Format 5 is written like formats 2 to 4 (experimental, with the cable): the
+//! last tests check that a save changes only the fields asked for and the CRC.
 
 use perihub_core::hidpp::profile::{
     ButtonAction, LedEffect, ProfileSettings, SpecialFunction, crc_ccitt, crc_is_valid, parse_directory, write_crc,
@@ -111,4 +112,45 @@ fn what_lies_past_the_fields_perihub_reads_is_as_the_sources_place_it() {
     assert!(s[160..208].iter().all(|&b| b == 0xff));
     assert_eq!(s[230..252], [0x10, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0]);
     assert_eq!(s[252], 0x03);
+}
+
+#[test]
+fn saving_the_profile_unchanged_leaves_every_byte_as_it_is() {
+    // What PeriHub writes on top of the sector (rate, levels, 11 buttons, 11 G-shift slots, two LED blocks, the CRC)
+    // puts back what it read: the 0x0F effect of both LED blocks (kept as raw bytes), the five blank button slots,
+    // the alternate LED blocks and byte 252 are not touched.
+    let before = sector(1);
+    let mut after = before.clone();
+    ProfileSettings::parse(&before, BUTTONS).unwrap().apply(&mut after).unwrap();
+    assert_eq!(after, before);
+}
+
+#[test]
+fn changing_a_dpi_level_changes_its_two_bytes_and_the_crc_only() {
+    let before = sector(1);
+    let mut settings = ProfileSettings::parse(&before, BUTTONS).unwrap();
+    settings.dpi_levels[2] = 3600;
+    let mut after = before.clone();
+    settings.apply(&mut after).unwrap();
+    let changed: Vec<usize> = (0..SECTOR_SIZE).filter(|&i| after[i] != before[i]).collect();
+    // Level 3 sits in bytes 7 and 8 (1600 = 0640, 3600 = 0E10); the CRC of 255 bytes is in 253 and 254.
+    assert_eq!(changed, [7, 8, 253, 254]);
+    assert_eq!(before[7..9], 1600u16.to_le_bytes());
+    assert_eq!(after[7..9], 3600u16.to_le_bytes());
+    assert!(crc_is_valid(&after));
+}
+
+#[test]
+fn changing_the_polling_rate_and_a_button_changes_only_those_bytes_and_the_crc() {
+    let before = sector(1);
+    let mut settings = ProfileSettings::parse(&before, BUTTONS).unwrap();
+    settings.report_rate_ms = 2;
+    settings.buttons[0] = ButtonAction::Mouse { button: 2 };
+    let mut after = before.clone();
+    settings.apply(&mut after).unwrap();
+    let changed: Vec<usize> = (0..SECTOR_SIZE).filter(|&i| after[i] != before[i]).collect();
+    // Byte 0 is the polling interval; button 1 is the slot at 32 (80 01 00 01 becomes 80 01 00 02).
+    assert_eq!(changed, [0, 35, 253, 254]);
+    assert_eq!((after[0], after[35]), (2, 0x02));
+    assert!(crc_is_valid(&after));
 }

@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- **Logitech G502 X PLUS and other mice with profile format 5 in 255-byte sectors** ([#149](https://github.com/hex-dump/perihub/issues/149)): confirmed on real hardware by a tester over USB cable (32 writes sent, 0 refused, DPI change persisted after unplugging and switching back to the wireless receiver) — now supported on cable and experimental through a LIGHTSPEED receiver. The two undocumented `0x0F` lighting blocks of format 5 are preserved byte for byte (`tests/g502x_plus_format5.rs`, `docs/protocols/logitech-onboard-profiles.md`).
+
 ### Added
 - **Logitech MX Master 4: Action Ring thumb button (`0x01a0`) named and usable for software actions and gestures** ([#236](https://github.com/hex-dump/perihub/issues/236)): control `0x01a0`, previously shown as `Control 0x01a0`, is now named **Thumb button (Action Ring)** and can be diverted for PeriHub button actions and gestures (the mouse reports the same divertable and raw-XY flags on it as on `0x00c3`). The 0.11.1 test report's transcript is kept as a replay test (`logitech-mx-master-4-receiver.json`).
 
