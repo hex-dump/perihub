@@ -2,7 +2,8 @@ name: Tag a release
 
 # Actions → Tag a release → Run workflow, on main, once the "Version X.Y.Z" commit is pushed
 # (python3 tools/release.py bump X.Y.Z) and CI is green on it. Tags main with that version and starts
-# the release workflow, which builds the draft release. Publishing the draft stays a manual step.
+# the release workflow, which builds the draft release, and the Microsoft Store package workflow, whose
+# artifact holds the package to upload in Partner Center. Publishing the draft stays a manual step.
 on:
   workflow_dispatch:
 
@@ -50,4 +51,5 @@ jobs:
           git tag -a "v$VERSION" -m "PeriHub $VERSION"
           git push origin "v$VERSION"
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "v$VERSION"
-          echo "Tagged v$VERSION: the release workflow builds the draft." >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run msix.yml --repo "$GITHUB_REPOSITORY" --ref "v$VERSION"
+          echo "Tagged v$VERSION: the release workflow builds the draft, the Microsoft Store package workflow the package for Partner Center." >> "$GITHUB_STEP_SUMMARY"

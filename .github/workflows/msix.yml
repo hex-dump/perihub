@@ -4,11 +4,23 @@ name: Microsoft Store package
 # with a test identity and signed with a throwaway certificate, to try it on a computer, and, once the
 # repository variables hold the identity from Partner Center, packed with it and unsigned, to upload
 # to the Store (which signs it). Both are in the run's artifact.
+#
+# When a release is published (or by hand, with "Submit to the Microsoft Store" ticked), the Store package
+# also goes to Partner Center as a new submission of PeriHub (product 9PP9VPW4F327), which Microsoft
+# certifies and then publishes; the Store updates the installed copies by itself. That needs the Partner
+# Center secrets in packaging/msix/README.md; without them the job says so and stops.
 on:
   push:
     branches: ["store/**"]
     tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      submit:
+        description: Submit to the Microsoft Store (a new submission in Partner Center)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,3 +76,53 @@ jobs:
             target/msix/*.msix
             target/msix/*.cer
           if-no-files-found: error
+
+  submit:
+    name: Submit to the Microsoft Store
+    needs: msix
+    if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.submit)
+    runs-on: windows-latest
+    env:
+      PRODUCT_ID: 9PP9VPW4F327
+      TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+      SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+      CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+    steps:
+      - name: Partner Center secrets
+        id: secrets
+        shell: bash
+        run: |
+          if [ -n "$TENANT_ID" ] && [ -n "$SELLER_ID" ] && [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Not submitted: the secrets PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_SELLER_ID, PARTNER_CENTER_CLIENT_ID and PARTNER_CENTER_CLIENT_SECRET are not set (packaging/msix/README.md). Upload the package of the msix artifact in Partner Center by hand."
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.secrets.outputs.ok == 'true'
+        with:
+          name: msix
+          path: msix
+
+      # Installs the Microsoft Store Developer CLI (msstore).
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: steps.secrets.outputs.ok == 'true'
+
+      # A new submission with this package only: the listing, screenshots and answers stay those of the last
+      # one. A draft left in Partner Center is replaced. Microsoft certifies it, usually within a day, then
+      # publishes it.
+      - name: New submission
+        if: steps.secrets.outputs.ok == 'true'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem msix -Filter 'PeriHub_*_x64.msix' | Where-Object { $_.Name -notlike '*-test.msix' } | Select-Object -First 1
+          if (-not $package) {
+            Write-Output "::error::No Store package in the artifact: the repository variables MSIX_IDENTITY_NAME, MSIX_PUBLISHER and MSIX_PUBLISHER_DISPLAY_NAME are not set"
+            exit 1
+          }
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          msstore publish $package.FullName -id $env:PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Submitted $($package.Name) to the Microsoft Store: Partner Center shows the certification." >> $env:GITHUB_STEP_SUMMARY

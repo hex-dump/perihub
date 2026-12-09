@@ -4,7 +4,7 @@
 
 The Windows installers (`PeriHub_…_x64-setup.exe` and `PeriHub_…_x64_en-US.msi`) are not code-signed, so SmartScreen may warn when you run them (**More info → Run anyway**). PeriHub applied to [SignPath Foundation](https://signpath.org) for its free code signing for open source projects and was not accepted.
 
-PeriHub from the Microsoft Store (an MSIX package, [packaging/msix](packaging/msix)) is signed by Microsoft when the Store publishes it.
+[PeriHub from the Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327) (an MSIX package, [packaging/msix](packaging/msix)) is signed by Microsoft when the Store publishes it.
 
 ## Linux
 
