@@ -67,6 +67,7 @@ pub const BY_HAND: &[UsbConfirmation] = &[
 pub const MEMORY: &[MemoryConfirmation] = &[
     memory(2, 256, 0, ""),
     memory(3, 255, 15, "Fomius"),
+    memory(5, 255, 149, "noNyve"),
 ];
 
 /// Whether a tester confirmed the device with this USB id.

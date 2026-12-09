@@ -1803,13 +1803,12 @@ mod tests {
         assert_eq!(support(g403, &format_1, false, false), read_only, "the command line");
         assert_eq!(support(g403, &format_1, true, true), read_only, "through a receiver");
 
-        // Format 5 (the G502 X PLUS of issue #149, 255-byte sectors): the same layout where PeriHub writes, the
-        // profile checked byte for byte (crates/perihub-core/tests/g502x_plus_format5.rs). Experimental with the
-        // cable, read-only through a receiver until a tester confirms it, as for formats 1 and 4.
+        // Format 5 (the G502 X PLUS of issue #149, 255-byte sectors): confirmed on real hardware by a tester,
+        // so it is supported with the cable and experimental through a receiver, just like formats 2 and 3.
         let format_5 = OnboardInfo { profile_format: 5, sector_size: 255, ..g502.clone() };
-        assert_eq!(support(g403, &format_5, false, true), experimental);
-        assert_eq!(support(g403, &format_5, false, false), read_only, "the command line");
-        assert_eq!(support(g403, &format_5, true, true), read_only, "through a receiver");
+        assert_eq!(support(g403, &format_5, false, true), supported);
+        assert_eq!(support(g403, &format_5, false, false), supported, "the command line");
+        assert_eq!(support(g403, &format_5, true, true), over_radio, "through a receiver");
 
         // Memories PeriHub cannot write.
         for format in [0, 6, 7, 10] {
@@ -2657,14 +2656,15 @@ mod tests {
     }
 
     #[test]
-    fn a_g502_x_plus_with_profile_format_5_is_saved_to_as_an_experimental_feature_with_its_cable_only() {
-        // With the cable: experimental, the interface's undo armed, and a save changes one DPI level and the CRC.
+    fn a_g502_x_plus_with_profile_format_5_is_supported_on_cable_and_experimental_through_a_receiver() {
+        // With the cable: confirmed (format 5 in 255-byte sectors, issue #149), so saving is supported
+        // (no 15-second undo) and changes one DPI level and the CRC.
         let (mut task, sim) = open_sim(format_5(), G502_X_PLUS, true);
-        assert!(!task.info.verified && task.info.writable && task.info.writable_format && task.info.experimental);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && !task.info.experimental);
         let before = sim.lock().unwrap().user.clone();
         let state = task.state().unwrap();
         task.save_profile(2, &edited(&state, 2)).unwrap();
-        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+        assert!(!task.pending_undo_path().exists(), "confirmed cable saves do not arm the experimental undo");
         {
             let mouse = sim.lock().unwrap();
             assert_eq!(mouse.written, [2]);
@@ -2672,16 +2672,20 @@ mod tests {
             let changed: Vec<usize> = (0..255).filter(|&i| mouse.user[2][i] != before[2][i]).collect();
             assert_eq!(changed, [3, 4, 253, 254]);
         }
-        task.undo_last_write().unwrap();
-        assert_eq!(sim.lock().unwrap().user, before, "the backup goes back");
         forget_test_files();
 
-        // Not allowed in the interface settings, or from the command line: read-only.
+        // Confirmed format: writable from the command line on its cable too.
         let (task, _) = open_sim(format_5(), G502_X_PLUS, false);
-        assert!(!task.info.writable && task.info.writable_format);
-        // Through the receiver (the report of #149): read-only until a tester confirms format 5 with the cable.
-        let (task, _) = open_sim_through(format_5(), G502_X_PLUS, true, true);
-        assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && !task.info.experimental);
+        // Through the receiver (the report of #149): experimental saves with backup and 15-second undo.
+        let (mut task, sim) = open_sim_through(format_5(), G502_X_PLUS, true, true);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && task.info.experimental);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed through a receiver");
+        task.undo_last_write().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before, "the backup goes back");
         forget_test_files();
     }
 
