@@ -3,8 +3,9 @@
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
 //! has answered the reads with PeriHub 0.9.7 as documented.
 //!
-//! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard) and `320f:5000` (the
-//! same controller and writes in OpenRGB, and a keyboard that answered the reads) may be changed, as an experimental
+//! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
+//! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
+//! and a Glorious GMMK TKL, issue #218) may be changed, as an experimental
 //! feature that stays in the keyboard's flash: the lighting header (mode, brightness, speed, colour, direction and
 //! random colour), the colours per key of the Custom mode, and the entries of the key table that hold a key, a
 //! modifier or a media usage. The Fn key, entries no source describes and every other offset are never written.
@@ -62,6 +63,9 @@ const _: () = assert!((LEDS * 3).is_multiple_of(COLOR_PACKET) && COLOR_PACKET <=
 const MAX_BRIGHTNESS: u8 = 4;
 const MAX_SPEED: u8 = 5;
 const MAX_DIRECTION: u8 = 3;
+/// What a GMMK TKL (`320f:5064`, issue #218) holds in the direction and random colour bytes after its own Fn
+/// shortcuts set them: no source writes it, so it is only offered back, as the keyboard's own value.
+const KEYBOARD_OWN: u8 = 0xFF;
 /// One step of the brightness, in percent.
 const STEP: u8 = 25;
 const SPEED: &str = "speed";
@@ -165,7 +169,7 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x505B], "RGB keyboard 320f 505b", OPENEVISION),
     keyboard(0x320F, &[0x5000], "RGB keyboard 320f 5000", EDIT),
     keyboard(0x320F, &[0x502A], "RGB keyboard 320f 502a", READ),
-    keyboard(0x320F, &[0x5064], "RGB keyboard 320f 5064", READ),
+    keyboard(0x320F, &[0x5064], "RGB keyboard 320f 5064", EDIT),
     keyboard(0x320F, &[0x5078], "RGB keyboard 320f 5078", READ),
     keyboard(0x320F, &[0x5084], "RGB keyboard 320f 5084", READ),
     keyboard(0x320F, &[0x5041], "RGB keyboard 320f 5041", PROFILED),
@@ -286,6 +290,12 @@ fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
         ..Default::default()
     };
     (settings, problems)
+}
+
+/// A direction or random colour byte PeriHub may write: a value the sources write (0 to `max`), or the keyboard's own
+/// 255.
+fn known(value: u8, max: u8) -> bool {
+    value <= max || value == KEYBOARD_OWN
 }
 
 fn mode_name(mode: u8) -> String {
@@ -499,9 +509,10 @@ impl Evision {
         }
         let header: [u8; HEADER] = read_config(io, at, HEADER)?.try_into().expect("8 bytes");
         let (mut settings, problems) = decode(&header);
-        // Direction and random colour are changed where they read as the sources write them.
-        let direction = (self.full() && header[3] <= MAX_DIRECTION).then_some(header[3]);
-        let random = (self.full() && header[4] <= 1).then_some(header[4]);
+        // Direction and random colour are changed where they read as the sources write them, or as the keyboard's
+        // own shortcuts leave them (255).
+        let direction = (self.full() && known(header[3], MAX_DIRECTION)).then_some(header[3]);
+        let random = (self.full() && known(header[4], 1)).then_some(header[4]);
         details.push(("Lighting mode".into(), mode_name(header[0])));
         match direction {
             Some(d) => _ = settings.options.insert(DIRECTION.into(), u16::from(d)),
@@ -581,21 +592,22 @@ impl Evision {
                         .map(|(v, l)| (v, l.to_string()))
                         .to_vec(),
                 }];
-                if direction.is_some() {
-                    options.push(Choice {
-                        id: DIRECTION,
-                        label: "Direction",
-                        values: [(0, "0 (left)"), (1, "1 (right)"), (2, "2 (up)"), (3, "3 (down)")]
+                if let Some(d) = direction {
+                    let mut values: Vec<(u16, String)> =
+                        [(0, "0 (left)"), (1, "1 (right)"), (2, "2 (up)"), (3, "3 (down)")]
                             .map(|(v, l)| (v, l.to_string()))
-                            .to_vec(),
-                    });
+                            .to_vec();
+                    if d == KEYBOARD_OWN {
+                        values.push((KEYBOARD_OWN.into(), "255 (as the keyboard set it)".into()));
+                    }
+                    options.push(Choice { id: DIRECTION, label: "Direction", values });
                 }
-                if random.is_some() {
-                    options.push(Choice {
-                        id: RANDOM,
-                        label: "Random colour",
-                        values: vec![(0, "Off".into()), (1, "On".into())],
-                    });
+                if let Some(r) = random {
+                    let mut values = vec![(0, "Off".into()), (1, "On".into())];
+                    if r == KEYBOARD_OWN {
+                        values.push((KEYBOARD_OWN.into(), "On (255, as the keyboard set it)".into()));
+                    }
+                    options.push(Choice { id: RANDOM, label: "Random colour", values });
                 }
                 reading.limits = Limits {
                     options,
@@ -639,7 +651,7 @@ impl Evision {
         let option = |id: &str, max: u8| -> Result<Option<u8>> {
             match (from.options.get(id), to.options.get(id)) {
                 (None, None) => Ok(None),
-                (Some(_), Some(&v)) if v <= u16::from(max) => Ok(Some(v as u8)),
+                (Some(_), Some(&v)) if u8::try_from(v).is_ok_and(|v| known(v, max)) => Ok(Some(v as u8)),
                 _ => Err(Error::Invalid(id.to_string())),
             }
         };
@@ -1346,14 +1358,14 @@ mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted.len(), ids.len(), "no id twice");
-        // Only the ids OpenEVision tried (505b) or a keyboard answered as documented (5000, issue #117) may have
-        // their lighting changed; the newer layout is only read.
+        // Only the ids OpenEVision tried (505b) or a keyboard answered as documented (5000, issue #117; 5064,
+        // issue #218) may have their lighting changed; the newer layout is only read.
         let edits: Vec<_> = MODELS
             .iter()
             .filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.edit))
             .map(|m| (m.vendor_id, m.product_ids[0]))
             .collect();
-        assert_eq!(edits, [(0x320F, 0x505B), (0x320F, 0x5000)]);
+        assert_eq!(edits, [(0x320F, 0x505B), (0x320F, 0x5000), (0x320F, 0x5064)]);
         // Every mode only where OpenEVision sets them all.
         let all: Vec<_> = MODELS.iter().filter(|m| matches!(m.protocol, Protocol::Evision(p) if p.all_modes)).collect();
         assert_eq!(all.len(), 1);
@@ -1709,30 +1721,9 @@ mod tests {
     /// from a version that reads them).
     #[test]
     fn the_k580_reads_its_keys_from_its_own_answers() {
-        use crate::replay::{Classifier, MAIN, Replay, ReplayHid, Transcript};
-        struct NoColors(ReplayHid);
-        impl super::super::Hid for NoColors {
-            fn write(&self, data: &[u8]) -> Result<usize> {
-                if data.get(3) == Some(&READ_COLORS) { Ok(data.len()) } else { super::super::Hid::write(&self.0, data) }
-            }
-            fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
-                super::super::Hid::read_timeout(&self.0, buf, ms)
-            }
-            fn send_feature(&self, data: &[u8]) -> Result<()> {
-                self.0.send_feature(data)
-            }
-            fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.get_feature(buf)
-            }
-            fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
-                self.0.report_descriptor(buf)
-            }
-        }
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-k580.json");
-        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let (replay, collection) = replay_without_colors("evision-k580.json");
         let m = model(0x320F, 0x5000);
-        let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
-        let task = start_for_test(Box::new(NoColors(replay.collection(MAIN))), m, 0x5000, true, temp("k580")).unwrap();
+        let task = start_for_test(Box::new(collection), m, 0x5000, true, temp("k580")).unwrap();
         let info = &task.info;
         assert_eq!(info.problem, None);
         assert!(info.editable);
@@ -1759,6 +1750,113 @@ mod tests {
         assert_eq!(fixed, expected);
         assert!(info.settings.key_colors.is_empty() && info.limits.key_colors.is_none());
         assert!(!replay.sent().is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// A transcript of a report made when the id was only read, answering everything it was asked then and nothing
+    /// for the colours per key, which a read-only id is not asked.
+    struct NoColors(crate::replay::ReplayHid);
+
+    impl super::super::Hid for NoColors {
+        fn write(&self, data: &[u8]) -> Result<usize> {
+            if data.get(3) == Some(&READ_COLORS) { Ok(data.len()) } else { super::super::Hid::write(&self.0, data) }
+        }
+        fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
+            super::super::Hid::read_timeout(&self.0, buf, ms)
+        }
+        fn send_feature(&self, data: &[u8]) -> Result<()> {
+            self.0.send_feature(data)
+        }
+        fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
+            self.0.get_feature(buf)
+        }
+        fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
+            self.0.report_descriptor(buf)
+        }
+    }
+
+    fn replay_without_colors(name: &str) -> (crate::replay::Replay, NoColors) {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = format!("{}/tests/fixtures/transcripts/{name}", env!("CARGO_MANIFEST_DIR"));
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
+        let collection = NoColors(replay.collection(MAIN));
+        (replay, collection)
+    }
+
+    /// The Glorious GMMK TKL of issue #218 (`320f:5064`), answering from its 0.11.0 transcript: its first reading
+    /// (Blooming, direction and random colour 255 as its own Fn shortcuts leave them), then the latest one the tester
+    /// confirmed (Spectrum cycle, brightness 75, random colour on).
+    #[test]
+    fn the_gmmk_tkl_reads_its_lighting_from_its_own_answers() {
+        let (replay, collection) = replay_without_colors("evision-gmmk-tkl.json");
+        let mut task = start_for_test(Box::new(collection), model(0x320F, 0x5064), 0x5064, true, temp("gmmk")).unwrap();
+        let info = task.info.clone();
+        assert_eq!(info.problem, None);
+        assert!(info.editable);
+        assert!(info.details.contains(&("Lighting mode".into(), "Blooming (11)".into())), "{:?}", info.details);
+        assert!(info.details.contains(&(
+            "Key table".into(),
+            "128 entries: 106 keys, 7 modifiers, 4 media, 1 Fn, 10 not described: 2× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05, d0 a2 06, d0 a2 07, 1 more kinds".into()
+        )));
+        assert!(info.details.contains(&("Colours per key".into(), "not read: no answer".into())));
+        assert_eq!(info.settings.leds[0].mode, 11);
+        assert_eq!(info.settings.leds[0].brightness, Some(0));
+        // 255 is offered back as the keyboard's own value, next to the values the sources write.
+        assert_eq!(info.settings.options.get(DIRECTION), Some(&255));
+        assert_eq!(info.settings.options.get(RANDOM), Some(&255));
+        let values = |id: &str| -> Vec<u16> {
+            let choice = info.limits.options.iter().find(|c| c.id == id).unwrap();
+            choice.values.iter().map(|(v, _)| *v).collect()
+        };
+        assert_eq!(values(DIRECTION), [0, 1, 2, 3, 255]);
+        assert_eq!(values(RANDOM), [0, 1, 255]);
+        // Custom is not offered while the colours per key have not answered.
+        assert!(!info.limits.leds[0].modes.iter().any(|(m, _)| [15, 17, 20].contains(m)));
+        let keys = info.limits.keys.as_ref().unwrap();
+        assert_eq!(keys.factory[0], Some(KeyAction::Key { usage: 0x29 }), "Esc");
+        assert_eq!(keys.factory[4], Some(KeyAction::Modifier { bit: 0x02 }), "left Shift");
+        assert_eq!(keys.factory[7], None, "d0 a2 01 is never changed");
+        assert!(!replay.sent().is_empty());
+
+        // The latest reading: what the tester confirmed.
+        task.info().unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(task.info.details.contains(&("Lighting mode".into(), "Spectrum cycle (4)".into())));
+        assert_eq!(task.info.settings.leds[0].mode, 4);
+        assert_eq!(task.info.settings.leds[0].brightness, Some(75));
+        assert_eq!(task.info.settings.options.get(RANDOM), Some(&255));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// On the GMMK TKL the direction and random colour read 255: a change writes a value the sources write, the
+    /// undo writes 255 back, and other values stay refused.
+    #[test]
+    fn a_direction_and_random_colour_of_255_can_be_changed_and_put_back() {
+        let state = keyboard_505b();
+        state.lock().unwrap().memory[3] = 255;
+        state.lock().unwrap().memory[4] = 255;
+        let mut task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5064), 0x5064, true, temp("own")).unwrap();
+        assert_eq!(task.info.problem, None);
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 1;
+        wanted.options.insert(DIRECTION.into(), 1);
+        wanted.options.insert(RANDOM.into(), 0);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..5], [1, 4, 3, 1, 0]);
+        // Now read as 1 and 0: 255 is not offered, but the undo still writes it back.
+        let direction = task.info.limits.options.iter().find(|c| c.id == DIRECTION).unwrap();
+        assert!(!direction.values.iter().any(|(v, _)| *v == 255));
+        task.expire_undo();
+        crate::worker::DeviceTask::tick(&mut task).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..5], [6, 4, 3, 255, 255]);
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(DIRECTION.into(), 254);
+        assert!(task.change(&wanted, false, None).is_err(), "no direction 254");
+        let mut wanted = task.info.settings.clone();
+        wanted.options.insert(RANDOM.into(), 256);
+        assert!(task.change(&wanted, false, None).is_err(), "no random colour 256");
         let _ = std::fs::remove_dir_all(task.backups());
     }
 }
