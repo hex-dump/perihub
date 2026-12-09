@@ -80,7 +80,7 @@
     ],
     "verified": false,
     "writable": false,
-    "writable_format": false
+    "writable_format": true
   },
   "events": [
     {"op":"write","data":"11 01 00 1b 00 00 5a","len":20},

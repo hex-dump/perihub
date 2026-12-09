@@ -233,11 +233,20 @@ list, profile 1 and factory profile 1 byte for byte, and the tester wrote what p
   format 5. No source names effects `0x0F` and `0x10`: PeriHub shows those blocks as raw bytes. The mouse's one
   lighting zone (location 1) comes through `0x8071`, so no block is tied to it (see below).
 
-So format 5 is read like 2 to 4 (PeriHub did so already: the tester found the page right), and it stays
-**read-only**: nobody has saved to it yet, and through a receiver PeriHub saves only to a format first confirmed with
-the cable. Opening it would take a save test with the USB cable (one DPI level changed and saved, the sector read
-back, the mouse unplugged and plugged in again, the 15-second undo let run out), then
-`cargo xtask confirm --memory-format 5:255`.
+- **A save leaves the rest alone.** Reading profile 1 and writing it back unchanged gives the same 255 bytes (the
+  `0x0F` blocks are kept as raw bytes, the five blank button slots, the alternate blocks and byte 252 are not touched),
+  and changing one DPI level changes its two bytes and the CRC, nothing else; so do a polling rate and one button
+  (tests of the file above).
+
+So format 5 is written like 2 to 4: **experimental** with the USB cable (the **No warranty** box, a backup, every
+write read back, the 15-second undo), and **read-only** through a receiver until a tester confirms it with the cable
+(`cargo xtask confirm --memory-format 5:255`, which the triage script does from a clean report with the cable, see
+`WRITABLE_FORMATS` in `tools/triage.py`). That is the rule of every format nobody has saved to: the tester of
+issue #149 uses the LIGHTSPEED receiver, so the first save test needs the mouse's USB cable (one DPI level changed and
+saved, the sector read back, the mouse unplugged and plugged in again, or the 15-second undo let run out). No source
+shows a format 5 field where PeriHub writes something else, but nobody has saved to this mouse with PeriHub: the
+first save is the test. The two `0x0F` LED blocks of this mouse are not tied to its one `0x8071` zone, so a save
+leaves them as they are.
 
 ## Profile format 1 (the G502 Proteus Core)
 
