@@ -405,6 +405,7 @@ export default {
   "devices.mx.buttonsTitle": "Buttons",
   "devices.mx.changeIt": "Change it",
   "devices.mx.changeableNote": "PeriHub changes these in the {kind}'s RAM and sets them again every time it connects, while PeriHub is running. Nobody has tried them on such a {kind} yet. A program that also sets them, such as Logi Options+ or Solaar, may undo PeriHub's.",
+  "devices.mx.controlActionRing": "Thumb button (Action Ring)",
   "devices.mx.controlBack": "Back",
   "devices.mx.controlForward": "Forward",
   "devices.mx.controlGesture": "Gesture button",

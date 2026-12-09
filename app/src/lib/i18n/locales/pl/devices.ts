@@ -413,6 +413,7 @@ export default {
   "devices.mx.buttonsTitle": "Przyciski",
   "devices.mx.changeIt": "Zmień",
   "devices.mx.changeableNote": "PeriHub zmienia te ustawienia w pamięci RAM urządzenia ({kind}) i ustawia je ponownie przy każdym połączeniu, dopóki działa. Nikt jeszcze nie próbował ich na takim urządzeniu ({kind}). Program, który też je ustawia, na przykład Logi Options+ lub Solaar, może cofnąć ustawienia PeriHub.",
+  "devices.mx.controlActionRing": "Przycisk kciuka (Action Ring)",
   "devices.mx.controlBack": "Wstecz",
   "devices.mx.controlForward": "Dalej",
   "devices.mx.controlGesture": "Przycisk gestów",

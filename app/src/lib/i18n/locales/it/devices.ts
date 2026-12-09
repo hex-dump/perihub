@@ -409,6 +409,7 @@ export default {
   "devices.mx.buttonsTitle": "Pulsanti",
   "devices.mx.changeIt": "Cambia",
   "devices.mx.changeableNote": "PeriHub modifica queste impostazioni nella RAM del dispositivo ({kind}) e le reimposta a ogni collegamento, finché è in esecuzione. Nessuno le ha ancora provate su un dispositivo di questo tipo ({kind}). Un programma che le imposta a sua volta, come Logi Options+ o Solaar, può annullare quelle di PeriHub.",
+  "devices.mx.controlActionRing": "Pulsante pollice (Action Ring)",
   "devices.mx.controlBack": "Indietro",
   "devices.mx.controlForward": "Avanti",
   "devices.mx.controlGesture": "Pulsante gesto",

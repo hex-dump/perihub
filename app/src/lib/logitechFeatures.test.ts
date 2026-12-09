@@ -6,6 +6,7 @@ import type { UnsupportedReceiverDevice } from "./api";
 import {
   capabilities,
   canonicalEffect,
+  controlName,
   gkeysUsable,
   kindIcon,
   kindName,
@@ -78,6 +79,10 @@ describe("capabilities", () => {
     ]);
     // 1821 and 1bc0: no public source says what they do.
     expect(found.others).toBe(2);
+  });
+
+  it("names the MX Master 4 Action Ring thumb button (0x01a0, issue #236)", () => {
+    expect(controlName(0x01a0)).toBe("Thumb button (Action Ring)");
   });
 
   it("names a capability once, whichever of its ids the device has", () => {

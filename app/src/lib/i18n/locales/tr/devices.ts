@@ -405,6 +405,7 @@ export default {
   "devices.mx.buttonsTitle": "Düğmeler",
   "devices.mx.changeIt": "Değiştir",
   "devices.mx.changeableNote": "PeriHub bunları {kind} RAM'inde değiştirir ve PeriHub çalışırken cihaz her bağlandığında yeniden ayarlar. Henüz kimse bunları böyle bir {kind} üzerinde denemedi. Bunları ayarlayan başka bir program, örneğin Logi Options+ veya Solaar, PeriHub'ın ayarlarını geri alabilir.",
+  "devices.mx.controlActionRing": "Başparmak düğmesi (Action Ring)",
   "devices.mx.controlBack": "Geri",
   "devices.mx.controlForward": "İleri",
   "devices.mx.controlGesture": "Hareket düğmesi",

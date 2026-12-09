@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### Added
+- **Logitech MX Master 4: Action Ring thumb button (`0x01a0`) named and usable for software actions and gestures** ([#236](https://github.com/hex-dump/perihub/issues/236)): control `0x01a0`, previously shown as `Control 0x01a0`, is now named **Thumb button (Action Ring)** and can be diverted for PeriHub button actions and gestures (the mouse reports the same divertable and raw-XY flags on it as on `0x00c3`). The 0.11.1 test report's transcript is kept as a replay test (`logitech-mx-master-4-receiver.json`).
+
 ### Fixed
 - **A Redragon K580 (`320f:5000`) whose lighting brightness reads 5 is no longer read as "unexpected answer"** ([#117](https://github.com/hex-dump/perihub/issues/117)): the tester's header was `06 05 03 00 00 ff 00 ff` (Static, brightness 5, speed 3, #ff00ff), and PeriHub 0.9.8, which took 0 to 4 from OpenRGB and OpenEVision as the only range, turned the changes off. A brightness of 5 is now accepted, shown as 100 %, and written back as 5 unless the brightness is changed; anything over 5 still makes the page read-only. The replay test `evision-k580.json` now plays the 0.9.8 report, with the colours per key.
 - **The reminder bot closes the issues that stay without an answer**: it now also recognizes as a request what the maintainer writes without a question mark ("If you can …", "it would help …", "tell me …", "is still what I need", "If you'd like to help …", "a new **Test my device** report …"), so those issues get the "waiting for reporter" label and the reminder; and an issue whose only reminder had no closing warning (a `test/…` branch or another label held it then) gets one more reminder, with the warning, when it can be closed. Times and safe labels are unchanged.
