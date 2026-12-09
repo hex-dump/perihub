@@ -19,12 +19,11 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x64-setup.exe">Windows installer</a> ·
-  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub-0.11.0-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub-0.11.1-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -52,7 +51,7 @@
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count all -->348<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->248<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->348<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->248<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->62<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -101,7 +100,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 
 ## Quick start
 
-1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows, or PeriHub from the [Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327); the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
+1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows; the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
 2. **Quit the maker's app** (G HUB, GG, iCUE, Synapse…) and turn off its autostart: two programs talking to the same device get in each other's way.
 3. **Open PeriHub**: your devices appear in the sidebar. Not there? Its **Send a report** page helps you ask for them.
 
@@ -134,7 +133,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Lamzu Atlantis** on its USB cable | 👁 Read-only |
 | <!-- generated: count coolermaster -->4<!-- end generated --> **Cooler Master mice** (MM530, MM711, MM720, MM730) | 🧪 Lighting only: colour, brightness and mode can be saved at your own risk |
 | **EVGA X12, X20** with a cable | 🧪 Lighting only: on the X12 colour, brightness and off can be saved at your own risk; the X20 is read-only |
-| **EVision keyboards** (<!-- generated: count EVision -->14<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b` and `320f:5000` (a Redragon K580) the lighting, the colours per key and the key assignments can be changed at your own risk; the other ids are read only. Not opened on Linux (the interface also carries what is typed) |
+| **EVision keyboards** (<!-- generated: count EVision -->14<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b`, `320f:5000` (a Redragon K580) and `320f:5064` (a Glorious GMMK TKL) the lighting, the colours per key and the key assignments can be changed at your own risk; the other ids are read only. Not opened on Linux (the interface also carries what is typed) |
 | **Roccat Kone Pure, Kone XTD, Kone EMP** | 👁 Profile in use, DPI levels and polling rate |
 | **Keyboards with QMK firmware**: every Vial keyboard, and VIA keyboards you turn on | 🧪 Read; lighting can be changed at your own risk, keymaps are left to VIA and Vial |
 
@@ -142,7 +141,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -304,7 +303,7 @@ The lighting of two **EVGA mice** is supported from facts in [OpenRGB](https://g
 <details>
 <summary><b>EVision keyboards</b></summary>
 
-Keyboards on an **EVision controller** (sold as Surmen, Ajazz, Redragon, Tecware and many other brands) are supported from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision), a Windows app that tried them on a `320f:505b`, with no code copied. PeriHub reads the lighting in use and counts the key table; on `320f:505b` and `320f:5000` it changes, with **Save to memory**, after the **No warranty** box, with the same backup, read-back and 15-second undo (every change stays in the keyboard), the mode, brightness, colour, speed, direction and random colour, the **colours per key**, and the **key assignments** (a key, a modifier or a media key; never Fn). Macros, the macro keys, onboard profiles, the Fn layers and the polling rate wait for captures: no source documents them. **On Linux these keyboards are not opened**: their vendor collection shares an interface with the keyboard's own, and a udev rule would let any program read what is typed.
+Keyboards on an **EVision controller** (sold as Surmen, Ajazz, Redragon, Tecware and many other brands) are supported from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision), a Windows app that tried them on a `320f:505b`, with no code copied. PeriHub reads the lighting in use and counts the key table; on `320f:505b`, `320f:5000` and `320f:5064` it changes, with **Save to memory**, after the **No warranty** box, with the same backup, read-back and 15-second undo (every change stays in the keyboard), the mode, brightness, colour, speed, direction and random colour, the **colours per key**, and the **key assignments** (a key, a modifier or a media key; never Fn). Macros, the macro keys, onboard profiles, the Fn layers and the polling rate wait for captures: no source documents them. **On Linux these keyboards are not opened**: their vendor collection shares an interface with the keyboard's own, and a udev rule would let any program read what is typed.
 
 </details>
 
@@ -336,10 +335,6 @@ Get the file for your system from the [releases page](https://github.com/hex-dum
 **Verify a download** (releases from the first one with build provenance on): `gh attestation verify FILE -R hex-dump/perihub` checks that GitHub Actions built the file from this repository. The release also has `SHA256SUMS.txt` (`sha256sum -c --ignore-missing SHA256SUMS.txt`), and `.sig` files that PeriHub's updater checks. See [code signing](CODE_SIGNING.md).
 
 ### Windows
-
-**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
-
-**With the installer**:
 
 1. Download `PeriHub_…_x64-setup.exe` and run it.
 2. The installer is not code-signed yet ([code signing policy](CODE_SIGNING.md)). If SmartScreen blocks it, click **More info → Run anyway**.
@@ -382,11 +377,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: install the
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.11.0: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.11.1: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.11.0/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.11.1/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 

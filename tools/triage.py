@@ -670,6 +670,17 @@ SHOWS_CORSAIR_LIGHTING = (
     "Corsair: experimental lighting showed the colour, and the device went back to its own lighting when it was turned off",
     "Corsair: every button or key kept working while experimental lighting was on",
 )
+# Logitech keyboards PeriHub drives itself, with no HID++ memory behind them (the G213: lighting sent one setting at a
+# time, which the keyboard does not keep). No box of "What PeriHub shows correctly" is about a Logitech keyboard, so
+# what confirms one is a change the tester saw take effect: the generic saving box the tester of issue #232 ticked,
+# or the "Other brands" one for Apply, which says the same. The report itself must say changes were on and that
+# PeriHub sent some writes and none was refused.
+LOGITECH_KEYBOARDS = {"g213"}
+CHANGE_TOOK_EFFECT = (
+    "A change I saved took effect on the device",
+    "Other brands: a change made with Apply took effect",
+)
+WRITES_SENT = re.compile(r"^Writes this session: (\d+) sent, 0 refused\b")
 SHOWS_MOUSE = (
     "Logitech mouse: profiles (number of profiles, which one is active)",
     "Logitech mouse: DPI levels and the default level",
@@ -775,7 +786,8 @@ def tried_clean(lines: list[str]) -> bool:
 
 
 def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict]) -> dict | None:
-    """A test report of a mouse or keyboard of another brand, or a Corsair one, nobody had confirmed."""
+    """A test report of a mouse or keyboard of another brand, a Corsair one, or a Logitech keyboard PeriHub drives
+    itself (LOGITECH_KEYBOARDS), nobody had confirmed."""
     found = DEVICE_LINE.match(lines[1]) if len(lines) > 1 else None
     if not found or found.group(3) != usb_id(answers.get("USB ID (vendor:product)", "")):
         return None
@@ -797,6 +809,14 @@ def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict
         needed = set() if tried_clean(lines) else {SHOWS_OTHER}
         if not any(line in CHANGES_OK for line in lines):
             return None
+    elif d["family"] in LOGITECH_KEYBOARDS:
+        # Changes on, at least one write sent and none refused, and the tester saw one take effect.
+        sent = next((m for m in map(WRITES_SENT.match, lines) if m), None)
+        if "Changes: available (experimental)" not in lines or not sent or int(sent.group(1)) == 0:
+            return None
+        if not ticked(answers.get("Saving, if you tried it", "")) & set(CHANGE_TOOK_EFFECT):
+            return None
+        needed = set()
     else:
         return None
     if not needed <= boxes or trouble_in(lines):

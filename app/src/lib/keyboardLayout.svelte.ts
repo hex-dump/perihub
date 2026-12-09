@@ -225,12 +225,19 @@ export function layoutSources(layout: KeyboardLayout, device: DeviceLayout | nul
   return t("devices.layout.sources", { shape, legends, unknown, notDrawn });
 }
 
+/** The system's name for the layout, with the Windows keyboard type when it was read ("040c040c, keyboard type 7, subtype 0"). */
+function systemName(system: SystemLayout): string {
+  const kind = system.keyboard_type !== undefined ? `, keyboard type ${system.keyboard_type}` : "";
+  const subtype = system.keyboard_subtype !== undefined ? `, subtype ${system.keyboard_subtype}` : "";
+  return `${system.name}${kind}${subtype}`;
+}
+
 /** The test report's line: what is shown, and where it comes from. Layout names only, nothing personal. */
 export function layoutReport(key: string | null, device: DeviceLayout | null | undefined, system = layouts.system): string {
   const layout = keyboardLayout(key, device, system);
   const detected = keyboardLayout(null, device, system);
   const read = device ? device.read + (device.region ? ` (${device.region})` : "") : "no read";
-  const os = system ? `${system.name} (${system.source})` : "not read";
+  const os = system ? `${systemName(system)} (${system.source})` : "not read";
   const chosen = layout.physicalFrom === "you" || layout.legendsFrom === "you" ? `; detected: ${layoutName(detected, english)}` : "";
   return `Keyboard layout: ${layoutName(layout, english)}, ${layoutStatus(layout, english)}${chosen}; keyboard: ${read}; system: ${os}`;
 }

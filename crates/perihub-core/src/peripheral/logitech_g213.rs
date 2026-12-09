@@ -9,7 +9,8 @@
 //! does store, is not sent (see the protocol page).
 //!
 //! What PeriHub reads is the root feature of HID++ 2.0: the protocol version, and where the keyboard lists the
-//! colour LED effects (`8070`). The lighting commands go to index `0c` in every source, so they are sent only if the
+//! colour LED effects (`8070`). If it lists device information (`0003`) at index 02, as the keyboard of issue #232
+//! did, its firmware is read from it. The lighting commands go to index `0c` in every source, so they are sent only if the
 //! keyboard lists `8070` there.
 //!
 //! On Linux one hidraw node carries every collection of an interface, so the node of interface 1 also carries what
@@ -48,6 +49,10 @@ const SET_EFFECT: u8 = 0x3A;
 /// Root functions 1 and 0, software id a.
 const PROTOCOL_VERSION: u8 = 0x1A;
 const FEATURE_INDEX: u8 = 0x0A;
+/// Where the keyboard of issue #232 lists device information (0003), and its function 1, software id a: the firmware
+/// of an entity. It is only sent if the keyboard lists 0003 at that index.
+const DEVICE_INFO: u8 = 0x02;
+const FIRMWARE: u8 = 0x1A;
 const PING_VALUE: u8 = 0x5A;
 /// How long the keyboard has to answer one request.
 const TIMEOUT: Duration = Duration::from_millis(1000);
@@ -115,12 +120,13 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: two reads of the root feature, and the lighting commands for the whole keyboard and
+/// Everything PeriHub may send: the reads of the root feature, one of device information, and the lighting commands for the whole keyboard and
 /// each area, by area and effect. Everything else at feature index 0c, such as the startup effect, the stored byte of
 /// an effect and every function other than 3, is left out.
 pub const COMMANDS: &[Command] = &[
     read(&[LONG, DEVICE, ROOT, PROTOCOL_VERSION], "read HID++ version"),
     read(&[LONG, DEVICE, ROOT, FEATURE_INDEX], "read feature index"),
+    read(&[LONG, DEVICE, DEVICE_INFO, FIRMWARE], "read a firmware"),
     change(&[LONG, DEVICE, LIGHTING, SET_EFFECT, 0, OFF], "lighting off"),
     change(&[LONG, DEVICE, LIGHTING, SET_EFFECT, 0, FIXED], "colour, whole keyboard"),
     change(&[LONG, DEVICE, LIGHTING, SET_EFFECT, 1, FIXED], "colour, left area"),
@@ -247,6 +253,8 @@ struct Probe {
     version: (u8, u8),
     lighting: Option<Listed>,
     others: Vec<(u16, &'static str, Option<Listed>)>,
+    /// "KBD 01.02.0015", one for each firmware entity the keyboard lists.
+    firmware: Vec<String>,
 }
 
 impl Probe {
@@ -282,6 +290,17 @@ impl Probe {
             ("Other features".into(), others.join("; ")),
         ]
     }
+}
+
+/// The firmware, if the keyboard lists device information (0003) where the request is sent. A keyboard that does not
+/// answer it leaves the firmware unread: it is only shown.
+fn firmware(io: &mut Io, others: &[(u16, &'static str, Option<Listed>)]) -> Vec<String> {
+    let listed = others.iter().any(|&(id, _, found)| id == 0x0003 && found.is_some_and(|l| l.index == DEVICE_INFO));
+    if !listed {
+        return Vec::new();
+    }
+    crate::hidpp::firmware_from_entities(|n| Ok(exchange(io, &request(DEVICE_INFO, FIRMWARE, &[n]))?[4..].to_vec()))
+        .unwrap_or_default()
 }
 
 /// A reading of a keyboard whose answers do not look as documented: it is only shown.
@@ -470,10 +489,12 @@ impl Driver for G213 {
                     others.push((id, name, found));
                 }
             }
-            self.probe = Some(Probe { version, lighting, others });
+            let firmware = firmware(io, &others);
+            self.probe = Some(Probe { version, lighting, others, firmware });
         }
         let probe = self.probe.as_ref().expect("probed above");
-        Ok(Reading { details: probe.details(), problem: probe.problem(), ..Default::default() })
+        let firmware = (!probe.firmware.is_empty()).then(|| probe.firmware.join(", "));
+        Ok(Reading { details: probe.details(), problem: probe.problem(), firmware, ..Default::default() })
     }
 
     fn apply(&mut self, _io: &mut Io, _from: &Settings, _to: &Settings) -> Result<()> {
@@ -516,6 +537,12 @@ mod tests {
                     };
                     answer[4..7].copy_from_slice(&[index, 0, 0]);
                 }
+                // Device information, function 1: two firmware entities, then an error for the third.
+                (DEVICE_INFO, FIRMWARE) => match req[4] {
+                    0 => answer[4..12].copy_from_slice(&[0, b'K', b'B', b'D', 0x01, 0x02, 0x00, 0x15]),
+                    1 => answer[4..12].copy_from_slice(&[3, b'B', b'O', b'T', 0x01, 0x00, 0x00, 0x05]),
+                    _ => answer[2..6].copy_from_slice(&[ERROR, DEVICE_INFO, FIRMWARE, 0x02]),
+                },
                 _ => {}
             }
             vec![answer]
@@ -562,10 +589,45 @@ mod tests {
             ids,
             ["colour", "area-1", "area-2", "area-3", "area-4", "area-5", "breathing", "effect", "speed", "brightness"]
         );
-        // Reading only reads: the root feature, nothing at index 0c.
+        // Reading only reads: the root feature and the firmware, nothing at index 0c.
         for report in hid.sent() {
-            assert_eq!(report[..3], [LONG, DEVICE, ROOT], "{report:02x?}");
+            let firmware = report[..4] == [LONG, DEVICE, DEVICE_INFO, FIRMWARE];
+            assert!(report[..3] == [LONG, DEVICE, ROOT] || firmware, "{report:02x?}");
         }
+    }
+
+    #[test]
+    fn the_firmware_is_read_where_the_keyboard_lists_device_information() {
+        let hid = keyboard(LIGHTING);
+        let task = start(&hid, "firmware");
+        assert_eq!(task.info.firmware.as_deref(), Some("KBD 01.02.0015, BOT 01.00.0005"));
+        // One request for each entity up to the error, and only once: the probe is kept for the next passes.
+        let asked: Vec<u8> = hid.sent().iter().filter(|r| r[2] == DEVICE_INFO).map(|r| r[4]).collect();
+        assert_eq!(asked, [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_keyboard_that_lists_device_information_elsewhere_is_not_asked_for_its_firmware() {
+        let hid = FakeHid::new(|req| {
+            let mut answer = req.to_vec();
+            match (req[2], req[3]) {
+                (0x00, PROTOCOL_VERSION) => answer[4..6].copy_from_slice(&[4, 2]),
+                (0x00, FEATURE_INDEX) => {
+                    let index = match u16::from_be_bytes([req[4], req[5]]) {
+                        0x8070 => LIGHTING,
+                        0x0003 => 0x05,
+                        _ => 0,
+                    };
+                    answer[4..7].copy_from_slice(&[index, 0, 0]);
+                }
+                _ => {}
+            }
+            vec![answer]
+        });
+        hid.0.lock().unwrap().numbered_output = true;
+        let task = start(&hid, "firmware-elsewhere");
+        assert_eq!(task.info.firmware, None);
+        assert!(hid.sent().iter().all(|r| r[2] == ROOT), "{:02x?}", hid.sent());
     }
 
     #[test]
