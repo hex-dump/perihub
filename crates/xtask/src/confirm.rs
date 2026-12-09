@@ -450,7 +450,9 @@ mod tests {
         assert!(check(&memory(3, 255), &[], &seeded).unwrap_err().contains("tested already"));
         // Format 4 (the G903 HERO's, issue #115) is written like 2 and 3, and waits for a tester.
         assert!(check(&memory(4, 255), &[], &seeded).is_ok());
-        assert!(check(&memory(5, 255), &[], &seeded).unwrap_err().contains("does not write"));
+        // Format 5 (the G502 X PLUS's, issue #149) the same; format 6 is not written.
+        assert!(check(&memory(5, 255), &[], &seeded).is_ok());
+        assert!(check(&memory(6, 255), &[], &seeded).unwrap_err().contains("does not write"));
         assert!(check(&memory(2, 512), &[], &seeded).unwrap_err().contains("does not write"));
     }
 

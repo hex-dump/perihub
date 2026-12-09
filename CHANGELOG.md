@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Added
+- **G502 X PLUS and other mice with profile format 5: saving as an experimental feature** ([#149](https://github.com/hex-dump/perihub/issues/149)): the profiles of the G502 X PLUS were checked byte by byte in 0.9.9 and match the layout of formats 2 to 4, with the CRC in the last two bytes; format 5 stayed read-only only because nobody had saved to it. It is now written like formats 1 to 4: experimental with the USB cable (the **No warranty** box, a backup, every write read back, the 15-second undo), and read-only through a LIGHTSPEED receiver until a tester confirms it with the cable. Reading a profile of the report and writing it back changes no byte, and changing one DPI level, the polling rate or a button changes only those bytes and the CRC (`tests/g502x_plus_format5.rs`). The two lighting blocks of that profile, which the sources do not describe, are kept byte for byte. A clean test report with the cable now confirms format 5 by itself (docs/protocols/logitech-onboard-profiles.md).
+
 ## 0.11.1 — 2026-12-09
 
 PeriHub is now in the Microsoft Store, signed by Microsoft and updated by the Store. The Logitech PRO K/DA gets a page of its own on Windows, with its lighting zones, starlight, colours per key, polling rate and Fn inversion as experimental changes, and the Glorious GMMK TKL (EVision `320f:5064`) can now change its lighting, colours per key and keys. The Logitech G213 Prodigy is confirmed by a tester and is now supported, and its firmware is read. Copy report works on Linux, app profiles leave a busy wireless mouse alone, the G502 LIGHTSPEED has its real name, and the keyboard shape on Windows is no longer taken for Japanese on other layouts.
