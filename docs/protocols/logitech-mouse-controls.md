@@ -33,6 +33,7 @@ This page says what PeriHub sends to each, in its own words. The code is `crates
   (the controls, their information and reporting) and a function that sets a control's reporting.
 - OpenLogi and Mouser were not used: nothing here comes from them.
 - The test report of issue #179: the feature table and the indexes above.
+- The test report of [issue #236](https://github.com/hex-dump/perihub/issues/236) (`crates/perihub-core/tests/fixtures/transcripts/logitech-mx-master-4-receiver.json`): an MX Master 4 on a Logi Bolt receiver (`046d:c548`, wireless id `b042`), which uses `0x2111` (SmartShift enhanced) and exposes control `0x01a0` (flags `0x0531`, reprogrammable, divertable, raw XY) for its thumb Action Ring button.
 
 Nothing here comes from Logi Options+ or any other official software.
 
@@ -90,7 +91,7 @@ report asks.
 
 ## Buttons done by PeriHub (experimental)
 
-On the MX Master 3S For Business, only Back, Forward and Gesture are eligible. A control the device says is divertable (control flag `0x20`) can send its presses to PeriHub instead of doing
+On the MX Master 3S For Business, Back, Forward and Gesture (`0x00c3`) are eligible; on the MX Master 4, its thumb Action Ring button (`0x01a0`, which reports the same divertable and raw XY flags) is eligible too. A control the device says is divertable (control flag `0x20`) can send its presses to PeriHub instead of doing
 its own action: PeriHub then does what the user chose (a key or shortcut, a media key, a mouse button, a DPI
 change), as Logi Options+ does. It only works while PeriHub runs.
 

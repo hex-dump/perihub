@@ -405,6 +405,7 @@ export default {
   "devices.mx.buttonsTitle": "Tasten",
   "devices.mx.changeIt": "Ändern",
   "devices.mx.changeableNote": "PeriHub ändert diese Einstellungen im Arbeitsspeicher der {kind} und stellt sie bei jeder Verbindung erneut ein, solange PeriHub läuft. Noch niemand hat sie mit einer solchen {kind} ausprobiert. Ein Programm, das sie ebenfalls einstellt, etwa Logi Options+ oder Solaar, kann die Einstellungen von PeriHub rückgängig machen.",
+  "devices.mx.controlActionRing": "Daumentaste (Action Ring)",
   "devices.mx.controlBack": "Zurück",
   "devices.mx.controlForward": "Vorwärts",
   "devices.mx.controlGesture": "Gestentaste",

@@ -23,7 +23,9 @@
   let picked = $state(0);
   const cid = $derived(available.includes(picked) ? picked : available[0]);
   const isThumb = $derived(cid === THUMB_WHEEL);
-  const gestureButton = $derived(cid === 0xc3 && !!((controls.find(c => c.cid === cid)?.flags ?? 0) & 0x100));
+  const gestureButton = $derived(
+    (cid === 0xc3 || cid === 0x01a0) && !!((controls.find(c => c.cid === cid)?.flags ?? 0) & 0x100),
+  );
   let app = $state("");
   let gesture = $state<NonNullable<ButtonRule["gesture"]> | "press">("press");
   let type = $state<SoftwareButtonAction["type"]>("keys");

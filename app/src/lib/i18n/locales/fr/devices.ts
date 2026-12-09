@@ -409,6 +409,7 @@ export default {
   "devices.mx.buttonsTitle": "Boutons",
   "devices.mx.changeIt": "Modifier",
   "devices.mx.changeableNote": "PeriHub modifie ces réglages dans la RAM de l'appareil ({kind}) et les applique de nouveau à chaque connexion, tant que PeriHub est lancé. Personne ne les a encore essayés sur un tel appareil. Un programme qui les règle aussi, comme Logi Options+ ou Solaar, peut annuler ceux de PeriHub.",
+  "devices.mx.controlActionRing": "Bouton du pouce (Action Ring)",
   "devices.mx.controlBack": "Précédent",
   "devices.mx.controlForward": "Suivant",
   "devices.mx.controlGesture": "Bouton de gestes",

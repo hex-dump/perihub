@@ -409,6 +409,7 @@ export default {
   "devices.mx.buttonsTitle": "Botões",
   "devices.mx.changeIt": "Alterar",
   "devices.mx.changeableNote": "O PeriHub altera isso na RAM do {kind} e define de novo a cada conexão, enquanto estiver aberto. Ninguém testou ainda em um {kind} assim. Um programa que também define isso, como o Logi Options+ ou o Solaar, pode desfazer o que o PeriHub fez.",
+  "devices.mx.controlActionRing": "Botão do polegar (Action Ring)",
   "devices.mx.controlBack": "Voltar",
   "devices.mx.controlForward": "Avançar",
   "devices.mx.controlGesture": "Botão de gestos",
