@@ -117,6 +117,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.changes.outputs.rust == 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Frontend checks (Svelte/TypeScript, Vitest and Vite build) are OS-independent: run once on Linux.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -154,8 +156,9 @@ jobs:
         if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
         run: cargo fmt --all --check
 
+      # On pull requests, run clippy on Linux only (11s vs ~55s on Windows); main and manual runs check both OSes.
       - name: Clippy
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.rust == 'true' && (runner.os == 'Linux' || github.event_name != 'pull_request')
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
