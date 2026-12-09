@@ -5053,13 +5053,17 @@
       "brand": "Logitech",
       "name": "G213 Prodigy",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/logitech-g213-prodigy.html",
       "usb_ids": [
         "046d:c336"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "4lexjm",
+        "issue": 232
       }
     },
     {

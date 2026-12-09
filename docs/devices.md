@@ -694,7 +694,7 @@ described in [protocols/sinowealth-glorious.md](protocols/sinowealth-glorious.md
 
 ## Logitech G213 Prodigy
 
-🧪 Experimental, on Windows only for now: nobody has tried PeriHub on one yet ([issue #96](https://github.com/hex-dump/perihub/issues/96)).
+✅ Supported, on Windows only for now: a tester sent a clean report with changes that took effect on a real keyboard ([issue #232](https://github.com/hex-dump/perihub/issues/232); first requested in [issue #96](https://github.com/hex-dump/perihub/issues/96)).
 It is a keyboard that speaks Logitech's HID++ 2.0 on a vendor collection of its own. Its protocol comes from facts in
 [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and [g810-led](https://github.com/MatMoul/g810-led) (GPL: no code was copied)
 and in [G213Colors](https://github.com/SebiTimeWaster/G213Colors) and [gdevd](https://github.com/R1tschY/gdevd) (MIT), and is
