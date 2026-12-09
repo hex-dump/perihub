@@ -107,15 +107,38 @@ impl CorsairTask {
         };
         let mode = read("mode", property::MODE, &mut answered).map(|v| v as u8);
         let polling = read("polling rate", property::POLLING, &mut answered);
-        // Keyboards have no DPI. Some mice have one DPI property for both axes instead.
-        let dpi = if model.kind == super::models::Kind::Mouse {
-            read("DPI", property::DPI_X, &mut answered).or_else(|| read("DPI (0x20)", property::DPI, &mut answered))
-        } else {
-            None
-        };
         // Mice have no layout.
         let layout = if model.kind == super::models::Kind::Keyboard {
             read("physical layout", property::PHYSICAL_LAYOUT, &mut answered).map(crate::kblayout::corsair)
+        } else {
+            None
+        };
+        drop(read);
+        // Keyboards have no DPI. Some mice have one DPI property (0x20) for both axes instead of DPI_X (0x21):
+        // only record an error if both fail, so a mouse that answers on 0x20 does not show a spurious read error.
+        let dpi = if model.kind == super::models::Kind::Mouse {
+            match dev.property(property::DPI_X) {
+                Ok(v) => {
+                    answered = true;
+                    Some(v)
+                }
+                Err(first_err) => {
+                    if !matches!(first_err, Error::Timeout | Error::Hid(_)) {
+                        answered = true;
+                    }
+                    match dev.property(property::DPI) {
+                        Ok(v) => {
+                            answered = true;
+                            Some(v)
+                        }
+                        Err(e) => {
+                            note("DPI", first_err, &mut answered);
+                            note("DPI (0x20)", e, &mut answered);
+                            None
+                        }
+                    }
+                }
+            }
         } else {
             None
         };
@@ -538,6 +561,7 @@ mod tests {
         dev.set_channel(1);
         let mut task = CorsairTask::open_behind(dev, model, 0x1B94, 1).unwrap();
         assert_eq!(task.info.dpi, Some(800));
+        assert!(task.info.read_errors.is_empty(), "fallback to 0x20 leaves no read error: {:?}", task.info.read_errors);
         assert!(task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).is_err(), "no lighting on it yet");
         assert_eq!(task.info.battery, Some(85));
         assert_eq!(task.info.leds, 0);
