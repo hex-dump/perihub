@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **The reminder bot closes the issues that stay without an answer**: it now also recognizes as a request what the maintainer writes without a question mark ("If you can …", "it would help …", "tell me …", "is still what I need", "If you'd like to help …", "a new **Test my device** report …"), so those issues get the "waiting for reporter" label and the reminder; and an issue whose only reminder had no closing warning (a `test/…` branch or another label held it then) gets one more reminder, with the warning, when it can be closed. Times and safe labels are unchanged.
+
 ## 0.11.1 — 2026-12-09
 
 PeriHub is now in the Microsoft Store, signed by Microsoft and updated by the Store. The Logitech PRO K/DA gets a page of its own on Windows, with its lighting zones, starlight, colours per key, polling rate and Fn inversion as experimental changes, and the Glorious GMMK TKL (EVision `320f:5064`) can now change its lighting, colours per key and keys. The Logitech G213 Prodigy is confirmed by a tester and is now supported, and its firmware is read. Copy report works on Linux, app profiles leave a busy wireless mouse alone, the G502 LIGHTSPEED has its real name, and the keyboard shape on Windows is no longer taken for Japanese on other layouts.

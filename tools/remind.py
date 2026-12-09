@@ -5,8 +5,11 @@
   remind.py --apply   comments and closes (the reminder workflow, once a day)
 
 An issue is waiting when its last comment, not counting automatic ones, is the maintainer's and asks
-something (a question or a request: a note that asks nothing waits for no one). Then:
-  - 7 days later it gets one reminder, which says it will be closed a week later without an answer;
+something (a question or a request, see asks() in notify.py: a note that asks nothing waits for no one). Then:
+  - 7 days later it gets a reminder, which says it will be closed a week later without an answer;
+    if closing was not sure then (a test/* branch, a label that is not safe), the reminder says nothing of it, and
+    if the issue becomes closable later it gets ONE more reminder, this time with the warning (never more than two
+    reminders for one question);
   - 14 days after the question, and at least 7 days after that reminder, it is closed as "not planned" with
     the label "no answer" and a comment saying that any reply opens it again (waiting.yml reopens it when its
     author comments).
@@ -42,6 +45,8 @@ REMIND_AFTER = timedelta(days=7)
 CLOSE_AFTER = timedelta(days=14)
 # The author is told a week ahead: never closed sooner than this after the reminder.
 WARNED_FOR = timedelta(days=7)
+# Per question: the reminder, and one more with the warning if the first could not give it.
+MAX_REMINDERS = 2
 MARK = "<!-- perihub-reminder -->"
 # In a reminder that told the author the issue would be closed: only such a reminder lets it close.
 WARNED = "<!-- perihub-close-warning -->"
@@ -92,6 +97,10 @@ def decide(issue: dict, comments: list[dict], now: datetime, linked: set[int]) -
     if not reminders:
         return "remind" if now - asked >= REMIND_AFTER else None
     warned = [when(c["created_at"]) for c in comments if WARNED in c["body"] and when(c["created_at"]) > asked]
+    if not warned and len(reminders) < MAX_REMINDERS and closable(issue, linked):
+        # The only reminder was sent when closing was not sure (a test branch, an unsafe label) and so said nothing of
+        # it; the issue can be closed now, so one more reminder carries the warning (a week before any close).
+        return "remind"
     if warned and closable(issue, linked) and now - asked >= CLOSE_AFTER and now - warned[-1] >= WARNED_FOR:
         return "close"
     return None
@@ -134,7 +143,7 @@ def reminder(issue: dict, closes: bool) -> str:
     )
     return (
         f"Hi @{issue['user']['login']}, a gentle reminder in case the message above got lost. When you have a moment, "
-        f"{what}{later}No rush, and thanks!\n\n<sub>Automatic reminder, sent once.</sub>\n{MARK}" + (f"\n{WARNED}" if closes else "")
+        f"{what}{later}No rush, and thanks!\n\n<sub>Automatic reminder.</sub>\n{MARK}" + (f"\n{WARNED}" if closes else "")
     )
 
 

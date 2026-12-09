@@ -50,7 +50,47 @@ class Decide(unittest.TestCase):
 
     def test_a_reminder_that_did_not_warn_never_leads_to_a_close(self):
         quiet = thread(30) + [comment(BOT, 10, remind.reminder(issue(), False))]
-        self.assertIsNone(remind.decide(issue(), quiet, NOW, set()))
+        self.assertNotEqual(remind.decide(issue(), quiet, NOW, set()), "close")  # it gets the warning first
+        self.assertIsNone(remind.decide(issue(), quiet, NOW, {5}))
+
+    def test_a_reminder_without_the_warning_gets_one_more_when_the_issue_becomes_closable(self):
+        quiet = thread(10) + [comment(BOT, 3, remind.reminder(issue(), False))]
+        # Still held by a test branch: nothing yet.
+        self.assertIsNone(remind.decide(issue(number=7), quiet, NOW, {7}))
+        # Closable now: one more reminder, with the warning.
+        self.assertEqual(remind.decide(issue(number=7), quiet, NOW, set()), "remind")
+        self.assertIn(remind.WARNED, remind.reminder(issue(), True))
+        # A label that is not safe: no warning, so no second reminder.
+        self.assertIsNone(remind.decide(issue(labels=("device request", "ready to add")), quiet, NOW, set()))
+        # Once the second one is there, no third; it closes a week after it.
+        both = quiet + [comment(BOT, 1, remind.reminder(issue(), True))]
+        self.assertIsNone(remind.decide(issue(), both, NOW, set()))
+        both = thread(30) + [comment(BOT, 20, remind.reminder(issue(), False)), comment(BOT, 7, remind.reminder(issue(), True))]
+        self.assertEqual(remind.decide(issue(), both, NOW, set()), "close")
+        self.assertIsNone(remind.decide(issue(), both, NOW, {5}))
+
+    def test_a_request_that_is_not_a_question_mark_waits_too(self):
+        for text in [
+            "If you can, paste the report here.",
+            "It would help to know which program changes the lighting.",
+            "Tell me which version you have.",
+            "The report from the receiver page is still what I need.",
+            "If you'd like to help with that later, plug the mouse in with its cable.",
+            "A new **Test my device** report would show the firmware.",
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(remind.decide(issue(), [comment(remind.MAINTAINER, 8, text)], NOW, set()), "remind")
+
+    def test_a_note_that_only_thanks_or_announces_waits_for_no_one(self):
+        for text in [
+            "Thanks, noted.",
+            "Out in 0.11.1: https://github.com/hex-dump/perihub/releases/tag/v0.11.1",
+            "Thanks @someone! I've answered on #159: the mouse goes into the next release, and I'll post here when it is out.",
+            "Nothing else is needed from you for now, thanks again for the report!",
+            "Sorry the bot is broken I will respond as soon as possible",
+        ]:
+            with self.subTest(text=text):
+                self.assertIsNone(remind.decide(issue(), [comment(remind.MAINTAINER, 30, text)], NOW, set()))
 
     def test_an_answer_or_a_new_question_starts_again(self):
         answered = thread(20, reminded=10) + [comment("tester", 9, "It is the Skytech app.")]
