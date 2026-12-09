@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "Le rapport est trop long pour un lien et PeriHub l’a copié. Dans le formulaire, cliquez dans le champ Test report, sélectionnez tout (Ctrl+A) pour remplacer la note, puis collez (Ctrl+V).",
   "settings.testReport.copied": "Copié",
   "settings.testReport.copy": "Copier le rapport de test",
+  "settings.testReport.manual": "PeriHub n'a pas pu accéder au presse-papiers. Le rapport est ci-dessous, déjà sélectionné : appuyez sur Ctrl+C pour le copier, puis collez-le où il doit aller.",
+  "settings.testReport.manualLabel": "Texte du rapport, à copier à la main",
   "settings.report.title": "Envoyer un rapport pour votre périphérique",
   "settings.report.none": "PeriHub n’a trouvé aucune souris ni aucun clavier pris en charge.",
   "settings.report.lead.a": "Sélectionnez le périphérique ci-dessous. PeriHub ouvre une demande sur GitHub avec son nom, son identifiant USB, ses collections HID et la structure de ses descripteurs de rapports, lus sans ouvrir d’interface nécessitant des droits d’administration. Tant que cette page est ouverte, PeriHub lit aussi une fois le contenu des rapports de fonctionnalité définis par le fabricant, sur les seules interfaces accessibles sans droits supplémentaires, jamais sur celles de clavier ou de souris. Il n’écrit rien sur le périphérique et ne lit pas votre saisie. Cochez dans le formulaire les fonctions du logiciel officiel. Le numéro de série est exclu et rien n’est transmis avant l’envoi du formulaire, qui exige un compte GitHub. ",

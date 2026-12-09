@@ -123,6 +123,8 @@ export default {
   "settings.testReport.pasted": "Raport jest za długi na link: PeriHub go skopiował. W formularzu kliknij w polu Raport z testu, zaznacz wszystko (Ctrl+A), by zastąpić tamtejszą notatkę, a potem wklej (Ctrl+V).",
   "settings.testReport.copied": "Skopiowano",
   "settings.testReport.copy": "Kopiuj raport z testu",
+  "settings.testReport.manual": "PeriHub nie uzyskał dostępu do schowka. Raport jest poniżej, już zaznaczony: naciśnij Ctrl+C, aby go skopiować, i wklej tam, gdzie trzeba.",
+  "settings.testReport.manualLabel": "Tekst raportu do skopiowania ręcznie",
   "settings.report.title": "Wyślij raport o swoim urządzeniu",
   "settings.report.none": "PeriHub nie znalazł żadnej obsługiwanej myszy ani klawiatury.",
   "settings.report.lead.a": "Wybierz swoje poniżej: PeriHub otworzy na GitHubie zgłoszenie urządzenia z jego nazwą, identyfikatorem USB, kolekcjami HID, które pokazuje, i układem deskryptorów raportów (odczytanych bez otwierania czegokolwiek, co wymaga uprawnień administratora), aby można było zbadać jego obsługę. Gdy ta strona jest otwarta, PeriHub raz odczytuje też zawartość raportów funkcji zdefiniowanych przez producenta, tylko z interfejsów, które może otworzyć bez dodatkowych uprawnień i nigdy z interfejsu myszy ani klawiatury; nic do urządzenia nie zapisuje i nie odczytuje tego, co wpisujesz. W formularzu zaznacz, co urządzenie potrafi w swoim oficjalnym oprogramowaniu. Numer seryjny nie jest dołączany i nic nie jest wysyłane, dopóki nie prześlesz formularza, do czego potrzebne jest konto na GitHubie. ",

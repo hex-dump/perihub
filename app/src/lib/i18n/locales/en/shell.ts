@@ -90,6 +90,7 @@ export default {
   "shell.conflict.lgs": "It keeps its own copy of a mouse's profiles and may write it back to the mouse, or take control of it, while you use PeriHub. Quit it from its tray icon and turn off its autostart (Task Manager → Startup apps).",
   "shell.pageError": "This page hit an error: {error}. The other pages still work, and the error is in PeriHub's log file.",
   "shell.tryAgain": "Try again",
+  "shell.status.closedTyping": "Not opened (typing)",
   "shell.status.notAnswering": "Not answering",
   "shell.conflict.generic": "It can take control of your devices when it starts and after every wake-up, so the mouse stops using its onboard profiles, buttons and macros. Quit it from its tray icon and turn off its autostart (Task Manager → Startup apps).",
 } as const;

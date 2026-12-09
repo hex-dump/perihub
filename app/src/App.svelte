@@ -431,7 +431,12 @@
         <span class="col tight">
           <span class="name">Logitech {device.name ?? kindName(device.kind)}</span>
           {#if !receiver.open_slots.includes(device.slot)}
-            <Status kind="asleep" label={receiver.direct ? t("shell.status.notAnswering") : t("shell.status.asleep")} />
+            <!-- A device on its own connection that PeriHub never opened (its node carries typing) is not faulty: it is closed on purpose. -->
+            {#if receiver.direct && !receiver.reachable}
+              <Status kind="readonly" label={t("shell.status.closedTyping")} />
+            {:else}
+              <Status kind="asleep" label={receiver.direct ? t("shell.status.notAnswering") : t("shell.status.asleep")} />
+            {/if}
           {:else if device.dpi && !device.onboard && !device.read_only}
             <Status kind="experimental" label={t("shell.status.experimental")} />
           {:else}

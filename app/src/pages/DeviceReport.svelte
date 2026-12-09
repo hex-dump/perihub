@@ -15,6 +15,8 @@
   import { uniqueBy } from "../lib/unique";
   import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
+  import ManualCopy from "../components/ManualCopy.svelte";
+  import { copyText } from "../lib/clipboard";
 
   interface Props {
     /** No supported device is connected: this page is all the sidebar shows. */
@@ -45,6 +47,8 @@
   /** Said after a request whose recording did not fit in the link (or a copy too long for one box on GitHub):
    * the device, the size of the whole report, and whether it has to go in as a file. */
   let pasteHint = $state<{ id: string; size: number; file: boolean; copied: boolean } | null>(null);
+  /** A report no clipboard took, shown to select and copy by hand. */
+  let manual = $state<string | null>(null);
   /** Where the report file was saved, for the device it was saved for. */
   let saved = $state<{ id: string; path: string } | null>(null);
 
@@ -97,16 +101,17 @@
     // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
     const file = !fitsInBox(text);
     const link = device ? deviceRequestLink(device, version, system, recorded, file) : { url: BLANK_FORM, shortened: false };
-    // A recording that does not fit in the link is copied whole, for the user to paste (before
-    // anything is awaited: browsers allow writing to the clipboard only straight after the click).
+    // A recording that does not fit in the link is copied whole, for the user to paste.
     if (device && recorded && link.shortened) {
       let done = false;
       if (!file) {
         try {
-          await navigator.clipboard.writeText(text);
+          await copyText(text);
           done = true;
+          manual = null;
         } catch (e) {
           error = errorText(e);
+          manual = text;
         }
       }
       // Said whatever happened: the buttons of the notice can copy or save it again.
@@ -115,19 +120,20 @@
     api.openTestForm(link.url).catch((e) => (error = errorText(e)));
   }
 
-  // Browsers allow writing to the clipboard only straight after the click: no waiting before it.
   async function copy(device: ReportDevice) {
+    // The whole text, with the raw descriptors, which the link may have had to leave out.
+    const text = whole(device);
     try {
-      // The whole text, with the raw descriptors, which the link may have had to leave out.
-      const text = whole(device);
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       error = null;
+      manual = null;
       copied = usbId(device);
       setTimeout(() => (copied = null), COPIED_MS);
       // Too long for one box on GitHub: it can be copied, but not pasted into the form whole.
       if (!fitsInBox(text)) pasteHint = { id: usbId(device), size: text.length, file: true, copied: true };
     } catch (e) {
       error = errorText(e);
+      manual = text;
     }
   }
 
@@ -152,6 +158,7 @@
   {t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}
 </p>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+{#if manual}<ManualCopy text={manual} />{/if}
 
 {#if devices === null}
   <p class="loading">{t("settings.report.looking")}</p>

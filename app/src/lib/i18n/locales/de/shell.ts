@@ -90,6 +90,7 @@ export default {
   "shell.conflict.lgs": "Es führt eine eigene Kopie der Profile einer Maus und kann sie in die Maus zurückschreiben oder die Kontrolle über sie übernehmen, während du PeriHub benutzt. Beende es über sein Tray-Symbol und deaktiviere seinen Autostart (Task-Manager → Autostart-Apps).",
   "shell.pageError": "Auf dieser Seite ist ein Fehler aufgetreten: {error}. Die anderen Seiten funktionieren weiter, und der Fehler steht in der Protokolldatei von PeriHub.",
   "shell.tryAgain": "Erneut versuchen",
+  "shell.status.closedTyping": "Nicht geöffnet (Tastatureingabe)",
   "shell.status.notAnswering": "Antwortet nicht",
   "shell.conflict.generic": "Es kann beim Start und nach jedem Aufwachen die Kontrolle über deine Geräte übernehmen, sodass die Maus ihre Onboard-Profile, Tasten und Makros nicht mehr nutzt. Beende es über sein Tray-Symbol und deaktiviere seinen Autostart (Task-Manager → Autostart-Apps).",
 } as Record<string, string>;

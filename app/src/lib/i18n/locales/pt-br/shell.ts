@@ -91,6 +91,7 @@ export default {
   "shell.conflict.lgs": "Ele mantém uma cópia própria dos perfis do mouse e pode gravá-la de volta no mouse, ou assumir o controle dele, enquanto você usa o PeriHub. Feche-o pelo ícone da bandeja e desative a inicialização automática dele (Gerenciador de Tarefas → Aplicativos de inicialização).",
   "shell.pageError": "Esta página encontrou um erro: {error}. As outras páginas continuam funcionando, e o erro está no arquivo de log do PeriHub.",
   "shell.tryAgain": "Tentar de novo",
+  "shell.status.closedTyping": "Não aberto (digitação)",
   "shell.status.notAnswering": "Sem resposta",
   "shell.conflict.generic": "Ele pode assumir o controle dos seus dispositivos ao iniciar e depois de cada retomada de suspensão, e por isso o mouse deixa de usar os perfis, botões e macros da memória interna. Feche-o pelo ícone da bandeja e desative a inicialização automática dele (Gerenciador de Tarefas → Aplicativos de inicialização).",
 } as Record<string, string>;
