@@ -173,7 +173,10 @@ or on main (or, for a device that is in no release and not on main, only on a `t
 branch's `site/devices.json`, preferring the one the report's first line names; for a Logitech mouse: the memory format is not tested yet, PeriHub can write it, and the
 mouse was saved to over the cable), no line of the report is an error (a transcript is skipped, a
 cut one confirms nothing), "Messages and errors" and "What is wrong or missing" are empty, and the
-boxes that say what PeriHub shows matches are ticked (for a Logitech mouse also the two about saving).
+boxes that say what PeriHub shows matches are ticked (for a Logitech mouse also the two about saving). A
+Logitech keyboard PeriHub drives itself (the G213, whose lighting is only sent and never stored) has no such box, so its
+report must say `Changes: available (experimental)` with at least one write sent and none refused, and the tester must have
+ticked that a change took effect (the generic saving box, or the "Other brands" one for Apply).
 Anything doubtful confirms nothing, and a person handles the issue as before. The `Confirm a device`
 workflow (`.github/workflows/confirm.yml`) then runs `cargo xtask confirm`, the core and xtask tests
 and `cargo xtask check`, pushes `confirm/<id>` and opens a pull request that says "Closes #N"; merging

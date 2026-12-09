@@ -51,7 +51,7 @@
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count all -->348<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->248<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->348<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->247<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 

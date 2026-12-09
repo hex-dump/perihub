@@ -382,7 +382,7 @@
         {
           "name": "G213 Prodigy",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "G600",

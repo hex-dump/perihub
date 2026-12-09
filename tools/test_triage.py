@@ -176,6 +176,32 @@ Polling (ms): 1, 2, 4, 8
 LEDs: zone 0 at 1, effects 0 1 3
 Features: 0001 v1, 8071 v4 (flags 40)"""
 
+# Made by the app on Windows for the Logitech G213 (issue #232): its lighting is sent one setting at a time, with the
+# transcript and the log of writes at the end.
+G213 = """PeriHub 0.9.0 on windows x86_64
+Device: Logitech G213 Prodigy (keyboard), USB ID 046d:c336, protocol from OpenRGB, g810-led, G213Colors and gdevd
+Firmware: not read
+Settings: this device cannot be read back; PeriHub sends them one at a time
+Sent: Whole keyboard, one colour = #0084bd
+Sent: Effect = Off
+HID++ version: 4.2
+Colour LED effects (8070): at index 0c, version 5
+Other features: feature set (0001) at index 01, version 1; brightness control (8040) not listed; RGB effects (8071) not listed
+Keyboard layout: French (JIS), detected; keyboard: no read; system: 040c040c (Windows)
+Changes: available (experimental)
+Transcript (every request and answer, for a replay test):
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "events": [
+    {"op":"write","data":"11 ff 00 1a 00 00 5a","len":20},
+    {"op":"read","data":"11 ff 00 1a 04 02 5a","len":20}
+  ]
+}
+Writes this session: 143 sent, 0 refused, last 2:
+  09:31:39 Logitech G213 Prodigy: colour, whole keyboard, 20 bytes, ok
+  09:32:06 Logitech G213 Prodigy: lighting off, 20 bytes, ok"""
+
 # What site/devices.json says of these (cargo xtask gen), at the time of writing.
 DEVICES = [
     {"family": "asus", "brand": "ASUS", "name": "ROG Keris", "kind": "mouse", "level": "experimental", "usb_ids": ["0b05:195c"]},
@@ -186,6 +212,7 @@ DEVICES = [
     {"family": "lightspeed", "brand": "Logitech", "name": "LIGHTSPEED receiver", "kind": "receiver", "level": "experimental", "usb_ids": ["046d:c539"]},
     {"family": "roccat", "brand": "Roccat", "name": "Kone", "kind": "mouse", "level": "read_only", "usb_ids": ["1e7d:2c88"]},
     {"family": "g600", "brand": "Logitech", "name": "G600", "kind": "mouse", "level": "experimental", "usb_ids": ["046d:c24a"]},
+    {"family": "g213", "brand": "Logitech", "name": "G213 Prodigy", "kind": "keyboard", "level": "experimental", "usb_ids": ["046d:c336"]},
 ]
 TESTED = {(2, 256), (3, 255)}
 
@@ -222,6 +249,11 @@ def test_report_issue(report, usb, *, name="Device", kind="Mouse", brand="Other"
 
 def device_issue(report, usb, *, ticked=(triage.SHOWS_OTHER,), **kwargs):
     return test_report_issue(report, usb, shows=ticked, **kwargs)
+
+
+def g213_issue(report=G213, *, saved=(triage.CHANGE_TOOK_EFFECT[0],), **kwargs):
+    return test_report_issue(report, "046d:c336", name="Logitech G213 Prodigy", kind="Keyboard", brand="Logitech", saved=saved,
+                             number=232, **kwargs)
 
 
 MOUSE_SHOWS = list(triage.SHOWS_MOUSE)
@@ -265,6 +297,19 @@ class Confirms(unittest.TestCase):
         ticked += triage.SHOWS_CORSAIR_LIGHTING
         self.assertIn("confirm", run(device_issue(CORSAIR_LIGHTING, "1b1c:1b9e", ticked=ticked)))
 
+    def test_a_logitech_g213_whose_saved_change_took_effect(self):
+        # Issue #232: no box of "What PeriHub shows correctly" is about a Logitech keyboard, the tester ticked
+        # that a change took effect. The "Other brands" box for Apply says the same.
+        result = run(g213_issue())
+        self.assertEqual(result["confirm"], {"usb": "046d:c336"})
+        self.assertEqual(result["issue"], 232)
+        self.assertEqual(run(g213_issue(saved=[triage.CHANGE_TOOK_EFFECT[1]]))["confirm"], {"usb": "046d:c336"})
+
+    def test_a_logitech_g213_that_has_a_written_line_of_its_own(self):
+        # The layout line says "no read" and the transcript has requests: neither is trouble.
+        self.assertIn("keyboard: no read", G213)
+        self.assertIn("confirm", run(g213_issue(shows=[triage.SHOWS_OTHER])))
+
     def test_a_mouse_memory_format_nobody_saved_to(self):
         result = run(mouse_issue(MOUSE))
         self.assertEqual(result["confirm"], {"memory_format": [2, 255]})
@@ -288,7 +333,7 @@ class Confirms(unittest.TestCase):
                 *triage.SHOWS_MOUSE,
             ):
                 self.assertIn(label, shows, form)
-            for label in triage.SAVING_MOUSE:
+            for label in (*triage.SAVING_MOUSE, *triage.CHANGE_TOOK_EFFECT):
                 self.assertIn(label, options(form, "saving"), form)
 
     def test_the_old_forms_ask_the_same_as_the_new_one(self):
@@ -360,6 +405,30 @@ class DoesNotConfirm(unittest.TestCase):
         self.none(device_issue(ASUS.replace("(mouse)", "(keyboard)"), "0b05:195c"))
         twice = DEVICES + [{**DEVICES[0], "name": "ROG Keris Wireless"}]
         self.none(device_issue(ASUS, "0b05:195c"), devices=twice)
+
+    def test_a_logitech_g213_without_a_change_that_took_effect(self):
+        self.none(g213_issue(saved=[]))
+        # "Still there after unplugging" and the 15 seconds say nothing of a keyboard that stores nothing.
+        self.none(g213_issue(saved=[triage.SAVING_MOUSE[1], "Letting the 15 seconds run out put the old settings back"]))
+        self.none(g213_issue(saved=triage.CHANGE_TOOK_EFFECT[0], notices="Logi Options+ was running"))
+
+    def test_a_logitech_g213_report_with_nothing_sent_or_something_refused(self):
+        self.none(g213_issue(G213.replace("Changes: available (experimental)", "Changes: off (read-only)")))
+        self.none(g213_issue(G213.replace("Changes: available (experimental)\n", "")))
+        self.none(g213_issue(G213.replace("143 sent, 0 refused", "0 sent, 0 refused")))
+        self.none(g213_issue(G213.replace("143 sent, 0 refused", "142 sent, 1 refused")))
+        self.none(g213_issue(G213.replace("Writes this session: 143 sent, 0 refused, last 2:\n", "").split("  09:31:39")[0]))
+        self.none(g213_issue(G213.replace("lighting off, 20 bytes, ok", "lighting off, 20 bytes, failed")))
+        self.none(g213_issue(G213.replace("HID++ version: 4.2", "HID++ version: unexpected answer")))
+
+    def test_a_logitech_g213_already_supported_or_with_another_name(self):
+        supported = [{**d, "level": "supported"} if d["family"] == "g213" else d for d in DEVICES]
+        self.none(g213_issue(), devices=supported)
+        self.none(g213_issue(), current=supported)
+        self.none(g213_issue(G213.replace("G213 Prodigy", "G213")))
+        # A Logitech keyboard that is not one PeriHub drives itself is not confirmed by this box.
+        other = [{**d, "family": "logitech-direct"} if d["family"] == "g213" else d for d in DEVICES]
+        self.none(g213_issue(), devices=other)
 
     def test_families_the_form_has_no_box_for(self):
         g600 = ASUS.replace("ASUS ROG Keris", "Logitech G600").replace("0b05:195c", "046d:c24a")
