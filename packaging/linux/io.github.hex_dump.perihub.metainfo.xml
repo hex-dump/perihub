@@ -434,6 +434,11 @@
   </provides>
 
   <releases>
+    <release version="0.11.1" date="2026-12-09">
+      <description>
+        <p>PeriHub is now in the Microsoft Store, signed by Microsoft and updated by the Store. The Logitech PRO K/DA gets a page of its own on Windows, with its lighting zones, starlight, colours per key, polling rate and Fn inversion as experimental changes, and the Glorious GMMK TKL (EVision 320f:5064) can now change its lighting, colours per key and keys. The Logitech G213 Prodigy is confirmed by a tester and is now supported, and its firmware is read. Copy report works on Linux, app profiles leave a busy wireless mouse alone, the G502 LIGHTSPEED has its real name, and the keyboard shape on Windows is no longer taken for Japanese on other layouts.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-06">
       <description>
         <p>PeriHub now speaks German, Spanish, French, Italian, Polish, Brazilian Portuguese and Turkish, following your system or the language you pick in Settings. Three experimental features arrive: lighting that follows Counter-Strike 2 and Dota 2, the wheels, buttons and thumb wheel of MX mice behind a Bolt or Unifying receiver, and the lights and G keys of the Logitech G915 and, on its cable, the new G815. The G604 and other mice with onboard profiles name the wheel's own functions, so they can always be put back, the USB recording of the official software starts its steps only once the capture really runs, and there is a package for the Microsoft Store.</p>

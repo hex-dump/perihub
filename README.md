@@ -19,11 +19,11 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x64-setup.exe">Windows installer</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub-0.11.0-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.0/PeriHub_0.11.0_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub-0.11.1-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.11.1/PeriHub_0.11.1_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -377,11 +377,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: install the
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.11.0: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.11.1: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.11.0/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.11.1/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
