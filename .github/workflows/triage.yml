@@ -86,6 +86,7 @@ jobs:
               "ready to add") gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 0e8a16 --description "Documented, or recognized by its collection: can be added directly" 2>/dev/null || true ;;
               "needs captures") gh label create "$label" --repo "$GITHUB_REPOSITORY" --color fbca04 --description "Not recognized: a recording of the official software would help" 2>/dev/null || true ;;
               "needs maintainer") gh label create "$label" --repo "$GITHUB_REPOSITORY" --color d93f0b --description "Automation could not finish: a person takes over" 2>/dev/null || true ;;
+              "waiting for reporter") gh label create "$label" --repo "$GITHUB_REPOSITORY" --color fbca04 --description "Waiting for the reporter to answer" 2>/dev/null || true ;;
               "wontfix") gh label create "$label" --repo "$GITHUB_REPOSITORY" --color ffffff --description "This will not be worked on" 2>/dev/null || true ;;
             esac
             gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label "$label"

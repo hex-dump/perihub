@@ -1830,5 +1830,58 @@ class Platforms(unittest.TestCase):
         self.assertFalse(triage.auto_addable("2e3c:c368", {}, [self.W60], None, X68HE_SAW.replace("c365", "c368")))
 
 
+class EmptyReport(unittest.TestCase):
+    """Issue #247: the Test report field arrived empty (the app leaves it empty when the report is too long for a link)."""
+
+    def empty(self, value, **kwargs):
+        issue = test_report_issue(ASUS, "0b05:195c", **kwargs)
+        issue["body"] = issue["body"].replace(f"### Test report\n\n```text\n{ASUS}\n```\n\n", f"### Test report\n\n{value}\n\n")
+        self.assertIsNone(triage.fields(issue["body"]).get("Test report") and triage.app_report({"Test report": triage.fields(issue["body"])["Test report"]}))
+        return issue
+
+    def test_an_empty_report_is_asked_for_once_and_the_issue_waits(self):
+        for value in ("```text\n\n```", "_No response_", "```text```", ""):
+            result = triage.triage(self.empty(value), LATEST, DEVICES, None, TESTED)
+            self.assertIn("Test report", result["comment"], value)
+            self.assertIn("Ctrl+V", result["comment"])
+            self.assertIn("**Copy test report**", result["comment"])
+            self.assertIn("attach the file PeriHub saved", result["comment"])
+            self.assertIn("waiting for reporter", result["labels"])
+            self.assertTrue(result["empty_report"])
+            self.assertNotIn("confirm", result)
+
+    def test_it_is_not_asked_twice_and_an_older_version_gets_one_comment(self):
+        issue = self.empty("_No response_", version="0.8.0")
+        issue["labels"].append({"name": "waiting for reporter"})
+        result = triage.triage(issue, LATEST, DEVICES, None, TESTED)
+        self.assertNotIn("waiting for reporter", result["labels"])
+        self.assertNotIn("0.8.0", result["comment"])
+
+    def test_a_report_in_the_field_or_in_another_field_is_not_missing(self):
+        self.assertIsNone(run(device_issue(ASUS, "0b05:195c"))["comment"])
+        self.assertNotIn("waiting for reporter", run(device_issue(ASUS, "0b05:195c"))["labels"])
+        issue = self.empty("", notices=ASUS)
+        self.assertIsNone(triage.triage(issue, LATEST, DEVICES, None, TESTED)["comment"])
+
+    def test_a_pasted_report_and_a_device_request_are_left_alone(self):
+        self.assertFalse(triage.report_missing(triage.fields(answer("Test report", ASUS))))
+        self.assertNotIn("empty_report", run_req("1532:0078"))
+
+    def test_the_comment_the_workflow_posts_carries_both_markers(self):
+        import io, contextlib, tempfile
+        event = Path(tempfile.mkdtemp()) / "event.json"
+        event.write_text(json.dumps({"issue": self.empty("_No response_")}))
+        out = io.StringIO()
+        old = sys.argv
+        sys.argv = ["triage.py", str(event), LATEST]
+        try:
+            with contextlib.redirect_stdout(out):
+                triage.main()
+        finally:
+            sys.argv = old
+        comment = json.loads(out.getvalue())["comment"]
+        self.assertTrue(comment.endswith(f"{triage.MARK}\n{triage.EMPTY_REPORT}"))
+
+
 if __name__ == "__main__":
     unittest.main()

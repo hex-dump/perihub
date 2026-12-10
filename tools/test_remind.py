@@ -43,6 +43,20 @@ class Decide(unittest.TestCase):
         self.assertIsNone(remind.decide(issue(), thread(10, reminded=3), NOW, set()))
         self.assertEqual(remind.decide(issue(), thread(14, reminded=7), NOW, set()), "close")
 
+    def test_the_bot_s_request_for_an_empty_report_is_followed_up(self):
+        ask = comment(BOT, 7, "Please paste the report.\n" + remind.EMPTY_REPORT)
+        asked_for_report = issue(labels=("test report", "brand: Logitech", "mouse", "waiting for reporter"), body="### Test report\n\n_No response_")
+        self.assertEqual(remind.decide(asked_for_report, [ask], NOW, set()), "remind")
+        self.assertIsNone(remind.decide(asked_for_report, [comment(BOT, 6, remind.EMPTY_REPORT)], NOW, set()))
+        reminded = [comment(BOT, 14, remind.EMPTY_REPORT), comment(BOT, 7, remind.reminder(asked_for_report, True))]
+        self.assertEqual(remind.decide(asked_for_report, reminded, NOW, set()), "close")
+        # The reporter answered: nothing is waited for. Another bot comment is no request.
+        self.assertIsNone(remind.decide(asked_for_report, [*reminded[:1], comment("tester", 3, "pasted")], NOW, set()))
+        self.assertIsNone(remind.decide(asked_for_report, [comment(BOT, 20, "Thanks!\n<!-- perihub-triage -->")], NOW, set()))
+        # The report was added by editing the issue: not waiting any more.
+        edited = issue(body="### Test report\n\n```text\nPeriHub 0.11.1 on linux x86_64\nDevice: X\n```")
+        self.assertIsNone(remind.decide(edited, [comment(BOT, 20, remind.EMPTY_REPORT)], NOW, set()))
+
     def test_never_closed_without_a_week_of_warning(self):
         # An old question reminded only yesterday (the reminder workflow was off): a week more.
         self.assertIsNone(remind.decide(issue(), thread(30, reminded=1), NOW, set()))
