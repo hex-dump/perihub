@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.12.0 — 2026-12-10
+
+Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision `320f:5064` are confirmed by testers, and the MX Master 4's Action Ring button gets its name.
 
 ### New devices
 - **Logitech G502 X PLUS and other mice with profile format 5 in 255-byte sectors** ([#149](https://github.com/hex-dump/perihub/issues/149)): confirmed on real hardware by a tester over USB cable (32 writes sent, 0 refused, DPI change persisted after unplugging and switching back to the wireless receiver) — now supported on cable and experimental through a LIGHTSPEED receiver. The two undocumented `0x0F` lighting blocks of format 5 are preserved byte for byte (`tests/g502x_plus_format5.rs`, `docs/protocols/logitech-onboard-profiles.md`).
