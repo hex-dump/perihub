@@ -165,6 +165,63 @@ conflict. Treat Chroma REST as an opt-in mock investigation. Validate discovery,
 competing sessions, timeout and restore, and occupied endpoints using mocks or
 replays before claiming title or device coverage.
 
+## Rocket League and League of Legends: checked, not implemented
+
+Checked 2026-12-10 as candidates for opt-in game events. Neither is implemented:
+the official pages did not confirm, in the text available, that a third-party
+local application may use the interface. They stay open until the points below
+are settled.
+
+- **Rocket League (Psyonix Stats API).** Psyonix's own patch notes confirm that
+  a Stats API exists and that it changed recently: v2.72 (2026-08-04) "Stats API:
+  Added WebSocket support, and commands can now be issued to the game to perform
+  various actions. Full details will be published on the Rocket League website",
+  and v2.76 (2026-09-22) fixed the `GoalScored` event in replays and made a match
+  that ends in no contest report -1 as the winning team. The official
+  page (`rocketleague.com/developer/stats-api`) answers automated requests with
+  HTTP 403, so it could not be read in full. A web search returned excerpts of
+  it: the feature "will open a tcp and/or web socket on the player's machine that
+  emits gameplay data and events as well as ingests certain commands", with
+  `PacketSendRate` (0 disables it, capped at 120), a TCP port (49123) and a
+  WebSocket port (49124). The config file location, the message framing and
+  formats and, above all, the terms of use were not confirmed from an official
+  text. Unofficial references (community overlay projects) describe
+  `<install dir>/TAGame/Config/DefaultStatsAPI.ini` read at game start, JSON
+  messages with an `Event`/`Data` envelope and a `TAStatsAPI.ini` copy, and
+  one of them reports a reset of the rate by a patch, so none of that is used. The v2.72
+  command channel also means a local listener could issue commands to the game,
+  which PeriHub would not use. Needed to go on: the official page read by the
+  maintainer, confirming the terms of use, the keys and the transport.
+  [v2.72 notes](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1840310314337696) ·
+  [v2.76 notes](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1844751498216898)
+  (Psyonix patch notes as published on Steam, read through Steam's public news API).
+- **League of Legends (Live Client Data API).** Riot's documentation says the
+  game client API is served over HTTPS at `https://127.0.0.1:2999`, is "only
+  available locally for native applications", and uses a self-signed certificate
+  that clients can validate with Riot's published root certificate
+  (`riotgames.pem`; "LoL Game Engineering Certificate Authority", valid until
+  2043-11-27, SHA-256 `CA:8C:9D:32:5B:4C:DC:46:4C:6C:94:A5:85:C8:5E:91:EC:23:D4:0B:A5:BF:3A:E2:82:2B:95:1A:4A:50:4E:A3`
+  as read on 2026-12-10). The documented endpoints include `/liveclientdata/activeplayer`
+  (health, level), `/playerlist` (death state), `/eventdata` and `/gamestats`;
+  the published event sample lists `GameStart`, `ChampionKill`, `Multikill`,
+  `Ace`, `TurretKilled` and others, and does not list a game result. No API key
+  is described for it. The blocker is the policy page: its Product Registration
+  section says "All products must be registered in, and audited by Riot Games
+  through the Developer Portal", with no exemption for personal or
+  non-distributed products and no sentence limiting that rule to products that
+  use the web API or the League Client API. Its Game Integrity rules also forbid
+  products that give an unfair advantage or use information not present in the
+  game client; health and kill events the player already sees are within that,
+  but the registration and audit apply to PeriHub as a distributed product. So
+  shipping this needs PeriHub to be registered with Riot first (the maintainer's
+  decision). When that is done, the plan is a loopback-only poll at a modest
+  rate while the game process runs, TLS validated against the published root
+  (not a global bypass), and no memory access or injection.
+  [Game Client API](https://developer.riotgames.com/docs/lol#game-client-api) ·
+  [Event sample](https://static.developer.riotgames.com/docs/lol/liveclientdata_events.json) ·
+  [Root certificate](https://static.developer.riotgames.com/docs/lol/riotgames.pem) ·
+  [General policies](https://developer.riotgames.com/policies/general)
+
 ## PeriHub implementation
 
 This feature is **experimental**: compatibility is based on driver checks,
