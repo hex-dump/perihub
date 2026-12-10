@@ -47,6 +47,10 @@ import platforms  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 CONFIRMED_RS = ROOT / "crates/perihub-core/src/confirmed.rs"
 MARK = "<!-- perihub-triage -->"
+# In the comment that asks for a missing test report: tools/remind.py takes this comment (written by the bot, which
+# it otherwise skips) as the request the issue is waiting on.
+EMPTY_REPORT = "<!-- perihub-empty-report -->"
+WAITING = "waiting for reporter"
 LOGITECH = "046d"
 DEVICES_MD = "https://github.com/hex-dump/perihub/blob/main/docs/devices.md"
 TEST_FORM = "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml"
@@ -908,6 +912,23 @@ def confirmation(
     return {**found, "branch": branch} if found else None
 
 
+def report_missing(answers: dict[str, str]) -> bool:
+    """Whether a form's Test report answer holds nothing and no other answer has the app's report either: the app leaves
+    the field empty when the report is too long for a link (the tester must paste it), and "_No response_", a code
+    block with nothing in it and no answer at all come to the same."""
+    field = "\n".join(line for line in answers.get("Test report", "").splitlines() if not line.startswith("```")).strip()
+    return not field and app_report(answers) is None
+
+
+EMPTY_REPORT_COMMENT = (
+    "Thanks for testing! The **Test report** box of this form arrived empty, and the report is what shows what PeriHub "
+    "read from the device. When a report is too long for a link, PeriHub copies it to the clipboard and leaves the box "
+    "empty: it has to be pasted (Ctrl+V). Could you paste it in a reply here? If it is no longer on the clipboard, "
+    "**Copy test report** on the device page in PeriHub copies it again; and if GitHub says the text is too "
+    "long, attach the file PeriHub saved instead (drag it into the reply). It has no key presses, apps or log lines."
+)
+
+
 def triage(
     issue: dict,
     latest: str,
@@ -1004,6 +1025,13 @@ def triage(
         return result
 
     if "test report" in labels:
+        if from_form and report_missing(answers):
+            # Nothing to read: one request for the report (the reminder bot follows it up), no talk of versions.
+            result["comment"] = EMPTY_REPORT_COMMENT
+            result["empty_report"] = True
+            if WAITING not in present:
+                result["labels"].append(WAITING)
+            return result
         used, newest = version(answers.get("PeriHub version", "")), version(latest)
         if used and newest and used < newest and not is_test_build(answers):
             result["comment"] = (
@@ -1034,6 +1062,8 @@ def main() -> None:
     result = triage(event["issue"], sys.argv[2], released, current, upstream=upstream, branches=branches)
     if result["comment"]:
         result["comment"] += f"\n\n<sub>Automatic answer from the repository's triage workflow.</sub>\n{MARK}"
+        if result.get("empty_report"):
+            result["comment"] += f"\n{EMPTY_REPORT}"
     print(json.dumps(result))
 
 
