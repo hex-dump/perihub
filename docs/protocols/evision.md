@@ -238,9 +238,12 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
 
-A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 (issue #218, read only): it answers
-the reads as documented, and the tester confirmed that the lighting mode, the random colour, the colour and the
-brightness PeriHub showed followed every change made with the keyboard's Fn shortcuts. Headers seen:
+A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 and 0.11.1 (issue #218): it answers
+the reads as documented (lighting header, key table, and all 126 LEDs of the colours per key via command `10`), and
+with 0.11.1 the tester confirmed that writing the lighting header, colours per key and key remaps all answer `status 00`,
+take effect on the keyboard and survive unplugging. In Vertical rainbow (mode 12), the keyboard uses `0` for down and
+any value `> 0` (including `255` from its own shortcuts) for up, so PeriHub labels direction values neutrally (`0` to
+`3`, plus `255` when read). Earlier 0.11.0 headers seen:
 `0b 00 03 ff ff …` (blooming, brightness 0), `04 03 03 ff ff …` (spectrum cycle, brightness 3, random colour on),
 `04 02 03 ff 00 00 ff ff` (spectrum cycle, brightness 2, random colour off, colour #00ffff), `04 00 03 00 ff`. So on
 this keyboard the direction and the random colour byte read **255** after the keyboard's own shortcuts set them,

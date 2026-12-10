@@ -1028,7 +1028,7 @@ so only they may be changed.
 | RGB keyboard 320f 505b | `320f:505b` | — | 🧪 Experimental |
 | RGB keyboard 320f 5000 | `320f:5000` | — | 🧪 Experimental |
 | RGB keyboard 320f 502a | `320f:502a` | — | 👁 Read-only |
-| RGB keyboard 320f 5064 | `320f:5064` | — | 🧪 Experimental |
+| RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |

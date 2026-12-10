@@ -47,6 +47,7 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x1038, 0x1730, 97, "ProtoMixing"),
     usb(0x1532, 0x0067, 163, "culteasyup"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),
+    usb(0x320f, 0x5064, 218, "Tester798"),
 ];
 
 /// Models confirmed by hand, before `cargo xtask confirm` existed, whose support is written in the driver and not

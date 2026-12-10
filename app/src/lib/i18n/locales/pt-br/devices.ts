@@ -498,6 +498,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "linha {row}, coluna {column}",
+  "devices.perKey.unnamedLegend": "Os quadrados esmaecidos com borda tracejada são posições sem tecla no mapa (espaços vazios ou teclas de outro layout, como o teclado numérico).",
   "devices.peripheral.apply": "Aplicar",
   "devices.peripheral.applyBody": "envia a alteração sem salvá-la na memória do dispositivo: ela deve durar até ele ser desligado, mas ninguém confirmou isso neste dispositivo. O PeriHub salva antes as configurações, as lê de volta após a alteração e as restaura após 15 segundos, a menos que você mantenha a alteração.",
   "devices.peripheral.applyNote": "Experimental: Aplicar não salva na memória do dispositivo e é desfeito após 15 segundos, a menos que você o mantenha.",

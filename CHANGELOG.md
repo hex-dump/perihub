@@ -9,9 +9,13 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### New devices
 - **Logitech G502 X PLUS and other mice with profile format 5 in 255-byte sectors** ([#149](https://github.com/hex-dump/perihub/issues/149)): confirmed on real hardware by a tester over USB cable (32 writes sent, 0 refused, DPI change persisted after unplugging and switching back to the wireless receiver) — now supported on cable and experimental through a LIGHTSPEED receiver. The two undocumented `0x0F` lighting blocks of format 5 are preserved byte for byte (`tests/g502x_plus_format5.rs`, `docs/protocols/logitech-onboard-profiles.md`).
 - Corsair SCIMITAR ELITE WIRELESS SE confirmed on real hardware by a tester ([#239](https://github.com/hex-dump/perihub/issues/239)): now supported.
+- EVision RGB keyboard 320f 5064 confirmed on real hardware by a tester ([#218](https://github.com/hex-dump/perihub/issues/218)): now supported.
 
 ### Added
 - **Logitech MX Master 4: Action Ring thumb button (`0x01a0`) named and usable for software actions and gestures** ([#236](https://github.com/hex-dump/perihub/issues/236)): control `0x01a0`, previously shown as `Control 0x01a0`, is now named **Thumb button (Action Ring)** and can be diverted for PeriHub button actions and gestures (the mouse reports the same divertable and raw-XY flags on it as on `0x00c3`). The 0.11.1 test report's transcript is kept as a replay test (`logitech-mx-master-4-receiver.json`).
+
+### Changed
+- **EVision keyboards: neutral direction labels and keycap labels on the per-key colours grid** ([#218](https://github.com/hex-dump/perihub/issues/218)): direction values are now labelled `0` to `3` (plus `255 (as the keyboard set it)` when read) instead of hard-coded left/right/up/down, since their meaning depends on the lighting mode and keyboard (for example, Vertical rainbow on the GMMK TKL uses `0` for down and `> 0` for up). The per-key colours grid now prints short keycap labels directly on each mapped key with contrasting text, draws unmapped matrix positions with a faded dashed border, and adds a legend explaining them. The `evision-gmmk-tkl.json` replay fixture now uses the full 0.11.1 transcript including the 126 per-key LEDs read via command `10`.
 
 ### Fixed
 - **Corsair Bragi mice that report DPI on property `0x20` instead of `0x21` no longer show a spurious "Could not read: DPI" error** ([#239](https://github.com/hex-dump/perihub/issues/239)): on the SCIMITAR ELITE WIRELESS SE (`1b1c:2b22`), property `0x21` (`DPI_X`) returns "not supported" and PeriHub falls back to `0x20` (`DPI`), which succeeds (2800 DPI), but the failed `0x21` probe was still recorded in `read_errors`. The error is now recorded only if both properties fail.

@@ -502,6 +502,7 @@ export default {
   "devices.perKey.led": "Dioda {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "wiersz {row}, kolumna {column}",
+  "devices.perKey.unnamedLegend": "Bladsze pola z przerywaną ramką to pozycje bez klawisza na mapie (puste miejsca lub klawisze z innego układu, np. blok numeryczny).",
   "devices.peripheral.apply": "Zastosuj",
   "devices.peripheral.applyBody": "wysyła zmianę bez zapisywania jej w pamięci urządzenia: powinna wytrzymać do wyłączenia urządzenia, ale nikt nie potwierdził tego na tym urządzeniu. PeriHub najpierw zapisuje ustawienia, po zmianie odczytuje je ponownie, a po 15 sekundach przywraca je, chyba że zachowasz zmianę.",
   "devices.peripheral.applyNote": "Eksperymentalne: Zastosuj nie zapisuje w pamięci urządzenia i jest cofane po 15 sekundach, chyba że zachowasz zmianę.",

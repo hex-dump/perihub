@@ -498,6 +498,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "ligne {row}, colonne {column}",
+  "devices.perKey.unnamedLegend": "Les cases pâles en pointillés sont des positions sans touche dans la carte (emplacements vides ou touches d'une autre disposition, comme un pavé numérique).",
   "devices.peripheral.apply": "Appliquer",
   "devices.peripheral.applyBody": "envoie la modification sans l'enregistrer dans la mémoire de l'appareil : elle devrait durer jusqu'à son extinction, mais personne ne l'a confirmé sur cet appareil. PeriHub enregistre d'abord les réglages, les relit après la modification, et les remet au bout de 15 secondes sauf si vous conservez la modification.",
   "devices.peripheral.applyNote": "Expérimental : Appliquer n'enregistre pas dans la mémoire de l'appareil, et est annulé au bout de 15 secondes sauf si vous le conservez.",
