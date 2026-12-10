@@ -498,6 +498,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "riga {row}, colonna {column}",
+  "devices.perKey.unnamedLegend": "I riquadri sbiaditi tratteggiati sono posizioni senza un tasto nella mappa (spazi vuoti o tasti di un altro layout, come il tastierino numerico).",
   "devices.peripheral.apply": "Applica",
   "devices.peripheral.applyBody": "invia la modifica senza salvarla nella memoria del dispositivo: dovrebbe durare finché il dispositivo non viene spento, ma nessuno l'ha confermato su questo dispositivo. PeriHub prima salva le impostazioni, dopo la modifica le rilegge e, se non mantieni la modifica, le ripristina dopo 15 secondi.",
   "devices.peripheral.applyNote": "Sperimentale: Applica non salva nella memoria del dispositivo e la modifica viene annullata dopo 15 secondi se non la mantieni.",

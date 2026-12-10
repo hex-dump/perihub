@@ -498,6 +498,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "fila {row}, columna {column}",
+  "devices.perKey.unnamedLegend": "Los cuadros tenues con borde discontinuo son posiciones sin tecla en el mapa (huecos vacíos o teclas de otra distribución, como el teclado numérico).",
   "devices.peripheral.apply": "Aplicar",
   "devices.peripheral.applyBody": "envía el cambio sin guardarlo en la memoria del dispositivo: debería durar hasta que el dispositivo se apague, pero nadie lo ha confirmado en este dispositivo. PeriHub guarda primero los ajustes, los vuelve a leer después del cambio y los restaura tras 15 segundos si no conservas el cambio.",
   "devices.peripheral.applyNote": "Experimental: Aplicar no guarda el cambio en la memoria del dispositivo y lo deshace tras 15 segundos si no lo conservas.",

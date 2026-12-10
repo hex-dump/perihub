@@ -494,6 +494,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "row {row}, column {column}",
+  "devices.perKey.unnamedLegend": "Faded dashed squares are positions without a key in the map (empty slots or keys from another layout, such as a numpad).",
   "devices.peripheral.apply": "Apply",
   "devices.peripheral.applyBody": "sends the change without saving it to the device's memory: it should last until the device is turned off, but nobody has confirmed that on this device. PeriHub saves the settings first, reads them back after the change, and puts them back after 15 seconds unless you keep the change.",
   "devices.peripheral.applyNote": "Experimental: Apply does not save to the device's memory, and is undone after 15 seconds unless you keep it.",

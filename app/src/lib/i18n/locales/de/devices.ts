@@ -494,6 +494,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "Zeile {row}, Spalte {column}",
+  "devices.perKey.unnamedLegend": "Blasse gestrichelte Felder sind Positionen ohne Taste in der Zuordnung (leere Plätze oder Tasten eines anderen Layouts, z. B. ein Ziffernblock).",
   "devices.peripheral.apply": "Anwenden",
   "devices.peripheral.applyBody": "sendet die Änderung, ohne sie im Gerätespeicher abzulegen. Sie sollte bis zum Ausschalten des Geräts bestehen bleiben, aber niemand hat das für dieses Gerät bestätigt. PeriHub sichert zuerst die Einstellungen, liest sie nach der Änderung erneut aus und stellt sie nach 15 Sekunden wieder her, sofern du die Änderung nicht beibehältst.",
   "devices.peripheral.applyNote": "Experimentell: „Anwenden“ speichert nichts im Gerätespeicher und wird nach 15 Sekunden rückgängig gemacht, sofern du die Änderung nicht beibehältst.",

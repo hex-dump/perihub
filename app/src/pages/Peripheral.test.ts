@@ -1151,9 +1151,11 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     render(Peripheral, { props: { info: evision, error: null } });
     const first = screen.getByLabelText("Esc (row 1, column 1)") as HTMLInputElement;
     expect(first.value).toBe("#ff0000");
+    expect(first.closest("label")?.textContent?.trim()).toBe("Esc");
     expect(screen.getByLabelText("LED 22 (row 2, column 1)")).toBeTruthy();
     expect(document.body.textContent).toContain("Key names from OpenRGB's map for these keyboards.");
     expect(document.body.textContent).toContain("They show when the lighting mode is Custom (per key).");
+    expect(document.body.textContent).toContain("Faded dashed squares are positions without a key in the map");
     // Caps Lock sends Esc: named by what it sent first.
     const row = screen.getAllByText("Caps Lock").find((e) => e.tagName === "TH")!.closest("tr")!;
     expect(row.textContent).toContain("→ Esc");

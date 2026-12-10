@@ -494,6 +494,7 @@ export default {
   "devices.perKey.led": "LED {n} ({where})",
   "devices.perKey.named": "{name} ({where})",
   "devices.perKey.position": "{row}. satır, {column}. sütun",
+  "devices.perKey.unnamedLegend": "Soluk kesikli kareler haritada tuşu olmayan konumlardır (boş yuvalar veya sayısal tuş takımı gibi başka bir düzendeki tuşlar).",
   "devices.peripheral.apply": "Uygula",
   "devices.peripheral.applyBody": " değişikliği cihaz belleğine kaydetmeden gönderir. Cihaz kapanana kadar geçerli olması beklenir, ancak bu cihazda henüz doğrulanmadı. PeriHub önce ayarları saklar, değişiklikten sonra geri okur ve değişikliği tutmazsanız 15 saniye sonra önceki ayarları geri yükler.",
   "devices.peripheral.applyNote": "Deneysel: Uygula düğmesi ayarları cihaz belleğine kaydetmez. Değişikliği tutmazsanız 15 saniye sonra geri alınır.",
