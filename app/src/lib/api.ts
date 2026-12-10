@@ -112,13 +112,35 @@ export interface InstalledGame {
 
 export type GsiGame = "cs2" | "dota2";
 export type LightingGame = GsiGame | "game_sense";
-export type LightingEvent = "damage" | "flashbang" | "bomb" | "defused" | "exploded" | "won" | "lost" | "dead";
+export type LightingEvent =
+  | "damage"
+  | "flashbang"
+  | "bomb"
+  | "defused"
+  | "exploded"
+  | "won"
+  | "lost"
+  | "dead"
+  | "armor_broken"
+  | "burning"
+  | "smoked"
+  | "freeze_time"
+  | "round_start"
+  | "reloading"
+  | "low_ammo"
+  | "low_mana"
+  | "ultimate_ready"
+  | "respawned"
+  | "roshan"
+  | "day_night";
 
 export interface GameLightingConfig {
   enabled: boolean;
   cs2: boolean;
   dota2: boolean;
   gamesense: string;
+  /** Let every game that speaks GameSense talk to PeriHub (off by default, and only without SteelSeries GG). */
+  gamesense_all: boolean;
   port: number;
   devices: string[];
   events: { health_bar: boolean } & Record<LightingEvent, { enabled: boolean; color: Rgb }>;
@@ -141,6 +163,28 @@ export interface GameLightingStatus {
   last_seen_secs: number | null;
   active: boolean;
   devices: GameLightingDevice[];
+  /** GameSense games are let in now: the switch is on and GG is neither installed nor running. */
+  gamesense_on: boolean;
+  gamesense_games: GameSenseGame[];
+  discovery: { files: DiscoveryFile[] };
+}
+
+/** A game that spoke GameSense to PeriHub. */
+export interface GameSenseGame {
+  id: string;
+  name: string;
+  /** Seconds since its last event, or null when it only registered. */
+  last_event_secs: number | null;
+  events: number;
+  /** The lights show this game now. */
+  driving: boolean;
+}
+
+/** One place PeriHub's GameSense discovery file (coreProps.json) was put, or was left alone. */
+export interface DiscoveryFile {
+  path: string;
+  state: "written" | "removed" | "foreign" | "failed";
+  error: string | null;
 }
 
 export interface GameLightingInfo {

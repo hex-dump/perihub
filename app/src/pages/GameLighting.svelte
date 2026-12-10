@@ -6,6 +6,7 @@
   import {
     api,
     errorText,
+    type DiscoveryFile,
     type GameLightingConfig,
     type GameLightingDevice,
     type GameLightingInfo,
@@ -19,6 +20,11 @@
   import { readOnly } from "../lib/readOnly.svelte";
 
   const DISCUSSIONS_URL = "https://github.com/hex-dump/perihub/discussions";
+  // SteelSeries' public pages: how to quit and uninstall GG, and how GameSense works.
+  const GG_QUIT_URL = "https://support.steelseries.com/hc/en-us/articles/42674673521037-Not-seeing-your-device-in-Engine";
+  const GG_UNINSTALL_URL = "https://support.steelseries.com/hc/en-us/articles/15253527314829-How-To-Fix-SteelSeries-GG-Not-Opening";
+  const GAMESENSE_URL = "https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/sending-game-events.md";
+  const windows = navigator.userAgent.includes("Windows");
   const STEELSERIES = "SteelSeries";
   const names: Record<LightingGame, string> = { cs2: "Counter-Strike 2", dota2: "Dota 2", game_sense: "GameSense" };
   const events: [LightingEvent, MessageKey][] = [
@@ -30,7 +36,25 @@
     ["won", "gameLighting.event.won"],
     ["lost", "gameLighting.event.lost"],
     ["dead", "gameLighting.event.dead"],
+    ["armor_broken", "gameLighting.event.armorBroken"],
+    ["burning", "gameLighting.event.burning"],
+    ["smoked", "gameLighting.event.smoked"],
+    ["freeze_time", "gameLighting.event.freezeTime"],
+    ["round_start", "gameLighting.event.roundStart"],
+    ["reloading", "gameLighting.event.reloading"],
+    ["low_ammo", "gameLighting.event.lowAmmo"],
+    ["low_mana", "gameLighting.event.lowMana"],
+    ["ultimate_ready", "gameLighting.event.ultimateReady"],
+    ["respawned", "gameLighting.event.respawned"],
+    ["roshan", "gameLighting.event.roshan"],
+    ["day_night", "gameLighting.event.dayNight"],
   ];
+  const discoveryText: Record<DiscoveryFile["state"], MessageKey> = {
+    written: "gameLighting.discoveryWritten",
+    removed: "gameLighting.discoveryRemoved",
+    foreign: "gameLighting.discoveryForeign",
+    failed: "gameLighting.discoveryFailed",
+  };
 
   let info = $state<GameLightingInfo>();
   let draft = $state<GameLightingConfig>();
@@ -137,10 +161,10 @@
     if (e.key === "Escape" && asking) asking = null;
   }
 
-  function openFeedback(event: Event) {
+  function openLink(event: Event, url: string) {
     event.preventDefault();
     error = "";
-    api.openSupportLink(DISCUSSIONS_URL).catch((e) => (error = errorText(e)));
+    api.openSupportLink(url).catch((e) => (error = errorText(e)));
   }
 
   function save() {
@@ -170,7 +194,7 @@
 
 <p class="notice info feedback" role="note">
   {t("gameLighting.feedback")}
-  <a href={DISCUSSIONS_URL} onclick={openFeedback}>{t("gameLighting.feedbackLink")}</a>
+  <a href={DISCUSSIONS_URL} onclick={(e) => openLink(e, DISCUSSIONS_URL)}>{t("gameLighting.feedbackLink")}</a>
 </p>
 
 {#if error}<p class="notice error" role="alert">{error}</p>{/if}
@@ -247,8 +271,84 @@
           <span class="muted small">{t("gameLighting.gamesenseOff")}</span>
         {/if}
       </div>
+      <div class="game-row">
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={draft.gamesense_all}
+            disabled={busy || (status.gg !== "absent" && !draft.gamesense_all)}
+          />
+          {t("gameLighting.gamesenseAll")}
+        </label>
+        <span class="muted small">
+          {t("gameLighting.gamesenseAllNote")}
+          <a href={GAMESENSE_URL} onclick={(e) => openLink(e, GAMESENSE_URL)}>{t("gameLighting.gamesenseSdk")}</a>
+        </span>
+        {#if status.gg !== "absent"}
+          <div class="notice warn gg-steps" role="note">
+            <strong>{t("gameLighting.ggBlockedTitle")}</strong>
+            {#if draft.gamesense_all}<p>{t("gameLighting.gamesensePaused")}</p>{/if}
+            <p>{t("gameLighting.ggBlockedWhy")}</p>
+            {#if windows}
+              <ol>
+                <li>
+                  {t("gameLighting.ggStepQuit")}
+                  <a href={GG_QUIT_URL} onclick={(e) => openLink(e, GG_QUIT_URL)}>{t("gameLighting.ggLinkQuit")}</a>
+                </li>
+                <li>
+                  {t("gameLighting.ggStepUninstall")}
+                  <a href={GG_UNINSTALL_URL} onclick={(e) => openLink(e, GG_UNINSTALL_URL)}>{t("gameLighting.ggLinkUninstall")}</a>
+                </li>
+                <li>{t("gameLighting.ggStepBack")}</li>
+              </ol>
+            {:else}
+              <p>{t("gameLighting.ggBlockedLinux")}</p>
+            {/if}
+          </div>
+        {:else if status.gamesense_on}
+          <div class="discovery">
+            <span class="muted small">{t("gameLighting.discoveryTitle")}</span>
+            {#each status.discovery.files as file (file.path)}
+              <div class="path-row">
+                <code class="path">{file.path}</code>
+                <span class="muted small">
+                  {file.state === "failed"
+                    ? t(discoveryText[file.state], { error: file.error ?? "" })
+                    : t(discoveryText[file.state])}
+                </span>
+              </div>
+            {:else}
+              <span class="muted small">{t("gameLighting.discoveryNone")}</span>
+            {/each}
+            <span class="muted small">{t("gameLighting.discoveryRestart")}</span>
+          </div>
+        {/if}
+      </div>
     </div>
   </Section>
+
+  {#if status.gamesense_on || status.gamesense_games.length}
+    <Section title={t("gameLighting.gsTitle")}>
+      {#if status.gamesense_games.length}
+        <ul class="gs-games">
+          {#each status.gamesense_games as game (game.id)}
+            <li>
+              <strong>{game.name}</strong>
+              {#if game.name !== game.id}<code>{game.id}</code>{/if}
+              <span class="muted small">
+                {game.last_event_secs === null
+                  ? t("gameLighting.gsRegistered")
+                  : t("gameLighting.gsLastEvent", { seconds: game.last_event_secs })}
+              </span>
+              {#if game.driving}<span class="small">{t("gameLighting.gsDriving")}</span>{/if}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="muted small">{t("gameLighting.gsNone")}</p>
+      {/if}
+    </Section>
+  {/if}
 
   <Section title={t("gameLighting.devices")}>
     {#if status.devices.length}
@@ -280,6 +380,7 @@
         </div>
       {/each}
     </fieldset>
+    <p class="muted small">{t("gameLighting.newEventsNote")}</p>
   </Section>
 
   <div class="actions">
@@ -317,6 +418,13 @@
   .game-list { display: grid; gap: 1rem; }
   .game-row { display: grid; justify-items: start; gap: 0.4rem; }
   .path { overflow-wrap: anywhere; }
+  .discovery { display: grid; gap: 0.3rem; }
+  .path-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.75rem; align-items: baseline; }
+  .gg-steps { display: grid; gap: 0.4rem; justify-items: start; }
+  .gg-steps p, .gg-steps ol { margin: 0; }
+  .gg-steps ol { padding-left: 1.25rem; display: grid; gap: 0.3rem; }
+  .gs-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+  .gs-games li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
   details, textarea { width: 100%; }
   textarea { font-family: monospace; }
   .effects { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
