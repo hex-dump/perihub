@@ -42,6 +42,24 @@
   --stage: #08090c;
   --board: #0b0c10;
   --idle: #4a4f5e;
+  /* The drawn keyboard (components/KeyboardView.svelte): its case, the plate between the keys, keycaps in two
+     tones (letters lighter, modifiers darker, as on a real set) and their legends. --kb-tint is how much a lit
+     key's colour tints its legend: none where the caps are pale and a tint would cost contrast. */
+  --kb-case: #1b1e26;
+  --kb-case-line: #2c303b;
+  --kb-case-hi: rgb(255 255 255 / 0.05);
+  --kb-plate: #0a0b0f;
+  --kb-skirt: #14161c;
+  --kb-cap: #272b35;
+  --kb-cap-mod: #1e2129;
+  --kb-cap-hi: rgb(255 255 255 / 0.07);
+  --kb-cap-hover: #313643;
+  --kb-legend: #e6e9f0;
+  --kb-legend-mod: #aeb5c4;
+  --kb-led-off: #3a3f4c;
+  --kb-tint: 35%;
+  /* What a remapped key types, on its keycap. */
+  --kb-sub: var(--accent-2);
   --scrim: rgb(0 0 0 / 0.6);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-bar: 0 -8px 24px rgba(0, 0, 0, 0.3);
@@ -92,6 +110,19 @@
   --stage: #1a1d25;
   --board: #e8e5dc;
   --idle: #9a968c;
+  --kb-case: #dcd8cd;
+  --kb-case-line: #c4bfb3;
+  --kb-case-hi: rgb(255 255 255 / 0.7);
+  --kb-plate: #a9a498;
+  --kb-skirt: #c9c4b8;
+  --kb-cap: #fbfaf6;
+  --kb-cap-mod: #e7e3d8;
+  --kb-cap-hi: rgb(255 255 255 / 0.9);
+  --kb-cap-hover: #ffffff;
+  --kb-legend: #1f1d1a;
+  --kb-legend-mod: #45423c;
+  --kb-led-off: #6f6b62;
+  --kb-tint: 0%;
   --scrim: rgb(20 20 18 / 0.45);
   --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.06);
   --shadow-bar: 0 -8px 24px rgba(20, 20, 18, 0.1);
@@ -115,6 +146,13 @@
   --faint: #8a91a3;
   --stage: #000000;
   --board: #050608;
+  --kb-case: #0b0c0f;
+  --kb-case-line: #1e212a;
+  --kb-plate: #000000;
+  --kb-skirt: #0b0c0f;
+  --kb-cap: #1a1c23;
+  --kb-cap-mod: #121419;
+  --kb-cap-hover: #23262f;
   color-scheme: dark;
 }
 
@@ -133,6 +171,16 @@
   --faint: #8fa1ba;
   --stage: #0a0e14;
   --board: #0e131a;
+  --kb-case: #1b2330;
+  --kb-case-line: #2b374a;
+  --kb-plate: #0a0e14;
+  --kb-skirt: #131924;
+  --kb-cap: #273244;
+  --kb-cap-mod: #1d2635;
+  --kb-cap-hover: #303d52;
+  --kb-legend: #e8eef7;
+  --kb-legend-mod: #b0bfd4;
+  --kb-led-off: #3a4a62;
   color-scheme: dark;
 }
 
@@ -151,6 +199,20 @@
   --faint: #9b9282;
   --stage: #0b0a08;
   --board: #100e0b;
+  /* An old beige board on the bench: cream letters, grey-brown modifiers, dark legends. */
+  --kb-case: #2a2620;
+  --kb-case-line: #3d372d;
+  --kb-plate: #0f0e0b;
+  --kb-skirt: #b5ab94;
+  --kb-cap: #e4dbc6;
+  --kb-cap-mod: #b9b09b;
+  --kb-cap-hi: rgb(255 255 255 / 0.45);
+  --kb-cap-hover: #eee6d3;
+  --kb-legend: #26221b;
+  --kb-legend-mod: #26221b;
+  --kb-led-off: #5d5648;
+  --kb-tint: 0%;
+  --kb-sub: color-mix(in srgb, var(--accent) 55%, #1a1408);
   color-scheme: dark;
 }
 

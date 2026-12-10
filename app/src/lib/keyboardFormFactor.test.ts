@@ -1,32 +1,99 @@
 import { describe, expect, it } from "vitest";
-import { detectFormFactor, formFactorLabel } from "./keyboardFormFactor";
+import catalogue from "./devices.generated.json";
+import { FORM_FACTORS, detectFormFactor, detectSize, formFactorLabel, sizeFromName, sizeFromUsages, type FormFactor } from "./keyboardFormFactor";
+import { standardCaps } from "./keyboardGeometry";
 
-describe("detectFormFactor", () => {
-  it("detects form factor from catalog model names", () => {
-    expect(detectFormFactor("SteelSeries Apex 3 TKL")).toBe("tkl");
-    expect(detectFormFactor("Razer Huntsman Mini")).toBe("60");
-    expect(detectFormFactor("Wraith W60")).toBe("60");
-    expect(detectFormFactor("Razer BlackWidow V4 75%")).toBe("75");
-    expect(detectFormFactor("Logitech PRO K/DA")).toBe("tkl");
-    expect(detectFormFactor("SteelSeries Apex 7")).toBe("100");
-    expect(detectFormFactor("Logitech G915 X LS")).toBe("100");
+/** The size of every keyboard PeriHub knows that is not full size, by model name. */
+const NOT_FULL: Record<string, FormFactor> = {
+  "Huntsman Mini": "60",
+  "Huntsman Mini JP": "60",
+  "Huntsman Mini Analog": "60",
+  "Huntsman V3 Pro Mini": "60",
+  "K65 RGB MINI": "60",
+  "K70 PRO MINI WIRELESS": "60",
+  W60: "60",
+  "BlackWidow V3 Mini HyperSpeed (Wired)": "65",
+  "BlackWidow V3 Mini HyperSpeed (Wireless)": "65",
+  "BlackWidow V4 Mini HyperSpeed": "65",
+  "BlackWidow V4 Mini HyperSpeed (wireless)": "65",
+  "K65 PRO MINI": "65",
+  "MX Keys Mini": "75",
+  "K65 PLUS WIRELESS": "75",
+  "MAKR 75": "75",
+  "BlackWidow V4 75%": "75",
+  Joro: "75",
+  "Apex 3 TKL": "tkl",
+  "Apex 7 TKL": "tkl",
+  "PRO X RAPID": "tkl",
+  "PRO K/DA": "tkl",
+  "K55 CORE TKL RGB": "tkl",
+  "K70 CORE TKL": "tkl",
+  "K70 CORE TKL WIRELESS": "tkl",
+  "K70 PRO TKL": "tkl",
+  "K70 RGB TKL": "tkl",
+  "K70 RGB TKL CS": "tkl",
+  "BlackWidow Tournament Edition 2014": "tkl",
+  "BlackWidow Tournament Edition Chroma": "tkl",
+  "BlackWidow X Tournament Edition Chroma": "tkl",
+  "BlackWidow Lite": "tkl",
+  "Huntsman Tournament Edition": "tkl",
+  "Huntsman V2 Tenkeyless": "tkl",
+  "DeathStalker V2 Pro TKL (Wireless)": "tkl",
+  "DeathStalker V2 Pro TKL (Wired)": "tkl",
+  "Ornata V3 Tenkeyless": "tkl",
+  "Huntsman V3 Pro TKL": "tkl",
+  "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)": "tkl",
+  "BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)": "tkl",
+  "BlackWidow V4 Tenkeyless HyperSpeed (Wireless)": "tkl",
+  "BlackWidow V4 Tenkeyless HyperSpeed (Wired)": "tkl",
+  "Huntsman V3 HE Magnetic Tenkeyless 8KHz": "tkl",
+  "BlackWidow V3 TK": "tkl",
+};
+
+const keyboards = catalogue.brands.flatMap((b) => b.models.filter((m) => m.kind === "keyboard").map((m) => `${b.brand} ${m.name}`));
+
+describe("the size of a keyboard by its model name", () => {
+  it("is right for every keyboard in the catalogue (EVision and Artery boards have no size in their name: full size until they report their keys)", () => {
+    expect(keyboards.length).toBeGreaterThan(100);
+    const wrong = keyboards.filter((name) => {
+      const model = name.replace(/^\S+ /, "");
+      return sizeFromName(name) !== (NOT_FULL[model] ?? "100");
+    });
+    expect(wrong).toEqual([]);
+    // Every model of the list is still in the catalogue.
+    for (const model of Object.keys(NOT_FULL)) expect(keyboards.some((k) => k.endsWith(` ${model}`)), model).toBe(true);
   });
 
-  it("prefers reported HID key usages when provided", () => {
-    // Includes NumLock / numpad keys -> 100%
-    expect(detectFormFactor("Unknown", [0x04, 0x3a, 0x53, 0x59])).toBe("100");
-    // F-row + full nav cluster (Ins..PgDn) without numpad -> TKL
-    expect(detectFormFactor("Unknown", [0x04, 0x3a, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e])).toBe("tkl");
-    // F-row with compact nav -> 75%
-    expect(detectFormFactor("Unknown", [0x04, 0x3a, 0x4c])).toBe("75");
-    // Alphas only -> 60%
-    expect(detectFormFactor("Unknown", [0x04, 0x05, 0x28])).toBe("60");
+  it("reads the usual ways of writing a size", () => {
+    expect(detectFormFactor("SteelSeries Apex 3 TKL")).toBe("tkl");
+    expect(detectFormFactor("Some board 65%")).toBe("65");
+    expect(detectFormFactor("Some board 60%")).toBe("60");
+    expect(detectFormFactor("Logitech G915 X LS")).toBe("100");
+    expect(detectFormFactor("Logitech G915 TKL")).toBe("tkl");
+    expect(detectFormFactor("SteelSeries Apex Pro Mini")).toBe("60");
+  });
+});
+
+describe("the size of a keyboard by the keys it reports", () => {
+  it("is the size of each standard board, whatever its shape", () => {
+    for (const size of FORM_FACTORS) {
+      for (const physical of ["ansi", "iso", "jis", "abnt"] as const) {
+        const usages = standardCaps(size, physical).map((c) => c.usage);
+        expect(sizeFromUsages(usages), `${size} ${physical}`).toBe(size);
+      }
+    }
+  });
+
+  it("wins over the name, unless the list misses letters", () => {
+    const tkl = standardCaps("tkl", "ansi").map((c) => c.usage);
+    expect(detectSize("EVision RGB keyboard 320f 5064", tkl)).toEqual({ size: "tkl", from: "keys" });
+    expect(detectSize("EVision RGB keyboard 320f 5064", [0x04, 0x3a, 0x53])).toEqual({ size: "100", from: "model" });
+    expect(detectSize("Razer Huntsman Mini", [])).toEqual({ size: "60", from: "model" });
+    // A TKL whose map has no Print Screen, Scroll Lock and Pause, as the Apex 3 TKL.
+    expect(sizeFromUsages(tkl.filter((u) => u < 0x46 || u > 0x48))).toBe("tkl");
   });
 
   it("formats readable labels", () => {
-    expect(formFactorLabel("60")).toBe("60%");
-    expect(formFactorLabel("75")).toBe("75%");
-    expect(formFactorLabel("tkl")).toBe("TKL");
-    expect(formFactorLabel("100")).toBe("100%");
+    expect(FORM_FACTORS.map(formFactorLabel)).toEqual(["60%", "65%", "75%", "TKL", "100%"]);
   });
 });

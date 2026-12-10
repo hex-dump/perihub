@@ -89,9 +89,23 @@ describe("keyboardLayout", () => {
   });
 
   it("ignores what it cannot read back", async () => {
-    localStorage.setItem("perihub.keyboardLayouts", JSON.stringify({ a: { physical: "round", legends: "xx" }, b: 3 }));
+    localStorage.setItem("perihub.keyboardLayouts", JSON.stringify({ a: { physical: "round", legends: "xx", size: "40" }, b: 3 }));
     const { layouts } = await load();
     expect(layouts.choices).toEqual({});
+  });
+
+  it("keeps the size the user set, alone or with the rest, and reads it back", async () => {
+    localStorage.setItem("perihub.keyboardLayouts", JSON.stringify({ a: { size: "65" }, b: { size: "huge", legends: "it" } }));
+    const { layouts, keyboardSize, setLayoutChoice } = await load();
+    expect(layouts.choices).toEqual({ a: { size: "65" }, b: { legends: "it" } });
+    const detected = { size: "tkl", from: "model" } as const;
+    expect(keyboardSize("a", detected)).toEqual({ size: "65", from: "you", detected });
+    expect(keyboardSize("b", detected)).toEqual({ size: "tkl", from: "model", detected });
+    setLayoutChoice("c", { size: "100" });
+    setLayoutChoice("a", null);
+    vi.resetModules();
+    const again = await load();
+    expect(again.layouts.choices).toEqual({ b: { legends: "it" }, c: { size: "100" } });
   });
 });
 
@@ -130,6 +144,18 @@ describe("layoutReport", () => {
     expect(layoutReport(null, razer, null)).toBe(
       "Keyboard layout: US English (ISO), shape detected, legends guessed; keyboard: Razer 00 86 = 11 (Italian); system: not read",
     );
+  });
+
+  it("says the size drawn and where it comes from, when it is given", async () => {
+    const { layoutReport, setLayoutChoice } = await load();
+    expect(layoutReport("1b1c:1b73", corsairIso, italian, { size: "tkl", from: "model" })).toBe(
+      "Keyboard layout: Italian (ISO), detected; size: TKL, from the model name; keyboard: Corsair property 0x41 = 2; system: it (localectl)",
+    );
+    setLayoutChoice("1b1c:1b73", { size: "75" });
+    expect(layoutReport("1b1c:1b73", corsairIso, italian, { size: "tkl", from: "keys" })).toContain(
+      "size: 75%, set by you (detected: TKL); keyboard:",
+    );
+    expect(layoutReport(null, null, us, { size: "60", from: "keys" })).toContain("size: 60%, from the keys the keyboard reports;");
   });
 
   it("adds the Windows keyboard type to the system's name", async () => {

@@ -16,8 +16,10 @@
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
   import PeripheralSaveDialog from "../components/PeripheralSaveDialog.svelte";
   import BlindSettings from "../components/BlindSettings.svelte";
-  import KeyboardLayout from "../components/KeyboardLayout.svelte";
+  import KeyboardDeck from "../components/KeyboardDeck.svelte";
   import PerKeyColors from "../components/PerKeyColors.svelte";
+  import { isOff, ledByUsage, peripheralSize, usageOfAction } from "../lib/keyboardColors";
+  import { keyActionLabel, type KeyCap } from "../lib/keys";
   import KeyRemap from "../components/KeyRemap.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
   import { MAX_PROFILE_NAME_LENGTH, profileName, setProfileName } from "../lib/profileNames.svelte";
@@ -174,6 +176,34 @@
     if (shown?.polling_hz) m.push({ label: t("devices.common.polling"), value: t("devices.common.hz", { hz: shown.polling_hz }) });
     return m;
   });
+  /** Keyboards: which LED lights each drawn key, where the keyboard's LED map names it. */
+  const ledMap = $derived(ledByUsage(info?.limits.key_colors?.keys));
+  const keyColors = $derived(shown?.key_colors ?? []);
+  /** Colours per key can be changed from the drawing. */
+  const paintable = $derived(!!info?.editable && !!info.limits.key_colors && keyColors.length > 0);
+  let drawnCaps = $state<KeyCap[]>([]);
+  let pickedKey = $state<number | null>(null);
+  let fillColor = $state("#ffffff");
+  const pickedLed = $derived(pickedKey === null ? undefined : ledMap.get(pickedKey));
+  /** LEDs the drawing does not show: no source names their key, or the key is not on this layout. */
+  const offDrawing = $derived.by(() => {
+    const drawn = new Set(drawnCaps.map((c) => c.usage));
+    return keyColors.filter((_, i) => {
+      const usage = usageOfAction(info?.limits.key_colors?.keys[i]);
+      return usage === null || !drawn.has(usage);
+    }).length;
+  });
+  const perKeyMode = $derived(info?.limits.leds.flatMap((l) => l.modes).find(([, name]) => name === "Colours per key")?.[1]);
+  function keyLed(cap: KeyCap): string | null {
+    const index = ledMap.get(cap.usage);
+    return index === undefined ? null : (keyColors[index] ?? null);
+  }
+  function keyNote(cap: KeyCap): string {
+    const color = keyLed(cap);
+    if (!color) return t("devices.kb.noLed");
+    return isOff(color) ? t("devices.kb.ledOff") : t("devices.kb.colour", { color });
+  }
+
   const hasRight = $derived(!!info && (info.buttons.length > 0 || (!!shown?.keys?.length && !!info.limits.keys)));
 </script>
 
@@ -237,7 +267,51 @@
   {#if message}<div class="notice ok">{message}</div>{/if}
 
   {#if info.kind === "keyboard"}
-    <section class="card kb"><KeyboardLayout deviceKey={info.key} device={info.layout} /></section>
+    <KeyboardDeck
+      name={name}
+      deviceKey={info.key}
+      device={info.layout}
+      detected={peripheralSize(info)}
+      bind:caps={drawnCaps}
+      led={keyColors.length ? keyLed : undefined}
+      note={paintable
+        ? t("devices.kb.coloursEdit")
+        : keyColors.length && ledMap.size
+          ? t("devices.kb.coloursRead")
+          : t("devices.kb.coloursUnknown")}
+      selected={paintable ? pickedKey : null}
+      selectable={(cap) => ledMap.has(cap.usage)}
+      describe={keyNote}
+      disabled={!!busy}
+      onselect={paintable ? (cap) => (pickedKey = cap.usage) : undefined}
+    >
+      {#if keyColors.length}
+        <p class="small muted">{perKeyMode ? t("devices.perKey.introMode", { mode: perKeyMode }) : t("devices.perKey.intro")}{info.limits.key_colors ? ` ${info.limits.key_colors.note}` : ""}</p>
+      {/if}
+      {#if paintable}
+        <div class="row wrap key-edit">
+          {#if pickedKey !== null && pickedLed !== undefined}
+            <label class="row">
+              <span>{t("devices.kb.keyColour", { key: keyActionLabel(info.limits.key_colors!.keys[pickedLed]!) })}</span>
+              <input type="color" value={keyColors[pickedLed]} disabled={!!busy}
+                onchange={(e) => edit((s) => (s.key_colors![pickedLed!] = e.currentTarget.value))} />
+            </label>
+          {/if}
+          <label class="row">
+            <input type="color" aria-label={t("devices.perKey.fillLabel")} bind:value={fillColor} disabled={!!busy} />
+            <button disabled={!!busy} onclick={() => edit((s) => (s.key_colors = s.key_colors!.map(() => fillColor)))}>{t("devices.perKey.fill")}</button>
+          </label>
+        </div>
+      {/if}
+      {#if keyColors.length}
+        <details class="all-leds" open={offDrawing > keyColors.length / 2}>
+          <summary class="small">{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
+          <PerKeyColors colors={keyColors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy} bare
+            onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
+            onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
+        </details>
+      {/if}
+    </KeyboardDeck>
   {/if}
 
   {#if shown}
@@ -439,11 +513,11 @@
         {/if}
       </div>
 
-      {#if shown.key_colors?.length}
+      {#if shown.key_colors?.length && info.kind !== "keyboard"}
         <div class="wide">
           <Section title={t("devices.peripheral.colourPerKey")}>
             <PerKeyColors colors={shown.key_colors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy}
-              mode={info.limits.leds.flatMap((l) => l.modes).find(([, name]) => name === "Colours per key")?.[1]}
+              mode={perKeyMode}
               onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
               onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
           </Section>
@@ -491,8 +565,18 @@
 {/if}
 
 <style>
-  .kb {
-    margin-bottom: 18px;
+  .key-edit {
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .all-leds summary {
+    cursor: pointer;
+    color: var(--muted);
+    padding: var(--space-1) 0;
+  }
+
+  .all-leds[open] summary {
+    margin-bottom: var(--space-2);
   }
 
   .pending {

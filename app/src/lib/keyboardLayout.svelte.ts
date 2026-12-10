@@ -4,6 +4,7 @@
 // wrong; the choice is kept in the embedded browser's storage.
 import { englishMessages, fill, t, type MessageKey, type Params } from "./i18n/index.svelte";
 import { api, type DeviceLayout, type Legends, type Physical, type SystemLayout } from "./api";
+import { formFactorLabel, isFormFactor, type DetectedSize, type FormFactor } from "./keyboardFormFactor";
 
 export type { DeviceLayout, Legends, Physical, SystemLayout };
 
@@ -11,6 +12,7 @@ export type { DeviceLayout, Legends, Physical, SystemLayout };
 export interface LayoutChoice {
   physical?: Physical;
   legends?: Legends;
+  size?: FormFactor;
 }
 
 export const PHYSICALS: { id: Physical; label: string }[] = [
@@ -76,7 +78,8 @@ function loadChoices(): Record<string, LayoutChoice> {
         const choice: LayoutChoice = {};
         if (isPhysical(value?.physical)) choice.physical = value.physical;
         if (isLegends(value?.legends)) choice.legends = value.legends;
-        if (choice.physical || choice.legends) choices[key] = choice;
+        if (isFormFactor(value?.size)) choice.size = value.size;
+        if (choice.physical || choice.legends || choice.size) choices[key] = choice;
       }
     }
     // "iso-it", "ansi-us": what was chosen for the Apex 3 TKL.
@@ -116,7 +119,7 @@ export function loadSystemLayout(again = false): Promise<void> {
 
 export function setLayoutChoice(key: string, choice: LayoutChoice | null) {
   const next = { ...layouts.choices };
-  if (choice && (choice.physical || choice.legends)) next[key] = choice;
+  if (choice && (choice.physical || choice.legends || choice.size)) next[key] = choice;
   else delete next[key];
   layouts.choices = next;
   try {
@@ -232,12 +235,47 @@ function systemName(system: SystemLayout): string {
   return `${system.name}${kind}${subtype}`;
 }
 
-/** The test report's line: what is shown, and where it comes from. Layout names only, nothing personal. */
-export function layoutReport(key: string | null, device: DeviceLayout | null | undefined, system = layouts.system): string {
+/** The size drawn for a keyboard: what the user set, else what was detected. */
+export interface KeyboardSize {
+  size: FormFactor;
+  from: "you" | DetectedSize["from"];
+  detected: DetectedSize;
+}
+
+export function keyboardSize(
+  key: string | null,
+  detected: DetectedSize,
+  choice: LayoutChoice | undefined = key ? layouts.choices[key] : undefined,
+): KeyboardSize {
+  return choice?.size ? { size: choice.size, from: "you", detected } : { size: detected.size, from: detected.from, detected };
+}
+
+const SIZE_FROM: Record<DetectedSize["from"], MessageKey> = {
+  keys: "devices.layout.sizeKeys",
+  model: "devices.layout.sizeModel",
+};
+
+/** Where the size comes from, in a sentence for the page. */
+export function sizeSource(size: KeyboardSize, tx: Tx = t): string {
+  return size.from === "you"
+    ? tx("devices.layout.sizeYou", { detected: formFactorLabel(size.detected.size) })
+    : tx(SIZE_FROM[size.from]);
+}
+
+/** The test report's line: what is shown, and where it comes from. Layout names only, nothing personal. With the
+ * size the keyboard was detected as, the size drawn too. */
+export function layoutReport(
+  key: string | null,
+  device: DeviceLayout | null | undefined,
+  system = layouts.system,
+  detectedSize?: DetectedSize,
+): string {
   const layout = keyboardLayout(key, device, system);
   const detected = keyboardLayout(null, device, system);
   const read = device ? device.read + (device.region ? ` (${device.region})` : "") : "no read";
   const os = system ? `${systemName(system)} (${system.source})` : "not read";
   const chosen = layout.physicalFrom === "you" || layout.legendsFrom === "you" ? `; detected: ${layoutName(detected, english)}` : "";
-  return `Keyboard layout: ${layoutName(layout, english)}, ${layoutStatus(layout, english)}${chosen}; keyboard: ${read}; system: ${os}`;
+  const size = detectedSize ? keyboardSize(key, detectedSize) : null;
+  const sized = size ? `; size: ${formFactorLabel(size.size)}, ${sizeSource(size, english)}` : "";
+  return `Keyboard layout: ${layoutName(layout, english)}, ${layoutStatus(layout, english)}${chosen}${sized}; keyboard: ${read}; system: ${os}`;
 }
