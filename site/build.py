@@ -189,13 +189,18 @@ def rows_of(index_html: str) -> dict:
 
 def misplaced_supported(index_html: str, all_models: list) -> list:
     """Supported models that the catalogue on the main page does not list as supported: a model with no row of its own
-    in the Supported group, or still named by a row of another level (a row with data-catalog and no `supported`)."""
-    own, shared = set(), {}
-    for attrs in re.findall(r'<tr class="dev"([^>]*)>', index_html):
+    in the Supported group, a row of its own outside that group or more than one, or still named by a row of another
+    level (a row with data-catalog and no `supported`)."""
+    starts = [(m.start(), m.group(1)) for m in re.finditer(r'<div class="level-group" data-group="([^"]*)"', index_html)]
+    group_at = lambda pos: next((g for start, g in reversed(starts) if start < pos), None)
+    own, shared = {}, {}
+    for row in re.finditer(r'<tr class="dev"([^>]*)>', index_html):
+        attrs = row.group(1)
         catalog = re.search(r'data-catalog="([^"]*)"', attrs)
         names = [html.unescape(n) for n in re.search(r'data-models="([^"]*)"', attrs).group(1).split("|") if n]
         if not catalog or "supported" in catalog.group(1).split(":"):
-            own.update(names)
+            for n in names:
+                own.setdefault(n, []).append(group_at(row.start()))
         else:
             for n in names:
                 shared.setdefault(n, []).append(catalog.group(1))
@@ -203,8 +208,11 @@ def misplaced_supported(index_html: str, all_models: list) -> list:
     for m in all_models:
         if m["level"] != "supported":
             continue
-        if m["name"] not in own:
+        groups = own.get(m["name"], [])
+        if "ok" not in groups:
             problems.append(f"{m['name']} is supported but has no row in the Supported group of index.html")
+        if len(groups) > 1:
+            problems.append(f"{m['name']} has {len(groups)} rows of its own in index.html (groups {groups}), not one in the Supported group")
         if m["name"] in shared:
             problems.append(f"{m['name']} is supported but the row {shared[m['name']]} of index.html, which is not a supported one, still names it")
     return problems
