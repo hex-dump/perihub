@@ -52,7 +52,7 @@
   const bounds = $derived(capsBounds(caps));
 
   /** Key unit in pixels: the board fits the card between these; below the smallest it scrolls inside the card. */
-  const MIN_UNIT = 30;
+  const MIN_UNIT = 20;
   const MAX_UNIT = 50;
   /** The case and plate around the keys, in units (see the padding in the style). */
   const FRAME = 0.94;
@@ -157,12 +157,13 @@
   /* The case: the keyboard's body, a little lighter than the plate the keys sit in. */
   /* Centred with auto margins, so a board wider than the card still scrolls from its left edge. */
   .case {
-    --gap: max(2px, calc(var(--u) * 0.07));
-    --r: max(1px, calc(var(--radius-sm) * 0.55));
+    --gap: max(1.5px, calc(var(--u) * 0.07));
+    /* The theme's corner, never rounder than a small key allows. */
+    --r: max(1px, min(calc(var(--radius-sm) * 0.55), calc(var(--u) * 0.12)));
     flex: none;
     margin-inline: auto;
     padding: calc(var(--u) * 0.35);
-    border-radius: var(--radius);
+    border-radius: min(var(--radius), calc(var(--u) * 0.3));
     background: var(--kb-case);
     border: 1px solid var(--kb-case-line);
     box-shadow: inset 0 1px 0 var(--kb-case-hi), var(--shadow-card);
@@ -172,7 +173,7 @@
     position: relative;
     box-sizing: content-box;
     padding: calc(var(--u) * 0.12);
-    border-radius: var(--radius-sm);
+    border-radius: min(var(--radius-sm), calc(var(--u) * 0.2));
     background: var(--kb-plate);
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
   }
@@ -203,13 +204,13 @@
 
   .top {
     position: absolute;
-    inset: max(1px, calc(var(--u) * 0.04)) max(2px, calc(var(--u) * 0.08)) max(3px, calc(var(--u) * 0.13));
+    inset: max(1px, calc(var(--u) * 0.04)) max(1.5px, calc(var(--u) * 0.08)) max(2px, calc(var(--u) * 0.13));
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 1px;
     /* Room at the top for the LED slot, drawn or not, so legends sit at the same height on every key. */
-    padding: calc(var(--u) * 0.12 + max(2px, calc(var(--u) * 0.06))) calc(var(--u) * 0.08) calc(var(--u) * 0.05);
+    padding: calc(var(--u) * 0.12 + max(1.5px, calc(var(--u) * 0.06))) calc(var(--u) * 0.08) calc(var(--u) * 0.05);
     border-radius: var(--r);
     background: var(--kb-cap);
     box-shadow: inset 0 1px 0 var(--kb-cap-hi);
@@ -235,7 +236,7 @@
 
   .lip-top {
     position: absolute;
-    inset: max(1px, calc(var(--u) * 0.04)) 0 max(3px, calc(var(--u) * 0.13)) max(2px, calc(var(--u) * 0.08));
+    inset: max(1px, calc(var(--u) * 0.04)) 0 max(2px, calc(var(--u) * 0.13)) max(1.5px, calc(var(--u) * 0.08));
     border-radius: var(--r) 0 0 var(--r);
     background: var(--kb-cap);
     box-shadow: inset 0 1px 0 var(--kb-cap-hi);
@@ -243,7 +244,7 @@
 
   .legend {
     max-width: 100%;
-    font-size: clamp(8px, calc(var(--u) * 0.23), 12px);
+    font-size: clamp(6px, calc(var(--u) * 0.24), 12px);
     font-weight: 600;
     line-height: 1.1;
     letter-spacing: -0.01em;
@@ -257,7 +258,7 @@
   }
 
   .char .legend {
-    font-size: clamp(10px, calc(var(--u) * 0.3), 15px);
+    font-size: clamp(7.5px, calc(var(--u) * 0.31), 15px);
   }
 
   /* Home, PgUp, Ins on a one-unit key: smaller, on one line. */
@@ -270,7 +271,7 @@
   }
 
   .tight .legend {
-    font-size: clamp(7px, calc(var(--u) * 0.195), 11px);
+    font-size: clamp(5px, calc(var(--u) * 0.2), 11px);
     letter-spacing: -0.03em;
     white-space: nowrap;
   }
@@ -288,8 +289,8 @@
     position: absolute;
     top: calc(var(--u) * 0.07);
     left: calc(var(--u) * 0.08);
-    width: max(6px, calc(var(--u) * 0.26));
-    height: max(2px, calc(var(--u) * 0.06));
+    width: max(4px, calc(var(--u) * 0.26));
+    height: max(1.5px, calc(var(--u) * 0.06));
     border-radius: 1px;
     background: var(--led);
     box-shadow: 0 0 calc(var(--u) * 0.12) color-mix(in srgb, var(--led) calc(var(--lit) * 90%), transparent);
@@ -309,7 +310,7 @@
   .sub {
     max-width: 100%;
     margin-top: auto;
-    font-size: clamp(8px, calc(var(--u) * 0.19), 10px);
+    font-size: clamp(5.5px, calc(var(--u) * 0.2), 10px);
     font-weight: 600;
     line-height: 1.1;
     color: var(--kb-sub);
@@ -355,7 +356,7 @@
     right: 0;
     bottom: 0;
     border-style: solid;
-    border-width: 0 0 max(6px, calc(var(--u) * 0.2)) max(6px, calc(var(--u) * 0.2));
+    border-width: 0 0 max(4px, calc(var(--u) * 0.2)) max(4px, calc(var(--u) * 0.2));
     border-color: transparent transparent var(--ok) transparent;
   }
 
