@@ -19,7 +19,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::allow::{self, GgState, Source};
-use super::gamesense::{self, Session, Update};
+use super::discovery;
+use super::gamesense::{self, GameInfo, Hub, Live, Update};
 use super::scene::{Scene, Tracker, preview_script};
 use super::server::{HttpResult, Server};
 use super::state::{Game, GameState, Message, parse};
@@ -32,6 +33,8 @@ pub const STALE: Duration = Duration::from_secs(30);
 const RETRY_AFTER: Duration = Duration::from_secs(10);
 const GAMESENSE_STALE: Duration = Duration::from_secs(15);
 const CHECK_CONFLICT: Duration = Duration::from_secs(1);
+/// PeriHub's GameSense discovery file is looked at again this often, in case it was deleted or replaced.
+const DISCOVERY_CHECK: Duration = Duration::from_secs(30);
 /// The preview is checked this often.
 const PREVIEW_TICK: Duration = Duration::from_millis(100);
 
@@ -60,6 +63,11 @@ pub trait Lights: Send + Sync + 'static {
     fn gg(&self) -> GgState {
         GgState::Absent
     }
+    /// Puts PeriHub's GameSense discovery file where the games look for it (`Some`: the port to name), or takes
+    /// PeriHub's own files away (`None`). It never touches a file that is not PeriHub's: see [`discovery`].
+    fn sync_discovery(&self, _port: Option<u16>) -> discovery::Report {
+        discovery::Report::default()
+    }
 }
 
 /// What the interface shows.
@@ -77,11 +85,19 @@ pub struct Status {
     /// Devices are showing a game now.
     pub active: bool,
     pub devices: Vec<Device>,
+    /// GameSense games are let in (the switch is on and GG is not there).
+    pub gamesense_on: bool,
+    /// The GameSense games that have talked to PeriHub, the one on the lights first.
+    pub gamesense_games: Vec<GameInfo>,
+    /// Where PeriHub's GameSense discovery file is, and what became of each place.
+    pub discovery: discovery::Report,
 }
 
 struct Received {
     at: Instant,
     message: Message,
+    /// How long the game is believed without a word: a GameSense game says its own.
+    stale: Option<Duration>,
 }
 
 struct Preview {
@@ -109,7 +125,8 @@ struct Inner {
     /// Raised at every change the thread must look at, so that none is missed between looking and waiting.
     version: u64,
     received: HashMap<Game, Received>,
-    gamesense: Session,
+    gamesense: Hub,
+    discovery: discovery::Report,
     gg: GgState,
     suspended: bool,
     settled: u64,
@@ -147,7 +164,8 @@ impl GameLighting {
             refresh: true,
             version: 0,
             received: HashMap::new(),
-            gamesense: Session::default(),
+            gamesense: Hub::default(),
+            discovery: discovery::Report::default(),
             gg: GgState::Absent,
             suspended: false,
             settled: 0,
@@ -182,7 +200,9 @@ impl GameLighting {
             let port = c.port;
             let want = !inner.stop
                 && c.enabled
-                && ((!c.token.is_empty() && (c.cs2 || c.dota2)) || gamesense::valid_id(&c.gamesense));
+                && ((!c.token.is_empty() && (c.cs2 || c.dota2))
+                    || c.gamesense_all
+                    || gamesense::valid_id(&c.gamesense));
             if want && inner.server.as_ref().is_some_and(|(requested, _)| *requested == port) {
                 return;
             }
@@ -219,7 +239,8 @@ impl GameLighting {
             let old = &inner.config;
             let reset_all = !config.enabled || config.port != old.port;
             let reset_gsi = reset_all || config.token != old.token;
-            let reset_gamesense = reset_all || config.gamesense != old.gamesense;
+            let reset_gamesense =
+                reset_all || config.gamesense != old.gamesense || config.gamesense_all != old.gamesense_all;
             inner.received.retain(|game, _| {
                 game_on(&config, *game)
                     && match game {
@@ -228,7 +249,7 @@ impl GameLighting {
                     }
             });
             if reset_gamesense {
-                inner.gamesense = Session::default();
+                inner.gamesense = Hub::default();
             }
             if !config.enabled {
                 inner.preview = None;
@@ -279,6 +300,9 @@ impl GameLighting {
             last_seen_secs: inner.last_game.map(|(_, at)| at.elapsed().as_secs()),
             active: inner.active,
             devices,
+            gamesense_on: inner.config.enabled && inner.config.gamesense_all && allow::gamesense_allowed(inner.gg),
+            gamesense_games: inner.gamesense.info(Instant::now()),
+            discovery: inner.discovery.clone(),
         }
     }
 
@@ -354,17 +378,21 @@ fn route(shared: &Shared, port: u16, path: &str, body: &Value) -> HttpResult {
             return Err("503 Service Unavailable");
         }
         let Inner { config, gamesense, .. } = &mut *inner;
-        match gamesense.request(&config.gamesense, path, body)? {
+        // One game ID the user typed, or every game when the switch for them is on.
+        let (everyone, only) = (config.gamesense_all, config.gamesense.clone());
+        match gamesense.request(|id| everyone || id == only, path, body, now)? {
             Update::None => return Ok(()),
-            Update::Heartbeat => {
-                if let Some(r) = inner.received.get_mut(&Game::GameSense)
-                    && now.duration_since(r.at) < GAMESENSE_STALE
+            Update::Heartbeat(id) => {
+                let driving = inner.gamesense.info(now).iter().any(|g| g.driving && g.id == id);
+                if driving
+                    && let Some(r) = inner.received.get_mut(&Game::GameSense)
+                    && now.duration_since(r.at) < r.stale.unwrap_or(GAMESENSE_STALE)
                 {
                     r.at = now;
                     inner.last_game = Some((Game::GameSense, now));
                 }
             }
-            Update::Message(message) => receive(&mut inner, now, message),
+            Update::Changed => refresh_gamesense(&mut inner, now),
         }
     }
     inner.version += 1;
@@ -373,11 +401,25 @@ fn route(shared: &Shared, port: u16, path: &str, body: &Value) -> HttpResult {
     Ok(())
 }
 
+/// What the GameSense games show now is what the lights follow: the game that sent an event last.
+fn refresh_gamesense(inner: &mut Inner, now: Instant) {
+    inner.last_game = Some((Game::GameSense, now));
+    match inner.gamesense.live() {
+        Live::Playing { state, at, timeout } => {
+            let message = Message::Playing(state);
+            inner.received.insert(Game::GameSense, Received { at, message, stale: Some(timeout) });
+        }
+        Live::Idle => {
+            inner.received.remove(&Game::GameSense);
+        }
+    }
+}
+
 fn receive(inner: &mut Inner, now: Instant, message: Message) {
     inner.last_game = Some((message.game(), now));
     match message {
         Message::Playing(_) => {
-            inner.received.insert(message.game(), Received { at: now, message });
+            inner.received.insert(message.game(), Received { at: now, message, stale: None });
         }
         Message::Idle(game) => {
             inner.received.remove(&game);
@@ -402,6 +444,8 @@ fn run(shared: Arc<Shared>) {
     let mut taken: HashMap<String, Taken> = HashMap::new();
     let mut last_state: Option<GameState> = None;
     let mut checked_conflict = None;
+    // The GameSense discovery file last put in place, and when.
+    let mut synced: Option<(Option<u16>, Instant)> = None;
     loop {
         let should_check = {
             let inner = shared.inner.lock().unwrap();
@@ -414,17 +458,31 @@ fn run(shared: Arc<Shared>) {
             // GameSense is off while GG is installed or running: what a client sent before is forgotten.
             if !allow::gamesense_allowed(gg) {
                 inner.received.remove(&Game::GameSense);
-                inner.gamesense = Session::default();
+                inner.gamesense = Hub::default();
             }
             inner.gg = gg;
+        }
+
+        // PeriHub's GameSense discovery file is there while the switch is on and GG is neither installed nor running,
+        // and goes when either stops being true and when PeriHub quits. It is looked at again now and then.
+        let want_port = {
+            let inner = shared.inner.lock().unwrap();
+            let c = &inner.config;
+            (!inner.stop && c.enabled && c.gamesense_all && allow::gamesense_allowed(inner.gg)).then_some(c.port)
+        };
+        if synced.is_none_or(|(port, at)| port != want_port || (port.is_some() && at.elapsed() >= DISCOVERY_CHECK)) {
+            let report = shared.lights.sync_discovery(want_port);
+            shared.inner.lock().unwrap().discovery = report;
+            synced = Some((want_port, Instant::now()));
         }
 
         // Snapshot the desired state. The device calls run outside the inner lock.
         let (config, devices, wanted, refresh, stale_at, preview_on, stop, gg, version) = {
             let mut inner = shared.inner.lock().unwrap();
             let now = Instant::now();
-            let stale = |game| if game == Game::GameSense { GAMESENSE_STALE.min(shared.stale) } else { shared.stale };
-            inner.received.retain(|game, r| now.saturating_duration_since(r.at) < stale(*game));
+            // A GameSense game says how long it is believed; the others are believed for the engine's time.
+            let stale = |r: &Received| r.stale.unwrap_or(shared.stale);
+            inner.received.retain(|_, r| now.saturating_duration_since(r.at) < stale(r));
             let (mut wanted, mut stale_at) = (None, None);
             if inner.config.enabled && !inner.suspended && !crate::writes::read_only() {
                 let live = inner.received.values().max_by_key(|r| (r.message.game() != Game::GameSense, r.at));
@@ -432,7 +490,7 @@ fn run(shared: Arc<Shared>) {
                     && let Message::Playing(state) = r.message
                 {
                     wanted = Some(state);
-                    stale_at = Some(r.at + stale(state.game));
+                    stale_at = Some(r.at + stale(r));
                     inner.preview = None;
                 }
             }
@@ -570,13 +628,14 @@ fn game_on(config: &GameLightingConfig, game: Game) -> bool {
     match game {
         Game::Cs2 => config.cs2,
         Game::Dota2 => config.dota2,
-        Game::GameSense => gamesense::valid_id(&config.gamesense),
+        Game::GameSense => config.gamesense_all || gamesense::valid_id(&config.gamesense),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::color::Rgb;
     use serde_json::json;
     use std::sync::Mutex as StdMutex;
 
@@ -587,6 +646,8 @@ mod tests {
         restored: StdMutex<Vec<String>>,
         /// SteelSeries GG or Engine.
         gg: StdMutex<GgState>,
+        /// The ports PeriHub's GameSense discovery file was asked for, in order (`None`: taken away).
+        discovery: StdMutex<Vec<Option<u16>>>,
     }
 
     impl Fake {
@@ -618,6 +679,9 @@ mod tests {
         fn restored(&self) -> Vec<String> {
             self.restored.lock().unwrap().clone()
         }
+        fn discovery(&self) -> Vec<Option<u16>> {
+            self.discovery.lock().unwrap().clone()
+        }
     }
 
     impl Lights for Fake {
@@ -636,6 +700,10 @@ mod tests {
         }
         fn gg(&self) -> GgState {
             *self.gg.lock().unwrap()
+        }
+        fn sync_discovery(&self, port: Option<u16>) -> discovery::Report {
+            self.discovery.lock().unwrap().push(port);
+            discovery::Report::default()
         }
     }
 
@@ -948,5 +1016,98 @@ mod tests {
         message(&engine.shared, &cs2(50));
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(broken.0.shown("a").len(), 1);
+    }
+
+    /// A game that binds a handler on a colour and sends a value, as a GameSense game does.
+    fn bind_and_send(engine: &GameLighting, game: &str, event: &str, color: [u8; 3], value: i64) {
+        let handler = json!({"device-type": "keyboard", "zone": "function-keys", "mode": "color",
+            "color": {"red": color[0], "green": color[1], "blue": color[2]}});
+        let bind = json!({"game": game, "event": event, "handlers": [handler]});
+        assert_eq!(request(engine, "/bind_game_event", &bind), Ok(()));
+        let send = json!({"game": game, "event": event, "data": {"value": value}});
+        assert_eq!(request(engine, "/game_event", &send), Ok(()));
+    }
+
+    #[test]
+    fn with_the_switch_on_every_game_is_let_in_and_listed() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = secured(&fake, |c| c.gamesense_all = true);
+        bind_and_send(&engine, "FIRST_GAME", "SHIELD", [10, 20, 30], 1);
+        wait_for("the first game's colour", || {
+            fake.shown("a").last().is_some_and(|(_, s)| s.one == Rgb::new(10, 20, 30))
+        });
+        std::thread::sleep(Duration::from_millis(20));
+        bind_and_send(&engine, "SECOND_GAME", "AIR", [40, 50, 60], 1);
+        wait_for("the second game's colour", || {
+            fake.shown("a").last().is_some_and(|(_, s)| s.one == Rgb::new(40, 50, 60))
+        });
+        let status = engine.status();
+        let ids: Vec<_> = status.gamesense_games.iter().map(|g| (g.id.as_str(), g.driving)).collect();
+        assert_eq!(ids, [("SECOND_GAME", true), ("FIRST_GAME", false)]);
+        assert!(status.gamesense_on);
+        // The game that says it is done gives the lights back to the one before.
+        request(&engine, "/stop_game", &json!({"game": "SECOND_GAME"})).unwrap();
+        wait_for("the first game again", || fake.shown("a").last().is_some_and(|(_, s)| s.one == Rgb::new(10, 20, 30)));
+        request(&engine, "/remove_game", &json!({"game": "FIRST_GAME"})).unwrap();
+        wait_for("the way back", || fake.restored() == ["a"]);
+    }
+
+    #[test]
+    fn without_the_switch_only_the_game_id_the_user_gave_is_let_in() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = secured(&fake, |c| c.gamesense = "MINE".into());
+        let other = json!({"game": "OTHER", "event": "E", "handlers": [{"mode": "color", "color": {"red": 1, "green": 1, "blue": 1}}]});
+        assert_eq!(request(&engine, "/bind_game_event", &other), Err("403 Forbidden"));
+        let mine = json!({"game": "MINE", "event": "E", "handlers": [{"mode": "color", "color": {"red": 1, "green": 1, "blue": 1}}]});
+        assert_eq!(request(&engine, "/bind_game_event", &mine), Ok(()));
+        assert!(!engine.status().gamesense_on);
+    }
+
+    #[test]
+    fn a_game_is_forgotten_after_the_time_it_asked_for() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = secured(&fake, |c| c.gamesense_all = true);
+        let meta = json!({"game": "QUICK", "deinitialize_timer_length_ms": 1000});
+        request(&engine, "/game_metadata", &meta).unwrap();
+        bind_and_send(&engine, "QUICK", "E", [1, 2, 3], 1);
+        wait_for("the colour", || !fake.shown("a").is_empty());
+        wait_secs("the time it asked for", 5, || fake.restored() == ["a"]);
+    }
+
+    #[test]
+    fn the_discovery_file_follows_the_switch_and_gg_and_goes_when_peri_hub_quits() {
+        let fake = Fake::with(&[("a", 0)]);
+        fake.set_gg(GgState::Installed);
+        let engine = secured(&fake, |c| c.gamesense_all = true);
+        // GG is installed: the file is asked for nothing (taken away), whatever the switch says.
+        wait_for("GG to be noticed", || engine.status().gg == GgState::Installed);
+        assert!(!engine.status().gamesense_on);
+        assert!(fake.discovery().iter().all(Option::is_none));
+        // GG goes: PeriHub's address is put where the games look.
+        fake.set_gg(GgState::Absent);
+        wait_secs("the file", 4, || fake.discovery().last() == Some(&Some(crate::config::GAME_LIGHTING_PORT)));
+        // GG comes back: the file goes again, and the games are turned away.
+        fake.set_gg(GgState::Installed);
+        wait_secs("the file to go", 4, || fake.discovery().last() == Some(&None));
+        wait_secs("GG to be noticed", 4, || engine.status().gg == GgState::Installed);
+        assert_eq!(
+            request(&engine, "/bind_game_event", &json!({"game": "G", "event": "E", "handlers": [{"mode": "color"}]})),
+            Err("503 Service Unavailable")
+        );
+        fake.set_gg(GgState::Absent);
+        wait_secs("the file", 4, || fake.discovery().last() == Some(&Some(crate::config::GAME_LIGHTING_PORT)));
+        // Quitting takes it away.
+        engine.shutdown();
+        assert_eq!(fake.discovery().last(), Some(&None));
+    }
+
+    #[test]
+    fn turning_the_switch_off_takes_the_file_away() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = secured(&fake, |c| c.gamesense_all = true);
+        wait_secs("the file", 4, || fake.discovery().last() == Some(&Some(crate::config::GAME_LIGHTING_PORT)));
+        let current = engine.shared.inner.lock().unwrap().config.clone();
+        engine.set_config(GameLightingConfig { gamesense_all: false, ..current });
+        wait_secs("the file to go", 4, || fake.discovery().last() == Some(&None));
     }
 }

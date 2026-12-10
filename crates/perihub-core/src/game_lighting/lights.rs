@@ -14,6 +14,11 @@ use crate::manager::Manager;
 use crate::peripheral::{BlindValue, PeripheralInfo, task::PeripheralTask};
 use crate::worker::Worker;
 
+/// Whether SteelSeries GG or Engine is on this computer now, by what the detection finds.
+pub fn gg_now() -> GgState {
+    GgState::of(crate::conflicts::steelseries_gg_installed(), crate::conflicts::steelseries_gg_running())
+}
+
 enum Taken {
     Keyboard(Worker<KeyboardTask>),
     /// A device of another brand or an Apex: how to give it back was read before the first frame.
@@ -63,7 +68,11 @@ impl ManagerLights {
 
 impl Lights for ManagerLights {
     fn gg(&self) -> GgState {
-        GgState::of(crate::conflicts::steelseries_gg_installed(), crate::conflicts::steelseries_gg_running())
+        gg_now()
+    }
+
+    fn sync_discovery(&self, port: Option<u16>) -> super::discovery::Report {
+        super::discovery::sync(port)
     }
 
     fn devices(&self) -> Vec<Device> {

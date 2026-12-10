@@ -21,8 +21,8 @@ const MARKER: &str = "\"PeriHub game lighting\"";
 /// What the cfg file of a game says.
 pub fn cfg_text(game: Game, port: u16, token: &str) -> String {
     let data: &[&str] = match game {
-        Game::Cs2 => &["provider", "map", "round", "player_id", "player_state", "phase_countdowns"],
-        Game::Dota2 => &["provider", "map", "player", "hero"],
+        Game::Cs2 => &["provider", "map", "round", "player_id", "player_state", "player_weapons", "phase_countdowns"],
+        Game::Dota2 => &["provider", "map", "player", "hero", "abilities"],
         Game::GameSense => return String::new(),
     };
     let mut text = format!(
@@ -166,7 +166,12 @@ mod tests {
         assert!(text.contains("\"uri\" \"http://127.0.0.1:38247\""));
         assert!(text.contains("\"token\" \"abc\""));
         assert!(text.contains("\"player_state\" \"1\""));
-        assert!(cfg_text(Game::Dota2, 1, "t").contains("\"hero\" \"1\""));
+        // The sections the events read: the weapon in hand, and the hero's abilities.
+        assert!(text.contains("\"player_weapons\" \"1\""));
+        let dota = cfg_text(Game::Dota2, 1, "t");
+        assert!(dota.contains("\"hero\" \"1\""));
+        assert!(dota.contains("\"abilities\" \"1\""));
+        assert!(dota.contains("\"map\" \"1\""));
     }
 
     #[test]

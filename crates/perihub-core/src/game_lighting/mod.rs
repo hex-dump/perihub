@@ -9,16 +9,18 @@
 //! listed with the reason its lighting is lost at power off. See `docs/game-lighting.md`.
 
 pub mod allow;
+pub mod discovery;
 pub mod engine;
 pub mod gamesense;
 pub mod install;
+pub mod layers;
 pub mod lights;
 pub mod scene;
 pub mod server;
 pub mod state;
 
 pub use engine::{Device, GameLighting, Lights, Status};
-pub use lights::ManagerLights;
+pub use lights::{ManagerLights, gg_now};
 pub use scene::Scene;
 pub use state::Game;
 

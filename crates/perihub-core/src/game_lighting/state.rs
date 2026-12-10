@@ -1,6 +1,6 @@
 //! What a game says, reduced to what the lights need.
 //!
-//! Counter-Strike 2: Valve's Game State Integration (`provider`, `round`, `player` with its `state`, and
+//! Counter-Strike 2: Valve's Game State Integration (`provider`, `round`, `player` with its `state` and `weapons`, and
 //! `phase_countdowns`), documented on the Valve Developer Community wiki. Dota 2: the same mechanism with `hero`,
 //! `player` and `map`; its field names are the ones public libraries and their authors' tests document. Both
 //! are read leniently: a field that is missing means "nothing to show for it", never an error.
@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use super::layers::Layers;
 
 /// A game PeriHub understands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -46,6 +48,56 @@ pub enum RoundEnd {
     Lost,
 }
 
+/// The phase of a Counter-Strike 2 round (`round.phase` in Valve's Game State Integration).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RoundPhase {
+    #[default]
+    Unknown,
+    /// Buy time, before the round starts.
+    FreezeTime,
+    Live,
+    Over,
+}
+
+/// The state of the hero's ultimate ability (Dota 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Ultimate {
+    #[default]
+    Unknown,
+    /// Not learned yet.
+    NotLearned,
+    /// Learned, and it cannot be cast now (on cooldown, or without the mana for it).
+    Cooldown,
+    Ready,
+}
+
+/// What a game says beyond health, flash, bomb and result. A field the game did not send stays at its default,
+/// which is "nothing to show".
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Extra {
+    /// Counter-Strike 2: the bullets in the magazine of the weapon in hand, 0 to 1. `None`: no weapon with a
+    /// magazine in hand (knife, grenade, bomb), or not known.
+    pub ammo: Option<f32>,
+    /// Counter-Strike 2: the weapon in hand is being reloaded.
+    pub reloading: bool,
+    /// Counter-Strike 2: the armour, 0 to 1.
+    pub armor: f32,
+    /// Counter-Strike 2: how much the player burns, 0 to 1.
+    pub burning: f32,
+    /// Counter-Strike 2: how much the player is in smoke, 0 to 1.
+    pub smoked: f32,
+    pub phase: RoundPhase,
+    /// Dota 2: mana, 0 to 1. `None`: not known.
+    pub mana: Option<f32>,
+    pub ultimate: Ultimate,
+    /// Dota 2: the hero is dead and comes back in this many seconds.
+    pub respawn_secs: Option<f32>,
+    /// Dota 2: it is night on the map. `None`: not known.
+    pub night: Option<bool>,
+    /// Dota 2: Roshan is alive. `None`: not known.
+    pub roshan_alive: Option<bool>,
+}
+
 /// The player's state at one moment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GameState {
@@ -57,10 +109,30 @@ pub struct GameState {
     pub bomb: Bomb,
     /// The round or match is over and the player's team won or lost it.
     pub round_end: Option<RoundEnd>,
+    pub extra: Extra,
+    /// What a GameSense game's colour handlers draw. Empty for the other games and for a GameSense game whose
+    /// handlers PeriHub does not use: the health then draws the lights.
+    pub layers: Layers,
 }
 
-/// What one message means.
+impl GameState {
+    /// A player with this health and nothing else going on.
+    pub fn at(game: Game, health: f32) -> Self {
+        Self {
+            game,
+            health,
+            flashed: 0.0,
+            bomb: Bomb::None,
+            round_end: None,
+            extra: Extra::default(),
+            layers: Layers::NONE,
+        }
+    }
+}
+
+/// What one message means. A state carries the layers of a GameSense game, so it is large; one is kept per game.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Message {
     /// The player is playing.
     Playing(GameState),
@@ -103,6 +175,21 @@ pub fn parse(body: &Value) -> Option<Message> {
     }
 }
 
+/// The weapon in hand: `player.weapons` lists them as `weapon_0`, `weapon_1`… and the one in hand is `active` or
+/// `reloading`. Knives, grenades and the bomb have no magazine and no `ammo_clip_max`.
+fn weapon_in_hand(player: &Value) -> (Option<f32>, bool) {
+    let Some(weapons) = player.get("weapons").and_then(Value::as_object) else { return (None, false) };
+    let Some(weapon) = weapons.values().find(|w| matches!(text(w, "/state"), Some("active" | "reloading"))) else {
+        return (None, false);
+    };
+    let reloading = text(weapon, "/state") == Some("reloading");
+    let ammo = match (number(weapon.get("ammo_clip")), number(weapon.get("ammo_clip_max"))) {
+        (Some(clip), Some(max)) if max > 0.0 => Some((clip / max).clamp(0.0, 1.0)),
+        _ => None,
+    };
+    (ammo, reloading)
+}
+
 fn cs2(body: &Value) -> Message {
     let idle = Message::Idle(Game::Cs2);
     let Some(player) = body.get("player") else { return idle };
@@ -132,13 +219,46 @@ fn cs2(body: &Value) -> Message {
         (Some("over"), Some(winner), Some(team)) => Some(if winner == team { RoundEnd::Won } else { RoundEnd::Lost }),
         _ => None,
     };
+    let fraction = |pointer: &str, max: f32| (number(player.pointer(pointer)).unwrap_or(0.0) / max).clamp(0.0, 1.0);
+    let alive = health > 0.0;
+    let (ammo, reloading) = if alive { weapon_in_hand(player) } else { (None, false) };
+    let extra = Extra {
+        ammo,
+        reloading,
+        armor: fraction("/state/armor", 100.0),
+        burning: fraction("/state/burning", 255.0),
+        smoked: fraction("/state/smoked", 255.0),
+        phase: match text(body, "/round/phase") {
+            Some("freezetime") => RoundPhase::FreezeTime,
+            Some("live") => RoundPhase::Live,
+            Some("over") => RoundPhase::Over,
+            _ => RoundPhase::Unknown,
+        },
+        ..Extra::default()
+    };
     Message::Playing(GameState {
-        game: Game::Cs2,
         health: (health / 100.0).clamp(0.0, 1.0),
         flashed: (flashed / FLASH_MAX).clamp(0.0, 1.0),
         bomb,
         round_end,
+        extra,
+        ..GameState::at(Game::Cs2, 0.0)
     })
+}
+
+/// The hero's ultimate, from the `abilities` section: the ability that says `ultimate`.
+fn ultimate(body: &Value) -> Ultimate {
+    let Some(abilities) = body.get("abilities").and_then(Value::as_object) else { return Ultimate::Unknown };
+    let Some(ability) = abilities.values().find(|a| a.get("ultimate").and_then(Value::as_bool) == Some(true)) else {
+        return Ultimate::Unknown;
+    };
+    if number(ability.get("level")).is_some_and(|level| level < 1.0) {
+        Ultimate::NotLearned
+    } else if ability.get("can_cast").and_then(Value::as_bool) == Some(true) {
+        Ultimate::Ready
+    } else {
+        Ultimate::Cooldown
+    }
 }
 
 fn dota2(body: &Value) -> Message {
@@ -152,12 +272,19 @@ fn dota2(body: &Value) -> Message {
         }
         _ => None,
     };
+    let extra = Extra {
+        mana: number(body.pointer("/hero/mana_percent")).map(|m| (m / 100.0).clamp(0.0, 1.0)),
+        ultimate: if alive { ultimate(body) } else { Ultimate::Unknown },
+        respawn_secs: (!alive).then(|| number(body.pointer("/hero/respawn_seconds"))).flatten(),
+        night: body.pointer("/map/daytime").and_then(Value::as_bool).map(|day| !day),
+        roshan_alive: text(body, "/map/roshan_state").map(|state| state == "alive"),
+        ..Extra::default()
+    };
     Message::Playing(GameState {
-        game: Game::Dota2,
         health: if alive { (percent / 100.0).clamp(0.0, 1.0) } else { 0.0 },
-        flashed: 0.0,
-        bomb: Bomb::None,
         round_end,
+        extra,
+        ..GameState::at(Game::Dota2, 0.0)
     })
 }
 
@@ -269,5 +396,94 @@ mod tests {
         assert_eq!(s.round_end, Some(RoundEnd::Lost));
         body["hero"] = json!({});
         assert_eq!(parse(&body), Some(Message::Idle(Game::Dota2)));
+    }
+
+    // The payloads below are written by hand from the fields Valve's Game State Integration page and the public
+    // libraries document (`player.state`, `player.weapons`, `round.phase`; `hero`, `abilities`, `map`). They are
+    // not captures of a real game.
+
+    #[test]
+    fn counter_strike_armour_burning_smoke_and_the_round_phase() {
+        let mut body = cs2_body();
+        body["round"] = json!({"phase": "freezetime"});
+        body["player"]["state"] = json!({"health": 90, "armor": 50, "flashed": 0, "burning": 255, "smoked": 51});
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.phase, RoundPhase::FreezeTime);
+        assert!((s.extra.armor - 0.5).abs() < 1e-6);
+        assert_eq!(s.extra.burning, 1.0);
+        assert!((s.extra.smoked - 0.2).abs() < 1e-6);
+        body["round"] = json!({"phase": "live"});
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.phase, RoundPhase::Live);
+        body["round"] = json!({});
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.phase, RoundPhase::Unknown);
+    }
+
+    #[test]
+    fn counter_strike_ammo_comes_from_the_weapon_in_hand() {
+        let mut body = cs2_body();
+        body["player"]["weapons"] = json!({
+            "weapon_0": {"name": "weapon_knife", "type": "Knife", "state": "holstered"},
+            "weapon_1": {"name": "weapon_ak47", "type": "Rifle", "ammo_clip": 6, "ammo_clip_max": 30,
+                         "ammo_reserve": 90, "state": "active"},
+            "weapon_2": {"name": "weapon_glock", "type": "Pistol", "ammo_clip": 20, "ammo_clip_max": 20,
+                         "ammo_reserve": 40, "state": "holstered"}
+        });
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert!((s.extra.ammo.unwrap() - 0.2).abs() < 1e-6);
+        assert!(!s.extra.reloading);
+        body["player"]["weapons"]["weapon_1"]["state"] = json!("reloading");
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert!(s.extra.reloading);
+        // A knife in hand has no magazine.
+        body["player"]["weapons"]["weapon_1"]["state"] = json!("holstered");
+        body["player"]["weapons"]["weapon_0"]["state"] = json!("active");
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.ammo, None);
+        // Without the `player_weapons` section, nothing is known; a dead player holds nothing.
+        body["player"].as_object_mut().unwrap().remove("weapons");
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!((s.extra.ammo, s.extra.reloading), (None, false));
+    }
+
+    #[test]
+    fn dota_mana_ultimate_respawn_day_and_roshan() {
+        let mut body = json!({
+            "provider": {"name": "Dota 2", "appid": 570},
+            "map": {"game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS", "win_team": "none", "daytime": false,
+                    "roshan_state": "respawn_base", "roshan_state_end_seconds": 300},
+            "player": {"team_name": "radiant"},
+            "hero": {"health_percent": 100, "alive": true, "mana_percent": 15, "respawn_seconds": 0},
+            "abilities": {
+                "ability0": {"name": "a", "level": 1, "can_cast": true, "ultimate": false, "cooldown": 0},
+                "ability5": {"name": "r", "level": 1, "can_cast": false, "ultimate": true, "cooldown": 80}
+            }
+        });
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert!((s.extra.mana.unwrap() - 0.15).abs() < 1e-6);
+        assert_eq!(s.extra.ultimate, Ultimate::Cooldown);
+        assert_eq!(s.extra.night, Some(true));
+        assert_eq!(s.extra.roshan_alive, Some(false));
+        assert_eq!(s.extra.respawn_secs, None);
+        body["abilities"]["ability5"] = json!({"level": 1, "can_cast": true, "ultimate": true, "cooldown": 0});
+        body["map"]["daytime"] = json!(true);
+        body["map"]["roshan_state"] = json!("alive");
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.ultimate, Ultimate::Ready);
+        assert_eq!(s.extra.night, Some(false));
+        assert_eq!(s.extra.roshan_alive, Some(true));
+        body["abilities"]["ability5"]["level"] = json!(0);
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.ultimate, Ultimate::NotLearned);
+        // Dead: the time to come back, and no ultimate to show.
+        body["hero"] = json!({"health_percent": 0, "alive": false, "mana_percent": 0, "respawn_seconds": 42});
+        let Some(Message::Playing(s)) = parse(&body) else { panic!() };
+        assert_eq!(s.extra.respawn_secs, Some(42.0));
+        assert_eq!(s.extra.ultimate, Ultimate::Unknown);
+        // Without the sections, nothing is known.
+        let bare = json!({"provider": {"appid": 570}, "hero": {"health_percent": 80}});
+        let Some(Message::Playing(s)) = parse(&bare) else { panic!() };
+        assert_eq!(s.extra, Extra::default());
     }
 }

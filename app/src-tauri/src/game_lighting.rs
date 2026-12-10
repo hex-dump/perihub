@@ -2,7 +2,7 @@
 
 use perihub_core::config::GameLightingConfig;
 use perihub_core::game_lighting::install::{self, CfgPlan};
-use perihub_core::game_lighting::{Game, Status, gamesense, new_token};
+use perihub_core::game_lighting::{Game, Status, allow, gamesense, gg_now, new_token};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
@@ -54,6 +54,12 @@ pub async fn game_lighting_set(app: AppHandle, config: GameLightingConfig) -> Cm
     }
     blocking(app, move |state| {
         let mut saved = state.config.lock().unwrap();
+        // Games that speak GameSense are only let in while SteelSeries GG or Engine is neither installed nor running:
+        // a game that finds PeriHub's address would not look for GG. Turning the switch off is always allowed, and a
+        // switch that was already on stays on (it pauses by itself while GG is there).
+        if config.gamesense_all && !saved.game_lighting.gamesense_all && !allow::gamesense_allowed(gg_now()) {
+            return Err("SteelSeries GG or Engine is installed or running: close it, or uninstall it, before games that speak GameSense can talk to PeriHub.".into());
+        }
         let mut next = saved.clone();
         let token = if config.enabled && saved.game_lighting.token.is_empty() {
             new_token().map_err(|e| e.to_string())?

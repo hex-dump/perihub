@@ -106,8 +106,12 @@ pub(crate) fn steelseries_gg_installed() -> bool {
         });
         let data =
             std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        // A folder that holds nothing but PeriHub's own discovery file (game lighting's GameSense switch) is not GG's.
         return installed
-            || ["SteelSeries Engine 3", "GG"].iter().any(|name| data.join("SteelSeries").join(name).exists());
+            || ["SteelSeries Engine 3", "GG"].iter().any(|name| {
+                let folder = data.join("SteelSeries").join(name);
+                folder.exists() && !crate::game_lighting::discovery::only_ours(&folder)
+            });
     }
     false
 }
