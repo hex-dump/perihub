@@ -5,7 +5,7 @@
   import { onDestroy } from "svelte";
   import { api, errorText, type LogitechLive, type ReceiverReport, type UnsupportedReceiverDevice } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
-  import { capabilities, effectName, gkeysUsable, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
+  import { EFFECT, capabilities, effectName, gkeysUsable, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
@@ -17,6 +17,9 @@
   import LogitechLights from "../components/LogitechLights.svelte";
   import NoWarranty from "../components/NoWarranty.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
+  import KeyboardDeck from "../components/KeyboardDeck.svelte";
+  import { logitechKeyUsage, logitechLayoutKey, logitechSize } from "../lib/keyboardColors";
+  import type { KeyCap } from "../lib/keys";
   import { readOnly } from "../lib/readOnly.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import type { MessageKey } from "../lib/i18n/index.svelte";
@@ -159,6 +162,23 @@
         ? t(open ? "devices.logitech.subVia" : "devices.logitech.subViaAsleep", { kind: kindName(device.kind), receiver: receiver.name, slot: device.slot })
         : t("devices.logitech.notConnected"),
   );
+  /** A keyboard whose lights PeriHub drives: the colour of each key in the look it shows, by HID usage, and the
+   * colour of the keys' zone where its effect has one (a fixed colour, breathing, ripple; black when off). */
+  const shownLook = $derived.by(() => {
+    const look = live?.host?.look;
+    if (!look || !device?.lighting) return null;
+    const keysZone = device.lighting.effects?.zones.find((z) => z.location === 1);
+    const zone = look.zones.find((z) => z.zone === keysZone?.index);
+    const zoneColor = !zone ? null : zone.effect === EFFECT.off ? "#000000" : zone.color;
+    const keys = new Map<number, string>();
+    for (const [id, color] of look.keys) {
+      const usage = logitechKeyUsage(id);
+      if (usage !== null) keys.set(usage, color);
+    }
+    return { keys, zoneColor };
+  });
+  const keyLed = (cap: KeyCap) => shownLook?.keys.get(cap.usage) ?? shownLook?.zoneColor ?? null;
+
   const metrics = $derived.by(() => {
     const m: { label: string; value: string; title?: string; tone?: "accent" | "warn" }[] = [];
     if (live?.battery) m.push({ label: t("devices.common.battery"), value: batteryText(live.battery), title: t("devices.logitech.batteryTitle") });
@@ -203,6 +223,17 @@
       <b>{t("devices.logitech.notSupportedBold")}</b> {t("devices.logitech.noticeUnsupported", { name, kind })}
     {/if}
   </ExperimentalNotice>
+
+  {#if device.kind === 0}
+    <KeyboardDeck
+      name={`Logitech ${name}`}
+      deviceKey={logitechLayoutKey(receiver, device)}
+      device={device.layout}
+      detected={logitechSize(device)}
+      led={shownLook ? keyLed : undefined}
+      note={shownLook ? t("devices.kb.coloursShown") : t("devices.kb.coloursUnknown")}
+    />
+  {/if}
 
   {#each programs as program (program)}
     <div class="notice error program" role="alert">

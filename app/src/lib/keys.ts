@@ -11,7 +11,7 @@ const NAMES: Record<number, string> = {
   0x63: "Num .", 0x65: "Menu", 0x67: "Num =", 0x85: "Num ,",
   0x87: "Intl 1", 0x88: "Intl 2", 0x89: "Intl 3", 0x8a: "Intl 4", 0x8b: "Intl 5", 0x90: "Lang 1", 0x91: "Lang 2",
   0xe0: "Ctrl", 0xe1: "Shift", 0xe2: "Alt", 0xe3: "Win", 0xe4: "R Ctrl", 0xe5: "R Shift",
-  0xe7: "R Win", 0xf0: "SteelSeries",
+  0xe7: "R Win", 0xf0: "SteelSeries", 0xf1: "Fn",
 };
 
 /** Keys that every ISO layout shares (the ANSI-only key does not exist on an ISO board). */
@@ -122,6 +122,21 @@ export interface KeyCap {
   h: number;
   /** Key that exists on the keyboard but cannot be remapped by the firmware. */
   locked?: boolean;
+  /** A two-row Enter (ISO, JIS, ABNT2): its top row reaches this many units further left. */
+  lip?: number;
+}
+
+/** The label printed on a drawn keycap: as on real keycaps, the right-hand modifiers and the keypad keys carry
+ * no "R" or "Num" (the accessible name keeps them, from capLabel). */
+export function capLegend(usage: number, legends: Legends, physical: Physical): string {
+  const label = capLabel(usage, legends, physical).replace(/^(ISO|ANSI) /, "");
+  if (usage === 0xf0) return "SS";
+  if (usage === 0x53) return "Num";
+  if (usage === 0x58) return "Enter";
+  if (usage >= 0x54 && usage <= 0x63) return label.replace(/^Num /, "");
+  if (usage === 0x67 || usage === 0x85) return label.replace(/^Num /, "");
+  if (usage >= 0xe4 && usage <= 0xe7) return label.replace(/^R /, "");
+  return label;
 }
 
 type Row = (number | [number, number] | { gap: number } | { lock: number; w: number })[];
@@ -156,9 +171,9 @@ const NUMBER_ROW = row(1.25, [0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x
 const NAV_ROW = row(2.25, [0x4c, 0x4d, 0x4e], 15.25);
 const BOTTOM_ROW = row(5.25, [[0xe0, 1.25], [0xe3, 1.25], [0xe2, 1.25], [0x2c, 6.25], [0xe6, 1.25], [0xe7, 1.25],
   [0xf0, 1.25], [0xe4, 1.25], { gap: 0.25 }, 0x50, 0x51, 0x4f]);
-const LETTERS_TOP = [0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30];
-const LETTERS_HOME = [0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34];
-const LETTERS_BOTTOM = [0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38];
+export const LETTERS_TOP = [0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30];
+export const LETTERS_HOME = [0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34];
+export const LETTERS_BOTTOM = [0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38];
 
 /** TKL ANSI: single-row Enter, wide left Shift, backslash above Enter. */
 const TKL_ANSI: KeyCap[] = [
@@ -172,7 +187,7 @@ const TKL_ANSI: KeyCap[] = [
 ];
 
 /** The two-row Enter of ISO, JIS and ABNT2. */
-const TALL_ENTER: KeyCap = { usage: 0x28, x: 13.75, y: 2.25, w: 1.25, h: 2 };
+const TALL_ENTER: KeyCap = { usage: 0x28, x: 13.75, y: 2.25, w: 1.25, h: 2, lip: 0.25 };
 
 /** TKL ISO: two-row Enter, extra key next to the left Shift. */
 const TKL_ISO: KeyCap[] = [

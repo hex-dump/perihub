@@ -9,7 +9,8 @@
   import NoWarranty from "../components/NoWarranty.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import { corsairTest } from "../lib/testReport";
-  import KeyboardLayout from "../components/KeyboardLayout.svelte";
+  import KeyboardDeck from "../components/KeyboardDeck.svelte";
+  import { corsairSize } from "../lib/keyboardColors";
   import { readOnly } from "../lib/readOnly.svelte";
   import { t } from "../lib/i18n/index.svelte";
 
@@ -27,7 +28,9 @@
   let asking = $state(false);
   let understood = $state(false);
   let confirmWorks = $state(false);
-  let color = $state("#ff6a00");
+  // The colour shown, when PeriHub already drives the lighting.
+  // svelte-ignore state_referenced_locally
+  let color = $state(info?.lighting ?? "#ff6a00");
 
   const on = $derived(!!info?.lighting);
   const noun = $derived(info?.kind === "keyboard" ? t("devices.corsair.nounKeyboard") : t("devices.corsair.nounMouse"));
@@ -122,9 +125,14 @@
   {/if}
 
   {#if info.kind === "keyboard"}
-    <section class="card kb">
-      <KeyboardLayout deviceKey={`1b1c:${info.product_id.toString(16).padStart(4, "0")}`} device={info.layout} />
-    </section>
+    <KeyboardDeck
+      name={`Corsair ${info.model}`}
+      deviceKey={`1b1c:${info.product_id.toString(16).padStart(4, "0")}`}
+      device={info.layout}
+      detected={corsairSize(info)}
+      led={on ? () => color : undefined}
+      note={on ? t("devices.kb.coloursSent") : t("devices.kb.coloursUnknown")}
+    />
   {/if}
 
   <div class="dev-grid">
@@ -213,10 +221,6 @@
 {/if}
 
 <style>
-  .kb {
-    margin-bottom: 18px;
-  }
-
   .mode {
     margin-bottom: 18px;
   }

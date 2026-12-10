@@ -15,9 +15,11 @@
     onfill: (color: string) => void;
     /** The name of the mode that shows them, when the keyboard calls it something else than EVision does. */
     mode?: string;
+    /** Said elsewhere on the page (under the drawn keyboard): the line on the mode, and Set every LED. */
+    bare?: boolean;
   }
 
-  let { colors, limits, editable, disabled, onchange, onfill, mode }: Props = $props();
+  let { colors, limits, editable, disabled, onchange, onfill, mode, bare = false }: Props = $props();
 
   /** Without limits the keyboard gave no map: the rows of OpenRGB's EVision matrix are 21 wide. */
   const columns = $derived(limits?.columns ?? 21);
@@ -66,9 +68,11 @@
   }
 </script>
 
-<p class="muted small">
-  {mode ? t("devices.perKey.introMode", { mode }) : t("devices.perKey.intro")}{#if limits} {limits.note}{/if}
-</p>
+{#if !bare}
+  <p class="muted small">
+    {mode ? t("devices.perKey.introMode", { mode }) : t("devices.perKey.intro")}{#if limits} {limits.note}{/if}
+  </p>
+{/if}
 <div class="grid-wrap">
   <div class="grid" style:--cols={columns} style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
     {#each colors as color, i (i)}
@@ -92,7 +96,7 @@
 {#if hasUnnamed}
   <p class="muted small legend">{t("devices.perKey.unnamedLegend")}</p>
 {/if}
-{#if canChange}
+{#if canChange && !bare}
   <div class="row fill">
     <input type="color" aria-label={t("devices.perKey.fillLabel")} bind:value={fill} {disabled} />
     <button {disabled} onclick={() => onfill(fill)}>{t("devices.perKey.fill")}</button>

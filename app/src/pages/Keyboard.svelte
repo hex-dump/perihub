@@ -7,8 +7,8 @@
   import KeyboardLayout from "../components/KeyboardLayout.svelte";
   import LitKeyboard from "../components/LitKeyboard.svelte";
   import Status from "../components/Status.svelte";
-  import { APEX_3_TKL } from "../lib/keyboardLayout.svelte";
-  import { detectFormFactor, formFactorLabel } from "../lib/keyboardFormFactor";
+  import { APEX_3_TKL, keyboardSize } from "../lib/keyboardLayout.svelte";
+  import { detectSize, formFactorLabel } from "../lib/keyboardFormFactor";
   import { ZONES } from "../lib/effects";
   import { t } from "../lib/i18n/index.svelte";
 
@@ -22,7 +22,9 @@
 
   let { info, error, unsupported, initialTab: _initialTab }: Props = $props();
 
-  const detectedFormFactor = $derived(detectFormFactor(info?.name ?? "SteelSeries Apex 3 TKL"));
+  /** The Apex 3 TKL reports no key list: its size comes from its name, unless the user set another. */
+  const detectedSize = $derived(detectSize(info?.name ?? "SteelSeries Apex 3 TKL"));
+  const size = $derived(keyboardSize(APEX_3_TKL, detectedSize).size);
 
   /** Live lighting state reflected on the unified keyboard deck. */
   let liveLighting = $state<LightingState>({ type: "static", colors: Array(ZONES).fill("#ff5200") });
@@ -60,7 +62,7 @@
     <span class="muted small">
       {#if info}{t("devices.keyboard.connectedSub", { zones: ZONES })}{:else}{t("devices.keyboard.offlineSub")}{/if}
     </span>
-    <KeyboardLayout deviceKey={APEX_3_TKL} drawn />
+    <KeyboardLayout deviceKey={APEX_3_TKL} size={detectedSize} variant="apex3tkl" />
   </div>
   <div class="telemetry" aria-label={t("devices.keyboard.state")}>
     <div class="metric">
@@ -74,7 +76,7 @@
     <span class="metric-sep" aria-hidden="true"></span>
     <div class="metric">
       <span class="metric-label">{t("devices.keyboard.size")}</span>
-      <strong class="metric-val">{formFactorLabel(detectedFormFactor)} · {ZONES} RGB</strong>
+      <strong class="metric-val">{formFactorLabel(size)} · {ZONES} RGB</strong>
     </div>
     {#if info}
       <span class="metric-sep" aria-hidden="true"></span>
@@ -97,7 +99,7 @@
 
 <div class="deck-section">
   <LitKeyboard
-    formFactor={detectedFormFactor}
+    detected={detectedSize}
     lighting={liveLighting}
     brightness={liveBrightness}
     selectedZone={liveLighting.type === "static" || liveLighting.type === "breathing" ? selectedZone : null}

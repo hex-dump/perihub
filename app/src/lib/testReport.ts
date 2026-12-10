@@ -9,6 +9,7 @@ import type {
 import { blindText } from "./blind";
 import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
+import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize } from "./keyboardColors";
 
 const LOGITECH = "046d";
 const TEST_FORM = "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml";
@@ -382,7 +383,9 @@ export function receiverTest(
       `Battery: ${batteryText(device.battery)}${device.battery_reply ? ` (${device.battery_reply})` : ""}`,
       `LED zones (0x8070): ${zones.join("; ") || "none"}`,
     );
-    if (device.kind === 0 || device.layout) lines.push(layoutReport(null, device.layout));
+    if (device.kind === 0 || device.layout) {
+      lines.push(layoutReport(logitechLayoutKey(receiver, device), device.layout, undefined, device.kind === 0 ? logitechSize(device) : undefined));
+    }
     if (device.easy_switch) {
       lines.push(`Easy-Switch (0x1814): ${device.easy_switch.hosts} hosts, connected to host ${device.easy_switch.current + 1}`);
     }
@@ -476,7 +479,7 @@ export function corsairTest(info: CorsairInfo, version: string, system: string):
       `Polling: ${info.polling_hz ?? "not read"} Hz${info.kind === "mouse" ? `, DPI: ${info.dpi ?? "not read"}` : ""}`,
       info.receiver ? `Battery: ${info.battery ?? "not read"}%` : null,
       `LEDs: ${info.leds}`,
-      info.kind === "keyboard" ? layoutReport(`1b1c:${hex(info.product_id)}`, info.layout) : null,
+      info.kind === "keyboard" ? layoutReport(`1b1c:${hex(info.product_id)}`, info.layout, undefined, corsairSize(info)) : null,
       `Could not read: ${info.read_errors.join("; ") || "nothing"}`,
       `Experimental lighting: ${info.lighting ? "on" : "off"}`,
       ...transcriptLines(info.transcript),
@@ -551,7 +554,7 @@ export function peripheralTest(info: PeripheralInfo, version: string, system: st
           : `LED ${i + 1}: mode ${l.mode}, brightness ${l.brightness ?? "-"}, ${l.color}`;
       }),
       ...(info.details ?? []).map(([label, value]) => `${label}: ${value}`),
-      info.kind === "keyboard" ? layoutReport(info.key, info.layout) : null,
+      info.kind === "keyboard" ? layoutReport(info.key, info.layout, undefined, peripheralSize(info)) : null,
       ...info.buttons.map((b) => `Button ${b.name}: ${b.action}`),
       `Changes: ${info.problem ? `off (${info.problem})` : info.editable ? "available (experimental)" : "off (read-only)"}`,
       ...(info.transcript ? transcriptLines(info.transcript) : ["Requests and answers:", ...info.raw.map((line) => `  ${line}`)]),

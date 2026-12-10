@@ -1,12 +1,13 @@
 <script lang="ts">
   // A keyboard's layout as PeriHub draws and names its keys, where it was detected, and the user's own
-  // choice when detection is wrong (kept for this keyboard).
+  // choice when detection is wrong (kept for this keyboard): shape, legends and size.
   import { onMount } from "svelte";
-  import { layoutCaps } from "../lib/keys";
+  import { keyboardCaps, type Variant } from "../lib/keyboardGeometry";
+  import { FORM_FACTORS, formFactorLabel, type DetectedSize } from "../lib/keyboardFormFactor";
   import { t } from "../lib/i18n/index.svelte";
   import {
-    LEGEND_SETS, PHYSICALS, keyboardLayout, layoutName, layoutSources, layoutStatus, layouts, legendsName,
-    loadSystemLayout, physicalName, setLayoutChoice, type DeviceLayout, type LayoutChoice,
+    LEGEND_SETS, PHYSICALS, keyboardLayout, keyboardSize, layoutName, layoutSources, layoutStatus, layouts, legendsName,
+    loadSystemLayout, physicalName, setLayoutChoice, sizeSource, type DeviceLayout, type LayoutChoice,
   } from "../lib/keyboardLayout.svelte";
 
   interface Props {
@@ -14,11 +15,13 @@
     deviceKey: string;
     /** What the keyboard said about its layout, if its protocol has a read for it. */
     device?: DeviceLayout | null;
-    /** PeriHub draws this keyboard's keys: the count of the keys drawn is shown. */
-    drawn?: boolean;
+    /** The size detected for the keyboard. */
+    size: DetectedSize;
+    /** The keyboard has a drawing of its own. */
+    variant?: Variant;
   }
 
-  let { deviceKey, device = null, drawn = false }: Props = $props();
+  let { deviceKey, device = null, size: detectedSize, variant }: Props = $props();
   let editing = $state(false);
 
   // The user may have switched layouts since the last keyboard page.
@@ -26,7 +29,9 @@
 
   const layout = $derived(keyboardLayout(deviceKey, device));
   const detected = $derived(keyboardLayout(null, device));
+  const size = $derived(keyboardSize(deviceKey, detectedSize));
   const choice = $derived<LayoutChoice>(layouts.choices[deviceKey] ?? {});
+  const count = $derived(keyboardCaps(size.size, layout.physical, variant).length);
 
   function pick(part: keyof LayoutChoice, value: string) {
     setLayoutChoice(deviceKey, { ...choice, [part]: value || undefined });
@@ -36,9 +41,9 @@
 <div class="col layout">
   <div class="row small muted">
     <span class="grow">
-      {t("devices.layoutBar.layout")} <b class="name">{layoutName(layout)}</b>{drawn ? t("devices.layoutBar.keys", { count: layoutCaps(layout.physical).length }) : ""}, {layoutStatus(layout)}
+      {t("devices.layoutBar.layout")} <b class="name">{layoutName(layout)}</b>, <b class="name">{formFactorLabel(size.size)}</b>{t("devices.layoutBar.keys", { count })}, {layoutStatus(layout)}
     </span>
-    <button type="button" class="ghost tiny" onclick={() => (editing = !editing)}>{editing ? t("devices.layoutBar.done") : t("devices.layoutBar.change")}</button>
+    <button type="button" class="ghost tiny" aria-expanded={editing} onclick={() => (editing = !editing)}>{editing ? t("devices.layoutBar.done") : t("devices.layoutBar.change")}</button>
   </div>
   {#if editing}
     <div class="row small wrap">
@@ -50,6 +55,13 @@
         </select>
       </label>
       <label class="row">
+        {t("devices.layoutBar.size")}
+        <select value={choice.size ?? ""} onchange={(e) => pick("size", (e.target as HTMLSelectElement).value)}>
+          <option value="">{t("devices.layoutBar.detected", { name: formFactorLabel(detectedSize.size) })}</option>
+          {#each FORM_FACTORS as f (f)}<option value={f}>{formFactorLabel(f)}</option>{/each}
+        </select>
+      </label>
+      <label class="row">
         {t("devices.layoutBar.legends")}
         <select value={choice.legends ?? ""} onchange={(e) => pick("legends", (e.target as HTMLSelectElement).value)}>
           <option value="">{t("devices.layoutBar.detected", { name: legendsName(detected.legends) })}</option>
@@ -57,7 +69,7 @@
         </select>
       </label>
     </div>
-    <p class="muted small">{layoutSources(layout, device)}</p>
+    <p class="muted small">{layoutSources(layout, device)} {t("devices.layoutBar.sizeFrom", { size: formFactorLabel(size.size), source: sizeSource(size) })}</p>
   {/if}
 </div>
 
@@ -73,6 +85,6 @@
 
   .wrap {
     flex-wrap: wrap;
-    gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
   }
 </style>
