@@ -9,5 +9,6 @@ docs/social-preview.png
 .perihub-build
 .aider*
 .agents/
+.unslop-anything/
 .claude/worktrees/
 /node_modules/
