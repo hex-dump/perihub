@@ -434,6 +434,11 @@
   </provides>
 
   <releases>
+    <release version="0.12.0" date="2026-12-10">
+      <description>
+        <p>Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision 320f:5064 are confirmed by testers, and the MX Master 4's Action Ring button gets its name.</p>
+      </description>
+    </release>
     <release version="0.11.1" date="2026-12-09">
       <description>
         <p>PeriHub is now in the Microsoft Store, signed by Microsoft and updated by the Store. The Logitech PRO K/DA gets a page of its own on Windows, with its lighting zones, starlight, colours per key, polling rate and Fn inversion as experimental changes, and the Glorious GMMK TKL (EVision 320f:5064) can now change its lighting, colours per key and keys. The Logitech G213 Prodigy is confirmed by a tester and is now supported, and its firmware is read. Copy report works on Linux, app profiles leave a busy wireless mouse alone, the G502 LIGHTSPEED has its real name, and the keyboard shape on Windows is no longer taken for Japanese on other layouts.</p>
