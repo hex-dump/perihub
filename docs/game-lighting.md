@@ -168,7 +168,9 @@ replays before claiming title or device coverage.
 ## PeriHub implementation
 
 This feature is **experimental**: compatibility is based on driver checks,
-mocks and replays, with no live game or hardware confirmations yet. Feedback
+mocks and replays (the GameSense and Game State Integration payloads in the
+tests are written by hand from the documented formats, not captured from a
+game), with no live game or hardware confirmations yet. Feedback
 is welcome on GitHub Discussions.
 
 Enable **Game lighting**, select games and devices, then save. For
@@ -179,16 +181,111 @@ outdated PeriHub file. Automatic installation leaves existing files alone.
 Manual configuration is available for games outside the detected folders.
 
 PeriHub binds to IPv4 loopback on a configurable port. GSI POSTs require the
-token in PeriHub's game config. The optional GameSense route requires a
-user-selected game ID and a client configured with PeriHub's address.
-It handles metadata, HEALTH registration or binding, health events,
-heartbeat, and removal. PeriHub draws its own health effect from the event
-range. It never writes GG's `coreProps.json` or calls its listener. Clients
-that require the official discovery path, vendor handlers or other events
-have no confirmed compatibility. The GameSense ID selects a client and
-provides no authentication against other native programs on the same host.
+token in PeriHub's game config. GameSense requests (every other path) never
+carry that token: they are only answered while the GameSense gate below is open.
+PeriHub never writes GG's `coreProps.json` or calls its listener.
 
-Recent GSI gameplay has priority over GameSense. Both have priority over
+**More events from Game State Integration.** The cfg file PeriHub installs now
+asks Counter-Strike 2 for `player_weapons` as well, and Dota 2 for
+`abilities`. The newer effects are off until the user turns them on (a
+settings file saved by an older PeriHub loads unchanged, with them off). Each
+one reads a field the public documentation or the public libraries list:
+
+- Counter-Strike 2: armour (`player.state.armor`; a short flash when it is
+  lost), `burning` and `smoked` (0 to 255, shown in proportion), the weapon
+  in hand (`player.weapons`: `state` of `reloading`, and `ammo_clip` over
+  `ammo_clip_max`, which weapons without a magazine do not have; nearly empty
+  is a quarter or less, shown blinking), and `round.phase` (`freezetime`
+  shown as long as it lasts, and a short flash when it turns to `live`).
+- Dota 2: mana (`hero.mana_percent`; low is 20 % or less), the ultimate
+  (the ability with `ultimate: true` in `abilities`; a short flash when
+  `can_cast` turns true after it was not), `hero.alive` coming back to true
+  (a short flash), `map.roshan_state` going back to `alive` (a short flash) and
+  `map.daytime` changing (a short flash).
+
+A file installed before has to be removed and installed again to ask for the
+new sections (the page says it is out of date). Valve documents Counter-Strike
+only; the Dota 2 field names are the ones public libraries and their authors'
+tests list, so a Dota field a game update renames simply stops showing.
+[Valve Developer Community](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) ·
+[CSGSI](https://github.com/rakijah/CSGSI) ·
+[Dota2GSI](https://github.com/antonpup/Dota2GSI) (field names only; nothing is
+copied from them).
+
+**GameSense.** PeriHub answers `game_metadata`, `register_game_event`,
+`bind_game_event`, `game_event`, `multiple_game_events`,
+`game_heartbeat`, `stop_game`, `remove_game_event` and `remove_game`
+(anything else, such as GoLisp handlers, is a 404). It keeps up to 16 games
+with up to 64 events each, and shows them on the page (name, time of the last
+event). A game is believed for the time it asked for in
+`deinitialize_timer_length_ms` (1 to 60 seconds, 15 by default); a heartbeat
+renews it, and `stop_game` ends it at once. Of the handlers it reads the
+colour ones: `color` and `count` (drawn as the whole zone, as the
+documentation says for a device without per-key lighting), `percent` (a bar),
+and `context-color` (the colour comes in the event's `frame`); with a static
+colour (black for a value of 0), a `gradient` over the event's range, or
+colours per range of values; and the `rate` of a flash, with its
+`repeat_limit`. Screen (OLED) and tactile handlers, per-key bitmaps and
+GoLisp are ignored without an error. A flash is slowed to at most two a second:
+the devices take a new colour only a few times a second, and a faster flash
+would show as whatever the device happened to be sent. A flash goes on where it
+is while its frequency stays the same, so a value that moves every moment does
+not start it again each time.
+
+PeriHub has no zones to put a handler on: a device takes one colour, or eight
+zones left to right. Every event with a visible colour is a layer. The layers
+share the zones in bands, in the order the game registered the events, and a
+device with one colour shows the layer that changed last. A bar fills its own
+band. When a game binds no colour handler for HEALTH, PeriHub draws the health
+bar itself, as before (with the damage flash and the other effects the user
+set); when it binds one, the game's own drawing is used. When several games talk
+at once, the one that sent an event last is shown.
+[Sending events](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/sending-game-events.md) ·
+[JSON handlers](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/writing-handlers-in-json.md) ·
+[Colour handlers](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/json-handlers-color.md)
+
+**Letting games find PeriHub.** A game that speaks GameSense looks for the
+server in `coreProps.json`, which SteelSeries Engine writes (the key
+`address`, as `host:port`), at `%PROGRAMDATA%/SteelSeries/SteelSeries Engine 3/coreProps.json`
+on Windows. The switch **Let games that support SteelSeries GameSense talk to
+PeriHub** (off by default, experimental) writes that file with PeriHub's
+address, and answers any game ID (without it, only the ID the user typed is
+answered). The file also carries a `perihub` key with PeriHub's marker, which
+is how PeriHub knows a file is its own: PeriHub writes, rewrites and removes
+only a file with the marker, never one without it (GG's, another program's, a
+link), and never adds to a folder that holds anything else. On Linux games run
+under Proton, so the same path is written inside the Proton prefix of each
+Steam game that has run (`steamapps/compatdata/<app id>/pfx/drive_c/ProgramData/…`,
+in every Steam library PeriHub finds), and the page lists the places handled
+and what became of each. Games started from Heroic, Lutris or Bottles need the
+file in their own prefix; PeriHub does not look for those.
+
+The switch is only available while GG is neither installed nor running (the
+detection below). With GG there, a game would send to GG, and PeriHub does not
+take over GG's file, so the page shows no usable switch and explains what to
+do: quit GG (right-click its icon in the system tray and choose Quit or Exit)
+and uninstall it (Control Panel, Add/Remove programs, then restart). Closing it
+is not enough while it stays installed, because its own file stays there. On
+Linux, where GG is not offered, the same applies to a Windows GG run in Wine or
+Proton. PeriHub checks again at every start and about once a second while it
+runs: when GG appears, PeriHub stops writing, removes its own file (a file GG
+wrote over it is no longer PeriHub's and stays) and turns GameSense games away
+(the switch stays on and resumes by itself when GG is gone). The file is also
+removed when the switch is turned off and when PeriHub quits. A folder that holds
+nothing but PeriHub's file is not taken for an installed GG.
+[Discovery](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/sending-game-events.md#server-discovery) ·
+[Quit GG](https://support.steelseries.com/hc/en-us/articles/42674673521037-Not-seeing-your-device-in-Engine) ·
+[Uninstall GG](https://support.steelseries.com/hc/en-us/articles/15253527314829-How-To-Fix-SteelSeries-GG-Not-Opening)
+
+Only the loopback address is used and nothing reads a game's memory or loads
+anything into a game: a game's own, documented interface sends what it wants to
+send, to an address it was given. The GameSense game ID selects a client and
+provides no authentication against other native programs on the same host.
+Nothing from a game ever writes a device's memory: the allowlist below is the
+only way a colour reaches a device.
+
+Recent GSI gameplay has priority over GameSense (the newer GSI effects follow the same order as the older ones: a hit and the other short flashes first, then the
+flashbang, burning, smoke, the result of the round, the bomb, the buy time, death, a reload or a nearly empty magazine, low mana, and the health bar). Both have priority over
 PeriHub's normal lighting and app presets on the devices picked. Profile
 updates keep setting the fallback during the session, and mouse profile
 switching continues independently. PeriHub gives each device back on menu or
@@ -203,7 +300,8 @@ Game lighting page:
 - **GG running**: PeriHub pauses only SteelSeries devices and gives up
   ownership without sending a restore frame to compete with GG. Razer,
   Corsair and Logitech devices keep following the game, and the
-  GameSense-compatible interface stays off.
+  GameSense-compatible interface stays off (and PeriHub's discovery file is
+  taken away).
 - **GG installed, not running**: Counter-Strike 2 and Dota 2 work normally
   on every picked device. The GameSense-compatible interface stays off,
   because GameSense games look for GG and may talk to it instead of PeriHub.
