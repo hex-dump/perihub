@@ -59,6 +59,10 @@ pub struct GameLightingConfig {
     pub dota2: bool,
     /// A GameSense client game ID, set explicitly by the user. Empty leaves the API off.
     pub gamesense: String,
+    /// Let every game that speaks GameSense talk to PeriHub, and write the file they look for (see
+    /// [`crate::game_lighting::discovery`]). Off until the user turns it on, and only while SteelSeries GG or Engine
+    /// is neither installed nor running.
+    pub gamesense_all: bool,
     /// The port of the listener on 127.0.0.1, which the games' cfg files name.
     pub port: u16,
     /// A secret every message from a game must carry: made at first use, written to the games' cfg files.
@@ -79,6 +83,7 @@ impl Default for GameLightingConfig {
             cs2: true,
             dota2: true,
             gamesense: String::new(),
+            gamesense_all: false,
             port: GAME_LIGHTING_PORT,
             token: String::new(),
             devices: Vec::new(),
@@ -457,6 +462,23 @@ mod tests {
         // Settings saved by an older PeriHub have no such field.
         assert!(!serde_json::from_str::<AppConfig>("{}").unwrap().read_only);
         assert!(serde_json::from_str::<AppConfig>(r#"{"read_only": true}"#).unwrap().read_only);
+    }
+
+    #[test]
+    fn game_lighting_settings_saved_by_an_older_peri_hub_load_as_they_were() {
+        // Saved before the GameSense switch and the newer events: only what was there.
+        let old = r##"{"game_lighting": {"enabled": true, "cs2": false, "gamesense": "MINE", "port": 40000,
+                      "devices": ["keyboard"], "events": {"damage": {"enabled": false, "color": "#112233"}}}}"##;
+        let config: AppConfig = serde_json::from_str(old).unwrap();
+        let g = config.game_lighting;
+        assert!(g.enabled && !g.cs2 && g.dota2);
+        assert_eq!((g.gamesense.as_str(), g.port), ("MINE", 40000));
+        // The new switch is off, and the events it did not know are what they are by default.
+        assert!(!g.gamesense_all);
+        assert!(!g.events.damage.enabled);
+        assert!(g.events.health_bar && g.events.won.enabled && !g.events.low_ammo.enabled);
+        // The defaults have it off too.
+        assert!(!AppConfig::default().game_lighting.gamesense_all);
     }
 
     #[test]

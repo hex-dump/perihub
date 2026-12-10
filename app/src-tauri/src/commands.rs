@@ -33,11 +33,15 @@ const TEST_FORM_URLS: &[&str] = &[
     "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
 ];
 
-/// The links of the Support entry in the sidebar and the GitHub Discussions feedback link.
+/// The links of the Support entry in the sidebar, the GitHub Discussions feedback link, and the public pages the Game
+/// lighting page points to (SteelSeries' support articles on quitting and uninstalling GG, and the GameSense SDK).
 const SUPPORT_URLS: &[&str] = &[
     "https://buymeacoffee.com/hexdump1",
     "https://github.com/hex-dump/perihub",
     "https://github.com/hex-dump/perihub/discussions",
+    "https://support.steelseries.com/hc/en-us/articles/42674673521037-Not-seeing-your-device-in-Engine",
+    "https://support.steelseries.com/hc/en-us/articles/15253527314829-How-To-Fix-SteelSeries-GG-Not-Opening",
+    "https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/sending-game-events.md",
 ];
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> perihub_core::Result<T> + Send + 'static) -> CmdResult<T> {

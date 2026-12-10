@@ -21,6 +21,8 @@ import { readOnly } from "../lib/readOnly.svelte";
 import GameLighting from "./GameLighting.svelte";
 
 const colour = { enabled: true, color: "#ff0000" };
+const off = { enabled: false, color: "#00ff00" };
+const PROTON = "/steam/steamapps/compatdata/730/pfx/drive_c/ProgramData/SteelSeries/SteelSeries Engine 3/coreProps.json";
 const FILE = "/steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg/gamestate_integration_perihub.cfg";
 const APEX: GameLightingDevice = {
   key: "keyboard",
@@ -48,6 +50,7 @@ function info(
       cs2: true,
       dota2: true,
       gamesense: "",
+      gamesense_all: false,
       port: 38247,
       devices: [],
       events: {
@@ -60,6 +63,18 @@ function info(
         won: colour,
         lost: colour,
         dead: colour,
+        armor_broken: off,
+        burning: off,
+        smoked: off,
+        freeze_time: off,
+        round_start: off,
+        reloading: off,
+        low_ammo: off,
+        low_mana: off,
+        ultimate_ready: off,
+        respawned: off,
+        roshan: off,
+        day_night: off,
       },
       ...over.config,
     },
@@ -71,6 +86,9 @@ function info(
       last_seen_secs: null,
       active: false,
       devices: [APEX],
+      gamesense_on: false,
+      gamesense_games: [],
+      discovery: { files: [] },
       ...over.status,
     },
     plans: [
@@ -82,7 +100,13 @@ function info(
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+const userAgent = navigator.userAgent;
+function pretend(agent: string) {
+  Object.defineProperty(navigator, "userAgent", { value: agent, configurable: true });
+}
+
 beforeEach(() => {
+  pretend(userAgent);
   vi.clearAllMocks();
   localStorage.clear();
   readOnly.on = false;
@@ -233,5 +257,128 @@ describe("Game lighting", () => {
     await flush();
     expect(screen.getByText("port 38247 on this computer cannot be used")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry listener" })).toBeTruthy();
+  });
+
+  it("offers the GameSense switch off, and saves it when GG is not there", async () => {
+    api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
+    api.setGameLighting.mockImplementation(async (config) => info({ config }));
+    render(GameLighting);
+    await flush();
+    const name = "Let games that support SteelSeries GameSense talk to PeriHub";
+    const toggle = screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(false);
+    expect(screen.queryByText("SteelSeries GG is on this computer")).toBeNull();
+    await fireEvent.click(toggle);
+    await fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await flush();
+    expect(api.setGameLighting.mock.calls[0][0].gamesense_all).toBe(true);
+  });
+
+  it("explains how to use GameSense for every game when GG is installed, and does not offer the switch as on", async () => {
+    const installed = info({ config: { enabled: true }, status: { gg: "installed" } });
+    api.gameLighting.mockResolvedValue(installed);
+    api.gameLightingStatus.mockResolvedValue(installed.status);
+    pretend("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+    render(GameLighting);
+    await flush();
+    const toggle = screen.getByRole("checkbox", {
+      name: "Let games that support SteelSeries GameSense talk to PeriHub",
+    }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
+    expect(screen.getByText("SteelSeries GG is on this computer")).toBeTruthy();
+    expect(screen.getByText(/PeriHub never takes over GG's file/)).toBeTruthy();
+    expect(screen.getByText(/Quit GG: right-click its icon in the system tray/)).toBeTruthy();
+    expect(screen.getByText(/open Control Panel, then Add\/Remove programs/)).toBeTruthy();
+    expect(screen.queryByText(/Wine or Proton/)).toBeNull();
+    // The steps point to SteelSeries' own pages.
+    await fireEvent.click(screen.getByRole("link", { name: "SteelSeries: uninstalling GG" }));
+    expect(api.openSupportLink).toHaveBeenCalledWith(
+      "https://support.steelseries.com/hc/en-us/articles/15253527314829-How-To-Fix-SteelSeries-GG-Not-Opening",
+    );
+    await fireEvent.click(screen.getByRole("link", { name: "SteelSeries: quitting GG" }));
+    expect(api.openSupportLink).toHaveBeenCalledWith(
+      "https://support.steelseries.com/hc/en-us/articles/42674673521037-Not-seeing-your-device-in-Engine",
+    );
+  });
+
+  it("gives the steps for Wine or Proton on Linux, and says the switch is paused when it was already on", async () => {
+    const running = info({
+      config: { enabled: true, gamesense_all: true },
+      status: { gg: "running" },
+    });
+    api.gameLighting.mockResolvedValue(running);
+    api.gameLightingStatus.mockResolvedValue(running.status);
+    pretend("Mozilla/5.0 (X11; Linux x86_64)");
+    render(GameLighting);
+    await flush();
+    expect(screen.getByText(/GG is not offered for Linux/)).toBeTruthy();
+    expect(screen.queryByText(/Control Panel/)).toBeNull();
+    expect(screen.getByText(/The switch is on but paused/)).toBeTruthy();
+    // It can still be turned off.
+    const toggle = screen.getByRole("checkbox", {
+      name: "Let games that support SteelSeries GameSense talk to PeriHub",
+    }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+  });
+
+  it("shows where the discovery file was put, what was left alone, and the games that connected", async () => {
+    const on = info({
+      config: { enabled: true, gamesense_all: true },
+      status: {
+        gamesense_on: true,
+        discovery: {
+          files: [
+            { path: PROTON, state: "written", error: null },
+            { path: "/steam/steamapps/compatdata/570/pfx/drive_c/ProgramData/SteelSeries/SteelSeries Engine 3/coreProps.json", state: "foreign", error: null },
+            { path: "/steam/steamapps/compatdata/1/pfx/drive_c/ProgramData/SteelSeries/SteelSeries Engine 3/coreProps.json", state: "failed", error: "Permission denied" },
+          ],
+        },
+        gamesense_games: [
+          { id: "TERRARIA", name: "Terraria", last_event_secs: 3, events: 4, driving: true },
+          { id: "OTHER_GAME", name: "OTHER_GAME", last_event_secs: null, events: 1, driving: false },
+        ],
+      },
+    });
+    api.gameLighting.mockResolvedValue(on);
+    api.gameLightingStatus.mockResolvedValue(on.status);
+    render(GameLighting);
+    await flush();
+    expect(screen.getByText(PROTON)).toBeTruthy();
+    expect(screen.getByText("PeriHub's file is in place.")).toBeTruthy();
+    expect(screen.getByText("Another file or folder is here, so PeriHub left it alone.")).toBeTruthy();
+    expect(screen.getByText("Could not write it: Permission denied")).toBeTruthy();
+    expect(screen.getByText("GameSense games")).toBeTruthy();
+    expect(screen.getByText("Terraria")).toBeTruthy();
+    expect(screen.getByText("last event 3s ago")).toBeTruthy();
+    expect(screen.getByText("on the lights now")).toBeTruthy();
+    expect(screen.getByText("registered, no event yet")).toBeTruthy();
+  });
+
+  it("says when no Proton prefix was found and lists no games yet", async () => {
+    const on = info({ config: { enabled: true, gamesense_all: true }, status: { gamesense_on: true } });
+    api.gameLighting.mockResolvedValue(on);
+    api.gameLightingStatus.mockResolvedValue(on.status);
+    render(GameLighting);
+    await flush();
+    expect(screen.getByText(/No Proton prefix of a Steam game was found/)).toBeTruthy();
+    expect(screen.getByText(/No GameSense game has talked to PeriHub yet/)).toBeTruthy();
+  });
+
+  it("lists the newer events off, with their colours, and saves one that is turned on", async () => {
+    api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
+    api.setGameLighting.mockImplementation(async (config) => info({ config }));
+    render(GameLighting);
+    await flush();
+    const ammo = screen.getByRole("checkbox", { name: "Magazine nearly empty (Counter-Strike 2)" }) as HTMLInputElement;
+    expect(ammo.checked).toBe(false);
+    expect(screen.getByRole("checkbox", { name: "Ultimate ready (Dota 2)" })).toBeTruthy();
+    expect(screen.getByText(/install it again and restart the game/)).toBeTruthy();
+    await fireEvent.click(ammo);
+    await fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await flush();
+    expect(api.setGameLighting.mock.calls[0][0].events.low_ammo.enabled).toBe(true);
   });
 });
