@@ -1,13 +1,14 @@
 import { mount } from "svelte";
 import App from "../src/App.svelte";
 import "../src/styles.css";
-import { initTheme, setAccent, setTheme } from "../src/lib/prefs.svelte";
+import { initTheme, setAccent, setCorners, setTheme } from "../src/lib/prefs.svelte";
 
 // The dark theme with the orange accent whatever the colors of the computer taking the screenshots,
 // unless the address asks for others (?theme=light&accent=blue), to look at them.
 const query = new URLSearchParams(location.search);
 setTheme((query.get("theme") ?? "dark") as Parameters<typeof setTheme>[0]);
 setAccent((query.get("accent") ?? "orange") as Parameters<typeof setAccent>[0]);
+if (query.get("corners")) setCorners(query.get("corners") as Parameters<typeof setCorners>[0]);
 initTheme();
 
 // ?settle: hold the load event for a moment (a script the preview server answers late), for a browser that

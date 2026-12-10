@@ -15,6 +15,7 @@ import type {
   SoftMacrosInfo,
 } from "../src/lib/api";
 import data from "./data.json";
+import { standardCaps } from "../src/lib/keyboardGeometry";
 
 const mouse: MouseInfo = {
   product_id: 0xc08b,
@@ -399,4 +400,77 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
   answers.qmk_access = { allowed: [], supported: true, manual_install: [], manual_remove: "" };
   answers.logitech_live = { battery: { percent: 80, estimated: false, state: "discharging" }, dpi: 1600, saved_dpi: null, lighting: null,
     host: null, gave_back: null, saved_look: null, host_log: null, drive_at_start: false, waiting: null };
+}
+
+// ?devices=more&kb: keyboards of every size, to look at the drawn keyboard: a 60% ISO Razer whose colours per key
+// can be changed, a 75% ANSI Razer whose colours are only read, a 65% Razer with no colours, a Corsair TKL ISO with
+// PeriHub's colour on, and a Logitech G815 whose lights PeriHub drives. The colours are made up for the preview.
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("devices") === "more" && new URLSearchParams(location.search).has("kb")) {
+  const hue = (x: number, width: number) => {
+    const h = (x / width) * 300;
+    const f = (n: number) => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return `#${[f(5), f(3), f(1)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  };
+  const keyboard = (
+    key: string, model: string, size: "60" | "65" | "75", physical: "ansi" | "iso", colours: boolean, editable: boolean,
+  ): PeripheralInfo => {
+    const caps = standardCaps(size, physical);
+    const width = Math.max(...caps.map((c) => c.x + c.w));
+    const keys = caps.map((c) => (c.usage >= 0xe0 && c.usage <= 0xe7 ? { type: "modifier" as const, bit: 1 << (c.usage - 0xe0) } : c.usage === 0xf1 ? null : { type: "key" as const, usage: c.usage }));
+    const [vendor, product] = key.split(":").map((h) => parseInt(h, 16));
+    return {
+      key, vendor_id: vendor, product_id: product, brand: "Razer", model, kind: "keyboard", source: "OpenRazer (facts only)",
+      tested: false, profiles: 1, firmware: "1.01", battery: null, active_profile: null, active_dpi: null, readable: true,
+      settings: {
+        dpi_levels: [], polling_hz: 1000, options: {}, leds: [{ mode: 1, brightness: 80, color: "#000000" }],
+        ...(colours ? { key_colors: [...caps.map((c) => hue(c.x, width)), "#ffffff"] } : {}),
+      },
+      limits: {
+        dpi: null, polling_hz: [], options: [],
+        leds: [{ name: "Keyboard", modes: [[0, "Off"], [1, "Colours per key"]], brightness_step: 1, color: false }],
+        ...(colours ? { key_colors: { columns: 22, keys: [...keys, null], note: "Key names from OpenRazer's matrix." } } : {}),
+      },
+      buttons: [], details: [], blind: [], editable, can_save: false, changes_stay: true, problem: null, pending_undo: false, raw: [],
+      layout: { physical, region: physical === "iso" ? "UK" : "US", read: physical === "iso" ? "Razer 00 86 = 03" : "Razer 00 86 = 01" },
+    } as PeripheralInfo;
+  };
+  status.peripherals.unshift(
+    keyboard("1532:0257", "Huntsman Mini", "60", "iso", true, true),
+    keyboard("1532:02a5", "BlackWidow V4 75%", "75", "ansi", true, false),
+    keyboard("1532:0287", "BlackWidow V4 Mini HyperSpeed", "65", "ansi", false, true),
+  );
+  status.corsair.push({
+    product_id: 0x1b73, model: "K70 RGB TKL", kind: "keyboard", tested: false, receiver: null, leds: 123, firmware: "1.8.2",
+    mode: 2, polling_hz: 1000, dpi: null, read_errors: [], lighting: "#ff6a00",
+    layout: { physical: "iso", region: null, read: "Corsair property 0x41 = 2" },
+  });
+  const g815Keys = standardCaps("100", "ansi").map((c) => (c.usage >= 0xe0 ? c.usage - 0x78 : c.usage - 3)).filter((id) => id > 0 && id < 0xee);
+  status.receivers = [
+    ...status.receivers,
+    {
+      product_id: 0xc33f, name: "USB cable", collections: [], bolt: false, unifying: false, reachable: true, denied: false,
+      open_slots: [0xff], slots: [], direct: true,
+      unsupported: [{
+        slot: 0xff, name: "G815", kind: 0, protocol: "4.2", wireless_id: null, device_info: null, firmware: ["U1 12.4.0"],
+        features: [{ id: 0x8071 }, { id: 0x8081 }, { id: 0x8100 }], dpi: null, dpi_extended: null, report_rates_ms: [1], onboard: null,
+        lighting: {
+          brightness: null,
+          effects: { zones: [{ index: 0, location: 1, effects: [{ index: 0, id: 1, caps: 0, period_ms: 0 }] }], startup: null, shutdown: null, idle_s: null, sleep_s: null },
+          keys: g815Keys, layout: 1, raw: [], errors: [],
+        },
+        led_zones: [], battery: null, battery_reply: null, read_only: false, read_errors: [],
+        layout: { physical: "ansi", region: null, read: "Logitech HID++ 0x4540 = 1" },
+      }],
+    },
+  ] as unknown as typeof status.receivers;
+  const look = {
+    zones: [{ zone: 0, effect: 1, color: "#1f6feb", period_ms: null, direction: null }],
+    keys: g815Keys.filter((id) => id >= 55 && id <= 66).map((id) => [id, "#ffb000"]).concat(g815Keys.filter((id) => id >= 67 && id <= 79).map((id) => [id, "#ff3b6b"])),
+  };
+  answers.logitech_live = { battery: null, dpi: null, saved_dpi: null, lighting: { brightness: 80, on: true, control: 3 },
+    host: { look, power: "full", idle_events: 0, active_events: 0, retaken: 0, shown: 1, resets: 0 }, gave_back: null, saved_look: look,
+    host_log: null, drive_at_start: false, waiting: null, retaken: 0, shown: 1, resets: 0 };
 }
