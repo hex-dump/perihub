@@ -250,8 +250,9 @@ SOFTWARE.
 ### AulaControl
 
 <https://github.com/sgtflixy/AulaControl> (commit 9a526ee), Apache License 2.0: the configuration collection,
-report and commands of the AULA WIN60 HE, which the Wraith W60 shares, how its model and lighting are read
-(`re/protocol.md`, `cli/Protocol/AulaProtocol.cs`), read in `crates/perihub-core/src/peripheral/wraith.rs` (see
+report and commands of the AULA WIN60 HE, which the Wraith W60 shares, how its model and lighting are read and written
+(`re/protocol.md`, `re/captures`; facts only, from its captures and tests on a keyboard, not from what it read in the
+vendor's page), written in `crates/perihub-core/src/peripheral/wraith.rs` (see
 `docs/protocols/wraith-he.md`). The project has no NOTICE file. Its license:
 
 ```
