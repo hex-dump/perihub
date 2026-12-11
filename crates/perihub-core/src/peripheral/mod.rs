@@ -11,6 +11,7 @@
 
 pub mod asus;
 pub mod coolermaster;
+pub mod corsair_legacy;
 pub mod evga;
 pub mod evision;
 pub mod logitech_g213;
@@ -80,6 +81,7 @@ pub struct Command {
 pub enum Protocol {
     Asus(asus::Params),
     CoolerMaster(coolermaster::Params),
+    CorsairLegacy,
     Evga(evga::Params),
     Evision(evision::Params),
     LogitechG213,
@@ -131,6 +133,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(roccat::MODELS)
         .chain(pulsar::MODELS)
         .chain(coolermaster::MODELS)
+        .chain(corsair_legacy::MODELS)
         .chain(nordic::MODELS)
         .chain(evga::MODELS)
         .chain(evision::MODELS)

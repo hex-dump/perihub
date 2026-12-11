@@ -1,0 +1,581 @@
+//! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced, starting with the
+//! K55 RGB. The protocol is in `docs/protocols/corsair-legacy.md`, written from facts in ckb-next's protocol notes and
+//! daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//!
+//! The keyboard has one control interface (1, usage page `ffc2`) with 64-byte reports without a report id, and
+//! nothing typed arrives there. PeriHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind)
+//! and keeps the page read-only, with the reason, if it does not describe a Corsair K55 RGB.
+//!
+//! The K55 RGB has three lighting zones, and no source reads their colours back, so they are sent one setting at a
+//! time, as blind settings, with the warning of every setting that cannot be checked. The first colour switches the
+//! keyboard to software lighting (which turns its lights off, so the zones PeriHub did not set stay dark), and the
+//! choice "The keyboard itself" gives the keyboard back its own lighting. Nothing is stored: the keyboard has no
+//! hardware profile (ckb-next) and forgets what was sent when it is unplugged.
+//!
+//! What is left out, and why, is in the protocol page: the key input table (it changes what every key sends), the
+//! Windows-lock light (the same packet may also lock the key), the brightness byte, the polling rate (not changeable
+//! on the K55), the G keys and macros (events arrive on the typing interface; no capture), and every other legacy
+//! Corsair keyboard.
+
+use std::time::Duration;
+
+use super::task::Driver;
+use super::{BlindKind, BlindSetting, BlindValue, Command, Effect, Io, Kind, Model, Protocol, Reading, Settings, hex};
+use crate::color::Rgb;
+use crate::error::{Error, Result};
+
+pub const VENDOR: u16 = crate::corsair::CORSAIR;
+/// The K55 RGB's control interface: the same number as the Bragi devices' (see [`crate::corsair::CONTROL_INTERFACE`]).
+const INTERFACE: i32 = crate::corsair::CONTROL_INTERFACE;
+const USAGE_PAGE: u16 = 0xFFC2;
+pub const K55_RGB: u16 = 0x1B3D;
+
+/// Every report is 64 bytes, sent as output report 0.
+const PACKET: usize = 64;
+/// How long the keyboard has to answer a read on the interrupt endpoint, before the feature report is tried.
+const TIMEOUT: Duration = Duration::from_millis(1000);
+/// How long to wait before reading the feature report that follows a request sent as one.
+const FEATURE_WAIT: Duration = Duration::from_millis(30);
+/// ckb-next waits this long after switching the special functions.
+const SETTLE: Duration = Duration::from_millis(30);
+
+/// Commands (the first byte of a packet).
+const SET: u8 = 0x07;
+const GET: u8 = 0x0E;
+/// Fields (the second byte).
+const IDENT: u8 = 0x01;
+const SPECIAL: u8 = 0x04;
+const LIGHTING: u8 = 0x05;
+const ZONES: u8 = 0x25;
+/// Values of the special-function and lighting fields.
+const HARDWARE: u8 = 0x01;
+const SOFTWARE: u8 = 0x02;
+/// The last argument of the software lighting packet: 3 on keyboards (ckb-next, OpenRGB).
+const KEYBOARD: u8 = 0x03;
+
+/// What the identification says the device is: 0xC0 is a keyboard, 0xC1 a mouse, 0xC2 a mousepad.
+const KIND_KEYBOARD: u8 = 0xC0;
+/// Where the identification holds what (the bytes of the packet, report number not counted).
+const AT_FIRMWARE: usize = 8;
+const AT_BOOTLOADER: usize = 10;
+const AT_VENDOR: usize = 12;
+const AT_PRODUCT: usize = 14;
+const AT_POLL: usize = 16;
+const AT_KIND: usize = 20;
+/// Bytes of the answer shown in the test report: up to the kind and the layout byte.
+const SHOWN: usize = 24;
+
+/// The three zones, in the order of the packet, with OpenRGB's names.
+pub const ZONE_IDS: [&str; 3] = ["zone-1", "zone-2", "zone-3"];
+const ZONE_LABELS: [&str; 3] = ["Left zone", "Middle zone", "Right zone"];
+pub const ALL_ID: &str = "colour";
+pub const CONTROL_ID: &str = "control";
+const PERIHUB: &str = "PeriHub, with the colours above";
+const KEYBOARD_ITSELF: &str = "The keyboard itself";
+
+const fn read(prefix: &'static [u8], name: &'static str) -> Command {
+    Command { prefix, at: 0, effect: Effect::Read, name }
+}
+
+const fn change(prefix: &'static [u8], name: &'static str) -> Command {
+    Command { prefix, at: 0, effect: Effect::Change, name }
+}
+
+/// Everything PeriHub may send: the identification, the two switches (special functions and lighting) in both
+/// directions, and the colours of the three zones. Every other field is left out: the key input table (07 40),
+/// the sidelight and Windows-lock lights (07 05 08, 07 05 09), the poll rate (07 0a), the resets (07 02), the
+/// firmware update (07 0c, 07 0d) and the hardware colour (07 14).
+pub const COMMANDS: &[Command] = &[
+    read(&[GET, IDENT], "read identification"),
+    change(&[SET, SPECIAL, SOFTWARE], "special functions to software"),
+    change(&[SET, SPECIAL, HARDWARE], "special functions to hardware"),
+    change(&[SET, LIGHTING, SOFTWARE, 0x00, KEYBOARD], "lighting to software"),
+    change(&[SET, LIGHTING, HARDWARE], "lighting to hardware"),
+    change(&[SET, ZONES, 0x00, 0x00], "colours of the three zones"),
+];
+
+pub const MODELS: &[Model] = &[Model {
+    vendor_id: VENDOR,
+    product_ids: &[K55_RGB],
+    brand: "Corsair",
+    name: "K55 RGB",
+    kind: Kind::Keyboard,
+    interface: Some(INTERFACE),
+    usage_page: Some(USAGE_PAGE),
+    protocol: Protocol::CorsairLegacy,
+}];
+
+fn packet(bytes: &[u8]) -> [u8; PACKET] {
+    let mut p = [0u8; PACKET];
+    p[..bytes.len()].copy_from_slice(bytes);
+    p
+}
+
+/// `07 25 00 00`, then red, green and blue of the left, middle and right zone.
+fn zones_packet(zones: &[Rgb; 3]) -> [u8; PACKET] {
+    let mut p = packet(&[SET, ZONES]);
+    for (i, zone) in zones.iter().enumerate() {
+        p[4 + 3 * i..7 + 3 * i].copy_from_slice(&zone.to_bytes());
+    }
+    p
+}
+
+/// What the identification says, as the sources lay it out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Ident {
+    firmware: u16,
+    bootloader: u16,
+    vendor: u16,
+    /// Little endian (ckb-next); OpenRGB reads the two bytes the other way round for keyboards, so both are kept.
+    product: u16,
+    product_swapped: u16,
+    poll_ms: u8,
+    kind: u8,
+    /// The first bytes of the answer, for the test report.
+    head: Vec<u8>,
+}
+
+impl Ident {
+    fn parse(a: &[u8; PACKET]) -> Self {
+        let word = |at: usize| u16::from_le_bytes([a[at], a[at + 1]]);
+        Self {
+            firmware: word(AT_FIRMWARE),
+            bootloader: word(AT_BOOTLOADER),
+            vendor: word(AT_VENDOR),
+            product: word(AT_PRODUCT),
+            product_swapped: u16::from_be_bytes([a[AT_PRODUCT], a[AT_PRODUCT + 1]]),
+            poll_ms: a[AT_POLL],
+            kind: a[AT_KIND],
+            head: a[..SHOWN].to_vec(),
+        }
+    }
+
+    /// What is wrong with the answer, if that makes it unsafe to send the lighting commands.
+    fn problem(&self) -> Option<String> {
+        if self.vendor != VENDOR {
+            return Some(format!(
+                "the identification names the vendor {:04x}, not Corsair ({VENDOR:04x})",
+                self.vendor
+            ));
+        }
+        if self.product != K55_RGB && self.product_swapped != K55_RGB {
+            return Some(format!(
+                "the identification names the product {:04x}, not the K55 RGB ({K55_RGB:04x})",
+                self.product
+            ));
+        }
+        if self.kind != KIND_KEYBOARD {
+            return Some(format!(
+                "the identification says the device is of kind {:02x}, not a keyboard ({KIND_KEYBOARD:02x})",
+                self.kind
+            ));
+        }
+        None
+    }
+
+    /// "30.08" for 0x3008: Corsair names a firmware by the hexadecimal digits of its two bytes (its K55 RGB
+    /// update file is K55_App_v3008, and the keyboard's own release number reads 0x3009).
+    fn version(word: u16) -> String {
+        format!("{:x}.{:02x}", word >> 8, word & 0xFF)
+    }
+
+    fn details(&self) -> Vec<(String, String)> {
+        let poll = match self.poll_ms {
+            0 => "not reported".to_string(),
+            ms => format!("{ms} ms ({} Hz)", 1000 / u32::from(ms)),
+        };
+        vec![
+            ("Bootloader".into(), Self::version(self.bootloader)),
+            ("Polling interval".into(), poll),
+            ("Identification".into(), hex(&self.head)),
+        ]
+    }
+}
+
+/// The identification: asked on the interrupt endpoint, and, if nothing comes, as a feature report (OpenRGB does the
+/// same). Only an answer that echoes the request counts.
+fn identify(io: &mut Io) -> Result<Ident> {
+    let request = packet(&[GET, IDENT]);
+    let mut answer = [0u8; PACKET];
+    let echoes = |a: &[u8]| a.len() >= 2 && a[0] == GET && a[1] == IDENT;
+    match io.output_exchange(&request, &mut answer, TIMEOUT, echoes) {
+        Ok(()) => {}
+        Err(Error::Timeout) => answer = io.feature_query(&request, FEATURE_WAIT, |a| echoes(a))?,
+        Err(e) => return Err(e),
+    }
+    Ok(Ident::parse(&answer))
+}
+
+fn refused(problem: String, details: Vec<(String, String)>) -> Reading {
+    Reading { details, problem: Some(problem), ..Default::default() }
+}
+
+pub struct CorsairLegacy {
+    ident: Option<Ident>,
+    /// The keyboard is in software lighting: PeriHub switched it there and has not given it back.
+    software: bool,
+    /// What PeriHub last sent to each zone since the switch (the switch turns every light off).
+    zones: [Rgb; 3],
+    sent: Vec<String>,
+}
+
+impl CorsairLegacy {
+    pub fn new() -> Self {
+        Self { ident: None, software: false, zones: [Rgb::BLACK; 3], sent: Vec::new() }
+    }
+
+    fn note(&mut self, what: &str) {
+        if self.sent.len() >= 32 {
+            self.sent.remove(0);
+        }
+        self.sent.push(what.to_string());
+    }
+
+    /// Sends one packet and keeps it in the list of what was sent.
+    fn send(&mut self, io: &mut Io, what: &str, bytes: &[u8]) -> Result<()> {
+        let result = io.send(&packet(bytes), false);
+        match &result {
+            Ok(()) => self.note(&format!("{what}: sent")),
+            Err(e) => self.note(&format!("{what}: {e}")),
+        }
+        result
+    }
+
+    /// Software lighting: ckb-next and OpenRGB both switch the special functions first, then the lighting, which
+    /// turns the lights off.
+    fn enter_software(&mut self, io: &mut Io) -> Result<()> {
+        if self.software {
+            return Ok(());
+        }
+        self.send(io, "special functions to software", &[SET, SPECIAL, SOFTWARE])?;
+        std::thread::sleep(SETTLE);
+        self.send(io, "lighting to software", &[SET, LIGHTING, SOFTWARE, 0x00, KEYBOARD])?;
+        self.software = true;
+        self.zones = [Rgb::BLACK; 3];
+        Ok(())
+    }
+
+    fn show(&mut self, io: &mut Io) -> Result<()> {
+        let colours: Vec<String> = self.zones.iter().map(|z| z.to_hex()).collect();
+        let what = format!("zones {}", colours.join(" "));
+        let bytes = zones_packet(&self.zones);
+        self.send(io, &what, &bytes)
+    }
+
+    /// Gives the keyboard its own lighting and keys back.
+    fn leave_software(&mut self, io: &mut Io) -> Result<()> {
+        self.send(io, "lighting to hardware", &[SET, LIGHTING, HARDWARE])?;
+        std::thread::sleep(SETTLE);
+        self.send(io, "special functions to hardware", &[SET, SPECIAL, HARDWARE])?;
+        self.software = false;
+        self.zones = [Rgb::BLACK; 3];
+        Ok(())
+    }
+}
+
+impl Default for CorsairLegacy {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Driver for CorsairLegacy {
+    fn commands(&self) -> Vec<Command> {
+        COMMANDS.to_vec()
+    }
+
+    fn source(&self) -> &'static str {
+        "ckb-next and OpenRGB"
+    }
+
+    fn profiles(&self) -> u8 {
+        1
+    }
+
+    fn can_save(&self) -> bool {
+        false
+    }
+
+    /// No source reads the zones back: see the module's documentation.
+    fn readable(&self) -> bool {
+        false
+    }
+
+    fn sent(&self) -> Vec<String> {
+        self.sent.clone()
+    }
+
+    fn blind_settings(&self) -> Vec<BlindSetting> {
+        let color = |id, label| BlindSetting::new(id, label, BlindKind::Color);
+        let mut settings = vec![color(ALL_ID, "Whole keyboard, one colour")];
+        settings.extend(ZONE_IDS.iter().zip(ZONE_LABELS).map(|(&id, label)| color(id, label)));
+        settings.push(BlindSetting::new(
+            CONTROL_ID,
+            "Who controls the lighting",
+            BlindKind::Choice { values: vec![PERIHUB.into(), KEYBOARD_ITSELF.into()] },
+        ));
+        settings
+    }
+
+    fn send_blind(&mut self, io: &mut Io, id: &str, value: &BlindValue) -> Result<()> {
+        log::info!("Corsair K55 RGB: {id} ← {value:?}");
+        match (id, value) {
+            (ALL_ID, BlindValue::Color(color)) => {
+                self.enter_software(io)?;
+                self.zones = [*color; 3];
+                self.show(io)
+            }
+            (zone, BlindValue::Color(color)) if ZONE_IDS.contains(&zone) => {
+                let index = ZONE_IDS.iter().position(|&z| z == zone).expect("found above");
+                self.enter_software(io)?;
+                self.zones[index] = *color;
+                self.show(io)
+            }
+            (CONTROL_ID, BlindValue::Choice(name)) if name == PERIHUB => {
+                self.enter_software(io)?;
+                self.show(io)
+            }
+            (CONTROL_ID, BlindValue::Choice(name)) if name == KEYBOARD_ITSELF => self.leave_software(io),
+            (id, _) => Err(Error::Invalid(format!("{id} is not a setting of this keyboard, or not of this kind"))),
+        }
+    }
+
+    fn read(&mut self, io: &mut Io) -> Result<Reading> {
+        // For the test report, at every pass.
+        let _ = io.report_descriptor();
+        let ident = match identify(io) {
+            Ok(ident) => ident,
+            // One that answered before and stops is gone: the manager opens it again when it is back.
+            Err(Error::Timeout) if self.ident.is_some() => return Err(Error::Timeout),
+            // One that never answered: the page and its test report show it, and it is read again every few seconds.
+            Err(Error::Timeout) => {
+                io.forbid_changes();
+                return Ok(Reading {
+                    details: vec![(
+                        "Status".into(),
+                        "no answer to the identification, on the interrupt endpoint or as a feature report: if the keyboard is plugged in, please send a test report".into(),
+                    )],
+                    ..Default::default()
+                });
+            }
+            Err(e) => return Err(e),
+        };
+        let details = ident.details();
+        if let Some(problem) = ident.problem() {
+            return Ok(refused(problem, details));
+        }
+        let firmware = Some(Ident::version(ident.firmware));
+        self.ident = Some(ident);
+        Ok(Reading { firmware, details, ..Default::default() })
+    }
+
+    fn apply(&mut self, _io: &mut Io, _from: &Settings, _to: &Settings) -> Result<()> {
+        Err(Error::Invalid("this keyboard cannot be read back: its lighting is sent one setting at a time".into()))
+    }
+
+    fn save(&mut self, _io: &mut Io) -> Result<()> {
+        Err(Error::Invalid("PeriHub does not store anything in the memory of this keyboard".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fake::FakeHid;
+    use super::super::task::{PeripheralTask, start_for_test};
+    use super::super::{find, opened_on_linux};
+    use super::*;
+
+    /// A K55 RGB as the sources describe it: firmware 30.08, bootloader 4, Corsair, 1 ms, a keyboard, ANSI.
+    fn identification(product: [u8; 2], kind: u8) -> Vec<u8> {
+        let mut a = vec![0u8; PACKET];
+        a[..2].copy_from_slice(&[GET, IDENT]);
+        a[4..8].copy_from_slice(&[1, 1, 0, 1]);
+        a[AT_FIRMWARE..AT_FIRMWARE + 2].copy_from_slice(&[0x08, 0x30]);
+        a[AT_BOOTLOADER..AT_BOOTLOADER + 2].copy_from_slice(&[0x04, 0x00]);
+        a[AT_VENDOR..AT_VENDOR + 2].copy_from_slice(&[0x1C, 0x1B]);
+        a[AT_PRODUCT..AT_PRODUCT + 2].copy_from_slice(&product);
+        a[AT_POLL] = 1;
+        a[17..20].copy_from_slice(&[1, 1, 1]);
+        a[AT_KIND..AT_KIND + 4].copy_from_slice(&[kind, 0xFF, 0x40, 0x00]);
+        a
+    }
+
+    /// Answers the identification on the interrupt endpoint and nothing else, like the 07 commands.
+    fn keyboard(product: [u8; 2], kind: u8) -> FakeHid {
+        FakeHid::new(move |req| if req[..2] == [GET, IDENT] { vec![identification(product, kind)] } else { Vec::new() })
+    }
+
+    fn start_with(hid: &FakeHid, name: &str, changes: bool) -> PeripheralTask {
+        let model = find(VENDOR, K55_RGB).unwrap();
+        let backups = std::env::temp_dir().join(format!("perihub-test-corsair-legacy-{name}-{}", std::process::id()));
+        start_for_test(Box::new(hid.clone()), model, K55_RGB, changes, backups).unwrap()
+    }
+
+    fn start(hid: &FakeHid, name: &str) -> PeripheralTask {
+        start_with(hid, name, true)
+    }
+
+    fn color(hex: &str) -> BlindValue {
+        BlindValue::Color(Rgb::from_hex(hex).unwrap())
+    }
+
+    /// Everything sent that is not the identification.
+    fn changes(hid: &FakeHid) -> Vec<Vec<u8>> {
+        hid.sent().into_iter().filter(|r| r[0] == SET).collect()
+    }
+
+    #[test]
+    fn the_keyboard_is_read_and_its_lighting_is_sent_one_setting_at_a_time() {
+        let hid = keyboard([0x3D, 0x1B], KIND_KEYBOARD);
+        let task = start(&hid, "read");
+        let info = &task.info;
+        assert_eq!((info.brand.as_str(), info.model.as_str()), ("Corsair", "K55 RGB"));
+        assert_eq!(info.problem, None);
+        assert_eq!(info.firmware.as_deref(), Some("30.08"));
+        assert!(info.editable && !info.readable && !info.can_save);
+        let d = &info.details;
+        assert!(d.contains(&("Bootloader".into(), "0.04".into())), "{d:?}");
+        assert!(d.contains(&("Polling interval".into(), "1 ms (1000 Hz)".into())), "{d:?}");
+        let ids: Vec<_> = info.blind.iter().map(|b| b.id).collect();
+        assert_eq!(ids, ["colour", "zone-1", "zone-2", "zone-3", "control"]);
+        // Reading only reads: one request, the identification.
+        assert!(hid.sent().iter().all(|r| r[..2] == [GET, IDENT]), "{:02x?}", hid.sent());
+        assert!(changes(&hid).is_empty());
+    }
+
+    #[test]
+    fn the_product_id_is_accepted_in_either_byte_order() {
+        // ckb-next reads it little endian, OpenRGB big endian for keyboards: the test report will tell which.
+        for product in [[0x3D, 0x1B], [0x1B, 0x3D]] {
+            let task = start(&keyboard(product, KIND_KEYBOARD), "order");
+            assert_eq!(task.info.problem, None, "{product:02x?}");
+        }
+    }
+
+    #[test]
+    fn an_answer_that_does_not_describe_a_k55_leaves_the_page_read_only_with_the_reason() {
+        for (product, kind, wanted) in
+            [([0x2E, 0x1B], KIND_KEYBOARD, "not the K55 RGB"), ([0x3D, 0x1B], 0xC1, "not a keyboard")]
+        {
+            let hid = keyboard(product, kind);
+            let mut task = start(&hid, "refused");
+            let problem = task.info.problem.clone().unwrap();
+            assert!(problem.contains(wanted), "{problem}");
+            assert!(!task.info.editable);
+            assert!(task.set_blind("colour", &color("#ff0000")).is_err());
+            assert!(changes(&hid).is_empty());
+        }
+    }
+
+    #[test]
+    fn the_identification_is_asked_as_a_feature_report_when_the_endpoint_stays_silent() {
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(|req| {
+            if req[..2] == [GET, IDENT] { identification([0x3D, 0x1B], KIND_KEYBOARD) } else { Vec::new() }
+        }));
+        let task = start(&hid, "feature");
+        assert_eq!(task.info.problem, None);
+        assert_eq!(task.info.firmware.as_deref(), Some("30.08"));
+    }
+
+    #[test]
+    fn a_keyboard_that_never_answers_is_read_only_and_says_so() {
+        let hid = FakeHid::new(|_| Vec::new());
+        let task = start(&hid, "silent");
+        assert!(!task.info.editable);
+        assert!(task.info.details.iter().any(|(label, text)| label == "Status" && text.contains("no answer")));
+    }
+
+    #[test]
+    fn colours_go_out_in_the_order_the_sources_document() {
+        let hid = keyboard([0x3D, 0x1B], KIND_KEYBOARD);
+        let mut task = start(&hid, "colours");
+        task.set_blind("zone-2", &color("#102030")).unwrap();
+        let sent = changes(&hid);
+        // The switches first (ckb-next, OpenRGB), then the zones: only the middle one lit.
+        assert_eq!(sent[0][..3], [0x07, 0x04, 0x02]);
+        assert_eq!(sent[1][..5], [0x07, 0x05, 0x02, 0x00, 0x03]);
+        assert_eq!(sent[2][..13], [0x07, 0x25, 0x00, 0x00, 0, 0, 0, 0x10, 0x20, 0x30, 0, 0, 0]);
+        assert_eq!(sent.len(), 3);
+        // The next zone keeps the middle one and does not switch again.
+        task.set_blind("zone-3", &color("#ff0000")).unwrap();
+        let sent = changes(&hid);
+        assert_eq!(sent.len(), 4);
+        assert_eq!(sent[3][4..13], [0, 0, 0, 0x10, 0x20, 0x30, 0xFF, 0, 0]);
+        assert!(sent.iter().all(|r| r.len() == PACKET));
+        // The whole keyboard is the same colour on every zone.
+        task.set_blind("colour", &color("#010203")).unwrap();
+        assert_eq!(changes(&hid)[4][4..13], [1, 2, 3, 1, 2, 3, 1, 2, 3]);
+        let sent = &task.info.sent;
+        assert!(sent.iter().any(|line| line.contains("zones #010203 #010203 #010203")), "{sent:?}");
+    }
+
+    #[test]
+    fn the_keyboard_is_given_back_with_the_hardware_switches() {
+        let hid = keyboard([0x3D, 0x1B], KIND_KEYBOARD);
+        let mut task = start(&hid, "back");
+        task.set_blind("colour", &color("#ffffff")).unwrap();
+        task.set_blind("control", &BlindValue::Choice(KEYBOARD_ITSELF.into())).unwrap();
+        let sent = changes(&hid);
+        assert_eq!(sent[3][..3], [0x07, 0x05, 0x01]);
+        assert_eq!(sent[4][..3], [0x07, 0x04, 0x01]);
+        // Choosing PeriHub again switches to software and shows the zones, all dark after the switch.
+        task.set_blind("control", &BlindValue::Choice(PERIHUB.into())).unwrap();
+        let sent = changes(&hid);
+        assert_eq!(sent[5][..3], [0x07, 0x04, 0x02]);
+        assert_eq!(sent[7][..13], [0x07, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn nothing_goes_out_on_a_connection_that_may_not_change_anything() {
+        let hid = keyboard([0x3D, 0x1B], KIND_KEYBOARD);
+        let mut task = start_with(&hid, "read-only", false);
+        assert!(task.set_blind("colour", &color("#ff0000")).is_err());
+        assert!(changes(&hid).is_empty());
+    }
+
+    #[test]
+    fn a_wrong_setting_or_value_is_refused_before_anything_is_sent() {
+        let hid = keyboard([0x3D, 0x1B], KIND_KEYBOARD);
+        let mut task = start(&hid, "wrong");
+        assert!(task.set_blind("zone-4", &color("#ff0000")).is_err());
+        assert!(task.set_blind("colour", &BlindValue::Number(3)).is_err());
+        assert!(task.set_blind("control", &BlindValue::Choice("Both".into())).is_err());
+        assert!(changes(&hid).is_empty());
+    }
+
+    #[test]
+    fn only_the_listed_commands_may_be_sent() {
+        let io = Io::new(Box::new(keyboard([0x3D, 0x1B], KIND_KEYBOARD)), COMMANDS.to_vec(), true)
+            .with_device("corsair legacy test".into());
+        // The ones PeriHub leaves out: the key input table, the sidelight and Windows-lock lights, the poll rate, the
+        // resets, the firmware update, the hardware colour; and the switches with a value it does not use.
+        for bytes in [
+            [0x07, 0x40, 0x1E, 0x00],
+            [0x07, 0x05, 0x08, 0x00],
+            [0x07, 0x05, 0x09, 0x00],
+            [0x07, 0x0A, 0x01, 0x00],
+            [0x07, 0x02, 0xAA, 0x00],
+            [0x07, 0x02, 0x00, 0x00],
+            [0x07, 0x0C, 0x00, 0x00],
+            [0x07, 0x0D, 0x00, 0x00],
+            [0x07, 0x14, 0x00, 0x00],
+            [0x07, 0x05, 0x02, 0x00],
+            [0x07, 0x04, 0x03, 0x00],
+            [0x7F, 0x01, 0x3C, 0x00],
+            [0x0E, 0x02, 0x00, 0x00],
+        ] {
+            assert!(io.check(&packet(&bytes)).is_err(), "{bytes:02x?}");
+        }
+        assert_eq!(io.check(&packet(&[GET, IDENT])).unwrap(), Effect::Read);
+        assert_eq!(io.check(&packet(&[SET, ZONES, 0, 0, 9])).unwrap(), Effect::Change);
+    }
+
+    #[test]
+    fn the_model_is_opened_on_linux_on_its_control_interface_only() {
+        let model = find(VENDOR, K55_RGB).unwrap();
+        // Interface 1 carries no typing: the report descriptor of the request has only the vendor collection there.
+        assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
+        assert!(opened_on_linux(model));
+    }
+}

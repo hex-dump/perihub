@@ -103,6 +103,12 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
+        // The K55 RGB, of the older protocol, is a model of the other brands' drivers (interface 1 too).
+        .chain(
+            perihub_core::peripheral::models()
+                .filter(|m| m.vendor_id == 0x1B1C)
+                .flat_map(|m| m.product_ids.iter().map(|id| format!("{id:04x}"))),
+        )
         .collect();
     assert_eq!(sorted(in_rule), sorted(in_list));
 }
@@ -118,8 +124,9 @@ fn udev_rule_opens_only_interface_1_of_the_g300() {
 fn udev_rule_matches_the_other_brands_tables() {
     use perihub_core::peripheral::models;
     // The Wraith W60 is opened on Linux only by a rule the user turns on, not by this one: its
-    // configuration collection can carry how far each key is pressed.
-    for vendor in perihub_core::peripheral::vendors().filter(|&v| v != 0x2E3C) {
+    // configuration collection can carry how far each key is pressed. Corsair's lines are checked above,
+    // with the Bragi devices'.
+    for vendor in perihub_core::peripheral::vendors().filter(|&v| v != 0x2E3C && v != 0x1B1C) {
         let tag = format!(r#"ATTRS{{idVendor}}=="{vendor:04x}""#);
         let lines: Vec<&str> = RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&tag)).collect();
         // Devices of the same vendor handled by PeriHub's own drivers (the Apex 3 TKL).
