@@ -94,7 +94,7 @@ PLATFORMS: tuple[Platform, ...] = (
             fallback="W669 keyboard {v} {p}",
             entry=MODEL_BLOCK.replace("{interface}", "2").replace("{usage_page:04X}", "FF1B").replace("{protocol}", "Wraith")
             .replace("{kind}", "Keyboard").replace("{brand}", "Artery"),
-            params={"": "Params"},
+            params={"": "Params::READ"},
             linux="On Linux it is not opened, like the other keyboards of this family: its configuration collection "
             "can carry how far each key is pressed (Windows only for now).",
         ),

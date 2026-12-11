@@ -98,7 +98,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/sgtflixy/AulaControl",
         license: "Apache License 2.0",
         copyright: [],
-        notes: ["(commit 9a526ee) The configuration collection, report and commands of the AULA WIN60 HE, which the Wraith W60 shares, and how its model and lighting are read (docs/protocols/wraith-he.md)."],
+        notes: ["(commit 9a526ee) The configuration collection, report and commands of the AULA WIN60 HE, which the Wraith W60 shares, and how its model and lighting are read, and the frame that sets the lighting, from its captures of the vendor's page (docs/protocols/wraith-he.md). No code was copied."],
       },
       {
         name: "G213Colors",

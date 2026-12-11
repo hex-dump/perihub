@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Wraith W60 and Artery W669 keyboards (`2e3c:c365`, `2e3c:c368`): lighting can now be changed (experimental, Windows only)** ([#254](https://github.com/hex-dump/perihub/issues/254)): a W669 keyboard (model `YC75WproHEARGB`, firmware V3.22.02) answered the reads as documented, as the W60 did in [#35](https://github.com/hex-dump/perihub/issues/35). PeriHub now changes the lighting of the keys and of the sides: effect, speed, brightness, both colours, direction and full colour, behind the No warranty box, read back and undone after 15 seconds unless kept. The frame is the one in [AulaControl](https://github.com/sgtflixy/AulaControl)'s captures of the vendor's page, written for the side lighting by analogy and not tried on a keyboard yet. Per-key colours, actuation and rapid trigger, SOCD and key remapping wait for captures, as the facts for them come from reading the vendor page's source.
+
 ## 0.12.0 — 2026-12-10
 
 Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision `320f:5064` are confirmed by testers, and the MX Master 4's Action Ring button gets its name.

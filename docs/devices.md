@@ -970,12 +970,16 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 
 ## Wraith W60
 
-👁 Read-only, on Windows only for now: read on a real W60 (`2e3c:c368`, firmware V3.22.19, [issue #35](https://github.com/hex-dump/perihub/issues/35)). `2e3c:c365` is the shared USB ID of other keyboards on the same Artery/W669 platform (such as the AULA WIN60 HE and the X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)), whose configuration collection matches byte-for-byte. Described in [protocols/wraith-he.md](protocols/wraith-he.md)
+🧪 Experimental, on Windows only for now: read on a real W60 (`2e3c:c368`, firmware V3.22.19, [issue #35](https://github.com/hex-dump/perihub/issues/35)) and on a W669 keyboard (`2e3c:c365`, model `YC75WproHEARGB`, firmware V3.22.02, [issue #254](https://github.com/hex-dump/perihub/issues/254)). `2e3c:c365` is the shared USB ID of other keyboards on the same Artery/W669 platform (such as the AULA WIN60 HE and the X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)), whose configuration collection matches byte-for-byte. Described in [protocols/wraith-he.md](protocols/wraith-he.md)
 from [AulaControl](https://github.com/sgtflixy/AulaControl) (Apache-2.0): no code was copied. PeriHub reads the model,
-the firmware version, the firmware date and the key and side lighting (mode as a number, speed, brightness, both
-colours, direction, full colour).
+the firmware version, the firmware date and the key and side lighting, and changes the lighting of both zones: the effect
+(14 of AulaControl's list), speed, brightness, both colours, direction and full colour. Nobody has tried a change on a
+keyboard yet: it needs the No warranty box, is read back, and is undone after 15 seconds unless you keep it. Whether the lighting survives
+unplugging is not known (the vendor's page has no save), so it is treated as kept by the keyboard.
 
-- Left out: changing the lighting, per-key colours, actuation and rapid trigger, SOCD, key remapping and the polling rate.
+- Left out: per-key colours and the Custom effect, actuation and rapid trigger, SOCD, key remapping and the polling rate.
+  The documentation that exists for them came from reading the source of the vendor's page, which PeriHub takes no facts
+  from: they wait for captures of the keyboard's own software ([captures.md](captures.md)).
 - Its configuration collection can also send how far each key is pressed (while the vendor's travel test runs). PeriHub
   never asks for it and skips such reports, but on Linux any program that could open the collection could read it, so
   PeriHub does not open this keyboard there yet: it will take a rule you turn on.

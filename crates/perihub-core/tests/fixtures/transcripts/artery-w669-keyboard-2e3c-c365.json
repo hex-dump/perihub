@@ -1,0 +1,50 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "2e3c",
+    "product_id": "c365",
+    "name": "Artery W669 keyboard 2e3c c365"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.11.1 on windows x86_64",
+  "source": "issue #254, test report of a W669 keyboard (model YC75WproHEARGB) with firmware V3.22.02",
+  "notes": [
+    "Read-only report of PeriHub 0.11.1 on Windows. The answers end where the rest of the 64 bytes are zeros: the key lighting is Static, speed 3, brightness 2, white, second colour white; the side lighting is Wave, speed 3, brightness 2, red (docs/protocols/wraith-he.md).",
+    "The model field has no separate name for the keyboard: it holds the platform (W669), 33, KB, YC and the code YC75WproHEARGB, which PeriHub shows as it is."
+  ],
+  "expect": {
+    "firmware": "V3.22.02",
+    "readable": true,
+    "problem": null,
+    "details": [
+      [
+        "Model",
+        "W669,33,KB,YC,YC75WproHEARGB,V3.22.02"
+      ],
+      [
+        "Firmware date",
+        "Nov 25 2026,13:49:33"
+      ],
+      [
+        "Key lighting",
+        "mode 0, speed 3/4, brightness 2/4, colour #ffffff, second colour #ffffff, direction 0, full colour off, last byte 0"
+      ],
+      [
+        "Side lighting",
+        "mode 2, speed 3/4, brightness 2/4, colour #ff0000, second colour #000000, direction 0, full colour off, last byte 0"
+      ]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 1b ff 09 91 a1 01 85 01 19 00 29 3e 15 00 26 ff 00 75 08 95 3f 81 02 19 00 29 3e 15 00 26 ff 00 75 08 95 3f 91 02 c0"},
+    {"op":"write","data":"01 0d","len":64},
+    {"op":"read","data":"01 0d 00 00 00 32 57 36 36 39 2c 33 33 2c 4b 42 2c 59 43 2c 59 43 37 35 57 70 72 6f 48 45 41 52 47 42 2c 56 33 2e 32 32 2e 30 32","len":64},
+    {"op":"read","data":"01 0d 00 00 01 32 4e 6f 76 20 32 35 20 32 30 32 36 2c 31 33 3a 34 39 3a 33 33","len":64},
+    {"op":"write","data":"01 07 01","len":64},
+    {"op":"read","data":"01 07 00 00 00 0c 00 03 02 ff ff ff ff ff ff","len":64},
+    {"op":"write","data":"01 08 01","len":64},
+    {"op":"read","data":"01 08 00 00 00 0c 02 03 02 ff","len":64}
+  ]
+}
