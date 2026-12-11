@@ -217,6 +217,36 @@ fn the_g915_of_issue_157_can_have_its_lights_driven_and_its_g_keys_used() {
     assert!(host::check(&Look { zones: vec![wave, cycle], keys: Vec::new() }, &lighting).is_ok());
 }
 
+/// The G515 LS TKL of issue #253 as PeriHub 0.11.1 read it: PeriHub can drive its lights, and what it keeps in its own memory
+/// (the startup and shutdown effects, the light timers) can be saved. The keys' zone has no memory of its own for an
+/// effect ("persistency not supported"), so nothing else is.
+#[test]
+fn the_g515_ls_tkl_of_issue_253_can_have_its_lights_driven_and_its_lighting_memory_saved() {
+    use crate::hidpp::host::{self, Look, ModeFeature, ZoneLook, effect};
+    use crate::hidpp::light_memory::LightMemory;
+    let t = fixture("logitech-g515-ls-tkl-receiver.json");
+    let slot = t.slot.unwrap();
+    let replay = Replay::new(&t, Classifier::Hidpp).unwrap();
+    let mut dev = HidppDevice::behind_receiver(replay.collection(MAIN), None, slot, true).unwrap();
+    let device = UnsupportedDevice::read(&mut dev, slot).unwrap();
+    assert!(crate::logitech::lights_drivable(&device) && crate::logitech::light_memory_changeable(&device));
+    assert!(!crate::logitech::gkeys_usable(&device), "it has no G keys");
+    let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+    assert_eq!(ModeFeature::of(&features), Some(ModeFeature::ProfileManagement));
+    let lighting = device.lighting.as_ref().unwrap();
+    // 95 keys have a colour of their own, and none is a G key.
+    assert_eq!(lighting.keys.len(), 95);
+    assert!(lighting.keys.iter().all(|k| !crate::hidpp::gkeys::G_KEY_IDS.contains(k)));
+    let effects = lighting.effects.as_ref().unwrap();
+    let memory = LightMemory::of(effects);
+    assert_eq!(memory.startup.as_ref().map(|s| s.enabled), Some(false));
+    assert_eq!(memory.shutdown.as_ref().map(|s| s.enabled), Some(true));
+    assert_eq!((memory.idle_s, memory.sleep_s), (Some(600), Some(900)));
+    // A wave on the keys with the newer ids, and a fixed colour in per-key frames, are both shown.
+    let wave = ZoneLook { zone: 0, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) };
+    assert!(host::check(&Look { zones: vec![wave], keys: Vec::new() }, lighting).is_ok());
+}
+
 /// A HID++ request: report id, device index, feature index, function and software id, parameters.
 fn hidpp(device: u8, index: u8, function: u8) -> Vec<u8> {
     let mut request = vec![0u8; 20];
