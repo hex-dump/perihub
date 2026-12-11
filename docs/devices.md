@@ -311,7 +311,33 @@ K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
 Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized.
+protocol and are not recognized, except the K55 RGB below.
+
+### Corsair K55 RGB (older protocol)
+
+🧪 Experimental: nobody has tried PeriHub on one yet ([issue #255](https://github.com/hex-dump/perihub/issues/255)).
+The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
+[protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
+[ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
+(GPL: no code was copied).
+
+- PeriHub reads the identification: firmware, bootloader and polling interval, and keeps the page read-only, with the
+  reason, if it does not describe a K55 RGB.
+- **The lighting, one setting at a time, never stored**: a colour for each of its three zones (left, middle, right) or
+  for the whole keyboard, and who controls the lighting (PeriHub, or the keyboard itself). The keyboard cannot report
+  its lighting, so PeriHub cannot show it, check a change or undo one: the page says so. Nothing is stored in the
+  keyboard (it has no hardware profile): to go back to its own lighting choose "The keyboard itself", or unplug it.
+- **Left out**: the G keys and macros, key remapping, the Windows-lock light, brightness and the polling rate. The
+  sources give no command for them that works from the control interface, and the G keys send their events on the
+  interface that also carries typing, which PeriHub does not open. They wait for a capture of iCUE by a tester
+  ([how](captures.md)); the reasons are in the protocol page.
+- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
+
+<!-- generated: table k55-rgb -->
+| Keyboard | USB ID | Opened on Linux |
+|---|---|---|
+| K55 RGB | `1b1c:1b3d` | interface 1 |
+<!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
 (**Open test form** on the device page fills it in).

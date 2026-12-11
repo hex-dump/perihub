@@ -691,6 +691,10 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0141", ENV{ID_USB
 # Cooler Master MM730
 KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0165", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
+# Corsair keyboards of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): the K55 RGB's
+# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
 # Pulsar CrazyLight and Lamzu Atlantis on their cable (experimental, untested; protocol from pulsar-mouse-linux
 # and lamzu-cfg): interface 1, which carries their configuration and the mouse's own input, never a keyboard's typing.
 # Pulsar X2 CrazyLight

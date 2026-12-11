@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Corsair K55 RGB keyboard, experimental** ([issue #255](https://github.com/hex-dump/perihub/issues/255)): it speaks Corsair's older protocol, not the Bragi one of the other Corsair keyboards, described in our own words in `docs/protocols/corsair-legacy.md` from facts in [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL, no code copied). Nobody has tried it with PeriHub yet. PeriHub reads its identification (firmware, bootloader, polling interval) and keeps the page read-only, with the reason, if it does not describe a K55 RGB. The keyboard cannot report its lighting, so PeriHub sends it **one setting at a time, with a warning that it cannot show, check or undo it**: a colour for each of the three zones or for the whole keyboard, and who controls the lighting (PeriHub, or the keyboard itself). Nothing is stored in the keyboard. The G keys and macros, key remapping, brightness and the polling rate are left out: no source documents a command for them that works from the interface PeriHub opens, and the G keys report on the interface that also carries typing, which PeriHub does not open; the page says what a capture would settle. Only the control interface (1, usage page `ffc2`) is opened.
+
 ## 0.12.0 — 2026-12-10
 
 Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision `320f:5064` are confirmed by testers, and the MX Master 4's Action Ring button gets its name.

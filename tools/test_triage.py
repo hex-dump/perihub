@@ -213,6 +213,7 @@ DEVICES = [
     {"family": "roccat", "brand": "Roccat", "name": "Kone", "kind": "mouse", "level": "read_only", "usb_ids": ["1e7d:2c88"]},
     {"family": "g600", "brand": "Logitech", "name": "G600", "kind": "mouse", "level": "experimental", "usb_ids": ["046d:c24a"]},
     {"family": "g213", "brand": "Logitech", "name": "G213 Prodigy", "kind": "keyboard", "level": "experimental", "usb_ids": ["046d:c336"]},
+    {"family": "k55-rgb", "brand": "Corsair", "name": "K55 RGB", "kind": "keyboard", "level": "experimental", "usb_ids": ["1b1c:1b3d"]},
 ]
 TESTED = {(2, 256), (3, 255)}
 
@@ -254,6 +255,16 @@ def device_issue(report, usb, *, ticked=(triage.SHOWS_OTHER,), **kwargs):
 def g213_issue(report=G213, *, saved=(triage.CHANGE_TOOK_EFFECT[0],), **kwargs):
     return test_report_issue(report, "046d:c336", name="Logitech G213 Prodigy", kind="Keyboard", brand="Logitech", saved=saved,
                              number=232, **kwargs)
+
+
+K55 = (
+    G213.replace("Logitech G213 Prodigy", "Corsair K55 RGB").replace("046d:c336", "1b1c:1b3d").replace("G213Colors and gdevd", "ckb-next and OpenRGB")
+)
+
+
+def k55_issue(report=K55, *, saved=(triage.CHANGE_TOOK_EFFECT[0],), **kwargs):
+    return test_report_issue(report, "1b1c:1b3d", name="Corsair K55 RGB", kind="Keyboard", brand="Corsair", saved=saved,
+                             number=255, **kwargs)
 
 
 MOUSE_SHOWS = list(triage.SHOWS_MOUSE)
@@ -434,6 +445,15 @@ class DoesNotConfirm(unittest.TestCase):
         # A Logitech keyboard that is not one PeriHub drives itself is not confirmed by this box.
         other = [{**d, "family": "logitech-direct"} if d["family"] == "g213" else d for d in DEVICES]
         self.none(g213_issue(), devices=other)
+
+    def test_a_corsair_k55_rgb_is_confirmed_like_the_g213_not_like_a_bragi_corsair(self):
+        # Its lighting is sent one setting at a time and never stored: what confirms it is a change that took effect.
+        self.assertEqual(run(k55_issue())["confirm"], {"usb": "1b1c:1b3d"})
+        self.none(k55_issue(saved=[]))
+        self.none(k55_issue(K55.replace("143 sent, 0 refused", "0 sent, 0 refused")))
+        self.none(k55_issue(K55.replace("Changes: available (experimental)\n", "")))
+        supported = [{**d, "level": "supported"} if d["family"] == "k55-rgb" else d for d in DEVICES]
+        self.none(k55_issue(), devices=supported)
 
     def test_families_the_form_has_no_box_for(self):
         g600 = ASUS.replace("ASUS ROG Keris", "Logitech G600").replace("0b05:195c", "046d:c24a")

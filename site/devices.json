@@ -5416,6 +5416,21 @@
       }
     },
     {
+      "family": "k55-rgb",
+      "brand": "Corsair",
+      "name": "K55 RGB",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/corsair-k55-rgb.html",
+      "usb_ids": [
+        "1b1c:1b3d"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "nordic",
       "brand": "Pulsar",
       "name": "X2 CrazyLight",
