@@ -12,9 +12,10 @@ use perihub_core::hidpp::buttons::ButtonRule;
 use perihub_core::hidpp::controls::{ControlChange, ControlsWanted};
 use perihub_core::hidpp::gkeys::GKeySettings;
 use perihub_core::hidpp::host::Look;
+use perihub_core::hidpp::light_memory::LightMemory;
 use perihub_core::hidpp::profile::{LedEffect, ProfileSettings};
 use perihub_core::keyboard::{Keymap, KeymapRestore};
-use perihub_core::logitech::LogitechLive;
+use perihub_core::logitech::{LightMemoryLive, LogitechLive};
 use perihub_core::mouse::{MouseLive, MouseRestore, MouseState};
 use perihub_core::peripheral::{BlindValue, PeripheralInfo, Settings};
 use perihub_core::writes::WriteEntry;
@@ -398,6 +399,45 @@ pub async fn logitech_set_brightness(
     writes_allowed()?;
     let manager = state.manager.clone();
     blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_brightness(value))).await
+}
+
+/// Saves a keyboard's startup and shutdown effects and light timers to its own memory (experimental). Read back,
+/// and undone unless kept.
+#[tauri::command]
+pub async fn logitech_save_light_memory(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    change: LightMemory,
+) -> CmdResult<LightMemoryLive> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.save_light_memory(change))).await
+}
+
+/// The user keeps what a keyboard saved to its lighting memory: the core stops counting down to undo it.
+#[tauri::command]
+pub async fn logitech_keep_light_memory(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
+    let manager = state.manager.clone();
+    blocking(move || {
+        manager.logitech(receiver_id, slot)?.call(|d| {
+            d.keep_light_memory();
+            Ok(())
+        })
+    })
+    .await
+}
+
+/// Puts back what a keyboard kept of its lighting before the saves that were not kept.
+#[tauri::command]
+pub async fn logitech_undo_light_memory(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+) -> CmdResult<LightMemoryLive> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.undo_light_memory())).await
 }
 
 /// Turns a keyboard with a raw HID collection on or off as a VIA keyboard ("vvvv:pppp"). PeriHub
@@ -995,6 +1035,8 @@ mod tests {
         "logitech_reset_controls",
         "logitech_drive_lights",
         "logitech_set_brightness",
+        "logitech_save_light_memory",
+        "logitech_undo_light_memory",
         "mouse_save_profile",
         "mouse_restore_factory",
         "mouse_restore_backup",
@@ -1036,6 +1078,8 @@ mod tests {
         "logitech_give_back_lights",
         // Turning the G keys on is refused by the core in read-only mode; off only gives them back.
         "logitech_set_gkeys",
+        // Only stops the countdown that would undo a save.
+        "logitech_keep_light_memory",
         "qmk_set_enabled",
         "mouse_backups",
         "g300_info",

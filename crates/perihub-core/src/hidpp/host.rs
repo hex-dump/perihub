@@ -381,7 +381,7 @@ pub fn key_reports(keys: &[(u8, Rgb)]) -> Vec<Vec<u8>> {
 }
 
 /// One call that changes something, asked again while the keyboard says it is busy.
-fn send(dev: &mut HidppDevice, feature: u16, function: u8, params: &[u8]) -> Result<()> {
+pub(super) fn send(dev: &mut HidppDevice, feature: u16, function: u8, params: &[u8]) -> Result<()> {
     let mut pauses = BUSY_RETRY_MS.iter();
     loop {
         match dev.call(feature, function, params) {
@@ -725,6 +725,13 @@ pub(crate) mod tests {
         pub(crate) power: u8,
         /// The receiver says the keyboard is not there (asleep, or out of reach).
         pub(crate) asleep: bool,
+        /// 0x8071 function 3: what it keeps of the startup (1) and shutdown (0x40) effects, by capability: on or
+        /// off (1, 2) and two colours.
+        pub(crate) effects: BTreeMap<u16, Vec<u8>>,
+        /// 0x8071 function 7: the flags, then the two timers.
+        pub(crate) timers: [u8; 6],
+        /// It answers a save but keeps nothing.
+        pub(crate) forgets: bool,
     }
 
     fn error(request: &[u8], code: u8) -> Vec<u8> {
@@ -809,6 +816,23 @@ pub(crate) mod tests {
             let used = p.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
             k.calls.push((id, function, p[..used].to_vec()));
             let payload: Vec<u8> = match (id, function) {
+                (feature::RGB_EFFECTS, 3) => {
+                    let capability = u16::from_be_bytes([p[1], p[2]]);
+                    if p[0] == 1 && !k.forgets {
+                        k.effects.insert(capability, p[3..10].to_vec());
+                    }
+                    let mut reply = vec![p[0], p[1], p[2]];
+                    reply.extend(k.effects.get(&capability).cloned().unwrap_or_else(|| vec![2; 7]));
+                    reply
+                }
+                (feature::RGB_EFFECTS, 7) => {
+                    if p[0] == 1 && !k.forgets {
+                        k.timers = p[1..7].try_into().unwrap();
+                    }
+                    let mut reply = vec![p[0]];
+                    reply.extend(k.timers);
+                    reply
+                }
                 (feature::RGB_EFFECTS, 5) if p[0] == 0 => vec![0, k.control, 0],
                 (feature::RGB_EFFECTS, 5) => {
                     k.control = p[1];

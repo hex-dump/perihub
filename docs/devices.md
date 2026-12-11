@@ -150,6 +150,11 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     G HUB or Solaar starts and when it quits. Once asked, it takes them again at every start and when
     G HUB or Solaar quit, until you give them back. Tried on a G915 X LS ([issue #30](https://github.com/hex-dump/perihub/issues/30)) and, for a fixed colour, breathing and the brightness, on a G915 X LS TKL ([issue #152](https://github.com/hex-dump/perihub/issues/152)), where the tester later (2026-11-28) tried every combination of effects on the keys and the logo, and the colours per key, without any problem;
     **No warranty** box first.
+  - 🧪 **Saving what the keyboard keeps (experimental)**, on the same keyboards: the effect played when it is turned on and
+    off, and the times before its lights dim and turn off, are written to its own memory with **Save to the keyboard**
+    (0x8071 functions 3 and 7), read back, undone after 15 seconds unless kept; **No warranty** box first. Not while G HUB or
+    Solaar runs. Zone effects have no memory to go to on these keyboards. First on a G515 LS TKL
+    ([issue #253](https://github.com/hex-dump/perihub/issues/253)); nobody has tried the save yet.
   - **Solaar and logiops** set their own DPI and may undo PeriHub's: the device page says so when
     one of them runs.
   - Logitech devices PeriHub does not know behind a **LIGHTSPEED** receiver get the same page,
@@ -274,6 +279,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
+| G515 LS TKL | `046d:c355` | — | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair

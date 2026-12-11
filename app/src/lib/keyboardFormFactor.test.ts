@@ -26,6 +26,7 @@ const NOT_FULL: Record<string, FormFactor> = {
   "Apex 7 TKL": "tkl",
   "PRO X RAPID": "tkl",
   "PRO K/DA": "tkl",
+  "G515 LS TKL": "tkl",
   "K55 CORE TKL RGB": "tkl",
   "K70 CORE TKL": "tkl",
   "K70 CORE TKL WIRELESS": "tkl",
