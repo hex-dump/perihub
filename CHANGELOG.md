@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Changed
+- **Game lighting: pick a game to see its effects**: the page was one long column of checkboxes and paragraphs. The main switch is now in the page header, with the listener and SteelSeries GG state on one line under it. Counter-Strike 2, Dota 2 and other GameSense games each get a card with their own switch and their state in words (config installed, not found in Steam, off while GG is here…), and picking a card shows that game's setup and effects underneath: first the effects every game shares (health bar, damage, death, win, loss, one colour each for every game), then the game's own. Each colour is picked on a keycap, as on the drawn keyboard. Priority and device notes are under **How it works**, the local port under **Advanced**, the GameSense client ID in the GameSense panel, and the bar at the bottom has **Discard changes** next to **Save settings**. Nothing changes in what is saved or sent to devices.
+
 ## 0.12.0 — 2026-12-10
 
 Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision `320f:5064` are confirmed by testers, and the MX Master 4's Action Ring button gets its name.
