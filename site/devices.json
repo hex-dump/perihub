@@ -5740,7 +5740,7 @@
       "brand": "Wraith",
       "name": "W60",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/wraith-w60.html",
       "usb_ids": [
         "2e3c:c368"
@@ -5754,7 +5754,7 @@
       "brand": "Artery",
       "name": "W669 keyboard 2e3c c365",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/artery-w669-keyboard-2e3c-c365.html",
       "usb_ids": [
         "2e3c:c365"
