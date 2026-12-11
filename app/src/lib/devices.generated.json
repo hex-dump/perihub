@@ -678,6 +678,11 @@
           "name": "MAKR 75",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "K55 RGB",
+          "kind": "keyboard",
+          "level": "experimental"
         }
       ]
     },
