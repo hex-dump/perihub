@@ -1151,9 +1151,11 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     render(Peripheral, { props: { info: evision, error: null } });
     const first = screen.getByLabelText("Esc (row 1, column 1)") as HTMLInputElement;
     expect(first.value).toBe("#ff0000");
+    expect(first.closest("label")?.textContent?.trim()).toBe("Esc");
     expect(screen.getByLabelText("LED 22 (row 2, column 1)")).toBeTruthy();
     expect(document.body.textContent).toContain("Key names from OpenRGB's map for these keyboards.");
     expect(document.body.textContent).toContain("They show when the lighting mode is Custom (per key).");
+    expect(document.body.textContent).toContain("Faded dashed squares are positions without a key in the map");
     // Caps Lock sends Esc: named by what it sent first.
     const row = screen.getAllByText("Caps Lock").find((e) => e.tagName === "TH")!.closest("tr")!;
     expect(row.textContent).toContain("→ Esc");
@@ -1200,13 +1202,30 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     expect(api.peripheralChange.mock.calls[0][1].keys[5]).toEqual(caps);
   });
 
+  it("draws the keyboard with the colour of each key a source names, and changes a colour from its key", async () => {
+    render(Peripheral, { props: { info: evision, error: null } });
+    // Only Esc has a name in this map: the other keys are drawn without an LED and cannot be picked.
+    const escKey = screen.getByRole("button", { name: "Esc, colour #ff0000" });
+    expect(screen.getByRole("button", { name: "A, no LED PeriHub knows" }).getAttribute("aria-disabled")).toBe("true");
+    expect(document.body.textContent).toContain("(125 not on the drawing)");
+    await fireEvent.click(escKey);
+    expect(escKey.getAttribute("aria-pressed")).toBe("true");
+    const colour = screen.getByLabelText("Colour of Esc") as HTMLInputElement;
+    expect(colour.value).toBe("#ff0000");
+    colour.value = "#0000ff";
+    await fireEvent.change(colour);
+    await save();
+    expect(api.peripheralChange.mock.calls[0][1].key_colors).toEqual(["#0000ff", ...colors.slice(1)]);
+  });
+
   it("shows the colours and the changed keys without anything to change on a read-only connection", () => {
     render(Peripheral, { props: { info: { ...evision, editable: false }, error: null } });
     expect(screen.queryByLabelText("Esc (row 1, column 1)")).toBeNull();
     expect(screen.getByRole("img", { name: "Esc (row 1, column 1): #ff0000" })).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Key to change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
-    expect(screen.getByText("Caps Lock")).toBeTruthy();
+    // In the key table (the drawn keyboard has a Caps Lock too).
+    expect(screen.getAllByText("Caps Lock").some((e) => e.tagName === "TH")).toBe(true);
   });
 });
 

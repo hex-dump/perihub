@@ -8,12 +8,11 @@
   },
   "family": "peripheral",
   "access": "read-only",
-  "recorded_by": "PeriHub 0.9.7 on windows x86_64",
-  "source": "issue #117, test report of a Redragon K580 RGB",
+  "recorded_by": "PeriHub 0.9.8 on windows x86_64",
+  "source": "issue #117, test report of a Redragon K580 RGB (PeriHub 0.9.8 on windows x86_64), the transcript as the report holds it",
   "notes": [
-    "The key table is 128 entries of 3 bytes read in seven requests (offsets c0 to 210). The last answer's trailing zeros are left out by the transcript format: its last entry is 02 00 00, which makes 16 of them, one at the end of each group of 8 entries.",
-    "Five entries d0 a2 01 to d0 a2 05 stand where the K580's five macro keys would be; no source names them, so PeriHub counts them as not described and prints their bytes.",
-    "PeriHub 0.9.7 did not read the colours per key (command 10), which later versions read on this id: the replay test leaves this transcript out (NEEDS_CAPTURE) until a report from such a version, and the tests of peripheral::evision play its other answers with no answer to command 10."
+    "The lighting header is 06 05 03 00 00 ff 00 ff: mode 6 (Static), brightness 5, speed 3, colour #ff00ff. OpenRGB and OpenEVision give brightness 0 to 4, but this keyboard answers 5 (its own highest step, as far as the report shows), so PeriHub 0.9.8 read the header as out of range and turned the changes off.",
+    "The colours per key (command 10) are read in seven requests; the last answer's trailing zeros are left out by the transcript format."
   ],
   "expect": {
     "firmware": null,
@@ -21,16 +20,24 @@
     "editable": true,
     "problem": null,
     "details": [
-      ["Lighting mode", "Custom (per key) (20)"],
-      ["Direction (a number)", "0"],
-      ["Random colour", "off"],
-      ["Key table", "128 entries: 94 keys, 7 modifiers, 3 media, 3 Fn, 21 not described: 16× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05"]
+      [
+        "Lighting mode",
+        "Static (6)"
+      ],
+      [
+        "Key table",
+        "128 entries: 94 keys, 7 modifiers, 3 media, 3 Fn, 21 not described: 16× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05"
+      ],
+      [
+        "Colours per key",
+        "126 LEDs read"
+      ]
     ]
   },
   "events": [
     {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
     {"op":"write","data":"04 0d 00 05 08","len":64},
-    {"op":"read","data":"04 0d 00 05 08 00 00 00 14 04","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 06 05 03 00 00 ff 00 ff","len":64},
     {"op":"write","data":"04 fd 00 05 38 c0","len":64},
     {"op":"read","data":"04 fd 00 05 38 c0 00 00 02 02 29 02 02 35 02 02 2b 02 02 39 02 01 02 02 01 01 02 02 8b 02 00 00 02 02 3a 02 02 1e 02 02 14 02 02 04 02 02 64 02 01 08 02 02 8a 02 00 00 02 02 3b 02 02 1f 02 02"},
     {"op":"write","data":"04 35 01 05 38 f8","len":64},
@@ -45,9 +52,19 @@
     {"op":"read","data":"04 16 01 05 38 d8 01 00 02 62 05 1b 00 02 00 00 02 02 45 02 02 2e 02 02 30 02 02 32 02 02 87 02 02 63 05 1d 00 02 00 00 02 02 46 02 02 2a 02 02 31 02 02 28 02 01 20 02 02 59 03 b6 00 02 00 00"},
     {"op":"write","data":"04 47 00 05 30 10 02","len":64},
     {"op":"read","data":"04 47 00 05 30 10 02 00 02 02 47 02 02 49 02 02 4c 02 02 5f 02 02 52 02 02 5a 03 cd 00 02 00 00 02 02 48 02 02 4a 02 02 4d 02 02 60 02 02 5c 02 02 5b 03 b5 00 02","len":64},
-    {"op":"mark","text":"latest reading"},
-    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
-    {"op":"write","data":"04 0d 00 05 08","len":64},
-    {"op":"read","data":"04 0d 00 05 08 00 00 00 14 04","len":64}
+    {"op":"write","data":"04 48 00 10 38","len":64},
+    {"op":"read","data":"04 48 00 10 38","len":64},
+    {"op":"write","data":"04 80 00 10 38 38","len":64},
+    {"op":"read","data":"04 80 00 10 38 38 00 00 00 00 00 00 00 00 00 00 00 00 ff ff 00 ff ff 00 ff ff 00 ff ff 00 ff ff 00 ff ff 00 ff ff","len":64},
+    {"op":"write","data":"04 b8 00 10 38 70","len":64},
+    {"op":"read","data":"04 b8 00 10 38 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff ff","len":64},
+    {"op":"write","data":"04 f0 00 10 38 a8","len":64},
+    {"op":"read","data":"04 f0 00 10 38 a8 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 ff ff 80 00 ff 80","len":64},
+    {"op":"write","data":"04 28 01 10 38 e0","len":64},
+    {"op":"read","data":"04 28 01 10 38 e0","len":64},
+    {"op":"write","data":"04 61 00 10 38 18 01","len":64},
+    {"op":"read","data":"04 61 00 10 38 18 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff fb f0","len":64},
+    {"op":"write","data":"04 8b 00 10 2a 50 01","len":64},
+    {"op":"read","data":"04 8b 00 10 2a 50 01","len":64}
   ]
 }

@@ -1065,7 +1065,7 @@
       "brand": "Corsair",
       "name": "SCIMITAR ELITE WIRELESS SE",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-scimitar-elite-wireless-se.html",
       "usb_ids": [
         "1b1c:2b22"
@@ -1073,6 +1073,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "CuriousOctopus",
+        "issue": 239
       }
     },
     {
@@ -5533,13 +5537,17 @@
       "brand": "EVision",
       "name": "RGB keyboard 320f 5064",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/evision-rgb-keyboard-320f-5064.html",
       "usb_ids": [
         "320f:5064"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "Tester798",
+        "issue": 218
       }
     },
     {

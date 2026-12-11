@@ -60,7 +60,10 @@ const COLUMNS: usize = 21;
 const COLOR_PACKET: usize = 54;
 const _: () = assert!((LEDS * 3).is_multiple_of(COLOR_PACKET) && COLOR_PACKET <= DATA_MAX);
 
-const MAX_BRIGHTNESS: u8 = 4;
+/// OpenRGB and OpenEVision give 0 to 4; the K580 of issue #117 answers 5, which is accepted as the highest step.
+const MAX_BRIGHTNESS: u8 = 5;
+/// The highest step that is 100 %.
+const FULL_BRIGHTNESS: u8 = 4;
 const MAX_SPEED: u8 = 5;
 const MAX_DIRECTION: u8 = 3;
 /// What a GMMK TKL (`320f:5064`, issue #218) holds in the direction and random colour bytes after its own Fn
@@ -283,7 +286,7 @@ fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
     if h[2] > MAX_SPEED {
         problems.push(format!("speed {}", h[2]));
     }
-    let led = Led { mode: h[0], brightness: Some(h[1].min(MAX_BRIGHTNESS) * STEP), color: Rgb::from_bytes(&h[5..8]) };
+    let led = Led { mode: h[0], brightness: Some(h[1].min(FULL_BRIGHTNESS) * STEP), color: Rgb::from_bytes(&h[5..8]) };
     let settings = Settings {
         options: BTreeMap::from([(SPEED.to_string(), u16::from(h[2]))]),
         leds: vec![led],
@@ -593,10 +596,10 @@ impl Evision {
                         .to_vec(),
                 }];
                 if let Some(d) = direction {
+                    // The meaning of 0..=3 depends on the lighting mode and keyboard (OpenEVision; confirmed on a
+                    // GMMK TKL in issue #218, where Vertical rainbow uses 0 for down and >0 / 255 for up).
                     let mut values: Vec<(u16, String)> =
-                        [(0, "0 (left)"), (1, "1 (right)"), (2, "2 (up)"), (3, "3 (down)")]
-                            .map(|(v, l)| (v, l.to_string()))
-                            .to_vec();
+                        [(0, "0"), (1, "1"), (2, "2"), (3, "3")].map(|(v, l)| (v, l.to_string())).to_vec();
                     if d == KEYBOARD_OWN {
                         values.push((KEYBOARD_OWN.into(), "255 (as the keyboard set it)".into()));
                     }
@@ -659,7 +662,10 @@ impl Evision {
         // Where the direction or the random colour flag are not offered, they go back as they were read.
         let mut header = last.header;
         header[0] = new.mode;
-        header[1] = brightness / STEP;
+        // A keyboard that was read at a step above 100 % (5) keeps it when the brightness shown is not changed.
+        if !(brightness == FULL_BRIGHTNESS * STEP && last.header[1] > FULL_BRIGHTNESS) {
+            header[1] = brightness / STEP;
+        }
         header[2] = speed;
         if let Some(direction) = option(DIRECTION, MAX_DIRECTION)? {
             header[3] = direction;
@@ -1128,6 +1134,29 @@ mod tests {
     }
 
     #[test]
+    fn a_brightness_of_5_is_read_as_full_and_kept_unless_changed() {
+        // The K580 of issue #117 answers 5: not out of range, shown as 100 %.
+        let state = keyboard_505b();
+        state.lock().unwrap().memory[1] = 5;
+        let mut task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x505B), 0x505B, true, temp("five")).unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(task.info.editable);
+        assert_eq!(task.info.settings.leds[0].brightness, Some(100));
+        // Another mode with the brightness left alone keeps the 5.
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 5;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..2], [5, 5]);
+        // A lower brightness is a normal step.
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(50);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(header(&state, HEADER_AT_ONE)[..2], [5, 2]);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
     fn a_kept_change_stays_and_an_unchanged_one_sends_nothing() {
         let state = keyboard_505b();
         let mut task =
@@ -1397,7 +1426,7 @@ mod tests {
         assert!(problems.is_empty());
         assert_eq!(settings.leds[0], Led { mode: 18, brightness: Some(0), color: Rgb { r: 1, g: 2, b: 3 } });
         assert_eq!(settings.options[SPEED], 5);
-        let (_, problems) = decode(&[0, 5, 6, 0, 0, 0, 0, 0]);
+        let (_, problems) = decode(&[0, 6, 6, 0, 0, 0, 0, 0]);
         assert_eq!(problems.len(), 3, "{problems:?}");
     }
     /// A key table as a K580 has it: keys, modifiers, an Fn key, media, and entries no source describes.
@@ -1716,14 +1745,16 @@ mod tests {
         }
     }
 
-    /// The K580 of issue #117, answering from its transcript: everything it was asked then, and nothing for the
-    /// colours per key, which PeriHub 0.9.7 did not read (the replay test leaves this transcript out until a report
-    /// from a version that reads them).
+    /// The K580 of issue #117, answering from its transcript (the report of PeriHub 0.9.8, brightness 5, with the
+    /// colours per key).
     #[test]
     fn the_k580_reads_its_keys_from_its_own_answers() {
-        let (replay, collection) = replay_without_colors("evision-k580.json");
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-k580.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
         let m = model(0x320F, 0x5000);
-        let task = start_for_test(Box::new(collection), m, 0x5000, true, temp("k580")).unwrap();
+        let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
+        let task = start_for_test(Box::new(replay.collection(MAIN)), m, 0x5000, true, temp("k580")).unwrap();
         let info = &task.info;
         assert_eq!(info.problem, None);
         assert!(info.editable);
@@ -1731,8 +1762,9 @@ mod tests {
             "Key table".into(),
             "128 entries: 94 keys, 7 modifiers, 3 media, 3 Fn, 21 not described: 16× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05".into()
         )));
-        assert!(info.details.contains(&("Colours per key".into(), "not read: no answer".into())));
-        assert_eq!(info.settings.leds[0].mode, CUSTOM);
+        assert!(info.details.contains(&("Colours per key".into(), "126 LEDs read".into())));
+        // Static, brightness 5 (shown as 100 %), #ff00ff.
+        assert_eq!(info.settings.leds[0], Led { mode: 6, brightness: Some(100), color: Rgb { r: 255, g: 0, b: 255 } });
         assert_eq!(info.settings.keys.len(), KEY_ENTRIES);
         let keys = info.limits.keys.as_ref().unwrap();
         // Esc, left Shift, the media keys: named and changeable. The Fn entries, the entries ending each group of
@@ -1748,84 +1780,61 @@ mod tests {
             .into_iter()
             .collect();
         assert_eq!(fixed, expected);
-        assert!(info.settings.key_colors.is_empty() && info.limits.key_colors.is_none());
+        assert_eq!(info.settings.key_colors.len(), LEDS);
+        assert!(info.limits.key_colors.is_some());
         assert!(!replay.sent().is_empty());
         let _ = std::fs::remove_dir_all(task.backups());
     }
 
-    /// A transcript of a report made when the id was only read, answering everything it was asked then and nothing
-    /// for the colours per key, which a read-only id is not asked.
-    struct NoColors(crate::replay::ReplayHid);
-
-    impl super::super::Hid for NoColors {
-        fn write(&self, data: &[u8]) -> Result<usize> {
-            if data.get(3) == Some(&READ_COLORS) { Ok(data.len()) } else { super::super::Hid::write(&self.0, data) }
-        }
-        fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
-            super::super::Hid::read_timeout(&self.0, buf, ms)
-        }
-        fn send_feature(&self, data: &[u8]) -> Result<()> {
-            self.0.send_feature(data)
-        }
-        fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
-            self.0.get_feature(buf)
-        }
-        fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
-            self.0.report_descriptor(buf)
-        }
-    }
-
-    fn replay_without_colors(name: &str) -> (crate::replay::Replay, NoColors) {
-        use crate::replay::{Classifier, MAIN, Replay, Transcript};
-        let path = format!("{}/tests/fixtures/transcripts/{name}", env!("CARGO_MANIFEST_DIR"));
-        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
-        let collection = NoColors(replay.collection(MAIN));
-        (replay, collection)
-    }
-
-    /// The Glorious GMMK TKL of issue #218 (`320f:5064`), answering from its 0.11.0 transcript: its first reading
-    /// (Blooming, direction and random colour 255 as its own Fn shortcuts leave them), then the latest one the tester
-    /// confirmed (Spectrum cycle, brightness 75, random colour on).
+    /// The Glorious GMMK TKL of issue #218 (`320f:5064`), answering from its 0.11.1 transcript: its first reading
+    /// (Custom per key, 126 LEDs read via command 10), then the latest one (Vertical rainbow, direction 255 as its own
+    /// Fn shortcuts leave it, random colour on, 126 LEDs all #8000ff).
     #[test]
     fn the_gmmk_tkl_reads_its_lighting_from_its_own_answers() {
-        let (replay, collection) = replay_without_colors("evision-gmmk-tkl.json");
-        let mut task = start_for_test(Box::new(collection), model(0x320F, 0x5064), 0x5064, true, temp("gmmk")).unwrap();
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = format!("{}/tests/fixtures/transcripts/evision-gmmk-tkl.json", env!("CARGO_MANIFEST_DIR"));
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let replay = Replay::new(&t, Classifier::Commands(Evision::new(EDIT).commands())).unwrap();
+        let mut task =
+            start_for_test(Box::new(replay.collection(MAIN)), model(0x320F, 0x5064), 0x5064, true, temp("gmmk"))
+                .unwrap();
         let info = task.info.clone();
         assert_eq!(info.problem, None);
         assert!(info.editable);
-        assert!(info.details.contains(&("Lighting mode".into(), "Blooming (11)".into())), "{:?}", info.details);
+        assert!(info.details.contains(&("Lighting mode".into(), "Custom (per key) (20)".into())), "{:?}", info.details);
         assert!(info.details.contains(&(
             "Key table".into(),
             "128 entries: 106 keys, 7 modifiers, 4 media, 1 Fn, 10 not described: 2× 02 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05, d0 a2 06, d0 a2 07, 1 more kinds".into()
         )));
-        assert!(info.details.contains(&("Colours per key".into(), "not read: no answer".into())));
-        assert_eq!(info.settings.leds[0].mode, 11);
-        assert_eq!(info.settings.leds[0].brightness, Some(0));
-        // 255 is offered back as the keyboard's own value, next to the values the sources write.
-        assert_eq!(info.settings.options.get(DIRECTION), Some(&255));
-        assert_eq!(info.settings.options.get(RANDOM), Some(&255));
-        let values = |id: &str| -> Vec<u16> {
-            let choice = info.limits.options.iter().find(|c| c.id == id).unwrap();
-            choice.values.iter().map(|(v, _)| *v).collect()
-        };
-        assert_eq!(values(DIRECTION), [0, 1, 2, 3, 255]);
-        assert_eq!(values(RANDOM), [0, 1, 255]);
-        // Custom is not offered while the colours per key have not answered.
-        assert!(!info.limits.leds[0].modes.iter().any(|(m, _)| [15, 17, 20].contains(m)));
+        assert!(info.details.contains(&("Colours per key".into(), "126 LEDs read".into())));
+        assert_eq!(info.settings.leds[0].mode, 20);
+        assert_eq!(info.settings.leds[0].brightness, Some(100));
+        assert_eq!(info.settings.key_colors.len(), LEDS);
+        assert_eq!(info.settings.options.get(DIRECTION), Some(&0));
+        assert_eq!(info.settings.options.get(RANDOM), Some(&0));
+        // Custom is offered once the colours per key answer; Starlight (slow) and Surmount stay off on EDIT.
+        assert!(info.limits.leds[0].modes.iter().any(|(m, _)| *m == CUSTOM));
+        assert!(!info.limits.leds[0].modes.iter().any(|(m, _)| [15, 17].contains(m)));
         let keys = info.limits.keys.as_ref().unwrap();
         assert_eq!(keys.factory[0], Some(KeyAction::Key { usage: 0x29 }), "Esc");
         assert_eq!(keys.factory[4], Some(KeyAction::Modifier { bit: 0x02 }), "left Shift");
         assert_eq!(keys.factory[7], None, "d0 a2 01 is never changed");
         assert!(!replay.sent().is_empty());
 
-        // The latest reading: what the tester confirmed.
+        // The latest reading: Vertical rainbow with direction 255 (as the keyboard set it) and random colour on.
         task.info().unwrap();
         assert_eq!(task.info.problem, None);
-        assert!(task.info.details.contains(&("Lighting mode".into(), "Spectrum cycle (4)".into())));
-        assert_eq!(task.info.settings.leds[0].mode, 4);
-        assert_eq!(task.info.settings.leds[0].brightness, Some(75));
-        assert_eq!(task.info.settings.options.get(RANDOM), Some(&255));
+        assert!(task.info.details.contains(&("Lighting mode".into(), "Vertical rainbow (12)".into())));
+        assert_eq!(task.info.settings.leds[0].mode, 12);
+        assert_eq!(task.info.settings.leds[0].brightness, Some(100));
+        assert_eq!(task.info.settings.options.get(DIRECTION), Some(&255));
+        assert_eq!(task.info.settings.options.get(RANDOM), Some(&1));
+        let values = |id: &str| -> Vec<u16> {
+            let choice = task.info.limits.options.iter().find(|c| c.id == id).unwrap();
+            choice.values.iter().map(|(v, _)| *v).collect()
+        };
+        assert_eq!(values(DIRECTION), [0, 1, 2, 3, 255]);
+        assert_eq!(values(RANDOM), [0, 1]);
         let _ = std::fs::remove_dir_all(task.backups());
     }
 

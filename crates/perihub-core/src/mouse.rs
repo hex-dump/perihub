@@ -20,11 +20,12 @@ use crate::hidpp::{
 };
 use crate::worker::DeviceTask;
 
-/// Profile formats PeriHub writes, with one layout for all four, as libratbag and Solaar do: format 4 (the
-/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, and format 1 (the G502 Proteus Core's,
-/// issue #159) has them where the others do but leaves the LED blocks blank (docs/protocols/logitech-onboard-profiles.md).
-/// The others can be read but not written.
-pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4];
+/// Profile formats PeriHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
+/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, format 1 (the G502 Proteus Core's,
+/// issue #159) has them where the others do but leaves the LED blocks blank, and format 5 (the G502 X PLUS's,
+/// issue #149) has them where formats 2 to 4 do, with the CRC in the last two bytes
+/// (docs/protocols/logitech-onboard-profiles.md). The others can be read but not written.
+pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5];
 /// Sector sizes PeriHub writes: 256 bytes, or 255 with the CRC one byte earlier (other mice, and
 /// newer G502 HERO firmware: issue #20).
 pub const WRITABLE_SECTOR_SIZES: std::ops::RangeInclusive<usize> =
@@ -1802,8 +1803,15 @@ mod tests {
         assert_eq!(support(g403, &format_1, false, false), read_only, "the command line");
         assert_eq!(support(g403, &format_1, true, true), read_only, "through a receiver");
 
+        // Format 5 (the G502 X PLUS of issue #149, 255-byte sectors): confirmed on real hardware by a tester,
+        // so it is supported with the cable and experimental through a receiver, just like formats 2 and 3.
+        let format_5 = OnboardInfo { profile_format: 5, sector_size: 255, ..g502.clone() };
+        assert_eq!(support(g403, &format_5, false, true), supported);
+        assert_eq!(support(g403, &format_5, false, false), supported, "the command line");
+        assert_eq!(support(g403, &format_5, true, true), over_radio, "through a receiver");
+
         // Memories PeriHub cannot write.
-        for format in [0, 5, 6, 7, 10] {
+        for format in [0, 6, 7, 10] {
             let other = OnboardInfo { profile_format: format, ..g502.clone() };
             assert_eq!(support(g403, &other, false, true), unknown, "profile format {format}");
         }
@@ -2641,11 +2649,51 @@ mod tests {
         forget_test_files();
     }
 
+    /// Profile format 5 in 255-byte sectors, the G502 X PLUS's (issue #149): the same layout where PeriHub writes.
+    fn format_5() -> Sim {
+        let (memory, onboard) = g502_memory();
+        Sim::new(memory, OnboardInfo { rom_profile_count: 2, ..onboard }).resized(255, 5)
+    }
+
+    #[test]
+    fn a_g502_x_plus_with_profile_format_5_is_supported_on_cable_and_experimental_through_a_receiver() {
+        // With the cable: confirmed (format 5 in 255-byte sectors, issue #149), so saving is supported
+        // (no 15-second undo) and changes one DPI level and the CRC.
+        let (mut task, sim) = open_sim(format_5(), G502_X_PLUS, true);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && !task.info.experimental);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        assert!(!task.pending_undo_path().exists(), "confirmed cable saves do not arm the experimental undo");
+        {
+            let mouse = sim.lock().unwrap();
+            assert_eq!(mouse.written, [2]);
+            // The first DPI level (bytes 3 and 4) and the CRC (253 and 254) of 255 bytes, nothing else.
+            let changed: Vec<usize> = (0..255).filter(|&i| mouse.user[2][i] != before[2][i]).collect();
+            assert_eq!(changed, [3, 4, 253, 254]);
+        }
+        forget_test_files();
+
+        // Confirmed format: writable from the command line on its cable too.
+        let (task, _) = open_sim(format_5(), G502_X_PLUS, false);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && !task.info.experimental);
+        // Through the receiver (the report of #149): experimental saves with backup and 15-second undo.
+        let (mut task, sim) = open_sim_through(format_5(), G502_X_PLUS, true, true);
+        assert!(task.info.verified && task.info.writable && task.info.writable_format && task.info.experimental);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed through a receiver");
+        task.undo_last_write().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before, "the backup goes back");
+        forget_test_files();
+    }
+
     #[test]
     fn a_memory_format_perihub_cannot_write_is_locked_down_to_the_hidpp_layer() {
         let (memory, onboard) = g502_memory();
-        let format_5 = Sim::new(memory, onboard).resized(256, 5);
-        let (mut task, sim) = open_sim(format_5, G502_X_PLUS, true);
+        let format_6 = Sim::new(memory, onboard).resized(256, 6);
+        let (mut task, sim) = open_sim(format_6, G502_X_PLUS, true);
         assert!(!task.info.verified && !task.info.writable && !task.info.experimental);
         let state = task.state().unwrap();
         assert!(task.save_profile(2, &edited(&state, 2)).is_err());
@@ -2668,8 +2716,8 @@ mod tests {
         let ids: Vec<u16> = task.info.features.iter().map(|f| f.id).collect();
         assert_eq!(ids, SIM_FEATURES[1..]);
         // A format PeriHub cannot write, the same way.
-        let format_5 = Sim::new(memory, onboard).resized(255, 5);
-        let (task, _) = open_sim_through(format_5, G502_X_PLUS, true, true);
+        let format_6 = Sim::new(memory, onboard).resized(255, 6);
+        let (task, _) = open_sim_through(format_6, G502_X_PLUS, true, true);
         assert!(!task.info.writable && !task.info.writable_format && !task.info.experimental);
         assert_eq!(task.info.features.len(), SIM_FEATURES.len() - 1);
     }

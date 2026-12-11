@@ -14,12 +14,18 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request or test branch replaces the run in progress; main finishes every run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   # Every dependency's license (no GPL in an MIT app), known vulnerabilities and crate sources:
   # deny.toml for Rust, tools/check_npm_licenses.py for what npm puts in the app.
   licenses:
     name: Licenses and advisories
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
@@ -32,6 +38,7 @@ jobs:
   site:
     name: Website builds
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build
@@ -50,13 +57,43 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # On a pull request, skip Rust or frontend steps when the diff does not touch them; on main, test/* and
+      # manual runs everything still runs so caches stay warm and nothing is missed.
+      - name: What changed
+        id: changes
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          if [ -z "$changed" ] || echo "$changed" | grep -qE '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$changed" ] || echo "$changed" | grep -v '^app/src-tauri/' | grep -qE '^(app/|\.github/workflows/ci\.yml$)'; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # Ubuntu's mirror is sometimes very slow (55 MB in almost 3 minutes for 0.5.2): the packages
       # downloaded last time are kept. apt still checks them and downloads the ones that changed.
       - name: Downloaded system packages (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/apt-archives/*.deb
@@ -64,7 +101,7 @@ jobs:
           restore-keys: apt-${{ matrix.os }}-
 
       - name: System dependencies (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
         run: |
           mkdir -p ~/apt-archives
           sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/ 2>/dev/null || true
@@ -73,25 +110,38 @@ jobs:
           cp /var/cache/apt/archives/*.deb ~/apt-archives/
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: steps.changes.outputs.rust == 'true'
         with:
           toolchain: stable
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: steps.changes.outputs.rust == 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # Frontend checks (Svelte/TypeScript, Vitest and Vite build) are OS-independent: run once on Linux.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: runner.os == 'Linux' && steps.changes.outputs.frontend == 'true'
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Frontend (type check, tests and build)
+        if: runner.os == 'Linux' && steps.changes.outputs.frontend == 'true'
         working-directory: app
         run: |
           npm ci
           npm run check
           npm test
           npm run build
+
+      # Tauri's generate_context! expects frontendDist (app/dist) to exist when compiling app/src-tauri.
+      - name: Empty frontend folder for Tauri
+        if: steps.changes.outputs.rust == 'true' && (runner.os != 'Linux' || steps.changes.outputs.frontend != 'true')
+        shell: bash
+        run: mkdir -p app/dist
 
       # Each version's section uses the sections the release notes know (tools/release.py).
       - name: Changelog
@@ -103,10 +153,14 @@ jobs:
         run: python3 -I -m unittest discover -s tools -p "test_*.py"
 
       - name: Format
+        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
         run: cargo fmt --all --check
 
+      # On pull requests, run clippy on Linux only (11s vs ~55s on Windows); main and manual runs check both OSes.
       - name: Clippy
+        if: steps.changes.outputs.rust == 'true' && (runner.os == 'Linux' || github.event_name != 'pull_request')
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
+        if: steps.changes.outputs.rust == 'true'
         run: cargo test --workspace

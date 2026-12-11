@@ -542,8 +542,12 @@
     </button>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
-      <span class="name">{t("shell.nav.settings")}</span>
-      {#if updates.available}<span class="chip accent update">{t("shell.nav.update")}</span>{/if}
+      <!-- The update chip goes under the name: next to it, a long word (Aggiornamento, Atualização) ran out of the
+           sidebar at its narrowest. -->
+      <span class="col tight settings-label">
+        <span class="name">{t("shell.nav.settings")}</span>
+        {#if updates.available}<span class="chip accent update">{t("shell.nav.update")}</span>{/if}
+      </span>
     </button>
     <Support />
   </nav>
@@ -771,8 +775,16 @@
     margin-bottom: 18px;
   }
 
+  .settings-label {
+    min-width: 0;
+    align-items: flex-start;
+  }
+
   .update {
-    margin-left: auto;
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .brand {

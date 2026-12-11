@@ -1,7 +1,7 @@
 name: Waiting for reporter
 
-# The maintainer asks something on an issue: it gets the label "waiting for reporter". The reporter
-# answers: the label goes (tools/notify.py). Pull requests and bots are left alone. The comment is only
+# The maintainer asks something or requests a report, a capture or a test on an issue (asks() in
+# tools/notify.py): it gets the label "waiting for reporter". The reporter answers: the label goes (tools/notify.py). Pull requests and bots are left alone. The comment is only
 # read by the script, never put in a command.
 on:
   issue_comment:

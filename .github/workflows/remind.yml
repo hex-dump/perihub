@@ -1,10 +1,11 @@
 name: Reminders
 
 # Once a day (tools/remind.py): a device request or test report whose author has not answered the
-# maintainer's question for 7 days gets one gentle reminder. Where closing is surely right (label "waiting for
+# maintainer's question or request for 7 days gets a gentle reminder. Where closing is surely right (label "waiting for
 # reporter", only safe labels, no pull request or test branch waiting for it) the reminder says so, and the
 # issue is closed with the label "no answer" 14 days after the question; the author's next comment reopens it
-# (waiting.yml).
+# (waiting.yml). A reminder that could not warn (test branch, unsafe label) is followed by one more, with the
+# warning, once the issue can be closed: never more than two.
 on:
   schedule:
     - cron: "23 9 * * *"

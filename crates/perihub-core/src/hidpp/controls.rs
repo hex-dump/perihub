@@ -122,9 +122,15 @@ pub struct Control {
     pub targets: Vec<u16>,
 }
 
-/// Only the two navigation buttons and the thumb gesture button of #179 may be diverted.
+/// Only the two navigation buttons, the thumb gesture button of #179 and the Action Ring thumb button of #236
+/// may be diverted.
 pub(super) fn software_button(cid: u16) -> bool {
-    matches!(cid, 0x0053 | 0x0056 | 0x00c3)
+    matches!(cid, 0x0053 | 0x0056 | 0x00c3 | 0x01a0)
+}
+
+/// Only the thumb gesture button of #179 and the Action Ring thumb button of #236 may be diverted with raw XY.
+pub(super) fn gesture_button(cid: u16) -> bool {
+    matches!(cid, 0x00c3 | 0x01a0)
 }
 
 impl Control {
@@ -141,7 +147,7 @@ impl Control {
 
     /// It can also send the mouse's movement while it is held (raw XY): a gesture button.
     pub fn gesture(&self) -> bool {
-        self.cid == 0xc3 && self.divertable() && self.flags & control_flag::RAW_XY != 0
+        gesture_button(self.cid) && self.divertable() && self.flags & control_flag::RAW_XY != 0
     }
 }
 
@@ -972,5 +978,21 @@ pub(crate) mod tests {
         // A mouse that ignores the write: the read-back tells.
         sim.lock().unwrap().ignore_thumb_write = true;
         assert!(set_thumb_diversion(&mut dev, true).is_err());
+    }
+
+    #[test]
+    fn action_ring_thumb_button_is_divertable_and_a_gesture_button() {
+        let mut mouse = SimMouse::new();
+        mouse.controls.push((0x01a0, 0x0109, 0x0531, 2, 3, 0, 0));
+        let (mut dev, state, _) = open(mouse, false);
+        dev.grant(super::super::Access::Ram);
+        let now = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+        let ring = now.controls.iter().find(|c| c.cid == 0x01a0).expect("0x01a0 present");
+        assert!(ring.divertable() && ring.gesture());
+        check_available(&mut dev, &now.controls, 0x01a0, true).unwrap();
+        set_diversion(&mut dev, 0x01a0, true, true).unwrap();
+        set_diversion(&mut dev, 0x01a0, false, true).unwrap();
+        let sent: Vec<_> = state.lock().unwrap().sent.iter().map(|s| s[2..9].to_vec()).collect();
+        assert_eq!(sent, [vec![9, 0x3B, 0x01, 0xA0, 0x33, 0, 0], vec![9, 0x3B, 0x01, 0xA0, 0x22, 0, 0]]);
     }
 }

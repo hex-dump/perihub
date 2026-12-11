@@ -388,8 +388,9 @@
     border: 1px solid;
   }
 
-  .legend i.custom { border-color: var(--ok); background: var(--ok-soft); }
-  .legend i.draft { border-color: var(--warn); background: var(--warn-soft); }
+  /* The same marks as on the drawn keys: a corner flag for remapped, a dashed edge for not saved yet. */
+  .legend i.custom { border-color: var(--line-strong); background: linear-gradient(315deg, var(--ok) 0 38%, var(--panel-3) 38%); }
+  .legend i.draft { border: 1.5px dashed var(--warn); background: var(--panel-3); }
   .legend i.locked { opacity: 0.42; border-color: var(--line-strong); background: var(--panel-2); }
 
   .editor {

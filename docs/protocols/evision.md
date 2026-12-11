@@ -94,7 +94,7 @@ The lighting header (8 bytes, both layouts):
 | Byte | Meaning |
 |---|---|
 | 0 | mode, a number from the list below |
-| 1 | brightness, 0 (off) to 4 |
+| 1 | brightness, 0 (off) to 4 in OpenRGB and OpenEVision; a Redragon K580 (`320f:5000`) answered 5 (issue #117), which PeriHub reads as 100 % and writes back unchanged when the brightness is not changed |
 | 2 | speed, 0 (fastest) to 5 (slowest); 3 is the normal setting |
 | 3 | direction, a number: OpenRGB V1 writes its own direction numbers, 0 left and 1 right for the waves and the colour wheel, 2 up and 3 down for the vertical rainbow; OpenEVision writes 0 to 3 ("Direction 1" to "4") and says their meaning depends on the mode and is not documented. A GMMK TKL (`320f:5064`) reads 255 after its own Fn shortcuts set the lighting (see "Seen on a keyboard") |
 | 4 | random colour: 0 or 1 when written on layout 1 (OpenRGB V1 and OpenEVision); OpenRGB's V2 writes 255. The GMMK TKL reads 255 with random colour on, set by its own shortcuts |
@@ -189,7 +189,7 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
   on `320f:5041` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
-  (mode not in the list, brightness over 4, speed over 5) makes the page read-only with the reason.
+  (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
 - On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the
   colours per key (seven reads of command `10` from 0, 378 bytes). A keyboard that does not answer the colours, or
   refuses them, is not asked for them again while it stays connected, and the page says why.
@@ -238,9 +238,12 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
 
-A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 (issue #218, read only): it answers
-the reads as documented, and the tester confirmed that the lighting mode, the random colour, the colour and the
-brightness PeriHub showed followed every change made with the keyboard's Fn shortcuts. Headers seen:
+A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 and 0.11.1 (issue #218): it answers
+the reads as documented (lighting header, key table, and all 126 LEDs of the colours per key via command `10`), and
+with 0.11.1 the tester confirmed that writing the lighting header, colours per key and key remaps all answer `status 00`,
+take effect on the keyboard and survive unplugging. In Vertical rainbow (mode 12), the keyboard uses `0` for down and
+any value `> 0` (including `255` from its own shortcuts) for up, so PeriHub labels direction values neutrally (`0` to
+`3`, plus `255` when read). Earlier 0.11.0 headers seen:
 `0b 00 03 ff ff …` (blooming, brightness 0), `04 03 03 ff ff …` (spectrum cycle, brightness 3, random colour on),
 `04 02 03 ff 00 00 ff ff` (spectrum cycle, brightness 2, random colour off, colour #00ffff), `04 00 03 00 ff`. So on
 this keyboard the direction and the random colour byte read **255** after the keyboard's own shortcuts set them,

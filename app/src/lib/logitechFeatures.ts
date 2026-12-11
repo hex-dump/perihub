@@ -65,6 +65,7 @@ const CONTROLS: Record<number, MessageKey> = {
   0x00c3: "devices.mx.controlGesture",
   0x00c4: "devices.mx.controlModeButton",
   0x00d7: "devices.mx.controlVirtualGesture",
+  0x01a0: "devices.mx.controlActionRing",
   0x2150: "devices.mx.controlThumbWheel",
 };
 

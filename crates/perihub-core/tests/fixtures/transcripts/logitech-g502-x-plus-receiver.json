@@ -28,7 +28,7 @@
       false,
       false
     ],
-    "experimental": false,
+    "experimental": true,
     "firmware": [
       {
         "kind": 1,
@@ -78,9 +78,9 @@
       4,
       8
     ],
-    "verified": false,
-    "writable": false,
-    "writable_format": false
+    "verified": true,
+    "writable": true,
+    "writable_format": true
   },
   "events": [
     {"op":"write","data":"11 01 00 1b 00 00 5a","len":20},

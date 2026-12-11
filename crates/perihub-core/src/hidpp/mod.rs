@@ -238,7 +238,7 @@ fn is_never_sent(feature: u16, function: u8, params: &[u8]) -> bool {
             || params.iter().skip(5).any(|&b| b != 0)
             || cid == controls::LEFT_BUTTON
             || (flags != 0 && !controls::software_button(cid))
-            || (flags & 0x20 != 0 && cid != 0xc3)
+            || (flags & 0x20 != 0 && !controls::gesture_button(cid))
     };
     (feature == feature::CHANGE_HOST && function != 0)
         || (feature == feature::REPROG_CONTROLS_V4 && function == 3 && reporting())
