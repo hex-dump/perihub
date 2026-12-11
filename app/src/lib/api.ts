@@ -663,6 +663,21 @@ export interface HidppLighting {
   errors: string[];
 }
 
+/** What a keyboard keeps of its lighting in its own memory (0x8071 functions 3 and 7); as a change, the fields that are
+ * null are left alone. Timers are in seconds, 65535 for never. */
+export interface LightMemory {
+  startup?: { enabled: boolean; colors: [string, string] } | null;
+  shutdown?: { enabled: boolean; colors: [string, string] } | null;
+  idle_s?: number | null;
+  sleep_s?: number | null;
+}
+
+/** What it keeps now, and whether a save waits to be kept or undone. */
+export interface LightMemoryLive {
+  current: LightMemory;
+  pending_undo: boolean;
+}
+
 /** A connected Logitech receiver, for the test report that helps support what is paired with it. */
 /** What changes while a device PeriHub knows by its features is in use. */
 export interface LogitechLive {
@@ -685,6 +700,8 @@ export interface LogitechLive {
   drive_at_start: boolean;
   /** Why PeriHub does not drive them now although it should, such as G HUB running. */
   waiting: string | null;
+  /** What a keyboard keeps of its lighting in its own memory, when PeriHub can save it (experimental). */
+  light_memory?: LightMemoryLive | null;
   /** The G keys, M keys and MR key of a keyboard that has them (0x8010). */
   gkeys?: GKeysLive | null;
   /** What a keyboard keeps in its onboard profiles, read once (read only), for the test report. */
@@ -1352,6 +1369,12 @@ export const api = {
     invoke<void>("logitech_give_back_lights", { receiverId, slot }),
   logitechSetBrightness: (receiverId: number, slot: number, value: number) =>
     invoke<void>("logitech_set_brightness", { receiverId, slot, value }),
+  logitechSaveLightMemory: (receiverId: number, slot: number, change: LightMemory) =>
+    invoke<LightMemoryLive>("logitech_save_light_memory", { receiverId, slot, change }),
+  logitechKeepLightMemory: (receiverId: number, slot: number) =>
+    invoke<void>("logitech_keep_light_memory", { receiverId, slot }),
+  logitechUndoLightMemory: (receiverId: number, slot: number) =>
+    invoke<LightMemoryLive>("logitech_undo_light_memory", { receiverId, slot }),
   logitechSetGkeys: (receiverId: number, slot: number, settings: GKeySettings) =>
     invoke<void>("logitech_set_gkeys", { receiverId, slot, settings }),
   presets: () => invoke<LightingPreset[]>("kb_get_presets"),

@@ -5,7 +5,7 @@
 //!
 //! What each call and byte means is in docs/protocols/logitech-keyboard-lighting.md, with its sources.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{HidppDevice, feature};
 use crate::error::{Error, HidppErrorCode, Result};
@@ -14,8 +14,8 @@ use crate::error::{Error, HidppErrorCode, Result};
 const MAX_ZONES: u8 = 16;
 const MAX_EFFECTS: u8 = 32;
 /// 0x8071 function 3: the startup and shutdown effects, by capability id.
-const STARTUP: u16 = 0x0001;
-const SHUTDOWN: u16 = 0x0040;
+pub(super) const STARTUP: u16 = 0x0001;
+pub(super) const SHUTDOWN: u16 = 0x0040;
 
 /// Brightness of all the lights (0x8040 function 0).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -49,11 +49,18 @@ pub struct EffectZone {
 }
 
 /// The effect the device plays when it is turned on or off (0x8071 function 3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowerEffect {
     pub enabled: bool,
     /// Two colours, "#rrggbb".
     pub colors: [String; 2],
+}
+
+impl PowerEffect {
+    /// From the reply of function 3: bytes 0 to 2 repeat the request; then on (1) or off (2), and two colours.
+    pub(super) fn from_reply(r: &[u8; 16]) -> Self {
+        Self { enabled: r[3] == 1, colors: [color(&r[4..7]), color(&r[7..10])] }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -180,7 +187,7 @@ impl Lighting {
             // A keyboard that has no such effect answers "invalid argument" (a G915 with 0x8071 version 0 does, to both,
             // issue #157): that is its way of saying "not here", kept in the replies but not among what could not be read.
             if let Some(r) = self.call_asking(dev, feature::RGB_EFFECTS, 3, &[0, high, low], false)? {
-                *slot = Some(PowerEffect { enabled: r[3] == 1, colors: [color(&r[4..7]), color(&r[7..10])] });
+                *slot = Some(PowerEffect::from_reply(&r));
             }
         }
         if let Some(r) = self.call(dev, feature::RGB_EFFECTS, 7, &[0])? {

@@ -8,6 +8,7 @@ pub mod direct;
 pub mod gkeys;
 pub mod host;
 pub mod keyboard_state;
+pub mod light_memory;
 pub mod lighting;
 pub mod macros;
 pub mod models;
@@ -279,6 +280,23 @@ fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
         (feature::PER_KEY_LIGHTING_V2, 1 | 5 | 6) => true,
         // End of a frame, in RAM (persistence 0).
         (feature::PER_KEY_LIGHTING_V2, 7) => first == 0,
+        _ => false,
+    }
+}
+
+/// What a keyboard keeps in its own memory of its lighting, and PeriHub sets only when the user saves it
+/// (docs/protocols/logitech-keyboard-lighting.md): a startup (0x0001) or shutdown (0x0040) effect, on (1) or off (2) with
+/// its two colours, by 0x8071 function 3; and the times without use before the lights dim and turn off, by
+/// function 7 with the flags the specification leaves empty. Nothing else is kept in memory by this.
+fn is_keep_call(feature: u16, function: u8, params: &[u8]) -> bool {
+    match (feature, function) {
+        (feature::RGB_EFFECTS, 3) => {
+            params.len() == 10
+                && params[0] == 1
+                && matches!(params[1..3], [0, 0x01] | [0, 0x40])
+                && matches!(params[3], 1 | 2)
+        }
+        (feature::RGB_EFFECTS, 7) => params.len() == 7 && params[0] == 1 && params[1..3] == [0, 0],
         _ => false,
     }
 }
@@ -656,6 +674,9 @@ pub enum Access {
     Full,
     /// The reads, and what drives a keyboard's lights in host mode (see [`is_host_call`]).
     Host,
+    /// Host mode's calls, and the lighting settings a keyboard keeps in its own memory: the startup and shutdown
+    /// effects and the light timers (see [`is_keep_call`]). Only for the time a save of those takes.
+    HostKeep,
 }
 
 /// Onboard memory writes (0x8100 functions 6, 7 and 8), and the changes of the 0x8071 startup
@@ -1120,6 +1141,13 @@ impl HidppDevice {
                 return Err(Error::Invalid("PeriHub does not save to this mouse's memory".into()));
             }
             Access::Host if !is_read_call(feature, function, params) && !is_host_call(feature, function, params) => {
+                return Err(Error::Invalid("PeriHub does not send this to this keyboard".into()));
+            }
+            Access::HostKeep
+                if !is_read_call(feature, function, params)
+                    && !is_host_call(feature, function, params)
+                    && !is_keep_call(feature, function, params) =>
+            {
                 return Err(Error::Invalid("PeriHub does not send this to this keyboard".into()));
             }
             _ => {}
@@ -2191,6 +2219,50 @@ pub(crate) mod tests {
         dev.call(feature::RGB_EFFECTS, 5, &[0]).unwrap();
         let calls: Vec<(u8, u8, u8)> = sent.lock().unwrap().iter().map(|(i, f, p)| (*i, *f, p[0])).collect();
         assert_eq!(calls, [(1, 5, 1), (2, 6, 5), (1, 5, 0)]);
+    }
+
+    #[test]
+    fn the_settings_a_keyboard_keeps_go_through_only_with_keep_access() {
+        let startup_on = [1, 0, 1, 1, 0xFF, 0, 0x81, 0x80, 0xAA, 0xFF];
+        let timers = [1, 0, 0, 0x02, 0x58, 0x03, 0x84];
+        for (function, params) in [(3, &startup_on[..]), (7, &timers[..])] {
+            assert!(is_keep_call(feature::RGB_EFFECTS, function, params));
+            assert!(!is_host_call(feature::RGB_EFFECTS, function, params), "host mode never keeps anything");
+            assert!(is_memory_write(feature::RGB_EFFECTS, function, params), "no RAM access either");
+        }
+        // Only the startup (0x0001) and shutdown (0x0040) effects, on or off, with all ten bytes; only
+        // timers with no flags; no other function.
+        let mut shutdown = startup_on;
+        shutdown[2] = 0x40;
+        assert!(is_keep_call(feature::RGB_EFFECTS, 3, &shutdown));
+        for refused in [
+            (3, vec![1, 0, 0x20, 1, 30, 0, 0, 0, 0, 0]),
+            (3, vec![1, 0, 0x02, 1, 0, 0, 0, 0, 0, 0]),
+            (3, vec![1, 0, 1, 3, 0, 0, 0, 0, 0, 0]),
+            (3, vec![1, 0, 1, 1]),
+            (3, vec![0, 0, 1, 1, 0, 0, 0, 0, 0, 0]),
+            (7, vec![1, 0, 1, 0, 60, 1, 0x0E]),
+            (7, vec![1, 0, 0, 0, 60]),
+            (9, vec![1]),
+            (5, vec![1, 3, 6]),
+        ] {
+            assert!(!is_keep_call(feature::RGB_EFFECTS, refused.0, &refused.1), "{refused:?}");
+        }
+        let (fake, sent) = host_keyboard(Vec::new());
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        for access in [Access::ReadOnly, Access::Ram, Access::Host] {
+            dev.grant(access);
+            assert!(dev.call(feature::RGB_EFFECTS, 3, &startup_on).is_err(), "{access:?}");
+            assert!(dev.call(feature::RGB_EFFECTS, 7, &timers).is_err(), "{access:?}");
+        }
+        dev.grant(Access::HostKeep);
+        dev.call(feature::RGB_EFFECTS, 3, &startup_on).unwrap();
+        dev.call(feature::RGB_EFFECTS, 7, &timers).unwrap();
+        dev.call(feature::RGB_EFFECTS, 5, &[1, 3, 6]).unwrap();
+        assert!(dev.call(feature::RGB_EFFECTS, 9, &[1]).is_err());
+        assert!(dev.call(feature::RGB_EFFECTS, 3, &[1, 0, 0x20, 1, 30, 0, 0, 0, 0, 0]).is_err());
+        assert!(dev.call(feature::PROFILE_MANAGEMENT, 6, &[1]).is_err());
+        assert_eq!(sent.lock().unwrap().len(), 3);
     }
 
     #[test]

@@ -4,6 +4,14 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech G515 LS TKL, through a LIGHTSPEED receiver (experimental) and on its USB cable (read-only)** ([#253](https://github.com/hex-dump/perihub/issues/253)): a test report showed the keyboard (wireless id `40b4`, behind a `c547` receiver) lists the lighting features of the G915 X LS. PeriHub already drove its effects, colours per key and brightness; it now also lists the keyboard with its USB id `046d:c355` (from OpenRGB's list of Logitech ids), read-only until someone sends a report from a cable.
+
+### Added
+- **Logitech keyboards: save the startup and shutdown effects and the light timers to the keyboard (experimental)** ([#253](https://github.com/hex-dump/perihub/issues/253)): on a keyboard with the 0x8071 lighting feature that answers those reads, such as the G515 LS TKL and the G915 X LS, the lighting card has a new part, **Kept in the keyboard's memory**: turn the effect played when the keyboard is turned on and off on or off, choose its two colours, and set after how many minutes the lights dim and then turn off (or never). **Save to the keyboard** writes them to the keyboard's own memory (Logitech's specification of 0x8071, functions 3 and 7), reads them back, and puts the old ones back after 15 seconds unless you keep the change. **No warranty** box first; not while G HUB, Logi Options+ or Solaar runs. Nobody has tried it on a real keyboard yet.
+
 ## 0.12.0 — 2026-12-10
 
 Every keyboard PeriHub opens is now drawn on its page, in its own size (60 % to full size) and layout (ANSI, ISO, JIS, ABNT2), with its key colours where PeriHub knows them. Game lighting gets twelve more effects from Counter-Strike 2 and Dota 2, and an opt-in switch that lets games supporting SteelSeries GameSense talk to PeriHub when GG is not installed. The Logitech G502 X PLUS and other mice with profile format 5 are supported over the cable, the Corsair SCIMITAR ELITE WIRELESS SE and the EVision `320f:5064` are confirmed by testers, and the MX Master 4's Action Ring button gets its name.

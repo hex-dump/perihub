@@ -3,7 +3,7 @@
   // mode off: an effect for each zone, a colour for each group of keys, and the brightness. Everything
   // stays in the keyboard's RAM; the core gives the lights back when asked, when G HUB or Solaar starts,
   // and when PeriHub quits. Experimental: the "No warranty" box comes first.
-  import { api, errorText, type LightsLook, type LogitechLive, type UnsupportedReceiverDevice } from "../lib/api";
+  import { api, errorText, type LightMemory, type LightsLook, type LogitechLive, type UnsupportedReceiverDevice } from "../lib/api";
   import {
     EFFECT,
     canonicalEffect,
@@ -18,6 +18,7 @@
   } from "../lib/logitechFeatures";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
+  import KeepChangesDialog from "./KeepChangesDialog.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import { t } from "../lib/i18n/index.svelte";
 
@@ -53,6 +54,8 @@
   const groups = $derived(keyGroups(perKeyKeys(lighting)));
   const host = $derived(live?.host ?? null);
   const warrantyKey = $derived(`lights:${name}`);
+  /** Saving to the keyboard's memory asks again, with its own words: it is not RAM only. */
+  const memoryWarrantyKey = $derived(`lights-memory:${name}`);
 
   let edits = $state<Record<number, ZoneEdit>>({});
   let groupColors = $state<Record<string, string>>({});
@@ -62,8 +65,45 @@
   let error = $state<string | null>(null);
   /** The change waiting for the "No warranty" box. */
   let waiting = $state<(() => void) | null>(null);
+  /** What waits is a save to the keyboard's own memory. */
+  let waitingMemory = $state(false);
   let understood = $state(false);
   let loaded = false;
+
+  /** What the keyboard keeps in its own memory (see the section at the end): the editors, in minutes for the timers. */
+  const NEVER_S = 0xffff;
+  interface MemoryEdit {
+    startup: { enabled: boolean; colors: [string, string] } | null;
+    shutdown: { enabled: boolean; colors: [string, string] } | null;
+    idleMin: number | null;
+    idleNever: boolean;
+    sleepMin: number | null;
+    sleepNever: boolean;
+  }
+  let memory = $state<MemoryEdit | null>(null);
+  let memoryLoaded = false;
+  /** A save waits to be kept or undone. */
+  let confirmKeep = $state(false);
+  const memoryKept = $derived(live?.light_memory?.current ?? null);
+
+  function memoryEditOf(kept: LightMemory): MemoryEdit {
+    const copy = (e: LightMemory["startup"]) => (e ? { enabled: e.enabled, colors: [...e.colors] as [string, string] } : null);
+    const minutes = (s: number | null | undefined) => (s == null || s >= NEVER_S ? null : s / 60);
+    return {
+      startup: copy(kept.startup),
+      shutdown: copy(kept.shutdown),
+      idleMin: minutes(kept.idle_s) ?? 10,
+      idleNever: kept.idle_s != null && kept.idle_s >= NEVER_S,
+      sleepMin: minutes(kept.sleep_s) ?? 15,
+      sleepNever: kept.sleep_s != null && kept.sleep_s >= NEVER_S,
+    };
+  }
+
+  $effect(() => {
+    if (memoryLoaded || !live?.light_memory) return;
+    memoryLoaded = true;
+    memory = memoryEditOf(live.light_memory.current);
+  });
 
   // The editors start from what PeriHub shows, or the last look it showed (kept in its settings, also
   // after a restart, when PeriHub may be waiting for G HUB to quit), or a white fixed colour.
@@ -139,16 +179,19 @@
   }
 
   /** Asks for the "No warranty" box once per model, then runs `action`. */
-  function guarded(action: () => void) {
-    if (noWarrantyAccepted(warrantyKey)) action();
-    else waiting = action;
+  function guarded(action: () => void, toMemory = false) {
+    if (noWarrantyAccepted(toMemory ? memoryWarrantyKey : warrantyKey)) action();
+    else {
+      waitingMemory = toMemory;
+      waiting = action;
+    }
   }
 
   function confirm() {
     const action = waiting;
     waiting = null;
     understood = false;
-    acceptNoWarranty(warrantyKey);
+    acceptNoWarranty(waitingMemory ? memoryWarrantyKey : warrantyKey);
     action?.();
   }
 
@@ -177,6 +220,71 @@
     guarded(() =>
       run(t("devices.lights.settingBrightness"), () => api.logitechSetBrightness(receiverId, device.slot, value), t("devices.lights.brightnessSet", { value })),
     );
+  }
+
+  /** What differs from what the keyboard keeps now: only that is sent. */
+  function memoryChange(): LightMemory {
+    const out: LightMemory = {};
+    const kept = memoryKept;
+    if (!memory || !kept) return out;
+    const same = (a: LightMemory["startup"], b: LightMemory["startup"]) =>
+      !!a && !!b && a.enabled === b.enabled && a.colors[0] === b.colors[0] && a.colors[1] === b.colors[1];
+    if (memory.startup && !same(memory.startup, kept.startup)) out.startup = memory.startup;
+    if (memory.shutdown && !same(memory.shutdown, kept.shutdown)) out.shutdown = memory.shutdown;
+    const seconds = (min: number | null, never: boolean) => (never ? NEVER_S : Math.max(1, Math.round((min ?? 0) * 60)));
+    if (kept.idle_s != null) {
+      const idle = seconds(memory.idleMin, memory.idleNever);
+      if (idle !== kept.idle_s) out.idle_s = idle;
+    }
+    if (kept.sleep_s != null) {
+      const sleep = seconds(memory.sleepMin, memory.sleepNever);
+      if (sleep !== kept.sleep_s) out.sleep_s = sleep;
+    }
+    return out;
+  }
+
+  const memoryChanged = $derived(Object.keys(memoryChange()).length > 0);
+
+  function saveMemory() {
+    const change = memoryChange();
+    guarded(async () => {
+      busy = t("devices.lights.memSaving");
+      error = message = null;
+      try {
+        const saved = await api.logitechSaveLightMemory(receiverId, device.slot, change);
+        memory = memoryEditOf(saved.current);
+        confirmKeep = true;
+        message = t("devices.lights.memSaved", { name });
+      } catch (e) {
+        error = errorText(e);
+      } finally {
+        busy = null;
+      }
+      await changed();
+    }, true);
+  }
+
+  async function keepMemory() {
+    confirmKeep = false;
+    try {
+      await api.logitechKeepLightMemory(receiverId, device.slot);
+    } catch (e) {
+      error = errorText(e);
+    }
+    await changed();
+  }
+
+  async function undoMemory() {
+    confirmKeep = false;
+    error = message = null;
+    try {
+      const back = await api.logitechUndoLightMemory(receiverId, device.slot);
+      memory = memoryEditOf(back.current);
+      message = t("devices.lights.memUndone", { name });
+    } catch (e) {
+      error = errorText(e);
+    }
+    await changed();
   }
 
   function powerText(power: "full" | "dimmed" | "off"): string {
@@ -303,10 +411,62 @@
     <p class="small muted">{t("devices.lights.keepsBrightness", { name })}</p>
   {/if}
 
+  {#if live?.light_memory && memory}
+    <fieldset class="col zone memory">
+      <legend>{t("devices.lights.memTitle")}</legend>
+      <p class="small muted">{t("devices.lights.memIntro", { name })}</p>
+      <div class="row fields">
+        {#each [["startup", t("devices.lights.memStartup")], ["shutdown", t("devices.lights.memShutdown")]] as const as [which, label] (which)}
+          {@const effect = memory[which]}
+          {#if effect}
+            <div class="col">
+              <label class="row"><input type="checkbox" bind:checked={effect.enabled} disabled={!!busy || confirmKeep || readOnly.on} /> {label}</label>
+              <div class="row">
+                <input type="color" bind:value={effect.colors[0]} disabled={!!busy || confirmKeep || readOnly.on || !effect.enabled} aria-label={t("devices.lights.memColourA", { label })} />
+                <input type="color" bind:value={effect.colors[1]} disabled={!!busy || confirmKeep || readOnly.on || !effect.enabled} aria-label={t("devices.lights.memColourB", { label })} />
+              </div>
+            </div>
+          {/if}
+        {/each}
+        {#if memoryKept?.idle_s != null}
+          <div class="col">
+            <label class="col">
+              <span class="small muted">{t("devices.lights.memDim")}</span>
+              <input type="number" min="0.5" max="1000" step="0.5" bind:value={memory.idleMin} disabled={!!busy || confirmKeep || readOnly.on || memory.idleNever} aria-label={t("devices.lights.memDim")} />
+            </label>
+            <label class="row small"><input type="checkbox" bind:checked={memory.idleNever} disabled={!!busy || confirmKeep || readOnly.on} /> {t("devices.lights.memNever")}</label>
+          </div>
+        {/if}
+        {#if memoryKept?.sleep_s != null}
+          <div class="col">
+            <label class="col">
+              <span class="small muted">{t("devices.lights.memOff")}</span>
+              <input type="number" min="0.5" max="1000" step="0.5" bind:value={memory.sleepMin} disabled={!!busy || confirmKeep || readOnly.on || memory.sleepNever} aria-label={t("devices.lights.memOff")} />
+            </label>
+            <label class="row small"><input type="checkbox" bind:checked={memory.sleepNever} disabled={!!busy || confirmKeep || readOnly.on} /> {t("devices.lights.memNever")}</label>
+          </div>
+        {/if}
+      </div>
+      <div class="row actions">
+        <button disabled={!!busy || confirmKeep || readOnly.on || !memoryChanged} onclick={saveMemory}>{t("devices.lights.memSave")}</button>
+      </div>
+    </fieldset>
+  {/if}
+
+  {#if confirmKeep}
+    <KeepChangesDialog
+      model={name}
+      checkText={t("devices.lights.memCheck")}
+      undoText={t("devices.lights.memUndoText")}
+      onkeep={keepMemory}
+      onundo={undoMemory}
+    />
+  {/if}
+
   {#if waiting}
     <div class="ask col">
       <p>
-        <b>{t("devices.lights.askTitle", { name })}</b> {t("devices.lights.askBody")}
+        <b>{t(waitingMemory ? "devices.lights.memAskTitle" : "devices.lights.askTitle", { name })}</b> {t(waitingMemory ? "devices.lights.memAskBody" : "devices.lights.askBody")}
       </p>
       <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
       <div class="row end">
