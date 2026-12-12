@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **Device requests the triage bot asks about are reminded and closed like the maintainer's questions**: a request for a device with no settings channel is asked which official program changes its settings and labelled "waiting for reporter", but the reminder bot only followed up the maintainer's own questions, so those requests waited forever. The bot's question now carries a marker (`<!-- perihub-asks-author -->`) that `tools/remind.py` reads as a question: a reminder after 7 days, closed as not planned after 14 without an answer, and any reply opens it again, as for the other questions.
+
 ## 0.13.0 — 2026-12-12
 
 **Test my device** now asks about each value PeriHub read and can try one save by itself, with a panel listing what keeps the device safe, and puts the old value back even if PeriHub is closed in the middle; reports and device requests go to GitHub from PeriHub in one click, and requests for devices PeriHub cannot configure are no longer opened. The G604 saves over Bluetooth, EVision keyboards get a choice and an editor of LED maps, Logitech keyboards save their startup effects and light timers, and the Corsair K55 RGB, the Artery W669 and the Logitech G515 LS TKL are new, all experimental. The Game lighting page is redone, the tray and notifications are translated, Linux packages that cannot update themselves say when a new version is out, and a crashed device thread, two saves in one second or an undo after a profile switch no longer leave a device in a bad state.
