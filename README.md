@@ -203,7 +203,7 @@ What decides how PeriHub saves a Logitech mouse's profiles is the format of its 
 - **A format PeriHub can write but nobody has tried yet** (format 1 to 5 in other 255- or 256-byte sector sizes): the mouse page says so, and you can save at your own risk with the USB cable. Before your first save to that mouse PeriHub asks you to tick the **No warranty** box below. Each save is undone after 15 seconds unless you keep it.
 - **Any other format** (6 and newer): read-only.
 - **Through a receiver**, as G HUB does: with a tested format, saving is experimental, because PeriHub has saved over the radio on one mouse so far, a G502 HERO Wireless on a POWERPLAY mat ([issue #28](https://github.com/hex-dump/perihub/issues/28)). It asks for the **No warranty** box before the first save through the receiver, undoes each save after 15 seconds unless you keep it, and does not save below 15% battery. With any other format it only reads.
-- **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads the profiles, buttons, DPI, polling rate and battery, and changes nothing. Use the LIGHTSPEED receiver to change the mouse.
+- **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): with a tested format, as through a receiver, PeriHub switches profiles and DPI levels and saves as an experimental feature, because nobody has saved to a mouse over Bluetooth with PeriHub yet: the **No warranty** box before the first save over Bluetooth, each save undone after 15 seconds unless you keep it, no save below 15% battery. With any other format, and from the command line, it only reads.
 
 One test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
 
@@ -373,7 +373,7 @@ makepkg -si
 flatpak install --user PeriHub_X.Y.Z_x86_64.flatpak
 ```
 
-PeriHub is not on Flathub, so the Flatpak does not update by itself: install the next release's file the same way. Like the AppImage, it needs the udev rule below. On desktops without the Background portal, such as Hyprland, add `flatpak run io.github.hex_dump.perihub --hidden` to the desktop's own autostart (an `exec-once` line on Hyprland): PeriHub says so when you tick **Start PeriHub when I log in** in **Settings**. On GNOME, the Flatpak may not install the small extension app profiles need: the App profiles page shows the one command to run in a terminal instead, then log out and back in.
+PeriHub is not on Flathub, so the Flatpak does not update by itself: PeriHub tells you in its window when a new release is out (the same check as on Windows, which **Settings → Updates** turns off), and you install the new release's file the same way. Like the AppImage, it needs the udev rule below. On desktops without the Background portal, such as Hyprland, add `flatpak run io.github.hex_dump.perihub --hidden` to the desktop's own autostart (an `exec-once` line on Hyprland): PeriHub says so when you tick **Start PeriHub when I log in** in **Settings**. On GNOME, the Flatpak may not install the small extension app profiles need: the App profiles page shows the one command to run in a terminal instead, then log out and back in.
 
 #### USB permissions
 
@@ -445,7 +445,7 @@ PeriHub never touches firmware. It uses the same settings commands as the offici
 - **Backups** before every write: in `~/.config/perihub/backups/` on Linux (`~/.var/app/io.github.hex_dump.perihub/config/perihub/backups/` in the Flatpak) and `%APPDATA%\perihub\backups\` on Windows. **Backups…** puts one back, writing only what differs.
 - **Factory profiles are never written**: they are only read, to restore a profile.
 - **Your key presses stay on your PC.** Reactive lighting and software macros read keys only while they need to, keep only which zone to light or which macro to start, and drop keys from other devices at once. Nothing you type is stored, logged or sent.
-- **No data leaves your PC.** PeriHub works offline. The only connection: on Windows it asks GitHub for the latest version at start and once a day (you can turn this off), and installs an update only if you ask and its signature matches PeriHub's key.
+- **No data leaves your PC.** PeriHub works offline. The only connection: on Windows, and on Linux for the `.deb`, `.rpm`, AppImage and Flatpak, it asks GitHub for the latest version at start and once a day (you can turn this off). On Windows it installs an update only if you ask and its signature matches PeriHub's key; on Linux it only shows a notice with a link to the release page and installs nothing.
 
 More: [how the release files are signed](CODE_SIGNING.md) · [reporting a security issue](SECURITY.md).
 

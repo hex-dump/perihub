@@ -215,6 +215,20 @@ describe("Settings", () => {
     updates.installing = false;
   });
 
+  it("on a copy that cannot update itself, checks and tells, but offers no install", async () => {
+    api.appSettings.mockResolvedValue({ ...settings(true), update_notice: "appimage", check_updates: true });
+    updates.available = { version: "0.8.2", notice: "appimage" };
+    render(Settings, { props: { status } });
+    expect(await screen.findByRole("heading", { name: "Updates" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open the release page" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Update and restart" })).toBeNull();
+    expect(document.body.textContent).toContain("PeriHub_0.8.2_amd64.AppImage");
+    expect(document.body.textContent).toContain("cannot update itself: it only tells you");
+    // The same setting turns the check off.
+    expect(screen.getByRole("checkbox", { name: /Look for a new version/ })).toBeTruthy();
+    updates.available = null;
+  });
+
   it("opens the release notes of this version from What's new, and Esc closes them", async () => {
     render(Settings, { props: { status } });
     const button = await screen.findByRole("button", { name: "What's new" });

@@ -81,7 +81,9 @@
   const recentApps = $derived((info?.recent ?? []).filter((a) => !SELF.includes(a)));
   const mouse = $derived(status.mouse);
   const mouseKey = $derived(mouse && typeof mouse.product_id === "number" ? logitechMouseKey(mouse.product_id) : "");
-  const mouseControllable = $derived(!!mouse && mouse.verified && mouse.bluetooth === null);
+  /** A tested memory format, through any connection: over Bluetooth too, where the core only calls it tested when it
+   * changes the mouse (issue #43). */
+  const mouseControllable = $derived(!!mouse && mouse.verified);
   const mouseProfiles = $derived(mouseControllable ? mouse!.onboard.profile_count : 0);
   const profileEnabled = (n: number) => mouse?.enabled_profiles?.[n - 1] ?? true;
   const usesDisabledProfile = $derived(

@@ -94,4 +94,12 @@ export default {
   "shell.status.closedTyping": "Non ouvert (frappe)",
   "shell.status.notAnswering": "Ne répond pas",
   "shell.conflict.generic": "Il peut prendre le contrôle de vos appareils au démarrage et après chaque sortie de veille, si bien que la souris cesse d'utiliser ses profils, boutons et macros embarqués. Quittez-le depuis son icône de la zone de notification et désactivez son démarrage automatique (Gestionnaire des tâches → Applications de démarrage).",
+  "shell.updateNotice.title": "PeriHub {version} est disponible",
+  "shell.updateNotice.deb": "Cette copie de PeriHub provient d’un fichier .deb, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le par-dessus celle-ci.",
+  "shell.updateNotice.rpm": "Cette copie de PeriHub provient d’un fichier .rpm, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le par-dessus celle-ci.",
+  "shell.updateNotice.appimage": "Cette copie de PeriHub est un AppImage, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et utilisez-le à la place de ce fichier.",
+  "shell.updateNotice.flatpak": "Cette copie de PeriHub est un Flatpak installé depuis un fichier, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le de la même façon : flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Les nouvelles versions peuvent ajouter des périphériques, donc les règles udev (autorisations USB) peuvent changer aussi. Le paquet installe les nouvelles ; si un périphérique n’est plus trouvé ensuite, débranchez-le puis rebranchez-le.",
+  "shell.updateNotice.udevManual": "Les nouvelles versions peuvent ajouter des périphériques, donc les règles udev (autorisations USB) peuvent changer aussi : réinstallez à la main la règle de la nouvelle version, comme le décrit le README sous « USB permissions ».",
+  "shell.updateNotice.open": "Ouvrir la page de la version",
 } as Record<string, string>;

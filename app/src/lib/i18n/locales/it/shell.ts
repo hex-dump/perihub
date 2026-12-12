@@ -94,4 +94,12 @@ export default {
   "shell.status.closedTyping": "Non aperto (digitazione)",
   "shell.status.notAnswering": "Non risponde",
   "shell.conflict.generic": "Può prendere il controllo dei tuoi dispositivi all'avvio e dopo ogni riattivazione, quindi il mouse smette di usare i suoi profili, tasti e macro integrati. Chiudilo dalla sua icona nell'area di notifica e disattiva il suo avvio automatico (Gestione attività → App di avvio).",
+  "shell.updateNotice.title": "PeriHub {version} è disponibile",
+  "shell.updateNotice.deb": "Questa copia di PeriHub proviene da un file .deb, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo sopra questa versione.",
+  "shell.updateNotice.rpm": "Questa copia di PeriHub proviene da un file .rpm, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo sopra questa versione.",
+  "shell.updateNotice.appimage": "Questa copia di PeriHub è un AppImage, che non si aggiorna da solo. Scarica {file} dalla pagina della release e usalo al posto di questo file.",
+  "shell.updateNotice.flatpak": "Questa copia di PeriHub è un Flatpak installato da un file, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo allo stesso modo: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Le nuove versioni possono aggiungere dispositivi, quindi anche le regole udev (permessi USB) possono cambiare. Il pacchetto installa quelle nuove; se poi un dispositivo non viene trovato, scollegalo e ricollegalo.",
+  "shell.updateNotice.udevManual": "Le nuove versioni possono aggiungere dispositivi, quindi anche le regole udev (permessi USB) possono cambiare: reinstalla a mano la regola della nuova versione, come descritto nel README sotto «USB permissions».",
+  "shell.updateNotice.open": "Apri la pagina della release",
 } as Record<string, string>;

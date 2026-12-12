@@ -18,6 +18,7 @@ use crate::hidpp::{
     Access, Battery, BatteryState, DpiCapabilities, ExtendedDpiNow, FeatureEntry, FirmwareEntity, HidppDevice, LedZone,
     OnboardInfo, ROM_SECTOR_BASE, SwLed, feature,
 };
+use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
 /// Profile formats PeriHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
@@ -47,12 +48,6 @@ const MEMORY_REUSE: Duration = Duration::from_secs(30);
 /// How long App profiles switch with the list of enabled profiles they last read (issue #124). PeriHub's own
 /// writes to the memory and another program taking the mouse make them read it again before the next switch.
 const LIST_REUSE: Duration = Duration::from_secs(5 * 60);
-/// After an experimental save, the backup goes back by itself unless the change is kept
-/// (see [`MouseTask::keep_changes`]). The interface counts down 15 seconds and undoes it itself;
-/// this is the fallback if the window was closed or stopped answering.
-const UNDO_AFTER: Duration = Duration::from_secs(20);
-/// A save that was not kept is undone when the mouse is opened again, but not a day later.
-const PENDING_UNDO_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MouseInfo {
@@ -72,9 +67,9 @@ pub struct MouseInfo {
     pub pending_undo: bool,
     /// Connected through a LIGHTSPEED receiver instead of its cable.
     pub receiver: bool,
-    /// Connected over Bluetooth Low Energy: the id the mouse has there (the G604's `b024`). PeriHub only reads
-    /// such a mouse (see [`MouseTask::open`]): none of the changes the other connections allow is tried over
-    /// Bluetooth yet.
+    /// Connected over Bluetooth Low Energy: the id the mouse has there (the G604's `b024`). As through a
+    /// receiver, a tested memory format is saved to as an experimental feature in the interface only (see
+    /// [`support`]); any other memory, and the command line, only read it.
     pub bluetooth: Option<u16>,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
@@ -237,9 +232,10 @@ pub struct MouseState {
     pub profile_list: ProfileList,
 }
 
-/// Said when a change is asked of a mouse connected over Bluetooth.
-const BLUETOOTH_READ_ONLY: &str =
-    "PeriHub only reads a mouse connected over Bluetooth: use its LIGHTSPEED receiver to change it";
+/// Said when a change is asked of a mouse connected over Bluetooth that PeriHub only reads there: a memory format
+/// nobody has saved to yet, or the command line, which never changes a mouse over Bluetooth.
+const BLUETOOTH_READ_ONLY: &str = "PeriHub changes a mouse over Bluetooth only from its window, and only when its memory \
+     format has been tested: use its LIGHTSPEED receiver to change it";
 
 /// What changes without PeriHub: the active profile and DPI, which the mouse's own buttons
 /// change, and the battery of a wireless mouse.
@@ -268,10 +264,8 @@ pub struct MouseTask {
     last_profile: u8,
     /// A DPI or LED preview is shown instead of the saved settings.
     previewing: bool,
-    /// Backup taken before the last write, to undo it (see [`MouseTask::undo_last_write`]).
-    last_backup: Option<String>,
-    /// When the last experimental save is undone, unless it is kept.
-    undo_at: Option<Instant>,
+    /// The undo of the last experimental save (see [`MouseTask::undo_last_write`] and [`crate::undo`]).
+    undo: Undo,
     /// The mouse's profile list, as last read (see [`MouseTask::read_directory`]).
     list: ProfileList,
     /// The profiles last read by [`MouseTask::state`] (see [`MEMORY_REUSE`]).
@@ -333,16 +327,26 @@ impl Support {
 /// Through a LIGHTSPEED receiver, as G HUB does, but experimental and only on a tested
 /// memory: only one mouse has been saved to over the radio (issue #28), so each save is undone unless
 /// the user keeps it, and a memory nobody has tested is not tried over the radio on top of that.
-pub fn support(model: &MouseModel, onboard: &OnboardInfo, receiver: bool, untested_saves: bool) -> Support {
+///
+/// Over Bluetooth (`radio` too), the same, but nothing at all without `untested_saves`: no write of any kind has
+/// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
+/// none, not even a profile switch.
+pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_saves: bool) -> Support {
     let known = WRITABLE_PROFILE_FORMATS.contains(&onboard.profile_format)
         && WRITABLE_SECTOR_SIZES.contains(&(onboard.sector_size as usize));
     let tested = known && (model.verified || tested_memory(onboard.profile_format, onboard.sector_size));
-    let writable = known && if receiver { tested && untested_saves } else { tested || untested_saves };
-    Support { tested, experimental: writable && (!tested || receiver), writable, writable_format: known }
+    let writable = known && if radio { tested && untested_saves } else { tested || untested_saves };
+    Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
 }
 
-/// Below this charge a save over the radio is refused: a mouse that turns off halfway leaves a
-/// profile half written until the undo can run.
+/// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`.
+pub fn bluetooth_support(model: &MouseModel, onboard: &OnboardInfo, untested_saves: bool) -> Support {
+    let support = support(model, onboard, true, untested_saves);
+    if untested_saves { support } else { Support { tested: false, experimental: false, writable: false, ..support } }
+}
+
+/// Below this charge a save over the radio (a receiver or Bluetooth) is refused: a mouse that turns off halfway
+/// leaves a profile half written until the undo can run.
 const MIN_BATTERY_FOR_RADIO_SAVE: u8 = 15;
 
 /// Whether `new` changes an LED slot of the profile that is not one of the mouse's LED zones.
@@ -479,12 +483,11 @@ impl MouseTask {
         if onboard.memory_model != 1 || onboard.macro_format != 1 {
             return Err(Error::Protocol("onboard profile memory uses an unknown format".into()));
         }
-        let mut support = support(model, &onboard, dev.is_behind_receiver(), untested_saves);
-        if dev.is_over_bluetooth() {
-            // Nothing has been written to a mouse over Bluetooth: the connection stays read-only, whatever the
-            // memory format. The profiles, DPI, rates and battery are all read as on the other connections.
-            support = Support { tested: false, experimental: false, writable: false, ..support };
-        }
+        let support = if dev.is_over_bluetooth() {
+            bluetooth_support(model, &onboard, untested_saves)
+        } else {
+            support(model, &onboard, dev.is_behind_receiver(), untested_saves)
+        };
         dev.grant(support.access());
         dev.set_label(model.name.to_string());
         let name = dev.device_name()?;
@@ -544,8 +547,7 @@ impl MouseTask {
             no_battery: false,
             last_profile: 1,
             previewing: false,
-            last_backup: None,
-            undo_at: None,
+            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
             list: ProfileList::Own,
             memory: None,
             list_checked: None,
@@ -1072,8 +1074,8 @@ impl MouseTask {
         Ok(sector)
     }
 
-    /// Saves every sector to a backup and returns them.
-    fn backup_all(&mut self, label: &str) -> Result<Vec<Vec<u8>>> {
+    /// Saves every sector to a backup and returns its id and the sectors.
+    fn backup_all(&mut self, label: &str) -> Result<(String, Vec<Vec<u8>>)> {
         let mut files = Vec::new();
         for sector in 0..self.info.onboard.sector_count as u16 {
             files.push((format!("sector_{sector:04x}.bin"), self.dev.read_sector(sector, self.sector_size())?));
@@ -1083,8 +1085,7 @@ impl MouseTask {
         // The folder name only: the full path would put the user's name in the log file.
         let id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
         log::info!("mouse backup saved: {id}");
-        self.last_backup = Some(id);
-        Ok(files.into_iter().map(|(_, data)| data).collect())
+        Ok((id, files.into_iter().map(|(_, data)| data).collect()))
     }
 
     fn write_verified(&mut self, sector: u16, data: &[u8]) -> Result<()> {
@@ -1251,20 +1252,17 @@ impl MouseTask {
     /// put back, and the undo is armed before the first write, so that a save that stops halfway
     /// is undone too, also if PeriHub is closed or the mouse unplugged (see [`Self::finish_pending_undo`]).
     fn backup_before_writing(&mut self, label: &str) -> Result<()> {
-        if self.info.receiver {
+        if self.info.over_radio() {
             self.check_battery_for_radio_save()?;
         }
-        let sectors = self.backup_all(label)?;
+        let (id, sectors) = self.backup_all(label)?;
         if !self.info.experimental {
             return Ok(());
         }
         check_backup(&sectors, &self.info.onboard).map_err(|e| {
             Error::Invalid(format!("nothing was saved: PeriHub could not undo a save on this mouse ({e})"))
         })?;
-        let id = self.last_backup.clone().unwrap_or_default();
-        std::fs::write(self.pending_undo_path(), &id)?;
-        self.undo_at = Some(Instant::now() + UNDO_AFTER);
-        Ok(())
+        self.undo.arm(id, &[])
     }
 
     /// On an experimental mouse a failed save is undone at once.
@@ -1275,13 +1273,21 @@ impl MouseTask {
         }
         match self.undo_last_write() {
             Ok(_) => Err(Error::Protocol(format!("{error}. The backup was put back."))),
+            // The mouse fell asleep, went out of range or was turned off in the middle of the save (over Bluetooth
+            // or through the receiver): the mark of the save that was not kept stays, and the backup goes back
+            // by itself as soon as the mouse answers again (see [`Self::finish_pending_undo`]).
+            Err(Error::Unreachable | Error::Hid(_)) if self.undo.mark_path().exists() => Err(Error::Protocol(format!(
+                "{error}. The mouse stopped answering in the middle of the save, so the backup could not be put back \
+                 yet: wake the mouse up and keep it close, and PeriHub puts the backup back by itself as soon as it \
+                 answers again (or use Backups… then)."
+            ))),
             Err(undo) => Err(Error::Protocol(format!(
                 "{error}. Putting the backup back failed too ({undo}): try Backups…, or Logitech G HUB."
             ))),
         }
     }
 
-    /// Through the receiver: a battery that is nearly empty and not charging stops the save.
+    /// Through the receiver or over Bluetooth: a battery that is nearly empty and not charging stops the save.
     fn check_battery_for_radio_save(&mut self) -> Result<()> {
         let battery = match self.dev.battery() {
             Ok(battery) => battery,
@@ -1291,7 +1297,7 @@ impl MouseTask {
         match battery {
             Some(b) if b.state == BatteryState::Discharging && b.percent < MIN_BATTERY_FOR_RADIO_SAVE => {
                 Err(Error::Invalid(format!(
-                    "nothing was saved: the battery is at {}%. Charge the mouse, or connect it with its USB cable, and save again",
+                    "nothing was saved: the battery is at {}%. Charge the mouse (or change its battery), and save again",
                     b.percent
                 )))
             }
@@ -1299,41 +1305,28 @@ impl MouseTask {
         }
     }
 
-    /// File that marks an experimental save that was neither kept nor undone yet. It keeps
-    /// the backup's id, so that the save is undone even after PeriHub was closed.
+    /// File that marks an experimental save that was neither kept nor undone yet.
+    #[cfg(test)]
     fn pending_undo_path(&self) -> std::path::PathBuf {
-        config::config_dir().join("backups").join(self.model.backup_dir()).join("pending-undo")
+        self.undo.mark_path()
     }
 
-    /// The user checked the mouse after a save and keeps the changes.
+    /// The user checked the mouse after an experimental save and keeps the changes.
     pub fn keep_changes(&mut self) {
-        self.undo_at = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.keep();
     }
 
     /// When the mouse is opened: a save that was neither kept nor undone (PeriHub closed, mouse
-    /// unplugged during the countdown) is undone now, if the mouse can be written to. A day later
-    /// the backup is too old to put back blindly: the mark is dropped.
+    /// unplugged during the countdown) is undone now, if the mouse can be written to.
     fn finish_pending_undo(&mut self) {
-        let path = self.pending_undo_path();
-        let Ok(id) = std::fs::read_to_string(&path) else { return };
-        let id = id.trim().to_string();
-        let stamp = id.split('-').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        if now.saturating_sub(stamp) > PENDING_UNDO_MAX_AGE.as_secs() {
-            log::warn!("a save that was not kept is too old to undo now: backup {id} left alone");
-            let _ = std::fs::remove_file(&path);
-            return;
-        }
-        // In read-only mode the undo waits, with its backup, for a connection that may send it.
-        if !self.info.writable || crate::writes::read_only() {
-            self.info.pending_undo = true;
-            return;
-        }
-        log::warn!("a save to this mouse was not kept before PeriHub closed or the mouse was unplugged: undoing it");
-        self.last_backup = Some(id);
-        if let Err(e) = self.undo_last_write() {
-            log::warn!("undo failed: {e}");
+        match self.undo.on_open(self.info.writable, &self.info.model) {
+            Opened::Nothing => {}
+            Opened::Waits => self.info.pending_undo = true,
+            Opened::Undo(_) => {
+                if let Err(e) = self.undo_last_write() {
+                    log::warn!("undo failed: {e}");
+                }
+            }
         }
     }
 
@@ -1351,11 +1344,9 @@ impl MouseTask {
     /// Puts back the memory saved before the last write: the "Keep these changes?" countdown on an
     /// experimental mouse calls this when it is not confirmed.
     pub fn undo_last_write(&mut self) -> Result<MouseRestore> {
-        self.undo_at = None;
-        let id = self.last_backup.clone().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
+        let id = self.undo.begin()?;
         let restore = self.restore_backup(&id)?;
-        self.last_backup = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.done();
         log::info!("last write undone: backup {id} put back");
         Ok(restore)
     }
@@ -1598,7 +1589,7 @@ impl MouseTask {
 
 impl DeviceTask for MouseTask {
     fn tick(&mut self) -> Result<Duration> {
-        if self.undo_at.is_some_and(|at| Instant::now() >= at) {
+        if self.undo.due() {
             log::warn!("an experimental save was not kept: undoing it");
             if let Err(e) = self.undo_last_write() {
                 log::warn!("undo failed: {e}");
@@ -1636,11 +1627,7 @@ impl DeviceTask for MouseTask {
                 Err(e) => log::debug!("mouse battery: {e}"),
             }
         }
-        let next = MODE_CHECK.saturating_sub(self.last_mode_check.elapsed());
-        Ok(match self.undo_at {
-            Some(at) => next.min(at.saturating_duration_since(Instant::now())),
-            None => next,
-        })
+        Ok(self.undo.wait(MODE_CHECK.saturating_sub(self.last_mode_check.elapsed())))
     }
 }
 
@@ -2021,6 +2008,10 @@ mod tests {
         rgb_effects: Vec<Vec<Vec<u8>>>,
         /// Bytes 0x8100 function 0 sends after the ones PeriHub reads.
         onboard_extra: Vec<u8>,
+        /// Gone (asleep, out of range, turned off): the system refuses every write to it.
+        gone: Arc<AtomicBool>,
+        /// Goes away once this many sectors were written, before the sector is read back.
+        asleep_after_writes: Option<usize>,
         /// 0x1300 functions 1 and 4: what each light is, and what it shows (function 0 counts them).
         sw_led_info: Vec<Vec<u8>>,
         sw_led_state: Vec<Vec<u8>>,
@@ -2081,6 +2072,8 @@ mod tests {
                 rgb_zones: Vec::new(),
                 rgb_effects: Vec::new(),
                 onboard_extra: Vec::new(),
+                gone: Arc::default(),
+                asleep_after_writes: None,
                 sw_led_info: Vec::new(),
                 sw_led_state: Vec::new(),
             }
@@ -2261,6 +2254,9 @@ mod tests {
                     let (sector, length, data) = self.writing.take().ok_or(INVALID_ARGUMENT)?;
                     self.user[sector as usize] = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
                     self.written.push(sector);
+                    if self.asleep_after_writes == Some(self.written.len()) {
+                        self.gone.store(true, Ordering::SeqCst);
+                    }
                     vec![]
                 }
                 (feature::ONBOARD_PROFILES, 0x0B) => vec![0],
@@ -2281,10 +2277,18 @@ mod tests {
     /// The simulated mouse as a HID connection. `reply_index`: the device index its answers carry, when it is
     /// not the one it was asked on (a Bluetooth mouse asked on 0xFF may answer on 0x00).
     fn sim_transport(sim: Sim, reply_index: Option<u8>) -> (FakeDevice, Arc<Mutex<Sim>>) {
-        let features = sim.features;
         let sim = Arc::new(Mutex::new(sim));
+        (sim_connection(&sim, reply_index), sim)
+    }
+
+    /// A new connection to a simulated mouse that is already there, with what was written to it.
+    fn sim_connection(sim: &Arc<Mutex<Sim>>, reply_index: Option<u8>) -> FakeDevice {
+        let (features, gone) = {
+            let mouse = sim.lock().unwrap();
+            (mouse.features, mouse.gone.clone())
+        };
         let mouse = sim.clone();
-        let fake = FakeDevice::new(move |request| {
+        let mut fake = FakeDevice::new(move |request| {
             let (index, function) = (request[2] as usize, request[3] >> 4);
             let mut replies = if index == 0 && function == 1 {
                 vec![reply(request, &[4, 2, request[6]])]
@@ -2307,7 +2311,8 @@ mod tests {
             }
             replies
         });
-        (fake, sim)
+        fake.gone = gone;
+        fake
     }
 
     /// PeriHub's connection to the simulated mouse, with its cable.
@@ -3407,6 +3412,34 @@ mod tests {
         assert!(sim.lock().unwrap().written.is_empty());
     }
 
+    /// The command line cannot count down to an undo: a save from it must never leave one pending, or the next
+    /// opening of the mouse would put the backup back and the save would be lost without a word.
+    #[test]
+    fn the_command_line_never_leaves_a_save_waiting_to_be_undone() {
+        let cases = [
+            (Sim::g502(), G502_HERO, false),
+            (g502_x(), G502_X_PLUS, false),
+            (format_5(), G502_X_PLUS, false),
+            (format_5(), G502_X_PLUS, true),
+            (g502_x(), G502_X_WIRELESS, true),
+            (untested_memory(), G502_X_PLUS, false),
+        ];
+        for (sim, product_id, receiver) in cases {
+            let (mut task, sim) = open_sim_through(sim, product_id, false, receiver);
+            assert!(!task.info.experimental, "{product_id:04x}, receiver {receiver}: no experimental saves");
+            let state = task.state().unwrap();
+            let saved = task.save_profile(2, &edited(&state, 2));
+            assert_eq!(saved.is_ok(), task.info.writable, "{product_id:04x}, receiver {receiver}");
+            if task.info.writable {
+                task.restore_factory_profile(2).unwrap();
+            } else {
+                assert!(sim.lock().unwrap().written.is_empty());
+            }
+            assert!(!task.pending_undo_path().exists(), "{product_id:04x}, receiver {receiver}: nothing to undo later");
+            forget_test_files();
+        }
+    }
+
     #[test]
     fn the_g502_hero_with_255_byte_sectors_still_creates_its_profile_list() {
         let sim = Sim::g502().resized(255, 2).blank();
@@ -3716,15 +3749,14 @@ mod tests {
     }
 
     #[test]
-    fn a_g604_over_bluetooth_is_read_like_through_its_receiver_and_never_changed() {
+    fn a_g604_over_bluetooth_is_read_like_through_its_receiver_and_saved_to_as_an_experimental_feature() {
         let model = models::find_bluetooth(0xB024).unwrap();
         assert_eq!(model.product_id, G604);
-        // Even with saves allowed in the interface, and a memory format that was tested.
+        // In the interface, which offers the undo: format 3 in 255-byte sectors is a tested memory (issue #43).
         let (mut task, sim) = open_sim_over_bluetooth(g604(), G604, true);
         let info = task.info.clone();
         assert_eq!((info.model.as_str(), info.bluetooth, info.receiver), ("G604", Some(0xB024), false));
-        assert!(!info.verified && !info.writable && !info.experimental);
-        assert!(info.writable_format, "the memory is one PeriHub can write: only the connection is the reason");
+        assert!(info.verified && info.writable && info.experimental && info.writable_format);
         assert_eq!((info.dpi.min, info.dpi.max, info.dpi.step), (100, 25600, 50));
         assert_eq!(info.report_rates_ms, [1, 2, 4, 8]);
         assert_eq!(info.profile_list, ProfileList::Own);
@@ -3735,15 +3767,54 @@ mod tests {
         let live = task.live().unwrap();
         assert_eq!(live.battery.map(|b| b.percent), Some(90));
         assert_eq!(live.current_dpi, 4750);
-
-        // The transcript for the test report names the Bluetooth id, and holds no unit id.
+        // The transcript for the test report names the Bluetooth id, holds no unit id, and only reads.
         assert!(info.transcript.contains("b024") && !info.transcript.contains("12 34 56 78"));
+        assert!(info.transcript.contains("\"access\": \"read-only\""));
+        assert!(crate::writes::entries().is_empty(), "opening the mouse sends no change");
 
-        // Nothing is changed, and what is asked is refused before it is sent.
+        // The active profile and the DPI level, in the mouse's RAM, as through a receiver.
+        task.set_active_profile(2).unwrap();
+        task.set_active_dpi_index(0).unwrap();
+        task.preview_dpi(1600).unwrap();
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+        // A save: a backup first, the sector read back, and undone unless it is kept.
+        let before = sim.lock().unwrap().user.clone();
+        let saved = task.save_profile(1, &edited(&state, 1)).unwrap();
+        assert_eq!(saved.profiles[0].settings.dpi_levels[0], 3250);
+        assert_eq!(sim.lock().unwrap().written, [1]);
+        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+        task.undo_last_write().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before);
+        assert!(!task.pending_undo_path().exists());
+        // The profile list stays as it is, as with every experimental save.
+        assert!(task.set_profile_enabled(2, false).is_err());
+        assert_eq!(sim.lock().unwrap().user[0], before[0]);
+
+        // The write log, and so the test report, has every change sent over Bluetooth with the mouse's answer.
+        let log = crate::writes::entries();
+        let kinds = |kind: &str| log.iter().filter(|e| e.kind == kind).count();
+        // The save and the undo: one sector each, 16 blocks of data for 255 bytes.
+        assert_eq!(kinds("HID++ 0x8100 function 6"), 2);
+        assert_eq!(kinds("HID++ 0x8100 function 7"), 32);
+        assert_eq!(kinds("HID++ 0x8100 function 8"), 2);
+        assert!(log.iter().all(|e| e.device == "G604" && e.result.starts_with("ok, answer empty, ")), "{log:?}");
+        assert!(log.iter().all(|e| e.result.ends_with(" ms")), "{log:?}");
+        forget_test_files();
+    }
+
+    #[test]
+    fn the_command_line_never_changes_a_mouse_over_bluetooth() {
+        // Without the interface's undo, nothing is sent over Bluetooth, not even to RAM.
+        let (mut task, sim) = open_sim_over_bluetooth(g604(), G604, false);
+        let info = task.info.clone();
+        assert!(!info.verified && !info.writable && !info.experimental);
+        assert!(info.writable_format, "the memory is one PeriHub can write: only the connection is the reason");
+        let state = task.state().unwrap();
         assert!(task.set_active_profile(2).unwrap_err().to_string().contains("Bluetooth"));
         assert!(task.set_active_dpi_index(1).is_err());
         assert!(task.preview_dpi(1600).is_err());
-        assert!(task.save_profile(1, &edited(&state, 1)).is_err());
+        assert!(task.save_profile(1, &edited(&state, 1)).unwrap_err().to_string().contains("Bluetooth"));
         assert!(task.set_profile_enabled(2, false).is_err());
         {
             let mouse = sim.lock().unwrap();
@@ -3752,6 +3823,51 @@ mod tests {
         // Not even the DPI is written to the sensor, or the mode of the mouse switched.
         assert!(task.dev.set_sensor_dpi(0, 1600).is_err());
         assert!(task.dev.set_onboard_mode(HOST_MODE).is_err());
+        assert!(crate::writes::entries().is_empty(), "nothing was sent");
+        forget_test_files();
+    }
+
+    #[test]
+    fn over_bluetooth_a_memory_format_nobody_saved_to_stays_read_only() {
+        // Format 4 is one PeriHub writes, but nobody has saved to it yet: experimental with a cable only, never
+        // over Bluetooth, as through a receiver.
+        let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 4), G604, true);
+        let info = task.info.clone();
+        assert!(!info.verified && !info.writable && !info.experimental && info.writable_format);
+        let state = task.state().unwrap();
+        assert!(task.save_profile(1, &edited(&state, 1)).is_err());
+        assert!(task.set_active_profile(2).is_err());
+        let mouse = sim.lock().unwrap();
+        assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+        drop(mouse);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_g604_that_stops_answering_in_the_middle_of_a_save_over_bluetooth_gets_its_backup_back_when_it_is_back() {
+        let mut sim = g604();
+        // The profile sector is written whole, then the mouse goes away before PeriHub reads it back.
+        sim.asleep_after_writes = Some(1);
+        let (mut task, sim) = open_sim_over_bluetooth(sim, G604, true);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        let error = task.save_profile(1, &edited(&state, 1)).unwrap_err().to_string();
+        assert!(error.contains("stopped answering in the middle of the save"), "{error}");
+        assert!(error.contains("puts the backup back by itself"), "{error}");
+        assert_ne!(sim.lock().unwrap().user[1], before[1], "the new profile is in the mouse");
+        assert!(task.pending_undo_path().exists(), "the save is marked as not kept");
+        drop(task);
+
+        // The mouse is back, and the manager opens it again: the backup goes back before anything else.
+        {
+            let mouse = sim.lock().unwrap();
+            mouse.gone.store(false, Ordering::SeqCst);
+        }
+        sim.lock().unwrap().asleep_after_writes = None;
+        let dev = HidppDevice::over_bluetooth(sim_connection(&sim, Some(0x00)), true).unwrap();
+        let task = MouseTask::open(dev, model_of(G604), true).unwrap();
+        assert_eq!(sim.lock().unwrap().user, before);
+        assert!(!task.pending_undo_path().exists() && !task.info.pending_undo);
         forget_test_files();
     }
 

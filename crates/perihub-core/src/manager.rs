@@ -1837,15 +1837,10 @@ impl Manager {
         let present = |path: &CStr| found.iter().any(|(d, _)| d.path() == path);
         let mut changed = false;
         let mut slots = self.slots.lock_recover();
-        let before = slots.peripherals.len();
-        slots.peripherals.retain(|(path, worker, info)| {
-            let keep = worker.is_alive() && present(path);
-            if !keep {
-                log::info!("{} {} disconnected", info.brand, info.model);
-            }
-            keep
-        });
-        changed |= slots.peripherals.len() != before;
+        for info in forget_closed(&mut slots.peripherals, present) {
+            log::info!("{} {} disconnected", info.brand, info.model);
+            changed = true;
+        }
         slots.peripheral_failed.retain(|path| present(path));
         slots.peripheral_waiting.retain(|path, _| present(path));
         if found.is_empty() && slots.peripheral_error.take().is_some() {
@@ -1970,15 +1965,10 @@ impl Manager {
         };
         let mut changed = false;
         let mut slots = self.slots.lock_recover();
-        let before = slots.corsair.len();
-        slots.corsair.retain(|(path, worker, info)| {
-            let keep = worker.is_alive() && present(path);
-            if !keep {
-                log::info!("Corsair {} disconnected", info.model);
-            }
-            keep
-        });
-        changed |= slots.corsair.len() != before;
+        for info in forget_closed(&mut slots.corsair, present) {
+            log::info!("Corsair {} disconnected", info.model);
+            changed = true;
+        }
         slots.corsair_failed.retain(|path| present(path));
         slots.corsair_waiting.retain(|path, _| present(path));
         if found.is_empty() && receivers.is_empty() && slots.corsair_error.take().is_some() {
@@ -2177,6 +2167,19 @@ impl Manager {
     }
 }
 
+/// Forgets the open devices whose node is gone or whose thread ended: the device stopped answering, or its thread
+/// panicked (see [`Worker::is_alive`]). A later pass opens a device that is still there again. Returns what was
+/// shown of the ones forgotten.
+fn forget_closed<T: crate::worker::DeviceTask, I>(
+    open: &mut Vec<(CString, Worker<T>, I)>,
+    present: impl Fn(&CStr) -> bool,
+) -> Vec<I> {
+    let (keep, gone): (Vec<_>, Vec<_>) =
+        std::mem::take(open).into_iter().partition(|(path, worker, _)| worker.is_alive() && present(path));
+    *open = keep;
+    gone.into_iter().map(|(_, _, info)| info).collect()
+}
+
 fn is_permission_error(error: &Error) -> bool {
     let text = error.to_string();
     text.contains("Permission denied") || text.contains("ermesso") || text.contains("ccess is denied")
@@ -2316,6 +2319,38 @@ mod tests {
     fn a_first_success_does_not_wait_or_complain() {
         let value = retry_with_backoff(|| Ok::<_, String>(7), |_, _, _| panic!("no failure"), |_| panic!("no wait"));
         assert_eq!(value, 7);
+    }
+
+    /// A device thread for the slot tests.
+    struct Idle;
+
+    impl crate::worker::DeviceTask for Idle {
+        fn tick(&mut self) -> Result<Duration> {
+            Ok(Duration::from_secs(60))
+        }
+    }
+
+    #[test]
+    fn a_device_whose_thread_panicked_is_forgotten_and_opened_again_on_a_later_pass() {
+        let path = |p: &str| CString::new(p).unwrap();
+        let mut open = vec![
+            (path("/dev/hidraw1"), Worker::spawn("test-slot-ok", Idle), "fine"),
+            (path("/dev/hidraw2"), Worker::spawn("test-slot-panic", Idle), "panicked"),
+            (path("/dev/hidraw3"), Worker::spawn("test-slot-gone", Idle), "unplugged"),
+        ];
+        let answer = open[1].1.call(|_| -> Result<()> { panic!("a short answer") });
+        assert!(matches!(answer, Err(Error::NotConnected)));
+        let end = std::time::Instant::now() + Duration::from_secs(3);
+        while open[1].1.is_alive() && std::time::Instant::now() < end {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let present = |p: &CStr| p.to_bytes() != b"/dev/hidraw3";
+        let gone = forget_closed(&mut open, present);
+        assert_eq!(gone, ["panicked", "unplugged"]);
+        assert_eq!(open.iter().map(|(_, _, info)| *info).collect::<Vec<_>>(), ["fine"]);
+        // The panicked device's node is still there: nothing keeps it from being opened on the next pass.
+        assert!(!open.iter().any(|(p, _, _)| p.as_c_str() == c"/dev/hidraw2"));
+        assert!(forget_closed(&mut open, present).is_empty(), "nothing else to forget");
     }
 
     #[test]
