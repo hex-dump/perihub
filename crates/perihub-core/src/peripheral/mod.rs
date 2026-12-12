@@ -458,8 +458,8 @@ pub struct PeripheralInfo {
     /// A keyboard's physical layout, when its protocol has a read for it.
     pub layout: Option<crate::kblayout::DeviceLayout>,
     /// The ids of the settings sent with `send_blind` since the device was connected, the last one sent at the
-    /// end (one entry per id): what game lighting uses to know what to send again to give a device back.
-    #[serde(skip)]
+    /// end (one entry per id): what game lighting uses to know what to send again to give a device back, and what
+    /// the save test of Test my device sends again to put a keyboard's lighting back (saveTest.ts).
     pub blind_order: Vec<&'static str>,
 }
 

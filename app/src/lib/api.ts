@@ -1187,6 +1187,9 @@ export interface PeripheralInfo {
   /** Other things read and shown as they are, such as what a profile stores: label and value. */
   details: [string, string][];
   blind: BlindSetting[];
+  /** The ids of the blind settings PeriHub sent since the device was connected, the last one sent at the end (one
+   * entry per id). Missing in an older reading. */
+  blind_order?: string[];
   /** Changes may be tried: PeriHub's app, and everything read looked as documented. */
   editable: boolean;
   /** The device can store its settings in its memory. */

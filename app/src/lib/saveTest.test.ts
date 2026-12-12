@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./api", () => ({ errorText: (e: unknown) => (e instanceof Error ? e.message : String(e)) }));
 
 import type {
-  CorsairInfo, DeviceStatus, G300Info, LogitechLive, MouseInfo, MouseState, PeripheralInfo, ReceiverReport,
+  BlindValue, CorsairInfo, DeviceStatus, G300Info, LogitechLive, MouseInfo, MouseState, PeripheralInfo, ReceiverReport,
   UnsupportedReceiverDevice,
 } from "./api";
 import { candidates, type Answer, type Probed } from "./reportWizard";
@@ -153,6 +153,74 @@ describe("the plan and the panel, by family", () => {
     expect(saveTestOffers(c({ mouse }))).toEqual({ save: true, replug: true, undo: false });
     expect(saveTestOffers(c({ corsair: [corsair] }))).toEqual({ save: true, replug: false, undo: true });
     expect(saveTestOffers(c({ mouse: { ...mouse, bluetooth: 0xb024 } })).save).toBe(false);
+  });
+});
+
+/** A keyboard that cannot report its lighting (logitech_g213.rs, corsair_legacy.rs): what its page sends. */
+const colourSetting = (id: string, label: string) => ({ id, label, kind: { type: "color" }, last: null });
+const g213 = {
+  ...peripheral, key: "046d:c336", vendor_id: 0x046d, product_id: 0xc336, brand: "Logitech", model: "G213 Prodigy", kind: "keyboard",
+  readable: false, can_save: false, profiles: 1, active_profile: null, active_dpi: null,
+  settings: { dpi_levels: [], polling_hz: null, options: {}, leds: [] }, limits: { dpi: null, polling_hz: [], options: [], leds: [] },
+  blind: [
+    colourSetting("colour", "Whole keyboard, one colour"),
+    colourSetting("area-4", "Arrows and home keys"),
+    colourSetting("breathing", "Breathing, in this colour"),
+    { id: "effect", label: "Effect", kind: { type: "choice", values: ["Off", "Colour cycle"] }, last: null },
+    { id: "speed", label: "Time of one cycle (ms), for the effect sent last", kind: { type: "range", min: 1000, max: 20000, step: 100 }, last: null },
+  ],
+  blind_order: [],
+} as unknown as PeripheralInfo;
+const k55 = {
+  ...g213, key: "1b1c:1b3d", vendor_id: 0x1b1c, product_id: 0x1b3d, brand: "Corsair", model: "K55 RGB",
+  blind: [
+    colourSetting("colour", "Whole keyboard, one colour"),
+    colourSetting("zone-1", "Left zone"),
+    { id: "control", label: "Who controls the lighting", kind: { type: "choice", values: ["PeriHub, with the colours above", "The keyboard itself"] }, last: null },
+  ],
+} as unknown as PeripheralInfo;
+/** The keyboard after PeriHub sent these settings, in this order, since it was connected. */
+const sentTo = (info: PeripheralInfo, sent: [string, BlindValue][]): PeripheralInfo => ({
+  ...info,
+  blind: info.blind.map((b) => ({ ...b, last: sent.filter(([id]) => id === b.id).at(-1)?.[1] ?? b.last })),
+  blind_order: sent.map(([id]) => id).filter((id, i, all) => all.lastIndexOf(id) === i),
+});
+const colour = (value: string): BlindValue => ({ type: "color", value });
+const choice = (value: string): BlindValue => ({ type: "choice", value });
+
+describe("the lighting test of a keyboard that cannot report it", () => {
+  it("shows one colour on the whole keyboard and lists how the lighting goes back", () => {
+    const plan = planOf(probe({ peripherals: [g213] }));
+    expect([plan.family, plan.change, plan.to, plan.visual, plan.persists, plan.undo]).toEqual([
+      "keyboard-lighting", { family: "keyboard-lighting", key: "046d:c336" }, "#0000ff", true, null, false,
+    ]);
+    // Nothing sent yet: PeriHub cannot send the G213's own lighting, and says the unplugging gives it back.
+    expect(plan.protections).toEqual(["sameSend", "notStored", "listedCommands", "backReplug"]);
+    expect(protectionText("backReplug")).toContain("unplug the keyboard and plug it back in");
+    // A colour of one area does not light the whole keyboard: still nothing to send back.
+    expect(planOf(probe({ peripherals: [sentTo(g213, [["area-4", colour("#00ff00")]])] })).protections.at(-1)).toBe("backReplug");
+    const sent = planOf(probe({ peripherals: [sentTo(g213, [["effect", choice("Colour cycle")]])] }));
+    expect(sent.protections.at(-1)).toBe("backResend");
+    expect(protectionText("backResend")).toContain("as the keyboard's page shows it");
+    // Blue already on the keyboard from PeriHub: another colour, so that the change shows.
+    expect(planOf(probe({ peripherals: [sentTo(g213, [["colour", colour("#0000ff")]])] })).to).toBe("#ff00ff");
+    expect(initialChecks(plan)).toEqual({
+      write_roundtrip: "skipped", found_again: "n/a", kept_after_replug: "n/a", restored: "skipped", undo_restored: "n/a",
+    });
+  });
+
+  it("the K55 RGB gets its own lighting back through its page's choice", () => {
+    expect(planOf(probe({ peripherals: [k55] })).protections.at(-1)).toBe("backOwn");
+    expect(planOf(probe({ peripherals: [sentTo(k55, [["zone-1", colour("#ff0000")]])] })).protections.at(-1)).toBe("backOwnResend");
+  });
+
+  it("only those keyboards, and not when the page may not change anything", () => {
+    expect(whyNot(probe({ peripherals: [{ ...g213, key: "1038:1610" }] }))).toBe("settings.wizard.save.why.blind");
+    expect(whyNot(probe({ peripherals: [{ ...g213, editable: false }] }))).toBe("settings.wizard.save.why.readOnly");
+    expect(whyNot(probe({ peripherals: [{ ...g213, problem: "the keyboard lists 8070 at index 0d" }] }))).toBe("settings.wizard.save.why.readOnly");
+    const c = (s: Partial<DeviceStatus>) => candidates(status(s), [])[0].target;
+    expect(saveTestOffers(c({ peripherals: [g213] }))).toEqual({ save: true, replug: false, undo: false });
+    expect(saveTestOffers(c({ peripherals: [{ ...g213, key: "1038:1610" }] })).save).toBe(false);
   });
 });
 
@@ -400,6 +468,91 @@ describe("a save test that did not finish", () => {
     const ctl: TestControl = { skip: false, cancelled: false, progress: () => {}, ask: async () => "yes", sleep: async () => {} };
     await runSaveTest(planOf(probe({ corsair: [corsair] })), io, { replug: false, undo: false }, ctl);
     expect(rust.saveTestNote).not.toHaveBeenCalled();
+  });
+});
+
+/** A keyboard that cannot report its lighting, kept in memory: what PeriHub sent to it, as the core keeps it. */
+function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"]) {
+  let info = start;
+  let plugged = true;
+  const sends: string[] = [];
+  const asked: string[] = [];
+  const io = {
+    ...rust,
+    readOnly: async () => false,
+    status: async () => status({ peripherals: plugged ? [info] : [] }),
+    peripheralSetBlind: vi.fn(async (_key: string, id: string, value: BlindValue) => {
+      sends.push(id + " " + String(value.value));
+      const order = (info.blind_order ?? []).filter((x) => x !== id);
+      info = { ...info, blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : b)), blind_order: [...order, id] };
+      return info;
+    }),
+  } as unknown as WriteTestApi;
+  const ctl: TestControl & { skipUnplug?: boolean } = {
+    skip: false,
+    cancelled: false,
+    progress(_steps: TestStep[], w: Waiting) {
+      if (w?.kind === "unplug") {
+        if (ctl.skipUnplug) ctl.skip = true;
+        else plugged = false;
+      }
+      if (w?.kind === "plug") {
+        plugged = true;
+        // A keyboard that was unplugged comes back with nothing sent (a new connection).
+        info = { ...start, blind_order: [] };
+      }
+    },
+    ask: async (q) => {
+      asked.push(q);
+      return answers[asked.length - 1] ?? "yes";
+    },
+    sleep: async () => {},
+  };
+  return { io, ctl, sends, asked };
+}
+
+describe("runSaveTest on a keyboard that cannot report its lighting", () => {
+  it("shows blue, asks, then sends again what PeriHub had sent, from the last setting that lit the whole keyboard", async () => {
+    const before = sentTo(g213, [["area-4", colour("#ffffff")], ["effect", choice("Colour cycle")], ["speed", { type: "number", value: 3000 }], ["area-4", colour("#00ff00")]]);
+    const k = fakeKeyboard(before);
+    const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: true, undo: true }, k.ctl);
+    expect(k.sends).toEqual(["colour #0000ff", "effect Colour cycle", "speed 3000", "area-4 #00ff00"]);
+    expect(k.asked).toEqual(["colour", "back"]);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "n/a",
+    });
+    expect(result.lines[0]).toBe("Save test (run by PeriHub after the tester agreed, keyboard-lighting): the lighting,  -> Blue, for this session only");
+    expect(result.lines).toContain("  write_roundtrip: passed (seen by the tester)");
+    expect(result.lines).toContain(
+      "  restored: passed (seen by the tester; PeriHub sent again the lighting it had sent last, as its page shows it: Effect = Colour cycle, Time of one cycle (ms), for the effect sent last = 3000, Arrows and home keys = #00ff00)",
+    );
+    expect(rust.saveTestNote).not.toHaveBeenCalled();
+    expect(running.size).toBe(0);
+  });
+
+  it("with nothing to send back, asks for the keyboard to be unplugged and plugged back in, then asks again", async () => {
+    const k = fakeKeyboard(g213);
+    const result = await runSaveTest(planOf(probe({ peripherals: [g213] })), k.io, { replug: false, undo: false }, k.ctl);
+    expect(k.sends).toEqual(["colour #0000ff"]);
+    expect(result.checks).toMatchObject({ write_roundtrip: "passed", restored: "passed" });
+    expect(result.lines.find((l) => l.startsWith("  restored:"))).toContain("seen by the tester; the tester unplugged the keyboard and plugged it back in");
+  });
+
+  it("says so when the keyboard is not unplugged, and does not ask whether its lighting is back", async () => {
+    const k = fakeKeyboard(g213);
+    k.ctl.skipUnplug = true;
+    const result = await runSaveTest(planOf(probe({ peripherals: [g213] })), k.io, { replug: false, undo: false }, k.ctl);
+    expect(k.asked).toEqual(["colour"]);
+    expect(result.checks.restored).toBe("skipped");
+    expect(result.lines).toContain("  restored: skipped (the keyboard was not unplugged and plugged back in: it may show the test's colour until it is)");
+  });
+
+  it("gives the K55 RGB its own lighting back, then sends again PeriHub's colours, and a No fails the check", async () => {
+    const before = sentTo(k55, [["zone-1", colour("#ff0000")]]);
+    const k = fakeKeyboard(before, ["yes", "no"]);
+    const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: false, undo: false }, k.ctl);
+    expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "zone-1 #ff0000"]);
+    expect(result.checks).toMatchObject({ write_roundtrip: "passed", restored: "failed" });
   });
 });
 

@@ -85,7 +85,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },
@@ -107,7 +107,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },
@@ -143,7 +143,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },
@@ -220,7 +220,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },
@@ -379,7 +379,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },
@@ -439,7 +439,7 @@
       "upstream": [],
       "verdict": "no-channel",
       "triage": {
-        "label": "needs captures",
+        "label": "waiting for reporter",
         "says": "no vendor-specific one"
       }
     },

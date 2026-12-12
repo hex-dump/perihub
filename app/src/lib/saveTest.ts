@@ -5,9 +5,10 @@
 // readings of reportWizard.ts stay read-only). Which change, and what keeps the device safe while it is made, comes
 // from the family of the device: each protection listed here is one the code of that family has.
 import type {
-  api as Api, DeviceStatus, G300Info, G300Settings, MouseInfo, MouseState, PeripheralInfo, UnsupportedReceiverDevice,
+  api as Api, BlindValue, DeviceStatus, G300Info, G300Settings, MouseInfo, MouseState, PeripheralInfo, UnsupportedReceiverDevice,
 } from "./api";
 import { errorText } from "./api";
+import { blindText } from "./blind";
 import { colorName } from "./g300";
 import { inEnglish, t, type MessageKey } from "./i18n/index.svelte";
 import type { Answer, Probed, Target } from "./reportWizard";
@@ -19,7 +20,7 @@ export type { CheckResult };
 export type CheckId = "write_roundtrip" | "found_again" | "kept_after_replug" | "restored" | "undo_restored";
 export const CHECK_IDS: readonly CheckId[] = ["write_roundtrip", "found_again", "kept_after_replug", "restored", "undo_restored"];
 
-export type Family = "logitech-memory" | "g300" | "peripheral" | "logitech-receiver" | "corsair";
+export type Family = "logitech-memory" | "g300" | "peripheral" | "logitech-receiver" | "corsair" | "keyboard-lighting";
 
 /** What PeriHub does to keep a device safe, as the panel before the test says it. Each one is listed only for the
  * families whose code does it (see FAMILY_PROTECTIONS). */
@@ -47,7 +48,13 @@ export type Protection =
   | "ownDpi"
   | "sessionOnly"
   | "giveBack"
-  | "otherPrograms";
+  | "otherPrograms"
+  | "sameSend"
+  | "notStored"
+  | "backResend"
+  | "backOwn"
+  | "backOwnResend"
+  | "backReplug";
 
 const PROTECTION_KEYS: Record<Protection, MessageKey> = {
   sameSave: "settings.wizard.safe.sameSave",
@@ -74,6 +81,12 @@ const PROTECTION_KEYS: Record<Protection, MessageKey> = {
   sessionOnly: "settings.wizard.safe.sessionOnly",
   giveBack: "settings.wizard.safe.giveBack",
   otherPrograms: "settings.wizard.safe.otherPrograms",
+  sameSend: "settings.wizard.safe.sameSend",
+  notStored: "settings.wizard.safe.notStored",
+  backResend: "settings.wizard.safe.backResend",
+  backOwn: "settings.wizard.safe.backOwn",
+  backOwnResend: "settings.wizard.safe.backOwnResend",
+  backReplug: "settings.wizard.safe.backReplug",
 };
 
 /** A protection in the words of the interface. */
@@ -94,6 +107,9 @@ export const protectionText = (p: Protection): string => t(PROTECTION_KEYS[p]);
  * - logitech-receiver (logitech.rs): check_dpi, apply_dpi reads the DPI back, reset_dpi on the device's page.
  * - corsair (corsair/device.rs): lighting in software mode only, CONFIRM_WITHIN and release() on any error and on
  *   close, corsair_programs_running refuses while iCUE runs.
+ * - keyboard-lighting (peripheral/task.rs set_blind, logitech_g213.rs, corsair_legacy.rs): the page's own Send, the
+ *   driver's command list (Io), nothing stored in the keyboard (the module documentation of each driver, from its
+ *   sources). Then one of the ways back of lightingBack, chosen by what PeriHub sent before the test.
  */
 const FAMILY_PROTECTIONS: Record<Family, Protection[]> = {
   "logitech-memory": ["sameSave", "putsBack", "backupMemory", "backupsDialog", "readBackSectors", "validDpi"],
@@ -101,6 +117,7 @@ const FAMILY_PROTECTIONS: Record<Family, Protection[]> = {
   peripheral: ["sameSave", "putsBack", "backupDevice", "validDevice", "readBackDevice", "autoUndoDevice", "profileSafe", "listedCommands"],
   "logitech-receiver": ["sameSave", "putsBack", "validDpi", "readBackDpi", "ownDpi"],
   corsair: ["sameSave", "putsBack", "sessionOnly", "giveBack", "otherPrograms"],
+  "keyboard-lighting": ["sameSend", "notStored", "listedCommands"],
 };
 
 /** The one change the test makes, and where. */
@@ -109,7 +126,8 @@ export type Change =
   | { family: "g300"; profile: number; level: number }
   | { family: "peripheral"; key: string; setting: "dpi" | "brightness"; index: number; save: boolean; light: string }
   | { family: "logitech-receiver"; receiverId: number; slot: number; savedDpi: number | null }
-  | { family: "corsair"; productId: number };
+  | { family: "corsair"; productId: number }
+  | { family: "keyboard-lighting"; key: string };
 
 export interface SaveTestPlan {
   family: Family;
@@ -171,6 +189,105 @@ function nextPercent(from: number, step: number): number | null {
 const G300_DPI = { min: 250, max: 2500, step: 250, list: [] };
 /** The colour the Corsair test shows: plainly different from most lighting. */
 export const TEST_COLOUR = "#0000ff";
+/** The colour a keyboard's test shows instead when PeriHub last sent it TEST_COLOUR itself: a change the tester can see. */
+export const OTHER_TEST_COLOUR = "#ff00ff";
+
+/** A keyboard that cannot report its lighting, whose save test shows one colour and asks the tester (lightingPlan). */
+interface LightingKeyboard {
+  /** The setting the test sends: one colour for the whole keyboard. */
+  colour: string;
+  /** The settings its lighting is made of. */
+  ids: string[];
+  /** Those of them that light the whole keyboard at once: what was sent before the last of them no longer shows. */
+  whole: string[];
+  /** The choice of its page that gives the keyboard its own lighting back, if it has one. */
+  own: [string, BlindValue] | null;
+}
+
+/** The keyboards with a lighting save test, by USB id; only settings their pages already send. */
+const LIGHTING_KEYBOARDS: Record<string, LightingKeyboard> = {
+  // Logitech G213 Prodigy (logitech_g213.rs): five areas, a breathing colour and the effects; the time and brightness
+  // change the effect sent last. Nothing PeriHub sends gives it its own lighting back: its sources say it forgets what
+  // was sent when it is unplugged.
+  "046d:c336": {
+    colour: "colour",
+    ids: ["colour", "area-1", "area-2", "area-3", "area-4", "area-5", "breathing", "effect", "speed", "brightness"],
+    whole: ["colour", "breathing", "effect"],
+    own: null,
+  },
+  // Corsair K55 RGB (corsair_legacy.rs): three zones; "The keyboard itself" gives it its own lighting back.
+  "1b1c:1b3d": {
+    colour: "colour",
+    ids: ["colour", "zone-1", "zone-2", "zone-3", "control"],
+    whole: ["colour", "control"],
+    own: ["control", { type: "choice", value: "The keyboard itself" }],
+  },
+};
+
+/** How the lighting of a keyboard that cannot report it goes back after its test. */
+export interface LightingBack {
+  /** Sent first: the keyboard's own lighting (the Corsair K55 RGB's "The keyboard itself"). */
+  own: [string, BlindValue] | null;
+  /** Then what PeriHub sent before the test, again, in the order it was sent, as the page shows it. */
+  resend: [string, BlindValue][];
+  /** Nothing to send: the tester unplugs the keyboard and plugs it back in, which gives it its own lighting back. */
+  replug: boolean;
+  /** How, in English, for the report. */
+  text: string;
+}
+
+/** How a keyboard's lighting goes back, from what PeriHub sent to it since it was connected (blind_order, and each
+ * setting's last value, which its page shows). PeriHub cannot read the lighting, so it never claims to put back what
+ * other software set: the keyboard's own lighting comes back through its own choice (the K55 RGB) or by unplugging it
+ * (the G213, when PeriHub sent nothing that lights the whole keyboard). */
+export function lightingBack(info: PeripheralInfo, k: LightingKeyboard): LightingBack {
+  const label = (id: string) => info.blind.find((b) => b.id === id)?.label ?? id;
+  const sent = (info.blind_order ?? []).flatMap((id): [string, BlindValue][] => {
+    const last = k.ids.includes(id) ? info.blind.find((b) => b.id === id)?.last : null;
+    return last ? [[id, last]] : [];
+  });
+  const list = (s: [string, BlindValue][]) => s.map(([id, v]) => label(id) + " = " + inEnglish(() => blindText(v))).join(", ");
+  if (k.own) {
+    const own = "PeriHub gave the lighting back to the keyboard itself (" + label(k.own[0]) + " = " + inEnglish(() => blindText(k.own![1])) + ")";
+    const text = sent.length ? own + ", then sent again what it had sent since the keyboard was connected: " + list(sent) : own;
+    return { own: k.own, resend: sent, replug: false, text };
+  }
+  const from = sent.map(([id]) => k.whole.includes(id)).lastIndexOf(true);
+  if (from < 0) {
+    return {
+      own: null,
+      resend: [],
+      replug: true,
+      text: "the tester unplugged the keyboard and plugged it back in, for its own lighting: PeriHub had sent it nothing that lights the whole keyboard to send again",
+    };
+  }
+  const resend = sent.slice(from);
+  return { own: null, resend, replug: false, text: "PeriHub sent again the lighting it had sent last, as its page shows it: " + list(resend) };
+}
+
+/** The save test of a keyboard that cannot report its lighting (LIGHTING_KEYBOARDS), or null for another device. */
+function lightingPlan(info: PeripheralInfo): PlanResult | null {
+  const k = LIGHTING_KEYBOARDS[info.key];
+  if (!k) return null;
+  const colour = info.blind.find((b) => b.id === k.colour && b.kind.type === "color");
+  if (!colour) return { none: WHY.noValue };
+  const back = lightingBack(info, k);
+  const way: Protection = back.replug ? "backReplug" : !back.own ? "backResend" : back.resend.length ? "backOwnResend" : "backOwn";
+  return {
+    plan: {
+      family: "keyboard-lighting",
+      change: { family: "keyboard-lighting", key: info.key },
+      from: "",
+      to: colour.last?.value === TEST_COLOUR ? OTHER_TEST_COLOUR : TEST_COLOUR,
+      next: () => null,
+      // The keyboard forgets it when unplugged: nothing to check after unplugging, and no undo of PeriHub's own.
+      persists: null,
+      undo: false,
+      visual: true,
+      protections: [...FAMILY_PROTECTIONS["keyboard-lighting"], way],
+    },
+  };
+}
 
 /** A Logitech mouse with onboard memory that can be saved to on this connection. */
 function mousePlan(m: MouseInfo, s: MouseState | null): PlanResult {
@@ -238,7 +355,7 @@ function g300Plan(info: G300Info): PlanResult {
 
 function peripheralPlan(info: PeripheralInfo): PlanResult {
   if (!info.editable || info.problem) return { none: WHY.readOnly };
-  if (!info.readable) return { none: WHY.blind };
+  if (!info.readable) return lightingPlan(info) ?? { none: WHY.blind };
   if (info.pending_undo) return { none: WHY.pending };
   const base = { family: "peripheral" as const, key: info.key, save: info.can_save };
   const plan = (change: Change, from: number, to: number, next: (v: number) => number | null): PlanResult => ({
@@ -352,6 +469,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
       return tg.info.editable ? { save: true, replug: true, undo: true } : none;
     case "peripheral": {
       const i = tg.info;
+      if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: false };
       return i.editable && !i.problem && i.readable ? { save: true, replug: i.can_save, undo: true } : none;
     }
     case "logitech": {
@@ -379,6 +497,7 @@ export function changeText(plan: Pick<SaveTestPlan, "change">): string {
     case "logitech-receiver":
       return t("settings.wizard.save.what.dpi");
     case "corsair":
+    case "keyboard-lighting":
       return t("settings.wizard.save.what.lighting");
   }
 }
@@ -413,6 +532,7 @@ export type WriteTestApi = Pick<
   | "logitechResetDpi"
   | "corsairSetLighting"
   | "corsairLightingOff"
+  | "peripheralSetBlind"
   | "saveTestBegin"
   | "saveTestEnd"
   | "saveTestNote"
@@ -488,6 +608,8 @@ interface Device {
   /** Puts the last backup back, when the undo did not come by itself. */
   undoNow(): Promise<void>;
   present(status: DeviceStatus): boolean;
+  /** For lighting that cannot be read back: how it goes back, once the test has sent its colour. */
+  wayBack?(): LightingBack | null;
 }
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -597,6 +719,35 @@ function device(c: Change, io: WriteTestApi): Device {
         present: (s) => s.corsair.some((i) => i.product_id === c.productId),
       };
     }
+    case "keyboard-lighting": {
+      const k = LIGHTING_KEYBOARDS[c.key];
+      if (!k) throw new Error(c.key + " has no lighting test");
+      const send = async (id: string, value: BlindValue) => {
+        await io.peripheralSetBlind(c.key, id, value);
+      };
+      let back: LightingBack | null = null;
+      return {
+        read: async () => "",
+        write: async (v) => {
+          // What goes back is what PeriHub had sent when the test began, as the page shows it, before its colour.
+          if (!back) {
+            const info = (await io.status()).peripherals.find((p) => p.key === c.key);
+            if (!info) throw new Error("the keyboard is not connected");
+            back = lightingBack(info, k);
+          }
+          await send(k.colour, { type: "color", value: String(v) });
+        },
+        // Nothing was sent if the way back is not known yet. Unplugging is the tester's (run waits for it).
+        restore: async () => {
+          if (!back || back.replug) return;
+          for (const [id, value] of back.own ? [back.own, ...back.resend] : back.resend) await send(id, value);
+        },
+        keep: async () => {},
+        undoNow: async () => {},
+        present: (s) => s.peripherals.some((p) => p.key === c.key),
+        wayBack: () => back,
+      };
+    }
   }
 }
 
@@ -704,6 +855,19 @@ async function run(
       await sleep(POLL_MS);
     }
   };
+  /** Asks for the device to be unplugged and plugged back in, and waits for both: "ok", "skipped" or "timeout". */
+  const unplugged = async (): Promise<"ok" | "skipped" | "timeout"> => {
+    waiting = { kind: "unplug" };
+    show();
+    const gone = await waitFor(false);
+    if (gone === "ok") {
+      waiting = { kind: "plug" };
+      show();
+    }
+    const back = gone === "ok" ? await waitFor(true) : gone;
+    waiting = null;
+    return back;
+  };
   /** Reads, trying again while a device that just came back is opened. */
   const reread = async () => {
     for (let i = 0; ; i++) {
@@ -796,13 +960,19 @@ async function run(
       if (back !== "ok") throw new Error("the device is not connected: put " + english(before) + " back on its page");
     }
     const now = plan.visual ? to : await reread();
-    if (plan.visual || now !== before) await dev.restore(before);
-    if (plan.visual) {
+    const way = dev.wayBack?.() ?? null;
+    // Nothing PeriHub can send gives the keyboard its own lighting back: unplugging it does.
+    const replugged = way?.replug ? await unplugged() : "ok";
+    if (!way?.replug && (plan.visual || now !== before)) await dev.restore(before);
+    if (replugged !== "ok") {
+      checks.restored = replugged === "timeout" ? "failed" : "skipped";
+      details.restored = "the keyboard was not unplugged and plugged back in: it may show the test's colour until it is";
+    } else if (plan.visual) {
       waiting = { kind: "ask", question: "back" };
       show();
       checks.restored = fromAnswer(await ctl.ask("back"));
       waiting = null;
-      details.restored = "seen by the tester";
+      details.restored = "seen by the tester" + (way ? "; " + way.text : "");
     } else {
       const back = await reread();
       checks.restored = back === before ? "passed" : "failed";
@@ -881,7 +1051,8 @@ async function run(
  * between, or the window is closed while the test waits for the unplugging, PeriHub puts the value back as soon as it
  * runs and the device is there, with or without a window: it has no web view while it sits in the tray. The core's own
  * undo does not cover this: the test keeps its change so that unplugging does not undo it, and a confirmed memory format
- * or a device through a receiver has no undo at all. Not for the Corsair lighting, which lasts for the session only.
+ * or a device through a receiver has no undo at all. Not for lighting (a Corsair's, or that of a keyboard that cannot report
+ * it), which lasts until the device is unplugged.
  */
 export interface UnfinishedTest {
   /** The device's name, for the notice. */

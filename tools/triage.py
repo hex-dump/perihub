@@ -12,9 +12,13 @@ where the documentation does not allow checking it), with a test build earlier i
 and a clean report from Test my device makes it supported. A request whose HID descriptors ("What PeriHub saw") show the
 configuration collection of a family PeriHub already has a driver for (tools/platforms.py) is "ready to add" too; when the
 collection and its reports match a family whose table takes a new id read only, the id is added without a person
-({"auto_add": ..., "platform": ...}). One nothing recognizes is told what was checked (the catalogue, the projects PeriHub
-learns from, its collections) and that a recording of its official software is the optional help ("needs captures"),
-with no promise of a search nobody makes. A test report from an
+({"auto_add": ..., "platform": ...}). One whose collections are all plain ones and whose id nobody lists (request_verdict
+"no-channel": it works as a standard mouse or keyboard) is asked the one thing that helps, which official program changes
+its settings and what it changes; one that already names that program is thanked and told a recording of the program
+changing a setting would let it be added. Both wait for their author ("waiting for reporter"), as nobody can record a
+program nobody named. Any other one nothing recognizes (a vendor collection without documentation) is told what was
+checked (the catalogue, the projects PeriHub learns from, its collections) and that a recording of its official software
+is the optional help ("needs captures"), with no promise of a search nobody makes. A test report from an
 older version gets asked to try the latest one. A test report from the latest version with nothing
 wrong in it, for a device or a Logitech memory format nobody had confirmed, says so in "confirm"
 ({"usb": "1532:00b7"} or {"memory_format": [4, 255]}): the confirm workflow takes it from there, and
@@ -364,7 +368,8 @@ def vendor_interface(saw: str) -> bool | None:
 # or receiver: headset, audio, game controller, camera). The same rules as requestVerdict in app/src/lib/requestFilter.ts,
 # which keeps the app from opening such a request at all; both are tested with tools/request-filter-cases.json (a change
 # to one needs the other). The app only ever says "no-channel" with a way to go on anyway, so a request that has one
-# arrives with the program the user named, and is answered for it.
+# arrives with the program the user named, and is answered for it; one from an older app is asked which program it is.
+# Either way it waits for its author ("waiting for reporter"), never "needs captures": nobody records a program nobody named.
 GENERIC_DESKTOP, CONSUMER, TELEPHONY, DIGITIZER = 0x01, 0x0C, 0x0B, 0x0D
 MOUSE_KEYBOARD_USAGES = {0x02, 0x06, 0x07}  # mouse, keyboard, keypad (the generic desktop page)
 PLAIN_DESKTOP_USAGES = {0x00, 0x01, 0x02, 0x06, 0x07, 0x80}  # + pointer and system control: what a plain device lists
@@ -413,21 +418,21 @@ NO_VENDOR_INTERFACE = (
     "is the channel configurable devices usually use: it works as a standard mouse or keyboard, and there may be "
     "nothing PeriHub can change on it."
 )
-# How to send what the official software does: the recorder in the app (0.9.6 and newer), or the guide.
-RECORD_STEPS = (
-    "If its official software does change settings on it (DPI, lighting, buttons...), please say which program and "
-    "what it changes. The way to add it is then a recording of that software: in PeriHub, **Send a report** → "
-    "**Record the official software** on this device, and change each setting while it records (only the device's "
-    f"own configuration traffic is kept). The [capture guide]({CAPTURE_GUIDE}) explains the same by hand."
+# The one question for a device with nothing to set that nobody lists: without a program that changes its settings there
+# is nothing to record, so no recording is asked for.
+ASK_PROGRAM = (
+    "The one thing that helps now: **which official program changes its settings, and what does it change** (DPI, "
+    "lighting, buttons...)? Please say which program and what it changes in a reply here. If no program changes "
+    "anything on it, it already works fully as a standard device and there is nothing for PeriHub to add."
 )
 
 
-# The same, for a request whose author already said which program changes settings on it (the app asks it of a device that
-# shows nothing to set, and puts it in the block's "software"; the old form had "Official software it uses").
+# For a request whose author already said which program changes settings on it (the app asks it of a device that shows
+# nothing to set, and puts it in the block's "software"; the old form had "Official software it uses").
 RECORD_NAMED = (
-    "The way to add it is a recording of {software}: in PeriHub, **Send a report** → **Record the official software** on "
-    "this device, and change each setting while it records (only the device's own configuration traffic is kept). The "
-    f"[capture guide]({CAPTURE_GUIDE}) explains the same by hand."
+    "A recording of {software} while it changes a setting would let the maintainers add it: in PeriHub, **Send a "
+    "report** → **Record the official software** on this device, and change each setting while it records (only the "
+    f"device's own configuration traffic is kept). The [capture guide]({CAPTURE_GUIDE}) explains the same by hand."
 )
 
 
@@ -567,14 +572,14 @@ def next_steps(
     if request_verdict(usb, saw, "", upstream)[0] == "no-channel" and not projects:
         program = "`" + named(software) + "`" if named(software) else ""
         steps = (
-            f"You say {program} changes settings on it, so it may have a channel PeriHub does not see. "
-            + RECORD_NAMED.format(software=program)
+            f"Thanks for naming the program: you say {program} changes settings on it, so it may have a channel PeriHub "
+            "does not see. " + RECORD_NAMED.format(software=program)
             if program
-            else RECORD_STEPS
+            else ASK_PROGRAM
         )
         return (
             f"Thanks! `{usb}` is not in PeriHub {latest}. {NO_VENDOR_INTERFACE} {steps} Until then PeriHub sends nothing to it.",
-            "needs captures",
+            WAITING,
         )
     # An id a project lists never gets "needs captures" nor "no documentation". The one case that is not "ready to
     # add": libratbag lists a Logitech id, but the request shows no vendor collection for its HID++ driver (046d:c077,
@@ -947,6 +952,21 @@ def block_clean(block: dict | None, uid: str, answers: tuple[str, ...] = (), che
     return all(given.get(a) == "yes" for a in answers) and all(done.get(c) == "passed" for c in checks)
 
 
+# The save test of a keyboard that cannot report its lighting (saveTest.ts, family "keyboard-lighting": the Logitech
+# G213 and the Corsair K55 RGB): one colour shown on the whole keyboard and the lighting put back, both seen by the
+# tester, as the colour test of a Corsair counts (write_roundtrip and restored "passed", "seen by the tester" in the
+# report). It stands for the read-back these keyboards cannot do.
+VISUAL_CHECKS = ("write_roundtrip", "restored")
+
+
+def lighting_seen(block: dict | None, uid: str) -> bool:
+    """The block of a keyboard that cannot report its lighting says the tester saw the test's colour and saw the lighting
+    go back, the name is right, and every other question asked was answered yes (one "not sure" is not enough)."""
+    if not block_clean(block, uid, ("name",), VISUAL_CHECKS):
+        return False
+    return all(answer in ("yes", "skipped") for answer in block["answers"].values())
+
+
 def block_other_brand(block: dict | None, uid: str) -> bool:
     """The same as tried_clean, from the block: the name is right and so is at least one value PeriHub read."""
     return block_clean(block, uid, ("name",)) and any(a == "yes" for k, a in block["answers"].items() if k != "name")
@@ -994,12 +1014,12 @@ def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict
             return None
     elif d["family"] in DRIVEN_KEYBOARDS:
         # Changes on, at least one write sent and none refused, and the tester saw one take effect (the old form's box,
-        # or the save test's change read back).
+        # or the lighting test of Test my device, seen and put back: lighting_seen).
         sent = next((m for m in map(WRITES_SENT.match, lines) if m), None)
         if "Changes: available (experimental)" not in lines or not sent or int(sent.group(1)) == 0:
             return None
         saw = ticked(answers.get("Saving, if you tried it", "")) & set(CHANGE_TOOK_EFFECT)
-        if not saw and not block_clean(block, uid, ("name",), ("write_roundtrip",)):
+        if not saw and not lighting_seen(block, uid):
             return None
         needed = set()
     else:

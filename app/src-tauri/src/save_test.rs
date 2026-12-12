@@ -62,6 +62,12 @@ pub enum Change {
     Corsair {
         product_id: u16,
     },
+    /// The lighting of a keyboard that cannot report it (Logitech G213, Corsair K55 RGB), sent with its page's blind
+    /// settings: noted by nobody either, as the keyboard forgets it when it is unplugged. The same device as a
+    /// Peripheral change of the same key.
+    KeyboardLighting {
+        key: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +83,7 @@ impl Change {
         match self {
             Change::LogitechMemory { product_id, .. } => format!("mouse:{product_id}"),
             Change::G300 { .. } => "g300".to_string(),
-            Change::Peripheral { key, .. } => format!("peripheral:{key}"),
+            Change::Peripheral { key, .. } | Change::KeyboardLighting { key } => format!("peripheral:{key}"),
             Change::LogitechReceiver { receiver_id, slot, .. } => format!("receiver:{receiver_id}:{slot}"),
             Change::Corsair { product_id } => format!("corsair:{product_id}"),
         }
@@ -381,8 +387,8 @@ impl Restorer {
             {
                 let mut inner = self.inner.lock().unwrap();
                 // Lighting is never noted: it lasts for the session only.
-                let corsair = matches!(test.change, Change::Corsair { .. });
-                if corsair
+                let lighting = matches!(test.change, Change::Corsair { .. } | Change::KeyboardLighting { .. });
+                if lighting
                     || !inner.tests.contains(&test)
                     || inner.tried.contains(&device)
                     || !devices.present(&test.change)
@@ -521,7 +527,7 @@ impl Devices for Connected<'_> {
                     && r.open_slots.contains(slot)
                     && r.unsupported.iter().any(|d| d.slot == *slot)
             }),
-            Change::Corsair { .. } => false,
+            Change::Corsair { .. } | Change::KeyboardLighting { .. } => false,
         }
     }
 
@@ -531,7 +537,7 @@ impl Devices for Connected<'_> {
             Change::LogitechMemory { .. } => s.mouse.as_ref().is_some_and(|m| m.pending_undo),
             Change::G300 { .. } => s.g300.as_ref().is_some_and(|g| g.pending_undo),
             Change::Peripheral { key, .. } => s.peripherals.iter().any(|p| &p.key == key && p.pending_undo),
-            Change::LogitechReceiver { .. } | Change::Corsair { .. } => false,
+            Change::LogitechReceiver { .. } | Change::Corsair { .. } | Change::KeyboardLighting { .. } => false,
         }
     }
 
@@ -567,7 +573,7 @@ impl Devices for Connected<'_> {
                 let live = manager.logitech(receiver_id, slot).and_then(|d| d.call(|d| d.live())).map_err(text)?;
                 Ok(live.dpi.map(u32::from))
             }
-            Change::Corsair { .. } => Ok(None),
+            Change::Corsair { .. } | Change::KeyboardLighting { .. } => Ok(None),
         }
     }
 
@@ -653,7 +659,9 @@ impl Devices for Connected<'_> {
                 };
                 crate::commands::save_logitech_dpi(self.state, key, kept)
             }
-            Change::Corsair { .. } => Err("the lighting is not put back here".to_string()),
+            Change::Corsair { .. } | Change::KeyboardLighting { .. } => {
+                Err("the lighting is not put back here".to_string())
+            }
         }
     }
 
@@ -680,7 +688,7 @@ impl Devices for Connected<'_> {
                     Ok(())
                 })
             }),
-            Change::LogitechReceiver { .. } | Change::Corsair { .. } => Ok(()),
+            Change::LogitechReceiver { .. } | Change::Corsair { .. } | Change::KeyboardLighting { .. } => Ok(()),
         }
         .map_err(text)
     }
@@ -1091,6 +1099,10 @@ mod tests {
             serde_json::from_str(r#"{"family":"logitech-receiver","receiverId":50504,"slot":1,"savedDpi":null}"#)
                 .unwrap();
         assert_eq!(receiver, Change::LogitechReceiver { receiver_id: 50504, slot: 1, saved_dpi: None });
+        let lighting: Change = serde_json::from_str(r#"{"family":"keyboard-lighting","key":"046d:c336"}"#).unwrap();
+        assert_eq!(lighting, Change::KeyboardLighting { key: "046d:c336".into() });
+        // One test at a time on a keyboard, whichever of its settings it changes.
+        assert_eq!(lighting.device(), "peripheral:046d:c336");
         let failed = Outcome::Failed { test: note(g502()), error: Failure::ReadsBack { value: 1700 } };
         let json = serde_json::to_value(&failed).unwrap();
         assert_eq!(json["kind"], "failed");

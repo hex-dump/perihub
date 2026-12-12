@@ -675,12 +675,35 @@ class ReportBlock(unittest.TestCase):
         self.assertNotIn("confirm", run(issue({**ok, "profile": "unsure"}, saved)))
         self.assertNotIn("confirm", run(issue(ok, {**saved, "restored": "failed"})))
 
-    def test_a_driven_keyboard_needs_its_change_read_back(self):
-        def meta(checks):
-            return block("046d:c336", {"name": "yes"}, checks, kind="keyboard", brand="Logitech")
+    def test_a_keyboard_that_cannot_report_its_lighting_needs_its_colour_and_its_way_back_seen(self):
+        # Test my device's lighting test (saveTest.ts, keyboard-lighting): the colour shown and the lighting put back, both
+        # seen by the tester, stand for the read-back the G213 and the K55 RGB cannot do, as a Corsair's colour test does.
+        seen = {"write_roundtrip": "passed", "found_again": "n/a", "kept_after_replug": "n/a", "restored": "passed", "undo_restored": "n/a"}
+        ok = {"name": "yes", "firmware": "yes"}
+        keyboards = (
+            (G213, "046d:c336", "Logitech", g213_issue),
+            (K55, "1b1c:1b3d", "Corsair", k55_issue),
+        )
+        for report, usb, brand, _ in keyboards:
 
-        self.assertEqual(run(short_issue(G213, meta({"write_roundtrip": "passed"}), kind="Keyboard"))["confirm"], {"usb": "046d:c336"})
-        self.assertNotIn("confirm", run(short_issue(G213, meta({}), kind="Keyboard")))
+            def confirm(answers, checks, report=report, usb=usb, brand=brand):
+                meta = block(usb, answers, checks, kind="keyboard", brand=brand, family="keyboard-lighting")
+                return run(short_issue(report, meta, kind="Keyboard")).get("confirm")
+
+            with self.subTest(usb):
+                self.assertEqual(confirm(ok, seen), {"usb": usb})
+                self.assertEqual(confirm({"name": "yes", "firmware": "skipped"}, seen), {"usb": usb})
+                for answers, checks in (
+                    (ok, {**seen, "restored": "skipped"}),  # not unplugged, or not answered
+                    (ok, {**seen, "restored": "failed"}),
+                    (ok, {**seen, "write_roundtrip": "skipped"}),  # "not sure" about the colour
+                    (ok, {"write_roundtrip": "passed"}),  # the colour alone, without the way back
+                    ({**ok, "firmware": "unsure"}, seen),
+                    ({**ok, "firmware": "no"}, seen),
+                    ({"firmware": "yes"}, seen),
+                    (ok, {}),
+                ):
+                    self.assertIsNone(confirm(answers, checks), (usb, answers, checks))
 
     def test_an_issue_without_its_label_gets_it_from_the_headings_or_the_block(self):
         result = run(short_issue(self.REPORT, block("0b05:195c", KERIS_OK, SAVE_OK), labels=(), direct=True))
@@ -1435,7 +1458,7 @@ class StandardInterfacesOnly(unittest.TestCase):
     def test_nobody_lists_it_and_no_vendor_collection(self):
         saw = PLAIN_MOUSE.replace("046d:c077", "c0f4:03f5")
         result = triage.triage(saw_request("c0f4:03f5", saw), "0.9.6", self.devices, upstream={})
-        self.assertEqual(result["labels"][-1], "needs captures")
+        self.assertEqual(result["labels"][-1], triage.WAITING)
         self.assertIn("no vendor-specific one", result["comment"])
 
     def test_nothing_seen_says_the_descriptors_were_missing(self):
@@ -1510,13 +1533,22 @@ class RequestFilter(unittest.TestCase):
     def test_a_request_that_names_its_program_is_not_asked_which(self):
         case = next(c for c in self.cases if c["issue"] == 261)
         _, _, upstream = self.parts(case)
-        asked = triage.triage(self.issue(case), "0.12.0", self.devices, upstream=upstream)["comment"]
-        self.assertIn("please say which program", asked)
+        # Without a program: the one question that helps, and no recording asked for (nobody can record a program nobody
+        # named). It waits for its author, not for captures.
+        asked = triage.triage(self.issue(case), "0.12.0", self.devices, upstream=upstream)
+        self.assertIn("**which official program changes its settings, and what does it change**", asked["comment"])
+        self.assertIn("Please say which program and what it changes", asked["comment"])
+        self.assertNotIn("Record the official software", asked["comment"])
+        self.assertNotIn(triage.CAPTURE_GUIDE, asked["comment"])
+        self.assertEqual(asked["labels"][-1], triage.WAITING)
+        self.assertNotIn("needs captures", asked["labels"])
         said = triage.triage(self.issue(case, "CM Storm Software @someone"), "0.12.0", self.devices, upstream=upstream)
-        self.assertEqual(said["labels"][-1], "needs captures")
-        self.assertIn("You say `CM Storm Software someone` changes settings on it", said["comment"])
-        self.assertIn("a recording of `CM Storm Software someone`", said["comment"])
-        self.assertNotIn("please say which program", said["comment"])
+        self.assertEqual(said["labels"][-1], triage.WAITING)
+        self.assertNotIn("needs captures", said["labels"])
+        self.assertIn("Thanks for naming the program: you say `CM Storm Software someone` changes settings on it", said["comment"])
+        self.assertIn("A recording of `CM Storm Software someone` while it changes a setting would let the maintainers add it", said["comment"])
+        self.assertIn("Record the official software", said["comment"])
+        self.assertNotIn("Please say which program", said["comment"])
         self.assertNotIn("@", said["comment"].split("Automatic answer")[0])
 
     def sent_request(self, case, software, *, direct):
@@ -1549,9 +1581,9 @@ class RequestFilter(unittest.TestCase):
                 issue = self.sent_request(case, "CM Storm Software", direct=direct)
                 self.assertEqual(triage.read_block(issue["body"])["software"], "CM Storm Software")
                 said = triage.triage(issue, "0.12.0", self.devices, upstream=upstream)
-                self.assertEqual(said["labels"][-1], "needs captures")
-                self.assertIn("You say `CM Storm Software` changes settings on it", said["comment"])
-                self.assertNotIn("please say which program", said["comment"])
+                self.assertEqual(said["labels"][-1], triage.WAITING)
+                self.assertIn("you say `CM Storm Software` changes settings on it", said["comment"])
+                self.assertNotIn("Please say which program", said["comment"])
 
     def test_a_test_block_names_no_program_and_the_block_name_closes_an_audio_card(self):
         self.assertEqual(triage.requested_software({}, triage.read_block(block("1234:0001", software="X"))), "")
