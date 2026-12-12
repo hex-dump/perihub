@@ -19,7 +19,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
@@ -154,7 +153,13 @@ def metainfo_problems(text: str, current: str, dated: dict[str, str]) -> list[st
 
 
 def cargo_version() -> str:
-    return tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+    # No tomllib: the CI's Ubuntu 22.04 runner has Python 3.10.
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+    section = re.search(r"^\[workspace\.package\]\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    found = section and re.search(r'^version\s*=\s*"([^"]+)"', section.group(1), re.M)
+    if not found:
+        fail("no version in [workspace.package] of Cargo.toml")
+    return found.group(1)
 
 
 def check_metainfo() -> None:
