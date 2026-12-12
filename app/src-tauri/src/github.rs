@@ -45,7 +45,7 @@ const PLACEHOLDER_CLIENT_ID: &str = "REPLACE_WITH_THE_GITHUB_APP_CLIENT_ID";
 /// device flow needs no client secret, and none is in PeriHub.
 pub const CLIENT_ID: &str = match option_env!("PERIHUB_GITHUB_CLIENT_ID") {
     Some(id) => id,
-    None => PLACEHOLDER_CLIENT_ID,
+    None => "Iv23li1VCTftyK8zF9Vj",
 };
 
 /// The repository the issues go to.
