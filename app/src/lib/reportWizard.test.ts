@@ -8,8 +8,9 @@ import type {
 } from "./api";
 import {
   answerMap, answersText, candidates, formAddress, formUrl, issueDraft, MAX_URL_LENGTH, needsPaste, prepareForm,
-  questions, readDevice, redactDetails, reportBlock, reportMeta, reportText, type Probed, type ReadOnlyApi,
+  questions, readDevice, redactDetails, reportMeta, reportText, type Probed, type ReadOnlyApi,
 } from "./reportWizard";
+import { machineReportBlock } from "./machineReport";
 
 const mouse = {
   product_id: 0xc08b,
@@ -146,13 +147,15 @@ describe("candidates the request filter turns away or holds back", () => {
   it("opens the form of a device the user said has software for it with the program named, and without it otherwise", () => {
     const [u] = candidates(status({}), [unknown]);
     const named = new URL(formAddress(u, null, "0.12.0", "linux x86_64", null, "Acme Studio"));
-    expect(named.searchParams.get("software")).toBe("Acme Studio");
+    expect(named.searchParams.get("features")).toBe("Official software: Acme Studio");
     expect(named.searchParams.get("details")).toContain('"software_changes_settings":"yes"');
-    expect(new URL(formAddress(u, null, "0.12.0", "linux x86_64")).searchParams.has("software")).toBe(false);
-    // The block stays whole through the hiding of private details.
+    expect(new URL(formAddress(u, null, "0.12.0", "linux x86_64")).searchParams.has("features")).toBe(false);
+    // The block stays whole through the hiding of private details, taken out of the details and put last.
     const form = prepareForm(formAddress(u, null, "0.12.0", "linux x86_64", null, "Acme Studio"), "", []);
-    expect(reportText(form)).toContain('<!-- perihub:report\n{"v":1,"form":"request","usb":"1234:abcd"');
-    expect(form.fields.find(([name]) => name === "software")?.[1]).toBe("Acme Studio");
+    expect(form.block).toContain('<!-- perihub:report\n{"v":1,"form":"request","usb":"1234:abcd"');
+    expect(form.fields.find(([name]) => name === "details")?.[1]).not.toContain("perihub:report");
+    expect(reportText(form).endsWith("not read\n" + form.block)).toBe(true);
+    expect(form.fields.find(([name]) => name === "features")?.[1]).toBe("Official software: Acme Studio");
   });
 });
 
@@ -405,7 +408,7 @@ describe("the block", () => {
 
   it("is an HTML comment that nothing in a name can end", () => {
     const c = first({ corsair: [{ ...corsair, model: "M65 --> <b>" }] });
-    const block = reportBlock(reportMeta(c, app, {}, {}));
+    const block = machineReportBlock(reportMeta(c, app, {}, {}));
     expect(block.startsWith("<!-- perihub:report\n")).toBe(true);
     expect(block.endsWith("\n-->")).toBe(true);
     const inner = block.slice("<!-- perihub:report\n".length, -"\n-->".length);
@@ -415,7 +418,7 @@ describe("the block", () => {
 
   it("goes after the report in the form's box, and after the whole issue when it is made directly", () => {
     const c = first({ peripherals: [peripheral] });
-    const block = reportBlock(reportMeta(c, app, { name: "yes" }, {}));
+    const block = machineReportBlock(reportMeta(c, app, { name: "yes" }, {}));
     const form = prepareForm(formAddress(c, null, "0.12.0", "windows x86_64"), "Checked by the tester:", [], [], block);
     expect(reportText(form).endsWith("Checked by the tester:\n\n" + block)).toBe(true);
     // The form wants a device type: the test form of the wizard always has one.

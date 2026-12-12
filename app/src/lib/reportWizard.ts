@@ -7,7 +7,11 @@ import type {
   ProfileSettings, ReceiverReport, ReportDevice, UnsupportedReceiverDevice,
 } from "./api";
 import { inEnglish, t } from "./i18n/index.svelte";
-import type { CheckResult } from "./saveTest";
+import {
+  type Answer, type AppFacts, type CheckResult, type DeviceFacts, machineReport, type MachineReport, splitMachineReport,
+} from "./machineReport";
+import { type FormQuestion, REQUEST_QUESTIONS, TEST_QUESTIONS } from "./githubDraft";
+import type { IssueDraft } from "./githubSend";
 import { MAX_LINK, fitsGithubLink } from "./githubLink";
 import { errorText } from "./api";
 import { uniqueBy } from "./unique";
@@ -16,8 +20,8 @@ import { english, kindName } from "./logitechFeatures";
 import { type Hidden, mergeHidden, redact } from "./redact";
 import { type RequestVerdict, requestVerdict } from "./requestFilter";
 import {
-  corsairTest, deviceKind, deviceRequestUrl, deviceTestFormUrl, g300Test, mouseUsbId, peripheralTest, RECORDING_HEADING,
-  receiverTest, reportDeviceName, reportUsbId, testFormUrl,
+  corsairTest, deviceRequestUrl, deviceTestFormUrl, g300Test, mouseUsbId, peripheralTest, RECORDING_HEADING,
+  receiverTest, reportDeviceName, reportUsbId, requestFacts, testFormUrl,
 } from "./testReport";
 
 export type DeviceKind = "mouse" | "keyboard" | "other";
@@ -322,7 +326,7 @@ export interface Form {
   /** The field that holds the report. */
   textField: string;
   hidden: Hidden[];
-  /** The block for the triage (reportBlock), after the report: kept apart, so that a direct issue puts it after the
+  /** The block for the triage (machineReport.ts), after the report: kept apart, so that a direct issue puts it after the
    * whole body. Empty: none. */
   block: string;
 }
@@ -351,9 +355,16 @@ export function prepareForm(address: string, extra: string, names: string[], wri
   const hidden: Hidden[][] = [];
   const fields: [string, string][] = [];
   let textField = "";
-  for (const [name, value] of new URLSearchParams(address.slice(base.length))) {
+  for (let [name, value] of new URLSearchParams(address.slice(base.length))) {
     const isText = TEXT_FIELDS.includes(name);
     if (isText) textField = name;
+    // A request's details end with its block (testReport.ts): taken out here, so that it is never hidden in part and
+    // always goes last, like the block of a test report.
+    if (isText) {
+      const split = splitMachineReport(value);
+      value = split.text;
+      block ||= split.block;
+    }
     // Like the other test reports: the writes right after the report, before the checklist.
     const report = isText && writes.length && !address.includes(DEVICE_REQUEST) ? [value, ...writes].join("\n") : value;
     const text = isText && extra ? `${report}\n\n${extra}` : report;
@@ -364,10 +375,12 @@ export function prepareForm(address: string, extra: string, names: string[], wri
   return { base, fields, textField, hidden: mergeHidden(hidden), block };
 }
 
-/** The report as it goes into its box (or is copied): the text, then the block. */
+/** The report as it goes into its box (or is copied): the text, then the block (a request's on the next line, as its
+ * details have it, a test report's after an empty line). */
 export function reportText(form: Form): string {
   const text = form.fields.find(([name]) => name === form.textField)?.[1] ?? "";
-  return form.block ? text + "\n\n" + form.block : text;
+  if (!form.block) return text;
+  return text + (form.base.includes(DEVICE_REQUEST) ? "\n" : "\n\n") + form.block;
 }
 
 /** The address to open. `withReport` false: the report field left out of the address altogether, to be pasted. Not
@@ -386,7 +399,7 @@ export const needsPaste = (form: Form): boolean => !fitsGithubLink(formUrl(form)
 // ---- The questions ----
 
 /** How the tester answered a question about a value PeriHub read. "skipped": not answered. */
-export type Answer = "yes" | "no" | "unsure" | "skipped";
+export type { Answer };
 
 export interface Question {
   /** The same in every report: tools/triage.py reads the answers by it. */
@@ -543,35 +556,11 @@ export function stateText(state: string): string {
 
 /** What the triage reads (tools/triage.py, read_block), the same whichever way a report is sent: in the report's box
  * after the text when it goes through the form's link or is pasted, after the whole body when the issue is made
- * directly (issueDraft). */
-export interface ReportMeta {
-  v: 1;
-  form: "test" | "request";
-  /** The device's own id, or the receiver's when the device has none of its own. */
-  usb: string;
-  receiver: string | null;
-  slot: number | null;
-  kind: "mouse" | "keyboard" | "receiver" | "other";
-  brand: string;
-  name: string;
-  connection: "usb" | "receiver" | "bluetooth";
-  version: string;
-  /** "test/x@abc1234" for a test build, null for a release. */
-  build: string | null;
-  os: "Windows" | "Linux";
-  answers: Record<string, Answer>;
-  checks: Record<string, CheckResult>;
-  /** The family of the save test, when the device has one. */
-  family?: string;
-}
-
-/** The brands the forms list, by USB vendor id. */
-const VENDOR_BRANDS: Record<number, string> = {
-  0x046d: "Logitech", 0x1038: "SteelSeries", 0x1b1c: "Corsair", 0x1532: "Razer", 0x0b05: "ASUS",
-};
+ * directly (issueDraft). Written by machineReport.ts, as the block of a request is. */
+export type ReportMeta = MachineReport;
 
 /** What the block says about the device itself. */
-export function deviceMeta(c: Candidate): Pick<ReportMeta, "usb" | "receiver" | "slot" | "kind" | "brand" | "name" | "connection"> {
+export function deviceMeta(c: Candidate): DeviceFacts {
   const tg = c.target;
   const kind = c.kind;
   switch (tg.type) {
@@ -621,59 +610,27 @@ export function deviceMeta(c: Candidate): Pick<ReportMeta, "usb" | "receiver" | 
       const id = "046d:" + hex(tg.receiver.product_id);
       return { usb: id, receiver: id, slot: null, kind: "receiver", brand: "Logitech", name: c.name, connection: "usb" };
     }
-    case "unknown": {
-      const d = tg.device;
-      const guessed = deviceKind(d);
-      return {
-        usb: reportUsbId(d),
-        receiver: null,
-        slot: null,
-        kind: guessed === "Mouse" ? "mouse" : guessed === "Keyboard" ? "keyboard" : "other",
-        brand: VENDOR_BRANDS[d.vendor_id] ?? d.manufacturer ?? "Other",
-        name: c.name,
-        connection: d.bus === "Bluetooth" ? "bluetooth" : "usb",
-      };
-    }
+    case "unknown":
+      // The same as the block of its request says (testReport.ts).
+      return requestFacts(tg.device);
   }
 }
 
 /** The whole block's contents. app.version: the version alone, without the test build (that is "build"). */
 export function reportMeta(
   c: Candidate,
-  app: { version: string; build: string | null; system: string },
+  app: AppFacts,
   answers: Record<string, Answer>,
   checks: Record<string, CheckResult>,
   family?: string,
 ): ReportMeta {
-  return {
-    v: 1,
-    form: c.target.type === "unknown" ? "request" : "test",
-    ...deviceMeta(c),
-    version: app.version,
-    build: app.build,
-    os: app.system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
-    answers,
-    checks,
-    ...(family ? { family } : {}),
-  };
-}
-
-/** The block itself: an HTML comment, which GitHub does not show outside a code block. "<" and ">" are written as JSON
- * escapes, so that nothing in a name can end the comment. */
-export function reportBlock(meta: ReportMeta): string {
-  const json = JSON.stringify(meta).replace(/[<>]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
-  return "<!-- perihub:report\n" + json + "\n-->";
+  return machineReport(c.target.type === "unknown" ? "request" : "test", deviceMeta(c), app, answers, checks, { family });
 }
 
 // ---- The issue ----
 
-/** A whole issue, for sending it straight to GitHub: the same headings as the form, so tools/triage.py reads it the same
- * way, and the block at the very end, outside the code block. */
-export interface IssueDraft {
-  form: "test" | "request";
-  title: string;
-  body: string;
-}
+/** A whole issue, for sending it straight to GitHub (githubSend.ts). */
+export type { IssueDraft };
 
 /** A code block around text, with a fence longer than any run of backticks in it. */
 function fenced(text: string): string {
@@ -682,22 +639,25 @@ function fenced(text: string): string {
   return fence + "text\n" + text + "\n" + fence;
 }
 
-/** The issue a prepared form makes, with its block. wrong: what the tester says is wrong or missing. */
+const NO_ANSWER = "_No response_";
+
+/** One answer as GitHub writes it in an issue made from the form: "### Label", then the answer. */
+function section(q: FormQuestion, value: string): string {
+  const answer = !value.trim() || q.kind === "boxes" ? NO_ANSWER : q.kind === "text" ? fenced(value) : value;
+  return "### " + q.label + "\n\n" + answer;
+}
+
+/** The issue a prepared form makes: every question of the form on GitHub, in its order and with its heading (so
+ * tools/triage.py reads it as one made in the browser; the boxes the app does not tick stay unanswered), and the block
+ * at the very end, outside the code block. wrong: what the tester says is wrong or missing (a test report). */
 export function issueDraft(form: Form, wrong = ""): IssueDraft {
-  const field = (name: string) => form.fields.find(([n]) => n === name)?.[1] ?? "";
-  const section = (label: string, value: string) => "### " + label + "\n\n" + (value.trim() ? value : "_No response_");
   const request = form.base.includes(DEVICE_REQUEST);
-  const body = request
-    ? [
-        section("Device model", field("model")),
-        section("Device type", field("device-type")),
-        section("USB ID (vendor:product)", field("usb-id")),
-        section("What PeriHub saw", fenced(field("details"))),
-      ]
-    : [
-        section("Device type", field("device-type")),
-        section("Test report", fenced(field("report"))),
-        section("What is wrong or missing", wrong),
-      ];
-  return { form: request ? "request" : "test", title: field("title"), body: [...body, ...(form.block ? [form.block] : [])].join("\n\n") };
+  const values = new Map(form.fields);
+  if (!request) values.set("details", wrong);
+  const body = (request ? REQUEST_QUESTIONS : TEST_QUESTIONS).map((q) => section(q, values.get(q.id) ?? ""));
+  return {
+    form: request ? "request" : "test",
+    title: values.get("title") ?? "",
+    body: [...body, ...(form.block ? [form.block] : [])].join("\n\n"),
+  };
 }

@@ -112,9 +112,11 @@ describe("Send a report, with the request filter", () => {
     const url = new URL(api.openTestForm.mock.calls[0][0]);
     expect(url.searchParams.get("template")).toBe("device_request.yml");
     expect(url.searchParams.get("usb-id")).toBe("046d:c077");
-    expect(url.searchParams.get("software")).toBe("Logitech G HUB");
+    expect(url.searchParams.get("features")).toBe("Official software: Logitech G HUB");
     const block = /<!-- perihub:report\n(.+)\n-->/.exec(url.searchParams.get("details")!);
-    expect(JSON.parse(block![1])).toMatchObject({ form: "request", usb: "046d:c077", answers: { software_changes_settings: "yes" } });
+    expect(JSON.parse(block![1])).toMatchObject({
+      form: "request", usb: "046d:c077", answers: { software_changes_settings: "yes" }, software: "Logitech G HUB",
+    });
   });
 });
 
@@ -154,7 +156,11 @@ describe("Send a report for your device", () => {
     const shown = document.querySelector("pre")!.textContent!;
     expect(shown).toContain("### What PeriHub saw");
     expect(shown).toContain("Raw descriptors (hex):");
-    expect(shown).toContain("### Operating system\n\nLinux");
+    // The short form's headings, and the block last, outside the code block.
+    expect(shown).toContain("### USB ID (vendor:product)\n\n0c45:8006");
+    expect(shown).not.toContain("### Operating system");
+    expect(shown).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"request","usb":"0c45:8006".*\n-->$/);
+    expect(shown.split("perihub:report")).toHaveLength(2);
     await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
     await waitFor(() => expect(api.githubCreateIssue).toHaveBeenCalled());
     const [title, body] = api.githubCreateIssue.mock.calls[0] as [string, string];

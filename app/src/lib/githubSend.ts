@@ -1,6 +1,6 @@
 // Sending a test report or a device request to GitHub as the user, from the app: the backend (github.rs) signs in
 // with the device flow and opens the issue. This file only takes an issue as it is to be sent ({form, title, body}),
-// signs in when needed and words what went wrong. What the issue says is made elsewhere (githubDraft.ts for now).
+// signs in when needed and words what went wrong. What the issue says is made elsewhere (issueDraft in reportWizard.ts).
 import { rawErrorText } from "./api";
 import type { api as Api, GithubError, GithubIssue } from "./api";
 import { t, type MessageKey } from "./i18n/index.svelte";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportDevice } from "./api";
-import { machineReportBlock, osName, splitVersion, type MachineReport } from "./machineReport";
+import { appFacts, machineReport, machineReportBlock, osName, splitMachineReport, splitVersion, type MachineReport } from "./machineReport";
 import { deviceDetails, deviceRequestLink, deviceRequestUrl, requestBlock, SHORTENED } from "./testReport";
 
 const parse = (text: string): MachineReport => {
@@ -31,12 +31,14 @@ describe("the machine-readable block", () => {
     });
   });
 
-  it("says that the user named a program, and the version of a test build apart from its branch", () => {
-    const report = parse(requestBlock(mouse, "0.12.0 (test build test/x@abc1234)", "linux x86_64", true));
+  it("says that the user named a program, which one, and the version of a test build apart from its branch", () => {
+    const report = parse(requestBlock(mouse, "0.12.0 (test build test/x@abc1234)", "linux x86_64", "Logitech G HUB"));
     expect(report.version).toBe("0.12.0");
     expect(report.build).toBe("test/x@abc1234");
     expect(report.os).toBe("Linux");
     expect(report.answers).toEqual({ software_changes_settings: "yes" });
+    expect(report.software).toBe("Logitech G HUB");
+    expect(parse(requestBlock(mouse, "0.12.0", "linux x86_64"))).not.toHaveProperty("software");
   });
 
   it("records what the app checked before the request was offered", () => {
@@ -61,11 +63,13 @@ describe("the machine-readable block", () => {
     expect(parse(details).usb).toBe("046d:c077");
   });
 
-  it("takes the program a user named into the form and into the block", () => {
+  it("takes the program a user named into the form's last box and into the block", () => {
     const url = new URL(deviceRequestUrl(mouse, "0.12.0", "windows x86_64", null, "Logitech G HUB"));
-    expect(url.searchParams.get("software")).toBe("Logitech G HUB");
-    expect(parse(url.searchParams.get("details")!).answers).toEqual({ software_changes_settings: "yes" });
-    expect(new URL(deviceRequestUrl(mouse, "0.12.0", "windows x86_64")).searchParams.has("software")).toBe(false);
+    // The short form has no box of its own for it: GitHub would drop a field it does not have.
+    expect(url.searchParams.has("software")).toBe(false);
+    expect(url.searchParams.get("features")).toBe("Official software: Logitech G HUB");
+    expect(parse(url.searchParams.get("details")!)).toMatchObject({ answers: { software_changes_settings: "yes" }, software: "Logitech G HUB" });
+    expect(new URL(deviceRequestUrl(mouse, "0.12.0", "windows x86_64")).searchParams.has("features")).toBe(false);
   });
 
   it("cannot be closed early by a name: <, > and & are escaped, and read back as they were", () => {
@@ -74,6 +78,25 @@ describe("the machine-readable block", () => {
     expect(block.split("\n")[1]).not.toMatch(/[<>&]/);
     expect(parse(block).name).toBe("Logitech Mouse --> <b>&</b>");
     expect(machineReportBlock({ ...parse(block), name: "a-->b" })).not.toContain("a-->b");
+  });
+});
+
+describe("one builder for every block", () => {
+  it("writes a test report's block the same way, with its save test's family", () => {
+    const device = { usb: "0b05:195c", receiver: null, slot: null, kind: "mouse", brand: "ASUS", name: "ASUS ROG Keris", connection: "usb" } as const;
+    const report = machineReport("test", device, appFacts("0.12.0", "linux x86_64"), { dpi: "yes" }, { restored: "passed" }, { family: "peripheral" });
+    expect(report).toEqual({
+      v: 1, form: "test", ...device, version: "0.12.0", build: null, os: "Linux", answers: { dpi: "yes" }, checks: { restored: "passed" },
+      family: "peripheral",
+    });
+    expect(parse(machineReportBlock(report))).toEqual(report);
+  });
+
+  it("is read back out of a text, which keeps the lines around it", () => {
+    const block = requestBlock(mouse, "0.12.0", "linux x86_64");
+    expect(splitMachineReport("details\n" + block + "\n" + SHORTENED)).toEqual({ text: "details\n" + SHORTENED, block });
+    expect(splitMachineReport("report\n\n" + block)).toEqual({ text: "report", block });
+    expect(splitMachineReport("no block")).toEqual({ text: "no block", block: "" });
   });
 });
 

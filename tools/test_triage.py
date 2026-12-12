@@ -567,7 +567,7 @@ class WizardReports(unittest.TestCase):
 
 
 def block(usb, answers=None, checks=None, *, kind="mouse", brand="ASUS", form="test", version="0.9.0", **extra):
-    """The block Test my device adds (app/src/lib/reportWizard.ts, reportBlock)."""
+    """The block the app adds to a test report or a request (app/src/lib/machineReport.ts, machineReportBlock)."""
     meta = {
         "v": 1, "form": form, "usb": usb, "receiver": None, "slot": None, "kind": kind, "brand": brand, "name": "Device",
         "connection": "usb", "version": version, "build": None, "os": "Linux", "answers": answers or {}, "checks": checks or {},
@@ -1518,6 +1518,50 @@ class RequestFilter(unittest.TestCase):
         self.assertIn("a recording of `CM Storm Software someone`", said["comment"])
         self.assertNotIn("please say which program", said["comment"])
         self.assertNotIn("@", said["comment"].split("Automatic answer")[0])
+
+    def sent_request(self, case, software, *, direct):
+        """A request of the short form with the app's block (testReport.ts requestBlock): in What PeriHub saw through the
+        form's link, after the whole body when Send to GitHub made it (issueDraft). The program is only in the block and
+        in the last box, as the short form has no field of its own for it."""
+        saw, names, _ = self.parts(case)
+        meta = block(
+            case["usb"], {"software_changes_settings": "yes"}, {"input_device": "passed", "settings_channel": "failed"},
+            form="request", kind="keyboard", brand="Other", name=names, software=software,
+        )
+        fence = "\x60" * 3
+        inside = "" if direct else "\n" + meta
+        body = (
+            answer("Device model", names) + answer("Device type", "Keyboard") + answer("USB ID (vendor:product)", case["usb"])
+            + answer("What PeriHub saw", f"{fence}text\n{saw}{inside}\n{fence}")
+            + answer("What the device can do in its official software", None)
+            + answer("Anything else it can do, and its official software", "Official software: " + software)
+        )
+        if direct:
+            body += meta
+        return {"number": 3, "title": "Device request: " + names, "labels": [{"name": "device request"}], "body": body}
+
+    def test_the_program_is_read_from_the_block_of_a_short_request(self):
+        # The same parser as the confirmation of test reports (read_block), wherever the block is.
+        case = next(c for c in self.cases if c["issue"] == 261)
+        _, _, upstream = self.parts(case)
+        for direct in (False, True):
+            with self.subTest(direct=direct):
+                issue = self.sent_request(case, "CM Storm Software", direct=direct)
+                self.assertEqual(triage.read_block(issue["body"])["software"], "CM Storm Software")
+                said = triage.triage(issue, "0.12.0", self.devices, upstream=upstream)
+                self.assertEqual(said["labels"][-1], "needs captures")
+                self.assertIn("You say `CM Storm Software` changes settings on it", said["comment"])
+                self.assertNotIn("please say which program", said["comment"])
+
+    def test_a_test_block_names_no_program_and_the_block_name_closes_an_audio_card(self):
+        self.assertEqual(triage.requested_software({}, triage.read_block(block("1234:0001", software="X"))), "")
+        self.assertEqual(triage.requested_software({"Official software it uses": "Old field"}, None), "Old field")
+        meta = triage.read_block(block("1b80:b50c", form="request", kind="other", brand="Other", name="GAMDIAS USB Audio Device"))
+        issue = {"title": "Device request", "body": ""}
+        saw = "HID collections:\n  interface 3, usage page 000c, usage 0001"
+        self.assertIn("GAMDIAS USB Audio Device", triage.request_names(issue, {}, saw, meta))
+        self.assertTrue(triage.is_headset_request(issue, {"What PeriHub saw": saw, "USB ID (vendor:product)": "1b80:b50c"}, "", meta))
+        self.assertFalse(triage.is_headset_request(issue, {"What PeriHub saw": saw, "USB ID (vendor:product)": "1b80:b50c"}, ""))
 
     def test_a_descriptor_that_was_not_understood_is_a_doubt(self):
         saw = STANDARD_ONLY_SAW.format(usb="1234:0005") + "\nReport descriptors (lengths in bytes, with the id byte):\n  interface 0, 70 bytes: read, not understood"

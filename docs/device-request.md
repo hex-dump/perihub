@@ -26,8 +26,10 @@ whole. This page says what is in it and why none of it is risky. The code is in
 - The last lines of the details are a **machine-readable block**, an HTML comment of one line of JSON
   (`<!-- perihub:report` … `-->`) that the triage tools read: the kind of request, the USB id, the name, the brand, how it
   connects, the PeriHub version (and the test branch of a test build), the system, the answers given and what the app
-  checked before offering the request (`input_device`, `settings_channel`). It is built in
-  `app/src/lib/machineReport.ts` and holds nothing the text above does not say.
+  checked before offering the request (`input_device`, `settings_channel`), and the program the user named for a
+  device with no settings channel (`software`). It is built in `app/src/lib/machineReport.ts`, the same builder as the
+  block of a test report, and holds nothing the text above does not say. Sent with **Send to GitHub**, it is taken out of
+  the details and put after the whole issue.
 
 A link longer than about 8000 characters is not opened by GitHub, so the app trims it in this order:
 the USB recording (the biggest part, cut short and then left out), then the raw descriptors, then the
@@ -47,8 +49,8 @@ Not every device in the list is worth a request, and the page says so before it 
   (`tools/upstream-seen.json`: OpenRazer, libratbag, rivalcfg, OpenRGB) lists its id (libratbag's Logitech ids do
   not count: its driver speaks HID++ on a vendor collection). It works as a standard mouse or keyboard and has nothing
   to configure, so there is no request button. A small link, **I'm sure its software changes settings**, still
-  opens the request: the user names the program, which goes into the form's "Official software it uses" and the
-  machine-readable block.
+  opens the request: the user names the program, which goes into the form's last box ("Official software: …") and the
+  machine-readable block (`software`), where the triage bot reads it.
 - **Anything else**, including a device with a vendor collection (usage page `ff00` and above), a collection of
   another standard page, no collection at all, or a descriptor that could not be read: the request is offered as ever.
 

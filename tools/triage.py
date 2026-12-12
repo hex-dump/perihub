@@ -82,10 +82,12 @@ LEVELS = {
 }
 
 
-# The block "Test my device" adds at the end of every report (app/src/lib/reportWizard.ts, reportBlock): an HTML comment
-# GitHub does not show, with what the triage needs as JSON. It is in the Test report box when the report goes through
-# the form's link or is pasted, and after the whole body when the app makes the issue itself. Anyone can write one, so
-# it is only read, like the rest of the issue, and its values are checked against the app's own report.
+# The block the app adds at the end of every test report and device request (app/src/lib/machineReport.ts, the one place
+# that writes it): an HTML comment GitHub does not show, with what the triage needs as JSON. It is in the Test report or
+# What PeriHub saw box when the issue goes through the form's link or is pasted, and after the whole body when the app
+# makes the issue itself (Send to GitHub). read_block is the one place that reads it: the confirmation of test reports
+# and the answer to requests (request_names, requested_software) both take what it returns. Anyone can write one, so it
+# is only read, like the rest of the issue, and its values are checked against the app's own report.
 BLOCK = re.compile(r"<!--\s*perihub:report\s*(\{.*?\})\s*-->", re.S)
 BLOCK_FORMS = {"test": "test report", "request": "device request"}
 ANSWERS = {"yes", "no", "unsure", "skipped"}
@@ -421,12 +423,21 @@ RECORD_STEPS = (
 
 
 # The same, for a request whose author already said which program changes settings on it (the app asks it of a device that
-# shows nothing to set: "Official software it uses").
+# shows nothing to set, and puts it in the block's "software"; the old form had "Official software it uses").
 RECORD_NAMED = (
     "The way to add it is a recording of {software}: in PeriHub, **Send a report** → **Record the official software** on "
     "this device, and change each setting while it records (only the device's own configuration traffic is kept). The "
     f"[capture guide]({CAPTURE_GUIDE}) explains the same by hand."
 )
+
+
+def requested_software(answers: dict[str, str], block: dict | None) -> str:
+    """The program a request says changes the device's settings: the old form's own field, else the block of a request
+    (the short form has no field for it; the app writes it in the block and in the last box, for people)."""
+    if answers.get("Official software it uses"):
+        return answers["Official software it uses"]
+    software = (block or {}).get("software") if (block or {}).get("form") == "request" else None
+    return software if isinstance(software, str) else ""
 
 
 def named(software: str) -> str:
@@ -692,13 +703,15 @@ TYPES = ("device request", "test report")
 # The brands that have a label of their own: the options of the "Brand" dropdown of the forms, and "Other".
 BRANDS = ("Logitech", "SteelSeries", "Corsair", "Razer", "ASUS")
 KINDS = ("mouse", "keyboard")  # "Receiver" has no label
-def request_names(issue: dict, answers: dict[str, str], report_text: str) -> str:
-    """What a request calls its device: the title, the model field and the "Device:" line of PeriHub's report."""
+def request_names(issue: dict, answers: dict[str, str], report_text: str, block: dict | None = None) -> str:
+    """What a request calls its device: the title, the model field, the "Device:" line of PeriHub's report and the name
+    in its block."""
     device_line = "\n".join(re.findall(r"^Device:\s*(.+)$", report_text, re.M | re.I))
-    return " ".join(part for part in (issue.get("title", ""), answers.get("Device model", ""), device_line) if part)
+    from_block = str((block or {}).get("name", "")) if (block or {}).get("form") == "request" else ""
+    return " ".join(part for part in (issue.get("title", ""), answers.get("Device model", ""), device_line, from_block) if part)
 
 
-def is_headset_request(issue: dict, answers: dict[str, str], body: str) -> bool:
+def is_headset_request(issue: dict, answers: dict[str, str], body: str, block: dict | None = None) -> bool:
     """Whether a device request is for something that is not a mouse, keyboard or receiver (a headset, an audio card, a
     game controller, a camera...), which PeriHub does not support: the app does not open such a request, this one came
     from an older app or by hand."""
@@ -708,7 +721,7 @@ def is_headset_request(issue: dict, answers: dict[str, str], body: str) -> bool:
     if re.search(r"^Kind:\s*Headset\b", report_text, re.M | re.I):
         return True
     ids = usb_ids(answers.get("USB ID (vendor:product)", "")) or report_ids(report_text)
-    return request_verdict(ids[0] if ids else "", report_text, request_names(issue, answers, report_text))[0] == "not-input"
+    return request_verdict(ids[0] if ids else "", report_text, request_names(issue, answers, report_text, block))[0] == "not-input"
 
 
 def form_type(body: str) -> str | None:
@@ -1158,7 +1171,7 @@ def triage(
         result["remove_labels"] = wrong
 
     if "device request" in labels:
-        if is_headset_request(issue, answers, issue.get("body", "")):
+        if is_headset_request(issue, answers, without_block(issue.get("body", "")), block):
             result["labels"] = [l for l in result["labels"] if l not in KINDS]
             if "wontfix" not in present and "wontfix" not in result["labels"]:
                 result["labels"].append("wontfix")
@@ -1172,7 +1185,7 @@ def triage(
                 "not planned."
             )
             return result
-        saw = answers.get("What PeriHub saw", "") or issue.get("body", "")
+        saw = answers.get("What PeriHub saw", "") or without_block(issue.get("body", ""))
         reported, typed = request_ids(answers, saw)
         if not reported and not typed:
             result["comment"] = (
@@ -1192,7 +1205,9 @@ def triage(
             # The report's ids first; the field's too, so that a documented id is never told "needs captures".
             # (Not one the catalogue has: that one is named by the note, never told "not in PeriHub".)
             ids = reported + [usb for usb in typed if usb not in reported and not (find([usb], devices) or find([usb], current))]
-            found, (comment, label) = best_next_steps(ids, latest, current, upstream or {}, branches, saw, answers.get("Official software it uses", ""))
+            found, (comment, label) = best_next_steps(
+                ids, latest, current, upstream or {}, branches, saw, requested_software(answers, block)
+            )
             if reported and found not in reported:
                 note = (
                     f"\n\nPeriHub's own report says `{reported[0]}`, which nothing PeriHub checks knows; this answer is about "

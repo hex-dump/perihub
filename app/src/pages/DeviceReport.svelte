@@ -21,8 +21,7 @@
   import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
   import GithubSend from "../components/GithubSend.svelte";
-  import { draftFromForm } from "../lib/githubDraft";
-  import { prepareForm } from "../lib/reportWizard";
+  import { issueDraft, prepareForm } from "../lib/reportWizard";
   import { userNames } from "../lib/redact";
 
   interface Props {
@@ -123,7 +122,7 @@
 
   /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
   const whole = (device: ReportDevice) =>
-    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, usbId(device) in sure));
+    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, sure[usbId(device)] ?? ""));
 
   async function request(device: ReportDevice | null) {
     pasteHint = null;
@@ -170,9 +169,12 @@
     }
   }
 
-  /** The request as it is sent from the app: every detail and the whole recording, private details hidden. */
+  /** The request as it is sent from the app: every detail and the whole recording, private details hidden, the same
+   * headings as the form and the block last (issueDraft). */
   const draftFor = (device: ReportDevice) =>
-    draftFromForm(prepareForm(deviceRequestAddress(device, version, system, recordings[usbId(device)] ?? null), "", names), system);
+    issueDraft(
+      prepareForm(deviceRequestAddress(device, version, system, recordings[usbId(device)] ?? null, sure[usbId(device)] ?? ""), "", names),
+    );
 
   /** The whole report in a text file, to attach to the request. */
   async function saveFile(device: ReportDevice) {

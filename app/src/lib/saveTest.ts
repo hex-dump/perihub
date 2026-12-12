@@ -11,10 +11,12 @@ import { errorText } from "./api";
 import { colorName } from "./g300";
 import { inEnglish, t, type MessageKey } from "./i18n/index.svelte";
 import type { Answer, Probed, Target } from "./reportWizard";
+import type { CheckResult } from "./machineReport";
+
+export type { CheckResult };
 
 /** What the test checks, by the id the report's block and tools/triage.py use. */
 export type CheckId = "write_roundtrip" | "found_again" | "kept_after_replug" | "restored" | "undo_restored";
-export type CheckResult = "passed" | "failed" | "skipped" | "n/a";
 export const CHECK_IDS: readonly CheckId[] = ["write_roundtrip", "found_again", "kept_after_replug", "restored", "undo_restored"];
 
 export type Family = "logitech-memory" | "g300" | "peripheral" | "logitech-receiver" | "corsair";

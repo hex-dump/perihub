@@ -10,7 +10,7 @@ import { blindText } from "./blind";
 import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize } from "./keyboardColors";
-import { machineReportBlock, osName, splitVersion } from "./machineReport";
+import { appFacts, type DeviceFacts, machineReport, machineReportBlock, VENDOR_BRANDS } from "./machineReport";
 import { requestVerdict } from "./requestFilter";
 
 const LOGITECH = "046d";
@@ -616,11 +616,6 @@ export function deviceKind(device: ReportDevice): DeviceKind {
   return device.collections.some((c) => c.usage_page === TELEPHONY) ? "Headset" : "Other";
 }
 
-/** The brands the forms list, by USB vendor id. */
-const BRANDS: Record<number, string> = {
-  0x046d: "Logitech", 0x1038: "SteelSeries", 0x1b1c: "Corsair", 0x1532: "Razer", 0x0b05: "ASUS",
-};
-
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
 export const MAX_URL = MAX_LINK;
@@ -718,33 +713,39 @@ export function deviceDetails(
   ].join("\n");
 }
 
-/** What a request says of its device for the tools that read it (machineReport.ts): the kind, the brand, how it
- * connects and what the app checked before the request was offered (the settings channel, and that it is a mouse or
- * keyboard). `sure`: the user said its official software changes settings although PeriHub sees no channel. */
-export function requestBlock(device: ReportDevice, version: string, system: string, sure = false): string {
-  const verdict = requestVerdict(device);
+/** What the block of a request says of a device PeriHub does not know (Test my device says the same of it). */
+export function requestFacts(device: ReportDevice): DeviceFacts {
   const name = reportDeviceName(device);
   const kind = deviceKind(device);
-  const { version: number, build } = splitVersion(version);
-  return machineReportBlock({
-    v: 1,
-    form: "request",
+  return {
     usb: reportUsbId(device),
     receiver: null,
     slot: null,
     kind: /receiver|dongle/i.test(name) ? "receiver" : kind === "Mouse" ? "mouse" : kind === "Keyboard" ? "keyboard" : "other",
-    brand: BRANDS[device.vendor_id] ?? "Other",
+    brand: VENDOR_BRANDS[device.vendor_id] ?? "Other",
     name,
     connection: device.bus === "Bluetooth" ? "bluetooth" : "usb",
-    version: number,
-    build,
-    os: osName(system),
-    answers: sure ? { software_changes_settings: "yes" } : {},
-    checks: {
-      input_device: verdict.kind === "not-input" ? "failed" : "passed",
-      settings_channel: verdict.kind === "ask" ? "passed" : "failed",
-    },
-  });
+  };
+}
+
+/** What a request says of its device for the tools that read it (machineReport.ts): the kind, the brand, how it
+ * connects and what the app checked before the request was offered (the settings channel, and that it is a mouse or
+ * keyboard). `software`: the program the user says changes its settings although PeriHub sees no channel. */
+export function requestBlock(device: ReportDevice, version: string, system: string, software = ""): string {
+  const verdict = requestVerdict(device);
+  return machineReportBlock(
+    machineReport(
+      "request",
+      requestFacts(device),
+      appFacts(version, system),
+      software ? { software_changes_settings: "yes" } : {},
+      {
+        input_device: verdict.kind === "not-input" ? "failed" : "passed",
+        settings_channel: verdict.kind === "ask" ? "passed" : "failed",
+      },
+      { software },
+    ),
+  );
 }
 
 /** Above a USB recording made by "Record the official software" (docs/captures.md). */
@@ -765,6 +766,9 @@ export function deviceRequestUrl(
   return deviceRequestLink(device, version, system, recording, false, software).url;
 }
 
+/** How a request names the program the user said changes the device's settings, in the form's last box. */
+export const SOFTWARE_LINE = "Official software: ";
+
 /** The device request form's address with these details, however long. */
 function requestAddress(device: ReportDevice, details: string, software = ""): string {
   const name = reportDeviceName(device);
@@ -775,8 +779,9 @@ function requestAddress(device: ReportDevice, details: string, software = ""): s
     // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
     ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
     "usb-id": reportUsbId(device),
-    ...(software ? { software } : {}),
     details,
+    // The short form has one box for what else the device can do and its official software.
+    ...(software ? { features: SOFTWARE_LINE + software } : {}),
   };
   const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
   return DEVICE_REQUEST_FORM + "&" + query.join("&");
@@ -791,14 +796,14 @@ export function deviceRequestAddress(
   recording: string | null = null,
   software = "",
 ): string {
-  const block = requestBlock(device, version, system, software !== "");
+  const block = requestBlock(device, version, system, software);
   return requestAddress(device, deviceDetails(device, version, system, true, recording, true, block), software);
 }
 
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
  * does not fit in one box either, so the note in the details says to attach it as a file. `software`: the program
  * the user says changes the device's settings, for a device PeriHub sees no settings channel on (it goes into the
- * form's "Official software it uses" and the machine-readable block). */
+ * form's "Anything else it can do, and its official software" and the machine-readable block). */
 export function deviceRequestLink(
   device: ReportDevice,
   version: string,
@@ -808,7 +813,7 @@ export function deviceRequestLink(
   software = "",
 ): { url: string; shortened: boolean } {
   const note = attach ? SHORTENED_ATTACH : SHORTENED;
-  const block = requestBlock(device, version, system, software !== "");
+  const block = requestBlock(device, version, system, software);
   const link = (details: string) => requestAddress(device, details, software);
   const full = link(deviceDetails(device, version, system, true, recording, true, block));
   if (fitsGithubLink(full)) return { url: full, shortened: false };

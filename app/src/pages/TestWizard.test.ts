@@ -267,15 +267,17 @@ describe("the test wizard", () => {
     github.githubCreateIssue.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77" });
     await toPreview();
     await click("Next");
-    await click("Next");
     await settle();
     expect(screen.getByRole("button", { name: "Open the form instead" })).toBeTruthy();
     await click("Send to GitHub");
     await settle();
     const [title, body] = github.githubCreateIssue.mock.calls[0] as [string, string];
     expect(title).toContain("ASUS ROG Keris");
-    expect(body).toContain("### Test report");
-    expect(body).toContain("### What PeriHub shows correctly");
+    expect(body).toContain("### Device type\n\nMouse\n\n### Test report");
+    expect(body).toContain("### What is wrong or missing");
+    // The block once, after the whole issue, with the answers.
+    expect(body).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"test","usb":"0b05:195c".*\n-->$/);
+    expect(body.split("perihub:report")).toHaveLength(2);
     expect(body).toContain("/home/[user]/.config/perihub");
     expect(body).not.toContain("/home/ann");
     // Exactly what was sent was on screen.
@@ -328,7 +330,7 @@ describe("the test wizard", () => {
     await click("Next");
     await click("Next");
     const preview = document.body.textContent ?? "";
-    expect(preview).toContain("Official software it uses");
+    expect(preview).toContain("Anything else it can do, and its official software");
     expect(preview).toContain("Logitech G HUB");
     expect(document.querySelector("pre.report")?.textContent).toContain('"software_changes_settings":"yes"');
   });

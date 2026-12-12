@@ -10,15 +10,15 @@
   import ManualCopy from "../components/ManualCopy.svelte";
   import NoChannel from "../components/NoChannel.svelte";
   import GithubSend from "../components/GithubSend.svelte";
-  import { draftFromForm } from "../lib/githubDraft";
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
+  import { machineReportBlock } from "../lib/machineReport";
   import { deviceRequestAddress, reportVersion } from "../lib/testReport";
   import { stateStatus } from "../lib/status";
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
   import {
-    answerMap, answersText, candidates, formAddress, formUrl, needsPaste, prepareForm, questions, readDevice, reportBlock,
+    answerMap, answersText, candidates, formAddress, formUrl, issueDraft, needsPaste, prepareForm, questions, readDevice,
     reportMeta, reportText, stateText, type Answer, type Candidate, type Probed, type Reading,
   } from "../lib/reportWizard";
   import {
@@ -60,7 +60,7 @@
     "usb-id": "USB ID",
     report: "Test report",
     details: "What PeriHub saw",
-    software: "Official software it uses",
+    features: "Anything else it can do, and its official software",
   };
   const ANSWERS: Exclude<Answer, "skipped">[] = ["yes", "no", "unsure"];
   /** The list of other devices is taken again while the first step is open, as devices come and go. */
@@ -148,9 +148,11 @@
       .filter(Boolean)
       .join("\n\n"),
   );
+  /** The block of a test report. A request has its own in its details (testReport.ts, requestBlock), with what the app
+   * checked before offering it: prepareForm takes that one out and puts it last. */
   const block = $derived(
-    probed && appVersion
-      ? reportBlock(reportMeta(probed.candidate, { version: appVersion, build, system }, answerMap(qs, answers), checks, plan?.family))
+    probed && appVersion && probed.candidate.target.type !== "unknown"
+      ? machineReportBlock(reportMeta(probed.candidate, { version: appVersion, build, system }, answerMap(qs, answers), checks, plan?.family))
       : "",
   );
   const form = $derived(
@@ -165,15 +167,21 @@
       : null,
   );
   const paste = $derived(form ? needsPaste(form) : false);
-  /** What "Send to GitHub" sends. A device request goes whole: the link's limit, which shortens its details in the
-   * form above, does not apply to an issue sent from the app. */
+  /** What "Send to GitHub" sends, with the same headings as the form and the block last (issueDraft). A device request
+   * goes whole: the link's limit, which shortens its details in the form above, does not apply to an issue sent from
+   * the app. */
   const draft = $derived.by(() => {
-    if (!form) return null;
+    if (!form || !probed) return null;
+    const tg = probed.candidate.target;
     const sending =
-      probed && unknownDevice
-        ? prepareForm(deviceRequestAddress(unknownDevice, version, system, recorded, sure[probed.candidate.id] ?? ""), extra, names)
+      tg.type === "unknown"
+        ? prepareForm(
+            deviceRequestAddress(tg.device, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
+            extra,
+            names,
+          )
         : form;
-    return draftFromForm(sending, system);
+    return issueDraft(sending);
   });
   /** The issue can be sent from here: the form is then the second choice. */
   let canSend = $state(false);
