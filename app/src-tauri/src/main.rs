@@ -9,6 +9,7 @@ mod commands;
 mod flatpak;
 mod game_lighting;
 mod key_access;
+mod led_map_files;
 mod logfile;
 mod macro_files;
 mod qmk_access;
@@ -347,6 +348,13 @@ fn main() {
             commands::peripheral_undo,
             commands::peripheral_set_blind,
             commands::peripheral_put_back_blind,
+            commands::led_maps,
+            commands::led_map_get,
+            commands::led_map_select,
+            commands::led_map_save,
+            commands::led_map_delete,
+            commands::led_map_parse,
+            commands::led_map_text,
             commands::corsair_set_lighting,
             commands::corsair_lighting_off,
             commands::corsair_keep_lighting,
@@ -380,6 +388,8 @@ fn main() {
             soft_macros::soft_stop_all,
             soft_macros::soft_grant_access,
             soft_macros::soft_revoke_access,
+            led_map_files::led_map_export,
+            led_map_files::led_map_import,
             macro_files::macro_export,
             macro_files::macro_import,
             updates::update_check,
