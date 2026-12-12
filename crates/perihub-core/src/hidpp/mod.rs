@@ -759,6 +759,8 @@ pub struct HidppDevice {
     trace_until: Option<Instant>,
     /// When the device last answered a request (an error it sends back counts: it answered).
     last_answer: Option<Instant>,
+    /// Nothing is sent to the device before then (see [`Self::hold_requests_for`]).
+    quiet_until: Option<Instant>,
 }
 
 impl HidppDevice {
@@ -830,6 +832,7 @@ impl HidppDevice {
             bus,
             trace_until: None,
             last_answer: None,
+            quiet_until: None,
         };
         let (major, _) = device.protocol_version()?;
         if major < 2 {
@@ -901,6 +904,13 @@ impl HidppDevice {
 
     pub fn tracing_requests(&self) -> bool {
         self.trace_until.is_some_and(|until| Instant::now() < until)
+    }
+
+    /// Sends nothing to the device for `duration` from now: the next request waits until then. After a profile
+    /// switch the mouse loads the new profile, and the firmware's own profile button sends nothing to it meanwhile
+    /// (issue #124).
+    pub fn hold_requests_for(&mut self, duration: Duration) {
+        self.quiet_until = Some(Instant::now() + duration);
     }
 
     /// How long ago the device last answered a request, if it ever did.
@@ -976,12 +986,36 @@ impl HidppDevice {
         read: bool,
         timeout: Duration,
     ) -> Result<[u8; 16]> {
+        if let Some(until) = self.quiet_until.take() {
+            let wait = until.saturating_duration_since(Instant::now());
+            if !wait.is_zero() {
+                std::thread::sleep(wait);
+            }
+        }
         let bus = std::sync::Arc::clone(&self.bus);
         let _turn = receiver::take_turn(&bus);
         let sent = Instant::now();
+        let answered_before = self.last_answer;
         let result = self.transact_in_turn(index, function, params, read, timeout);
         if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
             self.last_answer = Some(Instant::now());
+        }
+        // A request the device did not answer, while (behind a receiver) the receiver still says it is there, gets a
+        // line in the log even when nothing is traced: a mouse that stops answering without leaving its receiver
+        // showed nothing before (issue #124).
+        if !self.tracing_requests()
+            && let Err(error @ Error::Timeout) = &result
+        {
+            let last = answered_before.map_or_else(
+                || "it has not answered yet".to_string(),
+                |at| format!("its last answer came {} ms before", at.elapsed().as_millis()),
+            );
+            log::info!(
+                "{}: HID++ {} function {function}: {error} after {} ms; {last}",
+                self.label,
+                self.feature_at(index),
+                sent.elapsed().as_millis()
+            );
         }
         if self.tracing_requests() {
             let outcome = match &result {
