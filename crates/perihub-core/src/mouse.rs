@@ -71,6 +71,10 @@ pub struct MouseInfo {
     /// receiver, a tested memory format is saved to as an experimental feature in the interface only (see
     /// [`support`]); any other memory, and the command line, only read it.
     pub bluetooth: Option<u16>,
+    /// A tester saved to this model over Bluetooth ([`confirmed::BLUETOOTH`], the G604 of issue #43). It changes what
+    /// the interface and the test report say, not how saves work: they stay experimental over the radio, with the
+    /// No warranty box, the read-back and the 15-second undo.
+    pub bluetooth_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
@@ -339,6 +343,9 @@ pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
 }
 
+/// The USB vendor id of Logitech, the first of a Bluetooth confirmation's ids.
+const LOGITECH_VENDOR: u16 = 0x046d;
+
 /// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`.
 pub fn bluetooth_support(model: &MouseModel, onboard: &OnboardInfo, untested_saves: bool) -> Support {
     let support = support(model, onboard, true, untested_saves);
@@ -518,6 +525,8 @@ impl MouseTask {
             pending_undo: false,
             receiver: dev.is_behind_receiver(),
             bluetooth: if dev.is_over_bluetooth() { model.bluetooth_id } else { None },
+            bluetooth_confirmed: dev.is_over_bluetooth()
+                && model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id)),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.writable_format,
@@ -3757,6 +3766,8 @@ mod tests {
         let info = task.info.clone();
         assert_eq!((info.model.as_str(), info.bluetooth, info.receiver), ("G604", Some(0xB024), false));
         assert!(info.verified && info.writable && info.experimental && info.writable_format);
+        // A tester confirmed saving over Bluetooth (issue #43): the level shown changes, the safeties do not.
+        assert!(info.bluetooth_confirmed);
         assert_eq!((info.dpi.min, info.dpi.max, info.dpi.step), (100, 25600, 50));
         assert_eq!(info.report_rates_ms, [1, 2, 4, 8]);
         assert_eq!(info.profile_list, ProfileList::Own);

@@ -114,6 +114,9 @@
       <span class="muted small">{t("mouse.perf.pollingSub")}</span>
     </div>
     <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
+    {#if typeof info.bluetooth === "number"}
+      <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
+    {/if}
     {#if info.report_rates_ms.length > 0}
       <div class="segmented mono">
         {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}

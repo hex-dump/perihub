@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "yalnızca farenin kendi bildirdiği DPI ve yoklama hızı değerlerini kabul eder, her yazmadan önce bir yedek kaydeder ve yazılan her şeyi geri okur. Her kayıttan sonra değişikliklerin tutulup tutulmayacağını sorar ve 15 saniye yanıt gelmezse yedeği kendiliğinden geri koyar. Bundan önce PeriHub kapatılırsa ya da fare çıkarılırsa, bunu fare bir sonraki bağlandığında yapar. Bluetooth üzerinden pil %15'in altındaysa kayıt yapmaz.",
   "dialogs.experimental.offBluetooth": "profilleri etkinleştirme ya da devre dışı bırakma; PeriHub bunu yalnızca USB kablosuyla yapar.",
   "dialogs.experimental.noteBluetooth": "PeriHub bunu yalnızca {model} cihazına Bluetooth üzerinden ilk kaydınızdan önce sorar. Çalışsa da çalışmasa da lütfen bir fare test raporu gönderin.",
+  "dialogs.experimental.introBluetoothConfirmed": "Bir test kullanıcısı PeriHub ile {model} fareye Bluetooth üzerinden kaydetti (profil biçimi {profileFormat}, {sectorSize} baytlık sektörler) ve çalıştı. Telsiz bağlantı üzerinden kaydetme deneysel bir özellik olarak kalır, bu yüzden aşağıdaki korumalar açık kalır.",
+  "dialogs.experimental.noteBluetoothConfirmed": "PeriHub bunu yalnızca {model} fareye Bluetooth üzerinden ilk kaydetmenizden önce sorar.",
   "dialogs.cancel": "Vazgeç",
   "dialogs.close": "Kapat",
   "dialogs.notice.details": "Ayrıntılar",
