@@ -108,6 +108,8 @@ fn main() {
         .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
+    // A panic in a device's thread or in game lighting goes to the log file too, so test reports show it.
+    perihub_core::sync::log_panics();
     let mut args: Vec<String> = std::env::args().collect();
     // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
     if store::started_by_startup_task() {

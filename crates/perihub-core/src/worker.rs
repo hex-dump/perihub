@@ -29,14 +29,32 @@ impl<T> Clone for Worker<T> {
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Marks the worker dead when its thread ends, also when it ends in a panic: a worker that stayed "alive" after a
+/// panic in a request or a tick kept the device on the page while every command to it failed, until it was unplugged.
+/// Once it is dead the manager drops it and opens the device again.
+struct Alive {
+    flag: Arc<AtomicBool>,
+    name: String,
+}
+
+impl Drop for Alive {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            log::error!("the thread of {} panicked: the device is opened again", self.name);
+        }
+        self.flag.store(false, Ordering::SeqCst);
+    }
+}
+
 impl<T: DeviceTask> Worker<T> {
     pub fn spawn(name: &str, mut task: T) -> Self {
         let (tx, rx) = mpsc::channel::<Job<T>>();
         let alive = Arc::new(AtomicBool::new(true));
-        let flag = alive.clone();
+        let guard = Alive { flag: alive.clone(), name: name.to_string() };
         thread::Builder::new()
             .name(name.to_string())
             .spawn(move || {
+                let _alive = guard;
                 let mut wait = Duration::ZERO;
                 loop {
                     let received = rx.recv_timeout(wait);
@@ -55,7 +73,6 @@ impl<T: DeviceTask> Worker<T> {
                         }
                     }
                 }
-                flag.store(false, Ordering::SeqCst);
             })
             .expect("failed to start the device thread");
         Self { tx, alive }
@@ -72,18 +89,119 @@ impl<T: DeviceTask> Worker<T> {
 
     /// Runs `f` on the device's thread and waits for its result.
     pub fn call<R: Send + 'static>(&self, f: impl FnOnce(&mut T) -> Result<R> + Send + 'static) -> Result<R> {
+        self.call_within(CALL_TIMEOUT, f)
+    }
+
+    fn call_within<R: Send + 'static>(
+        &self,
+        timeout: Duration,
+        f: impl FnOnce(&mut T) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
         let (reply_tx, reply_rx) = mpsc::channel();
         self.tx
             .send(Box::new(move |task| {
                 let _ = reply_tx.send(f(task));
             }))
             .map_err(|_| Error::NotConnected)?;
-        match reply_rx.recv_timeout(CALL_TIMEOUT) {
+        match reply_rx.recv_timeout(timeout) {
             Ok(result) => result,
             Err(RecvTimeoutError::Timeout) => Err(Error::Timeout),
-            // The thread ended (the device went away) before it ran `f`: that is no slow answer. App profiles
-            // logged "did not respond in time" for a mouse that was already gone (issue #124).
+            // The thread ended (the device went away, or the request panicked) before `f` answered: that is no slow
+            // answer. App profiles logged "did not respond in time" for a mouse that was already gone (issue #124).
             Err(RecvTimeoutError::Disconnected) => Err(Error::NotConnected),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    /// A device task that counts its ticks, and panics in its tick when told to.
+    #[derive(Default)]
+    struct Fake {
+        ticks: Arc<Mutex<u32>>,
+        panic_in_tick: Arc<AtomicBool>,
+        value: u32,
+    }
+
+    impl DeviceTask for Fake {
+        fn tick(&mut self) -> Result<Duration> {
+            *self.ticks.lock().unwrap() += 1;
+            if self.panic_in_tick.load(Ordering::SeqCst) {
+                panic!("a tick went wrong");
+            }
+            Ok(Duration::from_millis(20))
+        }
+    }
+
+    fn wait_until(what: &str, mut ok: impl FnMut() -> bool) {
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end {
+            if ok() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        panic!("timed out waiting for {what}");
+    }
+
+    #[test]
+    fn requests_run_on_the_device_thread_in_order() {
+        let worker = Worker::spawn("test-order", Fake::default());
+        worker
+            .call(|t| {
+                t.value += 1;
+                Ok(())
+            })
+            .unwrap();
+        worker
+            .call(|t| {
+                t.value *= 10;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(worker.call(|t| Ok(t.value)).unwrap(), 10);
+        assert_eq!(
+            worker.call(|_| Err::<(), _>(Error::Invalid("refused".into()))).unwrap_err().to_string(),
+            "invalid value: refused"
+        );
+        assert!(worker.is_alive() && worker.same(&worker.clone()));
+    }
+
+    #[test]
+    fn a_panic_in_a_request_ends_the_worker_and_marks_it_dead() {
+        let worker = Worker::spawn("test-request-panic", Fake::default());
+        let answer = worker.call(|_| -> Result<()> { panic!("an answer was shorter than documented") });
+        assert!(matches!(answer, Err(Error::NotConnected)), "{answer:?}");
+        wait_until("the worker to be marked dead", || !worker.is_alive());
+        // Every later request says so at once, instead of waiting for an answer that never comes.
+        assert!(matches!(worker.call(|t| Ok(t.value)), Err(Error::NotConnected)));
+    }
+
+    #[test]
+    fn a_panic_in_a_tick_marks_the_worker_dead() {
+        let fake = Fake::default();
+        let (ticks, panic_now) = (fake.ticks.clone(), fake.panic_in_tick.clone());
+        let worker = Worker::spawn("test-tick-panic", fake);
+        wait_until("a tick", || *ticks.lock().unwrap() > 0);
+        assert!(worker.is_alive());
+        panic_now.store(true, Ordering::SeqCst);
+        wait_until("the worker to be marked dead", || !worker.is_alive());
+        assert!(matches!(worker.call(|t| Ok(t.value)), Err(Error::NotConnected)));
+    }
+
+    #[test]
+    fn a_device_that_stops_answering_ends_the_worker() {
+        struct Gone;
+        impl DeviceTask for Gone {
+            fn tick(&mut self) -> Result<Duration> {
+                Err(Error::Unreachable)
+            }
+        }
+        let worker = Worker::spawn("test-gone", Gone);
+        wait_until("the worker to end", || !worker.is_alive());
     }
 }
