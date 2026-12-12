@@ -357,10 +357,59 @@ def vendor_interface(saw: str) -> bool | None:
     return any(p >= 0xFF00 for p in pages) if pages else None
 
 
+# What a request for a device can be: "ask" (a request makes sense), "no-channel" (only plain collections, no project knows
+# the id: it works as a standard mouse or keyboard and has nothing to configure) or "not-input" (not a mouse, keyboard
+# or receiver: headset, audio, game controller, camera). The same rules as requestVerdict in app/src/lib/requestFilter.ts,
+# which keeps the app from opening such a request at all; both are tested with tools/request-filter-cases.json (a change
+# to one needs the other). The app only ever says "no-channel" with a way to go on anyway, so a request that has one
+# arrives with the program the user named, and is answered for it.
+GENERIC_DESKTOP, CONSUMER, TELEPHONY, DIGITIZER = 0x01, 0x0C, 0x0B, 0x0D
+MOUSE_KEYBOARD_USAGES = {0x02, 0x06, 0x07}  # mouse, keyboard, keypad (the generic desktop page)
+PLAIN_DESKTOP_USAGES = {0x00, 0x01, 0x02, 0x06, 0x07, 0x80}  # + pointer and system control: what a plain device lists
+OTHER_DESKTOP_USAGES = {0x04, 0x05}  # joystick, gamepad
+HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earphones?|earbuds?|microphones?)\b", re.I)
+OTHER_WORDS = re.compile(
+    r"\b(audio|sound|speakers?|soundbar|dac|webcam|camera|video|storage|flash drive|card reader|gamepad|joystick|dualshock|dualsense)\b",
+    re.I,
+)
+DESCRIPTOR_OK = re.compile(r"^\s*(?:interface (-?\d+)|no interface number), \d+ bytes: (.+?)\s*$", re.I | re.M)
+DESCRIPTOR_NOT_READ = re.compile(r"^\s*(?:interface (-?\d+)|no interface number): not read\s*$", re.I | re.M)
+
+
+def seen_whole(saw: str) -> bool:
+    """Whether every interface "What PeriHub saw" lists has its report descriptor read and understood (or has no line for
+    one): when it failed, a vendor collection may be in it, unseen."""
+    listed = {int(i or -1) for i, _, _ in platforms.COLLECTION_LINE.findall(saw or "")}
+    good, bad = set(), set()
+    for interface, rest in DESCRIPTOR_OK.findall(saw or ""):
+        (bad if rest.strip().lower() == "read, not understood" else good).add(int(interface or -1))
+    bad |= {int(i or -1) for i in DESCRIPTOR_NOT_READ.findall(saw or "")}
+    return all(i in good or i not in bad for i in listed)
+
+
+def request_verdict(usb: str, saw: str, names: str = "", upstream: dict[str, list[str]] | None = None) -> tuple[str, bool]:
+    """("ask" | "no-channel" | "not-input", whether it is a headset) for a request: what "What PeriHub saw" shows
+    (collections, and descriptors when it has them), the names it is given, and the projects that list the id. Not
+    libratbag for a Logitech id: its driver speaks HID++ on a vendor collection, so a device without one is not its."""
+    pages = [(page, usage) for _, page, usage in platforms.collections_of(saw)]
+    is_input = any(page == GENERIC_DESKTOP and usage in MOUSE_KEYBOARD_USAGES for page, usage in pages)
+    if HEADSET_WORDS.search(names) or (not is_input and any(page == TELEPHONY for page, _ in pages)):
+        return "not-input", True
+    other_page = any((page == GENERIC_DESKTOP and usage in OTHER_DESKTOP_USAGES) or page == DIGITIZER for page, usage in pages)
+    if not is_input and pages and (OTHER_WORDS.search(names) or other_page):
+        return "not-input", False
+    plain = all((page == GENERIC_DESKTOP and usage in PLAIN_DESKTOP_USAGES) or page == CONSUMER for page, usage in pages)
+    projects = [p for p in listed_by(usb, upstream or {}) if not (p == "libratbag" and usb.startswith(LOGITECH + ":"))]
+    if not pages or not plain or not seen_whole(saw) or projects:
+        return "ask", False
+    return "no-channel", False
+
+
 # A device with only standard collections (mouse, keyboard, media keys): usually a plain device, nothing to set.
 NO_VENDOR_INTERFACE = (
     "What PeriHub saw has only standard interfaces (mouse, keyboard, media keys) and no vendor-specific one, which "
-    "is the channel configurable devices usually use, so there may be nothing PeriHub can change on it."
+    "is the channel configurable devices usually use: it works as a standard mouse or keyboard, and there may be "
+    "nothing PeriHub can change on it."
 )
 # How to send what the official software does: the recorder in the app (0.9.6 and newer), or the guide.
 RECORD_STEPS = (
@@ -369,6 +418,20 @@ RECORD_STEPS = (
     "**Record the official software** on this device, and change each setting while it records (only the device's "
     f"own configuration traffic is kept). The [capture guide]({CAPTURE_GUIDE}) explains the same by hand."
 )
+
+
+# The same, for a request whose author already said which program changes settings on it (the app asks it of a device that
+# shows nothing to set: "Official software it uses").
+RECORD_NAMED = (
+    "The way to add it is a recording of {software}: in PeriHub, **Send a report** → **Record the official software** on "
+    "this device, and change each setting while it records (only the device's own configuration traffic is kept). The "
+    f"[capture guide]({CAPTURE_GUIDE}) explains the same by hand."
+)
+
+
+def named(software: str) -> str:
+    """A program a request names, safe to put in the bot's comment: one line, no markup, no mention."""
+    return " ".join((software or "").replace("`", "").replace("@", "").split())[:80]
 
 
 def branch_with(usb: str, branches: dict[str, list[dict]] | None) -> str | None:
@@ -424,9 +487,11 @@ def next_steps(
     upstream: dict[str, list[str]],
     branches: dict[str, list[dict]] | None = None,
     saw: str = "",
+    software: str = "",
 ) -> tuple[str, str]:
     """What happens next for a device PeriHub does not know: the answer and the label.
-    Only the fact that a project lists the id is used from it (or, for Logitech, that the device speaks HID++)."""
+    Only the fact that a project lists the id is used from it (or, for Logitech, that the device speaks HID++).
+    `software`: the program the request says changes settings on it, which the app asks for when it shows nothing to set."""
     projects = listed_by(usb, upstream)
     brand = driver_brand(usb.split(":")[0], devices)
     branch = branch_with(usb, branches)
@@ -488,10 +553,16 @@ def next_steps(
             f"directly**, as **read-only or experimental**. {TEST_BUILD_STEPS}",
             "ready to add",
         )
-    if vendor is False and not projects:
+    if request_verdict(usb, saw, "", upstream)[0] == "no-channel" and not projects:
+        program = "`" + named(software) + "`" if named(software) else ""
+        steps = (
+            f"You say {program} changes settings on it, so it may have a channel PeriHub does not see. "
+            + RECORD_NAMED.format(software=program)
+            if program
+            else RECORD_STEPS
+        )
         return (
-            f"Thanks! `{usb}` is not in PeriHub {latest}. {NO_VENDOR_INTERFACE} {RECORD_STEPS} Until then PeriHub "
-            "sends nothing to it.",
+            f"Thanks! `{usb}` is not in PeriHub {latest}. {NO_VENDOR_INTERFACE} {steps} Until then PeriHub sends nothing to it.",
             "needs captures",
         )
     # An id a project lists never gets "needs captures" nor "no documentation". The one case that is not "ready to
@@ -609,10 +680,11 @@ def best_next_steps(
     upstream: dict[str, list[str]],
     branches: dict[str, list[dict]] | None,
     saw: str,
+    software: str = "",
 ) -> tuple[str, tuple[str, str]]:
     """next_steps for the first of the ids that can be added (a test branch, a project, a family), else for the
     first one: a request with several ids is not told "needs captures" for one while another is documented."""
-    answers = [(usb, next_steps(usb, latest, devices, upstream, branches, saw)) for usb in ids]
+    answers = [(usb, next_steps(usb, latest, devices, upstream, branches, saw, software)) for usb in ids]
     return next((a for a in answers if a[1][1] == "ready to add"), answers[0])
 
 
@@ -620,23 +692,23 @@ TYPES = ("device request", "test report")
 # The brands that have a label of their own: the options of the "Brand" dropdown of the forms, and "Other".
 BRANDS = ("Logitech", "SteelSeries", "Corsair", "Razer", "ASUS")
 KINDS = ("mouse", "keyboard")  # "Receiver" has no label
-HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earbuds?|microphones?)\b", re.I)
-TELEPHONY_COLLECTION = re.compile(r"usage page 000b\b", re.I)
-STANDARD_INPUT_COLLECTION = re.compile(r"usage page 0001,\s*usage 000[26]\b", re.I)
+def request_names(issue: dict, answers: dict[str, str], report_text: str) -> str:
+    """What a request calls its device: the title, the model field and the "Device:" line of PeriHub's report."""
+    device_line = "\n".join(re.findall(r"^Device:\s*(.+)$", report_text, re.M | re.I))
+    return " ".join(part for part in (issue.get("title", ""), answers.get("Device model", ""), device_line) if part)
 
 
 def is_headset_request(issue: dict, answers: dict[str, str], body: str) -> bool:
-    """Whether a device request asks for a headset or audio device, which PeriHub does not support."""
+    """Whether a device request is for something that is not a mouse, keyboard or receiver (a headset, an audio card, a
+    game controller, a camera...), which PeriHub does not support: the app does not open such a request, this one came
+    from an older app or by hand."""
     saw = answers.get("What PeriHub saw", "")
     # Pasted reports (from_form=False) keep their PeriHub lines in the issue body instead of a form field.
     report_text = saw or (body or "")
     if re.search(r"^Kind:\s*Headset\b", report_text, re.M | re.I):
         return True
-    if TELEPHONY_COLLECTION.search(report_text) and not STANDARD_INPUT_COLLECTION.search(report_text):
-        return True
-    device_line = "\n".join(re.findall(r"^Device:\s*(.+)$", report_text, re.M | re.I))
-    names = " ".join(part for part in (issue.get("title", ""), answers.get("Device model", ""), device_line) if part)
-    return bool(HEADSET_WORDS.search(names))
+    ids = usb_ids(answers.get("USB ID (vendor:product)", "")) or report_ids(report_text)
+    return request_verdict(ids[0] if ids else "", report_text, request_names(issue, answers, report_text))[0] == "not-input"
 
 
 def form_type(body: str) -> str | None:
@@ -1095,8 +1167,9 @@ def triage(
                 result["remove_labels"] = sorted(set(result.get("remove_labels", [])) | set(stale))
             result["close"] = "not_planned"
             result["comment"] = (
-                "Thanks for the request! PeriHub is only for **mice, keyboards, and their receivers** — headsets "
-                "and other audio devices are out of scope, so this issue is being closed as not planned."
+                "Thanks for the request! PeriHub is only for **mice, keyboards, and their receivers** — headsets, "
+                "audio devices, game controllers, cameras and the like are out of scope, so this issue is being closed as "
+                "not planned."
             )
             return result
         saw = answers.get("What PeriHub saw", "") or issue.get("body", "")
@@ -1119,7 +1192,7 @@ def triage(
             # The report's ids first; the field's too, so that a documented id is never told "needs captures".
             # (Not one the catalogue has: that one is named by the note, never told "not in PeriHub".)
             ids = reported + [usb for usb in typed if usb not in reported and not (find([usb], devices) or find([usb], current))]
-            found, (comment, label) = best_next_steps(ids, latest, current, upstream or {}, branches, saw)
+            found, (comment, label) = best_next_steps(ids, latest, current, upstream or {}, branches, saw, answers.get("Official software it uses", ""))
             if reported and found not in reported:
                 note = (
                     f"\n\nPeriHub's own report says `{reported[0]}`, which nothing PeriHub checks knows; this answer is about "

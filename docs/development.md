@@ -214,6 +214,14 @@ and comes with the next release. The ids are read from PeriHub's own report in t
 found by any of the catalogue's ids: its USB ids, its `wireless_id` (behind a Logitech receiver) and its
 `bluetooth_id`; a mouse is preferred to the receiver it is paired with.
 
+What a request for a device can be is decided by `request_verdict` in `tools/triage.py` and by `requestVerdict` in
+`app/src/lib/requestFilter.ts`, which keeps the app from opening a request at all for a device that is not a mouse,
+keyboard or receiver, or that shows only plain collections and no project lists (see
+[device-request.md](device-request.md)). The two have the same rules and are tested with the same cases
+(`tools/request-filter-cases.json`, run by `tools/test_triage.py` and `app/src/lib/requestFilter.test.ts`): change
+one, and the other. A request that is not for an input device is closed as not planned; one with no settings channel
+is answered with what was seen (and, when the app asked for it, the program the author named).
+
 ## Releasing
 
 ```sh

@@ -1445,6 +1445,94 @@ class StandardInterfacesOnly(unittest.TestCase):
         self.assertNotIn("maintainer will look", result["comment"])
         self.assertEqual(result["labels"][-1], "needs captures")
 
+class RequestFilter(unittest.TestCase):
+    """What a request for a device can be (request_verdict): the cases of tools/request-filter-cases.json, which
+    app/src/lib/requestFilter.test.ts runs against the app's own rules. The first eight are real requests (#260, #95, #93,
+    #86, #199, #175, #261, #69) with the blocks the app sent."""
+
+    cases = json.loads((ROOT / "tools/request-filter-cases.json").read_text())["cases"]
+    devices = StandardInterfacesOnly.devices
+
+    @staticmethod
+    def parts(case):
+        saw = "\n".join(case["saw"])
+        names = " ".join(re.findall(r"^Device:\s*(.+)$", saw, re.M))
+        return saw, names, {project: [case["usb"]] for project in case["upstream"]}
+
+    def issue(self, case, software=None):
+        saw, names, _ = self.parts(case)
+        body = (
+            answer("Device model", names) + answer("USB ID (vendor:product)", case["usb"])
+            + answer("What PeriHub saw", "```text\n" + saw + "\n```")
+            + (answer("Official software it uses", software) if software else "")
+        )
+        return {"number": 3, "title": "Device request: " + names, "labels": [{"name": "device request"}], "body": body}
+
+    def test_the_verdict_of_every_case(self):
+        for case in self.cases:
+            with self.subTest(case["name"]):
+                saw, names, upstream = self.parts(case)
+                kind, headset = triage.request_verdict(case["usb"], saw, names, upstream)
+                self.assertEqual(kind, case["verdict"])
+                self.assertEqual(headset, case.get("headset", False))
+
+    def test_what_the_bot_does_with_each_case(self):
+        for case in self.cases:
+            with self.subTest(case["name"]):
+                _, _, upstream = self.parts(case)
+                result = triage.triage(self.issue(case), "0.12.0", self.devices, upstream=upstream)
+                expected = case["triage"]
+                self.assertEqual(result.get("close"), expected.get("close"))
+                if "label" in expected:
+                    self.assertEqual(result["labels"][-1], expected["label"])
+                if "close" in expected:
+                    self.assertIn("wontfix", result["labels"])
+                    self.assertIn("mice, keyboards, and their receivers", result["comment"])
+                elif "says" in expected:
+                    self.assertIn(expected["says"], result["comment"])
+                if "lacks" in expected:
+                    self.assertNotIn(expected["lacks"], result["comment"])
+
+    def test_the_real_ids_are_where_the_cases_say_in_the_projects_lists(self):
+        # The cases declare which projects list a real id; the file the app and the bot use must say the same.
+        upstream = real_upstream()
+        for case in self.cases[:8]:
+            with self.subTest(case["usb"]):
+                self.assertEqual(sorted(triage.listed_by(case["usb"], upstream)), sorted(case["upstream"]))
+
+    def test_issue_261_and_69_stay_requestable(self):
+        # A keyboard with only plain collections is no-channel (the app offers its request behind "I'm sure its software
+        # changes settings"), one with a vendor collection is asked for as ever, whatever the bot makes of the rest.
+        by_issue = {c["issue"]: c for c in self.cases if c["issue"]}
+        self.assertEqual(by_issue[261]["verdict"], "no-channel")
+        self.assertEqual(by_issue[69]["verdict"], "ask")
+
+    def test_a_request_that_names_its_program_is_not_asked_which(self):
+        case = next(c for c in self.cases if c["issue"] == 261)
+        _, _, upstream = self.parts(case)
+        asked = triage.triage(self.issue(case), "0.12.0", self.devices, upstream=upstream)["comment"]
+        self.assertIn("please say which program", asked)
+        said = triage.triage(self.issue(case, "CM Storm Software @someone"), "0.12.0", self.devices, upstream=upstream)
+        self.assertEqual(said["labels"][-1], "needs captures")
+        self.assertIn("You say `CM Storm Software someone` changes settings on it", said["comment"])
+        self.assertIn("a recording of `CM Storm Software someone`", said["comment"])
+        self.assertNotIn("please say which program", said["comment"])
+        self.assertNotIn("@", said["comment"].split("Automatic answer")[0])
+
+    def test_a_descriptor_that_was_not_understood_is_a_doubt(self):
+        saw = STANDARD_ONLY_SAW.format(usb="1234:0005") + "\nReport descriptors (lengths in bytes, with the id byte):\n  interface 0, 70 bytes: read, not understood"
+        self.assertEqual(triage.request_verdict("1234:0005", saw)[0], "ask")
+        read = saw.replace("read, not understood", "usage page 0001, usage 0002: no id (in 4)")
+        self.assertEqual(triage.request_verdict("1234:0005", read)[0], "no-channel")
+        not_read = saw.replace("  interface 0, 70 bytes: read, not understood", "  interface 0: not read")
+        self.assertEqual(triage.request_verdict("1234:0005", not_read)[0], "ask")
+
+    def test_a_name_alone_closes_a_headset_but_an_audio_name_needs_collections(self):
+        # No collections: nothing to go by, except the words headset and microphone, as before.
+        self.assertEqual(triage.request_verdict("1234:0009", "", "Acme Headset"), ("not-input", True))
+        self.assertEqual(triage.request_verdict("1234:0009", "", "Acme USB Audio"), ("ask", False))
+
+
 class ReportInAnotherField(unittest.TestCase):
     """Issue #117: the Test report field left as the placeholder, the app's report pasted in "Messages and errors"
     after a sentence of the tester's, without a code block."""

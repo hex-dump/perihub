@@ -23,9 +23,39 @@ whole. This page says what is in it and why none of it is risky. The code is in
   string descriptors or the serial number. Nothing is recorded unless you start it.
 - Never a serial number or a path.
 
+- The last lines of the details are a **machine-readable block**, an HTML comment of one line of JSON
+  (`<!-- perihub:report` … `-->`) that the triage tools read: the kind of request, the USB id, the name, the brand, how it
+  connects, the PeriHub version (and the test branch of a test build), the system, the answers given and what the app
+  checked before offering the request (`input_device`, `settings_channel`). It is built in
+  `app/src/lib/machineReport.ts` and holds nothing the text above does not say.
+
 A link longer than about 8000 characters is not opened by GitHub, so the app trims it in this order:
 the USB recording (the biggest part, cut short and then left out), then the raw descriptors, then the
 feature reports (the section stays, saying it was left out), then the end of the details. The text says so, and **Copy report** always has everything.
+
+## Which devices can be requested
+
+Not every device in the list is worth a request, and the page says so before it opens one
+(`app/src/lib/requestFilter.ts`, used by the Send a report page and by the test wizard):
+
+- **Not a mouse, keyboard or receiver** (a sound card, a headset or microphone, a game controller, a camera, a
+  drive): no request. A headset is not listed at all; the others are listed under "Not a mouse or keyboard" with the
+  reason. It is decided by the telephony page, a gamepad or joystick usage, a touch (digitizer) collection, or an
+  audio, video or storage word in the name, and only when the device has no mouse, keyboard or keypad collection.
+- **No settings channel:** every collection it shows is a plain one (pointer, mouse, keyboard, keypad, system control,
+  consumer/media keys), every interface's report descriptor was read, and no project the triage bot learns from
+  (`tools/upstream-seen.json`: OpenRazer, libratbag, rivalcfg, OpenRGB) lists its id (libratbag's Logitech ids do
+  not count: its driver speaks HID++ on a vendor collection). It works as a standard mouse or keyboard and has nothing
+  to configure, so there is no request button. A small link, **I'm sure its software changes settings**, still
+  opens the request: the user names the program, which goes into the form's "Official software it uses" and the
+  machine-readable block.
+- **Anything else**, including a device with a vendor collection (usage page `ff00` and above), a collection of
+  another standard page, no collection at all, or a descriptor that could not be read: the request is offered as ever.
+
+The triage bot (`tools/triage.py`, `request_verdict`) applies the same rules to a request that arrives anyway, from an
+older app or by hand: it closes the ones that are not input devices as not planned, and answers a device with no
+settings channel without asking for captures of software nobody named. `tools/request-filter-cases.json` holds the
+cases (the blocks of issues #260, #95, #93, #86, #199, #175, #261 and #69 among them) that both are tested with.
 
 ## Reading the feature reports
 
