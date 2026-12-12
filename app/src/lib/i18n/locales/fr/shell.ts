@@ -107,4 +107,12 @@ export default {
   "shell.saveTest.failedPage": "{device} : un test d'enregistrement a été interrompu, et PeriHub n'a pas pu remettre {what} à {from} : {error}. Il réessaie la prochaine fois qu'il trouve l'appareil, ou vous pouvez la régler sur la page de l'appareil.",
   "shell.saveTest.readsBack": "après l'écriture, on lit {value}",
   "shell.saveTest.notRead": "la valeur n'a pas pu être lue",
+  "shell.updateNotice.title": "PeriHub {version} est disponible",
+  "shell.updateNotice.deb": "Cette copie de PeriHub provient d’un fichier .deb, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le par-dessus celle-ci.",
+  "shell.updateNotice.rpm": "Cette copie de PeriHub provient d’un fichier .rpm, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le par-dessus celle-ci.",
+  "shell.updateNotice.appimage": "Cette copie de PeriHub est un AppImage, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et utilisez-le à la place de ce fichier.",
+  "shell.updateNotice.flatpak": "Cette copie de PeriHub est un Flatpak installé depuis un fichier, qui ne se met pas à jour tout seul. Téléchargez {file} depuis la page de la version et installez-le de la même façon : flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Les nouvelles versions peuvent ajouter des périphériques, donc les règles udev (autorisations USB) peuvent changer aussi. Le paquet installe les nouvelles ; si un périphérique n’est plus trouvé ensuite, débranchez-le puis rebranchez-le.",
+  "shell.updateNotice.udevManual": "Les nouvelles versions peuvent ajouter des périphériques, donc les règles udev (autorisations USB) peuvent changer aussi : réinstallez à la main la règle de la nouvelle version, comme le décrit le README sous « USB permissions ».",
+  "shell.updateNotice.open": "Ouvrir la page de la version",
 } as Record<string, string>;

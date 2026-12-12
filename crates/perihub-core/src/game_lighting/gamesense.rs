@@ -661,6 +661,27 @@ mod tests {
     }
 
     #[test]
+    fn a_tiny_frequency_or_a_huge_repeat_limit_is_a_slow_flash_not_a_crash() {
+        // A local program could send these: the flash must not panic while the lighting engine's lock is held.
+        let (mut hub, start) = (Hub::default(), Instant::now());
+        for (event, rate) in [
+            ("TINY", json!({"frequency": 1e-25})),
+            ("SMALLEST", json!({"frequency": f64::MIN_POSITIVE})),
+            ("LIMIT", json!({"frequency": 1e-25, "repeat_limit": 4294967295u32})),
+            ("HUGE", json!({"frequency": 1e300, "repeat_limit": 1e300})),
+        ] {
+            let handler = json!({"device-type": "keyboard", "zone": "function-keys", "mode": "color",
+                "color": {"red": 255, "green": 0, "blue": 0}, "rate": rate});
+            send(&mut hub, "/bind_game_event", json!({"game": "G", "event": event, "handlers": [handler]}), start)
+                .unwrap();
+            send(&mut hub, "/game_event", json!({"game": "G", "event": event, "data": {"value": 5}}), start).unwrap();
+            let layers = playing(&hub).layers;
+            assert_eq!(layers.scene(start).one, RED, "{event}");
+            let _ = layers.next_change(start + Duration::from_secs(10));
+        }
+    }
+
+    #[test]
     fn health_without_a_handler_is_drawn_by_peri_hub_as_before() {
         let (mut hub, now) = (Hub::default(), Instant::now());
         send(

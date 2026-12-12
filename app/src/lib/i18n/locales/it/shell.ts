@@ -107,4 +107,12 @@ export default {
   "shell.saveTest.failedPage": "{device}: un test di salvataggio è stato interrotto, e PeriHub non è riuscito a rimettere {what} a {from}: {error}. Riprova la prossima volta che trova il dispositivo, oppure puoi reimpostarlo nella pagina del dispositivo.",
   "shell.saveTest.readsBack": "dopo la scrittura si legge {value}",
   "shell.saveTest.notRead": "non è stato possibile leggere il valore",
+  "shell.updateNotice.title": "PeriHub {version} è disponibile",
+  "shell.updateNotice.deb": "Questa copia di PeriHub proviene da un file .deb, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo sopra questa versione.",
+  "shell.updateNotice.rpm": "Questa copia di PeriHub proviene da un file .rpm, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo sopra questa versione.",
+  "shell.updateNotice.appimage": "Questa copia di PeriHub è un AppImage, che non si aggiorna da solo. Scarica {file} dalla pagina della release e usalo al posto di questo file.",
+  "shell.updateNotice.flatpak": "Questa copia di PeriHub è un Flatpak installato da un file, che non si aggiorna da solo. Scarica {file} dalla pagina della release e installalo allo stesso modo: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Le nuove versioni possono aggiungere dispositivi, quindi anche le regole udev (permessi USB) possono cambiare. Il pacchetto installa quelle nuove; se poi un dispositivo non viene trovato, scollegalo e ricollegalo.",
+  "shell.updateNotice.udevManual": "Le nuove versioni possono aggiungere dispositivi, quindi anche le regole udev (permessi USB) possono cambiare: reinstalla a mano la regola della nuova versione, come descritto nel README sotto «USB permissions».",
+  "shell.updateNotice.open": "Apri la pagina della release",
 } as Record<string, string>;

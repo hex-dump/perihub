@@ -156,6 +156,8 @@ fn run(args: &[&str]) -> Result<()> {
             Ok(())
         }
         ["mouse", "save-profile", number, json] => {
+            // No countdown here, so no experimental saves either: the command line opens mice without them
+            // (see perihub_core::mouse::support), and nothing is left for the next opening to undo.
             let number: u8 = number.parse().map_err(|_| invalid("profile"))?;
             let settings: ProfileSettings = serde_json::from_str(json)?;
             manager.mouse()?.call(move |m| m.save_profile(number, &settings)).map(|_| ())

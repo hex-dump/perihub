@@ -21,6 +21,7 @@ mod store;
 #[cfg(target_os = "linux")]
 mod system_theme;
 mod tray_support;
+mod tray_text;
 mod unifying_access;
 mod updates;
 mod usb_record;
@@ -79,12 +80,8 @@ fn tell_it_keeps_running(app: &AppHandle) {
     if config.close_hint_shown {
         return;
     }
-    let shown = app
-        .notification()
-        .builder()
-        .title("PeriHub is still running")
-        .body("It keeps your lighting and settings working from the system tray. To quit: Quit in the tray menu, or Settings > Quit PeriHub.")
-        .show();
+    let words = tray_text::words();
+    let shown = app.notification().builder().title(words.still_title).body(words.still_body).show();
     match shown {
         Ok(()) => {
             config.close_hint_shown = true;
@@ -111,6 +108,8 @@ fn main() {
         .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
+    // A panic in a device's thread or in game lighting goes to the log file too, so test reports show it.
+    perihub_core::sync::log_panics();
     let mut args: Vec<String> = std::env::args().collect();
     // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
     if store::started_by_startup_task() {
@@ -160,6 +159,10 @@ fn main() {
             let loaded = AppConfig::load_checked();
             let config_problem = loaded.problem.map(|p| p.message());
             let config = loaded.config;
+            // The tray speaks the language the window showed last (see tray_text.rs).
+            if let Some(language) = config.language.as_deref().and_then(tray_text::Language::from_code) {
+                tray_text::set_language(language);
+            }
             let devices = match config::try_lock_devices() {
                 Ok(Some(lock)) => Some(lock),
                 // perihub-cli is running: its commands take a few seconds.
@@ -384,6 +387,7 @@ fn main() {
             commands::app_get_settings,
             commands::app_set_settings,
             commands::app_quit,
+            tray_text::app_set_language,
             commands::app_log_interface_error,
             commands::app_read_only,
             commands::app_config_problem,

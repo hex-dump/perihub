@@ -871,17 +871,26 @@ pub struct ProfilesInfo {
 
 /// App profiles and the focused app. Opening the page starts following the focused app,
 /// so it can be shown while setting up the rules.
+/// Off the main thread: on KDE asking whether the focused app can be detected takes up to 5 seconds, and a command
+/// that is not async would freeze the window and the tray meanwhile.
 #[tauri::command]
-pub fn profiles_get(app: AppHandle, state: State<'_, AppState>) -> ProfilesInfo {
-    crate::watch_focus(&app, &state.profiles);
-    let config = state.config.lock().unwrap();
-    ProfilesInfo {
-        support: focus::support(),
-        focused: state.profiles.focused(),
-        recent: state.profiles.recent_apps(),
-        profiles: config.app_profiles.clone(),
-        presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
-    }
+pub async fn profiles_get(app: AppHandle) -> CmdResult<ProfilesInfo> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        crate::watch_focus(&app, &state.profiles);
+        // Asked before the settings are locked, so that the other commands that need them do not wait for it.
+        let support = focus::support();
+        let config = state.config.lock().unwrap();
+        ProfilesInfo {
+            support,
+            focused: state.profiles.focused(),
+            recent: state.profiles.recent_apps(),
+            profiles: config.app_profiles.clone(),
+            presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// The games installed through Steam, the Epic Games Launcher, Lutris and Heroic, for suggesting rules.
@@ -925,6 +934,10 @@ pub struct AppSettings {
     /// The package manager that installed PeriHub and updates it, such as Scoop: read only.
     #[serde(default)]
     package_manager: Option<String>,
+    /// How a Linux copy that cannot update itself was installed (deb, rpm, appimage, flatpak): it only
+    /// gets a notice about new versions. Read only.
+    #[serde(default)]
+    update_notice: Option<crate::updates::PackageKind>,
     /// Folder of the log file: read only.
     #[serde(default)]
     log_dir: String,
@@ -952,6 +965,7 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
         battery: config.battery,
         updates_supported: crate::updates::supported(),
         package_manager: crate::updates::package_manager().map(String::from),
+        update_notice: crate::updates::notice_kind(),
         log_dir: crate::store::shown_path(&crate::logfile::dir()).display().to_string(),
         config_dir: crate::store::shown_path(&perihub_core::config::config_dir()).display().to_string(),
         system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),

@@ -35,7 +35,7 @@ export default {
   "mouse.macro.soft.repeat": "Répéter",
   "mouse.macro.soft.repeatHint": "S’exécute le nombre de fois choisi.",
   "mouse.macro.soft.toggle": "Appuyer de nouveau pour arrêter",
-  "mouse.macro.soft.toggleHint": "Démarre à la première pression et se répète jusqu’à une nouvelle pression ou jusqu’à ce que vous choisissiez « Stop software macros » dans le menu de la zone de notification.",
+  "mouse.macro.soft.toggleHint": "Démarre à la première pression et se répète jusqu’à une nouvelle pression ou jusqu’à ce que vous choisissiez « Arrêter les macros logicielles » dans le menu de la zone de notification.",
   "mouse.macro.kind.forever": "Se répète jusqu’au changement de profil",
   "mouse.macro.mouseButtonsRaw": "boutons de souris 0x{code}",
   "mouse.macro.mediaKeyRaw": "touche multimédia 0x{code}",

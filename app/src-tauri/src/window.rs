@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use crate::tray_text::fill;
 use perihub_core::quick::QuickAction;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -15,8 +16,8 @@ const TRAY: &str = "main";
 
 /// The new version shown in the tray menu, kept when the menu is built again.
 static UPDATE: Mutex<Option<String>> = Mutex::new(None);
-/// One line per wireless device with a battery, shown in the tray menu and tooltip.
-static BATTERIES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// Each wireless device with a battery, shown in the tray menu and tooltip (one line each, in the tray's language).
+static BATTERIES: Mutex<Vec<perihub_core::battery::Entry>> = Mutex::new(Vec::new());
 
 /// Shows the window, creating it if needed, optionally on a page ("settings", "mouse:buttons"…).
 pub fn show(app: &AppHandle, page: Option<&str>) {
@@ -92,9 +93,10 @@ fn item(id: &str, text: impl Into<String>, enabled: bool) -> Entry {
 }
 
 fn entries(facts: &MenuFacts) -> Vec<Entry> {
-    let mut entries = vec![item("open", "Open PeriHub", true)];
+    let words = crate::tray_text::words();
+    let mut entries = vec![item("open", words.open, true)];
     if let Some(version) = &facts.update {
-        entries.push(item("update", format!("Update to {version}…"), true));
+        entries.push(item("update", fill(words.update_to, &[("version", version)]), true));
     }
     // Information only: nothing to click.
     for (i, line) in facts.batteries.iter().enumerate() {
@@ -105,31 +107,35 @@ fn entries(facts: &MenuFacts) -> Vec<Entry> {
     if !facts.read_only {
         entries.extend(quick_submenus(facts));
     }
-    entries.push(item("stop", "Stop software macros", true));
+    entries.push(item("stop", words.stop_macros, true));
     // A way out that does not need the window, in case a Corsair mouse stops clicking, or to give a
     // Logitech keyboard its own lights back.
     if facts.experimental {
-        entries.push(item("experimental-off", "Turn off experimental lighting", true));
+        entries.push(item("experimental-off", words.experimental_off, true));
     }
-    entries.push(Entry::Check { id: "read-only".into(), text: "Read-only mode".into(), checked: facts.read_only });
-    entries.push(item("quit", "Quit", true));
+    entries.push(Entry::Check { id: "read-only".into(), text: words.read_only.into(), checked: facts.read_only });
+    entries.push(item("quit", words.quit, true));
     entries
 }
 
 /// One submenu for each connected device with quick actions: they only switch what is saved.
 fn quick_submenus(facts: &MenuFacts) -> Vec<Entry> {
+    let words = crate::tray_text::words();
     let mut submenus = Vec::new();
     if let Some((model, choices)) = &facts.mouse {
         let mut items = Vec::new();
         if choices.profiles.len() > 1 {
             for &number in &choices.profiles {
-                items.push((QuickAction::Profile { number }, format!("Profile {number}")));
+                items.push((QuickAction::Profile { number }, fill(words.profile, &[("n", &number.to_string())])));
             }
         }
         if choices.dpi_levels.len() > 1 {
             for (i, dpi) in choices.dpi_levels.iter().enumerate() {
                 let number = i as u8 + 1;
-                items.push((QuickAction::DpiLevel { number }, format!("DPI level {number}: {dpi}")));
+                items.push((
+                    QuickAction::DpiLevel { number },
+                    fill(words.dpi_level, &[("n", &number.to_string()), ("dpi", &dpi.to_string())]),
+                ));
             }
         }
         if !items.is_empty() {
@@ -146,10 +152,16 @@ fn quick_submenus(facts: &MenuFacts) -> Vec<Entry> {
     submenus
 }
 
+/// One line for each device with a battery, in the tray's language.
+fn battery_lines() -> Vec<String> {
+    let words = crate::tray_text::words();
+    BATTERIES.lock().unwrap().iter().map(|entry| crate::battery::line(entry, words)).collect()
+}
+
 fn menu_facts(app: &AppHandle) -> MenuFacts {
     let mut facts = MenuFacts {
         update: UPDATE.lock().unwrap().clone(),
-        batteries: BATTERIES.lock().unwrap().clone(),
+        batteries: battery_lines(),
         read_only: perihub_core::writes::read_only(),
         ..Default::default()
     };
@@ -259,12 +271,12 @@ pub fn show_update(app: &AppHandle, version: &str) {
 /// the battery of each wireless device.
 fn tooltip() -> String {
     let mut text = match UPDATE.lock().unwrap().as_deref() {
-        Some(version) => format!("PeriHub: version {version} is available"),
+        Some(version) => fill(crate::tray_text::words().tooltip_update, &[("version", version)]),
         None => "PeriHub".to_string(),
     };
-    for line in BATTERIES.lock().unwrap().iter() {
+    for line in battery_lines() {
         text.push('\n');
-        text.push_str(line);
+        text.push_str(&line);
     }
     text
 }
@@ -276,8 +288,14 @@ fn refresh_tooltip(app: &AppHandle) {
 }
 
 /// Shows the battery of the wireless devices in the tray (see battery.rs).
-pub fn set_batteries(app: &AppHandle, lines: Vec<String>) {
-    *BATTERIES.lock().unwrap() = lines;
+pub fn set_batteries(app: &AppHandle, entries: Vec<perihub_core::battery::Entry>) {
+    *BATTERIES.lock().unwrap() = entries;
+    refresh_tooltip(app);
+    refresh_menu(app);
+}
+
+/// The tray's language changed: its menu and tooltip are written again in it.
+pub fn language_changed(app: &AppHandle) {
     refresh_tooltip(app);
     refresh_menu(app);
 }

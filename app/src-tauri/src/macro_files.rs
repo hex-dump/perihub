@@ -23,8 +23,10 @@ async fn ask(app: AppHandle, save_as: Option<String>) -> Result<Option<std::path
     let picked = tauri::async_runtime::spawn_blocking(move || {
         let dialog = app.dialog().file().add_filter("PeriHub macro", &["json"]);
         match save_as {
-            Some(name) => dialog.set_title("Export macro").set_file_name(name).blocking_save_file(),
-            None => dialog.set_title("Import macro").blocking_pick_file(),
+            Some(name) => {
+                dialog.set_title(crate::tray_text::words().export_macro).set_file_name(name).blocking_save_file()
+            }
+            None => dialog.set_title(crate::tray_text::words().import_macro).blocking_pick_file(),
         }
     })
     .await

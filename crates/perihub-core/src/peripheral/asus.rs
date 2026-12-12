@@ -541,6 +541,20 @@ mod tests {
         asleep: bool,
         /// Ignores changes.
         stubborn: bool,
+        /// The active profile as the mouse reports it, counted from 0 (`None`: 1, that is profile 2).
+        profile: Option<u8>,
+        /// What each profile holds in the mouse's memory, by profile as reported: (DPI levels, rate).
+        memory: std::collections::BTreeMap<u8, ([u16; 4], u16)>,
+    }
+
+    impl Mouse {
+        /// The button under the wheel: the mouse loads another profile from its memory.
+        fn switch_to(&mut self, profile: u8) {
+            let (dpi, rate) = self.memory[&profile];
+            self.profile = Some(profile);
+            self.dpi = dpi;
+            self.rate = rate;
+        }
     }
 
     fn fake(mouse: Arc<Mutex<Mouse>>, two_dpis: bool) -> FakeHid {
@@ -555,7 +569,7 @@ mod tests {
             let n = if two_dpis { 2 } else { 4 };
             match [req[0], req[1]] {
                 GET_PROFILE => {
-                    r[10] = 1;
+                    r[10] = m.profile.unwrap_or(1);
                     r[11] = 2;
                     r[13..16].copy_from_slice(&[0x03, 0x02, 0x01]);
                 }
@@ -591,7 +605,11 @@ mod tests {
                     }
                 }
                 SET_LED if !m.stubborn => m.leds[req[2] as usize] = [req[4], req[5], req[6], req[7], req[8]],
-                SAVE => m.saved = Some((m.dpi, m.rate)),
+                SAVE => {
+                    m.saved = Some((m.dpi, m.rate));
+                    let (profile, held) = (m.profile.unwrap_or(1), (m.dpi, m.rate));
+                    m.memory.insert(profile, held);
+                }
                 _ => {}
             }
             // A movement report of the mouse on the same interface, before the answer.
@@ -845,6 +863,49 @@ mod tests {
         let m = mouse.lock().unwrap();
         assert_eq!(m.saved.unwrap(), ([3, 7, 15, 31], 3), "the memory holds the settings from when PeriHub connected");
         drop(m);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn undoing_a_save_after_a_switch_on_the_mouse_puts_back_that_profiles_memory() {
+        // PeriHub connects on profile 2; the mouse is switched to profile 3, which holds other settings; a save to
+        // profile 3 that is not kept must put back profile 3's settings, not profile 2's.
+        let mouse = standard();
+        {
+            let mut m = mouse.lock().unwrap();
+            m.memory = [(1, (m.dpi, m.rate)), (2, ([5, 11, 23, 47], 1))].into();
+        }
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, temp("switched")).unwrap();
+        assert_eq!(task.info.active_profile, Some(2));
+        mouse.lock().unwrap().switch_to(2);
+        let page = task.info().unwrap();
+        assert_eq!(page.active_profile, Some(3));
+        let mut wanted = page.settings.clone();
+        wanted.dpi_levels[0] = 1000;
+        task.change(&wanted, true, Some(3)).unwrap();
+        assert_eq!(mouse.lock().unwrap().memory[&2].0[0], 9, "saved to profile 3");
+        task.expire_undo();
+        crate::worker::DeviceTask::tick(&mut task).unwrap();
+        let m = mouse.lock().unwrap();
+        assert_eq!(m.memory[&2], ([5, 11, 23, 47], 1), "profile 3 holds its own settings again");
+        assert_eq!(m.memory[&1], ([3, 7, 15, 31], 3), "profile 2 untouched");
+        drop(m);
+
+        // A save that is kept is what the memory holds for that profile from then on, also after a switch away
+        // and back.
+        task.change(&wanted, true, Some(3)).unwrap();
+        task.keep_changes();
+        mouse.lock().unwrap().switch_to(1);
+        task.info().unwrap();
+        mouse.lock().unwrap().switch_to(2);
+        task.info().unwrap();
+        let mut again = wanted.clone();
+        again.dpi_levels[1] = 1200;
+        task.change(&again, true, Some(3)).unwrap();
+        task.expire_undo();
+        crate::worker::DeviceTask::tick(&mut task).unwrap();
+        assert_eq!(mouse.lock().unwrap().memory[&2], ([9, 11, 23, 47], 1), "back to the kept save");
         let _ = std::fs::remove_dir_all(task.backups());
     }
 

@@ -106,4 +106,12 @@ export default {
   "shell.saveTest.failedPage": "{device}: bir kaydetme testi yarıda kaldı ve PeriHub {what} değerini {from} olarak geri koyamadı: {error}. Cihazı bir sonraki bulduğunda yeniden dener; ya da cihazın sayfasından kendiniz ayarlayabilirsiniz.",
   "shell.saveTest.readsBack": "yazdıktan sonra {value} okunuyor",
   "shell.saveTest.notRead": "değer okunamadı",
+  "shell.updateNotice.title": "PeriHub {version} kullanılabilir",
+  "shell.updateNotice.deb": "Bu PeriHub kopyası kendini güncellemeyen bir .deb dosyasından geliyor. {file} dosyasını sürüm sayfasından indirin ve mevcut sürümün üzerine kurun.",
+  "shell.updateNotice.rpm": "Bu PeriHub kopyası kendini güncellemeyen bir .rpm dosyasından geliyor. {file} dosyasını sürüm sayfasından indirin ve mevcut sürümün üzerine kurun.",
+  "shell.updateNotice.appimage": "Bu PeriHub kopyası kendini güncellemeyen bir AppImage. {file} dosyasını sürüm sayfasından indirin ve bu dosyanın yerine kullanın.",
+  "shell.updateNotice.flatpak": "Bu PeriHub kopyası bir dosyadan kurulmuş, kendini güncellemeyen bir Flatpak. {file} dosyasını sürüm sayfasından indirin ve aynı şekilde kurun: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Yeni sürümler cihaz ekleyebilir, bu yüzden udev kuralları (USB izinleri) de değişebilir. Paket yenilerini kurar; sonradan bir cihaz bulunamazsa çıkarıp yeniden takın.",
+  "shell.updateNotice.udevManual": "Yeni sürümler cihaz ekleyebilir, bu yüzden udev kuralları (USB izinleri) de değişebilir: yeni sürümün kuralını README’deki “USB permissions” bölümünde anlatıldığı gibi elle yeniden kurun.",
+  "shell.updateNotice.open": "Sürüm sayfasını aç",
 } as Record<string, string>;

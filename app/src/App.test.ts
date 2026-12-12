@@ -25,6 +25,7 @@ vi.hoisted(() => {
 import type { DeviceStatus, ReportDevice } from "./lib/api";
 import { deviceRequestUrl } from "./lib/testReport";
 import App from "./App.svelte";
+import { updates } from "./lib/updates.svelte";
 
 const empty = (): DeviceStatus => ({
   keyboard: null,
@@ -129,6 +130,45 @@ describe("Sidebar", () => {
     (screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).click();
     await wait();
     expect(screen.queryByText("PeriHub was updated to 0.8.2.")).toBeNull();
+  });
+
+  it("tells about a new version on a copy that cannot update itself, with the file to download, until it is closed", async () => {
+    calls.status = vi.fn(async () => empty());
+    calls.updateAvailable = vi.fn(async () => ({ version: "0.13.0", notice: "deb" }));
+    const openReleaseNotes = vi.fn(async () => {});
+    calls.openReleaseNotes = openReleaseNotes;
+    render(App);
+    await wait();
+    const notice = screen.getByRole("region", { name: "PeriHub 0.13.0 is available" });
+    expect(notice.textContent).toContain("PeriHub_0.13.0_amd64.deb");
+    expect(notice.textContent).toContain("udev rules");
+    (screen.getByRole("button", { name: "Open the release page" }) as HTMLButtonElement).click();
+    expect(openReleaseNotes).toHaveBeenCalledWith("0.13.0");
+    // Closing it keeps it closed for this version.
+    (notice.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
+    await wait();
+    expect(screen.queryByRole("region", { name: "PeriHub 0.13.0 is available" })).toBeNull();
+    expect(localStorage.getItem("perihub.updateNoticeDismissed")).toBe("0.13.0");
+    updates.available = null;
+    updates.dismissed = null;
+  });
+
+  it("shows no notice for an update a Windows copy installs itself", async () => {
+    calls.status = vi.fn(async () => empty());
+    calls.updateAvailable = vi.fn(async () => ({ version: "0.13.0", notice: null }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("region", { name: /is available/ })).toBeNull();
+    updates.available = null;
+  });
+
+  it("tells the tray which language the interface shows", async () => {
+    calls.status = vi.fn(async () => empty());
+    const setLanguage = vi.fn(async () => {});
+    calls.setLanguage = setLanguage;
+    render(App);
+    await wait();
+    expect(setLanguage).toHaveBeenCalledWith("en");
   });
 
   it("says nothing about updates after a normal start", async () => {
