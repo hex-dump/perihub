@@ -82,6 +82,62 @@ LEVELS = {
 }
 
 
+# The block "Test my device" adds at the end of every report (app/src/lib/reportWizard.ts, reportBlock): an HTML comment
+# GitHub does not show, with what the triage needs as JSON. It is in the Test report box when the report goes through
+# the form's link or is pasted, and after the whole body when the app makes the issue itself. Anyone can write one, so
+# it is only read, like the rest of the issue, and its values are checked against the app's own report.
+BLOCK = re.compile(r"<!--\s*perihub:report\s*(\{.*?\})\s*-->", re.S)
+BLOCK_FORMS = {"test": "test report", "request": "device request"}
+ANSWERS = {"yes", "no", "unsure", "skipped"}
+CHECKS = {"passed", "failed", "skipped", "n/a"}
+
+
+def read_block(body: str) -> dict | None:
+    """The last block of the issue, or None when there is none or it is not one this script knows (version 1, with
+    its answers and checks as the app writes them)."""
+    for found in reversed(BLOCK.findall(body or "")):
+        try:
+            block = json.loads(found)
+        except ValueError:
+            continue
+        if not isinstance(block, dict) or block.get("v") != 1 or block.get("form") not in BLOCK_FORMS:
+            continue
+        answers, checks = block.get("answers", {}), block.get("checks", {})
+        if not isinstance(answers, dict) or not isinstance(checks, dict):
+            continue
+        block["answers"] = {str(k): v for k, v in answers.items() if v in ANSWERS}
+        block["checks"] = {str(k): v for k, v in checks.items() if v in CHECKS}
+        return block
+    return None
+
+
+def without_block(body: str) -> str:
+    """The issue without its blocks, before its fields are read: the JSON has words such as "failed" that are no
+    trouble in the app's report."""
+    return BLOCK.sub("", body or "")
+
+
+def from_block(answers: dict[str, str], block: dict | None, lines: list[str] | None) -> dict[str, str]:
+    """The answers the shorter forms no longer ask for, from the block and the app's report: the USB ID, the device type,
+    the brand and the version. What the issue says itself comes first."""
+    out = dict(answers)
+    if block:
+        usb = usb_id(str(block.get("usb", "")))
+        if usb:
+            out.setdefault("USB ID (vendor:product)", usb)
+        kind = str(block.get("kind", ""))
+        if kind in ("mouse", "keyboard", "receiver"):
+            out.setdefault("Device type", kind.capitalize())
+        brand = str(block.get("brand", ""))
+        if brand:
+            out.setdefault("Brand", next((b for b in BRANDS if b.lower() == brand.lower()), "Other"))
+    if lines and REPORT_FIRST.match(lines[0]):
+        out.setdefault("PeriHub version", lines[0])
+    elif block and block.get("version"):
+        out.setdefault("PeriHub version", str(block["version"]))
+    return out
+
+
 def fields(body: str) -> dict[str, str]:
     """The answers of an issue form: "### Label" followed by the value."""
     out, label = {}, None
@@ -587,7 +643,8 @@ def form_type(body: str) -> str | None:
     """The kind of issue a form made, from its headings, for when GitHub did not put the label on
     (a label that does not exist yet is dropped when the issue is made)."""
     headings = set(re.findall(r"^### (.+?)\s*$", body or "", re.M))
-    if "What PeriHub shows correctly" in headings:
+    # The old test form had "What PeriHub shows correctly"; the short one (and an issue the app makes) has the report box.
+    if "What PeriHub shows correctly" in headings or "Test report" in headings:
         return "test report"
     if "What the device can do in its official software" in headings:
         return "device request"
@@ -700,6 +757,8 @@ CHANGES_OK = ("Changes: available (experimental)", "Changes: off (read-only)")
 TRANSCRIPT = "Transcript (every request and answer"
 # The lines of the log of writes: the header counts the writes PeriHub refused (read-only mode), not a problem.
 WRITES_HEADER = "Writes this session:"
+# The lines Test my device adds after the app's report and the write log (reportWizard.ts answersText, saveTest.ts).
+WIZARD_ADDED = ("Checked by the tester", "Save test")
 
 
 def ticked(value: str) -> set[str]:
@@ -762,7 +821,9 @@ def trouble_in(lines: list[str]) -> bool:
     lines = without_transcript(lines)
     if lines is None:
         return True
-    for line in lines[1:]:
+    # What Test my device adds after the app's report (the answers, the save test) is read from the block, not here.
+    end = next((i for i, line in enumerate(lines) if line.startswith(WIZARD_ADDED)), len(lines))
+    for line in lines[1:end]:
         if line.startswith(("Could not read:", "Changes:", "Support:", "Settings: this device cannot be read back", WRITES_HEADER)):
             continue
         if TROUBLE.search(line):
@@ -770,8 +831,9 @@ def trouble_in(lines: list[str]) -> bool:
     return False
 
 
-# The checklist of Test my device (app/src/lib/reportWizard.ts, checklistText): "What I tried:", then one line for
-# each check the tester answered, "  worked: ..." or "  did not work: ...".
+# The checklist of Test my device before the block (reportWizard.ts, checklistText, up to 0.12): "What I tried:", then
+# one line for each check the tester answered, "  worked: ..." or "  did not work: ...". Reports from those versions
+# are still read this way.
 TRIED = "What I tried:"
 NAME_CHECK = "The name and USB ID PeriHub shows are right"
 
@@ -789,11 +851,35 @@ def tried_clean(lines: list[str]) -> bool:
     return NAME_CHECK in worked and any("PeriHub shows" in w for w in worked if w != NAME_CHECK)
 
 
-def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict]) -> dict | None:
+def block_clean(block: dict | None, uid: str, answers: tuple[str, ...] = (), checks: tuple[str, ...] = ()) -> bool:
+    """The block is about this device and says everything went right: no answer "no", no check "failed", each of
+    answers "yes" and each of checks "passed"."""
+    if not block or usb_id(str(block.get("usb", ""))) != uid:
+        return False
+    given, done = block["answers"], block["checks"]
+    if "no" in given.values() or "failed" in done.values():
+        return False
+    return all(given.get(a) == "yes" for a in answers) and all(done.get(c) == "passed" for c in checks)
+
+
+def block_other_brand(block: dict | None, uid: str) -> bool:
+    """The same as tried_clean, from the block: the name is right and so is at least one value PeriHub read."""
+    return block_clean(block, uid, ("name",)) and any(a == "yes" for k, a in block["answers"].items() if k != "name")
+
+
+def typed_differs(answers: dict[str, str], uid: str) -> bool:
+    """The form's USB ID field names another device than the report. The short test form has no such field: nothing
+    to compare then."""
+    typed = answers.get("USB ID (vendor:product)", "")
+    return bool(typed) and usb_id(typed) != uid
+
+
+def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict], block: dict | None = None) -> dict | None:
     """A test report of a mouse or keyboard of another brand, a Corsair one, or a keyboard PeriHub drives itself
-    (DRIVEN_KEYBOARDS), nobody had confirmed."""
+    (DRIVEN_KEYBOARDS), nobody had confirmed. The tester's answers come from the block (Test my device), or from the
+    boxes of the old form."""
     found = DEVICE_LINE.match(lines[1]) if len(lines) > 1 else None
-    if not found or found.group(3) != usb_id(answers.get("USB ID (vendor:product)", "")):
+    if not found or typed_differs(answers, found.group(3)):
         return None
     name, kind, uid = found.groups()
     known = [d for d in devices if uid in d["usb_ids"]]
@@ -803,22 +889,32 @@ def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict
     if d["level"] not in ("experimental", "read_only") or d["kind"] != kind or f"{d['brand']} {d['name']}" != name:
         return None
     boxes = ticked(answers.get("What PeriHub shows correctly", ""))
+    # Anything the block says went wrong confirms nothing, whichever way the rest is answered.
+    if block and not block_clean(block, uid) and usb_id(str(block.get("usb", ""))) == uid:
+        return None
     if d["family"].startswith("corsair-"):
         needed = set(SHOWS_CORSAIR) | (set(SHOWS_CORSAIR_MOUSE) if kind == "mouse" else set())
-        if "Experimental lighting: on" in lines:
+        lighting = "Experimental lighting: on" in lines
+        if lighting:
             needed |= set(SHOWS_CORSAIR_LIGHTING)
+        # The block: firmware, polling rate (and DPI on a mouse) confirmed, and the colour test passed when it was on.
+        asked = ("firmware", "polling") + (("dpi",) if kind == "mouse" else ())
+        if block_clean(block, uid, asked, ("write_roundtrip", "restored") if lighting else ()):
+            needed = set()
         if "Could not read: nothing" not in lines:
             return None
     elif d["family"] in OTHER_BRANDS:
-        needed = set() if tried_clean(lines) else {SHOWS_OTHER}
+        needed = set() if tried_clean(lines) or block_other_brand(block, uid) else {SHOWS_OTHER}
         if not any(line in CHANGES_OK for line in lines):
             return None
     elif d["family"] in DRIVEN_KEYBOARDS:
-        # Changes on, at least one write sent and none refused, and the tester saw one take effect.
+        # Changes on, at least one write sent and none refused, and the tester saw one take effect (the old form's box,
+        # or the save test's change read back).
         sent = next((m for m in map(WRITES_SENT.match, lines) if m), None)
         if "Changes: available (experimental)" not in lines or not sent or int(sent.group(1)) == 0:
             return None
-        if not ticked(answers.get("Saving, if you tried it", "")) & set(CHANGE_TOOK_EFFECT):
+        saw = ticked(answers.get("Saving, if you tried it", "")) & set(CHANGE_TOOK_EFFECT)
+        if not saw and not block_clean(block, uid, ("name",), ("write_roundtrip",)):
             return None
         needed = set()
     else:
@@ -828,11 +924,19 @@ def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict
     return {"usb": uid}
 
 
-def confirm_mouse(lines: list[str], answers: dict[str, str], devices: list[dict], tested: set[tuple[int, int]]) -> dict | None:
+# The memory format, from the block: the profile and the DPI PeriHub read are right, and the save test's change was
+# read back and was still there after unplugging the mouse.
+MOUSE_ANSWERS = ("profile", "dpi")
+MOUSE_CHECKS = ("write_roundtrip", "kept_after_replug")
+
+
+def confirm_mouse(
+    lines: list[str], answers: dict[str, str], devices: list[dict], tested: set[tuple[int, int]], block: dict | None = None
+) -> dict | None:
     """A test report of a Logitech mouse with a memory format nobody had saved to, saved to over the cable."""
     fields_ = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines[1:] if ": " in line}
     uid = fields_.get("USB ID", "")
-    if uid != usb_id(answers.get("USB ID (vendor:product)", "")) or fields_.get("Connection") != "USB cable":
+    if not uid or typed_differs(answers, uid) or fields_.get("Connection") != "USB cable":
         return None
     known = [d for d in devices if uid in d["usb_ids"]]
     if len(known) != 1 or known[0]["level"] != "by_memory_format" or known[0]["brand"] != "Logitech":
@@ -850,6 +954,8 @@ def confirm_mouse(lines: list[str], answers: dict[str, str], devices: list[dict]
         return None
     if fields_.get("Features", "not read") == "not read" or trouble_in(lines):
         return None
+    if block and usb_id(str(block.get("usb", ""))) == uid:
+        return {"memory_format": list(fmt)} if block_clean(block, uid, MOUSE_ANSWERS, MOUSE_CHECKS) else None
     if not set(SHOWS_MOUSE) <= ticked(answers.get("What PeriHub shows correctly", "")):
         return None
     if not set(SAVING_MOUSE) <= ticked(answers.get("Saving, if you tried it", "")):
@@ -881,6 +987,7 @@ def confirmation(
     current: list[dict],
     tested: set[tuple[int, int]],
     branches: dict[str, list[dict]] | None = None,
+    block: dict | None = None,
 ) -> dict | None:
     """What a test report from PeriHub's form (the app's own, or the wizard's) confirms: {"usb": ...} or
     {"memory_format": [...]}, or None when anything is missing, doubtful or already confirmed. A device
@@ -897,18 +1004,19 @@ def confirmation(
     if answers.get("Messages and errors") or answers.get("What is wrong or missing"):
         return None
     if lines[1].startswith("Mouse: "):
-        return confirm_mouse(lines, answers, devices, tested)
-    found = confirm_device(lines, answers, devices)
+        return confirm_mouse(lines, answers, devices, tested, block)
+    found = confirm_device(lines, answers, devices, block)
     if found and any(d["level"] == "supported" for d in current if found["usb"] in d["usb_ids"]):
         return None
     if found or not branches:
         return found
     # In no release and not on main: only a test branch can have it.
-    uid = usb_id(answers.get("USB ID (vendor:product)", ""))
+    reported = DEVICE_LINE.match(lines[1])
+    uid = usb_id(answers.get("USB ID (vendor:product)", "")) or (reported.group(3) if reported else None)
     if not uid or any(uid in d["usb_ids"] for d in [*devices, *current]):
         return None
     branch = branch_for(uid, test_build(lines[0]) or test_build(answers.get("PeriHub version", "")), branches)
-    found = confirm_device(lines, answers, branches[branch]) if branch else None
+    found = confirm_device(lines, answers, branches[branch], block) if branch else None
     return {**found, "branch": branch} if found else None
 
 
@@ -946,18 +1054,25 @@ def triage(
     from_form = True
     labels = {label["name"] for label in issue.get("labels", [])}
     present = set(labels)
-    answers = fields(issue.get("body", ""))
+    block = read_block(issue.get("body", ""))
+    answers = fields(without_block(issue.get("body", "")))
+    answers = from_block(answers, block, app_report(answers))
     # What the app's report says the device is, in a form or pasted (form_labels says which of it, the
     # catalogue and the form's dropdown counts).
     reported_kind = kind_label(issue.get("body", ""))
     if not labels & set(TYPES):
+        # The form's headings first, then a report pasted as text, then the block alone (the kind it says it is).
         kind = form_type(issue.get("body", ""))
         if not kind:
             found = pasted(issue.get("body", ""))
-            if not found:
+            if found:
+                kind, answers = found
+                answers = from_block(answers, block, None)
+                from_form = False
+            elif block:
+                kind = BLOCK_FORMS[block["form"]]
+            else:
                 return {"comment": None, "labels": []}
-            kind, answers = found
-            from_form = False
         labels.add(kind)
     reported, typed = request_ids(answers, answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or issue.get("body", ""))
     hit = asked_device(reported, typed, current)
@@ -1043,7 +1158,7 @@ def triage(
         if from_form:
             if tested is None:
                 tested = tested_memory_formats(CONFIRMED_RS.read_text())
-            confirms = confirmation(answers, latest, devices, current, tested, branches)
+            confirms = confirmation(answers, latest, devices, current, tested, branches, block)
             if confirms and issue.get("number"):
                 result["confirm"] = confirms
                 result["issue"] = issue["number"]
