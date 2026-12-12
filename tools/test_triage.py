@@ -1542,9 +1542,12 @@ class RequestFilter(unittest.TestCase):
         self.assertNotIn(triage.CAPTURE_GUIDE, asked["comment"])
         self.assertEqual(asked["labels"][-1], triage.WAITING)
         self.assertNotIn("needs captures", asked["labels"])
+        # The reminder bot follows the question up (tools/remind.py, ASKS_AUTHOR).
+        self.assertTrue(asked["asks_author"])
         said = triage.triage(self.issue(case, "CM Storm Software @someone"), "0.12.0", self.devices, upstream=upstream)
         self.assertEqual(said["labels"][-1], triage.WAITING)
         self.assertNotIn("needs captures", said["labels"])
+        self.assertTrue(said["asks_author"])
         self.assertIn("Thanks for naming the program: you say `CM Storm Software someone` changes settings on it", said["comment"])
         self.assertIn("A recording of `CM Storm Software someone` while it changes a setting would let the maintainers add it", said["comment"])
         self.assertIn("Record the official software", said["comment"])
@@ -2196,6 +2199,7 @@ class EmptyReport(unittest.TestCase):
     def test_a_pasted_report_and_a_device_request_are_left_alone(self):
         self.assertFalse(triage.report_missing(triage.fields(answer("Test report", ASUS))))
         self.assertNotIn("empty_report", run_req("1532:0078"))
+        self.assertNotIn("asks_author", run_req("1532:0078"))
 
     def test_the_comment_the_workflow_posts_carries_both_markers(self):
         import io, contextlib, tempfile
