@@ -1,0 +1,485 @@
+{
+  "about": "Shared by app/src/lib/requestFilter.test.ts and tools/test_triage.py: what the app (requestVerdict) and the triage bot (request_verdict) do with a device request, for the same what-PeriHub-saw blocks. The first eight are the blocks of the issues in their name, as the app sent them (#260, #95, #93, #86, #199, #175, #261, #69); upstream lists the projects (names as in tools/upstream-seen.json) that list the id. verdict: ask (a request can be opened), no-channel (only mouse, keyboard, consumer and system-control collections, whole descriptors, and no project knows the id: no request unless the user says its software changes settings), not-input (not a mouse, keyboard or receiver; headset: also not listed at all). triage: what the bot does with such a request that arrives anyway (close: closed as not planned; label: the label it adds last; says: a phrase of its answer; lacks: a phrase its answer must not have).",
+  "cases": [
+    {
+      "name": "GAMDIAS USB Audio Device: a sound card with a volume-control collection (issue #260)",
+      "issue": 260,
+      "usb": "1b80:b50c",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: GAMDIAS USB Audio Device",
+        "Kind: Other",
+        "USB ID: 1b80:b50c (USB)",
+        "Release number (bcdDevice): 0x0100",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 3, usage page 000c, usage 0001",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 3, 89 bytes: usage page 000c, usage 0001: no id (in 4, out 4)",
+        "Raw descriptors (hex):",
+        "  interface 3: 050c0901a10109e909ea1500250175019502810209e2090015002501750195028106050b092015002501750195018106050c0900150025017501950381020900150026ff007508950381020900150026ff00750895049102c0",
+        "Feature reports (read only):",
+        "  none declared by a vendor-defined collection"
+      ],
+      "upstream": [],
+      "verdict": "not-input",
+      "headset": false,
+      "triage": {
+        "close": "not_planned"
+      }
+    },
+    {
+      "name": "Logitech USB Optical Mouse: a plain mouse libratbag lists for its HID++ driver (issue #95)",
+      "issue": 95,
+      "usb": "046d:c077",
+      "saw": [
+        "PeriHub 0.9.5 on windows x86_64",
+        "Device: Logitech USB Optical Mouse",
+        "Kind: Mouse",
+        "USB ID: 046d:c077 (USB)",
+        "Release number (bcdDevice): 0x7200",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 46 bytes: usage page 0001, usage 0002: no id (in 4)",
+        "Raw descriptors (hex):",
+        "  interface 0: 05010902a1010901a1000509190129031500250175019508810205010930093109381581257f750895038106c0c0"
+      ],
+      "upstream": [
+        "libratbag"
+      ],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs maintainer",
+        "says": "only standard interfaces"
+      }
+    },
+    {
+      "name": "Skytech K1000W: a keyboard with only its keys, system keys and media keys (issue #93)",
+      "issue": 93,
+      "usb": "c0f4:03f5",
+      "saw": [
+        "PeriHub 0.9.5 on windows x86_64",
+        "Device: Usb KeyBoard",
+        "Kind: Keyboard",
+        "USB ID: c0f4:03f5 (USB)",
+        "Release number (bcdDevice): 0x0100",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0006",
+        "  interface 1, usage page 0001, usage 0006",
+        "  interface 1, usage page 0001, usage 0080",
+        "  interface 1, usage page 000c, usage 0001",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 66 bytes: usage page 0001, usage 0006: no id (in 8, out 1)",
+        "  interface 1, 65 bytes: usage page 0001, usage 0006: id 03 (in 16)",
+        "  interface 1, 29 bytes: usage page 0001, usage 0080: id 02 (in 2)",
+        "  interface 1, 25 bytes: usage page 000c, usage 0001: id 01 (in 3)",
+        "Raw descriptors (hex):",
+        "  interface 0: [id hidden]",
+        "  interface 1: [id hidden]",
+        "  interface 1: [id hidden]",
+        "  interface 1: [id hidden]"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "Telink Wireless Receiver: a receiver with only mouse and keyboard collections, from a report without descriptors (issue #86)",
+      "issue": 86,
+      "usb": "00da:8510",
+      "saw": [
+        "PeriHub 0.9.4 on linux x86_64",
+        "Device: Telink Wireless Receiver",
+        "USB ID: 00da:8510 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0000",
+        "  interface 0, usage page 0001, usage 0002",
+        "  interface 0, usage page 0001, usage 0080",
+        "  interface 0, usage page 000c, usage 0001",
+        "  interface 1, usage page 0001, usage 0006"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "YiChip BT Mouse BT1: a Bluetooth mouse with DPI ticked in the form and no vendor collection (issue #199)",
+      "issue": 199,
+      "usb": "1235:aa22",
+      "saw": [
+        "PeriHub 0.10.0 on windows x86_64",
+        "Device: YiChip BT Mouse BT1",
+        "Kind: Mouse",
+        "USB ID: 1235:aa22 (Bluetooth)",
+        "Release number (bcdDevice): 0x0001",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  no interface number, usage page 0001, usage 0002",
+        "  no interface number, usage page 0001, usage 0006",
+        "  no interface number, usage page 0001, usage 0080",
+        "  no interface number, usage page 000c, usage 0001",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  no interface number, 75 bytes: usage page 0001, usage 0002: id 01 (in 8)",
+        "  no interface number, 68 bytes: usage page 0001, usage 0006: id 02 (in 9, out 2)",
+        "  no interface number, 29 bytes: usage page 0001, usage 0080: id 04 (in 2)",
+        "  no interface number, 25 bytes: usage page 000c, usage 0001: id 03 (in 3)",
+        "Raw descriptors (hex):",
+        "  no interface number: 05010902a1010901a1008501050919012908150025017501950881020501093009311601f826ff0775109502810609381581257f750895018106050c0a38021581257f750895018106c0c0",
+        "  no interface number: 05010906a1018502050719e029e715002501750195088102750895018103190029ff150026ff0075089506810005081901290515002501750195059102750395019103c0",
+        "  no interface number: 05010980a10185041981298315002501750195038102750595018103c0",
+        "  no interface number: 050c0901a101850319002aff03150026ff03751095018100c0",
+        "Feature reports (read only):",
+        "  none declared by a vendor-defined collection"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "MCHOSE A7 V2 Ultra+: vendor collections ff01 and ff0b with feature reports (issue #175)",
+      "issue": 175,
+      "usb": "3837:100b",
+      "saw": [
+        "PeriHub 0.9.8 on windows x86_64",
+        "Device: RealTek MCHOSE A7 V2 Ultra+",
+        "Kind: Mouse",
+        "USB ID: 3837:100b (USB)",
+        "Release number (bcdDevice): 0x1436",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002",
+        "  interface 1, usage page 0001, usage 0006",
+        "  interface 1, usage page 000c, usage 0001",
+        "  interface 2, usage page ff01, usage 0001",
+        "  interface 2, usage page ff0b, usage 0104",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 81 bytes: usage page 0001, usage 0002: id 01 (in 8)",
+        "  interface 1, 62 bytes: usage page 0001, usage 0006: id 07 (in 11, out 2)",
+        "  interface 1, 25 bytes: usage page 000c, usage 0001: id 0c (in 3)",
+        "  interface 2, 207 bytes: usage page ff01, usage 0001: id 11 (in 41, feature 21), id 12 (in 129, feature 65), id 13 (in 21, out 21), id 14 (in 41, out 41, feature 21)",
+        "  interface 2, 139 bytes: usage page ff0b, usage 0104: id 2a (in 61, out 61, feature 61), id 2b (feature 61), id 2c (in 17), id 2d (in 17, out 17)",
+        "Raw descriptors (hex):",
+        "  interface 0: 05010902a1010901a10085010509190129051500250175019505810275039501810305010930093116018026ff7f75109502810609381581257f750895018106050c0a38021581257f750895018106c0c0",
+        "  interface 1: 05010906a1018507050719e029e715002501750195088102190029ff150026ff0075089509810005081901290515002501750195059102750395019103c0",
+        "  interface 1: 050c0901a101850c19002a80031500268003751095018100c0",
+        "  interface 2: 0601ff0901a1018511190029ff150026ff007508951481000921150026ff007508951481008512190029ff150026ff007508954081000924150026ff007508954081008513190029ff150026ff007508951481008514190029ff150026ff007508951481000927150026ff007508951481008513190029ff150026ff007508951491008514190029ff150026ff007508951491000927150026ff0075089514910085110922150026ff0075089514b10285120925150026ff0075089540b10285140928150026ff0075089514b102c0",
+        "  interface 2: 060bff0a0401a101852a0960150026ff007508953c820201852c19662969170000008027ffffff7f752095048102852d198a298d170000008027ffffff7f752095048102852a0961150026ff007508953c920201852d198e2991170000008027ffffff7f752095049102852a0962150026ff007508953cb20201852b0965150026ff007508953cb20201c0",
+        "Feature reports (read only):",
+        "  interface 2, id 2a (61 bytes): 2a010000041521000062000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "  interface 2, id 2b (61 bytes): no answer",
+        "  interface 2: stopped after the first error, the other ids were not asked for",
+        "  interface 2, id 11 (21 bytes): 28fcb2ffbcffb7ffb0ffacffbaffdfffbeffc8ffdf",
+        "  interface 2, id 12 (65 bytes): 28034d00430048004f005300450020004100370020ffa9ffcdffdfffaaff93ff8bff8dff9effd4ffffffffffffffffffffffffffffffffffffffffffff7efd7ad2",
+        "  interface 2, id 14 (21 bytes): 143c3c000000000000000000000000000000000000"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "needs captures",
+        "lacks": "only standard interfaces"
+      }
+    },
+    {
+      "name": "CM Storm Quickfire TKL: a keyboard with only its keys, system keys and media keys, nothing in any project (issue #261)",
+      "issue": 261,
+      "usb": "2516:0011",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: CM Storm Quickfire TKL 6keys",
+        "Kind: Keyboard",
+        "USB ID: 2516:0011 (USB)",
+        "Release number (bcdDevice): 0x0111",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0006",
+        "  interface 1, usage page 0001, usage 0080",
+        "  interface 1, usage page 000c, usage 0001",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 66 bytes: usage page 0001, usage 0006: no id (in 8, out 1)",
+        "  interface 1, 31 bytes: usage page 0001, usage 0080: id 02 (in 2)",
+        "  interface 1, 104 bytes: usage page 000c, usage 0001: id 03 (in 4)",
+        "Raw descriptors (hex):",
+        "  interface 0: 05010906a101050719e029e715002501750195088102750895018103190029ff150026ff0075089506810005081901290315002501750195039102750595019103c0",
+        "  interface 1: 05010980a101850209810982098315002501750195038106750595018103c0",
+        "  interface 1: 050c0901a10185030a83010a8a010a92010a94011500250175019504810675049501810309b509b609b709cd09e209e909ea150025017501950781067501950181030a21020a23020a24020a25020a26020a27020a2a0215002501750195078106750195018103c0",
+        "Feature reports (read only):",
+        "  none declared by a vendor-defined collection"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "Sharkoon SGK30: a keyboard with a vendor collection ff1c, from a report without descriptors (issue #69)",
+      "issue": 69,
+      "usb": "0c45:8513",
+      "saw": [
+        "PeriHub 0.9.4 on windows x86_64",
+        "Device: SONiX USB DEVICE",
+        "USB ID: 0c45:8513 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0006",
+        "  interface 1, usage page 0001, usage 0006",
+        "  interface 1, usage page 0001, usage 0080",
+        "  interface 1, usage page 000c, usage 0001",
+        "  interface 1, usage page ff1c, usage 0092"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "ready to add",
+        "lacks": "only standard interfaces"
+      }
+    },
+    {
+      "name": "A mouse with only standard interfaces that OpenRazer lists: Razer sets it through them",
+      "issue": null,
+      "usb": "1532:00c1",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Razer Something",
+        "Kind: Mouse",
+        "USB ID: 1532:00c1 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002"
+      ],
+      "upstream": [
+        "openrazer"
+      ],
+      "verdict": "ask",
+      "triage": {
+        "label": "ready to add"
+      }
+    },
+    {
+      "name": "A Logitech mouse with a HID++ collection that libratbag lists",
+      "issue": null,
+      "usb": "046d:c077",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Logitech Mouse",
+        "Kind: Mouse",
+        "USB ID: 046d:c077 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002",
+        "  interface 1, usage page ff00, usage 0001"
+      ],
+      "upstream": [
+        "libratbag"
+      ],
+      "verdict": "ask",
+      "triage": {
+        "label": "ready to add"
+      }
+    },
+    {
+      "name": "A Logitech id listed by libratbag and by OpenRGB, standard interfaces only: OpenRGB's list counts",
+      "issue": null,
+      "usb": "046d:c077",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Logitech Mouse",
+        "Kind: Mouse",
+        "USB ID: 046d:c077 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002"
+      ],
+      "upstream": [
+        "libratbag",
+        "OpenRGB"
+      ],
+      "verdict": "ask",
+      "triage": {
+        "label": "ready to add"
+      }
+    },
+    {
+      "name": "A mouse with the lamp array collection, the standard channel of Windows' dynamic lighting",
+      "issue": null,
+      "usb": "1234:5678",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Mouse",
+        "Kind: Mouse",
+        "USB ID: 1234:5678 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002",
+        "  interface 1, usage page 0059, usage 0001"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "needs captures",
+        "lacks": "only standard interfaces"
+      }
+    },
+    {
+      "name": "A gamepad: the generic desktop gamepad usage and no mouse or keyboard",
+      "issue": null,
+      "usb": "1234:0001",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Pad",
+        "USB ID: 1234:0001 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0005"
+      ],
+      "upstream": [],
+      "verdict": "not-input",
+      "headset": false,
+      "triage": {
+        "close": "not_planned"
+      }
+    },
+    {
+      "name": "A webcam with a consumer collection for its button",
+      "issue": null,
+      "usb": "1234:0002",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Webcam HD",
+        "USB ID: 1234:0002 (USB)",
+        "HID collections:",
+        "  interface 2, usage page 000c, usage 0001"
+      ],
+      "upstream": [],
+      "verdict": "not-input",
+      "headset": false,
+      "triage": {
+        "close": "not_planned"
+      }
+    },
+    {
+      "name": "A mouse with Audio in its name keeps its mouse collection: not an audio device",
+      "issue": null,
+      "usb": "1234:0003",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Audio Zone Gaming Mouse",
+        "Kind: Mouse",
+        "USB ID: 1234:0003 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0002"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "A named microphone",
+      "issue": null,
+      "usb": "1234:0004",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme USB Microphone",
+        "USB ID: 1234:0004 (USB)",
+        "HID collections:",
+        "  interface 3, usage page 000c, usage 0001"
+      ],
+      "upstream": [],
+      "verdict": "not-input",
+      "headset": true,
+      "triage": {
+        "close": "not_planned"
+      }
+    },
+    {
+      "name": "A keyboard whose report descriptor was not understood: a vendor collection may be in it",
+      "issue": null,
+      "usb": "1234:0005",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Keyboard",
+        "Kind: Keyboard",
+        "USB ID: 1234:0005 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0006",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 70 bytes: read, not understood"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "needs captures",
+        "lacks": "only standard interfaces"
+      }
+    },
+    {
+      "name": "A keyboard whose descriptor was read: its one collection is all there is",
+      "issue": null,
+      "usb": "1234:0006",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Keyboard",
+        "Kind: Keyboard",
+        "USB ID: 1234:0006 (USB)",
+        "HID collections:",
+        "  interface 0, usage page 0001, usage 0006",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 0, 65 bytes: usage page 0001, usage 0006: no id (in 8, out 1)"
+      ],
+      "upstream": [],
+      "verdict": "no-channel",
+      "triage": {
+        "label": "needs captures",
+        "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "A vendor collection that only the report descriptor shows (Linux lists the first collection of an interface)",
+      "issue": null,
+      "usb": "1234:0007",
+      "saw": [
+        "PeriHub 0.12.0 on windows x86_64",
+        "Device: Acme Keyboard",
+        "Kind: Keyboard",
+        "USB ID: 1234:0007 (USB)",
+        "HID collections:",
+        "  interface 1, usage page 0001, usage 0006",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 1, 120 bytes: usage page 0001, usage 0006: no id (in 8, out 1); usage page ff00, usage 0001: id 11 (in 20, out 20)"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "needs captures",
+        "lacks": "only standard interfaces"
+      }
+    },
+    {
+      "name": "A device that shows no collection at all: nothing to go by",
+      "issue": null,
+      "usb": "1234:0008",
+      "saw": [
+        "PeriHub 0.12.0 on linux x86_64",
+        "Device: Acme Thing",
+        "USB ID: 1234:0008 (Bluetooth)",
+        "HID collections:"
+      ],
+      "upstream": [],
+      "verdict": "ask",
+      "triage": {
+        "label": "needs captures",
+        "lacks": "only standard interfaces"
+      }
+    }
+  ]
+}
