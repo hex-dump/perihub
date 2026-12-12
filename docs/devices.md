@@ -1046,7 +1046,10 @@ so only they may be changed.
     speed, direction and random colour (on the GMMK TKL these read 255 after its own shortcuts: that value is
     offered back as "as the keyboard set it");
   - the **colours per key**, LED by LED or all at once, in a grid of rows and columns named with OpenRGB's and
-    OpenEVision's maps (not checked on every keyboard: a key may sit elsewhere, and macro keys have no name);
+    OpenEVision's maps (not checked on every keyboard: a key may sit elsewhere, and macro keys have no name). Because
+    one id is shared by boards with other LED orders, you can **pick the LED map** that matches your keyboard (saved
+    per USB id) or **edit it**: light one LED alone, click its key on the drawing, then copy or export the map to send
+    it in the issue; see [led-maps.md](led-maps.md);
   - the **key table**: a key, a modifier or a media key can be set to another key, a modifier, a media key, or
     nothing. Each key is named by what it sent the first time PeriHub read the keyboard, which PeriHub keeps. The Fn
     key and the entries no source describes (the K580's macro keys among them) are never changed.

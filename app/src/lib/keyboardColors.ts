@@ -2,6 +2,33 @@
 // Logitech's per-key ids (0x8081). Only data PeriHub already has is mapped; nothing here is sent to a keyboard.
 import type { CorsairInfo, KeyAction, PeripheralInfo, ReceiverReport, UnsupportedReceiverDevice } from "./api";
 import { detectSize, type DetectedSize } from "./keyboardFormFactor";
+import { keyActionLabel } from "./keys";
+
+const SHORT: Record<string, string> = {
+  "Caps Lock": "Caps",
+  Space: "Spc",
+  Pause: "Pau",
+  "Num Lock": "Num",
+  "Num Enter": "N↵",
+  "R Shift": "RShf",
+  "R Ctrl": "RCtl",
+  "R Alt": "RAlt",
+  "Alt Gr": "AltG",
+  Shift: "Shf",
+  Enter: "↵",
+  "ANSI \\": "\\",
+  "ISO \\": "\\",
+  "ISO #": "#",
+};
+
+/** The short text printed on a square of the per-key grid. */
+export function capText(key: KeyAction | null | undefined): string {
+  if (!key) return "";
+  const label = keyActionLabel(key);
+  if (SHORT[label]) return SHORT[label];
+  if (label.startsWith("Num ")) return `N${label.slice(4)}`;
+  return label;
+}
 
 /** The HID usage a key table entry names: a key by its usage, a modifier by its bit (bit k is usage 0xe0 + k). */
 export function usageOfAction(action: KeyAction | null | undefined): number | null {
@@ -42,8 +69,11 @@ export function logitechKeyUsage(id: number): number | null {
   return null;
 }
 
-/** The size of a keyboard of another brand: from the keys its LED map and key table name, else its model. */
+/** The size of a keyboard of another brand: the size of the LED map the user picked for it, else from the keys its LED
+ * map and key table name, else its model. */
 export function peripheralSize(info: Pick<PeripheralInfo, "model" | "limits">): DetectedSize {
+  const picked = info.limits.key_colors?.map;
+  if (picked?.chosen) return { size: picked.size, from: "map" };
   const usages = [...usagesOf(info.limits.key_colors?.keys), ...usagesOf(info.limits.keys?.factory)];
   return detectSize(info.model, usages);
 }

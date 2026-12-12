@@ -21,7 +21,8 @@ export function formFactorLabel(ff: FormFactor): string {
 /** Where a detected size comes from: the HID usages the keyboard reported, or its model name. */
 export interface DetectedSize {
   size: FormFactor;
-  from: "keys" | "model";
+  /** "map": the size of the LED map the user picked. */
+  from: "keys" | "model" | "map";
 }
 
 /** Usages of the letters A to Z: a list without all of them is a partial map, too thin to tell a size by. */

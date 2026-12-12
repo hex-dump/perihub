@@ -1059,6 +1059,10 @@ export interface PeripheralLimits {
     keys: (KeyAction | null)[];
     /** Where those names come from and what they are worth, shown with them. */
     note: string;
+    /** The LED map the names come from, on keyboards that have several to choose from (EVision). */
+    map?: LedMapInfo;
+    /** The lighting mode that shows the colours (to light one LED alone). */
+    show_mode?: number;
   };
   /** Entries of the key table may be changed. */
   keys?: {
@@ -1115,6 +1119,46 @@ export type BlindValue =
   | { type: "number"; value: number }
   | { type: "dpi"; value: number[] }
   | { type: "effect"; value: EffectValue };
+
+/** An LED map (the core's ledmap::LedMap, docs/led-maps.md): the key under each LED of a keyboard. */
+export type LedKey = number | "fn";
+export type LedMapSize = "60" | "65" | "75" | "tkl" | "100";
+export type LedMapLayout = "ansi" | "iso" | "jis" | "abnt" | "mixed";
+export interface LedMap {
+  format: number;
+  family: string;
+  id: string;
+  name: string;
+  size: LedMapSize;
+  layout: LedMapLayout;
+  /** USB ids ("vvvv:pppp") it is meant for; empty: any keyboard of the family. */
+  controllers: string[];
+  verified: boolean;
+  notes: string;
+  columns: number;
+  /** The rows of the LED matrix, top to bottom: a HID usage, 0 for no key, or "fn". */
+  keys: LedKey[][];
+}
+/** A map without its keys. */
+export interface LedMapInfo {
+  id: string;
+  name: string;
+  size: LedMapSize;
+  layout: LedMapLayout;
+  verified: boolean;
+  /** One of the user's own maps. */
+  user: boolean;
+  /** The user picked it for this keyboard. */
+  chosen: boolean;
+}
+export interface LedMapChoices {
+  family: string;
+  maps: (LedMapInfo & { fits: boolean })[];
+  /** What the user picked for this keyboard; null: the default. */
+  selected: string | null;
+  /** The map in use. */
+  effective: string;
+}
 
 export interface PeripheralInfo {
   /** "vvvv:pppp". */
@@ -1501,6 +1545,22 @@ export const api = {
     invoke<boolean>("macro_export", { content, name }),
   /** Reads a macro from a file chosen in the system's dialog; null if cancelled. */
   importMacro: () => invoke<Macro | null>("macro_import"),
+  /** The LED maps to offer for a keyboard ("vvvv:pppp"), and the one in use. Only PeriHub's settings. */
+  ledMaps: (key: string) => invoke<LedMapChoices>("led_maps", { key }),
+  ledMapGet: (id: string) => invoke<LedMap>("led_map_get", { id }),
+  /** Picks the map a keyboard is named by; null: the default. */
+  ledMapSelect: (key: string, id: string | null) => invoke<void>("led_map_select", { key, id }),
+  /** Keeps a map of the user's own (checked) and picks it for the keyboard; returns it as kept. */
+  ledMapSave: (key: string, map: LedMap) => invoke<LedMap>("led_map_save", { key, map }),
+  ledMapDelete: (id: string) => invoke<void>("led_map_delete", { id }),
+  /** Reads a map from text, checked, without keeping it. */
+  ledMapParse: (text: string) => invoke<LedMap>("led_map_parse", { text }),
+  /** The map as the text to send in an issue, checked. */
+  ledMapText: (map: LedMap) => invoke<string>("led_map_text", { map }),
+  /** Saves a map to a file chosen in the system's dialog; false if cancelled. */
+  exportLedMap: (map: LedMap) => invoke<boolean>("led_map_export", { map }),
+  /** Reads a map from a file chosen in the system's dialog; null if cancelled. */
+  importLedMap: () => invoke<LedMap | null>("led_map_import"),
   checkUpdate: () => invoke<UpdateInfo | null>("update_check"),
   /** Result of the last check made in the background, without asking GitHub again. */
   updateAvailable: () => invoke<UpdateInfo | null>("update_available"),

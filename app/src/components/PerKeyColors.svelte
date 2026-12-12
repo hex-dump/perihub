@@ -1,8 +1,9 @@
 <script lang="ts">
   // A keyboard's colours per LED, for its per-key lighting mode, as a grid of rows and columns: LED i is in row
   // i / columns, column i % columns. Keys are named where a source names the position; the rest by row and column.
-  import type { KeyAction, PeripheralLimits } from "../lib/api";
+  import type { PeripheralLimits } from "../lib/api";
   import { keyActionLabel } from "../lib/keys";
+  import { capText } from "../lib/keyboardColors";
   import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
@@ -26,31 +27,6 @@
   const canChange = $derived(editable && !!limits);
   const hasUnnamed = $derived(!!limits?.keys.some((k) => !k));
   let fill = $state("#ffffff");
-
-  const SHORT: Record<string, string> = {
-    "Caps Lock": "Caps",
-    Space: "Spc",
-    Pause: "Pau",
-    "Num Lock": "Num",
-    "Num Enter": "N↵",
-    "R Shift": "RShf",
-    "R Ctrl": "RCtl",
-    "R Alt": "RAlt",
-    "Alt Gr": "AltG",
-    Shift: "Shf",
-    Enter: "↵",
-    "ANSI \\": "\\",
-    "ISO \\": "\\",
-    "ISO #": "#",
-  };
-
-  function capText(key: KeyAction | null | undefined): string {
-    if (!key) return "";
-    const label = keyActionLabel(key);
-    if (SHORT[label]) return SHORT[label];
-    if (label.startsWith("Num ")) return `N${label.slice(4)}`;
-    return label;
-  }
 
   /** Contrasting text colour for a #rrggbb swatch background. */
   function ink(hex: string): string {
