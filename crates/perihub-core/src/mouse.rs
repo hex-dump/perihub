@@ -3407,6 +3407,34 @@ mod tests {
         assert!(sim.lock().unwrap().written.is_empty());
     }
 
+    /// The command line cannot count down to an undo: a save from it must never leave one pending, or the next
+    /// opening of the mouse would put the backup back and the save would be lost without a word.
+    #[test]
+    fn the_command_line_never_leaves_a_save_waiting_to_be_undone() {
+        let cases = [
+            (Sim::g502(), G502_HERO, false),
+            (g502_x(), G502_X_PLUS, false),
+            (format_5(), G502_X_PLUS, false),
+            (format_5(), G502_X_PLUS, true),
+            (g502_x(), G502_X_WIRELESS, true),
+            (untested_memory(), G502_X_PLUS, false),
+        ];
+        for (sim, product_id, receiver) in cases {
+            let (mut task, sim) = open_sim_through(sim, product_id, false, receiver);
+            assert!(!task.info.experimental, "{product_id:04x}, receiver {receiver}: no experimental saves");
+            let state = task.state().unwrap();
+            let saved = task.save_profile(2, &edited(&state, 2));
+            assert_eq!(saved.is_ok(), task.info.writable, "{product_id:04x}, receiver {receiver}");
+            if task.info.writable {
+                task.restore_factory_profile(2).unwrap();
+            } else {
+                assert!(sim.lock().unwrap().written.is_empty());
+            }
+            assert!(!task.pending_undo_path().exists(), "{product_id:04x}, receiver {receiver}: nothing to undo later");
+            forget_test_files();
+        }
+    }
+
     #[test]
     fn the_g502_hero_with_255_byte_sectors_still_creates_its_profile_list() {
         let sim = Sim::g502().resized(255, 2).blank();
