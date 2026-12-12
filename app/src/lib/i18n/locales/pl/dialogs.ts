@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "przyjmuje tylko wartości DPI i częstotliwości odpytywania, które zgłasza sama mysz, przed każdym zapisem robi kopię zapasową i odczytuje każdy zapis z powrotem. Po każdym zapisie pyta, czy zachować zmiany, a po 15 sekundach bez odpowiedzi sam przywraca kopię zapasową. Jeśli PeriHub zostanie zamknięty lub mysz odłączona wcześniej, zrobi to przy następnym połączeniu myszy. Przez Bluetooth nie zapisuje, gdy bateria ma mniej niż 15%.",
   "dialogs.experimental.offBluetooth": "włączanie i wyłączanie profili, które PeriHub wykonuje tylko przez kabel USB.",
   "dialogs.experimental.noteBluetooth": "PeriHub pyta o to tylko przed pierwszym zapisem w urządzeniu {model} przez Bluetooth. Niezależnie od wyniku wyślij raport z testu myszy.",
+  "dialogs.experimental.introBluetoothConfirmed": "Tester zapisał dane do {model} przez Bluetooth w PeriHub (format profilu {profileFormat}, sektory po {sectorSize} bajtów) i zadziałało. Zapis przez łącze radiowe pozostaje funkcją eksperymentalną, więc poniższe zabezpieczenia nadal działają.",
+  "dialogs.experimental.noteBluetoothConfirmed": "PeriHub pyta o to tylko przed pierwszym zapisem do {model} przez Bluetooth.",
   "dialogs.cancel": "Anuluj",
   "dialogs.close": "Zamknij",
   "dialogs.notice.details": "Szczegóły",

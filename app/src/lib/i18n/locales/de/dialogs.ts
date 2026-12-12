@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "Es akzeptiert nur DPI- und Abfrageraten-Werte, die die Maus selbst meldet, legt vor jedem Schreiben eine Sicherung an und liest jeden Schreibvorgang zurück. Nach jedem Speichern fragt es, ob die Änderungen bleiben sollen, und spielt die Sicherung nach 15 Sekunden ohne Antwort selbst zurück. Wird PeriHub vorher geschlossen oder die Maus abgezogen, geschieht das beim nächsten Verbinden der Maus. Über Bluetooth speichert es nicht, wenn der Akku unter 15 % liegt.",
   "dialogs.experimental.offBluetooth": "das Aktivieren und Deaktivieren von Profilen, das PeriHub nur mit dem USB-Kabel ausführt.",
   "dialogs.experimental.noteBluetooth": "PeriHub fragt das nur vor deinem ersten Speichern in die {model} über Bluetooth. Ob es klappt oder nicht, sende bitte einen Maus-Testbericht.",
+  "dialogs.experimental.introBluetoothConfirmed": "Ein Tester hat mit PeriHub über Bluetooth auf die {model} gespeichert (Profilformat {profileFormat}, {sectorSize}-Byte-Sektoren), und es hat funktioniert. Speichern über eine Funkverbindung bleibt eine experimentelle Funktion, deshalb gelten die Schutzmaßnahmen unten weiter.",
+  "dialogs.experimental.noteBluetoothConfirmed": "PeriHub fragt das nur vor deinem ersten Speichern auf die {model} über Bluetooth.",
   "dialogs.cancel": "Abbrechen",
   "dialogs.close": "Schließen",
   "dialogs.notice.details": "Details",

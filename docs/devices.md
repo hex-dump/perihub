@@ -88,10 +88,12 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 - **The G604** (`4085` through its receiver) is also recognized over **Bluetooth** (`046d:b024`, issue
   [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
   polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and
-  DPI levels and saves profiles over Bluetooth. A tester saved to a G604 over Bluetooth on Windows (72 writes
-  sent, none refused: 0.13.0, issue #43), so saving there is **supported**, as with a cable: a backup first,
-  every sector read back, no save below 15% battery, the profile list left alone (it was not saved over
-  Bluetooth). Any other memory format, and the command line, only read it. **The polling rate is the
+  DPI levels and saves profiles over Bluetooth as an experimental feature, as through a receiver: the
+  **No warranty** box first, a backup, every sector read back, the 15-second undo (and the backup put back
+  by itself if the mouse drops in the middle of a save), no save below 15% battery, the profile list left
+  alone. A tester saved to a G604 over Bluetooth on Windows (72 writes sent, none refused: 0.13.0, issue
+  #43), so the G604 is **confirmed over Bluetooth**: the app and the test report say so, and the
+  safeguards stay, as for every save over a radio. Any other memory format, and the command line, only read it. **The polling rate is the
   Bluetooth link's, not the profile's**: over Bluetooth Low Energy a report goes out at most once per connection
   interval (7.5 ms at best), so the mouse reports at about 133 Hz whatever the profile says. PeriHub still
   stores the 250, 500 or 1000 Hz you choose in the profile and says so beside the control over Bluetooth; the

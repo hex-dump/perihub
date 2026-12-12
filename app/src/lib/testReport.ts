@@ -122,7 +122,9 @@ function support(mouse: MouseInfo): string {
   if (overBluetooth(mouse)) {
     // Issue #43: saves over Bluetooth open on a tested memory format only, as through a receiver.
     return mouse.experimental
-      ? "experimental (saves over Bluetooth)"
+      ? mouse.bluetooth_confirmed
+        ? "confirmed by a tester over Bluetooth (saves are still experimental: backup, read-back, undo)"
+        : "experimental (saves over Bluetooth)"
       : "read-only over Bluetooth (memory format not saved to that way)";
   }
   if (mouse.experimental) {

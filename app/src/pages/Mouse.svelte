@@ -411,9 +411,13 @@
   {/each}
 {/if}
 {#if info && overBluetooth && info.experimental}
-  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expBt.summary")}>
+  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={info.bluetooth_confirmed ? t("mouse.page.expBtOk.summary") : t("mouse.page.expBt.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
-    <b>{t("mouse.page.expBt.title")}</b> {t("mouse.page.expBt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {#if info.bluetooth_confirmed}
+      <b>{t("mouse.page.expBtOk.title")}</b> {t("mouse.page.expBtOk.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {:else}
+      <b>{t("mouse.page.expBt.title")}</b> {t("mouse.page.expBt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {/if}
   </ExperimentalNotice>
 {:else if info && overBluetooth && !info.writable}
   <ExperimentalNotice lead={t("mouse.page.bt.lead")} summary={t("mouse.page.bt.summary")}>
@@ -467,6 +471,7 @@
       action={pendingWrite.action}
       receiver={info.receiver}
       bluetooth={overBluetooth}
+      bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}
       onclose={() => (pendingWrite = null)}
     />

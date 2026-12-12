@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "aceita apenas os valores de DPI e de polling que o próprio mouse informa, salva um backup antes de cada gravação e lê de volta cada gravação. Depois de cada salvamento, pergunta se você quer manter as alterações e recoloca o backup sozinho após 15 segundos sem resposta. Se o PeriHub for fechado ou o mouse for desconectado antes disso, ele faz isso na próxima vez que o mouse for conectado. Por Bluetooth, não salva quando a bateria está abaixo de 15%.",
   "dialogs.experimental.offBluetooth": "ativar ou desativar perfis, o que o PeriHub só faz com o cabo USB.",
   "dialogs.experimental.noteBluetooth": "O PeriHub pergunta isso apenas antes do seu primeiro salvamento no {model} por Bluetooth. Funcionando ou não, envie um relatório de teste do mouse.",
+  "dialogs.experimental.introBluetoothConfirmed": "Um testador salvou no {model} por Bluetooth com o PeriHub (formato de perfil {profileFormat}, setores de {sectorSize} bytes) e funcionou. Salvar por um link de rádio continua sendo um recurso experimental, então as proteções abaixo continuam ativas.",
+  "dialogs.experimental.noteBluetoothConfirmed": "O PeriHub pergunta isso só antes do seu primeiro salvamento no {model} por Bluetooth.",
   "dialogs.cancel": "Cancelar",
   "dialogs.close": "Fechar",
   "dialogs.notice.details": "Detalhes",

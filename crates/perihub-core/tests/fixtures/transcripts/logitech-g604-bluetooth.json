@@ -11,7 +11,7 @@
   "recorded_by": "PeriHub 0.9.7 on windows x86_64",
   "source": "issue #43: the test report of a G604 over Bluetooth (PeriHub 0.9.7 on windows x86_64, firmware BL1 04.01.0014, MPM 21.01.0014), which the tester checked against the mouse",
   "notes": [
-    "The transcript of the report as it came, the unit id already left out by PeriHub. The mouse answered on device index 0xFF, the index it was asked on, through its Bluetooth HID++ collection (usage page ff43, usage 0202) on Windows. Its reading is read-only: PeriHub 0.9.7 changed nothing over Bluetooth. Its profile list enables profile 1 only, the active one. The replay opens it as the interface does now (issue #43): on this tested memory format (3, 255-byte sectors), saves over Bluetooth are supported, as the tester of 0.13.0 saved to the mouse over Bluetooth with 72 writes sent and none refused."
+    "The transcript of the report as it came, the unit id already left out by PeriHub. The mouse answered on device index 0xFF, the index it was asked on, through its Bluetooth HID++ collection (usage page ff43, usage 0202) on Windows. Its reading is read-only: PeriHub 0.9.7 changed nothing over Bluetooth. Its profile list enables profile 1 only, the active one. The replay opens it as the interface does now (issue #43): on this tested memory format (3, 255-byte sectors), saves over Bluetooth are experimental."
   ],
   "expect": {
     "bluetooth": 45092,
@@ -21,7 +21,7 @@
       "step": 50
     },
     "enabled_profiles": [true, false, false, false, false],
-    "experimental": false,
+    "experimental": true,
     "model": "G604",
     "name": "G604 Wireless Gaming Mouse",
     "onboard": {
