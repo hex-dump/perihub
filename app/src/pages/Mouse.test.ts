@@ -697,10 +697,9 @@ describe("a tested mouse", () => {
   });
 
   it("says a tester confirmed saving over Bluetooth, and keeps the box and the undo (issue #43)", async () => {
-    localStorage.clear();
     await open({
       ...info,
-      product_id: 0x4085,
+      product_id: 0x4086, // its own No warranty key: the box of the test above is already ticked
       model: "G604",
       onboard: { ...info.onboard, profile_format: 3, sector_size: 255 },
       bluetooth: 0xb024,
