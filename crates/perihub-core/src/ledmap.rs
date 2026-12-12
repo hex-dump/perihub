@@ -517,7 +517,8 @@ mod tests {
         for (name, text) in &files {
             let map = LedMap::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(&map.id, name, "a file is named after its id");
-            assert_eq!(&map.to_json(), text, "{name} is not in the form exports have");
+            // A Windows checkout may turn the files' line ends into CRLF.
+            assert_eq!(map.to_json(), text.replace("\r\n", "\n"), "{name} is not in the form exports have");
             assert!(shipped().contains(&map), "{name} is not listed");
             assert!(!map.verified, "{name}: nothing is checked on a keyboard yet");
         }
