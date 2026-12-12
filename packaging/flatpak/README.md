@@ -16,8 +16,10 @@ Files:
 - `build-local.sh`: builds the bundle, `.build/PeriHub_X.Y.Z_x86_64.flatpak`, and installs it for the
   current user (`--no-install` only builds it). The release workflow runs it too. It copies the working
   tree, untracked files included: to rebuild a release by hand, run it in a clean checkout of the tag.
-- `../linux/io.github.hex_dump.perihub.desktop` and `.metainfo.xml`: installed by the manifest. Add each
-  release to the metainfo's `<releases>`.
+- `../linux/io.github.hex_dump.perihub.desktop` and `.metainfo.xml`: installed by the manifest. `python3 tools/release.py bump`
+  adds each release to the metainfo's `<releases>`, and CI (`release.py lint`) fails if the version being built is missing
+  (`python3 tools/release.py metainfo` adds the missing ones from `CHANGELOG.md`). The screenshots are read from the
+  `assets` branch, which the Screenshots workflow keeps current.
 - `shared-modules/`: [Flathub's shared modules](https://github.com/flathub/shared-modules), cloned by
   `build-local.sh` at a fixed commit, for the tray icon library the GNOME runtime does not have.
 

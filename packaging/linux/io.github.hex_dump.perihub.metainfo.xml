@@ -11,20 +11,19 @@
 
   <description>
     <p>
-      PeriHub configures SteelSeries, Logitech and Corsair keyboards and mice without SteelSeries GG,
-      Logitech G HUB or Corsair iCUE. It has no account and no telemetry, and it never touches firmware.
+      PeriHub configures gaming mice and keyboards without the makers' apps (SteelSeries GG, Logitech G HUB,
+      Corsair iCUE, Razer Synapse and others). It has no account and no telemetry, and it never touches firmware.
     </p>
     <ul>
-      <li>SteelSeries Apex 3 TKL: lighting with reactive effects, brightness and key remapping</li>
-      <li>Logitech G mice with onboard memory: profiles, DPI, polling rate, buttons, lighting and macros, saved in the mouse</li>
-      <li>Logitech G300: its three profiles</li>
-      <li>Logitech devices on a Bolt or Unifying receiver: battery, and DPI as an experimental setting</li>
-      <li>Corsair mice and keyboards: firmware, polling rate and DPI, with experimental lighting</li>
-      <li>App profiles that switch lighting and mouse profile with the game in focus, and software macros</li>
+      <li>SteelSeries Apex 3 TKL and Logitech G502 HERO, tested on real hardware: lighting, key remapping, profiles, DPI, polling rate, buttons, G-Shift and macros</li>
+      <li>Logitech G mice with onboard memory: profiles, DPI, buttons, lighting and macros, saved in the mouse, also through a LIGHTSPEED, Bolt or Unifying receiver</li>
+      <li>Mice and keyboards from SteelSeries, Razer, Corsair, ASUS, Glorious, EVision, QMK/Vial and more brands, read and, as an experimental feature, changed</li>
+      <li>Every keyboard drawn on its page, in its own size and layout, with its key colours</li>
+      <li>App profiles that switch lighting and mouse profile with the game in focus, game lighting for Counter-Strike 2, Dota 2 and games that support SteelSeries GameSense, and software macros</li>
       <li>A backup before every write to a device</li>
     </ul>
     <p>
-      Untested devices are only read until someone confirms them: each device page offers a test report.
+      Devices nobody has confirmed on real hardware yet are marked experimental or only read: each device page offers a test report.
     </p>
     <p>
       PeriHub needs a udev rule to reach the devices, which a Flatpak cannot install by itself. The project
@@ -41,23 +40,27 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/hex-dump/perihub/v0.6.7/docs/screenshots/mouse-dpi.png</image>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png</image>
+      <caption>The lit keyboard of a SteelSeries Apex 3 TKL, and the profiles and DPI levels of a Logitech G502 HERO</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-dpi.png</image>
       <caption>DPI levels and polling rate of a Logitech mouse</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/hex-dump/perihub/v0.6.7/docs/screenshots/mouse-buttons.png</image>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-buttons.png</image>
       <caption>Buttons and macros of a Logitech mouse</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/hex-dump/perihub/v0.6.7/docs/screenshots/keyboard-lighting.png</image>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-lighting.png</image>
       <caption>Keyboard lighting</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/hex-dump/perihub/v0.6.7/docs/screenshots/keyboard-keys.png</image>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-keys.png</image>
       <caption>Key remapping</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/hex-dump/perihub/v0.6.7/docs/screenshots/mouse-lighting.png</image>
+      <image>https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-lighting.png</image>
       <caption>Mouse lighting</caption>
     </screenshot>
   </screenshots>
@@ -76,6 +79,7 @@
     <keyword>Logitech</keyword>
     <keyword>SteelSeries</keyword>
     <keyword>Corsair</keyword>
+    <keyword>Razer</keyword>
   </keywords>
 
   <branding>
