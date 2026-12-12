@@ -24,12 +24,23 @@ tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "~2.14"
 tauri-plugin-dialog = "~2.9"
 tauri-plugin-notification = "~2.8"
+# Sending a report to GitHub (github.rs): the HTTP client and TLS that the updater already builds in, with its
+# crypto provider (ring), and the form encoding of the url crate (also already in the build).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+url = "2"
+# The wait between two questions to GitHub while the user signs in (tokio is Tauri's runtime).
+tokio = { version = "1", default-features = false, features = ["time"] }
+# The GitHub sign-in is kept in the system's credential store, never in a file (github.rs).
+keyring-core = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The portal's color scheme (system_theme.rs); the same crate and features as perihub-core's.
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 # The system clipboard (clipboard.rs): the one Tauri's window already uses, so nothing new is built.
 gtk = "0.19"
+# The Secret Service (GNOME Keyring, KWallet) over the zbus PeriHub already uses, with an encrypted session.
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.101"
@@ -37,3 +48,5 @@ windows-result = "0.101"
 windows-sys = { version = "0.101", features = ["Win32_Storage_Packaging_Appx", "Win32_System_Recovery", "Win32_System_Threading"] }
 # The Microsoft Store package's startup task and how Windows started PeriHub (store.rs).
 windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation"] }
+# The Windows Credential Manager, for the GitHub sign-in (github.rs).
+windows-native-keyring-store = { version = "1", default-features = false }

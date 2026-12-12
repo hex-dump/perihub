@@ -8,6 +8,7 @@ mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
 mod game_lighting;
+mod github;
 mod key_access;
 mod logfile;
 mod macro_files;
@@ -236,6 +237,7 @@ fn main() {
 
             app.manage(updates::Available::default());
             app.manage(usb_record::UsbRecorder::default());
+            app.manage(github::Github::new());
             if args.iter().any(|a| a == AFTER_UPDATE_ARG) {
                 app.state::<updates::Available>().started_by_update();
             }
@@ -392,6 +394,14 @@ fn main() {
             usb_record::usb_record_cancel,
             usb_record::usb_record_clean_leftover,
             usb_record::report_save_file,
+            github::github_status,
+            github::github_sign_in_start,
+            github::github_sign_in_wait,
+            github::github_sign_in_cancel,
+            github::github_sign_out,
+            github::github_create_issue,
+            github::github_open,
+            github::github_open_issue,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")
