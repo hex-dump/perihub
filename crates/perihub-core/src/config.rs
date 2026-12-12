@@ -125,6 +125,11 @@ pub struct AppConfig {
     pub logitech_gkeys: std::collections::HashMap<String, crate::hidpp::gkeys::GKeySettings>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     pub qmk_keyboards: Vec<String>,
+    /// The LED map the user picked for a keyboard, by its key ("vvvv:pppp"): the id of a shipped map or of one in
+    /// `user_led_maps` (see [`crate::ledmap`]). A keyboard that is not here uses its family's default map.
+    pub led_map_choices: std::collections::HashMap<String, String>,
+    /// The LED maps the user made or imported.
+    pub user_led_maps: Vec<crate::ledmap::LedMap>,
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
     /// app and the command line both follow it.
     pub read_only: bool,
@@ -151,6 +156,8 @@ impl Default for AppConfig {
             logitech_drive: Vec::new(),
             logitech_gkeys: std::collections::HashMap::new(),
             qmk_keyboards: Vec::new(),
+            led_map_choices: std::collections::HashMap::new(),
+            user_led_maps: Vec::new(),
             read_only: false,
             battery: Default::default(),
             close_hint_shown: false,

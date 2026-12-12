@@ -1238,7 +1238,9 @@ impl ProKda {
                         limits.key_colors = Some(KeyColorLimits {
                             columns: COLUMNS,
                             keys: keys.iter().map(key_action).collect(),
-                            note: KEY_NOTE,
+                            note: KEY_NOTE.to_string(),
+                            map: None,
+                            show_mode: None,
                         });
                     }
                     details.push(("Colours per key".into(), format!("{} LEDs read", keys.len())));
