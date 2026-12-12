@@ -1,0 +1,788 @@
+//! Sending a test report or a device request to GitHub from the app, as the user, with one click.
+//!
+//! PeriHub signs in through a GitHub App (not an OAuth App) with the device flow: GitHub gives a short
+//! code, the user types it on github.com/login/device, and PeriHub gets a user access token. The app is
+//! installed only on hex-dump/perihub with "Issues: read and write" (and the "Metadata: read" every app
+//! has), so the token can do no more than open issues there, as the user (docs/github-app.md). PeriHub asks
+//! for the token restricted to that one repository as well (`repository_id`).
+//!
+//! Facts from GitHub's documentation, checked on 2026-12-12:
+//! - "Generating a user access token for a GitHub App", device flow: POST /login/device/code with
+//!   `client_id`, then POST /login/oauth/access_token with `client_id`, `device_code` and `grant_type`
+//!   `urn:ietf:params:oauth:grant-type:device_code`, no client secret. Errors: authorization_pending,
+//!   slow_down ("5 extra seconds are added to the minimum interval", and the answer carries the new one),
+//!   expired_token, unsupported_grant_type, incorrect_client_credentials, incorrect_device_code,
+//!   access_denied, device_flow_disabled. The token expires after 8 hours (`expires_in` 28800) and comes
+//!   with a refresh token valid 6 months, unless the app turned expiry off.
+//! - "Refreshing user access tokens": `client_secret` is "Required unless the user access token was
+//!   generated using the device flow", so PeriHub refreshes without one; a refused refresh
+//!   (`bad_refresh_token`) means signing in again.
+//! - "Create an issue" (REST): 201 created, 403 forbidden, 404, 410 "issues are disabled", 422 validation
+//!   failed or spammed, 503; labels and assignees "are silently dropped" without push access, so none
+//!   are sent (the triage bot labels the issue).
+//!
+//! Seen on github.com on 2026-12-12 (curl): an unknown `client_id` gets 404 `{"error":"Not Found"}` from
+//! both endpoints; the errors of the token endpoint come with status 200; `slow_down` answered
+//! `"interval":10`, then 15.
+//!
+//! The token is kept in the system's credential store (Secret Service on Linux, Credential Manager on
+//! Windows), never in a file, a log line or a report. When that store cannot be reached the token lives in
+//! memory for this session only. It never reaches the window: the window only learns whether there is one.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+/// Written in its place until the maintainer registers the GitHub App (docs/github-app.md): with it,
+/// PeriHub offers only the forms, as before. A build can also take the id from PERIHUB_GITHUB_CLIENT_ID.
+const PLACEHOLDER_CLIENT_ID: &str = "REPLACE_WITH_THE_GITHUB_APP_CLIENT_ID";
+
+/// The client id of PeriHub's GitHub App ("Iv23li…", shown on the app's settings page). It is public: the
+/// device flow needs no client secret, and none is in PeriHub.
+pub const CLIENT_ID: &str = match option_env!("PERIHUB_GITHUB_CLIENT_ID") {
+    Some(id) => id,
+    None => PLACEHOLDER_CLIENT_ID,
+};
+
+/// The repository the issues go to.
+const REPOSITORY: &str = "hex-dump/perihub";
+/// Its id (`gh api repos/hex-dump/perihub --jq .id`, 2026-12-12): the token is asked for that repository only.
+const REPOSITORY_ID: u64 = 1_423_676_290;
+/// The page where the user types the code. Opened from this constant, not from GitHub's answer.
+const DEVICE_PAGE: &str = "https://github.com/login/device";
+/// Where a user sees and revokes the apps they authorized.
+const APPLICATIONS_PAGE: &str = "https://github.com/settings/applications";
+const API_VERSION: &str = "2026-03-10";
+const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
+/// GitHub's limit for the body of an issue, in characters.
+pub const MAX_BODY: usize = 65_536;
+/// A token this close to its end is refreshed first.
+const EXPIRY_MARGIN: u64 = 60;
+/// Network failures in a row, while waiting for the user, before giving up.
+const TRANSIENT_LIMIT: u32 = 3;
+/// Where the sign-in is kept in the system's credential store.
+const VAULT_SERVICE: &str = "io.github.hex_dump.perihub";
+const VAULT_ACCOUNT: &str = "github";
+
+/// An error for the window: a code it words in the user's language, and what GitHub or the system said
+/// (never a token).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GithubError {
+    pub code: &'static str,
+    pub detail: String,
+}
+
+impl GithubError {
+    fn new(code: &'static str, detail: impl Into<String>) -> Self {
+        GithubError { code, detail: detail.into() }
+    }
+    fn not_configured(detail: impl Into<String>) -> Self {
+        Self::new("not_configured", detail)
+    }
+    fn network(detail: impl Into<String>) -> Self {
+        Self::new("network", detail)
+    }
+    fn signed_out(detail: impl Into<String>) -> Self {
+        Self::new("signed_out", detail)
+    }
+    fn github(detail: impl Into<String>) -> Self {
+        Self::new("github", detail)
+    }
+}
+
+/// GitHub's address for the sign-in and for the API: other ones only in tests.
+#[derive(Clone)]
+pub struct Endpoints {
+    pub login: String,
+    pub api: String,
+}
+
+impl Default for Endpoints {
+    fn default() -> Self {
+        Endpoints { login: "https://github.com".into(), api: "https://api.github.com".into() }
+    }
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// A user access token, with what renews it. Its Debug output hides both tokens.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Token {
+    access: String,
+    /// Unix seconds; None for a token that does not expire.
+    expires_at: Option<u64>,
+    refresh: Option<String>,
+    refresh_expires_at: Option<u64>,
+}
+
+impl std::fmt::Debug for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Token")
+            .field("access", &"[hidden]")
+            .field("expires_at", &self.expires_at)
+            .field("refresh", &self.refresh.as_ref().map(|_| "[hidden]"))
+            .field("refresh_expires_at", &self.refresh_expires_at)
+            .finish()
+    }
+}
+
+impl Token {
+    fn usable(&self, now: u64) -> bool {
+        self.expires_at.is_none_or(|end| now + EXPIRY_MARGIN < end)
+    }
+    fn renewable(&self, now: u64) -> bool {
+        self.refresh.is_some() && self.refresh_expires_at.is_none_or(|end| now + EXPIRY_MARGIN < end)
+    }
+}
+
+/// The answer of the token endpoint, for a device code or a refresh.
+#[derive(Deserialize, Default)]
+struct TokenAnswer {
+    access_token: Option<String>,
+    expires_in: Option<u64>,
+    refresh_token: Option<String>,
+    refresh_token_expires_in: Option<u64>,
+    error: Option<String>,
+    error_description: Option<String>,
+    interval: Option<u64>,
+}
+
+impl TokenAnswer {
+    fn token(&self, now: u64) -> Option<Token> {
+        let access = self.access_token.clone().filter(|t| !t.is_empty())?;
+        Some(Token {
+            access,
+            expires_at: self.expires_in.map(|s| now + s),
+            refresh: self.refresh_token.clone().filter(|t| !t.is_empty()),
+            refresh_expires_at: self.refresh_token_expires_in.map(|s| now + s),
+        })
+    }
+    fn said(&self) -> String {
+        let error = self.error.clone().unwrap_or_default();
+        match &self.error_description {
+            Some(d) if !d.is_empty() => format!("{error}: {d}"),
+            _ => error,
+        }
+    }
+}
+
+/// An error of the sign-in endpoints that is not about waiting.
+fn sign_in_error(error: &str, said: String) -> GithubError {
+    match error {
+        "expired_token" | "incorrect_device_code" => GithubError::new("expired", said),
+        "access_denied" => GithubError::new("denied", said),
+        // The app is missing, its id is wrong, or its device flow is off: the maintainer's side.
+        "device_flow_disabled" | "incorrect_client_credentials" | "Not Found" => GithubError::not_configured(said),
+        _ => GithubError::github(said),
+    }
+}
+
+/// What GitHub gives to start a sign-in.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+struct DeviceCode {
+    device_code: String,
+    user_code: String,
+    verification_uri: String,
+    expires_in: u64,
+    interval: u64,
+}
+
+/// The answer to POST /login/device/code.
+fn device_code_outcome(status: u16, body: &str) -> Result<DeviceCode, GithubError> {
+    if status >= 500 {
+        return Err(GithubError::github(format!("GitHub answered {status}")));
+    }
+    if status == 200
+        && let Ok(code) = serde_json::from_str::<DeviceCode>(body)
+    {
+        return Ok(code);
+    }
+    let answer: TokenAnswer = serde_json::from_str(body).unwrap_or_default();
+    match answer.error.as_deref() {
+        Some(error) => Err(sign_in_error(error, answer.said())),
+        None if status == 404 => Err(GithubError::not_configured("404")),
+        None => Err(GithubError::github(format!("GitHub answered {status}"))),
+    }
+}
+
+/// One answer while waiting for the user to type the code.
+#[derive(Debug, PartialEq)]
+enum Poll {
+    /// Not typed yet: ask again after the interval.
+    Pending,
+    /// Asked too often: ask again after this many seconds.
+    SlowDown(u64),
+    Done(Token),
+    /// GitHub could not answer this time (5xx): ask again.
+    Transient(String),
+    Fail(GithubError),
+}
+
+/// The answer to POST /login/oauth/access_token while waiting. `interval`: the one in use, in seconds.
+fn poll_outcome(status: u16, body: &str, interval: u64, now: u64) -> Poll {
+    let answer: TokenAnswer = match serde_json::from_str(body) {
+        Ok(a) => a,
+        Err(_) if status >= 500 || status == 429 => return Poll::Transient(format!("GitHub answered {status}")),
+        Err(_) => return Poll::Fail(GithubError::github(format!("GitHub answered {status}"))),
+    };
+    if let Some(token) = answer.token(now) {
+        return Poll::Done(token);
+    }
+    match answer.error.as_deref() {
+        Some("authorization_pending") => Poll::Pending,
+        Some("slow_down") => Poll::SlowDown(answer.interval.unwrap_or(interval + 5)),
+        Some(error) => Poll::Fail(sign_in_error(error, answer.said())),
+        None if status >= 500 || status == 429 => Poll::Transient(format!("GitHub answered {status}")),
+        None => Poll::Fail(GithubError::github(format!("GitHub answered {status}"))),
+    }
+}
+
+/// The answer to a refresh: a new token, or the sign-in is over.
+fn refresh_outcome(status: u16, body: &str, now: u64) -> Result<Token, GithubError> {
+    if status >= 500 {
+        return Err(GithubError::github(format!("GitHub answered {status}")));
+    }
+    let answer: TokenAnswer = serde_json::from_str(body).unwrap_or_default();
+    if let Some(token) = answer.token(now) {
+        return Ok(token);
+    }
+    match answer.error.as_deref() {
+        Some("incorrect_client_credentials" | "Not Found") => Err(GithubError::not_configured(answer.said())),
+        // bad_refresh_token and anything else: the user signs in again.
+        Some(_) => Err(GithubError::signed_out(answer.said())),
+        None => Err(GithubError::signed_out(format!("GitHub answered {status}"))),
+    }
+}
+
+/// The issue made.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CreatedIssue {
+    pub number: u64,
+    pub url: String,
+}
+
+/// GitHub's own words in an error of the REST API: its message and the details of a 422.
+fn api_message(body: &str) -> String {
+    #[derive(Deserialize)]
+    struct Detail {
+        message: Option<String>,
+        field: Option<String>,
+        code: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Answer {
+        message: Option<String>,
+        #[serde(default)]
+        errors: Vec<Detail>,
+    }
+    let Ok(answer) = serde_json::from_str::<Answer>(body) else { return String::new() };
+    let details: Vec<String> = answer
+        .errors
+        .iter()
+        .map(|d| {
+            d.message.clone().unwrap_or_else(|| {
+                [d.field.as_deref(), d.code.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ")
+            })
+        })
+        .filter(|d| !d.is_empty())
+        .collect();
+    let message = answer.message.unwrap_or_default();
+    if details.is_empty() { message } else { format!("{message} ({})", details.join("; ")) }
+}
+
+/// The answer to POST /repos/{owner}/{repo}/issues.
+fn issue_outcome(status: u16, body: &str) -> Result<CreatedIssue, GithubError> {
+    let said = || {
+        let m = api_message(body);
+        if m.is_empty() { format!("GitHub answered {status}") } else { format!("{m} ({status})") }
+    };
+    match status {
+        201 => {
+            #[derive(Deserialize)]
+            struct Made {
+                number: u64,
+            }
+            let made: Made =
+                serde_json::from_str(body).map_err(|_| GithubError::github("GitHub's answer has no issue number"))?;
+            // The address is made here: nothing from the answer is opened.
+            Ok(CreatedIssue { number: made.number, url: issue_url(made.number) })
+        }
+        401 => Err(GithubError::signed_out(said())),
+        403 => Err(GithubError::new("forbidden", said())),
+        // A user token sees only what the app is installed on: no installation, or a token for another repository.
+        404 => Err(GithubError::new("not_installed", said())),
+        410 => Err(GithubError::new("issues_off", said())),
+        422 => Err(GithubError::new("rejected", said())),
+        _ => Err(GithubError::github(said())),
+    }
+}
+
+fn issue_url(number: u64) -> String {
+    format!("https://github.com/{REPOSITORY}/issues/{number}")
+}
+
+/// Where the sign-in is kept between sessions.
+pub trait Vault: Send + Sync {
+    fn load(&self) -> Result<Option<String>, String>;
+    fn save(&self, secret: &str) -> Result<(), String>;
+    fn delete(&self) -> Result<(), String>;
+}
+
+/// The system's credential store.
+pub struct SystemVault;
+
+impl SystemVault {
+    fn entry() -> Result<keyring_core::Entry, String> {
+        static STORE: Mutex<Option<Arc<keyring_core::CredentialStore>>> = Mutex::new(None);
+        let mut store = STORE.lock().unwrap_or_else(|e| e.into_inner());
+        if store.is_none() {
+            *store = Some(system_store()?);
+        }
+        let store = store.as_ref().expect("set above");
+        #[cfg(target_os = "linux")]
+        let modifiers = HashMap::from([("label", "PeriHub: GitHub sign-in")]);
+        #[cfg(not(target_os = "linux"))]
+        let modifiers: HashMap<&str, &str> = HashMap::new();
+        keyring_core::Entry::new_in_store_with_modifiers(store, VAULT_SERVICE, VAULT_ACCOUNT, &modifiers)
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn system_store() -> Result<Arc<keyring_core::CredentialStore>, String> {
+    let store: Arc<keyring_core::CredentialStore> =
+        zbus_secret_service_keyring_store::Store::new().map_err(|e| e.to_string())?;
+    Ok(store)
+}
+
+#[cfg(windows)]
+fn system_store() -> Result<Arc<keyring_core::CredentialStore>, String> {
+    let store: Arc<keyring_core::CredentialStore> =
+        windows_native_keyring_store::Store::new().map_err(|e| e.to_string())?;
+    Ok(store)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn system_store() -> Result<Arc<keyring_core::CredentialStore>, String> {
+    Err("no credential store on this system".into())
+}
+
+impl Vault for SystemVault {
+    fn load(&self) -> Result<Option<String>, String> {
+        match Self::entry()?.get_password() {
+            Ok(secret) => Ok(Some(secret)),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+    fn save(&self, secret: &str) -> Result<(), String> {
+        Self::entry()?.set_password(secret).map_err(|e| e.to_string())
+    }
+    fn delete(&self) -> Result<(), String> {
+        match Self::entry()?.delete_credential() {
+            Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+/// A sign-in waiting for the user to type the code.
+struct Pending {
+    id: u64,
+    device_code: String,
+    interval: u64,
+    deadline: Instant,
+}
+
+/// The sign-in as the window sees it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Status {
+    /// This build has the GitHub App's client id.
+    pub configured: bool,
+    pub signed_in: bool,
+    /// The sign-in is in the system's credential store, not only in memory for this session.
+    pub remembered: bool,
+}
+
+/// What the window shows to start a sign-in.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SignInStart {
+    pub user_code: String,
+    pub verification_uri: String,
+    pub expires_in: u64,
+}
+
+#[derive(Default)]
+struct Session {
+    /// The vault was read (or written, or emptied) in this session.
+    loaded: bool,
+    token: Option<Token>,
+    remembered: bool,
+}
+
+pub struct Github {
+    client_id: String,
+    endpoints: Endpoints,
+    client: reqwest::Client,
+    vault: Arc<dyn Vault>,
+    session: Mutex<Session>,
+    pending: Mutex<Option<Pending>>,
+    /// Bumped by each new sign-in, a cancel and a sign-out: an older wait then ends.
+    sign_ins: AtomicU64,
+}
+
+impl Github {
+    pub fn new() -> Self {
+        Self::with(CLIENT_ID, Endpoints::default(), Arc::new(SystemVault))
+    }
+
+    pub fn with(client_id: &str, endpoints: Endpoints, vault: Arc<dyn Vault>) -> Self {
+        // reqwest is built without a crypto provider, as the updater uses it: the same one (ring) is set, as the
+        // updater sets it. rustls 0.23.48 deprecates it for lacking post-quantum key exchange; the other provider
+        // (aws-lc-rs) would add a C library to the build, for these few requests to GitHub.
+        if rustls::crypto::CryptoProvider::get_default().is_none() {
+            #[allow(deprecated)]
+            let _ = rustls::crypto::ring::default_provider().install_default();
+        }
+        let client = reqwest::Client::builder()
+            .user_agent(concat!("PeriHub/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(60))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        Github {
+            client_id: client_id.to_string(),
+            endpoints,
+            client,
+            vault,
+            session: Mutex::new(Session::default()),
+            pending: Mutex::new(None),
+            sign_ins: AtomicU64::new(0),
+        }
+    }
+
+    fn configured(&self) -> bool {
+        !self.client_id.is_empty() && self.client_id != PLACEHOLDER_CLIENT_ID
+    }
+
+    fn session(&self) -> std::sync::MutexGuard<'_, Session> {
+        self.session.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    async fn vault_call<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&dyn Vault) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        let vault = self.vault.clone();
+        // D-Bus or the Credential Manager may take a moment (or show an unlock prompt): not on the runtime's threads.
+        tauri::async_runtime::spawn_blocking(move || work(vault.as_ref())).await.map_err(|e| e.to_string())?
+    }
+
+    /// The token of this session, read from the vault the first time.
+    async fn token(&self) -> Option<Token> {
+        if self.session().loaded {
+            return self.session().token.clone();
+        }
+        let loaded = self.vault_call(|v| v.load()).await;
+        let mut session = self.session();
+        if !session.loaded {
+            session.loaded = true;
+            match loaded {
+                Ok(Some(secret)) => {
+                    session.token = serde_json::from_str(&secret).ok();
+                    session.remembered = session.token.is_some();
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("GitHub sign-in: the system's credential store cannot be read: {e}"),
+            }
+        }
+        session.token.clone()
+    }
+
+    /// Keeps a new token, in the vault if it can.
+    async fn keep(&self, token: Token) {
+        let secret = serde_json::to_string(&token).unwrap_or_default();
+        {
+            let mut session = self.session();
+            session.loaded = true;
+            session.token = Some(token);
+            session.remembered = false;
+        }
+        match self.vault_call(move |v| v.save(&secret)).await {
+            Ok(()) => self.session().remembered = true,
+            Err(e) => {
+                log::warn!("GitHub sign-in kept for this session only: the system's credential store refused it: {e}")
+            }
+        }
+    }
+
+    /// Forgets the token, here and in the vault.
+    async fn forget(&self) -> Result<(), String> {
+        {
+            let mut session = self.session();
+            session.loaded = true;
+            session.token = None;
+            session.remembered = false;
+        }
+        self.vault_call(|v| v.delete()).await
+    }
+
+    async fn post(&self, url: &str, request: reqwest::RequestBuilder) -> Result<(u16, String), GithubError> {
+        let response = request.send().await.map_err(|e| {
+            log::info!("GitHub: no answer from {url}: {e}");
+            GithubError::network(e.without_url().to_string())
+        })?;
+        let status = response.status().as_u16();
+        let body = response.text().await.map_err(|e| GithubError::network(e.without_url().to_string()))?;
+        Ok((status, body))
+    }
+
+    async fn post_form(&self, path: &str, fields: &[(&str, &str)]) -> Result<(u16, String), GithubError> {
+        let url = format!("{}{path}", self.endpoints.login);
+        let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(fields).finish();
+        let request = self
+            .client
+            .post(&url)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body);
+        self.post(&url, request).await
+    }
+
+    pub async fn status(&self) -> Status {
+        let signed_in = self.configured() && self.token().await.is_some();
+        Status { configured: self.configured(), signed_in, remembered: signed_in && self.session().remembered }
+    }
+
+    /// Asks GitHub for a code for the user to type. A sign-in already waiting is replaced.
+    pub async fn sign_in_start(&self) -> Result<SignInStart, GithubError> {
+        if !self.configured() {
+            return Err(GithubError::not_configured("no client id in this build"));
+        }
+        let id = self.sign_ins.fetch_add(1, Ordering::SeqCst) + 1;
+        let (status, body) = self.post_form("/login/device/code", &[("client_id", &self.client_id)]).await?;
+        let code = device_code_outcome(status, &body)?;
+        if self.sign_ins.load(Ordering::SeqCst) != id {
+            return Err(GithubError::new("cancelled", ""));
+        }
+        *self.pending.lock().unwrap_or_else(|e| e.into_inner()) = Some(Pending {
+            id,
+            device_code: code.device_code,
+            interval: code.interval.max(1),
+            deadline: Instant::now() + Duration::from_secs(code.expires_in),
+        });
+        Ok(SignInStart { user_code: code.user_code, verification_uri: DEVICE_PAGE.into(), expires_in: code.expires_in })
+    }
+
+    /// Waits until the user typed the code (or refused, or it expired), and keeps the token.
+    pub async fn sign_in_wait(&self) -> Result<(), GithubError> {
+        let (id, device_code, mut interval, deadline) = {
+            let pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            let p = pending.as_ref().ok_or_else(|| GithubError::new("cancelled", "no sign-in started"))?;
+            (p.id, p.device_code.clone(), p.interval, p.deadline)
+        };
+        let repository = REPOSITORY_ID.to_string();
+        let mut transient = 0;
+        loop {
+            tokio::time::sleep(Duration::from_secs(interval)).await;
+            if self.sign_ins.load(Ordering::SeqCst) != id {
+                return Err(GithubError::new("cancelled", ""));
+            }
+            if Instant::now() >= deadline {
+                self.end_pending(id);
+                return Err(GithubError::new("expired", "the code expired"));
+            }
+            let answer = self
+                .post_form(
+                    "/login/oauth/access_token",
+                    &[
+                        ("client_id", &self.client_id),
+                        ("device_code", &device_code),
+                        ("grant_type", DEVICE_GRANT),
+                        ("repository_id", &repository),
+                    ],
+                )
+                .await;
+            let poll = match answer {
+                Ok((status, body)) => poll_outcome(status, &body, interval, now()),
+                Err(e) => Poll::Transient(e.detail),
+            };
+            match poll {
+                Poll::Pending => transient = 0,
+                Poll::SlowDown(next) => {
+                    transient = 0;
+                    interval = next.max(interval);
+                }
+                Poll::Transient(said) => {
+                    transient += 1;
+                    if transient >= TRANSIENT_LIMIT {
+                        self.end_pending(id);
+                        return Err(GithubError::network(said));
+                    }
+                }
+                Poll::Done(token) => {
+                    self.end_pending(id);
+                    if self.sign_ins.load(Ordering::SeqCst) != id {
+                        return Err(GithubError::new("cancelled", ""));
+                    }
+                    self.keep(token).await;
+                    return Ok(());
+                }
+                Poll::Fail(e) => {
+                    self.end_pending(id);
+                    return Err(e);
+                }
+            }
+        }
+    }
+
+    fn end_pending(&self, id: u64) {
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.as_ref().is_some_and(|p| p.id == id) {
+            *pending = None;
+        }
+    }
+
+    pub fn sign_in_cancel(&self) {
+        self.sign_ins.fetch_add(1, Ordering::SeqCst);
+        *self.pending.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    pub async fn sign_out(&self) -> Result<(), GithubError> {
+        self.sign_in_cancel();
+        self.forget().await.map_err(|e| GithubError::new("keyring", e))
+    }
+
+    /// A token that works now: refreshed if it ran out (no client secret: it came from the device flow).
+    async fn fresh_token(&self) -> Result<Token, GithubError> {
+        let token = self.token().await.ok_or_else(|| GithubError::signed_out("not signed in"))?;
+        let at = now();
+        if token.usable(at) {
+            return Ok(token);
+        }
+        if !token.renewable(at) {
+            let _ = self.forget().await;
+            return Err(GithubError::signed_out("the sign-in ran out"));
+        }
+        let refresh = token.refresh.clone().unwrap_or_default();
+        let (status, body) = self
+            .post_form(
+                "/login/oauth/access_token",
+                &[("client_id", &self.client_id), ("grant_type", "refresh_token"), ("refresh_token", &refresh)],
+            )
+            .await?;
+        match refresh_outcome(status, &body, now()) {
+            Ok(fresh) => {
+                self.keep(fresh.clone()).await;
+                Ok(fresh)
+            }
+            Err(e) => {
+                if e.code == "signed_out" {
+                    let _ = self.forget().await;
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Opens the issue as the signed-in user.
+    pub async fn create_issue(&self, title: &str, body: &str) -> Result<CreatedIssue, GithubError> {
+        if !self.configured() {
+            return Err(GithubError::not_configured("no client id in this build"));
+        }
+        let length = body.chars().count();
+        if length > MAX_BODY {
+            return Err(GithubError::new("too_long", format!("{length} characters, GitHub takes {MAX_BODY}")));
+        }
+        if title.trim().is_empty() {
+            return Err(GithubError::new("rejected", "the issue has no title"));
+        }
+        let token = self.fresh_token().await?;
+        let url = format!("{}/repos/{REPOSITORY}/issues", self.endpoints.api);
+        let payload = serde_json::json!({ "title": title, "body": body });
+        let request = self
+            .client
+            .post(&url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", API_VERSION)
+            .header("Content-Type", "application/json")
+            .bearer_auth(&token.access)
+            .body(payload.to_string());
+        let (status, answer) = self.post(&url, request).await?;
+        let outcome = issue_outcome(status, &answer);
+        match &outcome {
+            Ok(issue) => log::info!("GitHub: issue #{} created", issue.number),
+            Err(e) => {
+                log::info!("GitHub: the issue was not created ({}: {})", e.code, e.detail);
+                // Revoked or expired on GitHub's side: the next try signs in again.
+                if e.code == "signed_out" {
+                    let _ = self.forget().await;
+                }
+            }
+        }
+        outcome
+    }
+}
+
+// ---- Commands ----
+
+#[tauri::command]
+pub async fn github_status(github: State<'_, Github>) -> Result<Status, GithubError> {
+    Ok(github.status().await)
+}
+
+#[tauri::command]
+pub async fn github_sign_in_start(github: State<'_, Github>) -> Result<SignInStart, GithubError> {
+    github.sign_in_start().await
+}
+
+#[tauri::command]
+pub async fn github_sign_in_wait(github: State<'_, Github>) -> Result<(), GithubError> {
+    github.sign_in_wait().await
+}
+
+#[tauri::command]
+pub fn github_sign_in_cancel(github: State<'_, Github>) {
+    github.sign_in_cancel();
+}
+
+#[tauri::command]
+pub async fn github_sign_out(github: State<'_, Github>) -> Result<(), GithubError> {
+    github.sign_out().await
+}
+
+#[tauri::command]
+pub async fn github_create_issue(
+    github: State<'_, Github>,
+    title: String,
+    body: String,
+) -> Result<CreatedIssue, GithubError> {
+    github.create_issue(&title, &body).await
+}
+
+/// Opens one of GitHub's pages for the sign-in: "device" (where the code is typed) or "applications" (where
+/// the user revokes PeriHub's access). Those two only.
+#[tauri::command]
+pub fn github_open(page: String) -> Result<(), GithubError> {
+    let url = match page.as_str() {
+        "device" => DEVICE_PAGE,
+        "applications" => APPLICATIONS_PAGE,
+        _ => return Err(GithubError::github("not a GitHub sign-in page")),
+    };
+    perihub_core::softmacro::inject::open_target(url).map_err(|e| GithubError::github(e.to_string()))
+}
+
+/// Opens an issue of PeriHub's repository, by number.
+#[tauri::command]
+pub fn github_open_issue(number: u64) -> Result<(), GithubError> {
+    perihub_core::softmacro::inject::open_target(&issue_url(number)).map_err(|e| GithubError::github(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests;

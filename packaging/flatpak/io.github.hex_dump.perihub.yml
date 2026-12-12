@@ -30,6 +30,11 @@ finish-args:
   # extensions folder or to org.gnome.Shell.Extensions): the App profiles page shows the one command
   # that installs it from the host.
   - --talk-name=io.github.hex_dump.perihub.GnomeFocus
+  # Send to GitHub (app/src-tauri/src/github.rs): the requests to github.com and api.github.com, and the
+  # Secret Service that keeps the GitHub sign-in (GNOME Keyring, KWallet). Without them the report goes
+  # through the form in the browser, as before.
+  - --share=network
+  - --talk-name=org.freedesktop.secrets
 
 modules:
   # Tauri's tray icon loads libayatana-appindicator, which the GNOME runtime does not have. From

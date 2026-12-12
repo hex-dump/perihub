@@ -765,6 +765,36 @@ export function deviceRequestUrl(
   return deviceRequestLink(device, version, system, recording, false, software).url;
 }
 
+/** The device request form's address with these details, however long. */
+function requestAddress(device: ReportDevice, details: string, software = ""): string {
+  const name = reportDeviceName(device);
+  const kind = deviceKind(device);
+  const values = {
+    title: "Device request: " + name,
+    model: name,
+    // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
+    ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
+    "usb-id": reportUsbId(device),
+    ...(software ? { software } : {}),
+    details,
+  };
+  const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
+  return DEVICE_REQUEST_FORM + "&" + query.join("&");
+}
+
+/** The device request with every detail and the whole recording, not shortened for a link: for sending it to
+ * GitHub from the app, where only GitHub's limit for an issue applies. */
+export function deviceRequestAddress(
+  device: ReportDevice,
+  version: string,
+  system: string,
+  recording: string | null = null,
+  software = "",
+): string {
+  const block = requestBlock(device, version, system, software !== "");
+  return requestAddress(device, deviceDetails(device, version, system, true, recording, true, block), software);
+}
+
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
  * does not fit in one box either, so the note in the details says to attach it as a file. `software`: the program
  * the user says changes the device's settings, for a device PeriHub sees no settings channel on (it goes into the
@@ -778,22 +808,8 @@ export function deviceRequestLink(
   software = "",
 ): { url: string; shortened: boolean } {
   const note = attach ? SHORTENED_ATTACH : SHORTENED;
-  const name = reportDeviceName(device);
   const block = requestBlock(device, version, system, software !== "");
-  const link = (details: string) => {
-    const kind = deviceKind(device);
-    const values = {
-      title: "Device request: " + name,
-      model: name,
-      // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
-      ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
-      "usb-id": reportUsbId(device),
-      ...(software ? { software } : {}),
-      details,
-    };
-    const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
-    return DEVICE_REQUEST_FORM + "&" + query.join("&");
-  };
+  const link = (details: string) => requestAddress(device, details, software);
   const full = link(deviceDetails(device, version, system, true, recording, true, block));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
   // The machine-readable block stays, just before the note (which stays the last line): it is what the tools read.

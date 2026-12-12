@@ -5,6 +5,7 @@
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
   import {
     deviceDetails,
+    deviceRequestAddress,
     deviceRequestLink,
     fitsInBox,
     reportDeviceName,
@@ -19,6 +20,10 @@
   import ManualCopy from "../components/ManualCopy.svelte";
   import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
+  import GithubSend from "../components/GithubSend.svelte";
+  import { draftFromForm } from "../lib/githubDraft";
+  import { prepareForm } from "../lib/reportWizard";
+  import { userNames } from "../lib/redact";
 
   interface Props {
     /** No supported device is connected: this page is all the sidebar shows. */
@@ -55,6 +60,12 @@
   let saved = $state<{ id: string; path: string } | null>(null);
   /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
   let sure = $state<Record<string, string>>({});
+  /** User names to hide in what is sent, as the test wizard hides them. */
+  let names = $state<string[]>([]);
+  /** This build can send a request from the app (it has the GitHub App's client id). */
+  let githubReady = $state(false);
+  /** The device whose request is open for sending from the app. */
+  let sending = $state<string | null>(null);
 
   const all = $derived(
     uniqueBy(
@@ -94,11 +105,15 @@
     load();
     api.usbRecordInfo().then((i) => (recorder = i), () => {});
     getVersion().then((v) => (version = version || v));
+    Promise.resolve()
+      .then(() => api.githubStatus())
+      .then((s) => (githubReady = s.configured), () => (githubReady = false));
     api
       .appSettings()
       .then(async (s) => {
         system = s.system;
         version = reportVersion(await getVersion(), s.build);
+        names = userNames([s.config_dir, s.log_dir]);
       })
       .catch(() => (system = "unknown system"));
     // Not while the window is minimized: nobody sees the list.
@@ -154,6 +169,10 @@
       manual = text;
     }
   }
+
+  /** The request as it is sent from the app: every detail and the whole recording, private details hidden. */
+  const draftFor = (device: ReportDevice) =>
+    draftFromForm(prepareForm(deviceRequestAddress(device, version, system, recordings[usbId(device)] ?? null), "", names), system);
 
   /** The whole report in a text file, to attach to the request. */
   async function saveFile(device: ReportDevice) {
@@ -214,11 +233,28 @@
           {#if recordings[usbId(device)]}
             <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
           {/if}
-          <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
+          <button
+            type="button"
+            disabled={!version}
+            aria-expanded={githubReady ? sending === usbId(device) : undefined}
+            onclick={() => (githubReady ? (sending = sending === usbId(device) ? null : usbId(device)) : request(device))}
+          >
+            {t("settings.report.request")}
+          </button>
         {/if}
       </div>
       {#if sure[usbId(device)]}
         <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
+      {/if}
+      {#if githubReady && sending === usbId(device) && version}
+        <div class="card col send-panel">
+          {#snippet byForm(primary: boolean)}
+            <button type="button" class:primary onclick={() => request(device)}>
+              {primary ? t("settings.wizard.openForm") : t("settings.github.formInstead")}
+            </button>
+          {/snippet}
+          <GithubSend draft={draftFor(device)} fallback={byForm} previewOpen />
+        </div>
       {/if}
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
         <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
@@ -319,5 +355,9 @@
 
   .ignored {
     opacity: 0.85;
+  }
+
+  .send-panel {
+    gap: 10px;
   }
 </style>
