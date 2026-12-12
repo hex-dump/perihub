@@ -47,8 +47,15 @@ const github = vi.hoisted(() => ({
   githubOpen: vi.fn(),
   githubOpenIssue: vi.fn(),
 }));
+/** PeriHub's note of a save test (save_test.rs): kept in a file, not sent to a device. */
+const notes = vi.hoisted(() => ({
+  saveTestBegin: vi.fn(async () => true),
+  saveTestEnd: vi.fn(async () => {}),
+  saveTestNote: vi.fn(async () => {}),
+  saveTestDrop: vi.fn(async () => {}),
+}));
 const api = vi.hoisted(() => ({}) as Record<string, unknown>);
-Object.assign(api, readings, writes, github);
+Object.assign(api, readings, writes, github, notes);
 
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.9.0" }));
@@ -406,6 +413,10 @@ describe("the test wizard", () => {
     expect(writes.peripheralChange.mock.calls[0][1].dpi_levels).toEqual([900]);
     expect(writes.peripheralChange.mock.calls[1][1].dpi_levels).toEqual([800]);
     expect(saved.dpi_levels).toEqual([800]);
+    // Noted before the write, dropped once 800 DPI was read back, and the device given back to PeriHub.
+    expect(notes.saveTestNote).toHaveBeenCalledWith(expect.objectContaining({ device: "ASUS ROG Keris", from: 800, to: 900 }));
+    expect(notes.saveTestDrop).toHaveBeenCalledTimes(1);
+    expect(notes.saveTestEnd).toHaveBeenCalledTimes(1);
     await click("Next");
     const text = document.querySelector("pre.report")?.textContent ?? "";
     expect(text).toContain("Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 900 DPI, saved to the device's memory");

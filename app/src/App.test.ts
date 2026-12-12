@@ -575,26 +575,40 @@ describe("Navigation", () => {
 });
 
 describe("A save test that did not finish", () => {
-  it("puts the old value back when PeriHub starts and says so", async () => {
-    localStorage.setItem(
-      "perihub.saveTestUnfinished",
-      JSON.stringify([{ device: "Logitech G300", family: "g300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750, at: 1 }]),
-    );
-    const profile = { number: 1, color: "#ff0000", report_rate_hz: 1000, dpi_levels: [750, 1000], default_level: 0, shift_dpi: null, buttons: [] };
-    const g300 = { product_id: 0xc246, model: "G300", active_profile: 1, active_level: 0, profiles: [profile], active_raw: "", editable: true, pending_undo: false };
-    location.hash = "#tester";
-    calls.status = vi.fn(async () => ({ ...empty(), g300 }));
-    calls.readOnly = vi.fn(async () => false);
-    calls.g300Info = vi.fn(async () => structuredClone(g300));
-    calls.g300Save = vi.fn(async (_n: number, settings: { dpi_levels: number[] }) => {
-      profile.dpi_levels = [...settings.dpi_levels];
+  const test = { device: "Logitech G300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750, at: 1 };
+
+  it("hands the old notes to PeriHub, then says what PeriHub did while there was no window", async () => {
+    localStorage.setItem("perihub.saveTestUnfinished", JSON.stringify([{ ...test, family: "g300" }]));
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestImport = vi.fn(async () => {});
+    calls.saveTestWindowOpen = vi.fn(async () => {
+      // Asked for after the notes were handed over.
+      expect(calls.saveTestImport).toHaveBeenCalled();
+      return [{ kind: "restored", test, value: 500 }];
     });
-    calls.g300KeepChanges = vi.fn(async () => {});
     render(App);
     await wait();
-    expect(calls.g300Save).toHaveBeenCalledTimes(1);
-    expect(profile.dpi_levels).toEqual([500, 1000]);
-    expect(screen.getByText("Logitech G300: a save test was interrupted. PeriHub put the DPI of level 1 of profile 1 back to 500 DPI.")).toBeTruthy();
+    expect(calls.saveTestImport).toHaveBeenCalledWith([{ ...test, family: "g300" }]);
     expect(localStorage.getItem("perihub.saveTestUnfinished")).toBeNull();
+    expect(screen.getByText("Logitech G300: a save test was interrupted. PeriHub put the DPI of level 1 of profile 1 back to 500 DPI.")).toBeTruthy();
+  });
+
+  it("shows what PeriHub does while the window is open", async () => {
+    let tell = () => {};
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestWindowOpen = vi.fn(async () => []);
+    calls.onSaveTestResults = vi.fn(async (handler: () => void) => {
+      tell = handler;
+      return () => {};
+    });
+    calls.saveTestResults = vi.fn(async () => [{ kind: "readOnly", test }]);
+    render(App);
+    await wait();
+    expect(calls.saveTestImport).toBeUndefined();
+    expect(document.querySelector(".save-test-unfinished")).toBeNull();
+    tell();
+    await wait();
+    const notice = document.querySelector(".save-test-unfinished.warn")?.textContent ?? "";
+    expect(notice).toContain("Read-only mode is on: turn it off and PeriHub puts 500 DPI back.");
   });
 });

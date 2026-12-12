@@ -534,7 +534,7 @@ fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted)
     config.save().map_err(|e| e.to_string())
 }
 
-fn save_logitech_dpi(state: &AppState, key: String, dpi: Option<u16>) -> CmdResult<()> {
+pub(crate) fn save_logitech_dpi(state: &AppState, key: String, dpi: Option<u16>) -> CmdResult<()> {
     let mut config = state.config.lock().unwrap();
     match dpi {
         Some(dpi) => config.logitech_dpi.insert(key.clone(), dpi),
@@ -671,7 +671,7 @@ pub async fn g300_undo_last_write(state: State<'_, AppState>) -> CmdResult<G300I
 // ---- Mice and keyboards of other brands (experimental) ----
 
 /// Keeps the status the interface shows in step with a device of another brand.
-fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
+pub(crate) fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
     let manager = &app.state::<AppState>().manager;
     manager.peripheral_changed(info);
     let _ = app.emit("devices-changed", manager.status());
@@ -1000,6 +1000,8 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     perihub_core::writes::set_read_only(on);
     if !on {
         state.game_lighting.suspend(false);
+        // A save test's old value it held back goes back now.
+        app.state::<crate::save_test::SaveTests>().read_only_off();
     }
     let saved = {
         let mut config = state.config.lock().unwrap();

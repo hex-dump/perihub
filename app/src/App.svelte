@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import { t } from "./lib/i18n/index.svelte";
   import { api, errorText, type DeviceStatus } from "./lib/api";
   import { uniqueBy } from "./lib/unique";
@@ -31,7 +31,7 @@
   import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
-  import { UnfinishedTests, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
+  import { handOverUnfinished, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
 
   type Page =
     | "keyboard"
@@ -279,20 +279,17 @@
     go("wizard");
   }
 
-  // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): its old value goes back
-  // as soon as its device is there, and a notice says what happened, until it is closed.
+  // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): PeriHub puts its old
+  // value back as soon as its device is there, also with no window (save_test.rs), and keeps what it did for this
+  // window to say, in a notice each, until it is closed.
   let unfinished = $state<{ id: number; kind: "ok" | "warn" | "error"; text: string }[]>([]);
   let unfinishedId = 0;
-  const unfinishedTests = new UnfinishedTests(api, (r: UnfinishedResult) => {
-    const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
-    unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
-  });
-  $effect(() => {
-    const s = status;
-    const readOnlyOn = readOnly.on;
-    if (!s.scanned) return;
-    untrack(() => void unfinishedTests.check(s, readOnlyOn));
-  });
+  function showUnfinished(results: UnfinishedResult[]) {
+    for (const r of results) {
+      const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
+      unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
+    }
+  }
 
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
@@ -313,6 +310,12 @@
     api.updateJustInstalled().then((v) => v && (updates.installed = v));
     const unlistenUpdate = api.onUpdate((u) => (updates.available = u));
     const unlistenProgress = api.onUpdateProgress((p) => (updates.progress = p));
+    // The notes an older PeriHub kept here go to PeriHub first, then what it did while there was no window.
+    handOverUnfinished(api)
+      .catch(() => {})
+      .then(() => api.saveTestWindowOpen())
+      .then(showUnfinished, () => {});
+    const unlistenSaveTest = api.onSaveTestResults(() => void api.saveTestResults().then(showUnfinished, () => {}));
     const onHash = () => {
       const [next, nextTab] = fromHash();
       page = next ?? (loaded ? firstPage() : null);
@@ -325,6 +328,7 @@
       stopReadOnly();
       unlistenUpdate.then((fn) => fn());
       unlistenProgress.then((fn) => fn());
+      unlistenSaveTest.then((fn) => fn());
       unlisten.then((fn) => fn());
       window.removeEventListener("hashchange", onHash);
     };

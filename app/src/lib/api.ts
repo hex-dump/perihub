@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t, type MessageKey } from "./i18n/index.svelte";
+import type { Change, UnfinishedResult, UnfinishedTest } from "./saveTest";
 
 // ---- Types shared with the Rust backend (same field names as serde) ----
 
@@ -1547,6 +1548,20 @@ export const api = {
   setReadOnly: (on: boolean) => invoke<boolean>("app_set_read_only", { on }),
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
+  /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.
+   * Until saveTestEnd (or until the window is gone), PeriHub leaves that device to the test. */
+  saveTestBegin: (change: Change) => invoke<boolean>("save_test_begin", { change }),
+  saveTestEnd: (change: Change) => invoke<void>("save_test_end", { change }),
+  /** Notes a save test before it writes, in a file: PeriHub puts the old value back if the test does not (save_test.rs). */
+  saveTestNote: (test: UnfinishedTest) => invoke<void>("save_test_note", { test }),
+  saveTestDrop: (change: Change) => invoke<void>("save_test_drop", { change }),
+  /** The notes an older PeriHub kept in the web view. */
+  saveTestImport: (list: unknown[]) => invoke<void>("save_test_import", { list }),
+  /** At the start of the interface: what became of the unfinished save tests while there was no window. */
+  saveTestWindowOpen: () => invoke<UnfinishedResult[]>("save_test_window_open"),
+  saveTestResults: () => invoke<UnfinishedResult[]>("save_test_results"),
+  /** More results wait: saveTestResults gives them. */
+  onSaveTestResults: (handler: () => void): Promise<UnlistenFn> => listen("save-test-results", () => handler()),
   /** The writes of this session, oldest first: kept in memory only. */
   writeLog: () => invoke<WriteEntry[]>("app_write_log"),
   clearWriteLog: () => invoke<void>("app_clear_write_log"),

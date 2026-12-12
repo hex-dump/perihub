@@ -413,6 +413,10 @@ export type WriteTestApi = Pick<
   | "logitechResetDpi"
   | "corsairSetLighting"
   | "corsairLightingOff"
+  | "saveTestBegin"
+  | "saveTestEnd"
+  | "saveTestNote"
+  | "saveTestDrop"
 >;
 
 export type StepId = "write" | "replug" | "restore" | "undo";
@@ -599,14 +603,12 @@ function device(c: Change, io: WriteTestApi): Device {
 /** The words of an answer for the checks: "unsure" and "skipped" check nothing. */
 const fromAnswer = (a: Answer): CheckResult => (a === "yes" ? "passed" : a === "no" ? "failed" : "skipped");
 
-/** Save tests running in this window: an unfinished test of theirs is theirs to finish (see UnfinishedTests). */
-let running = 0;
-
 /**
  * Runs the save test: changes the value, reads it back, keeps it for the unplugging check, puts the old value back and,
  * if asked, lets the 15 seconds run out on the change once more. Every check that does not run stays "skipped". The old
- * value goes back whatever happens before, also when the tester leaves the wizard (ctl.cancelled); if PeriHub closes
- * first, it goes back the next time PeriHub sees the device (the unfinished test noted before each write).
+ * value goes back whatever happens before, also when the tester leaves the wizard (ctl.cancelled); if PeriHub closes or
+ * the window is closed first, PeriHub puts it back as soon as the device is there (the note made before each write,
+ * see save_test.rs), with or without a window.
  */
 export async function runSaveTest(
   plan: SaveTestPlan,
@@ -614,15 +616,22 @@ export async function runSaveTest(
   options: SaveTestOptions,
   ctl: TestControl,
 ): Promise<SaveTestResult> {
-  running++;
+  const began = { on: false };
   try {
-    return await run(plan, io, options, ctl);
+    return await run(plan, io, options, ctl, began);
   } finally {
-    running--;
+    // What the test could not put back goes back now that it is over.
+    if (began.on) await io.saveTestEnd(plan.change).catch(() => {});
   }
 }
 
-async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOptions, ctl: TestControl): Promise<SaveTestResult> {
+async function run(
+  plan: SaveTestPlan,
+  io: WriteTestApi,
+  options: SaveTestOptions,
+  ctl: TestControl,
+  began: { on: boolean },
+): Promise<SaveTestResult> {
   const sleep = ctl.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const dev = device(plan.change, io);
   const checks = initialChecks(plan);
@@ -663,24 +672,24 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
     return done();
   }
   // An earlier test on this device whose old value is not back yet: a new one would take the changed value for the old.
-  if (!plan.visual && unfinishedTests().some((u) => sameDevice(u.change, plan.change))) {
+  // Once begun, PeriHub leaves the device to this test until it ends.
+  began.on = await io.saveTestBegin(plan.change).catch(() => false);
+  if (!began.on) {
     for (const s of steps) s.state = "skip";
     details.write_roundtrip = "an earlier save test on this device has not put its old value back yet";
     return done();
   }
   /** Noted before each write, so that the old value goes back even if PeriHub closes before the test puts it back. */
-  const note = (from: number | string, value: number | string) => {
+  const note = async (from: number | string, value: number | string) => {
     if (plan.visual) return;
-    const noted = noteUnfinished({
-      device: plan.device ?? plan.family,
-      family: plan.family,
-      change: plan.change,
-      from: Number(from),
-      to: Number(value),
-      at: Date.now(),
+    const device = plan.device ?? plan.family;
+    const test: UnfinishedTest = { device, change: plan.change, from: Number(from), to: Number(value), at: Date.now() };
+    await io.saveTestNote(test).catch(() => {
+      throw new Error("PeriHub could not note the value to put back, so it changed nothing");
     });
-    if (!noted) throw new Error("PeriHub could not note the value to put back, so it changed nothing");
   };
+  /** The old value is back and read back: nothing left to put back. */
+  const drop = () => io.saveTestDrop(plan.change).catch(() => {});
 
   /** Waits until the device is gone (present false) or back: "ok", "skipped" by the tester, or "timeout". */
   const waitFor = async (present: boolean): Promise<"ok" | "skipped" | "timeout"> => {
@@ -718,7 +727,7 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
       if (next === null) throw new Error("the value read now (" + before + ") has no step PeriHub can test");
       to = next;
     }
-    note(before, to);
+    await note(before, to);
     await dev.write(to);
     if (plan.visual) {
       waiting = { kind: "ask", question: "colour" };
@@ -810,7 +819,7 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
     details.restored = errorText(e);
   }
   // Back and read back: nothing left to put back. A test that could not put it back leaves its note for later.
-  if (checks.restored === "passed") dropUnfinished(plan.change);
+  if (checks.restored === "passed") await drop();
   set("restore", checks.restored === "passed" ? "ok" : checks.restored === "failed" ? "fail" : "skip", details.restored);
 
   // 4. The change once more, not kept: PeriHub must put the old value back by itself.
@@ -820,7 +829,7 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
     } else {
       set("undo", "run");
       try {
-        note(before, to);
+        await note(before, to);
         await dev.write(to);
         if (!plan.visual && (await dev.read()) !== to) throw new Error("the change did not take, so there was nothing to undo");
         let back = false;
@@ -858,7 +867,7 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
         await dev.keep().catch(() => {});
       }
       set("undo", checks.undo_restored === "passed" ? "ok" : checks.undo_restored === "failed" ? "fail" : "skip", details.undo_restored);
-      if (!plan.visual && (await dev.read().catch(() => null)) === before) dropUnfinished(plan.change);
+      if (!plan.visual && (await dev.read().catch(() => null)) === before) await drop();
     }
   }
   return done();
@@ -866,20 +875,17 @@ async function run(plan: SaveTestPlan, io: WriteTestApi, options: SaveTestOption
 
 // ---- A test that did not finish ----
 
-/** Where the save tests whose old value is not known to be back are noted, in the embedded browser. */
-export const UNFINISHED_KEY = "perihub.saveTestUnfinished";
-
 /**
- * A save test whose old value is not known to be back: noted before each write of the test, dropped once the old value
- * is back and read back. If PeriHub closes or crashes in between (while it waits for the unplugging, say), the value
- * goes back the next time PeriHub sees the device (UnfinishedTests). The core's own undo does not cover this: the test
- * keeps its change so that unplugging does not undo it, and a confirmed memory format or a device through a receiver
- * has no undo at all. Not for the Corsair lighting, which lasts for the session only.
+ * A save test whose old value is not known to be back: noted by PeriHub (save_test.rs, in a file next to its settings)
+ * before each write of the test, dropped once the old value is back and read back. If PeriHub closes or crashes in
+ * between, or the window is closed while the test waits for the unplugging, PeriHub puts the value back as soon as it
+ * runs and the device is there, with or without a window: it has no web view while it sits in the tray. The core's own
+ * undo does not cover this: the test keeps its change so that unplugging does not undo it, and a confirmed memory format
+ * or a device through a receiver has no undo at all. Not for the Corsair lighting, which lasts for the session only.
  */
 export interface UnfinishedTest {
   /** The device's name, for the notice. */
   device: string;
-  family: Family;
   change: Change;
   /** The value before the test: the one that goes back. */
   from: number;
@@ -889,131 +895,43 @@ export interface UnfinishedTest {
   at: number;
 }
 
-/** The device a change is made on: one unfinished test is kept for each. */
-function deviceOf(c: Change): string {
-  switch (c.family) {
-    case "logitech-memory":
-      return "mouse:" + c.productId;
-    case "g300":
-      return "g300";
-    case "peripheral":
-      return "peripheral:" + c.key;
-    case "logitech-receiver":
-      return "receiver:" + c.receiverId + ":" + c.slot;
-    case "corsair":
-      return "corsair:" + c.productId;
-  }
-}
-
-const sameDevice = (a: Change, b: Change) => deviceOf(a) === deviceOf(b);
-
-const isUnfinished = (u: unknown): u is UnfinishedTest => {
-  const x = u as UnfinishedTest | null;
-  return !!x && typeof x === "object" && typeof x.from === "number" && typeof x.to === "number" && typeof x.change?.family === "string";
-};
-
-/** The save tests whose old value is not known to be back. */
-export function unfinishedTests(): UnfinishedTest[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(UNFINISHED_KEY) ?? "[]");
-    if (Array.isArray(saved)) return saved.filter(isUnfinished);
-  } catch {
-    /* storage unavailable or not JSON */
-  }
-  return [];
-}
-
-function storeUnfinished(list: UnfinishedTest[]): boolean {
-  try {
-    if (list.length) localStorage.setItem(UNFINISHED_KEY, JSON.stringify(list));
-    else localStorage.removeItem(UNFINISHED_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Notes a test before it writes; false if it could not be noted (the test then writes nothing). */
-function noteUnfinished(u: UnfinishedTest): boolean {
-  return storeUnfinished([...unfinishedTests().filter((x) => !sameDevice(x.change, u.change)), u]);
-}
-
-function dropUnfinished(c: Change) {
-  storeUnfinished(unfinishedTests().filter((x) => !sameDevice(x.change, c)));
-}
-
-/** The core waits to undo a change of its own on this device: that undo comes first. */
-function coreUndoWaiting(c: Change, s: DeviceStatus): boolean {
-  switch (c.family) {
-    case "logitech-memory":
-      return !!s.mouse?.pending_undo;
-    case "g300":
-      return !!s.g300?.pending_undo;
-    case "peripheral":
-      return !!s.peripherals.find((p) => p.key === c.key)?.pending_undo;
-    default:
-      return false;
-  }
-}
+/** Why an old value did not go back: what the device said, what it reads after the write, or no value at all. */
+export type UnfinishedFailure = { why: "device"; message: string } | { why: "readsBack"; value: number } | { why: "notRead" };
 
 /** What became of an unfinished test: its old value put back, already back, left alone because the value was changed
  * since, not sent in read-only mode, or not put back (the note stays, and it is tried again). */
 export type UnfinishedResult =
   | { kind: "restored" | "already" | "changed"; test: UnfinishedTest; value: number }
   | { kind: "readOnly"; test: UnfinishedTest }
-  | { kind: "failed"; test: UnfinishedTest; error: string };
+  | { kind: "failed"; test: UnfinishedTest; error: UnfinishedFailure };
 
-/** How many times a device that just came back is read before PeriHub gives up for now. */
-const FINISH_TRIES = 5;
+/** Where PeriHub 0.12 noted the unfinished tests, in the web view's storage. */
+export const OLD_UNFINISHED_KEY = "perihub.saveTestUnfinished";
 
-/**
- * Puts the old value of an unfinished test back, the way the test does (device(...).restore), and reads it back. Only
- * over the value the test wrote: a value changed since is left alone. Nothing is sent in read-only mode.
- */
-export async function finishUnfinishedTest(
-  test: UnfinishedTest,
-  io: WriteTestApi,
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
-): Promise<UnfinishedResult> {
-  if (await io.readOnly().catch(() => false)) return { kind: "readOnly", test };
-  // Kept after the write in any case: the mouse's format may be experimental now even if it was not during the test,
-  // and keeping a save that has no undo does nothing.
-  const change: Change = test.change.family === "logitech-memory" ? { ...test.change, experimental: true } : test.change;
-  const dev = device(change, io);
-  const read = async () => {
-    for (let i = 0; ; i++) {
-      try {
-        const value = Number(await dev.read());
-        if (Number.isNaN(value)) throw new Error(t("shell.saveTest.notRead"));
-        return value;
-      } catch (e) {
-        if (i + 1 >= FINISH_TRIES) throw e;
-        await sleep(1000);
-      }
-    }
-  };
+/** Hands the notes of the web view to PeriHub, once (it keeps its own note of a device that has one). If that fails,
+ * they stay for the next start. */
+export async function handOverUnfinished(io: Pick<typeof Api, "saveTestImport">): Promise<void> {
+  let saved: unknown = [];
   try {
-    const now = await read();
-    if (now === test.from || now !== test.to) {
-      dropUnfinished(test.change);
-      return { kind: now === test.from ? "already" : "changed", test, value: now };
-    }
-    await dev.restore(test.from);
-    await dev.keep().catch(() => {});
-    const back = await read();
-    // A device PeriHub set no DPI on before the test has its own back (as in the test's restored check).
-    const own = test.change.family === "logitech-receiver" && test.change.savedDpi === null;
-    if (back !== test.from && !own) throw new Error(t("shell.saveTest.readsBack", { value: valueText({ change: test.change, visual: false }, back) }));
-    dropUnfinished(test.change);
-    return { kind: "restored", test, value: back };
-  } catch (e) {
-    return { kind: "failed", test, error: errorText(e) };
+    const text = localStorage.getItem(OLD_UNFINISHED_KEY);
+    if (text === null) return;
+    saved = JSON.parse(text);
+  } catch {
+    /* storage unavailable or not JSON: nothing to hand over */
+  }
+  if (Array.isArray(saved) && saved.length) await io.saveTestImport(saved);
+  try {
+    localStorage.removeItem(OLD_UNFINISHED_KEY);
+  } catch {
+    /* storage unavailable */
   }
 }
 
 /** The notice for what became of an unfinished test, in the words of the interface. */
 export function unfinishedText(r: UnfinishedResult): string {
   const plan = { change: r.test.change, visual: false };
+  const why = (e: UnfinishedFailure) =>
+    e.why === "device" ? errorText(e.message) : e.why === "readsBack" ? t("shell.saveTest.readsBack", { value: valueText(plan, e.value) }) : t("shell.saveTest.notRead");
   const params = {
     device: r.test.device,
     what: changeText(plan),
@@ -1031,46 +949,8 @@ export function unfinishedText(r: UnfinishedResult): string {
       return t("shell.saveTest.readOnly", params);
     case "failed":
       // Only the mouse page has Backups… to put the copy made before the save back.
-      return r.test.family === "logitech-memory"
-        ? t("shell.saveTest.failedBackups", { ...params, error: r.error })
-        : t("shell.saveTest.failedPage", { ...params, error: r.error });
-  }
-}
-
-/**
- * Finishes the unfinished tests as their devices show up: give it every status. Each one is tried once each time its
- * device is there (at start, and after it was unplugged), and again when read-only mode is turned off; not while the
- * core still has an undo of its own to make on the device, and not while a save test runs in this window.
- */
-export class UnfinishedTests {
-  private tried = new Set<string>();
-  private busy = false;
-  private wasReadOnly = false;
-
-  constructor(
-    private io: WriteTestApi,
-    private report: (r: UnfinishedResult) => void,
-    private sleep?: (ms: number) => Promise<void>,
-  ) {}
-
-  async check(status: DeviceStatus, readOnlyOn: boolean): Promise<void> {
-    if (this.wasReadOnly && !readOnlyOn) this.tried.clear();
-    this.wasReadOnly = readOnlyOn;
-    const tests = unfinishedTests();
-    const there = (u: UnfinishedTest) => device(u.change, this.io).present(status);
-    for (const u of tests) if (!there(u)) this.tried.delete(deviceOf(u.change));
-    // A running test puts its own value back; what it could not is tried with the next status after it.
-    if (this.busy || running > 0) return;
-    this.busy = true;
-    try {
-      for (const u of tests) {
-        const key = deviceOf(u.change);
-        if (this.tried.has(key) || !there(u) || coreUndoWaiting(u.change, status)) continue;
-        this.tried.add(key);
-        this.report(await finishUnfinishedTest(u, this.io, this.sleep));
-      }
-    } finally {
-      this.busy = false;
-    }
+      return r.test.change.family === "logitech-memory"
+        ? t("shell.saveTest.failedBackups", { ...params, error: why(r.error) })
+        : t("shell.saveTest.failedPage", { ...params, error: why(r.error) });
   }
 }
