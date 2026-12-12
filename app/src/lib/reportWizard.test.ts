@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./api", () => ({ errorText: (e: unknown) => (e instanceof Error ? e.message : String(e)) }));
 
 import type {
-  CorsairInfo, DeviceStatus, G300Info, MouseInfo, PeripheralInfo, ReceiverReport, ReportDevice,
+  CorsairInfo, DeviceStatus, G300Info, MouseInfo, MouseState, PeripheralInfo, ReceiverReport, ReportDevice,
   UnsupportedReceiverDevice,
 } from "./api";
 import {
-  candidates, checklist, checklistText, formAddress, formUrl, MAX_URL_LENGTH, needsPaste, prepareForm,
-  readDevice, redactDetails, reportText, type ReadOnlyApi,
+  answerMap, answersText, candidates, formAddress, formUrl, issueDraft, MAX_URL_LENGTH, needsPaste, prepareForm,
+  questions, readDevice, redactDetails, reportBlock, reportMeta, reportText, type Probed, type ReadOnlyApi,
 } from "./reportWizard";
 
 const mouse = {
@@ -126,6 +126,7 @@ function readingApi(part: Partial<ReadOnlyApi> = {}): ReadOnlyApi {
     status: vi.fn().mockResolvedValue(status({})),
     devicesForReport: vi.fn().mockResolvedValue([]),
     mouseLive: vi.fn(),
+    mouseState: vi.fn().mockRejectedValue("not asked"),
     g300Info: vi.fn(),
     peripheralInfo: vi.fn(),
     logitechLive: vi.fn(),
@@ -292,65 +293,109 @@ describe("the form", () => {
     expect(short.length).toBeLessThan(MAX_URL_LENGTH);
     // Not even a note in the field: GitHub gives it back as it was, and the tester could not paste over it.
     expect(new URL(short).searchParams.has("report")).toBe(false);
-    expect(new URL(short).searchParams.get("model")).toBe("ASUS ROG Keris");
+    expect(new URL(short).searchParams.get("title")).toBe("ASUS ROG Keris test report");
     expect(short.startsWith(form.base)).toBe(true);
   });
 });
 
-describe("checklist", () => {
-  const lit = { ...mouse, led_zones: [{ index: 0, location: 1, feature: 0x8070, effects: [0, 1], slot: 0 }] } as MouseInfo;
+describe("questions", () => {
   const first = (s: Partial<DeviceStatus>, u: ReportDevice[] = []) => candidates(status(s), u)[0];
+  const probed = (c: ReturnType<typeof first>, more: Partial<Probed> = {}): Probed => ({
+    candidate: c, live: null, mouseLive: null, mouseState: null, readings: [], ...more,
+  });
+  const ids = (p: Probed) => questions(p).map((q) => q.id);
+  const state = {
+    active_profile: 2, active_dpi_index: 1, current_dpi: 1600, macro_space: 100, profile_list: "own",
+    profiles: [1, 2, 3].map((number) => ({
+      number, enabled: true,
+      settings: { report_rate_ms: 1, dpi_levels: [800, 1600, 3200], default_dpi_index: 1, shift_dpi_index: 0, buttons: [], gshift_buttons: [], leds: [] },
+    })),
+  } as MouseState;
 
-  it("depends on the kind of device", () => {
-    const ids = (c: ReturnType<typeof first>) => checklist(c).map((i) => i.id);
-    expect(ids(first({ mouse: lit }))).toEqual(["name", "again", "dpi", "polling", "buttons", "leds"]);
-    expect(ids(first({ corsair: [{ ...corsair, kind: "keyboard" }] }))).toEqual(["name", "again", "leds", "keys", "change", "kept"]);
-    expect(ids(first({ receivers: [receiver([])] }))).toEqual(["name", "again"]);
-    expect(ids(first({}, [unknown]))).toEqual([]);
+  it("asks about every value PeriHub read, with the value in the question", () => {
+    const p = probed(first({ mouse }), { mouseState: state, mouseLive: { active_profile: 2, active_dpi_index: 1, current_dpi: 1600, battery: null } });
+    expect(ids(p)).toEqual(["name", "firmware", "profile", "dpi", "polling"]);
+    const texts = questions(p).map((q) => q.text());
+    expect(texts[0]).toBe("PeriHub shows it as Logitech G502 HERO. Is that the right model?");
+    expect(texts[1]).toContain("U1 27.2.1");
+    expect(texts[2]).toBe("PeriHub reads profile 2 of 3 as the one in use. Is that right?");
+    expect(texts[3]).toBe("PeriHub reads 1600 DPI in use, with the levels 800 / 1600 / 3200. Is that what your Logitech G502 HERO uses?");
+    expect(texts[4]).toContain("1000 Hz");
   });
 
-  it("does not ask about buttons and profiles of a mouse that shows none", () => {
-    const ids = (p: PeripheralInfo) => checklist(first({ peripherals: [p] })).map((i) => i.id);
-    expect(ids(peripheral)).toContain("buttons");
-    expect(ids({ ...peripheral, profiles: 1, buttons: [], readable: false } as PeripheralInfo)).not.toContain("buttons");
+  it("asks only about what it really has", () => {
+    // Without the profiles, only the DPI in use and the battery.
+    const live = { active_profile: 1, active_dpi_index: 0, current_dpi: 800, battery: { percent: 55, estimated: false, state: "discharging" } } as const;
+    expect(ids(probed(first({ mouse }), { mouseLive: live }))).toEqual(["name", "firmware", "dpi", "battery"]);
+    expect(ids(probed(first({ receivers: [receiver([])] })))).toEqual(["name"]);
+    expect(ids(probed(first({}, [unknown])))).toEqual([]);
+    expect(ids(probed(first({ corsair: [corsair] })))).toEqual(["name", "firmware", "polling", "dpi"]);
+    expect(ids(probed(first({ corsair: [{ ...corsair, kind: "keyboard" }] })))).toEqual(["name", "firmware", "polling"]);
+    expect(ids(probed(first({ peripherals: [peripheral] })))).toEqual(["name", "firmware", "profile", "dpi", "polling"]);
   });
 
-  it("does not ask about lighting of a device that reports none (issue #219)", () => {
-    const ids = (c: ReturnType<typeof first>) => checklist(c).map((i) => i.id);
-    // A G502 X: "LEDs: none reported".
-    expect(mouse.led_zones).toEqual([]);
-    expect(ids(first({ mouse }))).toEqual(["name", "again", "dpi", "polling", "buttons"]);
-    expect(ids(first({ corsair: [{ ...corsair, leds: 0 }] }))).not.toContain("leds");
-    expect(ids(first({ corsair: [corsair] }))).toContain("leds");
-    expect(ids(first({ peripherals: [peripheral] }))).not.toContain("leds");
-    const light = { ...peripheral, settings: { ...peripheral.settings, leds: [{}] }, limits: { ...peripheral.limits, leds: [{}] } } as unknown as PeripheralInfo;
-    expect(ids(first({ peripherals: [light] }))).toContain("leds");
-    expect(ids(first({ g300: g300 }))).toContain("leds");
-  });
-
-  it("asks about changes only for a device that can be changed", () => {
-    expect(checklist(first({ peripherals: [peripheral] })).map((i) => i.id)).toContain("change");
-    expect(checklist(first({ mouse })).map((i) => i.id)).not.toContain("change");
-  });
-
-  it("keeps asking about the changes of a device a tester confirmed", () => {
-    const tested = first({ peripherals: [{ ...peripheral, tested: true }] });
-    expect(tested.state).toBe("Supported");
-    expect(checklist(tested).map((i) => i.id)).toContain("kept");
-    expect(first({ corsair: [{ ...corsair, tested: true }] }).state).toBe("Supported");
-    expect(checklist(first({ peripherals: [{ ...peripheral, tested: true, editable: false }] })).map((i) => i.id)).not.toContain("change");
-  });
-
-  it("writes only what was answered", () => {
-    const items = checklist(first({ mouse: lit }));
-    expect(checklistText(items, {})).toBe("");
-    expect(checklistText(items, { dpi: "", name: "worked", polling: "failed", leds: "worked" })).toBe(
+  it("writes the answers in English, and only what was answered", () => {
+    const list = questions(probed(first({ corsair: [corsair] })));
+    expect(answersText(list, {})).toBe("");
+    expect(answersText(list, { name: "yes", polling: "no", dpi: "unsure", firmware: "skipped" })).toBe(
       [
-        "What I tried:",
-        "  worked: The name and USB ID PeriHub shows are right",
-        "  worked: The lighting PeriHub shows matches the mouse",
-        "  did not work: The polling rate PeriHub shows is right",
+        "Checked by the tester (what PeriHub read, and the answer):",
+        "  [yes] PeriHub shows it as Corsair M65. Is that the right model?",
+        "  [no] PeriHub reads a polling rate of 1000 Hz. Is that what your Corsair M65 uses?",
+        "  [not sure] PeriHub reads 800 DPI in use. Is that what your Corsair M65 uses?",
       ].join("\n"),
     );
+    expect(answerMap(list, { name: "yes" })).toEqual({ name: "yes", firmware: "skipped", polling: "skipped", dpi: "skipped" });
+  });
+});
+
+describe("the block", () => {
+  const first = (s: Partial<DeviceStatus>, u: ReportDevice[] = []) => candidates(status(s), u)[0];
+  const app = { version: "0.12.0", build: null, system: "windows x86_64" };
+
+  it("holds what the triage reads, the same for every kind of device", () => {
+    const meta = reportMeta(first({ mouse }), app, { name: "yes" }, { write_roundtrip: "passed" }, "logitech-memory");
+    expect(meta).toEqual({
+      v: 1, form: "test", usb: "046d:c08b", receiver: null, slot: null, kind: "mouse", brand: "Logitech", name: "Logitech G502 HERO",
+      connection: "usb", version: "0.12.0", build: null, os: "Windows", answers: { name: "yes" }, checks: { write_roundtrip: "passed" },
+      family: "logitech-memory",
+    });
+    const request = reportMeta(first({}, [unknown]), { ...app, system: "linux x86_64" }, {}, {});
+    expect(request.form).toBe("request");
+    expect(request.os).toBe("Linux");
+    expect(request.usb).toBe("1234:abcd");
+    expect(reportMeta(first({ peripherals: [peripheral] }), app, {}, {}).brand).toBe("ASUS");
+  });
+
+  it("is an HTML comment that nothing in a name can end", () => {
+    const c = first({ corsair: [{ ...corsair, model: "M65 --> <b>" }] });
+    const block = reportBlock(reportMeta(c, app, {}, {}));
+    expect(block.startsWith("<!-- perihub:report\n")).toBe(true);
+    expect(block.endsWith("\n-->")).toBe(true);
+    const inner = block.slice("<!-- perihub:report\n".length, -"\n-->".length);
+    expect(inner).not.toMatch(/[<>]/);
+    expect(JSON.parse(inner).name).toBe("Corsair M65 --> <b>");
+  });
+
+  it("goes after the report in the form's box, and after the whole issue when it is made directly", () => {
+    const c = first({ peripherals: [peripheral] });
+    const block = reportBlock(reportMeta(c, app, { name: "yes" }, {}));
+    const form = prepareForm(formAddress(c, null, "0.12.0", "windows x86_64"), "Checked by the tester:", [], [], block);
+    expect(reportText(form).endsWith("Checked by the tester:\n\n" + block)).toBe(true);
+    // The form wants a device type: the test form of the wizard always has one.
+    expect(new URL(formUrl(form)).searchParams.get("device-type")).toBe("Mouse");
+    const draft = issueDraft(form, "The DPI button does nothing");
+    expect(draft.form).toBe("test");
+    expect(draft.title).toBe("ASUS ROG Keris test report");
+    expect(draft.body).toContain("### Device type\n\nMouse");
+    expect(draft.body).toContain("### Test report\n\n" + "\x60".repeat(3) + "text\n");
+    expect(draft.body).toContain("### What is wrong or missing\n\nThe DPI button does nothing");
+    expect(draft.body.endsWith("\n\n" + block)).toBe(true);
+    // Once only: not also inside the code block.
+    expect(draft.body.split("perihub:report").length).toBe(2);
+    const request = issueDraft(prepareForm(formAddress(first({}, [unknown]), null, "0.12.0", "linux x86_64"), "", []));
+    expect(request.form).toBe("request");
+    expect(request.body).toContain("### USB ID (vendor:product)\n\n1234:abcd");
+    expect(request.body).toContain("### What PeriHub saw");
   });
 });

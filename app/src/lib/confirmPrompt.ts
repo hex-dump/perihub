@@ -1,51 +1,57 @@
-// A one-time prompt to send a test report for a device that is not confirmed on real hardware yet.
-// Which devices count is decided here only, over the devices the "Test my device" wizard offers
-// (reportWizard.ts): a device the core marks `tested` (confirmed.rs) is left out, and so is one that is
-// supported already. The prompt's button starts the wizard for the device, the guided way to send it.
+// A prompt to send a test report for a device that is not confirmed on real hardware yet. Which devices count is
+// decided here only, over the devices the "Test my device" wizard offers (reportWizard.ts): a device the core marks
+// `tested` (confirmed.rs) is left out, and so is one that is supported already. What it asks for is only what this
+// computer has not sent yet (testHistory.ts): the whole report the first time, then one missing check at a time, each
+// shown once; once nothing is missing it is not shown. Its button opens the wizard on that step.
 import type { DeviceStatus } from "./api";
 import { type Candidate, candidates } from "./reportWizard";
+import { deviceKey, lastReport, missingStep, type MissingStep } from "./testHistory";
 
 export const PROMPTED_KEY = "perihub.confirmPrompted";
 
 export interface Unconfirmed {
-  /** Stored once the prompt was shown, so it never comes back. */
+  /** Stored once the prompt was shown, so it never comes back: the device's key, with the missing step after a "#"
+   * when a report was sent already. */
   key: string;
+  /** The device's own key, which its reports are remembered by. */
+  device: string;
+  /** What is still missing: the wizard opens on that step. */
+  missing: MissingStep;
   /** The name the sidebar shows. */
   name: string;
   /** The device in the wizard's list: the wizard opens with it picked. */
   candidate: Candidate;
 }
 
-const hex = (id: number) => id.toString(16).padStart(4, "0");
-
-/** The key a prompt is remembered by, or null for a device that is not asked about (confirmed, or not
- * known well enough: a receiver with nothing paired, a device PeriHub does not know yet). */
+/** The key of a device that is asked about, or null for one that is not (confirmed, or not known well enough: a
+ * receiver with nothing paired, a device PeriHub does not know yet). */
 function promptKey(c: Candidate): string | null {
   const t = c.target;
   switch (t.type) {
     case "mouse":
-      return t.mouse.verified ? null : `046d:${hex(t.mouse.product_id)}`;
+      return t.mouse.verified ? null : deviceKey(c);
     case "logitech":
-      // The device's own id when it reports one, so it is asked about once however it is paired; else receiver and slot.
-      return t.device.wireless_id == null
-        ? `046d:${hex(t.receiver.product_id)}-${t.device.slot}`
-        : `046d:w${hex(t.device.wireless_id)}`;
+      return deviceKey(c);
     case "corsair":
-      return t.info.tested ? null : `1b1c:${hex(t.info.product_id)}`;
+      return t.info.tested ? null : deviceKey(c);
     case "peripheral":
-      return t.info.tested ? null : t.info.key;
+      return t.info.tested ? null : deviceKey(c);
     default:
       return null;
   }
 }
 
-/** The connected devices nobody has confirmed on real hardware yet, in the wizard's order. Nothing
- * before the first scan is over: the lists are empty then, and would be a guess. */
+/** The connected devices nobody has confirmed on real hardware yet and that still miss something from this computer,
+ * in the wizard's order. Nothing before the first scan is over: the lists are empty then, and would be a guess. */
 export function unconfirmedDevices(status: DeviceStatus): Unconfirmed[] {
   if (!status.scanned) return [];
   return candidates(status, []).flatMap((candidate) => {
-    const key = promptKey(candidate);
-    return key === null ? [] : [{ key, name: candidate.name, candidate }];
+    const device = promptKey(candidate);
+    if (device === null) return [];
+    const missing = missingStep(candidate, lastReport(device));
+    if (missing === null) return [];
+    const key = missing === "all" ? device : device + "#" + missing;
+    return [{ key, device, missing, name: candidate.name, candidate }];
   });
 }
 

@@ -57,14 +57,14 @@ describe("the device request link", () => {
     expect(u.searchParams.get("template")).toBe("device_request.yml");
     expect(u.searchParams.get("model")).toBe("Maker Pro Mouse");
     expect(u.searchParams.get("device-type")).toBe("Mouse");
-    expect(u.searchParams.get("brand")).toBe("Other");
     expect(u.searchParams.get("usb-id")).toBe("1234:00ab");
-    expect([...u.searchParams.keys()]).toEqual(["template", "title", "model", "device-type", "brand", "usb-id", "details"]);
+    // No brand box any more: the USB vendor id names it.
+    expect([...u.searchParams.keys()]).toEqual(["template", "title", "model", "device-type", "usb-id", "details"]);
   });
 
-  it("picks the brand by the vendor id, and no device type for a headset", () => {
+  it("no device type for a headset", () => {
     const razer = url({ ...mouse, vendor_id: 0x1532, product: "Razer Foo Headset" });
-    expect(razer.searchParams.get("brand")).toBe("Razer");
+    expect(razer.searchParams.has("brand")).toBe(false);
     expect(razer.searchParams.has("device-type")).toBe(false);
   });
 
@@ -239,7 +239,6 @@ describe("the kind of device", () => {
     expect(deviceKind(keyboard)).toBe("Keyboard");
     expect(deviceDetails(keyboard, "0.9.6", "windows x86_64")).toContain("Kind: Keyboard\n");
     expect(url(keyboard).searchParams.get("device-type")).toBe("Keyboard");
-    expect(url(keyboard).searchParams.get("brand")).toBe("SteelSeries");
   });
 
   it("is other when the same two collections have no output report, or the descriptors were not read", () => {

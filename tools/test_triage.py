@@ -3,8 +3,9 @@
 
 The report texts are the ones the app writes: they were made by the builders of
 app/src/lib/testReport.ts (testReport, corsairTest, peripheralTest) with a fixture each, and the
-issue bodies are laid out the way GitHub lays out the answers of the test report form in
-.github/ISSUE_TEMPLATE/01_test_report.yml.
+issue bodies are laid out the way GitHub lays out the answers of the test report forms: the old one with its boxes
+(.github/ISSUE_TEMPLATE/device_test.yml, which 01_test_report.yml was until 0.12), and the short
+01_test_report.yml, whose answers are in the block Test my device adds (ReportBlock).
 """
 
 import json
@@ -19,8 +20,11 @@ import triage  # noqa: E402
 ROOT = triage.ROOT
 TEMPLATES = ROOT / ".github/ISSUE_TEMPLATE"
 FORM = "01_test_report.yml"
-# The forms of PeriHub 0.9.0 and older (device_test.yml, mouse_test.yml) have the same fields.
+REQUEST_FORM = "device_request.yml"
+# The forms of PeriHub 0.9.0 and older (device_test.yml, mouse_test.yml) have the boxes 01_test_report.yml had until
+# 0.12: the reports with boxes are laid out as they were.
 LEGACY_FORMS = ("device_test.yml", "mouse_test.yml")
+OLD_FORM = LEGACY_FORMS[0]
 LATEST = "0.9.0"
 
 # Made by the app, version 0.9.0 on Linux.
@@ -241,8 +245,8 @@ def test_report_issue(report, usb, *, name="Device", kind="Mouse", brand="Other"
         + answer("USB ID (vendor:product)", usb) + answer("Connection", connection)
         + answer("PeriHub version", version) + answer("Operating system", "Linux")
         + answer("Test report", f"```text\n{report}\n```")
-        + boxes(FORM, "matches", "What PeriHub shows correctly", list(shows))
-        + boxes(FORM, "saving", "Saving, if you tried it", list(saved))
+        + boxes(OLD_FORM, "matches", "What PeriHub shows correctly", list(shows))
+        + boxes(OLD_FORM, "saving", "Saving, if you tried it", list(saved))
         + answer("Messages and errors", notices) + answer("What is wrong or missing", wrong)
     )
     return {"number": number, "labels": [{"name": n} for n in labels], "body": body}
@@ -342,7 +346,7 @@ class Confirms(unittest.TestCase):
         self.assertEqual(run(mouse_issue(report))["confirm"], {"memory_format": [5, 255]})
 
     def test_the_boxes_of_the_form_are_the_ones_the_script_asks_for(self):
-        for form in (FORM, *LEGACY_FORMS):
+        for form in LEGACY_FORMS:
             shows = options(form, "matches")
             for label in (
                 triage.SHOWS_OTHER, *triage.SHOWS_CORSAIR, *triage.SHOWS_CORSAIR_MOUSE, *triage.SHOWS_CORSAIR_LIGHTING,
@@ -352,16 +356,22 @@ class Confirms(unittest.TestCase):
             for label in (*triage.SAVING_MOUSE, *triage.CHANGE_TOOK_EFFECT):
                 self.assertIn(label, options(form, "saving"), form)
 
-    def test_the_old_forms_ask_the_same_as_the_new_one(self):
-        for form in LEGACY_FORMS:
-            for group in ("matches", "saving"):
-                self.assertEqual(options(form, group), options(FORM, group), (form, group))
+    def test_the_old_forms_ask_the_same(self):
+        for group in ("matches", "saving"):
+            self.assertEqual(options(LEGACY_FORMS[1], group), options(OLD_FORM, group), group)
 
     def test_the_form_has_the_fields_the_script_reads(self):
         text = (TEMPLATES / FORM).read_text()
-        for label in ("Device type", "Brand", "USB ID (vendor:product)", "PeriHub version", "Test report",
-                      "What PeriHub shows correctly", "Saving, if you tried it", "Messages and errors", "What is wrong or missing"):
+        for label in ("Device type", "Test report", "What is wrong or missing", "Attachments"):
             self.assertIn(f"label: {label}\n", text)
+        # The rest is in the report and its block: the short form asks for nothing else.
+        self.assertEqual(len(re.findall(r"^  - type: (?!markdown)", text, re.M)), 4)
+        self.assertIn("id: report\n", text)
+        self.assertIn("render: text", text)
+        request = (TEMPLATES / REQUEST_FORM).read_text()
+        for label in ("Device model", "Device type", "USB ID (vendor:product)", "What PeriHub saw",
+                      "What the device can do in its official software"):
+            self.assertIn(f"label: {label}\n", request)
 
     def test_the_memory_rules_are_the_core_s(self):
         source = (ROOT / "crates/perihub-core/src/mouse.rs").read_text()
@@ -554,6 +564,142 @@ class WizardReports(unittest.TestCase):
         self.assertNotIn("confirm", run(device_issue(self.report(self.WRITES) + "\n\n" + failed, "0b05:195c")))
         write = "Writes this session: 1 sent, 0 refused:\n  14:03:27 ASUS ROG Keris: dpi, 3 bytes, failed: timed out"
         self.assertNotIn("confirm", run(device_issue(self.report(write), "0b05:195c")))
+
+
+def block(usb, answers=None, checks=None, *, kind="mouse", brand="ASUS", form="test", version="0.9.0", **extra):
+    """The block Test my device adds (app/src/lib/reportWizard.ts, reportBlock)."""
+    meta = {
+        "v": 1, "form": form, "usb": usb, "receiver": None, "slot": None, "kind": kind, "brand": brand, "name": "Device",
+        "connection": "usb", "version": version, "build": None, "os": "Linux", "answers": answers or {}, "checks": checks or {},
+        **extra,
+    }
+    text = json.dumps(meta, separators=(",", ":")).replace("<", "\\" + "u003c").replace(">", "\\" + "u003e")
+    return "<!-- perihub:report\n" + text + "\n-->"
+
+
+def short_issue(report, meta, *, kind="Mouse", wrong=None, labels=("test report",), number=40, direct=False):
+    """An issue of the short test form: through the form's link the block is in the report's box, after the report;
+    made by the app directly (issueDraft) it comes after the whole body."""
+    fence = "\x60" * 3
+    inside = "" if direct else "\n\n" + meta
+    body = answer("Device type", kind) + answer("Test report", f"{fence}text\n{report}{inside}\n{fence}") + answer("What is wrong or missing", wrong)
+    if direct:
+        body += meta
+    return {"number": number, "labels": [{"name": n} for n in labels], "body": body}
+
+
+# What the wizard adds after the app's report (reportWizard.ts answersText, saveTest.ts runSaveTest).
+CHECKED = """Writes this session: 2 sent, 0 refused:
+  10:00:00 ASUS ROG Keris: save, 4 bytes, ok
+  10:00:05 ASUS ROG Keris: save, 4 bytes, ok
+
+Checked by the tester (what PeriHub read, and the answer):
+  [yes] PeriHub shows it as ASUS ROG Keris. Is that the right model?
+  [yes] PeriHub reads 800 DPI in use, with the levels 400 / 800 / 1600 / 3200. Is that what your ASUS ROG Keris uses?
+  [not sure] PeriHub reads firmware 1.02.03. Does the official software show the same version?
+
+Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 2, 800 DPI -> 900 DPI, saved to the device's memory
+  write_roundtrip: passed (read back 900 DPI)
+  found_again: passed
+  kept_after_replug: passed (read back 900 DPI)
+  restored: passed (read back 800 DPI)
+  undo_restored: skipped"""
+KERIS_OK = {"name": "yes", "dpi": "yes", "firmware": "unsure", "polling": "skipped"}
+SAVE_OK = {"write_roundtrip": "passed", "found_again": "passed", "kept_after_replug": "passed", "restored": "passed", "undo_restored": "skipped"}
+
+
+class ReportBlock(unittest.TestCase):
+    """The short test form and the block of Test my device: the answers and the save test's checks are read from the
+    block, the rest from the app's report."""
+
+    REPORT = ASUS + "\n" + CHECKED
+
+    def test_the_block_is_read_and_checked(self):
+        meta = triage.read_block("text\n" + block("0b05:195c", {"name": "yes", "dpi": "maybe"}, {"restored": "passed", "x": "ok"}))
+        self.assertEqual(meta["usb"], "0b05:195c")
+        # Only the values the app writes.
+        self.assertEqual(meta["answers"], {"name": "yes"})
+        self.assertEqual(meta["checks"], {"restored": "passed"})
+        self.assertIsNone(triage.read_block("<!-- perihub:report\n{not json}\n-->"))
+        self.assertIsNone(triage.read_block(block("0b05:195c").replace('"v":1', '"v":2')))
+        self.assertIsNone(triage.read_block(block("0b05:195c", form="bug")))
+        self.assertIsNone(triage.read_block("no block"))
+        # A name with "-->" in it cannot end the comment: the app writes < and > as JSON escapes.
+        tricky = triage.read_block(block("0b05:195c", name="a --> <b>"))
+        self.assertEqual(tricky["name"], "a --> <b>")
+
+    def test_a_clean_short_report_confirms_another_brand(self):
+        for direct in (False, True):
+            result = run(short_issue(self.REPORT, block("0b05:195c", KERIS_OK, SAVE_OK), direct=direct))
+            self.assertEqual(result["confirm"], {"usb": "0b05:195c"}, direct)
+            self.assertIsNone(result["comment"])
+
+    def test_the_wizard_lines_are_no_trouble(self):
+        report = self.REPORT + "\n\nSave test: not offered (it cannot report its settings, so a save could not be checked.)"
+        self.assertIn("confirm", run(short_issue(report, block("0b05:195c", KERIS_OK, SAVE_OK))))
+
+    def test_a_no_a_failed_check_or_only_the_name_confirms_nothing(self):
+        for answers, checks in (
+            ({**KERIS_OK, "polling": "no"}, SAVE_OK),
+            (KERIS_OK, {**SAVE_OK, "kept_after_replug": "failed"}),
+            ({"name": "yes", "dpi": "unsure"}, {}),
+            ({"dpi": "yes"}, {}),
+        ):
+            self.assertNotIn("confirm", run(short_issue(self.REPORT, block("0b05:195c", answers, checks))), (answers, checks))
+
+    def test_what_the_tester_says_is_wrong_still_stops_it(self):
+        issue = short_issue(self.REPORT, block("0b05:195c", KERIS_OK, SAVE_OK), wrong="The DPI button does nothing")
+        self.assertNotIn("confirm", run(issue))
+
+    def test_a_block_of_another_device_does_not_count(self):
+        self.assertNotIn("confirm", run(short_issue(self.REPORT, block("1b1c:1b9e", KERIS_OK, SAVE_OK))))
+
+    def test_a_corsair_needs_firmware_polling_and_dpi_answered_yes(self):
+        ok = {"name": "yes", "firmware": "yes", "polling": "yes", "dpi": "yes"}
+        self.assertEqual(run(short_issue(CORSAIR, block("1b1c:1b9e", ok, brand="Corsair")))["confirm"], {"usb": "1b1c:1b9e"})
+        self.assertNotIn("confirm", run(short_issue(CORSAIR, block("1b1c:1b9e", {**ok, "dpi": "unsure"}, brand="Corsair"))))
+        # Its lighting on: the colour test must have passed too.
+        self.assertNotIn("confirm", run(short_issue(CORSAIR_LIGHTING, block("1b1c:1b9e", ok, brand="Corsair"))))
+        lit = {"write_roundtrip": "passed", "restored": "passed", "undo_restored": "passed"}
+        self.assertIn("confirm", run(short_issue(CORSAIR_LIGHTING, block("1b1c:1b9e", ok, lit, brand="Corsair"))))
+
+    def test_a_memory_format_needs_the_save_test_and_the_unplugging(self):
+        ok = {"name": "yes", "profile": "yes", "dpi": "yes"}
+        saved = {"write_roundtrip": "passed", "found_again": "passed", "kept_after_replug": "passed", "restored": "passed"}
+
+        def issue(a, c):
+            return short_issue(MOUSE, block("046d:c08f", a, c, brand="Logitech", family="logitech-memory"), number=41)
+
+        self.assertEqual(run(issue(ok, saved))["confirm"], {"memory_format": [2, 255]})
+        self.assertNotIn("confirm", run(issue(ok, {**saved, "kept_after_replug": "skipped"})))
+        self.assertNotIn("confirm", run(issue({**ok, "profile": "unsure"}, saved)))
+        self.assertNotIn("confirm", run(issue(ok, {**saved, "restored": "failed"})))
+
+    def test_a_driven_keyboard_needs_its_change_read_back(self):
+        def meta(checks):
+            return block("046d:c336", {"name": "yes"}, checks, kind="keyboard", brand="Logitech")
+
+        self.assertEqual(run(short_issue(G213, meta({"write_roundtrip": "passed"}), kind="Keyboard"))["confirm"], {"usb": "046d:c336"})
+        self.assertNotIn("confirm", run(short_issue(G213, meta({}), kind="Keyboard")))
+
+    def test_an_issue_without_its_label_gets_it_from_the_headings_or_the_block(self):
+        result = run(short_issue(self.REPORT, block("0b05:195c", KERIS_OK, SAVE_OK), labels=(), direct=True))
+        self.assertEqual(result["labels"][0], "test report")
+        self.assertIn("brand: ASUS", result["labels"])
+        request = answer("Device model", "Zap") + answer("USB ID (vendor:product)", "1234:abcd")
+        request += block("1234:abcd", form="request", kind="other", brand="Acme")
+        self.assertEqual(run({"number": 9, "labels": [], "body": request})["labels"][0], "device request")
+
+    def test_the_labels_and_version_come_from_the_block_and_the_report(self):
+        # A device the catalogue does not know: the block's kind and brand.
+        unknown = ASUS.replace("ASUS ROG Keris", "Acme Zap").replace("0b05:195c", "1234:abcd")
+        result = run(short_issue(unknown, block("1234:abcd", brand="Acme", kind="keyboard"), kind="Keyboard"))
+        self.assertEqual(result["labels"], ["brand: Other", "keyboard"])
+        # An older version: the first line of the report says so, with no version box.
+        old = self.REPORT.replace("PeriHub 0.9.0 on", "PeriHub 0.8.5 on")
+        result = run(short_issue(old, block("0b05:195c", KERIS_OK, SAVE_OK, version="0.8.5")))
+        self.assertIn("PeriHub 0.8.5", result["comment"])
+        self.assertNotIn("confirm", result)
 
 
 class Triage(unittest.TestCase):
@@ -1319,7 +1465,7 @@ class ReportInAnotherField(unittest.TestCase):
             answer("Device type", "Keyboard") + answer("Brand", "Other") + answer("Device", "EVision RGB keyboard 320f 5000")
             + answer("USB ID (vendor:product)", "320f:5000") + answer("PeriHub version", version)
             + answer("Test report", f"```text\n{report}\n```")
-            + boxes(FORM, "matches", "What PeriHub shows correctly", [*triage.SHOWS_MOUSE])
+            + boxes(OLD_FORM, "matches", "What PeriHub shows correctly", [*triage.SHOWS_MOUSE])
             + answer("Messages and errors", notices) + answer("What is wrong or missing", None)
         )
         return {"number": 117, "labels": [{"name": "test report"}], "body": body}

@@ -93,4 +93,9 @@ export default {
   "shell.status.closedTyping": "Nicht geöffnet (Tastatureingabe)",
   "shell.status.notAnswering": "Antwortet nicht",
   "shell.conflict.generic": "Es kann beim Start und nach jedem Aufwachen die Kontrolle über deine Geräte übernehmen, sodass die Maus ihre Onboard-Profile, Tasten und Makros nicht mehr nutzt. Beende es über sein Tray-Symbol und deaktiviere seinen Autostart (Task-Manager → Autostart-Apps).",
+  "shell.prompt.questions": "PeriHub braucht noch deine Antworten zu {name}: Stimmt, was es liest, mit dem Gerät überein? Das dauert eine Minute.",
+  "shell.prompt.save": "Ein Teil fehlt noch für {name}: Klappt ein kleines Speichern? PeriHub probiert es in etwa einer Minute selbst aus.",
+  "shell.prompt.replug": "Eine Prüfung fehlt noch für {name}: Bleibt eine Änderung nach dem Abstecken? Dauert 20 Sekunden.",
+  "shell.prompt.undo": "Eine Prüfung fehlt noch für {name}: Setzt PeriHub den alten Wert von selbst zurück? Dauert 30 Sekunden.",
+  "shell.prompt.continue": "Jetzt erledigen",
 } as Record<string, string>;

@@ -93,4 +93,9 @@ export default {
   "shell.status.closedTyping": "Not opened (typing)",
   "shell.status.notAnswering": "Not answering",
   "shell.conflict.generic": "It can take control of your devices when it starts and after every wake-up, so the mouse stops using its onboard profiles, buttons and macros. Quit it from its tray icon and turn off its autostart (Task Manager → Startup apps).",
+  "shell.prompt.questions": "PeriHub still needs your answers for {name}: does what it reads match the device? It takes a minute.",
+  "shell.prompt.save": "One part left for {name}: does a small save work? PeriHub runs it by itself in about a minute.",
+  "shell.prompt.replug": "One check left for {name}: does a change stay after unplugging? Takes 20 seconds.",
+  "shell.prompt.undo": "One check left for {name}: does PeriHub put the old value back by itself? Takes 30 seconds.",
+  "shell.prompt.continue": "Do it now",
 } as const;

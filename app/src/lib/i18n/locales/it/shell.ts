@@ -94,4 +94,9 @@ export default {
   "shell.status.closedTyping": "Non aperto (digitazione)",
   "shell.status.notAnswering": "Non risponde",
   "shell.conflict.generic": "Può prendere il controllo dei tuoi dispositivi all'avvio e dopo ogni riattivazione, quindi il mouse smette di usare i suoi profili, tasti e macro integrati. Chiudilo dalla sua icona nell'area di notifica e disattiva il suo avvio automatico (Gestione attività → App di avvio).",
+  "shell.prompt.questions": "A PeriHub servono ancora le tue risposte su {name}: quello che legge corrisponde al dispositivo? Ci vuole un minuto.",
+  "shell.prompt.save": "Manca una parte per {name}: un piccolo salvataggio funziona? PeriHub lo prova da solo in circa un minuto.",
+  "shell.prompt.replug": "Manca un controllo per {name}: una modifica resta dopo averlo staccato? Ci vogliono 20 secondi.",
+  "shell.prompt.undo": "Manca un controllo per {name}: PeriHub rimette da solo il valore di prima? Ci vogliono 30 secondi.",
+  "shell.prompt.continue": "Fallo ora",
 } as Record<string, string>;

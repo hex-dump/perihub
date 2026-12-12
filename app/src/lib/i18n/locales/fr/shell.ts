@@ -94,4 +94,9 @@ export default {
   "shell.status.closedTyping": "Non ouvert (frappe)",
   "shell.status.notAnswering": "Ne répond pas",
   "shell.conflict.generic": "Il peut prendre le contrôle de vos appareils au démarrage et après chaque sortie de veille, si bien que la souris cesse d'utiliser ses profils, boutons et macros embarqués. Quittez-le depuis son icône de la zone de notification et désactivez son démarrage automatique (Gestionnaire des tâches → Applications de démarrage).",
+  "shell.prompt.questions": "PeriHub a encore besoin de vos réponses pour {name} : ce qu'il lit correspond-il à l'appareil ? Cela prend une minute.",
+  "shell.prompt.save": "Il reste une étape pour {name} : un petit enregistrement fonctionne-t-il ? PeriHub l'essaie lui-même en une minute environ.",
+  "shell.prompt.replug": "Il reste une vérification pour {name} : une modification reste-t-elle après l'avoir débranché ? 20 secondes.",
+  "shell.prompt.undo": "Il reste une vérification pour {name} : PeriHub remet-il de lui-même l'ancienne valeur ? 30 secondes.",
+  "shell.prompt.continue": "Le faire maintenant",
 } as Record<string, string>;

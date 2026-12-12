@@ -94,4 +94,9 @@ export default {
   "shell.status.closedTyping": "No abierto (escritura)",
   "shell.status.notAnswering": "Sin respuesta",
   "shell.conflict.generic": "Puede tomar el control de tus dispositivos al iniciarse y tras cada reactivación, así que el ratón deja de usar sus perfiles, botones y macros integrados. Ciérralo desde el icono de la bandeja y desactiva su inicio automático (Administrador de tareas → Aplicaciones de inicio).",
+  "shell.prompt.questions": "PeriHub aún necesita tus respuestas sobre {name}: ¿lo que lee coincide con el dispositivo? Lleva un minuto.",
+  "shell.prompt.save": "Falta una parte para {name}: ¿funciona un pequeño guardado? PeriHub lo prueba por sí mismo en un minuto más o menos.",
+  "shell.prompt.replug": "Falta una comprobación para {name}: ¿un cambio se mantiene tras desconectarlo? Lleva 20 segundos.",
+  "shell.prompt.undo": "Falta una comprobación para {name}: ¿PeriHub vuelve a poner el valor anterior por sí mismo? Lleva 30 segundos.",
+  "shell.prompt.continue": "Hacerlo ahora",
 } as Record<string, string>;

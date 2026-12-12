@@ -329,7 +329,7 @@ describe("Device request", () => {
         "  interface 0: not read",
       ].join("\n"),
     );
-    expect([...url.searchParams.keys()]).toEqual(["template", "title", "model", "brand", "usb-id", "details"]);
+    expect([...url.searchParams.keys()]).toEqual(["template", "title", "model", "usb-id", "details"]);
   });
 
   it("keeps a name that already starts with its maker", () => {
@@ -382,6 +382,32 @@ describe("Test report prompt", () => {
     expect(document.body.textContent).toContain("PeriHub only reads Logitech G403 here");
     expect(prompt()).toBeNull();
     expect(calls.openTestForm).not.toHaveBeenCalled();
+  });
+
+  it("asks only for the one check still missing after a report, and not at all once nothing is missing", async () => {
+    const writable = { ...mouse(false), experimental: true, writable: true, bluetooth: null } as DeviceStatus["mouse"];
+    calls.status = vi.fn(async () => ({ ...empty(), mouse: writable, scanned: true }));
+    const record = (kept: string) =>
+      localStorage.setItem(
+        "perihub.testHistory",
+        JSON.stringify({
+          "046d:c08d": { at: 1, answers: { name: "yes" }, checks: { write_roundtrip: "passed", restored: "passed", kept_after_replug: kept, undo_restored: "passed" }, texts: {} },
+        }),
+      );
+    record("skipped");
+    const first = render(App);
+    await wait();
+    expect(screen.getByRole("region", { name: /test report/i }).textContent).toContain(
+      "One check left for Logitech G403: does a change stay after unplugging? Takes 20 seconds.",
+    );
+    expect(screen.getByRole("button", { name: "Do it now" })).toBeTruthy();
+    first.unmount();
+    localStorage.removeItem("perihub.confirmPrompted");
+    record("passed");
+    render(App);
+    await wait();
+    expect(screen.queryByText(/One check left/)).toBeNull();
+    expect(prompt()).toBeNull();
   });
 
   it("does not appear for a verified mouse", async () => {

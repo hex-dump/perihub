@@ -93,4 +93,9 @@ export default {
   "shell.status.closedTyping": "Açılmadı (yazı girişi)",
   "shell.status.notAnswering": "Yanıt vermiyor",
   "shell.conflict.generic": "Başlarken ve her uyanmadan sonra cihazlarınızın kontrolünü alabilir; bu yüzden fare cihaz içi profillerini, düğmelerini ve makrolarını kullanmayı bırakır. Tepsi simgesinden kapatın ve otomatik başlatmasını devre dışı bırakın (Görev Yöneticisi → Başlangıç uygulamaları).",
+  "shell.prompt.questions": "PeriHub'ın {name} için hâlâ yanıtlarına ihtiyacı var: okudukları cihazla uyuşuyor mu? Bir dakika sürer.",
+  "shell.prompt.save": "{name} için bir bölüm kaldı: küçük bir kaydetme çalışıyor mu? PeriHub bunu yaklaşık bir dakikada kendisi dener.",
+  "shell.prompt.replug": "{name} için bir kontrol kaldı: bir değişiklik cihazı çıkardıktan sonra kalıyor mu? 20 saniye sürer.",
+  "shell.prompt.undo": "{name} için bir kontrol kaldı: PeriHub eski değeri kendisi geri koyuyor mu? 30 saniye sürer.",
+  "shell.prompt.continue": "Şimdi yap",
 } as Record<string, string>;
