@@ -13,7 +13,7 @@
     reportUsbId as usbId,
   } from "../lib/testReport";
   import { uniqueBy } from "../lib/unique";
-  import { t } from "../lib/i18n/index.svelte";
+  import { currentLanguage, t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
   import { copyText } from "../lib/clipboard";
@@ -189,7 +189,7 @@
           {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
         </button>
         {#if recordings[usbId(device)]}
-          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
+          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
         {/if}
         <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
@@ -200,30 +200,28 @@
         <div class="notice warn col" role="status">
           {#if pasteHint.file}
             <span>
-              The whole report ({pasteHint.size.toLocaleString("en")} characters) is too long for one box on GitHub, which takes
-              about 65,000. The form has only the start of it. <b>Save to file</b>, then drag that file into the form or into
-              a comment under the request (GitHub accepts .txt files).
+              {t("settings.report.tooLong.a", { size: pasteHint.size.toLocaleString(currentLanguage()) })}<b>{t("settings.report.saveFile")}</b>{t("settings.report.tooLong.b")}
             </span>
           {:else}
             <span>
-              The recording did not fit in the link, so the form has only the start of it.
+              {t("settings.report.cutShort")}
               {#if pasteHint.copied}
+                <!-- "What PeriHub saw" is the label of that field in GitHub's form, which is in English. -->
                 {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
               {:else}
-                PeriHub could not copy the whole report: press <b>Copy whole report</b>, or <b>Save to file</b> and attach
-                the file to the request.
+                {t("settings.report.notCopied.a")}<b>{t("settings.report.copyWhole")}</b>{t("settings.report.notCopied.b")}<b>{t("settings.report.saveFile")}</b>{t("settings.report.notCopied.c")}
               {/if}
             </span>
           {/if}
           <span class="row">
             {#if !pasteHint.file}
               <button type="button" class="tiny" onclick={() => copy(device)}>
-                {copied === usbId(device) ? t("settings.testReport.copied") : "Copy whole report"}
+                {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copyWhole")}
               </button>
             {/if}
-            <button type="button" class="tiny" onclick={() => saveFile(device)}>Save to file</button>
+            <button type="button" class="tiny" onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
           </span>
-          {#if saved?.id === usbId(device)}<span class="small">Saved: {saved.path}</span>{/if}
+          {#if saved?.id === usbId(device)}<span class="small">{t("settings.report.savedTo", { path: saved.path })}</span>{/if}
         </div>
       {/if}
     {/each}

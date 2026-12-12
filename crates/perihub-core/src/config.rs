@@ -104,7 +104,8 @@ pub struct AppConfig {
     pub app_profiles: AppProfiles,
     /// Lighting driven by games.
     pub game_lighting: GameLightingConfig,
-    /// Look for a new version on GitHub at startup (Windows).
+    /// Look for a new version on GitHub at startup and once a day (Windows, and the Linux copies that cannot update
+    /// themselves, which only get a notice).
     pub check_updates: bool,
     /// Macros run by PeriHub, started by buttons that send their trigger key.
     pub software_macros: Vec<crate::softmacro::SoftwareMacro>,
@@ -137,6 +138,9 @@ pub struct AppConfig {
     pub battery: crate::battery::BatteryAlerts,
     /// PeriHub already said, the first time the window was closed, that it keeps running in the tray.
     pub close_hint_shown: bool,
+    /// The language of the interface (a code such as "de"), as the window last told: the tray and the
+    /// notifications speak it even when no window is open.
+    pub language: Option<String>,
 }
 
 impl Default for AppConfig {
@@ -161,6 +165,7 @@ impl Default for AppConfig {
             read_only: false,
             battery: Default::default(),
             close_hint_shown: false,
+            language: None,
         }
     }
 }

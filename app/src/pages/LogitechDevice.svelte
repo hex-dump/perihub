@@ -325,13 +325,13 @@
         {/if}
       {/if}
       {#if hasGkeys}
-        <Section title="G keys" note="Experimental: in RAM while PeriHub runs, not saved">
+        <Section title={t("devices.keyGroup.gKeys")} note={t("devices.gkeys.note")}>
           {#if !open}
-            <p class="muted">The {name} is asleep: press a key or turn it on to use its G keys.</p>
+            <p class="muted">{t("devices.gkeys.asleep", { name })}</p>
           {:else if live?.gkeys}
             <LogitechGKeys receiverId={receiver!.product_id} device={device!} {live} changed={refresh} />
           {:else}
-            <p class="muted">Reading the G keys…</p>
+            <p class="muted">{t("devices.gkeys.reading")}</p>
           {/if}
         </Section>
       {/if}
@@ -353,7 +353,7 @@
         {/if}
       </Section>
 
-      <Section title="What PeriHub read">
+      <Section title={t("devices.logitech.whatRead")}>
         <dl>
           <dt>{t("devices.common.firmware")}</dt><dd>{device.firmware.join(", ") || t("devices.common.notRead")}</dd>
           <dt>HID++</dt><dd>{device.protocol}</dd>

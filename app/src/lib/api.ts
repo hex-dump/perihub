@@ -1254,6 +1254,8 @@ export interface AppSettings {
   updates_supported: boolean;
   /** The package manager that installed PeriHub and updates it, such as Scoop. */
   package_manager: string | null;
+  /** How a Linux copy that cannot update itself was installed: it is only told when a new version is out. */
+  update_notice?: PackageKind | null;
   /** Folder of the log file. */
   log_dir: string;
   /** Folder of the settings and backups. */
@@ -1286,8 +1288,13 @@ export interface UpdateProgress {
   total: number | null;
 }
 
+/** How a Linux copy that nothing updates was installed (see updates.rs). */
+export type PackageKind = "deb" | "rpm" | "appimage" | "flatpak";
+
 export interface UpdateInfo {
   version: string;
+  /** Set when this copy cannot install the update, only tell about it: how it was installed. */
+  notice?: PackageKind | null;
 }
 
 export interface KeyChange {
@@ -1567,6 +1574,8 @@ export const api = {
   onUpdate: (handler: (update: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>("update-available", (event) => handler(event.payload)),
   installUpdate: () => invoke<void>("update_install"),
+  /** Tells the tray and the notifications, which have no window of their own, the language of the interface. */
+  setLanguage: (code: string) => invoke<void>("app_set_language", { code }),
   /** The version now running, once, when the installer of an update started PeriHub. */
   updateJustInstalled: () => invoke<string | null>("update_just_installed"),
   onUpdateProgress: (handler: (progress: UpdateProgress) => void): Promise<UnlistenFn> =>

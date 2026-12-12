@@ -93,4 +93,12 @@ export default {
   "shell.status.closedTyping": "Nicht geöffnet (Tastatureingabe)",
   "shell.status.notAnswering": "Antwortet nicht",
   "shell.conflict.generic": "Es kann beim Start und nach jedem Aufwachen die Kontrolle über deine Geräte übernehmen, sodass die Maus ihre Onboard-Profile, Tasten und Makros nicht mehr nutzt. Beende es über sein Tray-Symbol und deaktiviere seinen Autostart (Task-Manager → Autostart-Apps).",
+  "shell.updateNotice.title": "PeriHub {version} ist verfügbar",
+  "shell.updateNotice.deb": "Diese PeriHub-Installation stammt aus einer .deb-Datei, die sich nicht selbst aktualisiert. Lade {file} von der Release-Seite herunter und installiere es über die jetzige Version.",
+  "shell.updateNotice.rpm": "Diese PeriHub-Installation stammt aus einer .rpm-Datei, die sich nicht selbst aktualisiert. Lade {file} von der Release-Seite herunter und installiere es über die jetzige Version.",
+  "shell.updateNotice.appimage": "Diese PeriHub-Kopie ist ein AppImage, das sich nicht selbst aktualisiert. Lade {file} von der Release-Seite herunter und nutze es anstelle dieser Datei.",
+  "shell.updateNotice.flatpak": "Diese PeriHub-Kopie ist ein aus einer Datei installiertes Flatpak, das sich nicht selbst aktualisiert. Lade {file} von der Release-Seite herunter und installiere es auf dieselbe Weise: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Neue Versionen können Geräte hinzufügen, deshalb können sich auch die udev-Regeln (USB-Berechtigungen) ändern. Das Paket installiert die neuen; wird danach ein Gerät nicht gefunden, zieh es ab und steck es wieder an.",
+  "shell.updateNotice.udevManual": "Neue Versionen können Geräte hinzufügen, deshalb können sich auch die udev-Regeln (USB-Berechtigungen) ändern: Installiere die Regel der neuen Version von Hand neu, wie in der README unter „USB permissions“ beschrieben.",
+  "shell.updateNotice.open": "Release-Seite öffnen",
 } as Record<string, string>;

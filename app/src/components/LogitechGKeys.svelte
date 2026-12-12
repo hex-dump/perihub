@@ -14,6 +14,7 @@
   } from "../lib/api";
   import { softSummary } from "../lib/macros";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
+  import { t } from "../lib/i18n/index.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
   import NoWarranty from "./NoWarranty.svelte";
 
@@ -27,11 +28,24 @@
 
   let { receiverId, device, live, changed }: Props = $props();
 
-  const name = $derived(device.name ?? "keyboard");
+  /** The name the "No warranty" box is remembered under: not translated, so that the answer stays. */
+  const rawName = $derived(device.name ?? "keyboard");
+  /** The name in the messages. */
+  const name = $derived(device.name ?? t("devices.gkeys.fallbackName"));
   const gkeys = $derived(live.gkeys!);
   const info = $derived(gkeys.info);
   const bankCount = $derived(Math.max(1, info.m_keys));
-  const warrantyKey = $derived(`gkeys:${name}`);
+  const warrantyKey = $derived(`gkeys:${rawName}`);
+  /** What PeriHub can get on this keyboard, for the sentence that says so. */
+  const keysText = $derived(
+    info.m_keys && info.mr
+      ? t("devices.gkeys.keysGMR", { g: info.g_keys, m: info.m_keys })
+      : info.m_keys
+        ? t("devices.gkeys.keysGM", { g: info.g_keys, m: info.m_keys })
+        : info.mr
+          ? t("devices.gkeys.keysGR", { g: info.g_keys })
+          : t("devices.gkeys.keysG", { g: info.g_keys }),
+  );
 
   let macros = $state<SoftwareMacro[]>([]);
   let selectedBank = $state(0);
@@ -107,9 +121,9 @@
     guarded(() => {
       const next = draftSettings(true);
       run(
-        gkeys.settings.enabled ? "Saving the G keys…" : "Taking the G keys…",
+        gkeys.settings.enabled ? t("devices.gkeys.saving") : t("devices.gkeys.taking"),
         () => api.logitechSetGkeys(receiverId, device.slot, next),
-        gkeys.settings.enabled ? "G key assignments saved." : `PeriHub now gets the G keys of the ${name}.`,
+        gkeys.settings.enabled ? t("devices.gkeys.saved") : t("devices.gkeys.taken", { name }),
       );
     });
   }
@@ -117,9 +131,9 @@
   function giveBack() {
     const next = draftSettings(false);
     run(
-      "Giving the G keys back…",
+      t("devices.gkeys.givingBack"),
       () => api.logitechSetGkeys(receiverId, device.slot, next),
-      `The ${name} has its G keys back, also at the next start.`,
+      t("devices.gkeys.gaveBack", { name }),
     );
   }
 
@@ -131,32 +145,30 @@
 <div class="col gkeys">
   {#if readOnly.on}
     <div class="notice info">
-      Read-only mode is on: PeriHub does not take the {name}'s G keys. Turn it off in Settings or the tray to use them.
+      {t("devices.gkeys.readOnly", { name })}
     </div>
   {/if}
 
   {#if gkeys.active}
     <p class="status" role="status">
-      <b>PeriHub gets the G keys</b>
+      <b>{t("devices.gkeys.active")}</b>
       {#if info.m_keys > 0}· M{gkeys.bank}{/if}
-      · {gkeys.presses} {gkeys.presses === 1 ? "press" : "presses"}
-      {#if gkeys.last}<span class="muted">· last: {gkeys.last}</span>{/if}
+      · {t("devices.gkeys.presses", { count: gkeys.presses })}
+      {#if gkeys.last}<span class="muted">· {t("devices.gkeys.last", { key: gkeys.last })}</span>{/if}
     </p>
   {:else if gkeys.settings.enabled}
     <p class="small muted" role="status">
-      <b>PeriHub gets these G keys at every start</b>, and whenever the {name} connects.
-      {#if gkeys.waiting}Not now: {gkeys.waiting}.{/if}
+      <b>{t("devices.gkeys.atStart.a")}</b>{t("devices.gkeys.atStart.b", { name })}
+      {#if gkeys.waiting}{t("devices.gkeys.notNow", { reason: gkeys.waiting })}{/if}
     </p>
   {:else}
     <p class="small muted">
-      PeriHub can get the {info.g_keys} G keys{info.m_keys ? `, ${info.m_keys} M keys` : ""}{info.mr ? " and MR key" : ""}
-      while it runs, and run a software macro on each press. Nothing is written to the keyboard's memory: the keys go back
-      to what they did when PeriHub stops.
+      {t("devices.gkeys.intro", { keys: keysText })}
     </p>
   {/if}
 
   {#if info.m_keys > 1}
-    <div class="row banks" role="tablist" aria-label="M key sets">
+    <div class="row banks" role="tablist" aria-label={t("devices.gkeys.sets")}>
       {#each Array.from({ length: info.m_keys }, (_, i) => i) as idx (idx)}
         <button
           type="button"
@@ -165,7 +177,7 @@
           class:active={selectedBank === idx}
           onclick={() => (selectedBank = idx)}
         >
-          M{idx + 1}{#if gkeys.active && gkeys.bank === idx + 1} · on{/if}
+          M{idx + 1}{#if gkeys.active && gkeys.bank === idx + 1} · {t("devices.gkeys.on")}{/if}
         </button>
       {/each}
     </div>
@@ -181,7 +193,7 @@
             disabled={!!busy}
             aria-label={`G${g + 1}${info.m_keys > 1 ? ` (M${selectedBank + 1})` : ""}`}
           >
-            <option value={0}>Nothing</option>
+            <option value={0}>{t("devices.gkeys.nothing")}</option>
             {#each macros as m (m.key)}
               <option value={m.key}>{macroLabel(m)}</option>
             {/each}
@@ -192,7 +204,7 @@
         <label class="row key-row">
           <span class="key-name">MR</span>
           <select bind:value={mr} disabled={!!busy} aria-label="MR">
-            <option value={0}>Nothing</option>
+            <option value={0}>{t("devices.gkeys.nothing")}</option>
             {#each macros as m (m.key)}
               <option value={m.key}>{macroLabel(m)}</option>
             {/each}
@@ -203,16 +215,16 @@
   {/if}
 
   {#if macros.length === 0}
-    <p class="small muted">No software macros yet: add them on the Macros page, then pick one for each key here.</p>
+    <p class="small muted">{t("devices.gkeys.noMacros")}</p>
   {/if}
 
   <div class="row actions">
     <button class="primary" disabled={!!busy || readOnly.on} onclick={save}>
-      {gkeys.settings.enabled ? "Save G keys" : "Use the G keys"}
+      {gkeys.settings.enabled ? t("devices.gkeys.save") : t("devices.gkeys.use")}
     </button>
     {#if gkeys.settings.enabled}
       <button disabled={!!busy || (gkeys.active && readOnly.on)} onclick={giveBack}>
-        {gkeys.active ? "Give the G keys back" : "Stop using them"}
+        {gkeys.active ? t("devices.gkeys.giveBack") : t("devices.gkeys.stop")}
       </button>
     {/if}
     <span class="grow"></span>
@@ -226,13 +238,12 @@
   {#if waiting}
     <div class="ask col">
       <p>
-        <b>Use the G keys of the {name}?</b> Nobody has tried this on such a keyboard yet. Nothing is written to its
-        memory: turning it off or closing PeriHub puts the keys back as they were.
+        <b>{t("devices.gkeys.ask.a", { name })}</b>{t("devices.gkeys.ask.b")}
       </p>
-      <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
+      <NoWarranty device={`Logitech ${rawName}`} bind:accepted={understood} />
       <div class="row end">
-        <button onclick={() => ((waiting = null), (understood = false))}>Cancel</button>
-        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>Continue</button>
+        <button onclick={() => ((waiting = null), (understood = false))}>{t("dialogs.cancel")}</button>
+        <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.lights.continue")}</button>
       </div>
     </div>
   {/if}

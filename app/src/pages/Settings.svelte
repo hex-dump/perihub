@@ -7,6 +7,7 @@
   import { currentNotes } from "../lib/whatsNew";
   import { api, errorText, type AppSettings, type BatteryAlerts, type DeviceStatus, type WriteEntry } from "../lib/api";
   import { readOnly, setReadOnly, writeTime } from "../lib/readOnly.svelte";
+  import UpdateNotice from "../components/UpdateNotice.svelte";
   import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
   import TestReport from "../components/TestReport.svelte";
   import SupportedDevices from "../components/SupportedDevices.svelte";
@@ -233,9 +234,9 @@
         <hr class="sep" />
         <h2>{t("settings.page.updates")}</h2>
         <p class="small">{t("settings.page.microsoftStore")}</p>
-      {:else if settings?.updates_supported}
+      {:else if settings?.updates_supported || settings?.update_notice}
         <hr class="sep" />
-        <h2>Updates</h2>
+        <h2>{t("settings.page.updates")}</h2>
         <label class="row">
           <input type="checkbox" checked={settings.check_updates}
             onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
@@ -244,9 +245,11 @@
         <div class="row wrap">
           {#if updates.available}
             <span>{t("settings.page.available", { version: updates.available.version })}</span>
-            <button class="primary" disabled={updates.installing} onclick={installUpdate}>
-              {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
-            </button>
+            {#if settings.updates_supported}
+              <button class="primary" disabled={updates.installing} onclick={installUpdate}>
+                {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
+              </button>
+            {/if}
           {:else}
             <button disabled={updates.checking} onclick={checkForUpdate}>
               {updates.checking ? t("settings.page.checking") : t("settings.page.checkNow")}
@@ -256,8 +259,11 @@
         </div>
         {#if updates.installing}<p class="muted small">{installNote()}</p>{/if}
         {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
+        {#if !settings.updates_supported && updates.available?.notice}
+          <UpdateNotice info={updates.available} />
+        {/if}
         <p class="muted small">
-          {t("settings.page.updatesNote")}
+          {settings.updates_supported ? t("settings.page.updatesNote") : t("settings.page.noticeOnly")}
         </p>
       {/if}
     </section>

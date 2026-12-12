@@ -93,4 +93,12 @@ export default {
   "shell.status.closedTyping": "Not opened (typing)",
   "shell.status.notAnswering": "Not answering",
   "shell.conflict.generic": "It can take control of your devices when it starts and after every wake-up, so the mouse stops using its onboard profiles, buttons and macros. Quit it from its tray icon and turn off its autostart (Task Manager → Startup apps).",
+  "shell.updateNotice.title": "PeriHub {version} is available",
+  "shell.updateNotice.deb": "This copy of PeriHub comes from a .deb file, which does not update itself. Download {file} from the release page and install it over this version.",
+  "shell.updateNotice.rpm": "This copy of PeriHub comes from an .rpm file, which does not update itself. Download {file} from the release page and install it over this version.",
+  "shell.updateNotice.appimage": "This copy of PeriHub is an AppImage, which does not update itself. Download {file} from the release page and use it in place of this file.",
+  "shell.updateNotice.flatpak": "This copy of PeriHub is a Flatpak installed from a file, which does not update itself. Download {file} from the release page and install it the same way: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "New versions can add devices, so the udev rules (USB permissions) may change too. The package installs the new ones; if a device is not found afterwards, unplug it and plug it in again.",
+  "shell.updateNotice.udevManual": "New versions can add devices, so the udev rules (USB permissions) may change too: install the rule of the new version again by hand, as the README describes under USB permissions.",
+  "shell.updateNotice.open": "Open the release page",
 } as const;
