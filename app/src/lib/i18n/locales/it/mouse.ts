@@ -264,6 +264,7 @@ export default {
   "mouse.perf.pollingRec": "Per giocare si consigliano 1000 Hz.",
   "mouse.perf.pollingFixed": "PeriHub non può ancora cambiare la frequenza di polling di questo mouse.",
   "mouse.perf.pollingUses": "Questo profilo usa {hz} Hz.",
+  "mouse.perf.pollingBluetooth": "Via Bluetooth il mouse invia circa 133 Hz qualunque valore scelga: il collegamento Bluetooth consente al massimo un report ogni 7,5 ms. Il valore viene comunque salvato nel profilo e si usa quando il mouse è collegato tramite il suo ricevitore LIGHTSPEED.",
   "mouse.tester.title": "Test del mouse",
   "mouse.tester.lead": "Questi test osservano solo i dati che la finestra riceve dal mouse. Non inviano nulla al mouse e funzionano con qualsiasi modello, anche quelli non supportati da PeriHub.",
   "mouse.tester.reset": "Azzera",

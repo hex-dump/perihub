@@ -263,6 +263,7 @@ export default {
   "mouse.perf.pollingRec": "Oyun için 1000 Hz önerilir.",
   "mouse.perf.pollingFixed": "PeriHub bu farenin yoklama hızını henüz değiştiremiyor.",
   "mouse.perf.pollingUses": "Bu profil {hz} Hz kullanıyor.",
+  "mouse.perf.pollingBluetooth": "Bluetooth üzerinden fare, burada ne seçerseniz seçin yaklaşık 133 Hz hızında rapor gönderir: Bluetooth bağlantısı en iyi ihtimalle her 7,5 ms'de bir rapora izin verir. Değer yine de profile kaydedilir ve fare LIGHTSPEED alıcısı üzerinden bağlıyken kullanılır.",
   "mouse.tester.title": "Fare testi",
   "mouse.tester.lead": "Bu testler yalnızca bu pencerenin fareden aldığını izler. Fareye hiçbir şey gönderilmez; PeriHub'ın desteklemediği fareler dahil her fareyle çalışır.",
   "mouse.tester.reset": "Sıfırla",

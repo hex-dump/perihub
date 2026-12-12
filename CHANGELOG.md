@@ -6,6 +6,12 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- **Logitech G604 over Bluetooth: saving confirmed on real hardware** ([#43](https://github.com/hex-dump/perihub/issues/43)): a tester ran Test my device from 0.13.0 on Windows over Bluetooth (`046d:b024`) with 72 writes sent and 0 refused, and the mouse worked as expected. Saving profiles, switching profiles and DPI levels over Bluetooth is now **supported** on the G604 (no more experimental notice, No warranty box or 15-second undo), like with a cable; a backup is still made before each save, every sector is read back, and nothing is saved below 15% battery. The profile list (enabling and disabling profiles) stays off over Bluetooth, as it was not part of the report, and the command line still changes nothing there. A save the mouse stops answering halfway now says to put the backup back with Backups…. The confirmation is the new `BLUETOOTH` table of `confirmed.rs`, by Bluetooth id.
+
+### Added
+- **The polling rate says what Bluetooth allows** ([#43](https://github.com/hex-dump/perihub/issues/43)): over Bluetooth Low Energy a mouse sends at most one report per connection interval (7.5 ms at best, so about 133 Hz), so a G604 stays at 133 Hz over Bluetooth whatever its profile says, as the tester saw. PeriHub still saves the rate you choose in the profile, which the mouse uses through its LIGHTSPEED receiver, and now says so beside the polling-rate control when the mouse is connected over Bluetooth (translated into every language).
+
 ### Fixed
 - **Device requests the triage bot asks about are reminded and closed like the maintainer's questions**: a request for a device with no settings channel is asked which official program changes its settings and labelled "waiting for reporter", but the reminder bot only followed up the maintainer's own questions, so those requests waited forever. The bot's question now carries a marker (`<!-- perihub-asks-author -->`) that `tools/remind.py` reads as a question: a reminder after 7 days, closed as not planned after 14 without an answer, and any reply opens it again, as for the other questions.
 

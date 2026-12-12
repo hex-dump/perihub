@@ -696,6 +696,32 @@ describe("a tested mouse", () => {
     expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
   });
 
+  it("saves over Bluetooth without a box or an undo once a tester confirmed it, and says the polling rate is the link's (issue #43)", async () => {
+    await open({
+      ...info,
+      product_id: 0x4085,
+      model: "G604",
+      onboard: { ...info.onboard, profile_format: 3, sector_size: 255 },
+      bluetooth: 0xb024,
+      experimental: false,
+    });
+    expect(screen.queryByText(/Experimental: saving over Bluetooth/)).toBeNull();
+    expect(screen.queryByText(/Read-only over Bluetooth/)).toBeNull();
+    expect(screen.getByTestId("polling-bluetooth").textContent).toMatch(/about 133 Hz/);
+    expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Keep changes" })).toBeNull();
+  });
+
+  it("shows no Bluetooth note on the polling rate with the cable or a receiver", async () => {
+    await open();
+    expect(screen.queryByTestId("polling-bluetooth")).toBeNull();
+  });
+
   it("switches profiles through its receiver but does not save there", async () => {
     await open({ ...info, receiver: true, writable: false });
     expect(screen.getByText(/it does not save: a write over the\s+radio has never been tried/)).toBeTruthy();

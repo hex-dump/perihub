@@ -88,9 +88,14 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 - **The G604** (`4085` through its receiver) is also recognized over **Bluetooth** (`046d:b024`, issue
   [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
   polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and
-  DPI levels and saves profiles over Bluetooth as an experimental feature, as through a receiver: the
-  **No warranty** box first, a backup, every sector read back, the 15-second undo, no save below 15%
-  battery, the profile list left alone. Any other memory format, and the command line, only read it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
+  DPI levels and saves profiles over Bluetooth. A tester saved to a G604 over Bluetooth on Windows (72 writes
+  sent, none refused: 0.13.0, issue #43), so saving there is **supported**, as with a cable: a backup first,
+  every sector read back, no save below 15% battery, the profile list left alone (it was not saved over
+  Bluetooth). Any other memory format, and the command line, only read it. **The polling rate is the
+  Bluetooth link's, not the profile's**: over Bluetooth Low Energy a report goes out at most once per connection
+  interval (7.5 ms at best), so the mouse reports at about 133 Hz whatever the profile says. PeriHub still
+  stores the 250, 500 or 1000 Hz you choose in the profile and says so beside the control over Bluetooth; the
+  mouse uses it through its LIGHTSPEED receiver. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
 - **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:

@@ -69,7 +69,8 @@ pub struct MouseInfo {
     pub receiver: bool,
     /// Connected over Bluetooth Low Energy: the id the mouse has there (the G604's `b024`). As through a
     /// receiver, a tested memory format is saved to as an experimental feature in the interface only (see
-    /// [`support`]); any other memory, and the command line, only read it.
+    /// [`support`]), unless a tester saved to the model over Bluetooth ([`confirmed::BLUETOOTH`]: the G604, issue
+    /// #43), which is then supported, not experimental; any other memory, and the command line, only read it.
     pub bluetooth: Option<u16>,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
@@ -339,10 +340,19 @@ pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
 }
 
-/// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`.
+/// The USB vendor id of Logitech, the first of a Bluetooth confirmation's ids.
+const LOGITECH_VENDOR: u16 = 0x046d;
+
+/// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`. A mouse a
+/// tester saved to over Bluetooth ([`confirmed::BLUETOOTH`]) is saved to like one with a cable: supported, not
+/// experimental.
 pub fn bluetooth_support(model: &MouseModel, onboard: &OnboardInfo, untested_saves: bool) -> Support {
     let support = support(model, onboard, true, untested_saves);
-    if untested_saves { support } else { Support { tested: false, experimental: false, writable: false, ..support } }
+    if !untested_saves {
+        return Support { tested: false, experimental: false, writable: false, ..support };
+    }
+    let confirmed = model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id));
+    if confirmed && support.tested && support.writable { Support { experimental: false, ..support } } else { support }
 }
 
 /// Below this charge a save over the radio (a receiver or Bluetooth) is refused: a mouse that turns off halfway
@@ -732,8 +742,9 @@ impl MouseTask {
     /// The list of enabled profiles (sector 0) is written only on tested mice: on an experimental
     /// one a list that went wrong could not be put back with the usual undo.
     fn check_tested(&self) -> Result<()> {
-        // Experimental saves (an untested memory, or through the receiver) leave the list alone.
-        if self.info.verified && !self.info.experimental {
+        // Experimental saves (an untested memory, or through the receiver) leave the list alone, and so does
+        // Bluetooth, where the list was never written (the report of issue #43 saved profiles only).
+        if self.info.verified && !self.info.experimental && self.info.bluetooth.is_none() {
             Ok(())
         } else {
             Err(Error::Invalid("enabling or disabling profiles needs a tested memory format".into()))
@@ -1269,7 +1280,14 @@ impl MouseTask {
     fn after_writing(&mut self, written: Result<()>) -> Result<()> {
         let Err(error) = written else { return Ok(()) };
         if !self.info.experimental {
-            return Err(error);
+            // A confirmed Bluetooth mouse has no undo, so one that went away halfway is told how to get its memory back.
+            return Err(match error {
+                Error::Unreachable | Error::Hid(_) if self.info.bluetooth.is_some() => Error::Protocol(format!(
+                    "{error}. The mouse stopped answering in the middle of the save: wake it up, keep it close, and put \
+                     the backup PeriHub made before the save back with Backups…"
+                )),
+                other => other,
+            });
         }
         match self.undo_last_write() {
             Ok(_) => Err(Error::Protocol(format!("{error}. The backup was put back."))),
@@ -3749,14 +3767,15 @@ mod tests {
     }
 
     #[test]
-    fn a_g604_over_bluetooth_is_read_like_through_its_receiver_and_saved_to_as_an_experimental_feature() {
+    fn a_g604_over_bluetooth_is_read_like_through_its_receiver_and_saved_to_as_a_supported_feature() {
         let model = models::find_bluetooth(0xB024).unwrap();
         assert_eq!(model.product_id, G604);
-        // In the interface, which offers the undo: format 3 in 255-byte sectors is a tested memory (issue #43).
+        // In the interface: format 3 in 255-byte sectors is a tested memory, and a tester saved to the G604 over
+        // Bluetooth (issue #43), so it is supported, not experimental, like with a cable.
         let (mut task, sim) = open_sim_over_bluetooth(g604(), G604, true);
         let info = task.info.clone();
         assert_eq!((info.model.as_str(), info.bluetooth, info.receiver), ("G604", Some(0xB024), false));
-        assert!(info.verified && info.writable && info.experimental && info.writable_format);
+        assert!(info.verified && info.writable && !info.experimental && info.writable_format);
         assert_eq!((info.dpi.min, info.dpi.max, info.dpi.step), (100, 25600, 50));
         assert_eq!(info.report_rates_ms, [1, 2, 4, 8]);
         assert_eq!(info.profile_list, ProfileList::Own);
@@ -3778,26 +3797,23 @@ mod tests {
         task.preview_dpi(1600).unwrap();
         assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
 
-        // A save: a backup first, the sector read back, and undone unless it is kept.
+        // A save: a backup first and the sector read back, with no 15-second undo as it is a confirmed connection.
         let before = sim.lock().unwrap().user.clone();
         let saved = task.save_profile(1, &edited(&state, 1)).unwrap();
         assert_eq!(saved.profiles[0].settings.dpi_levels[0], 3250);
         assert_eq!(sim.lock().unwrap().written, [1]);
-        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
-        task.undo_last_write().unwrap();
-        assert_eq!(sim.lock().unwrap().user, before);
-        assert!(!task.pending_undo_path().exists());
-        // The profile list stays as it is, as with every experimental save.
+        assert!(!task.pending_undo_path().exists(), "a confirmed save is not undone by itself");
+        // The profile list stays as it is: nobody saved it over Bluetooth.
         assert!(task.set_profile_enabled(2, false).is_err());
         assert_eq!(sim.lock().unwrap().user[0], before[0]);
 
         // The write log, and so the test report, has every change sent over Bluetooth with the mouse's answer.
         let log = crate::writes::entries();
         let kinds = |kind: &str| log.iter().filter(|e| e.kind == kind).count();
-        // The save and the undo: one sector each, 16 blocks of data for 255 bytes.
-        assert_eq!(kinds("HID++ 0x8100 function 6"), 2);
-        assert_eq!(kinds("HID++ 0x8100 function 7"), 32);
-        assert_eq!(kinds("HID++ 0x8100 function 8"), 2);
+        // The save: one sector, 16 blocks of data for 255 bytes.
+        assert_eq!(kinds("HID++ 0x8100 function 6"), 1);
+        assert_eq!(kinds("HID++ 0x8100 function 7"), 16);
+        assert_eq!(kinds("HID++ 0x8100 function 8"), 1);
         assert!(log.iter().all(|e| e.device == "G604" && e.result.starts_with("ok, answer empty, ")), "{log:?}");
         assert!(log.iter().all(|e| e.result.ends_with(" ms")), "{log:?}");
         forget_test_files();
@@ -3844,7 +3860,7 @@ mod tests {
     }
 
     #[test]
-    fn a_g604_that_stops_answering_in_the_middle_of_a_save_over_bluetooth_gets_its_backup_back_when_it_is_back() {
+    fn a_g604_that_stops_answering_in_the_middle_of_a_save_over_bluetooth_is_told_to_use_its_backup() {
         let mut sim = g604();
         // The profile sector is written whole, then the mouse goes away before PeriHub reads it back.
         sim.asleep_after_writes = Some(1);
@@ -3853,21 +3869,11 @@ mod tests {
         let state = task.state().unwrap();
         let error = task.save_profile(1, &edited(&state, 1)).unwrap_err().to_string();
         assert!(error.contains("stopped answering in the middle of the save"), "{error}");
-        assert!(error.contains("puts the backup back by itself"), "{error}");
+        assert!(error.contains("Backups…"), "{error}");
         assert_ne!(sim.lock().unwrap().user[1], before[1], "the new profile is in the mouse");
-        assert!(task.pending_undo_path().exists(), "the save is marked as not kept");
+        // Confirmed over Bluetooth: no undo mark, but the backup made before the save is there to put back.
+        assert!(!task.pending_undo_path().exists());
         drop(task);
-
-        // The mouse is back, and the manager opens it again: the backup goes back before anything else.
-        {
-            let mouse = sim.lock().unwrap();
-            mouse.gone.store(false, Ordering::SeqCst);
-        }
-        sim.lock().unwrap().asleep_after_writes = None;
-        let dev = HidppDevice::over_bluetooth(sim_connection(&sim, Some(0x00)), true).unwrap();
-        let task = MouseTask::open(dev, model_of(G604), true).unwrap();
-        assert_eq!(sim.lock().unwrap().user, before);
-        assert!(!task.pending_undo_path().exists() && !task.info.pending_undo);
         forget_test_files();
     }
 
