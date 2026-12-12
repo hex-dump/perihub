@@ -172,9 +172,11 @@ pub struct PeripheralTask {
     undo_waits_for: Option<u8>,
     undo_at: Option<Instant>,
     last_refresh: Instant,
-    /// What the device's memory is taken to hold: the settings read when PeriHub connected, until
-    /// a save is kept. The undo of a save puts this back, not what a kept Apply left in RAM.
-    in_memory: Option<Settings>,
+    /// What the device's memory is taken to hold, for each profile (`None`: a device without profiles): the
+    /// settings read the first time PeriHub saw that profile active, until a save to it is kept. The undo of a save
+    /// puts this back, not what a kept Apply left in RAM, and never the settings of another profile: a device
+    /// switched from one profile to another with its button loads the other one's.
+    in_memory: BTreeMap<Option<u8>, Settings>,
     /// The calls of the first reading, and of the latest one, for the transcript.
     first_reading: Option<Vec<Event>>,
     latest_reading: Vec<Event>,
@@ -262,7 +264,7 @@ impl PeripheralTask {
             undo_waits_for: None,
             undo_at: None,
             last_refresh: Instant::now(),
-            in_memory: None,
+            in_memory: BTreeMap::new(),
             first_reading: None,
             latest_reading: Vec::new(),
             histories: BTreeMap::new(),
@@ -282,7 +284,9 @@ impl PeripheralTask {
             }
         );
         task.finish_pending_undo();
-        task.in_memory = task.info.readable.then(|| task.info.settings.clone());
+        // What the undo, if there was one, left: the memory now.
+        task.in_memory.clear();
+        task.note_memory();
         Ok(task)
     }
 
@@ -320,6 +324,14 @@ impl PeripheralTask {
         }
         self.info.transcript = self.transcript().to_json();
         self.last_refresh = Instant::now();
+        self.note_memory();
+    }
+
+    /// The first time a profile is seen active, its settings are what the memory holds for it.
+    fn note_memory(&mut self) {
+        if self.info.readable {
+            self.in_memory.entry(self.info.active_profile).or_insert_with(|| self.info.settings.clone());
+        }
     }
 
     /// Every call to the device in full: the first reading, and the latest one when it differs
@@ -495,7 +507,11 @@ impl PeripheralTask {
             )));
         }
         // Undoing a save puts back what the memory held, not what a kept Apply left in RAM.
-        let restore = if save { self.in_memory.clone().unwrap_or_else(|| before.clone()) } else { before.clone() };
+        // The profile's own: the device may have been switched to it since PeriHub connected (ASUS).
+        let restore = match self.in_memory.get(&self.info.active_profile) {
+            Some(memory) if save => memory.clone(),
+            _ => before.clone(),
+        };
         let id = self.backup(&restore)?;
         let profile = self.info.active_profile.map(|p| p.to_string()).unwrap_or_default();
         std::fs::write(
@@ -549,7 +565,12 @@ impl PeripheralTask {
     /// The user checked the device after a change and keeps it.
     pub fn keep_changes(&mut self) {
         if self.last_saved && self.undo_at.is_some() {
-            self.in_memory = Some(self.info.settings.clone());
+            if self.info.active_profile == self.last_profile {
+                self.in_memory.insert(self.last_profile, self.info.settings.clone());
+            } else {
+                // Read again the next time that profile is active.
+                self.in_memory.remove(&self.last_profile);
+            }
         }
         self.undo_at = None;
         let _ = std::fs::remove_file(self.backups.join(PENDING_FILE));
