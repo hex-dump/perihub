@@ -11,6 +11,10 @@ pub enum Error {
     /// A mouse behind a LIGHTSPEED receiver, or on Bluetooth, that is turned off or asleep.
     #[error("the mouse is turned off or asleep")]
     Unreachable,
+    /// A device over Bluetooth that does not answer PeriHub while another program has it (see
+    /// `HidppDevice::other_program_flag`).
+    #[error("another program is using the device (Logitech's software?), so it does not answer PeriHub")]
+    InUse,
     #[error("feature {0:#06x} is not available on this device")]
     FeatureMissing(u16),
     #[error("unexpected response from the device: {0}")]

@@ -116,8 +116,18 @@ const BLE_HIDPP_USAGE: u16 = 0x0202;
 /// How a mouse over Bluetooth is named in the log, and what the page says when its node is there and nothing
 /// answered on it (no receiver is there to say that it sleeps: without this the mouse would stay out of sight).
 const BLUETOOTH: &str = "Bluetooth";
-const BLUETOOTH_SILENT: &str =
-    "connected over Bluetooth, but it does not answer (asleep, out of range, or taken by another device?)";
+const BLUETOOTH_SILENT: &str = "connected over Bluetooth, but it does not answer (asleep, out of range, taken by \
+     another device, or busy with another program such as Logitech's software?)";
+/// What the page says when the mouse over Bluetooth did not answer while another program was using it (see
+/// `HidppDevice::other_program_flag`): it is not asleep. PeriHub asks again at every pass, so the mouse comes back
+/// once that program lets it go.
+const BLUETOOTH_IN_USE: &str = "connected over Bluetooth, but another program is using it (Logitech's software, \
+     such as Onboard Memory Manager or G HUB?): close that program and PeriHub opens the mouse again by itself";
+
+/// The message about a mouse over Bluetooth that did not answer, which goes away when its node does.
+fn is_bluetooth_note(message: &str) -> bool {
+    message.ends_with(BLUETOOTH_SILENT) || message.ends_with(BLUETOOTH_IN_USE)
+}
 
 /// The model of a Logitech mouse connected over Bluetooth Low Energy, if this is the node PeriHub reads it
 /// through. Windows lists every collection with a path of its own: only the vendor-defined HID++ one is
@@ -959,7 +969,7 @@ impl Manager {
                 {
                     // A Bluetooth mouse that did not answer is gone: that is no longer what is the matter.
                     let mut slots = self.slots.lock_recover();
-                    if slots.mouse_error.as_deref().is_some_and(|e| e.ends_with(BLUETOOTH_SILENT)) {
+                    if slots.mouse_error.as_deref().is_some_and(is_bluetooth_note) {
                         slots.mouse_error = None;
                         changed = true;
                     }
@@ -1055,6 +1065,10 @@ impl Manager {
             // A Bluetooth mouse whose node is there and does not answer is told about, and asked again at the next pass.
             Err(Error::Unreachable) if via.as_deref() == Some(BLUETOOTH) => {
                 Some(format!("{}: {BLUETOOTH_SILENT}", model.name))
+            }
+            // Not asleep: another program has it. Asked again at the next pass, as when it does not answer.
+            Err(Error::InUse) if via.as_deref() == Some(BLUETOOTH) => {
+                Some(format!("{}: {BLUETOOTH_IN_USE}", model.name))
             }
             // It fell asleep while it was being opened: tried again at the next pass.
             Err(Error::Unreachable) => None,

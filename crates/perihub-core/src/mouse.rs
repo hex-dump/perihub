@@ -478,7 +478,13 @@ impl MouseTask {
     /// `dev` comes read-only: what else PeriHub may send depends on the memory format the mouse
     /// reports (see [`support`]). `untested_saves`: whether a mouse whose memory format is untested
     /// may be saved to (only the interface, which asks whether to keep each save).
-    pub fn open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+    pub fn open(dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+        // A mouse over Bluetooth that stops answering while it is read is asleep, or used by another program.
+        let other_program = dev.other_program_flag();
+        Self::read_and_open(dev, model, untested_saves).map_err(|e| crate::hidpp::in_use_or(e, &other_program))
+    }
+
+    fn read_and_open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
         let onboard = dev.onboard_info()?;
         if onboard.memory_model != 1 || onboard.macro_format != 1 {
             return Err(Error::Protocol("onboard profile memory uses an unknown format".into()));
@@ -3868,6 +3874,50 @@ mod tests {
         let task = MouseTask::open(dev, model_of(G604), true).unwrap();
         assert_eq!(sim.lock().unwrap().user, before);
         assert!(!task.pending_undo_path().exists() && !task.info.pending_undo);
+        forget_test_files();
+    }
+
+    /// A connection to the simulated mouse on which, while `busy` is set, another program has the mouse: the
+    /// mouse answers only that program's requests (another software id), never PeriHub's.
+    struct SharedWithAnotherProgram {
+        mouse: FakeDevice,
+        busy: Arc<AtomicBool>,
+    }
+
+    impl crate::hidpp::Transport for SharedWithAnotherProgram {
+        fn write(&self, data: &[u8]) -> Result<()> {
+            if !self.busy.load(Ordering::SeqCst) {
+                return self.mouse.write(data);
+            }
+            let mut other = reply(data, &[]);
+            other[3] = (other[3] & 0xF0) | 0x01;
+            self.mouse.pending.lock().unwrap().push_back(other);
+            Ok(())
+        }
+
+        fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+            self.mouse.read_timeout(buf, millis)
+        }
+    }
+
+    /// Issue #43: with Logitech's Onboard Memory Manager open, PeriHub said the G604 over Bluetooth was asleep. A
+    /// mouse that answers another program and not PeriHub is in use, and opens again once that program is closed.
+    #[test]
+    fn a_g604_over_bluetooth_used_by_another_program_is_in_use_and_comes_back_when_it_is_closed() {
+        let sim = Arc::new(Mutex::new(g604()));
+        let busy = Arc::new(AtomicBool::new(false));
+        let connect = || SharedWithAnotherProgram { mouse: sim_connection(&sim, Some(0x00)), busy: busy.clone() };
+        // It was opened, then the other program took it while PeriHub read it.
+        let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
+        busy.store(true, Ordering::SeqCst);
+        assert!(matches!(MouseTask::open(dev, model_of(G604), true), Err(Error::InUse)));
+        // The next pass of the manager opens it again: still taken.
+        assert!(matches!(HidppDevice::over_bluetooth(connect(), true), Err(Error::InUse)));
+        // The other program is closed.
+        busy.store(false, Ordering::SeqCst);
+        let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
+        let task = MouseTask::open(dev, model_of(G604), true).unwrap();
+        assert_eq!(task.info.model, "G604");
         forget_test_files();
     }
 
