@@ -32,4 +32,4 @@ Files:
 - **Other programs** cannot be seen from the sandbox, so PeriHub cannot warn about Solaar or logiops, or keep
   experimental Corsair lighting off while OpenRGB runs: the interface asks to quit them.
 - **Settings** live in `~/.var/app/io.github.hex_dump.perihub/config/perihub`, not in `~/.config/perihub`.
-- **Updates**: the bundle does not update by itself. Installing the next release's bundle replaces it.
+- **Updates**: the bundle does not update by itself. PeriHub shows a notice in its window when a new release is out (it asks GitHub for `latest.json`, like the Windows build, and `Settings → Updates` turns it off); installing the next release's bundle replaces it.

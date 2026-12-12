@@ -855,6 +855,10 @@ pub struct AppSettings {
     /// The package manager that installed PeriHub and updates it, such as Scoop: read only.
     #[serde(default)]
     package_manager: Option<String>,
+    /// How a Linux copy that cannot update itself was installed (deb, rpm, appimage, flatpak): it only
+    /// gets a notice about new versions. Read only.
+    #[serde(default)]
+    update_notice: Option<crate::updates::PackageKind>,
     /// Folder of the log file: read only.
     #[serde(default)]
     log_dir: String,
@@ -882,6 +886,7 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
         battery: config.battery,
         updates_supported: crate::updates::supported(),
         package_manager: crate::updates::package_manager().map(String::from),
+        update_notice: crate::updates::notice_kind(),
         log_dir: crate::store::shown_path(&crate::logfile::dir()).display().to_string(),
         config_dir: crate::store::shown_path(&perihub_core::config::config_dir()).display().to_string(),
         system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),

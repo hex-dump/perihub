@@ -3,16 +3,18 @@
 //! finds one it downloads the installer into its cache folder and checks its signature, so that
 //! "Update and restart" starts it at once; nothing is installed before that click. The installer
 //! closes PeriHub and starts the new version, with its window (from the version after 0.7.0: the
-//! installer is started by the version being replaced). On Linux updates come from the
-//! packages, and on Windows from Scoop when Scoop installed PeriHub, or from the Microsoft Store:
-//! nothing is checked.
+//! installer is started by the version being replaced). On Windows, Scoop and the Microsoft Store update
+//! their own packages: nothing is checked there. On Linux the AUR package updates with the system, but a
+//! .deb, a .rpm, an AppImage or a Flatpak installed from a file never would: they get the same check
+//! (the same `latest.json`, the same setting, nothing else is sent) and only a notice with a link to the
+//! release page. Nothing is downloaded or installed (see [`notice_kind`]).
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -42,6 +44,92 @@ pub fn supported() -> bool {
     cfg!(windows) && package_manager().is_none()
 }
 
+/// How a Linux copy of PeriHub that nothing updates was installed: the release's files have no
+/// repository behind them, so these copies stay on the version they were installed with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PackageKind {
+    Deb,
+    Rpm,
+    Appimage,
+    Flatpak,
+}
+
+/// What decides the [`PackageKind`], read from the system (see [`kind_from`]).
+struct InstallFacts<'a> {
+    /// Running inside a Flatpak sandbox.
+    flatpak: bool,
+    /// Started from an AppImage (the `APPIMAGE` variable the AppImage runtime sets).
+    appimage: bool,
+    /// The program is under /usr, where the packages put it.
+    in_usr: bool,
+    /// The contents of /etc/os-release.
+    os_release: &'a str,
+}
+
+/// The `ID` and `ID_LIKE` words of an os-release file.
+fn os_ids(os_release: &str) -> Vec<String> {
+    os_release
+        .lines()
+        .filter_map(|line| line.strip_prefix("ID_LIKE=").or_else(|| line.strip_prefix("ID=")))
+        .flat_map(|value| {
+            value
+                .trim()
+                .trim_matches(|c| c == '"' || c == '\'')
+                .split_whitespace()
+                .map(str::to_lowercase)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Which package a copy came from. A program under /usr on a Debian-like system is the .deb, on a
+/// Fedora- or SUSE-like one the .rpm; on any other system (Arch's package comes from the AUR, which
+/// updates it) nothing is guessed.
+fn kind_from(facts: &InstallFacts) -> Option<PackageKind> {
+    if facts.flatpak {
+        return Some(PackageKind::Flatpak);
+    }
+    if facts.appimage {
+        return Some(PackageKind::Appimage);
+    }
+    if !facts.in_usr {
+        return None;
+    }
+    let ids = os_ids(facts.os_release);
+    let has = |names: &[&str]| ids.iter().any(|id| names.contains(&id.as_str()));
+    if has(&["debian", "ubuntu"]) {
+        Some(PackageKind::Deb)
+    } else if has(&["fedora", "rhel", "centos", "suse", "opensuse", "opensuse-leap", "opensuse-tumbleweed", "sles"]) {
+        Some(PackageKind::Rpm)
+    } else {
+        None
+    }
+}
+
+/// How this copy was installed, if it is one that does not update itself and can only be told about
+/// a new version: always `None` on Windows and macOS.
+pub fn notice_kind() -> Option<PackageKind> {
+    #[cfg(target_os = "linux")]
+    {
+        static KIND: OnceLock<Option<PackageKind>> = OnceLock::new();
+        *KIND.get_or_init(|| {
+            let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+            let exe = std::env::current_exe().ok();
+            kind_from(&InstallFacts {
+                flatpak: crate::flatpak::active(),
+                appimage: std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty()),
+                in_usr: exe.as_deref().is_some_and(|e| e.starts_with("/usr/")),
+                os_release: &os_release,
+            })
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 const FIRST_CHECK: Duration = Duration::from_secs(10);
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// The installer's NSIS option that starts PeriHub after installing it (see `checker`).
@@ -50,6 +138,16 @@ const START_AFTER_INSTALL: &str = "/R";
 #[derive(Clone, PartialEq, Serialize)]
 pub struct UpdateInfo {
     version: String,
+    /// Set when this copy cannot install the update, only tell about it: how it was installed.
+    notice: Option<PackageKind>,
+}
+
+impl UpdateInfo {
+    fn of(update: &Update) -> Self {
+        // Only a copy that cannot install updates gets a notice.
+        let notice = if supported() { None } else { notice_kind() };
+        UpdateInfo { version: update.version.clone(), notice }
+    }
 }
 
 /// How far the download of the installer has gone, for the interface.
@@ -83,15 +181,19 @@ async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     if let Some(manager) = package_manager() {
         return Err(format!("PeriHub was installed with {manager}: update it from there"));
     }
-    if !supported() {
+    if !supported() && notice_kind().is_none() {
         return Err("on Linux, updates come from your packages".into());
     }
-    let updater = app
-        .updater_builder()
-        .restart_after_install(false)
-        .installer_args([START_AFTER_INSTALL, "/ARGS", crate::AFTER_UPDATE_ARG])
-        .build()
-        .map_err(|e| e.to_string())?;
+    let mut builder = app.updater_builder();
+    if supported() {
+        builder = builder.restart_after_install(false).installer_args([
+            START_AFTER_INSTALL,
+            "/ARGS",
+            crate::AFTER_UPDATE_ARG,
+        ]);
+    }
+    // Without installer arguments for a copy that only gets the notice: the update is never run.
+    let updater = builder.build().map_err(|e| e.to_string())?;
     updater.check().await.map_err(|e| format!("cannot check for updates: {e}"))
 }
 
@@ -145,21 +247,26 @@ async fn download(app: &AppHandle, update: &Update) -> Result<PathBuf, String> {
 }
 
 /// Remembers the result of a check; a version not seen before is announced in the tray and to
-/// the interface, if it is open, and its installer is downloaded.
+/// the interface, if it is open, and its installer is downloaded (not for a copy that only gets a
+/// notice: it keeps no update to install).
 fn found(app: &AppHandle, update: Option<Update>) {
     let state = app.state::<Available>();
-    let info = update.as_ref().map(|u| UpdateInfo { version: u.version.clone() });
+    let info = update.as_ref().map(UpdateInfo::of);
+    let installs = supported();
     let new = {
         let mut available = state.info.lock().unwrap();
         let new = info.is_some() && *available != info;
         *available = info.clone();
         new
     };
-    *state.update.lock().unwrap() = update.clone();
+    *state.update.lock().unwrap() = update.clone().filter(|_| installs);
     if let (true, Some(info), Some(update)) = (new, info, update) {
         log::info!("PeriHub {} is available", info.version);
         crate::window::show_update(app, &info.version);
         let _ = app.emit("update-available", &info);
+        if !installs {
+            return;
+        }
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(error) = download(&app, &update).await {
@@ -174,11 +281,16 @@ pub fn watch(app: AppHandle) {
     if let Some(manager) = package_manager() {
         log::info!("installed with {manager}: updates come from it");
     }
-    if !supported() {
+    if let Some(kind) = notice_kind() {
+        log::info!("installed as {kind:?}: PeriHub only tells about new versions");
+    }
+    if !supported() && notice_kind().is_none() {
         return;
     }
     // The installer of the version now running, downloaded before it was installed.
-    if let Some(path) = installer_path(&app, &app.package_info().version.to_string()) {
+    if supported()
+        && let Some(path) = installer_path(&app, &app.package_info().version.to_string())
+    {
         let _ = std::fs::remove_file(path);
     }
     let spawned = thread::Builder::new().name("perihub-updates".into()).spawn(move || {
@@ -202,7 +314,7 @@ pub fn watch(app: AppHandle) {
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     let update = find(&app).await?;
-    let info = update.as_ref().map(|u| UpdateInfo { version: u.version.clone() });
+    let info = update.as_ref().map(UpdateInfo::of);
     found(&app, update);
     Ok(info)
 }
@@ -231,6 +343,12 @@ pub fn update_available(available: State<'_, Available>) -> Option<UpdateInfo> {
 /// there: only without a check yet is GitHub asked again.
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
+    // A notice-only copy has nothing it may install: the new version comes from the release page.
+    if !supported() {
+        return Err(
+            "this copy of PeriHub does not install updates: download the new version from its release page".into()
+        );
+    }
     let cached = app.state::<Available>().update.lock().unwrap().clone();
     let update = match cached {
         Some(update) => update,
@@ -264,6 +382,48 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn kind(flatpak: bool, appimage: bool, in_usr: bool, os_release: &str) -> Option<PackageKind> {
+        kind_from(&InstallFacts { flatpak, appimage, in_usr, os_release })
+    }
+
+    const DEBIAN: &str = "PRETTY_NAME=\"Debian GNU/Linux 12\"\nID=debian\nVERSION_ID=\"12\"\n";
+    const MINT: &str = "NAME=\"Linux Mint\"\nID=linuxmint\nID_LIKE=\"ubuntu debian\"\n";
+    const FEDORA: &str = "NAME=\"Fedora Linux\"\nID=fedora\nVERSION_ID=41\n";
+    const TUMBLEWEED: &str = "ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n";
+    const ARCH: &str = "NAME=\"CachyOS Linux\"\nID=cachyos\nID_LIKE=arch\n";
+
+    #[test]
+    fn a_package_under_usr_is_a_deb_or_an_rpm_by_the_system_it_runs_on() {
+        assert_eq!(kind(false, false, true, DEBIAN), Some(PackageKind::Deb));
+        assert_eq!(kind(false, false, true, MINT), Some(PackageKind::Deb));
+        assert_eq!(kind(false, false, true, FEDORA), Some(PackageKind::Rpm));
+        assert_eq!(kind(false, false, true, TUMBLEWEED), Some(PackageKind::Rpm));
+    }
+
+    #[test]
+    fn what_a_package_manager_updates_gets_no_notice() {
+        // The AUR package, and anything not under /usr (a build from the repository, a tarball).
+        assert_eq!(kind(false, false, true, ARCH), None);
+        assert_eq!(kind(false, false, true, ""), None);
+        assert_eq!(kind(false, false, false, DEBIAN), None);
+    }
+
+    #[test]
+    fn the_flatpak_and_the_appimage_are_known_by_how_they_run() {
+        assert_eq!(kind(true, false, false, DEBIAN), Some(PackageKind::Flatpak));
+        assert_eq!(kind(false, true, false, ARCH), Some(PackageKind::Appimage));
+        // The AppImage runtime's own files are not under /usr of the system; on a Debian it still is the AppImage.
+        assert_eq!(kind(false, true, true, DEBIAN), Some(PackageKind::Appimage));
+    }
+
+    #[test]
+    fn the_kind_is_sent_to_the_interface_in_lowercase() {
+        let info = UpdateInfo { version: "0.13.0".into(), notice: Some(PackageKind::Appimage) };
+        assert_eq!(serde_json::to_string(&info).unwrap(), r#"{"version":"0.13.0","notice":"appimage"}"#);
+        let none = UpdateInfo { version: "0.13.0".into(), notice: None };
+        assert_eq!(serde_json::to_string(&none).unwrap(), r#"{"version":"0.13.0","notice":null}"#);
+    }
 
     #[test]
     fn scoop_install_is_recognized_by_its_files() {

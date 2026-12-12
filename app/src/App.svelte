@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { t } from "./lib/i18n/index.svelte";
+  import { currentLanguage, t } from "./lib/i18n/index.svelte";
   import { api, errorText, type DeviceStatus } from "./lib/api";
   import { uniqueBy } from "./lib/unique";
-  import { updates } from "./lib/updates.svelte";
+  import { dismissNotice, openNotice, updates } from "./lib/updates.svelte";
+  import UpdateNotice from "./components/UpdateNotice.svelte";
   import { followReadOnly, readOnly, setReadOnly } from "./lib/readOnly.svelte";
   import Keyboard from "./pages/Keyboard.svelte";
   import AppProfiles from "./pages/AppProfiles.svelte";
@@ -257,6 +258,12 @@
     promptKey = null;
     go("wizard");
   }
+
+  // The tray and the notifications have no window of their own to read the language from: tell them
+  // at start and whenever it changes (they keep it for the next start).
+  $effect(() => {
+    api.setLanguage(currentLanguage()).catch(() => {});
+  });
 
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
@@ -562,6 +569,10 @@
           <button class="tiny" onclick={testPrompted}>{t("shell.prompt.send")}</button>
           <button class="ghost tiny" aria-label={t("shell.prompt.dismiss")} onclick={() => (promptKey = null)}><Icon name="close" /></button>
         </div>
+      {/if}
+      {#if openNotice()}
+        {@const found = openNotice()!}
+        <UpdateNotice info={found} ondismiss={() => dismissNotice(found.version)} />
       {/if}
       {#if updates.installed && !whatsNew}
         <div class="notice ok row updated">

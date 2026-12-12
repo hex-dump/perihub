@@ -95,4 +95,12 @@ export default {
   "shell.status.closedTyping": "Nie otwarto (pisanie)",
   "shell.status.notAnswering": "Nie odpowiada",
   "shell.conflict.generic": "Może przejąć kontrolę nad urządzeniami przy uruchomieniu i po każdym wybudzeniu, przez co mysz przestaje używać swoich profili, przycisków i makr z pamięci urządzenia. Zamknij go z ikony w zasobniku i wyłącz jego autostart (Menedżer zadań → Aplikacje startowe).",
+  "shell.updateNotice.title": "PeriHub {version} jest dostępny",
+  "shell.updateNotice.deb": "Ta kopia PeriHub pochodzi z pliku .deb, który nie aktualizuje się sam. Pobierz {file} ze strony wydania i zainstaluj go na obecnej wersji.",
+  "shell.updateNotice.rpm": "Ta kopia PeriHub pochodzi z pliku .rpm, który nie aktualizuje się sam. Pobierz {file} ze strony wydania i zainstaluj go na obecnej wersji.",
+  "shell.updateNotice.appimage": "Ta kopia PeriHub to AppImage, który nie aktualizuje się sam. Pobierz {file} ze strony wydania i używaj go zamiast tego pliku.",
+  "shell.updateNotice.flatpak": "Ta kopia PeriHub to Flatpak zainstalowany z pliku, który nie aktualizuje się sam. Pobierz {file} ze strony wydania i zainstaluj go w ten sam sposób: flatpak install --user {file}",
+  "shell.updateNotice.udevPackage": "Nowe wersje mogą dodawać urządzenia, więc reguły udev (uprawnienia USB) też mogą się zmienić. Pakiet instaluje nowe; jeśli potem jakieś urządzenie nie zostanie znalezione, odłącz je i podłącz ponownie.",
+  "shell.updateNotice.udevManual": "Nowe wersje mogą dodawać urządzenia, więc reguły udev (uprawnienia USB) też mogą się zmienić: zainstaluj ręcznie ponownie regułę nowej wersji, jak opisuje README w sekcji „USB permissions”.",
+  "shell.updateNotice.open": "Otwórz stronę wydania",
 } as Record<string, string>;
