@@ -244,7 +244,7 @@ export default {
   "settings.appProfiles.notSure": " · não tenho certeza",
   "settings.appProfiles.needPreset": "Para mudar a iluminação do teclado, primeiro salve uma iluminação na página do Apex 3 TKL (Iluminação → Iluminações salvas).",
   "settings.appProfiles.disabledSkipped": "As regras definidas para um perfil desativado são ignoradas: ative o perfil na página do Mouse ou escolha um perfil ativado.",
-  "settings.appProfiles.bluetooth": "O PeriHub só lê um mouse por Bluetooth, então o perfil do {model} não pode ser trocado aqui. Use o receptor LIGHTSPEED ou o cabo USB dele.",
+  "settings.appProfiles.bluetooth": "O PeriHub só troca o perfil de um mouse por Bluetooth quando o formato de memória dele foi testado, então o perfil do {model} não pode ser trocado aqui. Use o receptor LIGHTSPEED ou o cabo USB dele.",
   "settings.appProfiles.untested": "O PeriHub só troca perfis sozinho em mouses cujo formato de memória foi testado, então o perfil do {model} ainda não pode ser trocado aqui.",
   "settings.appProfiles.reading": "Lendo os perfis por aplicativo…",
   "settings.appProfiles.dontChange": "Não alterar",

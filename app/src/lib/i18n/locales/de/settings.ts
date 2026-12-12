@@ -242,7 +242,7 @@ export default {
   "settings.appProfiles.notSure": " · nicht sicher",
   "settings.appProfiles.needPreset": "Um die Tastaturbeleuchtung zu ändern, speichere zuerst eine Beleuchtung auf der Seite der Apex 3 TKL (Beleuchtung → Gespeicherte Beleuchtungen).",
   "settings.appProfiles.disabledSkipped": "Regeln mit einem deaktivierten Profil werden übersprungen: Aktiviere das Profil auf der Mausseite oder wähle ein aktiviertes.",
-  "settings.appProfiles.bluetooth": "PeriHub liest eine Maus über Bluetooth nur, daher lässt sich das Profil der {model} hier nicht wechseln. Nutze ihren LIGHTSPEED-Empfänger oder das USB-Kabel.",
+  "settings.appProfiles.bluetooth": "PeriHub wechselt das Profil einer Maus über Bluetooth nur, wenn ihr Speicherformat getestet ist, daher lässt sich das Profil der {model} hier nicht wechseln. Nutze ihren LIGHTSPEED-Empfänger oder das USB-Kabel.",
   "settings.appProfiles.untested": "PeriHub wechselt Profile nur bei Mäusen selbst, deren Speicherformat getestet ist, daher lässt sich das Profil der {model} hier noch nicht wechseln.",
   "settings.appProfiles.reading": "App-Profile werden gelesen…",
   "settings.appProfiles.dontChange": "Nicht ändern",
