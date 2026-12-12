@@ -8,7 +8,7 @@ import type {
 } from "./api";
 import { inEnglish, t } from "./i18n/index.svelte";
 import {
-  type Answer, type AppFacts, type CheckResult, type DeviceFacts, machineReport, type MachineReport, splitMachineReport,
+  type Answer, type AppFacts, type CheckResult, type DeviceFacts, machineReport, machineReportBlock, type MachineReport, splitMachineReport,
 } from "./machineReport";
 import { type FormQuestion, REQUEST_QUESTIONS, TEST_QUESTIONS } from "./githubDraft";
 import type { IssueDraft } from "./githubSend";
@@ -350,6 +350,21 @@ export function redactDetails(text: string, names: string[]): ReturnType<typeof 
  * `writeLogLines`, a test report only) and `extra` (the answers and the save test) to the report and hides the private
  * details in every field. `names`: user names to hide (see `userNames`). `block`: the block for the triage, added
  * after the hiding (it holds only what PeriHub wrote itself). */
+/** The block of a request, with the program the user typed hidden like any other text the user wrote: the rest of
+ * the block comes from the device and the app, and is left whole. */
+export function redactBlockSoftware(block: string, names: string[]): { block: string; hidden: Hidden[] } {
+  const json = block.split("\n")[1] ?? "";
+  let report: MachineReport;
+  try {
+    report = JSON.parse(json);
+  } catch {
+    return { block, hidden: [] };
+  }
+  if (!report.software) return { block, hidden: [] };
+  const r = redact(report.software, names);
+  return { block: machineReportBlock({ ...report, software: r.text }), hidden: r.hidden };
+}
+
 export function prepareForm(address: string, extra: string, names: string[], writes: string[] = [], block = ""): Form {
   const base = address.slice(0, address.indexOf("&") + 1);
   const hidden: Hidden[][] = [];
@@ -363,7 +378,11 @@ export function prepareForm(address: string, extra: string, names: string[], wri
     if (isText) {
       const split = splitMachineReport(value);
       value = split.text;
-      block ||= split.block;
+      if (!block && split.block) {
+        const r = redactBlockSoftware(split.block, names);
+        block = r.block;
+        hidden.push(r.hidden);
+      }
     }
     // Like the other test reports: the writes right after the report, before the checklist.
     const report = isText && writes.length && !address.includes(DEVICE_REQUEST) ? [value, ...writes].join("\n") : value;
