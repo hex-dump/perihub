@@ -19,14 +19,15 @@ for arg in "$@"; do
 done
 
 # Same idea as the "What changed" step of ci.yml: the same path patterns, applied to the diff against
-# origin/main (committed, uncommitted and new files). Without origin/main everything runs.
+# origin/main (committed, uncommitted and new files). Without origin/main everything runs. grep without -q:
+# with pipefail, -q quitting early could make echo die of SIGPIPE and read as "no match".
 run_rust=1
 run_frontend=1
 if [ "$all" -eq 0 ] && git rev-parse --verify -q origin/main > /dev/null; then
     changed=$( { git diff --name-only origin/main; git ls-files --others --exclude-standard; } | sort -u)
     if [ -n "$changed" ]; then
-        echo "$changed" | grep -qE '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)' || run_rust=0
-        echo "$changed" | grep -v '^app/src-tauri/' | grep -qE '^(app/|\.github/workflows/ci\.yml$)' || run_frontend=0
+        echo "$changed" | grep -E '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)' > /dev/null || run_rust=0
+        echo "$changed" | grep -v '^app/src-tauri/' | grep -E '^(app/|\.github/workflows/ci\.yml$)' > /dev/null || run_frontend=0
     fi
 fi
 [ "$frontend" -eq 0 ] && run_frontend=0
