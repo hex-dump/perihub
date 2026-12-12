@@ -2,7 +2,7 @@
 //! and the interface never overlap on the same HID connection.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
@@ -28,6 +28,11 @@ impl<T> Clone for Worker<T> {
 }
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Where a request stands: waiting in the queue, started on the device's thread, or given up by its caller.
+const WAITING: u8 = 0;
+const STARTED: u8 = 1;
+const GIVEN_UP: u8 = 2;
 
 /// Marks the worker dead when its thread ends, also when it ends in a panic: a worker that stayed "alive" after a
 /// panic in a request or a tick kept the device on the page while every command to it failed, until it was unplugged.
@@ -98,14 +103,28 @@ impl<T: DeviceTask> Worker<T> {
         f: impl FnOnce(&mut T) -> Result<R> + Send + 'static,
     ) -> Result<R> {
         let (reply_tx, reply_rx) = mpsc::channel();
+        let state = Arc::new(AtomicU8::new(WAITING));
+        let queued = state.clone();
         self.tx
             .send(Box::new(move |task| {
+                // A request whose caller stopped waiting is not sent late: the user was told it failed, may have
+                // tried again, and a save that ran after its timeout would come on top of the next one.
+                if queued.compare_exchange(WAITING, STARTED, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+                    log::warn!("a request that timed out in the queue was dropped without running");
+                    return;
+                }
                 let _ = reply_tx.send(f(task));
             }))
             .map_err(|_| Error::NotConnected)?;
         match reply_rx.recv_timeout(timeout) {
             Ok(result) => result,
-            Err(RecvTimeoutError::Timeout) => Err(Error::Timeout),
+            Err(RecvTimeoutError::Timeout) => {
+                if state.compare_exchange(WAITING, GIVEN_UP, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+                    // Already on the device: it cannot be called back, only not waited for.
+                    log::warn!("a request is still running on the device after {} s", timeout.as_secs());
+                }
+                Err(Error::Timeout)
+            }
             // The thread ended (the device went away, or the request panicked) before `f` answered: that is no slow
             // answer. App profiles logged "did not respond in time" for a mouse that was already gone (issue #124).
             Err(RecvTimeoutError::Disconnected) => Err(Error::NotConnected),
@@ -191,6 +210,26 @@ mod tests {
         panic_now.store(true, Ordering::SeqCst);
         wait_until("the worker to be marked dead", || !worker.is_alive());
         assert!(matches!(worker.call(|t| Ok(t.value)), Err(Error::NotConnected)));
+    }
+
+    #[test]
+    fn a_request_that_timed_out_before_it_started_never_runs() {
+        let worker = Worker::spawn("test-timeout", Fake::default());
+        // A slow request: its caller stops waiting, but it has started, so it finishes.
+        let slow = worker.call_within(Duration::from_millis(10), |t| {
+            thread::sleep(Duration::from_millis(300));
+            t.value = 5;
+            Ok(())
+        });
+        assert!(matches!(slow, Err(Error::Timeout)));
+        // Queued behind it, this one times out before it starts: it is dropped, not run later.
+        let queued = worker.call_within(Duration::from_millis(50), |t| {
+            t.value = 1;
+            Ok(())
+        });
+        assert!(matches!(queued, Err(Error::Timeout)));
+        assert_eq!(worker.call(|t| Ok(t.value)).unwrap(), 5, "only the request that had started ran");
+        assert!(worker.is_alive());
     }
 
     #[test]

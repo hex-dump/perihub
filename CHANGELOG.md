@@ -20,6 +20,8 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### Fixed
 - **A device whose thread crashed no longer stays on the page with every command failing until it is unplugged**: PeriHub now marks it gone and opens it again on the next detection pass. A program on this computer that sends GameSense a tiny flash frequency or a huge repeat limit no longer crashes the game lighting listener and engine (the flash is limited to between 4 times a second and once an hour), and a crash while one message is handled ends only that message. Crashes inside PeriHub are now written to `perihub.log`, with where they happened, so they show up in test reports.
 - **ASUS and other mice with several profiles: undoing a Save to memory made after switching profile with the mouse's button no longer writes the previous profile's settings onto the new one**: PeriHub now remembers what the memory holds for each profile, so an undone or unkept save puts back the settings of the profile it was made on.
+- **Two saves in the same second no longer overwrite the first backup**: each backup now gets a folder of its own (`-2`, `-3`… after the time), so the state from before the first save is kept, and so is what the undo of an experimental change puts back. Backups are also flushed to the disk before anything is sent to the device. A request to a device that timed out while it waited in line is now dropped instead of running later, on top of the one you tried next.
+- **KDE Plasma: opening App profiles no longer freezes the window for up to 5 seconds**: asking whether the focused app can be detected now happens off the window's thread.
 
 
 ## 0.12.0 — 2026-12-10
