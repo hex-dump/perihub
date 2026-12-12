@@ -139,11 +139,20 @@ def latest_json(version: str, signatures: dict[str, str], day: datetime | None =
     }
 
 
+def is_path(value: str) -> bool:
+    """The key given as the path of its file. A key given as text is not a name the system accepts (Python 3.10
+    raises instead of answering False for a name that long)."""
+    try:
+        return Path(value).is_file()
+    except OSError:
+        return False
+
+
 def load_key() -> SecretKey:
     value = os.environ.get("TAURI_SIGNING_PRIVATE_KEY", "").strip()
     if not value:
         fail("TAURI_SIGNING_PRIVATE_KEY is empty: the signing key is not available to this job")
-    if "\n" not in value and len(value) < 4096 and Path(value).is_file():
+    if "\n" not in value and len(value) < 4096 and is_path(value):
         value = Path(value).read_text()
     try:
         return SecretKey(value, os.environ.get("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", ""))
