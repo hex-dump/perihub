@@ -28,6 +28,7 @@
   import { notesToShow } from "./lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
   import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
+  import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
 
@@ -112,9 +113,11 @@
 
   /** The device the "Test my device" wizard starts with, when the prompt for an unconfirmed device opened it. */
   let wizardStart = $state<string | null>(null);
+  /** And the step the prompt asks for: what this computer has not sent for that device yet. */
+  let wizardStartAt = $state<MissingStep | null>(null);
 
   function go(next: Page, nextTab?: string) {
-    if (next !== "wizard") wizardStart = null;
+    if (next !== "wizard") wizardStart = wizardStartAt = null;
     page = next;
     tab = nextTab;
     history.replaceState(null, "", nextTab ? `#${next}:${nextTab}` : `#${next}`);
@@ -250,10 +253,27 @@
     }
   });
 
+  /** What the prompt asks for: the whole report the first time, then only the one thing still missing. */
+  function promptText(d: Unconfirmed): string {
+    switch (d.missing) {
+      case "questions":
+        return t("shell.prompt.questions", { name: d.name });
+      case "save":
+        return t("shell.prompt.save", { name: d.name });
+      case "replug":
+        return t("shell.prompt.replug", { name: d.name });
+      case "undo":
+        return t("shell.prompt.undo", { name: d.name });
+      default:
+        return t("shell.prompt.text", { name: d.name });
+    }
+  }
+
   /** The wizard is the guided way to send the report: it opens with the device picked and read. */
   function testPrompted() {
     if (!prompt) return;
     wizardStart = prompt.candidate.id;
+    wizardStartAt = prompt.missing;
     promptKey = null;
     go("wizard");
   }
@@ -521,7 +541,7 @@
       class:active={page === "wizard"}
       aria-current={page === "wizard" ? "page" : undefined}
       onclick={() => {
-        wizardStart = null;
+        wizardStart = wizardStartAt = null;
         go("wizard");
       }}
     >
@@ -557,9 +577,9 @@
       {#if prompt}
         <div class="notice info row confirm" role="region" aria-label={t("shell.prompt.region")}>
           <span class="grow">
-            {t("shell.prompt.text", { name: prompt.name })}
+            {promptText(prompt)}
           </span>
-          <button class="tiny" onclick={testPrompted}>{t("shell.prompt.send")}</button>
+          <button class="tiny" onclick={testPrompted}>{prompt.missing === "all" ? t("shell.prompt.send") : t("shell.prompt.continue")}</button>
           <button class="ghost tiny" aria-label={t("shell.prompt.dismiss")} onclick={() => (promptKey = null)}><Icon name="close" /></button>
         </div>
       {/if}
@@ -645,7 +665,7 @@
         <!-- Until the devices were looked at, "no device found" would be a guess. -->
         {#if loaded}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
       {:else if page === "wizard"}
-        {#key wizardStart}<TestWizard {status} start={wizardStart} />{/key}
+        {#key wizardStart}<TestWizard {status} start={wizardStart} startAt={wizardStartAt} />{/key}
       {:else if page === "tester"}
         <MouseTester />
       {:else if page === "profiles"}

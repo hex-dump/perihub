@@ -94,4 +94,9 @@ export default {
   "shell.status.closedTyping": "Não aberto (digitação)",
   "shell.status.notAnswering": "Sem resposta",
   "shell.conflict.generic": "Ele pode assumir o controle dos seus dispositivos ao iniciar e depois de cada retomada de suspensão, e por isso o mouse deixa de usar os perfis, botões e macros da memória interna. Feche-o pelo ícone da bandeja e desative a inicialização automática dele (Gerenciador de Tarefas → Aplicativos de inicialização).",
+  "shell.prompt.questions": "O PeriHub ainda precisa das suas respostas sobre {name}: o que ele lê bate com o dispositivo? Leva um minuto.",
+  "shell.prompt.save": "Falta uma parte para {name}: um pequeno salvamento funciona? O PeriHub testa sozinho em cerca de um minuto.",
+  "shell.prompt.replug": "Falta uma verificação para {name}: uma mudança continua após desconectar? Leva 20 segundos.",
+  "shell.prompt.undo": "Falta uma verificação para {name}: o PeriHub recoloca sozinho o valor anterior? Leva 30 segundos.",
+  "shell.prompt.continue": "Fazer agora",
 } as Record<string, string>;

@@ -95,4 +95,9 @@ export default {
   "shell.status.closedTyping": "Nie otwarto (pisanie)",
   "shell.status.notAnswering": "Nie odpowiada",
   "shell.conflict.generic": "Może przejąć kontrolę nad urządzeniami przy uruchomieniu i po każdym wybudzeniu, przez co mysz przestaje używać swoich profili, przycisków i makr z pamięci urządzenia. Zamknij go z ikony w zasobniku i wyłącz jego autostart (Menedżer zadań → Aplikacje startowe).",
+  "shell.prompt.questions": "PeriHub wciąż potrzebuje twoich odpowiedzi dla {name}: czy to, co odczytuje, zgadza się z urządzeniem? To minuta.",
+  "shell.prompt.save": "Została jedna część dla {name}: czy mały zapis działa? PeriHub sam go wypróbuje w około minutę.",
+  "shell.prompt.replug": "Zostało jedno sprawdzenie dla {name}: czy zmiana zostaje po odłączeniu? 20 sekund.",
+  "shell.prompt.undo": "Zostało jedno sprawdzenie dla {name}: czy PeriHub sam przywraca poprzednią wartość? 30 sekund.",
+  "shell.prompt.continue": "Zrób to teraz",
 } as Record<string, string>;

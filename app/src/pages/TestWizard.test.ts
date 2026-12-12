@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Every command of the app: the wizard may call the readings, and nothing else. */
@@ -10,6 +10,7 @@ const readings = vi.hoisted(() => ({
   g300Info: vi.fn(),
   peripheralInfo: vi.fn(),
   logitechLive: vi.fn(),
+  readOnly: vi.fn(),
   writeLog: vi.fn(),
   openTestForm: vi.fn(),
   usbRecordInfo: vi.fn(),
@@ -20,6 +21,14 @@ const writes = vi.hoisted(() => ({
   peripheralSetBlind: vi.fn(),
   peripheralKeepChanges: vi.fn(),
   peripheralUndo: vi.fn(),
+  saveProfile: vi.fn(),
+  keepChanges: vi.fn(),
+  undoLastWrite: vi.fn(),
+  g300KeepChanges: vi.fn(),
+  g300UndoLastWrite: vi.fn(),
+  logitechSetDpi: vi.fn(),
+  logitechResetDpi: vi.fn(),
+  corsairLightingOff: vi.fn(),
   g300Save: vi.fn(),
   saveMouseProfile: vi.fn(),
   setLighting: vi.fn(),
@@ -54,6 +63,7 @@ const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   readings.devicesForReport.mockResolvedValue([]);
   readings.appSettings.mockResolvedValue({
@@ -65,21 +75,31 @@ beforeEach(() => {
   readings.openTestForm.mockResolvedValue(undefined);
   readings.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
   readings.onUsbRecord.mockResolvedValue(() => {});
+  readings.readOnly.mockResolvedValue(false);
 });
 afterEach(cleanup);
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-/** Picks the device and goes through the reading to the preview. */
-async function toPreview() {
+/** Picks the device and reads it: the questions are next. */
+async function toRead() {
   render(TestWizard, { props: { status: status() } });
   await settle();
   await fireEvent.click(screen.getByRole("radio", { name: /ASUS ROG Keris/ }));
   await click("Next");
   await settle();
-  await click("Next");
 }
+
+/** Picks the device and goes through the reading, the questions and the save test (skipped) to the preview. */
+async function toPreview() {
+  await toRead();
+  await click("Next");
+  await click("Next");
+  await click("Skip the test");
+}
+
+const answer = (question: RegExp, a: string) => fireEvent.click(within(screen.getByRole("group", { name: question })).getByRole("button", { name: a }));
 
 describe("the test wizard", () => {
   it("lists the connected devices and waits for a pick", async () => {
@@ -121,24 +141,37 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("PeriHub found no device");
   });
 
-  it("reads the device, shows the report with the private details hidden, and then the checklist", async () => {
-    await toPreview();
+  it("reads the device, asks about each value it read, and shows the report with the private details hidden", async () => {
+    await toRead();
     expect(readings.peripheralInfo).toHaveBeenCalledWith("0b05:195c");
-    expect(document.body.textContent).toContain("Saved in: /home/[user]/.config/perihub");
-    expect(document.body.textContent).not.toContain("/home/ann");
+    await click("Next");
+    await answer(/800 DPI in use/, "Yes");
+    await answer(/1000 Hz/, "No");
+    await answer(/firmware 1.02.03/, "Not sure");
+    // A second click takes the answer back.
+    await answer(/firmware 1.02.03/, "Not sure");
+    await click("Next");
+    await click("Skip the test");
+    const text = document.querySelector("pre.report")?.textContent ?? "";
+    expect(text).toContain("Saved in: /home/[user]/.config/perihub");
+    expect(text).not.toContain("/home/ann");
     expect(document.body.textContent).toContain("Hidden before sharing: 1 user name in a path");
-    await click("Next");
-    const select = screen.getByLabelText("The DPI PeriHub shows matches the mouse") as HTMLSelectElement;
-    select.value = "worked";
-    await fireEvent.change(select);
-    await click("Next");
-    expect(document.body.textContent).toContain("What I tried:");
-    expect(document.body.textContent).toContain("worked: The DPI PeriHub shows matches the mouse");
+    expect(text).toContain("Checked by the tester (what PeriHub read, and the answer):");
+    expect(text).toContain("[yes] PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?");
+    expect(text).toContain("[no] PeriHub reads a polling rate of 1000 Hz.");
+    expect(text).not.toContain("firmware 1.02.03. Does");
+    // The block at the end, with every answer and the checks the test did not run.
+    const block = JSON.parse(text.slice(text.indexOf("<!-- perihub:report\n") + 20, text.lastIndexOf("\n-->")));
+    expect(block).toMatchObject({
+      v: 1, form: "test", usb: "0b05:195c", kind: "mouse", brand: "ASUS", connection: "usb", version: "0.9.0", os: "Linux",
+      answers: { name: "skipped", firmware: "skipped", profile: "skipped", dpi: "yes", polling: "no" },
+      checks: { write_roundtrip: "skipped", restored: "skipped", undo_restored: "skipped" },
+      family: "peripheral",
+    });
   });
 
   it("copies the report and opens the form of PeriHub with it filled in", async () => {
     await toPreview();
-    await click("Next");
     await click("Next");
     await click("Copy report");
     expect(clipboard.writeText.mock.calls[0][0]).toContain("PeriHub 0.9.0 on linux x86_64");
@@ -147,8 +180,10 @@ describe("the test wizard", () => {
     const url = readings.openTestForm.mock.calls[0][0] as string;
     expect(url.startsWith("https://github.com/hex-dump/perihub/issues/new?template=")).toBe(true);
     const query = new URL(url).searchParams;
-    expect(query.get("model")).toBe("ASUS ROG Keris");
+    expect(query.get("title")).toBe("ASUS ROG Keris test report");
+    expect(query.get("device-type")).toBe("Mouse");
     expect(query.get("report")).toContain("/home/[user]/.config/perihub");
+    expect(query.get("report")).toContain("<!-- perihub:report");
     expect(document.body.textContent).toContain("The form is open in your browser");
   });
 
@@ -159,7 +194,6 @@ describe("the test wizard", () => {
     readings.peripheralInfo.mockResolvedValue(long);
     await toPreview();
     await click("Next");
-    await click("Next");
     expect(document.body.textContent).toContain("too long for a link");
     await click("Copy report and open the form");
     await settle();
@@ -168,7 +202,7 @@ describe("the test wizard", () => {
     expect(url.length).toBeLessThan(7000);
     // The field stays out of the address: a field filled in through it could not be pasted over.
     expect(new URL(url).searchParams.has("report")).toBe(false);
-    expect(new URL(url).searchParams.get("model")).toBe("ASUS ROG Keris");
+    expect(new URL(url).searchParams.get("title")).toBe("ASUS ROG Keris test report");
     expect(document.body.textContent).toContain("Paste the report into its Test report box");
   });
 
@@ -179,7 +213,6 @@ describe("the test wizard", () => {
     readings.status.mockResolvedValue(status({ peripherals: [long] }));
     readings.peripheralInfo.mockResolvedValue(long);
     await toPreview();
-    await click("Next");
     await click("Next");
     await click("Copy report and open the form");
     await settle();
@@ -204,7 +237,6 @@ describe("the test wizard", () => {
 
   it("only reads: nothing that writes to a device is ever called", async () => {
     await toPreview();
-    await click("Next");
     await click("Next");
     await click("Copy report");
     await click("Open the form");
@@ -258,5 +290,99 @@ describe("the test wizard", () => {
     const text = document.querySelector("pre.report")?.textContent ?? "";
     expect(text).toContain("interface 0: 0689ff09cca1018507150026ff00");
     expect(text).not.toContain("[id hidden]");
+  });
+  it("explains how the device is kept safe before the save test, and writes nothing until its button", async () => {
+    await toRead();
+    await click("Next");
+    await click("Next");
+    const panel = screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" });
+    const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      "It uses the same save as the device's own page, with the same checks: no new or special command.",
+      "It changes one value by one step, puts the old value back by itself at the end, and reads it to make sure.",
+      "Before every change it saves the settings the device had in a backup on this computer.",
+      "It checks every value against what the device accepts before sending it.",
+      "It reads the settings back after the change; if they differ, the old ones go back at once.",
+      "A change you do not keep goes back after 15 seconds, and the next time the device is connected if PeriHub closed before that.",
+      "It never puts the settings of one profile onto another.",
+      "It sends only the commands in its list for this device, never anything that touches the firmware.",
+    ]);
+    expect(document.body.textContent).toContain("It changes the DPI of level 1 from 800 DPI to 900 DPI, reads it back, and puts 800 DPI back by itself at the end.");
+    // No warranty box here: the tester decides with the button.
+    expect(document.body.textContent).not.toMatch(/warranty/i);
+    await click("Skip the test");
+    for (const [name, fn] of Object.entries(writes)) expect(fn, name).not.toHaveBeenCalled();
+  });
+
+  it("runs the save test after its button, and the report and the block say how it went", async () => {
+    let saved = { ...peripheral.settings, dpi_levels: [800] };
+    readings.peripheralInfo.mockImplementation(async () => ({ ...peripheral, settings: structuredClone(saved) }));
+    writes.peripheralChange.mockImplementation(async (_key: string, wanted: PeripheralInfo["settings"]) => {
+      saved = structuredClone(wanted);
+    });
+    writes.peripheralKeepChanges.mockResolvedValue(undefined);
+    await toRead();
+    await click("Next");
+    await click("Next");
+    // Only the change and the old value back: no unplugging, no 20-second wait.
+    await fireEvent.click(screen.getByRole("checkbox", { name: /stays after you unplug it/ }));
+    await fireEvent.click(screen.getByRole("checkbox", { name: /puts the old value back by itself/ }));
+    await click("Start the save test");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Done: ASUS ROG Keris has its old value back."));
+    expect(writes.peripheralChange).toHaveBeenCalledTimes(2);
+    expect(writes.peripheralChange.mock.calls[0][1].dpi_levels).toEqual([900]);
+    expect(writes.peripheralChange.mock.calls[1][1].dpi_levels).toEqual([800]);
+    expect(saved.dpi_levels).toEqual([800]);
+    await click("Next");
+    const text = document.querySelector("pre.report")?.textContent ?? "";
+    expect(text).toContain("Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 900 DPI, saved to the device's memory");
+    expect(text).toContain("  write_roundtrip: passed (read back 900 DPI)");
+    expect(text).toContain("  found_again: skipped\n");
+    expect(text).toContain("  restored: passed (read back 800 DPI)");
+    expect(text).toContain('"checks":{"write_roundtrip":"passed","found_again":"skipped","kept_after_replug":"skipped","restored":"passed","undo_restored":"skipped"}');
+    // Sent: the next prompt for this device asks only for what is still missing.
+    await click("Next");
+    await click("Copy report");
+    const history = JSON.parse(localStorage.getItem("perihub.testHistory") ?? "{}");
+    expect(Object.values(history)[0]).toMatchObject({ checks: { write_roundtrip: "passed", kept_after_replug: "skipped" } });
+  });
+
+  it("opens on the step the prompt asked for, with the earlier answers filled in", async () => {
+    localStorage.setItem(
+      "perihub.testHistory",
+      JSON.stringify({
+        "0b05:195c": {
+          at: 1,
+          answers: { dpi: "yes" },
+          checks: { write_roundtrip: "passed", restored: "passed" },
+          texts: { dpi: "PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?" },
+        },
+      }),
+    );
+    render(TestWizard, { props: { status: status(), start: "peripheral:0b05:195c", startAt: "replug" } });
+    await settle();
+    await settle();
+    expect(screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" })).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: /stays after you unplug it/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /puts the old value back by itself/ }) as HTMLInputElement).checked).toBe(false);
+    await click("Back");
+    expect(document.body.textContent).toContain("Answers you gave last time for the same values are already filled in.");
+    const yes = within(screen.getByRole("group", { name: /800 DPI in use/ })).getByRole("button", { name: "Yes" });
+    expect(yes.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("does not start the save test in read-only mode, and says so", async () => {
+    const { readOnly } = await import("../lib/readOnly.svelte");
+    const was = readOnly.on;
+    readOnly.on = true;
+    try {
+      await toRead();
+      await click("Next");
+      await click("Next");
+      expect(document.body.textContent).toContain("Read-only mode is on, so the save test does not start.");
+      expect((screen.getByRole("button", { name: "Start the save test" }) as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      readOnly.on = was;
+    }
   });
 });

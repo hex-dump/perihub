@@ -93,6 +93,10 @@ function transcriptLines(transcript: string | undefined): string[] {
 const overBluetooth = (mouse: MouseInfo) => typeof mouse.bluetooth === "number";
 
 /** The id a report names: the cable's, the receiver's, or the one the mouse has over Bluetooth. */
+export function mouseUsbId(mouse: MouseInfo): string {
+  return usbId(mouse);
+}
+
 function usbId(mouse: MouseInfo): string {
   return `${LOGITECH}:${hex(mouse.bluetooth ?? mouse.link?.receiver_id ?? mouse.product_id)}`;
 }
@@ -217,15 +221,10 @@ export function testFormUrl(
   system: string,
   report = testReport(mouse, version, system),
 ): string {
+  // Only the fields the form has: the model, the USB ID, the connection, the version and the system are in the report.
   const fields = {
     title: `${mouse.model} test report`,
     "device-type": "Mouse",
-    brand: "Logitech",
-    model: mouse.model,
-    "usb-id": usbId(mouse),
-    connection: overBluetooth(mouse) ? "Bluetooth" : mouse.receiver ? receiverName(mouse.link?.receiver_id) : "USB cable",
-    version,
-    os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report,
   };
   return `${TEST_FORM}&${query(fields)}`;
@@ -241,14 +240,11 @@ export interface DeviceTestFields {
   report: string;
 }
 
-export function deviceTestFormUrl(fields: DeviceTestFields, version: string, system: string): string {
+/** The test form with its fields; version and system are in the report itself, as its first line. */
+export function deviceTestFormUrl(fields: DeviceTestFields, _version: string, _system: string): string {
+  // Only the fields the form has: the rest is in the report.
   const values = {
     title: `${fields.model} test report`,
-    model: fields.model,
-    "usb-id": fields.usbId,
-    connection: fields.connection,
-    version,
-    os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report: fields.report,
   };
   return `${DEVICE_TEST_FORM}&${query(values)}`;
@@ -618,11 +614,6 @@ export function deviceKind(device: ReportDevice): DeviceKind {
   return device.collections.some((c) => c.usage_page === TELEPHONY) ? "Headset" : "Other";
 }
 
-/** The brands the forms list, by USB vendor id. */
-const BRANDS: Record<number, string> = {
-  0x046d: "Logitech", 0x1038: "SteelSeries", 0x1b1c: "Corsair", 0x1532: "Razer", 0x0b05: "ASUS",
-};
-
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
 export const MAX_URL = MAX_LINK;
@@ -747,7 +738,6 @@ export function deviceRequestLink(
       model: name,
       // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
       ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
-      brand: BRANDS[device.vendor_id] ?? "Other",
       "usb-id": reportUsbId(device),
       details,
     };
