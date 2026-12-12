@@ -33,7 +33,7 @@ Quick checks before every commit (formatting, generated files, CHANGELOG section
 git config core.hooksPath .githooks   # once per clone; git commit --no-verify skips them
 ```
 
-Run them before opening a pull request (CI runs them too, on Linux and Windows):
+Run `tools/check.sh` before pushing: it mirrors CI (fmt, clippy on Linux and the Windows target, tests, xtask, CHANGELOG, tools tests, frontend), runs every step and lists what failed; steps for paths you did not touch are skipped (`--all` runs everything, `--no-frontend` skips npm). The Windows clippy needs `mingw-w64-gcc` and `rustup target add x86_64-pc-windows-gnu`. The same steps by hand (CI runs them on Linux and Windows):
 
 ```sh
 cargo fmt --all                 # formatting

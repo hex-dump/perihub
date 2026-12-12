@@ -83,6 +83,8 @@ two once those versions are no longer in use.
 
 ## 5. Checks
 
+Run `tools/check.sh` (mirror of CI, also the Windows clippy); the same by hand:
+
 ```sh
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 cd app && npm run check && npx vitest run
