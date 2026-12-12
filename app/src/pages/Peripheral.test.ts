@@ -1165,7 +1165,7 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     render(Peripheral, { props: { info: evision, error: null } });
     const key = screen.getByRole("combobox", { name: "Key to change" }) as HTMLSelectElement;
     const offered = [...key.options].map((o) => o.textContent);
-    expect(offered).toEqual(["Choose a key…", "Esc", "A", "Shift", "Caps Lock"]);
+    expect(offered).toEqual(["Choose a key…", "A", "Esc", "Caps Lock", "Shift"]);
   });
 
   it("sets every LED and one key, and saves them only after the No warranty box, undone unless kept", async () => {

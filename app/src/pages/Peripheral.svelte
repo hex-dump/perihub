@@ -185,6 +185,8 @@
   let pickedKey = $state<number | null>(null);
   let fillColor = $state("#ffffff");
   const pickedLed = $derived(pickedKey === null ? undefined : ledMap.get(pickedKey));
+  /** What the user chose for the all-LEDs grid; null until they do, then the computed default applies. */
+  let allLedsOpen = $state<boolean | null>(null);
   /** LEDs the drawing does not show: no source names their key, or the key is not on this layout. */
   const offDrawing = $derived.by(() => {
     const drawn = new Set(drawnCaps.map((c) => c.usage));
@@ -304,8 +306,8 @@
         </div>
       {/if}
       {#if keyColors.length}
-        <details class="all-leds" open={offDrawing > keyColors.length / 2}>
-          <summary class="small">{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
+        <details class="all-leds" open={allLedsOpen ?? offDrawing > keyColors.length / 2}>
+          <summary class="small" onclick={() => (allLedsOpen = !(allLedsOpen ?? offDrawing > keyColors.length / 2))}>{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
           <PerKeyColors colors={keyColors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy} bare
             onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
             onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
