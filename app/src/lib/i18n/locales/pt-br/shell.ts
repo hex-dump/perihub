@@ -99,4 +99,12 @@ export default {
   "shell.prompt.replug": "Falta uma verificação para {name}: uma mudança continua após desconectar? Leva 20 segundos.",
   "shell.prompt.undo": "Falta uma verificação para {name}: o PeriHub recoloca sozinho o valor anterior? Leva 30 segundos.",
   "shell.prompt.continue": "Fazer agora",
+  "shell.saveTest.restored": "{device}: um teste de salvamento foi interrompido. O PeriHub recolocou {what} em {value}.",
+  "shell.saveTest.already": "{device}: um teste de salvamento foi interrompido, e {what} já tinha voltado a {value}. O PeriHub não mudou nada.",
+  "shell.saveTest.changed": "{device}: um teste de salvamento foi interrompido, mas {what} foi alterado depois e agora é {value}, então o PeriHub não mudou nada. Antes do teste era {from}.",
+  "shell.saveTest.readOnly": "{device}: um teste de salvamento foi interrompido, e {what} ainda está em {to}. O modo somente leitura está ativado: desative-o e o PeriHub recoloca {from}.",
+  "shell.saveTest.failedBackups": "{device}: um teste de salvamento foi interrompido, e o PeriHub não conseguiu recolocar {what} em {from}: {error}. Ele tenta de novo na próxima vez que encontrar o dispositivo; Backups… na página do mouse também pode restaurar a cópia feita antes do teste.",
+  "shell.saveTest.failedPage": "{device}: um teste de salvamento foi interrompido, e o PeriHub não conseguiu recolocar {what} em {from}: {error}. Ele tenta de novo na próxima vez que encontrar o dispositivo, ou você pode ajustá-lo na página do dispositivo.",
+  "shell.saveTest.readsBack": "depois da gravação lê-se {value}",
+  "shell.saveTest.notRead": "não foi possível ler o valor",
 } as Record<string, string>;

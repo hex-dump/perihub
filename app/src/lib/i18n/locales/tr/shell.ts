@@ -98,4 +98,12 @@ export default {
   "shell.prompt.replug": "{name} için bir kontrol kaldı: bir değişiklik cihazı çıkardıktan sonra kalıyor mu? 20 saniye sürer.",
   "shell.prompt.undo": "{name} için bir kontrol kaldı: PeriHub eski değeri kendisi geri koyuyor mu? 30 saniye sürer.",
   "shell.prompt.continue": "Şimdi yap",
+  "shell.saveTest.restored": "{device}: bir kaydetme testi yarıda kaldı. PeriHub {what} değerini yeniden {value} yaptı.",
+  "shell.saveTest.already": "{device}: bir kaydetme testi yarıda kaldı ve {what} zaten yeniden {value} idi. PeriHub hiçbir şeyi değiştirmedi.",
+  "shell.saveTest.changed": "{device}: bir kaydetme testi yarıda kaldı, ancak {what} o zamandan beri değiştirilmiş ve şimdi {value}; bu yüzden PeriHub hiçbir şeyi değiştirmedi. Testten önce {from} idi.",
+  "shell.saveTest.readOnly": "{device}: bir kaydetme testi yarıda kaldı ve {what} hâlâ {to}. Salt okunur kip açık: kapatın, PeriHub {from} değerini geri koysun.",
+  "shell.saveTest.failedBackups": "{device}: bir kaydetme testi yarıda kaldı ve PeriHub {what} değerini {from} olarak geri koyamadı: {error}. Cihazı bir sonraki bulduğunda yeniden dener; fare sayfasındaki Yedekler… da testten önce alınan kopyayı geri koyabilir.",
+  "shell.saveTest.failedPage": "{device}: bir kaydetme testi yarıda kaldı ve PeriHub {what} değerini {from} olarak geri koyamadı: {error}. Cihazı bir sonraki bulduğunda yeniden dener; ya da cihazın sayfasından kendiniz ayarlayabilirsiniz.",
+  "shell.saveTest.readsBack": "yazdıktan sonra {value} okunuyor",
+  "shell.saveTest.notRead": "değer okunamadı",
 } as Record<string, string>;

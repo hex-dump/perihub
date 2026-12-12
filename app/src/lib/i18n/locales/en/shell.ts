@@ -98,4 +98,12 @@ export default {
   "shell.prompt.replug": "One check left for {name}: does a change stay after unplugging? Takes 20 seconds.",
   "shell.prompt.undo": "One check left for {name}: does PeriHub put the old value back by itself? Takes 30 seconds.",
   "shell.prompt.continue": "Do it now",
+  "shell.saveTest.restored": "{device}: a save test was interrupted. PeriHub put {what} back to {value}.",
+  "shell.saveTest.already": "{device}: a save test was interrupted, and {what} was already back to {value}. PeriHub changed nothing.",
+  "shell.saveTest.changed": "{device}: a save test was interrupted, but {what} was changed since and is {value} now, so PeriHub changed nothing. Before the test it was {from}.",
+  "shell.saveTest.readOnly": "{device}: a save test was interrupted, and {what} is still {to}. Read-only mode is on: turn it off and PeriHub puts {from} back.",
+  "shell.saveTest.failedBackups": "{device}: a save test was interrupted, and PeriHub could not put {what} back to {from}: {error}. It tries again the next time it finds the device; Backups… on the mouse page can also put back the copy made before the test.",
+  "shell.saveTest.failedPage": "{device}: a save test was interrupted, and PeriHub could not put {what} back to {from}: {error}. It tries again the next time it finds the device, or you can set it back on the device's page.",
+  "shell.saveTest.readsBack": "it reads {value} after the write",
+  "shell.saveTest.notRead": "the value could not be read",
 } as const;

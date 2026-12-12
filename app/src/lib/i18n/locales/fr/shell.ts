@@ -99,4 +99,12 @@ export default {
   "shell.prompt.replug": "Il reste une vérification pour {name} : une modification reste-t-elle après l'avoir débranché ? 20 secondes.",
   "shell.prompt.undo": "Il reste une vérification pour {name} : PeriHub remet-il de lui-même l'ancienne valeur ? 30 secondes.",
   "shell.prompt.continue": "Le faire maintenant",
+  "shell.saveTest.restored": "{device} : un test d'enregistrement a été interrompu. PeriHub a remis {what} à {value}.",
+  "shell.saveTest.already": "{device} : un test d'enregistrement a été interrompu, et {what} étaient déjà revenus à {value}. PeriHub n'a rien changé.",
+  "shell.saveTest.changed": "{device} : un test d'enregistrement a été interrompu, mais {what} ont été modifiés depuis et valent maintenant {value}, donc PeriHub n'a rien changé. Avant le test, la valeur était {from}.",
+  "shell.saveTest.readOnly": "{device} : un test d'enregistrement a été interrompu, et {what} valent toujours {to}. Le mode lecture seule est activé : désactivez-le et PeriHub remet {from}.",
+  "shell.saveTest.failedBackups": "{device} : un test d'enregistrement a été interrompu, et PeriHub n'a pas pu remettre {what} à {from} : {error}. Il réessaie la prochaine fois qu'il trouve l'appareil ; Sauvegardes… sur la page de la souris peut aussi remettre la copie faite avant le test.",
+  "shell.saveTest.failedPage": "{device} : un test d'enregistrement a été interrompu, et PeriHub n'a pas pu remettre {what} à {from} : {error}. Il réessaie la prochaine fois qu'il trouve l'appareil, ou vous pouvez la régler sur la page de l'appareil.",
+  "shell.saveTest.readsBack": "après l'écriture, on lit {value}",
+  "shell.saveTest.notRead": "la valeur n'a pas pu être lue",
 } as Record<string, string>;

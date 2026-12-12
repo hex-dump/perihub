@@ -100,4 +100,12 @@ export default {
   "shell.prompt.replug": "Zostało jedno sprawdzenie dla {name}: czy zmiana zostaje po odłączeniu? 20 sekund.",
   "shell.prompt.undo": "Zostało jedno sprawdzenie dla {name}: czy PeriHub sam przywraca poprzednią wartość? 30 sekund.",
   "shell.prompt.continue": "Zrób to teraz",
+  "shell.saveTest.restored": "{device}: test zapisu został przerwany. PeriHub przywrócił wartość {value} (zmieniane: {what}).",
+  "shell.saveTest.already": "{device}: test zapisu został przerwany, a wartość ({what}) już wróciła do {value}. PeriHub niczego nie zmienił.",
+  "shell.saveTest.changed": "{device}: test zapisu został przerwany, ale wartość ({what}) została w międzyczasie zmieniona i wynosi teraz {value}, więc PeriHub niczego nie zmienił. Przed testem wynosiła {from}.",
+  "shell.saveTest.readOnly": "{device}: test zapisu został przerwany, a wartość ({what}) nadal wynosi {to}. Tryb tylko do odczytu jest włączony: wyłącz go, a PeriHub przywróci {from}.",
+  "shell.saveTest.failedBackups": "{device}: test zapisu został przerwany, a PeriHub nie zdołał przywrócić wartości {from} ({what}): {error}. Spróbuje ponownie, gdy następnym razem znajdzie urządzenie; Kopie zapasowe… na stronie myszy mogą też przywrócić kopię zrobioną przed testem.",
+  "shell.saveTest.failedPage": "{device}: test zapisu został przerwany, a PeriHub nie zdołał przywrócić wartości {from} ({what}): {error}. Spróbuje ponownie, gdy następnym razem znajdzie urządzenie, albo ustaw ją na stronie urządzenia.",
+  "shell.saveTest.readsBack": "po zapisie odczytano {value}",
+  "shell.saveTest.notRead": "nie udało się odczytać wartości",
 } as Record<string, string>;

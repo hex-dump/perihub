@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", () => ({ errorText: (e: unknown) => (e instanceof Error ? e.message : String(e)) }));
 
@@ -8,9 +8,12 @@ import type {
 } from "./api";
 import { candidates, type Answer, type Probed } from "./reportWizard";
 import {
-  initialChecks, protectionText, runSaveTest, saveTestOffers, saveTestPlan, type SaveTestPlan, type TestControl,
-  type TestStep, type Waiting, type WriteTestApi,
+  initialChecks, protectionText, runSaveTest, saveTestOffers, saveTestPlan, unfinishedTests, unfinishedText, UnfinishedTests,
+  UNFINISHED_KEY, type SaveTestPlan, type TestControl, type TestStep, type UnfinishedResult, type UnfinishedTest, type Waiting,
+  type WriteTestApi,
 } from "./saveTest";
+
+beforeEach(() => localStorage.clear());
 
 const mouse = {
   product_id: 0xc08b, model: "G502 HERO", name: "G502 HERO Gaming Mouse", verified: true, experimental: false,
@@ -303,5 +306,175 @@ describe("runSaveTest", () => {
     expect(io.logitechResetDpi).toHaveBeenCalledWith(0xc548, 1);
     expect(result.checks.restored).toBe("passed");
     expect(result.lines).toContain("  restored: passed (the device's own DPI, 800 DPI; it showed 1000 DPI before the test)");
+  });
+});
+
+describe("a save test that did not finish", () => {
+  it("is noted before the first write and dropped once the old value is back and read back", async () => {
+    const g = fakeG300();
+    const seen: UnfinishedTest[][] = [];
+    const save = g.io.g300Save as ReturnType<typeof vi.fn>;
+    const write = save.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+    save.mockImplementation(async (...args: unknown[]) => {
+      seen.push(unfinishedTests());
+      return write(...args);
+    });
+    const plan = planOf(probe({ g300 }));
+    expect(plan.device).toBe("Logitech G300");
+    await runSaveTest(plan, g.io, { replug: true, undo: false }, g.control(g.tester));
+    // Already there when the test wrote 750, still there when it wrote 500 back (not read back yet).
+    expect(seen[0]).toMatchObject([{ device: "Logitech G300", family: "g300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750 }]);
+    expect(seen[1]).toHaveLength(1);
+    expect(unfinishedTests()).toEqual([]);
+  });
+
+  it("stays when the old value could not go back, and the next test on that device does not start", async () => {
+    const g = fakeG300();
+    // Unplugged and never plugged back in: the test gives up waiting.
+    const ctl = g.control((w) => {
+      if (w?.kind === "unplug") g.tester(w);
+    });
+    const result = await runSaveTest(planOf(probe({ g300 })), g.io, { replug: true, undo: false }, ctl);
+    expect(result.checks.restored).toBe("failed");
+    expect(unfinishedTests()).toMatchObject([{ from: 500, to: 750 }]);
+    expect(g.info.profiles[0].dpi_levels).toEqual([750, 1000]);
+    const again = fakeG300();
+    const second = await runSaveTest(planOf(probe({ g300 })), again.io, { replug: false, undo: false }, again.control());
+    expect(again.io.g300Save).not.toHaveBeenCalled();
+    expect(second.lines).toContain("  write_roundtrip: skipped (an earlier save test on this device has not put its old value back yet)");
+  });
+
+  it("writes nothing when the note cannot be kept", async () => {
+    const g = fakeG300();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    try {
+      const result = await runSaveTest(planOf(probe({ g300 })), g.io, { replug: false, undo: false }, g.control());
+      expect(g.io.g300Save).not.toHaveBeenCalled();
+      expect(result.checks.write_roundtrip).toBe("failed");
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+});
+
+describe("UnfinishedTests", () => {
+  /** A G502 HERO on a confirmed memory format (no undo of its own), whose test was cut short at 1650 DPI. */
+  const note = (more: Partial<UnfinishedTest> = {}) => {
+    const test: UnfinishedTest = {
+      device: "G502 HERO", family: "logitech-memory", at: 1,
+      change: { family: "logitech-memory", productId: 0xc08b, profile: 1, level: 1, experimental: false },
+      from: 1600, to: 1650, ...more,
+    };
+    localStorage.setItem(UNFINISHED_KEY, JSON.stringify([test]));
+    return test;
+  };
+  const fakeMouse = (dpi: number, opts: { readOnly?: boolean; fails?: boolean } = {}) => {
+    const state = mouseState(dpi);
+    const io = {
+      readOnly: vi.fn(async () => !!opts.readOnly),
+      mouseState: vi.fn(async () => structuredClone(state)),
+      saveProfile: vi.fn(async (_n: number, settings: MouseState["profiles"][number]["settings"]) => {
+        if (opts.fails) throw new Error("the mouse did not answer");
+        state.profiles[0].settings = structuredClone(settings);
+      }),
+      keepChanges: vi.fn(async () => {}),
+    };
+    return { io, state };
+  };
+  const watch = (io: object) => {
+    const results: UnfinishedResult[] = [];
+    const w = new UnfinishedTests(io as unknown as WriteTestApi, (r) => results.push(r), async () => {});
+    return { w, results };
+  };
+
+  it("puts the old value back when PeriHub starts, reads it back and says so", async () => {
+    note();
+    const m = fakeMouse(1650);
+    const { w, results } = watch(m.io);
+    await w.check(status({ mouse }), false);
+    expect(m.io.saveProfile).toHaveBeenCalledTimes(1);
+    expect(m.io.saveProfile.mock.calls[0][1].dpi_levels).toEqual([800, 1600, 3200]);
+    expect(m.state.profiles[0].settings.dpi_levels[1]).toBe(1600);
+    expect(results.map((r) => r.kind)).toEqual(["restored"]);
+    expect(unfinishedText(results[0])).toBe("G502 HERO: a save test was interrupted. PeriHub put the DPI of level 2 of profile 1 back to 1600 DPI.");
+    expect(unfinishedTests()).toEqual([]);
+    // Once is enough.
+    await w.check(status({ mouse }), false);
+    expect(m.io.saveProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the device, and for the core's own undo", async () => {
+    note();
+    const m = fakeMouse(1650);
+    const { w, results } = watch(m.io);
+    await w.check(status({}), false);
+    await w.check(status({ mouse: { ...mouse, product_id: 0xc539 } }), false);
+    await w.check(status({ mouse: { ...mouse, pending_undo: true } }), false);
+    expect(m.io.mouseState).not.toHaveBeenCalled();
+    expect(results).toEqual([]);
+    expect(unfinishedTests()).toHaveLength(1);
+  });
+
+  it("writes nothing when the value was changed since, and drops the note", async () => {
+    note();
+    const m = fakeMouse(2400);
+    const { w, results } = watch(m.io);
+    await w.check(status({ mouse }), false);
+    expect(m.io.saveProfile).not.toHaveBeenCalled();
+    expect(results).toMatchObject([{ kind: "changed", value: 2400 }]);
+    expect(unfinishedText(results[0])).toBe(
+      "G502 HERO: a save test was interrupted, but the DPI of level 2 of profile 1 was changed since and is 2400 DPI now, so PeriHub changed nothing. Before the test it was 1600 DPI.",
+    );
+    expect(unfinishedTests()).toEqual([]);
+  });
+
+  it("sends nothing in read-only mode, keeps the note and tries again once it is off", async () => {
+    note();
+    const m = fakeMouse(1650, { readOnly: true });
+    const { w, results } = watch(m.io);
+    await w.check(status({ mouse }), true);
+    expect(m.io.saveProfile).not.toHaveBeenCalled();
+    expect(results.map((r) => r.kind)).toEqual(["readOnly"]);
+    expect(unfinishedText(results[0])).toBe(
+      "G502 HERO: a save test was interrupted, and the DPI of level 2 of profile 1 is still 1650 DPI. Read-only mode is on: turn it off and PeriHub puts 1600 DPI back.",
+    );
+    expect(unfinishedTests()).toHaveLength(1);
+    m.io.readOnly.mockResolvedValue(false);
+    await w.check(status({ mouse }), false);
+    expect(results.map((r) => r.kind)).toEqual(["readOnly", "restored"]);
+    expect(unfinishedTests()).toEqual([]);
+  });
+
+  it("keeps the note when the value cannot go back, points to the backups, and tries again when the device is back", async () => {
+    note();
+    const m = fakeMouse(1650, { fails: true });
+    const { w, results } = watch(m.io);
+    await w.check(status({ mouse }), false);
+    expect(results).toMatchObject([{ kind: "failed", error: "the mouse did not answer" }]);
+    expect(unfinishedText(results[0])).toContain("Backups… on the mouse page");
+    expect(unfinishedTests()).toHaveLength(1);
+    await w.check(status({ mouse }), false);
+    expect(results).toHaveLength(1);
+    await w.check(status({}), false);
+    await w.check(status({ mouse }), false);
+    expect(results).toHaveLength(2);
+  });
+
+  it("finishes a test PeriHub left on a G300 after the device was unplugged", async () => {
+    const g = fakeG300();
+    const ctl = g.control((w) => {
+      if (w?.kind === "unplug") g.tester(w);
+    });
+    await runSaveTest(planOf(probe({ g300 })), g.io, { replug: true, undo: false }, ctl);
+    expect(unfinishedTests()).toHaveLength(1);
+    g.tester({ kind: "plug" });
+    const { w, results } = watch(g.io);
+    await w.check(await g.io.status(), false);
+    expect(results.map((r) => r.kind)).toEqual(["restored"]);
+    expect(g.info.profiles[0].dpi_levels).toEqual([500, 1000]);
+    expect(g.calls.slice(-2)).toEqual(["save 500", "keep"]);
+    expect(unfinishedTests()).toEqual([]);
   });
 });

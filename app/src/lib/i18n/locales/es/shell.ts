@@ -99,4 +99,12 @@ export default {
   "shell.prompt.replug": "Falta una comprobación para {name}: ¿un cambio se mantiene tras desconectarlo? Lleva 20 segundos.",
   "shell.prompt.undo": "Falta una comprobación para {name}: ¿PeriHub vuelve a poner el valor anterior por sí mismo? Lleva 30 segundos.",
   "shell.prompt.continue": "Hacerlo ahora",
+  "shell.saveTest.restored": "{device}: se interrumpió una prueba de guardado. PeriHub volvió a poner {what} en {value}.",
+  "shell.saveTest.already": "{device}: se interrumpió una prueba de guardado, y {what} ya estaba otra vez en {value}. PeriHub no cambió nada.",
+  "shell.saveTest.changed": "{device}: se interrumpió una prueba de guardado, pero {what} se cambió después y ahora es {value}, así que PeriHub no cambió nada. Antes de la prueba era {from}.",
+  "shell.saveTest.readOnly": "{device}: se interrumpió una prueba de guardado, y {what} sigue en {to}. El modo de solo lectura está activado: desactívalo y PeriHub vuelve a poner {from}.",
+  "shell.saveTest.failedBackups": "{device}: se interrumpió una prueba de guardado, y PeriHub no pudo volver a poner {what} en {from}: {error}. Lo intenta de nuevo la próxima vez que encuentre el dispositivo; Copias de seguridad… en la página del ratón también puede restaurar la copia hecha antes de la prueba.",
+  "shell.saveTest.failedPage": "{device}: se interrumpió una prueba de guardado, y PeriHub no pudo volver a poner {what} en {from}: {error}. Lo intenta de nuevo la próxima vez que encuentre el dispositivo, o puedes ajustarlo en la página del dispositivo.",
+  "shell.saveTest.readsBack": "después de escribir se lee {value}",
+  "shell.saveTest.notRead": "no se pudo leer el valor",
 } as Record<string, string>;

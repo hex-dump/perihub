@@ -99,4 +99,12 @@ export default {
   "shell.prompt.replug": "Manca un controllo per {name}: una modifica resta dopo averlo staccato? Ci vogliono 20 secondi.",
   "shell.prompt.undo": "Manca un controllo per {name}: PeriHub rimette da solo il valore di prima? Ci vogliono 30 secondi.",
   "shell.prompt.continue": "Fallo ora",
+  "shell.saveTest.restored": "{device}: un test di salvataggio è stato interrotto. PeriHub ha rimesso {what} a {value}.",
+  "shell.saveTest.already": "{device}: un test di salvataggio è stato interrotto, e {what} valeva già di nuovo {value}. PeriHub non ha cambiato nulla.",
+  "shell.saveTest.changed": "{device}: un test di salvataggio è stato interrotto, ma {what} è stato cambiato nel frattempo e ora vale {value}, quindi PeriHub non ha cambiato nulla. Prima del test valeva {from}.",
+  "shell.saveTest.readOnly": "{device}: un test di salvataggio è stato interrotto, e {what} vale ancora {to}. La modalità sola lettura è attiva: disattivala e PeriHub rimette {from}.",
+  "shell.saveTest.failedBackups": "{device}: un test di salvataggio è stato interrotto, e PeriHub non è riuscito a rimettere {what} a {from}: {error}. Riprova la prossima volta che trova il dispositivo; anche Backup… nella pagina del mouse può rimettere la copia fatta prima del test.",
+  "shell.saveTest.failedPage": "{device}: un test di salvataggio è stato interrotto, e PeriHub non è riuscito a rimettere {what} a {from}: {error}. Riprova la prossima volta che trova il dispositivo, oppure puoi reimpostarlo nella pagina del dispositivo.",
+  "shell.saveTest.readsBack": "dopo la scrittura si legge {value}",
+  "shell.saveTest.notRead": "non è stato possibile leggere il valore",
 } as Record<string, string>;

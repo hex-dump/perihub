@@ -98,4 +98,12 @@ export default {
   "shell.prompt.replug": "Eine Prüfung fehlt noch für {name}: Bleibt eine Änderung nach dem Abstecken? Dauert 20 Sekunden.",
   "shell.prompt.undo": "Eine Prüfung fehlt noch für {name}: Setzt PeriHub den alten Wert von selbst zurück? Dauert 30 Sekunden.",
   "shell.prompt.continue": "Jetzt erledigen",
+  "shell.saveTest.restored": "{device}: Ein Speichertest wurde unterbrochen. PeriHub hat {what} wieder auf {value} gesetzt.",
+  "shell.saveTest.already": "{device}: Ein Speichertest wurde unterbrochen, und {what} stand schon wieder auf {value}. PeriHub hat nichts geändert.",
+  "shell.saveTest.changed": "{device}: Ein Speichertest wurde unterbrochen, aber {what} wurde seitdem geändert und steht jetzt auf {value}, daher hat PeriHub nichts geändert. Vor dem Test war es {from}.",
+  "shell.saveTest.readOnly": "{device}: Ein Speichertest wurde unterbrochen, und {what} steht noch auf {to}. Der Nur-Lese-Modus ist an: Schalte ihn aus, dann setzt PeriHub {from} zurück.",
+  "shell.saveTest.failedBackups": "{device}: Ein Speichertest wurde unterbrochen, und PeriHub konnte {what} nicht auf {from} zurücksetzen: {error}. PeriHub versucht es wieder, wenn es das Gerät das nächste Mal findet; auch Sicherungen … auf der Mausseite kann die Kopie von vor dem Test zurückspielen.",
+  "shell.saveTest.failedPage": "{device}: Ein Speichertest wurde unterbrochen, und PeriHub konnte {what} nicht auf {from} zurücksetzen: {error}. PeriHub versucht es wieder, wenn es das Gerät das nächste Mal findet, oder du stellst es auf der Seite des Geräts zurück.",
+  "shell.saveTest.readsBack": "nach dem Schreiben wird {value} gelesen",
+  "shell.saveTest.notRead": "der Wert konnte nicht gelesen werden",
 } as Record<string, string>;

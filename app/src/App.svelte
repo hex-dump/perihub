@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { t } from "./lib/i18n/index.svelte";
   import { api, errorText, type DeviceStatus } from "./lib/api";
   import { uniqueBy } from "./lib/unique";
@@ -31,6 +31,7 @@
   import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
+  import { UnfinishedTests, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
 
   type Page =
     | "keyboard"
@@ -277,6 +278,21 @@
     promptKey = null;
     go("wizard");
   }
+
+  // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): its old value goes back
+  // as soon as its device is there, and a notice says what happened, until it is closed.
+  let unfinished = $state<{ id: number; kind: "ok" | "warn" | "error"; text: string }[]>([]);
+  let unfinishedId = 0;
+  const unfinishedTests = new UnfinishedTests(api, (r: UnfinishedResult) => {
+    const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
+    unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
+  });
+  $effect(() => {
+    const s = status;
+    const readOnlyOn = readOnly.on;
+    if (!s.scanned) return;
+    untrack(() => void unfinishedTests.check(s, readOnlyOn));
+  });
 
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
@@ -583,6 +599,12 @@
           <button class="ghost tiny" aria-label={t("shell.prompt.dismiss")} onclick={() => (promptKey = null)}><Icon name="close" /></button>
         </div>
       {/if}
+      {#each unfinished as n (n.id)}
+        <div class="notice row save-test-unfinished {n.kind}" role={n.kind === "ok" ? "status" : "alert"}>
+          <span class="grow">{n.text}</span>
+          <button class="tiny" onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
+        </div>
+      {/each}
       {#if updates.installed && !whatsNew}
         <div class="notice ok row updated">
           <span>{t("shell.updated", { version: updates.installed })}</span>
