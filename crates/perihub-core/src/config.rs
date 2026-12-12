@@ -126,6 +126,11 @@ pub struct AppConfig {
     pub logitech_gkeys: std::collections::HashMap<String, crate::hidpp::gkeys::GKeySettings>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     pub qmk_keyboards: Vec<String>,
+    /// The LED map the user picked for a keyboard, by its key ("vvvv:pppp"): the id of a shipped map or of one in
+    /// `user_led_maps` (see [`crate::ledmap`]). A keyboard that is not here uses its family's default map.
+    pub led_map_choices: std::collections::HashMap<String, String>,
+    /// The LED maps the user made or imported.
+    pub user_led_maps: Vec<crate::ledmap::LedMap>,
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
     /// app and the command line both follow it.
     pub read_only: bool,
@@ -155,6 +160,8 @@ impl Default for AppConfig {
             logitech_drive: Vec::new(),
             logitech_gkeys: std::collections::HashMap::new(),
             qmk_keyboards: Vec::new(),
+            led_map_choices: std::collections::HashMap::new(),
+            user_led_maps: Vec::new(),
             read_only: false,
             battery: Default::default(),
             close_hint_shown: false,
@@ -358,13 +365,28 @@ pub fn write_backup(device: &str, label: &str, files: &[(&str, &[u8])]) -> Resul
     write_backup_in(&config_dir().join("backups").join(device), label, files)
 }
 
-/// [`write_backup`] into the backup folder `root` of a device.
+/// [`write_backup`] into the backup folder `root` of a device. A backup is never written over: a second one in the
+/// same second (a double click, or app profiles and the page together) gets a folder of its own, `-2`, `-3`…, or the
+/// state from before the first write would be lost, and with it what the undo of an experimental change puts back.
 pub(crate) fn write_backup_in(root: &Path, label: &str, files: &[(&str, &[u8])]) -> Result<PathBuf> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let dir = root.join(format!("{stamp}-{label}"));
-    fs::create_dir_all(&dir)?;
+    fs::create_dir_all(root)?;
+    let mut n = 1u32;
+    let dir = loop {
+        let name = if n == 1 { format!("{stamp}-{label}") } else { format!("{stamp}-{label}-{n}") };
+        let dir = root.join(name);
+        // create_dir, not create_dir_all: it fails when the folder is already there.
+        match fs::create_dir(&dir) {
+            Ok(()) => break dir,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 1000 => n += 1,
+            Err(e) => return Err(e.into()),
+        }
+    };
     for (name, data) in files {
-        fs::write(dir.join(name), data)?;
+        let mut file = fs::File::create(dir.join(name))?;
+        std::io::Write::write_all(&mut file, data)?;
+        // On the disk before anything is sent to the device.
+        file.sync_all()?;
     }
     Ok(dir)
 }
@@ -402,7 +424,8 @@ pub fn lock_devices() -> Result<DeviceLock> {
     Ok(DeviceLock { _file: file })
 }
 
-/// A backup saved by [`write_backup`], identified by its folder name: `<unix seconds>-<label>`.
+/// A backup saved by [`write_backup`], identified by its folder name: `<unix seconds>-<label>`, with `-<n>` after it
+/// for the second and later backups of the same second.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BackupEntry {
     pub id: String,
@@ -417,6 +440,11 @@ impl BackupEntry {
         let (stamp, label) = id.split_once('-')?;
         let created = stamp.parse().ok()?;
         let valid = !label.is_empty() && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        // The label says what was about to be written: the number that keeps two backups apart is not part of it.
+        let label = match label.rsplit_once('-') {
+            Some((head, n)) if !head.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => head,
+            _ => label,
+        };
         valid.then(|| Self { id: id.to_string(), created, label: label.to_string() })
     }
 }
@@ -613,6 +641,32 @@ mod tests {
         assert_eq!(ids, ["1793902939-reload-probe", "1792438882-profile5", "1792247177-keymap"]);
         let entry = BackupEntry::parse("1792438882-profile5").unwrap();
         assert_eq!((entry.created, entry.label.as_str()), (1792438882, "profile5"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn two_backups_in_the_same_second_never_overwrite_each_other() {
+        let root = temp_root("same-second");
+        // Many writes in a row: most fall in the same second.
+        let dirs: Vec<PathBuf> =
+            (0..5u8).map(|i| write_backup_in(&root, "profile1", &[("sector_0001.bin", &[i][..])]).unwrap()).collect();
+        let mut names: Vec<_> = dirs.iter().map(|d| d.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        names.dedup();
+        assert_eq!(names.len(), 5, "{names:?}");
+        // The first backup still holds the state from before the first write.
+        assert_eq!(fs::read(dirs[0].join("sector_0001.bin")).unwrap(), [0]);
+        assert_eq!(fs::read(dirs[4].join("sector_0001.bin")).unwrap(), [4]);
+        // All five are listed, newest first, each with the label of what was written.
+        let listed = list_backups_in(&root);
+        assert_eq!(listed.len(), 5);
+        assert!(listed.iter().all(|e| e.label == "profile1"), "{listed:?}");
+        let id = &dirs[1].file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(read_backup_file_in(&root, id, "sector_0001.bin").unwrap(), [1]);
+        let entry = BackupEntry::parse("1792438882-profile5-2").unwrap();
+        assert_eq!(
+            (entry.created, entry.label.as_str(), entry.id.as_str()),
+            (1792438882, "profile5", "1792438882-profile5-2")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

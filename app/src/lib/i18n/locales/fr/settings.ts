@@ -244,7 +244,7 @@ export default {
   "settings.appProfiles.notSure": " · à vérifier",
   "settings.appProfiles.needPreset": "Pour changer l’éclairage du clavier, enregistrez d’abord une configuration sur la page Apex 3 TKL (Éclairage → Éclairages enregistrés).",
   "settings.appProfiles.disabledSkipped": "Les règles utilisant un profil désactivé sont ignorées. Activez le profil sur la page Souris ou choisissez-en un d’actif.",
-  "settings.appProfiles.bluetooth": "Par Bluetooth, PeriHub peut seulement lire la souris. Le profil de {model} ne peut donc pas être changé ici. Utilisez son récepteur LIGHTSPEED ou son câble USB.",
+  "settings.appProfiles.bluetooth": "PeriHub ne change le profil d'une souris par Bluetooth que si son format de mémoire a été testé : le profil de la {model} ne peut donc pas être changé ici. Utilisez son récepteur LIGHTSPEED ou son câble USB.",
   "settings.appProfiles.untested": "PeriHub ne change automatiquement les profils que pour les souris au format de mémoire testé. Le profil de {model} ne peut donc pas encore être changé ici.",
   "settings.appProfiles.reading": "Lecture des profils par application…",
   "settings.appProfiles.dontChange": "Ne pas modifier",

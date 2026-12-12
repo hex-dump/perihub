@@ -246,7 +246,7 @@ export default {
   "settings.appProfiles.notSure": " · niepewne",
   "settings.appProfiles.needPreset": "Aby zmieniać podświetlenie klawiatury, najpierw zapisz podświetlenie na stronie Apex 3 TKL (Podświetlenie → Zapisane podświetlenia).",
   "settings.appProfiles.disabledSkipped": "Reguły ustawione na wyłączony profil są pomijane: włącz profil na stronie myszy albo wybierz włączony.",
-  "settings.appProfiles.bluetooth": "PeriHub tylko odczytuje mysz przez Bluetooth, więc profilu urządzenia {model} nie można tu przełączać. Użyj odbiornika LIGHTSPEED lub kabla USB.",
+  "settings.appProfiles.bluetooth": "PeriHub przełącza profil myszy przez Bluetooth tylko wtedy, gdy jej format pamięci został przetestowany, więc profilu urządzenia {model} nie można tu przełączać. Użyj odbiornika LIGHTSPEED lub kabla USB.",
   "settings.appProfiles.untested": "PeriHub sam przełącza profile tylko na myszach, których format pamięci został przetestowany, więc profilu urządzenia {model} nie można tu jeszcze przełączać.",
   "settings.appProfiles.reading": "Odczyt profili dla aplikacji…",
   "settings.appProfiles.dontChange": "Nie zmieniaj",

@@ -9,6 +9,16 @@ const api = vi.hoisted(() => ({
   peripheralSetBlind: vi.fn(),
   peripheralPutBackBlind: vi.fn(),
   appSettings: vi.fn(),
+  ledMaps: vi.fn(),
+  ledMapGet: vi.fn(),
+  ledMapSelect: vi.fn(),
+  ledMapSave: vi.fn(),
+  ledMapDelete: vi.fn(),
+  ledMapParse: vi.fn(),
+  ledMapText: vi.fn(),
+  exportLedMap: vi.fn(),
+  importLedMap: vi.fn(),
+  copyText: vi.fn(),
 }));
 
 vi.mock("../lib/api", async (original) => ({
@@ -18,7 +28,7 @@ vi.mock("../lib/api", async (original) => ({
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.7.0" }));
 api.appSettings.mockResolvedValue({ system: "linux x86_64" });
 
-import type { BlindValue, KeyAction, PeripheralInfo } from "../lib/api";
+import type { BlindValue, KeyAction, LedMap, LedMapChoices, PeripheralInfo } from "../lib/api";
 import { peripheralTest } from "../lib/testReport";
 import Peripheral from "./Peripheral.svelte";
 
@@ -1165,7 +1175,7 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     render(Peripheral, { props: { info: evision, error: null } });
     const key = screen.getByRole("combobox", { name: "Key to change" }) as HTMLSelectElement;
     const offered = [...key.options].map((o) => o.textContent);
-    expect(offered).toEqual(["Choose a key…", "Esc", "A", "Shift", "Caps Lock"]);
+    expect(offered).toEqual(["Choose a key…", "A", "Esc", "Caps Lock", "Shift"]);
   });
 
   it("sets every LED and one key, and saves them only after the No warranty box, undone unless kept", async () => {
@@ -1226,6 +1236,227 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
     // In the key table (the drawn keyboard has a Caps Lock too).
     expect(screen.getAllByText("Caps Lock").some((e) => e.tagName === "TH")).toBe(true);
+  });
+});
+
+// Issue #218: many keyboards share one EVision id, so the user picks the LED map of theirs, or edits one.
+describe("an EVision keyboard with an LED map to pick and edit", () => {
+  const esc: KeyAction = { type: "key", usage: 0x29 };
+  const a: KeyAction = { type: "key", usage: 0x04 };
+  const colors = Array.from({ length: 126 }, () => "#102030");
+  const map: LedMap = {
+    format: 1,
+    family: "evision",
+    id: "evision-default",
+    name: "Full-size, ANSI and ISO keys named (default)",
+    size: "100",
+    layout: "mixed",
+    controllers: ["320f:505b", "320f:5000", "320f:5064"],
+    verified: false,
+    notes: "",
+    columns: 21,
+    keys: Array.from({ length: 6 }, (_, r) => Array.from({ length: 21 }, (_, c) => (r === 0 && c === 0 ? 0x29 : r === 0 && c === 1 ? 0x04 : 0))),
+  };
+  const choices: LedMapChoices = {
+    family: "evision",
+    selected: null,
+    effective: "evision-default",
+    maps: [
+      { id: "evision-default", name: map.name, size: "100", layout: "mixed", verified: false, user: false, chosen: false, fits: true },
+      { id: "evision-tkl-ansi", name: "TKL ANSI (a guess)", size: "tkl", layout: "ansi", verified: false, user: false, chosen: false, fits: true },
+      { id: "my-map", name: "My GMMK", size: "tkl", layout: "ansi", verified: false, user: true, chosen: false, fits: false },
+    ],
+  };
+  const evision: PeripheralInfo = {
+    ...info,
+    key: "320f:5064",
+    vendor_id: 0x320f,
+    product_id: 0x5064,
+    brand: "EVision",
+    model: "RGB keyboard 320f 5064",
+    kind: "keyboard",
+    source: "OpenRGB, OpenEVision (GPL-2.0, facts only)",
+    profiles: 1,
+    firmware: null,
+    active_profile: null,
+    active_dpi: null,
+    can_save: false,
+    changes_stay: true,
+    settings: {
+      dpi_levels: [],
+      polling_hz: null,
+      options: { speed: 3 },
+      leds: [{ mode: 6, brightness: 100, color: "#000000" }],
+      key_colors: colors,
+    },
+    limits: {
+      dpi: null,
+      polling_hz: [],
+      options: [{ id: "speed", label: "Speed", values: [[3, "3 (normal)"], [0, "0 (fastest)"]] }],
+      leds: [{ name: "Lighting", modes: [[6, "Static"], [20, "Custom (per key)"]], brightness_step: 25, color: true }],
+      key_colors: {
+        columns: 21,
+        keys: colors.map((_, i) => (i === 0 ? esc : i === 1 ? a : null)),
+        note: "Key names from OpenRGB's map for these keyboards.",
+        map: { id: "evision-default", name: map.name, size: "100", layout: "mixed", verified: false, user: false, chosen: false },
+        show_mode: 20,
+      },
+    },
+    buttons: [],
+    details: [],
+  };
+
+  beforeEach(() => {
+    api.ledMaps.mockResolvedValue(choices);
+    api.ledMapGet.mockResolvedValue(map);
+    api.ledMapSelect.mockResolvedValue(undefined);
+    api.ledMapSave.mockImplementation(async (_key: string, saved: LedMap) => ({ ...saved, id: "my-gmmk" }));
+    api.ledMapText.mockImplementation(async (m: LedMap) => JSON.stringify(m));
+    api.copyText.mockResolvedValue(undefined);
+    api.peripheralInfo.mockResolvedValue(evision);
+  });
+
+  async function openEditor() {
+    render(Peripheral, { props: { info: evision, error: null } });
+    await wait(0);
+    await fireEvent.click(screen.getByRole("button", { name: "Edit LED map…" }));
+    await wait(0);
+  }
+
+  it("lists the maps for the keyboard, with the default first, and keeps the one picked for its USB id", async () => {
+    render(Peripheral, { props: { info: evision, error: null } });
+    await wait(0);
+    expect(api.ledMaps).toHaveBeenCalledWith("320f:5064");
+    const pick = screen.getByRole("combobox", { name: "Keyboard model (LED map)" }) as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual([
+      "Default: Full-size, ANSI and ISO keys named (default)",
+      "TKL ANSI (a guess)",
+      "My GMMK (yours)",
+    ]);
+    expect(document.body.textContent).toContain("Many keyboards share the USB id 320f:5064");
+    pick.value = "evision-tkl-ansi";
+    await fireEvent.change(pick);
+    await wait(0);
+    expect(api.ledMapSelect).toHaveBeenCalledWith("320f:5064", "evision-tkl-ansi");
+    // The keyboard is read again to show the new names.
+    expect(api.peripheralInfo).toHaveBeenCalledWith("320f:5064");
+    pick.value = "";
+    await fireEvent.change(pick);
+    await wait(0);
+    expect(api.ledMapSelect).toHaveBeenLastCalledWith("320f:5064", null);
+  });
+
+  it("has no picker on a keyboard whose map is not a guess", () => {
+    const plain = { ...evision, limits: { ...evision.limits, key_colors: { ...evision.limits.key_colors!, map: undefined } } };
+    render(Peripheral, { props: { info: plain, error: null } });
+    expect(screen.queryByRole("combobox", { name: "Keyboard model (LED map)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit LED map…" })).toBeNull();
+    expect(api.ledMaps).not.toHaveBeenCalled();
+  });
+
+  it("puts the key clicked on the drawing under the LED picked, and keeps the map as the user's own", async () => {
+    await openEditor();
+    expect(api.ledMapGet).toHaveBeenCalledWith("evision-default");
+    expect(document.body.textContent).toContain("2 of 126 LEDs name a key.");
+    // LED 3 (row 1, column 3) has no key yet: pick it, then click Q on the drawing.
+    await fireEvent.click(screen.getByRole("button", { name: "LED 3 (row 1, column 3)" }));
+    const q = screen.getAllByRole("button").find((b) => /^Q,/.test(b.getAttribute("aria-label") ?? ""))!;
+    await fireEvent.click(q);
+    expect(document.body.textContent).toContain("3 of 126 LEDs name a key.");
+    expect(screen.getByRole("button", { name: "Q (row 1, column 3)" })).toBeTruthy();
+    // It moved on to the next LED with no key.
+    expect(screen.getByRole("button", { name: "LED 4 (row 1, column 4)" }).getAttribute("aria-pressed")).toBe("true");
+    // Esc on LED 1 is marked as having no key.
+    await fireEvent.click(screen.getByRole("button", { name: "Esc (row 1, column 1)" }));
+    await fireEvent.click(screen.getByRole("button", { name: "No key on this LED" }));
+    expect(document.body.textContent).toContain("2 of 126 LEDs name a key.");
+    const name = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+    name.value = "My GMMK";
+    await fireEvent.input(name);
+    await fireEvent.click(screen.getByRole("button", { name: "Save as my map" }));
+    await wait(0);
+    const [deviceKey, saved] = api.ledMapSave.mock.calls[0];
+    expect(deviceKey).toBe("320f:5064");
+    expect(saved.name).toBe("My GMMK");
+    expect(saved.controllers).toEqual(["320f:5064"]);
+    expect(saved.keys[0].slice(0, 4)).toEqual([0, 0x04, 0x14, 0]);
+    // The editor closed and the keyboard was read again.
+    expect(screen.queryByRole("button", { name: "Save as my map" })).toBeNull();
+    expect(api.peripheralInfo).toHaveBeenCalledWith("320f:5064");
+  });
+
+  it("marks the Fn key and moves a key from another LED", async () => {
+    await openEditor();
+    await fireEvent.click(screen.getByRole("button", { name: "LED 5 (row 1, column 5)" }));
+    await fireEvent.click(screen.getByRole("button", { name: "This LED is the Fn key" }));
+    await fireEvent.click(screen.getByRole("button", { name: "LED 7 (row 1, column 7)" }));
+    // A, on LED 2, moves to LED 7.
+    const key = screen.getAllByRole("button").find((b) => /^A,/.test(b.getAttribute("aria-label") ?? ""))!;
+    await fireEvent.click(key);
+    await fireEvent.click(screen.getByRole("button", { name: "Save as my map" }));
+    await wait(0);
+    const saved = api.ledMapSave.mock.calls[0][1] as LedMap;
+    expect(saved.keys[0].slice(0, 7)).toEqual([0x29, 0, 0, 0, "fn", 0, 0x04]);
+  });
+
+  it("lights the LED picked alone, behind the No warranty box, with one colour for it and black for the rest", async () => {
+    await openEditor();
+    await fireEvent.click(screen.getByRole("button", { name: "LED 3 (row 1, column 3)" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Light this LED alone" }));
+    expect(api.peripheralChange).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox"));
+    await fireEvent.click(screen.getByRole("button", { name: "Save to memory" }));
+    await wait(0);
+    const [deviceKey, settings, saved] = api.peripheralChange.mock.calls[0];
+    expect(deviceKey).toBe("320f:5064");
+    expect(saved).toBe(false);
+    expect(settings.leds[0].mode).toBe(20);
+    expect(settings.key_colors).toEqual(colors.map((_, i) => (i === 2 ? "#ffffff" : "#000000")));
+    // The countdown that undoes it names what to look at.
+    expect(screen.getByRole("alertdialog").textContent).toContain("only the LED you picked is lit");
+    await wait(15_000);
+    expect(api.peripheralUndo).toHaveBeenCalledWith("320f:5064");
+  });
+
+  it("cannot light an LED on a read-only connection, but still edits the map", async () => {
+    render(Peripheral, { props: { info: { ...evision, editable: false }, error: null } });
+    await wait(0);
+    await fireEvent.click(screen.getByRole("button", { name: "Edit LED map…" }));
+    await wait(0);
+    expect((screen.getByRole("button", { name: "Light this LED alone" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent).toContain("Lighting one LED needs changes to be available");
+    await fireEvent.click(screen.getByRole("button", { name: "No key on this LED" }));
+    expect(document.body.textContent).toContain("1 of 126 LEDs name a key.");
+  });
+
+  it("copies the map as text to paste into the issue, and reads a map pasted back", async () => {
+    await openEditor();
+    await fireEvent.click(screen.getByRole("button", { name: "Copy to send in the issue" }));
+    await wait(0);
+    const text = api.copyText.mock.calls[0][0] as string;
+    expect(text).toContain("LED map for EVision RGB keyboard 320f 5064 (320f:5064)");
+    const body = text.split("```json\n")[1].split("\n```")[0];
+    expect(JSON.parse(body).name).toBe(map.name);
+    expect(document.body.textContent).toContain("Copied: paste it into the issue.");
+    api.ledMapParse.mockResolvedValue({ ...map, id: "from-an-issue", name: "From an issue" });
+    await fireEvent.click(screen.getByRole("button", { name: "Paste a map…" }));
+    const box = screen.getByRole("textbox", { name: "Paste the text of a map here" }) as HTMLTextAreaElement;
+    box.value = "Here is my map:\n```json\n{\"name\": \"x\"}\n```\nthanks";
+    await fireEvent.input(box);
+    await fireEvent.click(screen.getByRole("button", { name: "Load this map" }));
+    await wait(0);
+    expect(api.ledMapParse).toHaveBeenCalledWith("{\"name\": \"x\"}");
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("From an issue");
+    expect(document.body.textContent).toContain("Map loaded. Check it");
+  });
+
+  it("shows why a map is refused", async () => {
+    await openEditor();
+    api.ledMapSave.mockRejectedValue("usage 41 is on LED 1 and on LED 14");
+    await fireEvent.click(screen.getByRole("button", { name: "Save as my map" }));
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toContain("usage 41 is on LED 1 and on LED 14");
+    expect(screen.getByRole("button", { name: "Save as my map" })).toBeTruthy();
   });
 });
 

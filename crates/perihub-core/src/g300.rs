@@ -9,13 +9,14 @@
 //! given a [`FeatureDevice`] can send a report; with a [`FeatureSource`] it only reads.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
 use crate::color::Rgb;
 use crate::config;
 use crate::error::{Error, Result};
+use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
 pub const PRODUCT_ID: u16 = 0xC246;
@@ -50,10 +51,6 @@ const WRITE_SETTLE: Duration = Duration::from_millis(500);
 /// A profile that still reads the old bytes is read again this many times, this far apart.
 const READ_BACK_TRIES: usize = 4;
 const READ_BACK_WAIT: Duration = Duration::from_millis(250);
-/// The interface counts down 15 seconds: the core undoes a save that was not kept a bit later.
-const UNDO_AFTER: Duration = Duration::from_secs(20);
-/// A save that was not kept is undone when the mouse is opened again, but not a day later.
-const PENDING_UNDO_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Reads feature reports, nothing else.
 pub trait FeatureSource: Send {
@@ -332,10 +329,8 @@ pub struct G300Task {
     last_refresh: Instant,
     /// The G300's backup folder.
     backups: PathBuf,
-    /// Backup taken before the last save, to undo it.
-    last_backup: Option<String>,
-    /// When the last save is undone, unless it is kept.
-    undo_at: Option<Instant>,
+    /// The undo of the last save (see [`crate::undo`]).
+    undo: Undo,
     settle: Duration,
     read_back_wait: Duration,
 }
@@ -370,9 +365,8 @@ impl G300Task {
                 pending_undo: false,
             },
             last_refresh: Instant::now(),
+            undo: Undo::new(backups.clone()),
             backups,
-            last_backup: None,
-            undo_at: None,
             settle: WRITE_SETTLE,
             read_back_wait: READ_BACK_WAIT,
         };
@@ -434,9 +428,7 @@ impl G300Task {
             return self.info();
         }
         let id = self.backup(&format!("profile{number}"))?;
-        std::fs::write(self.pending_undo_path(), &id)?;
-        self.last_backup = Some(id);
-        self.undo_at = Some(Instant::now() + UNDO_AFTER);
+        self.undo.arm(id, &[])?;
         log::info!("G300 profile {number}: writing {}", hex(&new));
         if let Err(error) = self.write_verified(number, &new) {
             return Err(match self.undo_last_write() {
@@ -483,21 +475,20 @@ impl G300Task {
         Ok(id)
     }
 
+    #[cfg(test)]
     fn pending_undo_path(&self) -> PathBuf {
-        self.backups.join("pending-undo")
+        self.undo.mark_path()
     }
 
     /// The user checked the mouse after a save and keeps the changes.
     pub fn keep_changes(&mut self) {
-        self.undo_at = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.keep();
     }
 
     /// Puts back the profiles saved before the last save. Only profiles that differ are written,
     /// each one read back.
     pub fn undo_last_write(&mut self) -> Result<G300Info> {
-        self.undo_at = None;
-        let id = self.last_backup.clone().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
+        let id = self.undo.begin()?;
         let mut backup = Vec::new();
         for number in 1..=3 {
             let data = config::read_backup_file_in(&self.backups, &id, &profile_file(number))?;
@@ -515,34 +506,21 @@ impl G300Task {
             }
             self.info.profiles[number as usize - 1] = parse_profile(number, saved)?;
         }
-        self.last_backup = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.done();
         log::info!("G300: last save undone, backup {id} put back");
         self.info()
     }
 
-    /// When the mouse is opened: a save that was neither kept nor undone is undone now. A day
-    /// later the backup is too old to put back blindly.
+    /// When the mouse is opened: a save that was neither kept nor undone is undone now.
     fn finish_pending_undo(&mut self) {
-        let path = self.pending_undo_path();
-        let Ok(id) = std::fs::read_to_string(&path) else { return };
-        let id = id.trim().to_string();
-        let stamp = id.split('-').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        if now.saturating_sub(stamp) > PENDING_UNDO_MAX_AGE.as_secs() {
-            log::warn!("a G300 save that was not kept is too old to undo now: backup {id} left alone");
-            let _ = std::fs::remove_file(&path);
-            return;
-        }
-        // In read-only mode the undo waits, with its backup, for a connection that may send it.
-        if !self.info.editable || crate::writes::read_only() {
-            self.info.pending_undo = true;
-            return;
-        }
-        log::warn!("a G300 save was not kept before PeriHub closed or the mouse was unplugged: undoing it");
-        self.last_backup = Some(id);
-        if let Err(e) = self.undo_last_write() {
-            log::warn!("G300 undo failed: {e}");
+        match self.undo.on_open(self.info.editable, "Logitech G300") {
+            Opened::Nothing => {}
+            Opened::Waits => self.info.pending_undo = true,
+            Opened::Undo(_) => {
+                if let Err(e) = self.undo_last_write() {
+                    log::warn!("G300 undo failed: {e}");
+                }
+            }
         }
     }
 }
@@ -553,7 +531,7 @@ fn default_backups() -> PathBuf {
 
 impl DeviceTask for G300Task {
     fn tick(&mut self) -> Result<Duration> {
-        if self.undo_at.is_some_and(|at| Instant::now() >= at) {
+        if self.undo.due() {
             log::warn!("a G300 save was not kept: undoing it");
             if let Err(e) = self.undo_last_write() {
                 log::warn!("G300 undo failed: {e}");
@@ -564,10 +542,7 @@ impl DeviceTask for G300Task {
             // A mouse that stops answering is gone: the manager opens it again when it is back.
             self.read_active()?;
         }
-        Ok(match self.undo_at {
-            Some(at) => REFRESH.min(at.saturating_duration_since(Instant::now())),
-            None => REFRESH,
-        })
+        Ok(self.undo.wait(REFRESH))
     }
 }
 
@@ -840,14 +815,14 @@ mod tests {
         assert_eq!(fake.state().sent, std::slice::from_ref(&written));
         assert_eq!(info.profiles[1].color, Rgb { r: 0, g: 0, b: 255 });
 
-        let id = task.last_backup.clone().unwrap();
+        let id = task.undo.backup().unwrap().to_string();
         for (n, raw) in [(1, P1), (2, P2), (3, P3)] {
             assert_eq!(config::read_backup_file_in(&task.backups, &id, &profile_file(n)).unwrap(), bytes(raw));
         }
         assert!(task.pending_undo_path().exists());
         task.keep_changes();
         assert!(!task.pending_undo_path().exists());
-        assert!(task.undo_at.is_none());
+        assert!(!task.undo.counting_down());
 
         // The same settings again: nothing is sent.
         task.save(2, &s).unwrap();
@@ -862,7 +837,7 @@ mod tests {
         let mut s = settings(3);
         s.dpi_levels = vec![1000, 1250, 1500, 1750];
         task.save(3, &s).unwrap();
-        task.undo_at = Some(Instant::now());
+        task.undo.expire();
         task.tick().unwrap();
         assert_eq!(fake.state().profiles[2], bytes(P3));
         assert_eq!(fake.state().sent.len(), 2);

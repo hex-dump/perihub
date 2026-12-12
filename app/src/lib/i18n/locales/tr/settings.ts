@@ -242,7 +242,7 @@ export default {
   "settings.appProfiles.notSure": " · kesin değil",
   "settings.appProfiles.needPreset": "Klavye aydınlatmasını değiştirmek için önce Apex 3 TKL sayfasında bir aydınlatma kaydedin (Aydınlatma → Kayıtlı aydınlatmalar).",
   "settings.appProfiles.disabledSkipped": "Devre dışı bir profile ayarlanmış kurallar atlanır. Fare sayfasında profili etkinleştirin veya etkin bir profil seçin.",
-  "settings.appProfiles.bluetooth": "PeriHub Bluetooth üzerinden fare verilerini yalnızca okur, bu yüzden {model} profili burada değiştirilemez. LIGHTSPEED alıcısını veya USB kablosunu kullanın.",
+  "settings.appProfiles.bluetooth": "PeriHub, bir farenin profilini Bluetooth üzerinden yalnızca bellek biçimi test edilmişse değiştirir, bu yüzden {model} profili burada değiştirilemez. LIGHTSPEED alıcısını veya USB kablosunu kullanın.",
   "settings.appProfiles.untested": "PeriHub yalnızca bellek biçimi test edilmiş farelerin profillerini otomatik değiştirir. Bu yüzden {model} profili henüz burada değiştirilemez.",
   "settings.appProfiles.reading": "Uygulama profilleri okunuyor…",
   "settings.appProfiles.dontChange": "Değiştirme",

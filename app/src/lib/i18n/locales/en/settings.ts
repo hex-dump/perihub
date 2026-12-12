@@ -242,7 +242,7 @@ export default {
   "settings.appProfiles.notSure": " · not sure",
   "settings.appProfiles.needPreset": "To change the keyboard lighting, first save a lighting on the Apex 3 TKL page (Lighting → Saved lightings).",
   "settings.appProfiles.disabledSkipped": "Rules set to a disabled profile are skipped: enable the profile on the Mouse page or pick an enabled one.",
-  "settings.appProfiles.bluetooth": "PeriHub only reads a mouse over Bluetooth, so the {model}'s profile cannot be switched here. Use its LIGHTSPEED receiver or USB cable.",
+  "settings.appProfiles.bluetooth": "PeriHub switches the profile of a mouse over Bluetooth only when its memory format has been tested, so the {model}'s profile cannot be switched here. Use its LIGHTSPEED receiver or USB cable.",
   "settings.appProfiles.untested": "PeriHub switches profiles by itself only on mice whose memory format has been tested, so the {model}'s profile cannot be switched here yet.",
   "settings.appProfiles.reading": "Reading app profiles…",
   "settings.appProfiles.dontChange": "Don't change",

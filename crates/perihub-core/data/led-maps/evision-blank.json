@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "family": "evision",
+  "id": "evision-blank",
+  "name": "Blank: no key named",
+  "size": "100",
+  "layout": "mixed",
+  "controllers": ["320f:505b", "320f:5000", "320f:5064"],
+  "verified": false,
+  "notes": "Every LED is unused. Start here to map a keyboard from scratch: light each LED, then click its key on the drawing.",
+  "columns": 21,
+  "keys": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  ]
+}

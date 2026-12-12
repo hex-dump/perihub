@@ -19,6 +19,10 @@ pub const MAX_LAYERS: usize = ZONES;
 /// than that would show as whatever the device happened to be sent.
 pub const MIN_HALF: Duration = Duration::from_millis(250);
 
+/// The longest half of a flash. A game may send any frequency, a tiny one too: past this the flash is as good as
+/// steady, and the durations stay far from the limits of [`Duration`].
+pub const MAX_HALF: Duration = Duration::from_secs(60 * 60);
+
 /// A flash: on for `half`, off for `half`, from `started`, `limit` times if the game says so (then it stays on).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Flash {
@@ -31,7 +35,7 @@ impl Flash {
     /// A flash of `hz` times a second, if that is one.
     pub fn new(hz: f64, limit: Option<u32>, started: Instant) -> Option<Self> {
         (hz.is_finite() && hz > 0.0).then(|| Self {
-            half: Duration::from_secs_f64(0.5 / hz).max(MIN_HALF),
+            half: Duration::try_from_secs_f64(0.5 / hz).unwrap_or(MAX_HALF).clamp(MIN_HALF, MAX_HALF),
             started,
             limit: limit.filter(|n| *n > 0),
         })
@@ -39,7 +43,9 @@ impl Flash {
 
     fn finished(&self, now: Instant) -> bool {
         let elapsed = now.saturating_duration_since(self.started);
-        self.limit.is_some_and(|n| elapsed >= self.half * 2 * n)
+        // A limit too far to reach is never reached.
+        self.limit
+            .is_some_and(|n| self.half.checked_mul(2).and_then(|d| d.checked_mul(n)).is_some_and(|end| elapsed >= end))
     }
 
     fn on(&self, now: Instant) -> bool {
@@ -156,6 +162,22 @@ mod tests {
 
     fn whole(color: Rgb) -> Layer {
         Layer { color, fill: None, flash: None }
+    }
+
+    #[test]
+    fn any_positive_frequency_gives_a_flash_with_a_half_between_the_limits() {
+        let now = Instant::now();
+        for hz in [1e-300, 1e-25, f64::MIN_POSITIVE, 1e-3, 2.0, 1e300, f64::MAX] {
+            let flash = Flash::new(hz, Some(u32::MAX), now).unwrap();
+            assert!((MIN_HALF..=MAX_HALF).contains(&flash.half), "{hz}");
+            // A limit that would overflow a Duration is simply never reached.
+            assert!(!flash.finished(now + Duration::from_secs(1)));
+            let _ = (flash.on(now + MAX_HALF), flash.next_change(now));
+        }
+        assert_eq!(Flash::new(2.0, None, now).unwrap().half, MIN_HALF);
+        for hz in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(Flash::new(hz, None, now).is_none(), "{hz}");
+        }
     }
 
     #[test]

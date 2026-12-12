@@ -453,6 +453,76 @@ pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> Cmd
     config.save().map_err(|e| e.to_string())
 }
 
+// ---- LED maps (see `perihub_core::ledmap`): which key each LED of a keyboard's per-key lighting is under. They only
+// name keys on the page, and are kept in PeriHub's settings; nothing is sent to a keyboard. ----
+
+fn led_map_device(key: &str) -> CmdResult<()> {
+    if perihub_core::ledmap::is_device_key(key) { Ok(()) } else { Err(format!("\"{key}\" is not a keyboard's USB id")) }
+}
+
+/// The LED maps to offer for a keyboard ("vvvv:pppp"), and the one used.
+#[tauri::command]
+pub fn led_maps(state: State<'_, AppState>, key: String) -> CmdResult<perihub_core::ledmap::Choices> {
+    led_map_device(&key)?;
+    let config = state.config.lock().unwrap();
+    perihub_core::ledmap::choices(perihub_core::ledmap::EVISION, &key, &config)
+        .ok_or_else(|| "no LED maps here".to_string())
+}
+
+/// A map in full, shipped or the user's own, to show it in the editor.
+#[tauri::command]
+pub fn led_map_get(state: State<'_, AppState>, id: String) -> CmdResult<perihub_core::ledmap::LedMap> {
+    let config = state.config.lock().unwrap();
+    perihub_core::ledmap::find(perihub_core::ledmap::EVISION, &id, &config)
+        .map(|(map, _)| map)
+        .ok_or_else(|| format!("there is no LED map \"{id}\""))
+}
+
+/// Picks the map a keyboard is named by, or none (the default). The page shows it at its next reading.
+#[tauri::command]
+pub fn led_map_select(state: State<'_, AppState>, key: String, id: Option<String>) -> CmdResult<()> {
+    led_map_device(&key)?;
+    let mut config = state.config.lock().unwrap();
+    perihub_core::ledmap::choose(&mut config, perihub_core::ledmap::EVISION, &key, id.as_deref())?;
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Keeps a map of the user's own (checked first) and picks it for the keyboard. Returns it as kept: its id may be new.
+#[tauri::command]
+pub fn led_map_save(
+    state: State<'_, AppState>,
+    key: String,
+    map: perihub_core::ledmap::LedMap,
+) -> CmdResult<perihub_core::ledmap::LedMap> {
+    led_map_device(&key)?;
+    let mut config = state.config.lock().unwrap();
+    let saved = perihub_core::ledmap::save_user(&mut config, map)?;
+    perihub_core::ledmap::choose(&mut config, perihub_core::ledmap::EVISION, &key, Some(&saved.id))?;
+    config.save().map_err(|e| e.to_string())?;
+    Ok(saved)
+}
+
+/// Deletes a map of the user's own.
+#[tauri::command]
+pub fn led_map_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let mut config = state.config.lock().unwrap();
+    perihub_core::ledmap::delete_user(&mut config, &id);
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Reads a map from text the user pasted, checked, without keeping it.
+#[tauri::command]
+pub fn led_map_parse(text: String) -> CmdResult<perihub_core::ledmap::LedMap> {
+    perihub_core::ledmap::LedMap::parse(&text)
+}
+
+/// A map as the text to send in an issue, checked first.
+#[tauri::command]
+pub fn led_map_text(map: perihub_core::ledmap::LedMap) -> CmdResult<String> {
+    map.validate()?;
+    Ok(map.to_json())
+}
+
 fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted) -> CmdResult<()> {
     let mut config = state.config.lock().unwrap();
     if wanted.is_empty() {
@@ -801,17 +871,26 @@ pub struct ProfilesInfo {
 
 /// App profiles and the focused app. Opening the page starts following the focused app,
 /// so it can be shown while setting up the rules.
+/// Off the main thread: on KDE asking whether the focused app can be detected takes up to 5 seconds, and a command
+/// that is not async would freeze the window and the tray meanwhile.
 #[tauri::command]
-pub fn profiles_get(app: AppHandle, state: State<'_, AppState>) -> ProfilesInfo {
-    crate::watch_focus(&app, &state.profiles);
-    let config = state.config.lock().unwrap();
-    ProfilesInfo {
-        support: focus::support(),
-        focused: state.profiles.focused(),
-        recent: state.profiles.recent_apps(),
-        profiles: config.app_profiles.clone(),
-        presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
-    }
+pub async fn profiles_get(app: AppHandle) -> CmdResult<ProfilesInfo> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        crate::watch_focus(&app, &state.profiles);
+        // Asked before the settings are locked, so that the other commands that need them do not wait for it.
+        let support = focus::support();
+        let config = state.config.lock().unwrap();
+        ProfilesInfo {
+            support,
+            focused: state.profiles.focused(),
+            recent: state.profiles.recent_apps(),
+            profiles: config.app_profiles.clone(),
+            presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// The games installed through Steam, the Epic Games Launcher, Lutris and Heroic, for suggesting rules.
@@ -1086,6 +1165,14 @@ mod tests {
         // Only stops the countdown that would undo a save.
         "logitech_keep_light_memory",
         "qmk_set_enabled",
+        // Only PeriHub's own settings: which key each LED of a keyboard is named after. Nothing is sent to a device.
+        "led_maps",
+        "led_map_get",
+        "led_map_select",
+        "led_map_save",
+        "led_map_delete",
+        "led_map_parse",
+        "led_map_text",
         "mouse_backups",
         "g300_info",
         "g300_keep_changes",
