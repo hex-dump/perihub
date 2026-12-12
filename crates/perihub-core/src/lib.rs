@@ -31,6 +31,7 @@ pub mod replay;
 pub mod report_devices;
 pub mod softmacro;
 pub mod sync;
+pub mod undo;
 pub mod usbcap;
 pub mod worker;
 pub mod writes;

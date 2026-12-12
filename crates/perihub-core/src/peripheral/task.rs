@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use super::{
     BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus,
@@ -19,6 +19,7 @@ use super::{
 use crate::config;
 use crate::error::{Error, Result};
 use crate::replay::{self, Event, Transcript};
+use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
 /// How a protocol reads and changes a device. A driver reaches the device only through [`Io`].
@@ -147,15 +148,10 @@ impl Identity {
     }
 }
 
-/// The interface counts down 15 seconds: the core undoes a change that was not kept a bit later.
-const UNDO_AFTER: Duration = Duration::from_secs(20);
-/// A change that was not kept is undone when the device is opened again, but not a day later.
-const PENDING_UNDO_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// The device's buttons change its active DPI level and profile: read again this often.
 const REFRESH: Duration = Duration::from_secs(5);
 const SETTINGS_FILE: &str = "settings.json";
 const RAW_FILE: &str = "answers.txt";
-const PENDING_FILE: &str = "pending-undo";
 /// What the driver kept from the first reading of the device (see [`Driver::first_reading`]).
 const FIRST_READING_FILE: &str = "first-reading.bin";
 
@@ -164,8 +160,8 @@ pub struct PeripheralTask {
     driver: Box<dyn Driver>,
     pub info: PeripheralInfo,
     backups: PathBuf,
-    /// Backup taken before the last change, to undo it.
-    last_backup: Option<String>,
+    /// The undo of the last change (see [`crate::undo`]).
+    undo: Undo,
     /// The last change was also saved to the device's memory: undoing it saves too.
     last_saved: bool,
     /// The profile in use when the last change was made: its undo writes to that profile only.
@@ -173,11 +169,12 @@ pub struct PeripheralTask {
     /// An undo was refused because the device is on another profile: no new change until it is done,
     /// or the new change would replace its backup.
     undo_waits_for: Option<u8>,
-    undo_at: Option<Instant>,
     last_refresh: Instant,
-    /// What the device's memory is taken to hold: the settings read when PeriHub connected, until
-    /// a save is kept. The undo of a save puts this back, not what a kept Apply left in RAM.
-    in_memory: Option<Settings>,
+    /// What the device's memory is taken to hold, for each profile (`None`: a device without profiles): the
+    /// settings read the first time PeriHub saw that profile active, until a save to it is kept. The undo of a save
+    /// puts this back, not what a kept Apply left in RAM, and never the settings of another profile: a device
+    /// switched from one profile to another with its button loads the other one's.
+    in_memory: BTreeMap<Option<u8>, Settings>,
     /// The calls of the first reading, and of the latest one, for the transcript.
     first_reading: Option<Vec<Event>>,
     latest_reading: Vec<Event>,
@@ -259,14 +256,13 @@ impl PeripheralTask {
             io,
             driver,
             info,
+            undo: Undo::new(backups.clone()),
             backups,
-            last_backup: None,
             last_saved: false,
             last_profile: None,
             undo_waits_for: None,
-            undo_at: None,
             last_refresh: Instant::now(),
-            in_memory: None,
+            in_memory: BTreeMap::new(),
             first_reading: None,
             latest_reading: Vec::new(),
             histories: BTreeMap::new(),
@@ -286,7 +282,9 @@ impl PeripheralTask {
             }
         );
         task.finish_pending_undo();
-        task.in_memory = task.info.readable.then(|| task.info.settings.clone());
+        // What the undo, if there was one, left: the memory now.
+        task.in_memory.clear();
+        task.note_memory();
         Ok(task)
     }
 
@@ -324,6 +322,14 @@ impl PeripheralTask {
         }
         self.info.transcript = self.transcript().to_json();
         self.last_refresh = Instant::now();
+        self.note_memory();
+    }
+
+    /// The first time a profile is seen active, its settings are what the memory holds for it.
+    fn note_memory(&mut self) {
+        if self.info.readable {
+            self.in_memory.entry(self.info.active_profile).or_insert_with(|| self.info.settings.clone());
+        }
     }
 
     /// Every call to the device in full: the first reading, and the latest one when it differs
@@ -499,17 +505,17 @@ impl PeripheralTask {
             )));
         }
         // Undoing a save puts back what the memory held, not what a kept Apply left in RAM.
-        let restore = if save { self.in_memory.clone().unwrap_or_else(|| before.clone()) } else { before.clone() };
+        // The profile's own: the device may have been switched to it since PeriHub connected (ASUS).
+        let restore = match self.in_memory.get(&self.info.active_profile) {
+            Some(memory) if save => memory.clone(),
+            _ => before.clone(),
+        };
         let id = self.backup(&restore)?;
+        // What the undo needs after a restart: whether to save too, and the profile it was made on.
         let profile = self.info.active_profile.map(|p| p.to_string()).unwrap_or_default();
-        std::fs::write(
-            self.backups.join(PENDING_FILE),
-            format!("{id}\n{}\n{profile}", if save { "save" } else { "change" }),
-        )?;
-        self.last_backup = Some(id);
+        self.undo.arm(id, &[if save { "save" } else { "change" }, &profile])?;
         self.last_saved = save;
         self.last_profile = self.info.active_profile;
-        self.undo_at = Some(Instant::now() + UNDO_AFTER);
         log::info!(
             "{} {}: changing {before:?} to {wanted:?}{}",
             self.info.brand,
@@ -552,17 +558,19 @@ impl PeripheralTask {
 
     /// The user checked the device after a change and keeps it.
     pub fn keep_changes(&mut self) {
-        if self.last_saved && self.undo_at.is_some() {
-            self.in_memory = Some(self.info.settings.clone());
+        if self.undo.keep() && self.last_saved {
+            if self.info.active_profile == self.last_profile {
+                self.in_memory.insert(self.last_profile, self.info.settings.clone());
+            } else {
+                // Read again the next time that profile is active.
+                self.in_memory.remove(&self.last_profile);
+            }
         }
-        self.undo_at = None;
-        let _ = std::fs::remove_file(self.backups.join(PENDING_FILE));
     }
 
     /// Puts back the settings from before the last change, and saves them if that change was saved.
     pub fn undo_last_change(&mut self) -> Result<PeripheralInfo> {
-        self.undo_at = None;
-        let id = self.last_backup.clone().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
+        let id = self.undo.begin()?;
         let saved: Settings = serde_json::from_slice(&config::read_backup_file_in(&self.backups, &id, SETTINGS_FILE)?)?;
         self.read()?;
         // The settings of one profile never go onto another: the backup and the pending undo stay
@@ -591,9 +599,8 @@ impl PeripheralTask {
         self.io.set_changes(allowed);
         sent?;
         self.read()?;
-        self.last_backup = None;
+        self.undo.done();
         self.undo_waits_for = None;
-        let _ = std::fs::remove_file(self.backups.join(PENDING_FILE));
         if self.info.settings != saved {
             return Err(Error::Protocol(format!("after the undo the device reads {:?}", self.info.settings)));
         }
@@ -601,47 +608,27 @@ impl PeripheralTask {
         Ok(self.info.clone())
     }
 
-    /// When the device is opened: a change that was neither kept nor undone is undone now. A day
-    /// later the backup is too old to put back blindly.
+    /// When the device is opened: a change that was neither kept nor undone is undone now.
     fn finish_pending_undo(&mut self) {
-        let path = self.backups.join(PENDING_FILE);
-        let Ok(text) = std::fs::read_to_string(&path) else { return };
-        let mut lines = text.lines();
-        let id = lines.next().unwrap_or_default().trim().to_string();
-        let saved = lines.next() == Some("save");
-        // Missing in a pending undo written before PeriHub kept the profile: no check then.
-        let profile = lines.next().and_then(|l| l.trim().parse().ok());
-        let stamp = id.split('-').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        if now.saturating_sub(stamp) > PENDING_UNDO_MAX_AGE.as_secs() {
-            log::warn!(
-                "a change to the {} that was not kept is too old to undo now: backup {id} left alone",
-                self.info.model
-            );
-            let _ = std::fs::remove_file(&path);
-            return;
-        }
-        // In read-only mode the undo waits, with its backup, for a connection that may send it.
-        if !self.io.granted() || crate::writes::read_only() {
-            self.info.pending_undo = true;
-            return;
-        }
-        log::warn!(
-            "a change to the {} was not kept before PeriHub closed or it was unplugged: undoing it",
-            self.info.model
-        );
-        self.last_backup = Some(id);
-        self.last_saved = saved;
-        self.last_profile = profile;
-        if let Err(e) = self.undo_last_change() {
-            log::warn!("{} undo failed: {e}", self.info.model);
+        let who = format!("{} {}", self.info.brand, self.info.model);
+        match self.undo.on_open(self.io.granted(), &who) {
+            Opened::Nothing => {}
+            Opened::Waits => self.info.pending_undo = true,
+            Opened::Undo(extra) => {
+                self.last_saved = extra.first().is_some_and(|l| l == "save");
+                // Missing in a pending undo written before PeriHub kept the profile: no check then.
+                self.last_profile = extra.get(1).and_then(|l| l.parse().ok());
+                if let Err(e) = self.undo_last_change() {
+                    log::warn!("{} undo failed: {e}", self.info.model);
+                }
+            }
         }
     }
 }
 
 impl DeviceTask for PeripheralTask {
     fn tick(&mut self) -> Result<Duration> {
-        if self.undo_at.is_some_and(|at| Instant::now() >= at) {
+        if self.undo.due() {
             log::warn!("a change to the {} was not kept: undoing it", self.info.model);
             if let Err(e) = self.undo_last_change() {
                 log::warn!("{} undo failed: {e}", self.info.model);
@@ -651,10 +638,7 @@ impl DeviceTask for PeripheralTask {
             // A device that stops answering is gone: the manager opens it again when it is back.
             self.read()?;
         }
-        Ok(match self.undo_at {
-            Some(at) => REFRESH.min(at.saturating_duration_since(Instant::now())),
-            None => REFRESH,
-        })
+        Ok(self.undo.wait(REFRESH))
     }
 }
 
@@ -687,9 +671,9 @@ impl PeripheralTask {
         &self.backups
     }
     pub(crate) fn expire_undo(&mut self) {
-        self.undo_at = Some(Instant::now());
+        self.undo.expire();
     }
     pub(crate) fn undo_pending(&self) -> bool {
-        self.backups.join(PENDING_FILE).exists()
+        self.undo.mark_path().exists()
     }
 }
