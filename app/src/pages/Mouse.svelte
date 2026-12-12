@@ -88,11 +88,20 @@
   /** Saves are possible on this connection, and read-only mode is off. */
   const writable = $derived(!!info?.writable && !readOnly.on);
 
-  /** Connected over Bluetooth Low Energy: read, never changed (the core refuses every change). */
+  /** Connected over Bluetooth Low Energy: experimental on a tested memory format, read-only otherwise (the core says
+   * which with `experimental`). */
   const overBluetooth = $derived(typeof info?.bluetooth === "number");
 
-  /** Saves over the radio are accepted apart from saves with the cable. */
-  const warrantyKey = $derived(info ? (info.receiver ? `${info.product_id}-radio` : info.product_id) : 0);
+  /** Saves over the radio, and over Bluetooth, are accepted apart from saves with the cable. */
+  const warrantyKey = $derived(
+    info
+      ? overBluetooth
+        ? `${info.product_id}-bluetooth`
+        : info.receiver
+          ? `${info.product_id}-radio`
+          : info.product_id
+      : 0,
+  );
 
   /** Runs a write, after the "No warranty" box the first time a save to the mouse is experimental. */
   function guarded(action: string, write: () => Promise<void>) {
@@ -401,10 +410,15 @@
     {/if}
   {/each}
 {/if}
-{#if info && overBluetooth}
+{#if info && overBluetooth && info.experimental}
+  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expBt.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.expBt.title")}</b> {t("mouse.page.expBt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+  </ExperimentalNotice>
+{:else if info && overBluetooth}
   <ExperimentalNotice lead={t("mouse.page.bt.lead")} summary={t("mouse.page.bt.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
-    <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { model: info.model })}
+    <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
   </ExperimentalNotice>
 {:else if info?.experimental && info.receiver}
   <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expRadio.summary")}>
@@ -452,6 +466,7 @@
       sectorSize={info.onboard.sector_size}
       action={pendingWrite.action}
       receiver={info.receiver}
+      bluetooth={overBluetooth}
       onconfirm={confirmWrite}
       onclose={() => (pendingWrite = null)}
     />

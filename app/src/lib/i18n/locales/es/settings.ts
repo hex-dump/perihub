@@ -244,7 +244,7 @@ export default {
   "settings.appProfiles.notSure": " · sin seguridad",
   "settings.appProfiles.needPreset": "Para cambiar la iluminación del teclado, primero guarda una iluminación en la página del Apex 3 TKL (Lighting → Saved lightings).",
   "settings.appProfiles.disabledSkipped": "Las reglas asignadas a un perfil desactivado se omiten: activa el perfil en la página del ratón o elige uno activado.",
-  "settings.appProfiles.bluetooth": "PeriHub solo lee un ratón por Bluetooth, así que aquí no se puede cambiar el perfil del {model}. Usa su receptor LIGHTSPEED o el cable USB.",
+  "settings.appProfiles.bluetooth": "PeriHub cambia el perfil de un ratón por Bluetooth solo cuando su formato de memoria está probado, así que aquí no se puede cambiar el perfil del {model}. Usa su receptor LIGHTSPEED o el cable USB.",
   "settings.appProfiles.untested": "PeriHub cambia los perfiles por sí mismo solo en ratones cuyo formato de memoria está probado, así que aún no se puede cambiar aquí el perfil del {model}.",
   "settings.appProfiles.reading": "Leyendo los perfiles por aplicación…",
   "settings.appProfiles.dontChange": "No cambiar",

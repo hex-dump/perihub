@@ -4,7 +4,7 @@
   // without saving it to the device's memory, always under a warning; Save to memory asks for the
   // No warranty box the first time. Every change is undone unless kept.
   import { onDestroy } from "svelte";
-  import { api, errorText, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
+  import { api, errorText, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { peripheralTest } from "../lib/testReport";
   import DeviceHead from "../components/DeviceHead.svelte";
@@ -18,6 +18,9 @@
   import BlindSettings from "../components/BlindSettings.svelte";
   import KeyboardDeck from "../components/KeyboardDeck.svelte";
   import PerKeyColors from "../components/PerKeyColors.svelte";
+  import LedMapPicker from "../components/LedMapPicker.svelte";
+  import LedMapEditor from "../components/LedMapEditor.svelte";
+  import { advance, assignKey, flatKeys, ledKeyAction, ledKeyUsage, onlyLed, withKeys } from "../lib/ledMap";
   import { isOff, ledByUsage, peripheralSize, usageOfAction } from "../lib/keyboardColors";
   import { keyActionLabel, type KeyCap } from "../lib/keys";
   import KeyRemap from "../components/KeyRemap.svelte";
@@ -76,6 +79,8 @@
     live = null;
     draft = null;
     confirmKeep = false;
+    session = null;
+    identifying = false;
   });
 
   const timer = setInterval(() => {
@@ -134,6 +139,7 @@
 
   async function keep() {
     confirmKeep = false;
+    identifying = false;
     try {
       if (info) await api.peripheralKeepChanges(info.key);
       message = t("devices.peripheral.kept");
@@ -144,6 +150,7 @@
 
   function undo() {
     confirmKeep = false;
+    identifying = false;
     if (!info) return;
     const key = info.key;
     return run(t("devices.peripheral.puttingBack"), async () => {
@@ -176,8 +183,63 @@
     if (shown?.polling_hz) m.push({ label: t("devices.common.polling"), value: t("devices.common.hz", { hz: shown.polling_hz }) });
     return m;
   });
-  /** Keyboards: which LED lights each drawn key, where the keyboard's LED map names it. */
-  const ledMap = $derived(ledByUsage(info?.limits.key_colors?.keys));
+  /** The LED map editor: the map being edited and the LED picked in it; null when it is closed. */
+  let session = $state<{ map: LedMap; led: number } | null>(null);
+  /** The last change lit one LED alone, to find its key: the dialog says what to look at. */
+  let identifying = $state(false);
+  /** Keyboards: which LED lights each drawn key, where the keyboard's LED map names it (the map being edited, while
+   * the editor is open). */
+  const ledMap = $derived(
+    ledByUsage(session ? flatKeys(session.map).map(ledKeyAction) : info?.limits.key_colors?.keys),
+  );
+  const mapInfo = $derived(info?.limits.key_colors?.map);
+  /** One LED can be lit alone: the colours per key are changed from this page, and the mode that shows them is known. */
+  const canLight = $derived(
+    !!info?.editable && !!info.limits.key_colors && info.limits.key_colors.show_mode !== undefined && (shown?.key_colors?.length ?? 0) > 0 && !confirmKeep && !readOnly.on,
+  );
+
+  async function startEdit() {
+    if (!mapInfo || !info) return;
+    try {
+      const map = await api.ledMapGet(mapInfo.id);
+      session = { map: { ...map, controllers: [info.key], verified: false }, led: 0 };
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  /** The key clicked on the drawing goes under the LED picked in the editor. */
+  function assignCap(cap: KeyCap) {
+    if (!session) return;
+    const next = assignKey(flatKeys(session.map), session.led, cap.usage);
+    session = { map: withKeys(session.map, next), led: advance(next, session.led, cap.usage) };
+  }
+
+  /** Lights one LED, the others off: the same colours-per-key change as any other, behind the same warning and undo. */
+  function identifyLed(led: number) {
+    const limits = info?.limits.key_colors;
+    if (!limits || limits.show_mode === undefined) return;
+    edit((s) => {
+      s.key_colors = onlyLed(s.key_colors?.length ?? 0, led);
+      s.leds[0].mode = limits.show_mode!;
+    });
+    identifying = true;
+    saveToMemory();
+  }
+
+  async function reread() {
+    if (!info) return;
+    try {
+      live = await api.peripheralInfo(info.key);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  async function mapSaved() {
+    session = null;
+    await reread();
+  }
   const keyColors = $derived(shown?.key_colors ?? []);
   /** Colours per key can be changed from the drawing. */
   const paintable = $derived(!!info?.editable && !!info.limits.key_colors && keyColors.length > 0);
@@ -185,6 +247,8 @@
   let pickedKey = $state<number | null>(null);
   let fillColor = $state("#ffffff");
   const pickedLed = $derived(pickedKey === null ? undefined : ledMap.get(pickedKey));
+  /** What the user chose for the all-LEDs grid; null until they do, then the computed default applies. */
+  let allLedsOpen = $state<boolean | null>(null);
   /** LEDs the drawing does not show: no source names their key, or the key is not on this layout. */
   const offDrawing = $derived.by(() => {
     const drawn = new Set(drawnCaps.map((c) => c.usage));
@@ -249,9 +313,11 @@
 
   {#if confirmKeep}
     <KeepChangesDialog model={info.model} undoText={t("devices.peripheral.undoText")}
-      checkText={info.kind === "keyboard"
-        ? info.limits.keys ? t("devices.peripheral.checkKeys") : t("devices.peripheral.checkLighting")
-        : t("devices.peripheral.checkMouse")}
+      checkText={identifying
+        ? t("ledMap.checkIdentify")
+        : info.kind === "keyboard"
+          ? info.limits.keys ? t("devices.peripheral.checkKeys") : t("devices.peripheral.checkLighting")
+          : t("devices.peripheral.checkMouse")}
       onkeep={keep} onundo={undo} />
   {/if}
   {#if asking}
@@ -274,17 +340,26 @@
       detected={peripheralSize(info)}
       bind:caps={drawnCaps}
       led={keyColors.length ? keyLed : undefined}
-      note={paintable
-        ? t("devices.kb.coloursEdit")
-        : keyColors.length && ledMap.size
-          ? t("devices.kb.coloursRead")
-          : t("devices.kb.coloursUnknown")}
-      selected={paintable ? pickedKey : null}
-      selectable={(cap) => ledMap.has(cap.usage)}
+      note={session
+        ? t("ledMap.editor.drawingNote")
+        : paintable
+          ? t("devices.kb.coloursEdit")
+          : keyColors.length && ledMap.size
+            ? t("devices.kb.coloursRead")
+            : t("devices.kb.coloursUnknown")}
+      selected={session ? ledKeyUsage(flatKeys(session.map)[session.led]) : paintable ? pickedKey : null}
+      selectable={(cap) => !!session || ledMap.has(cap.usage)}
       describe={keyNote}
       disabled={!!busy}
-      onselect={paintable ? (cap) => (pickedKey = cap.usage) : undefined}
+      onselect={session ? assignCap : paintable ? (cap) => (pickedKey = cap.usage) : undefined}
     >
+      {#if mapInfo}
+        <LedMapPicker deviceKey={info.key} current={mapInfo} disabled={!!busy} editing={!!session} onchange={reread} onedit={startEdit} />
+        {#if session}
+          <LedMapEditor deviceKey={info.key} deviceName={name} bind:map={session.map} bind:led={session.led} {canLight}
+            disabled={!!busy} onlight={identifyLed} onsaved={mapSaved} oncancel={() => (session = null)} />
+        {/if}
+      {/if}
       {#if keyColors.length}
         <p class="small muted">{perKeyMode ? t("devices.perKey.introMode", { mode: perKeyMode }) : t("devices.perKey.intro")}{info.limits.key_colors ? ` ${info.limits.key_colors.note}` : ""}</p>
       {/if}
@@ -304,8 +379,8 @@
         </div>
       {/if}
       {#if keyColors.length}
-        <details class="all-leds" open={offDrawing > keyColors.length / 2}>
-          <summary class="small">{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
+        <details class="all-leds" open={allLedsOpen ?? offDrawing > keyColors.length / 2}>
+          <summary class="small" onclick={() => (allLedsOpen = !(allLedsOpen ?? offDrawing > keyColors.length / 2))}>{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
           <PerKeyColors colors={keyColors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy} bare
             onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
             onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />

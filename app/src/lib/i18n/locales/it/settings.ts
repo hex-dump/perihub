@@ -244,7 +244,7 @@ export default {
   "settings.appProfiles.notSure": " · da verificare",
   "settings.appProfiles.needPreset": "Per cambiare l’illuminazione della tastiera, salva prima una configurazione nella pagina Apex 3 TKL (Illuminazione → Illuminazioni salvate).",
   "settings.appProfiles.disabledSkipped": "Le regole con profili disabilitati vengono ignorate. Abilita il profilo nella pagina Mouse o scegline uno abilitato.",
-  "settings.appProfiles.bluetooth": "Via Bluetooth PeriHub legge soltanto il mouse, quindi qui non può cambiare il profilo di {model}. Usa il ricevitore LIGHTSPEED o il cavo USB.",
+  "settings.appProfiles.bluetooth": "PeriHub cambia il profilo di un mouse via Bluetooth solo se il suo formato di memoria è stato provato, quindi qui non si può cambiare il profilo di {model}. Usa il ricevitore LIGHTSPEED o il cavo USB.",
   "settings.appProfiles.untested": "PeriHub cambia automaticamente i profili solo sui mouse con un formato di memoria già testato. Qui non è ancora possibile cambiare il profilo di {model}.",
   "settings.appProfiles.reading": "Lettura dei profili per app…",
   "settings.appProfiles.dontChange": "Non cambiare",
