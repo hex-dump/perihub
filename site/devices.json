@@ -574,6 +574,20 @@
       }
     },
     {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G515 LS TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g515-ls-tkl.html",
+      "usb_ids": [
+        "046d:c355"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "lightspeed",
       "brand": "Logitech",
       "name": "LIGHTSPEED receiver",
@@ -5409,6 +5423,21 @@
       "page": "devices/cooler-master-mm730.html",
       "usb_ids": [
         "2516:0165"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "k55-rgb",
+      "brand": "Corsair",
+      "name": "K55 RGB",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/corsair-k55-rgb.html",
+      "usb_ids": [
+        "1b1c:1b3d"
       ],
       "linux": {
         "kind": "interface",

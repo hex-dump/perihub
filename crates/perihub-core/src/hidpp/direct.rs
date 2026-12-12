@@ -92,6 +92,20 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: true,
     },
+    // The G515 LS TKL on its USB cable: the id (0xC355) comes from OpenRGB's list of Logitech devices (a #define only,
+    // GPL-2.0, facts only); no report or capture of one on a cable has reached PeriHub. Its LIGHTSPEED id is 0x40b4 (issue
+    // #253). Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so the keyboard is only
+    // read, and its test report says what its interfaces hold.
+    DirectModel {
+        product_id: 0xC355,
+        name: "G515 LS TKL",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
 ];
 
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
@@ -381,6 +395,9 @@ mod tests {
         // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
+        // Issue #253: the G515 LS TKL on its cable (the id is OpenRGB's): read only, on the G815's layout.
+        let g515 = find(0xC355).unwrap();
+        assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, false));
     }
 
     #[test]

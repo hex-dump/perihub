@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { t } from "./lib/i18n/index.svelte";
+  import { currentLanguage, t } from "./lib/i18n/index.svelte";
   import { api, errorText, type DeviceStatus } from "./lib/api";
   import { uniqueBy } from "./lib/unique";
-  import { updates } from "./lib/updates.svelte";
+  import { dismissNotice, openNotice, updates } from "./lib/updates.svelte";
+  import UpdateNotice from "./components/UpdateNotice.svelte";
   import { followReadOnly, readOnly, setReadOnly } from "./lib/readOnly.svelte";
   import Keyboard from "./pages/Keyboard.svelte";
   import AppProfiles from "./pages/AppProfiles.svelte";
@@ -28,8 +29,10 @@
   import { notesToShow } from "./lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
   import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
+  import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
+  import { handOverUnfinished, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
 
   type Page =
     | "keyboard"
@@ -112,9 +115,11 @@
 
   /** The device the "Test my device" wizard starts with, when the prompt for an unconfirmed device opened it. */
   let wizardStart = $state<string | null>(null);
+  /** And the step the prompt asks for: what this computer has not sent for that device yet. */
+  let wizardStartAt = $state<MissingStep | null>(null);
 
   function go(next: Page, nextTab?: string) {
-    if (next !== "wizard") wizardStart = null;
+    if (next !== "wizard") wizardStart = wizardStartAt = null;
     page = next;
     tab = nextTab;
     history.replaceState(null, "", nextTab ? `#${next}:${nextTab}` : `#${next}`);
@@ -250,13 +255,47 @@
     }
   });
 
+  /** What the prompt asks for: the whole report the first time, then only the one thing still missing. */
+  function promptText(d: Unconfirmed): string {
+    switch (d.missing) {
+      case "questions":
+        return t("shell.prompt.questions", { name: d.name });
+      case "save":
+        return t("shell.prompt.save", { name: d.name });
+      case "replug":
+        return t("shell.prompt.replug", { name: d.name });
+      case "undo":
+        return t("shell.prompt.undo", { name: d.name });
+      default:
+        return t("shell.prompt.text", { name: d.name });
+    }
+  }
+
   /** The wizard is the guided way to send the report: it opens with the device picked and read. */
   function testPrompted() {
     if (!prompt) return;
     wizardStart = prompt.candidate.id;
+    wizardStartAt = prompt.missing;
     promptKey = null;
     go("wizard");
   }
+
+  // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): PeriHub puts its old
+  // value back as soon as its device is there, also with no window (save_test.rs), and keeps what it did for this
+  // window to say, in a notice each, until it is closed.
+  let unfinished = $state<{ id: number; kind: "ok" | "warn" | "error"; text: string }[]>([]);
+  let unfinishedId = 0;
+  function showUnfinished(results: UnfinishedResult[]) {
+    for (const r of results) {
+      const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
+      unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
+    }
+  }
+  // The tray and the notifications have no window of their own to read the language from: tell them
+  // at start and whenever it changes (they keep it for the next start).
+  $effect(() => {
+    api.setLanguage(currentLanguage()).catch(() => {});
+  });
 
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
@@ -277,6 +316,12 @@
     api.updateJustInstalled().then((v) => v && (updates.installed = v));
     const unlistenUpdate = api.onUpdate((u) => (updates.available = u));
     const unlistenProgress = api.onUpdateProgress((p) => (updates.progress = p));
+    // The notes an older PeriHub kept here go to PeriHub first, then what it did while there was no window.
+    handOverUnfinished(api)
+      .catch(() => {})
+      .then(() => api.saveTestWindowOpen())
+      .then(showUnfinished, () => {});
+    const unlistenSaveTest = api.onSaveTestResults(() => void api.saveTestResults().then(showUnfinished, () => {}));
     const onHash = () => {
       const [next, nextTab] = fromHash();
       page = next ?? (loaded ? firstPage() : null);
@@ -289,6 +334,7 @@
       stopReadOnly();
       unlistenUpdate.then((fn) => fn());
       unlistenProgress.then((fn) => fn());
+      unlistenSaveTest.then((fn) => fn());
       unlisten.then((fn) => fn());
       window.removeEventListener("hashchange", onHash);
     };
@@ -521,7 +567,7 @@
       class:active={page === "wizard"}
       aria-current={page === "wizard" ? "page" : undefined}
       onclick={() => {
-        wizardStart = null;
+        wizardStart = wizardStartAt = null;
         go("wizard");
       }}
     >
@@ -557,11 +603,21 @@
       {#if prompt}
         <div class="notice info row confirm" role="region" aria-label={t("shell.prompt.region")}>
           <span class="grow">
-            {t("shell.prompt.text", { name: prompt.name })}
+            {promptText(prompt)}
           </span>
-          <button class="tiny" onclick={testPrompted}>{t("shell.prompt.send")}</button>
+          <button class="tiny" onclick={testPrompted}>{prompt.missing === "all" ? t("shell.prompt.send") : t("shell.prompt.continue")}</button>
           <button class="ghost tiny" aria-label={t("shell.prompt.dismiss")} onclick={() => (promptKey = null)}><Icon name="close" /></button>
         </div>
+      {/if}
+      {#each unfinished as n (n.id)}
+        <div class="notice row save-test-unfinished {n.kind}" role={n.kind === "ok" ? "status" : "alert"}>
+          <span class="grow">{n.text}</span>
+          <button class="tiny" onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
+        </div>
+      {/each}
+      {#if openNotice()}
+        {@const found = openNotice()!}
+        <UpdateNotice info={found} ondismiss={() => dismissNotice(found.version)} />
       {/if}
       {#if updates.installed && !whatsNew}
         <div class="notice ok row updated">
@@ -645,7 +701,7 @@
         <!-- Until the devices were looked at, "no device found" would be a guess. -->
         {#if loaded}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
       {:else if page === "wizard"}
-        {#key wizardStart}<TestWizard {status} start={wizardStart} />{/key}
+        {#key wizardStart}<TestWizard {status} start={wizardStart} startAt={wizardStartAt} />{/key}
       {:else if page === "tester"}
         <MouseTester />
       {:else if page === "profiles"}

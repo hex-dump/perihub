@@ -142,6 +142,7 @@
   ];
 
   function seconds(s: number): string {
+    if (s >= 0xffff) return t("devices.lights.memNever");
     if (s < 60) return t("devices.logitech.sec", { s });
     const rest = s % 60;
     return rest ? t("devices.logitech.minSec", { m: Math.floor(s / 60), s: rest }) : t("devices.logitech.min", { m: Math.floor(s / 60) });
@@ -324,13 +325,13 @@
         {/if}
       {/if}
       {#if hasGkeys}
-        <Section title="G keys" note="Experimental: in RAM while PeriHub runs, not saved">
+        <Section title={t("devices.keyGroup.gKeys")} note={t("devices.gkeys.note")}>
           {#if !open}
-            <p class="muted">The {name} is asleep: press a key or turn it on to use its G keys.</p>
+            <p class="muted">{t("devices.gkeys.asleep", { name })}</p>
           {:else if live?.gkeys}
             <LogitechGKeys receiverId={receiver!.product_id} device={device!} {live} changed={refresh} />
           {:else}
-            <p class="muted">Reading the G keys…</p>
+            <p class="muted">{t("devices.gkeys.reading")}</p>
           {/if}
         </Section>
       {/if}
@@ -352,7 +353,7 @@
         {/if}
       </Section>
 
-      <Section title="What PeriHub read">
+      <Section title={t("devices.logitech.whatRead")}>
         <dl>
           <dt>{t("devices.common.firmware")}</dt><dd>{device.firmware.join(", ") || t("devices.common.notRead")}</dd>
           <dt>HID++</dt><dd>{device.protocol}</dd>
@@ -402,6 +403,7 @@
 {/if}
 
 {#snippet lightsBody(lighting: NonNullable<UnsupportedReceiverDevice["lighting"]>, now: LogitechLive["lighting"] | undefined)}
+  {@const kept = live?.light_memory?.current}
   <dl>
     {#if lighting.brightness}
       <dt>{t("devices.lighting.brightness")}</dt>
@@ -417,7 +419,7 @@
       <dd>{[...new Set(zone.effects.map((e) => effectName(e.id)))].join(", ") || t("devices.logitech.noEffects")}</dd>
     {/each}
     {#if lighting.keys.length}<dt>{t("devices.logitech.perKey")}</dt><dd>{t("devices.logitech.keysN", { n: lighting.keys.length })}</dd>{/if}
-    {#each [["devices.logitech.startupEffect", lighting.effects?.startup], ["devices.logitech.shutdownEffect", lighting.effects?.shutdown]] as const as [label, effect] (label)}
+    {#each [["devices.logitech.startupEffect", kept?.startup ?? lighting.effects?.startup], ["devices.logitech.shutdownEffect", kept?.shutdown ?? lighting.effects?.shutdown]] as const as [label, effect] (label)}
       {#if effect}
         <dt>{t(label)}</dt>
         <dd class="row colors">
@@ -426,12 +428,14 @@
         </dd>
       {/if}
     {/each}
-    {#if lighting.effects?.idle_s != null}
+    {#if (kept?.idle_s ?? lighting.effects?.idle_s) != null}
+      {@const idle = (kept?.idle_s ?? lighting.effects?.idle_s)!}
+      {@const sleep = kept?.sleep_s ?? lighting.effects?.sleep_s}
       <dt>{t("devices.logitech.idle")}</dt>
       <dd>
-        {lighting.effects.sleep_s != null
-          ? t("devices.logitech.dimsAfterOff", { idle: seconds(lighting.effects.idle_s), sleep: seconds(lighting.effects.sleep_s) })
-          : t("devices.logitech.dimsAfter", { idle: seconds(lighting.effects.idle_s) })}
+        {sleep != null
+          ? t("devices.logitech.dimsAfterOff", { idle: seconds(idle), sleep: seconds(sleep) })
+          : t("devices.logitech.dimsAfter", { idle: seconds(idle) })}
       </dd>
     {/if}
     {#if lighting.layout != null}<dt>{t("devices.layoutBar.layoutName")}</dt><dd>{layoutName(lighting.layout)}</dd>{/if}

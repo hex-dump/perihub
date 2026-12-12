@@ -12,9 +12,10 @@ use perihub_core::hidpp::buttons::ButtonRule;
 use perihub_core::hidpp::controls::{ControlChange, ControlsWanted};
 use perihub_core::hidpp::gkeys::GKeySettings;
 use perihub_core::hidpp::host::Look;
+use perihub_core::hidpp::light_memory::LightMemory;
 use perihub_core::hidpp::profile::{LedEffect, ProfileSettings};
 use perihub_core::keyboard::{Keymap, KeymapRestore};
-use perihub_core::logitech::LogitechLive;
+use perihub_core::logitech::{LightMemoryLive, LogitechLive};
 use perihub_core::mouse::{MouseLive, MouseRestore, MouseState};
 use perihub_core::peripheral::{BlindValue, PeripheralInfo, Settings};
 use perihub_core::writes::WriteEntry;
@@ -400,6 +401,45 @@ pub async fn logitech_set_brightness(
     blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.set_brightness(value))).await
 }
 
+/// Saves a keyboard's startup and shutdown effects and light timers to its own memory (experimental). Read back,
+/// and undone unless kept.
+#[tauri::command]
+pub async fn logitech_save_light_memory(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+    change: LightMemory,
+) -> CmdResult<LightMemoryLive> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.save_light_memory(change))).await
+}
+
+/// The user keeps what a keyboard saved to its lighting memory: the core stops counting down to undo it.
+#[tauri::command]
+pub async fn logitech_keep_light_memory(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
+    let manager = state.manager.clone();
+    blocking(move || {
+        manager.logitech(receiver_id, slot)?.call(|d| {
+            d.keep_light_memory();
+            Ok(())
+        })
+    })
+    .await
+}
+
+/// Puts back what a keyboard kept of its lighting before the saves that were not kept.
+#[tauri::command]
+pub async fn logitech_undo_light_memory(
+    state: State<'_, AppState>,
+    receiver_id: u16,
+    slot: u8,
+) -> CmdResult<LightMemoryLive> {
+    writes_allowed()?;
+    let manager = state.manager.clone();
+    blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.undo_light_memory())).await
+}
+
 /// Turns a keyboard with a raw HID collection on or off as a VIA keyboard ("vvvv:pppp"). PeriHub
 /// opens it, or closes it, at its next look at the devices.
 #[tauri::command]
@@ -413,6 +453,76 @@ pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> Cmd
     config.save().map_err(|e| e.to_string())
 }
 
+// ---- LED maps (see `perihub_core::ledmap`): which key each LED of a keyboard's per-key lighting is under. They only
+// name keys on the page, and are kept in PeriHub's settings; nothing is sent to a keyboard. ----
+
+fn led_map_device(key: &str) -> CmdResult<()> {
+    if perihub_core::ledmap::is_device_key(key) { Ok(()) } else { Err(format!("\"{key}\" is not a keyboard's USB id")) }
+}
+
+/// The LED maps to offer for a keyboard ("vvvv:pppp"), and the one used.
+#[tauri::command]
+pub fn led_maps(state: State<'_, AppState>, key: String) -> CmdResult<perihub_core::ledmap::Choices> {
+    led_map_device(&key)?;
+    let config = state.config.lock().unwrap();
+    perihub_core::ledmap::choices(perihub_core::ledmap::EVISION, &key, &config)
+        .ok_or_else(|| "no LED maps here".to_string())
+}
+
+/// A map in full, shipped or the user's own, to show it in the editor.
+#[tauri::command]
+pub fn led_map_get(state: State<'_, AppState>, id: String) -> CmdResult<perihub_core::ledmap::LedMap> {
+    let config = state.config.lock().unwrap();
+    perihub_core::ledmap::find(perihub_core::ledmap::EVISION, &id, &config)
+        .map(|(map, _)| map)
+        .ok_or_else(|| format!("there is no LED map \"{id}\""))
+}
+
+/// Picks the map a keyboard is named by, or none (the default). The page shows it at its next reading.
+#[tauri::command]
+pub fn led_map_select(state: State<'_, AppState>, key: String, id: Option<String>) -> CmdResult<()> {
+    led_map_device(&key)?;
+    let mut config = state.config.lock().unwrap();
+    perihub_core::ledmap::choose(&mut config, perihub_core::ledmap::EVISION, &key, id.as_deref())?;
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Keeps a map of the user's own (checked first) and picks it for the keyboard. Returns it as kept: its id may be new.
+#[tauri::command]
+pub fn led_map_save(
+    state: State<'_, AppState>,
+    key: String,
+    map: perihub_core::ledmap::LedMap,
+) -> CmdResult<perihub_core::ledmap::LedMap> {
+    led_map_device(&key)?;
+    let mut config = state.config.lock().unwrap();
+    let saved = perihub_core::ledmap::save_user(&mut config, map)?;
+    perihub_core::ledmap::choose(&mut config, perihub_core::ledmap::EVISION, &key, Some(&saved.id))?;
+    config.save().map_err(|e| e.to_string())?;
+    Ok(saved)
+}
+
+/// Deletes a map of the user's own.
+#[tauri::command]
+pub fn led_map_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let mut config = state.config.lock().unwrap();
+    perihub_core::ledmap::delete_user(&mut config, &id);
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Reads a map from text the user pasted, checked, without keeping it.
+#[tauri::command]
+pub fn led_map_parse(text: String) -> CmdResult<perihub_core::ledmap::LedMap> {
+    perihub_core::ledmap::LedMap::parse(&text)
+}
+
+/// A map as the text to send in an issue, checked first.
+#[tauri::command]
+pub fn led_map_text(map: perihub_core::ledmap::LedMap) -> CmdResult<String> {
+    map.validate()?;
+    Ok(map.to_json())
+}
+
 fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted) -> CmdResult<()> {
     let mut config = state.config.lock().unwrap();
     if wanted.is_empty() {
@@ -424,7 +534,7 @@ fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted)
     config.save().map_err(|e| e.to_string())
 }
 
-fn save_logitech_dpi(state: &AppState, key: String, dpi: Option<u16>) -> CmdResult<()> {
+pub(crate) fn save_logitech_dpi(state: &AppState, key: String, dpi: Option<u16>) -> CmdResult<()> {
     let mut config = state.config.lock().unwrap();
     match dpi {
         Some(dpi) => config.logitech_dpi.insert(key.clone(), dpi),
@@ -561,7 +671,7 @@ pub async fn g300_undo_last_write(state: State<'_, AppState>) -> CmdResult<G300I
 // ---- Mice and keyboards of other brands (experimental) ----
 
 /// Keeps the status the interface shows in step with a device of another brand.
-fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
+pub(crate) fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
     let manager = &app.state::<AppState>().manager;
     manager.peripheral_changed(info);
     let _ = app.emit("devices-changed", manager.status());
@@ -761,17 +871,26 @@ pub struct ProfilesInfo {
 
 /// App profiles and the focused app. Opening the page starts following the focused app,
 /// so it can be shown while setting up the rules.
+/// Off the main thread: on KDE asking whether the focused app can be detected takes up to 5 seconds, and a command
+/// that is not async would freeze the window and the tray meanwhile.
 #[tauri::command]
-pub fn profiles_get(app: AppHandle, state: State<'_, AppState>) -> ProfilesInfo {
-    crate::watch_focus(&app, &state.profiles);
-    let config = state.config.lock().unwrap();
-    ProfilesInfo {
-        support: focus::support(),
-        focused: state.profiles.focused(),
-        recent: state.profiles.recent_apps(),
-        profiles: config.app_profiles.clone(),
-        presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
-    }
+pub async fn profiles_get(app: AppHandle) -> CmdResult<ProfilesInfo> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        crate::watch_focus(&app, &state.profiles);
+        // Asked before the settings are locked, so that the other commands that need them do not wait for it.
+        let support = focus::support();
+        let config = state.config.lock().unwrap();
+        ProfilesInfo {
+            support,
+            focused: state.profiles.focused(),
+            recent: state.profiles.recent_apps(),
+            profiles: config.app_profiles.clone(),
+            presets: config.lighting_presets.iter().map(|p| p.name.clone()).collect(),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// The games installed through Steam, the Epic Games Launcher, Lutris and Heroic, for suggesting rules.
@@ -815,6 +934,10 @@ pub struct AppSettings {
     /// The package manager that installed PeriHub and updates it, such as Scoop: read only.
     #[serde(default)]
     package_manager: Option<String>,
+    /// How a Linux copy that cannot update itself was installed (deb, rpm, appimage, flatpak): it only
+    /// gets a notice about new versions. Read only.
+    #[serde(default)]
+    update_notice: Option<crate::updates::PackageKind>,
     /// Folder of the log file: read only.
     #[serde(default)]
     log_dir: String,
@@ -842,6 +965,7 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
         battery: config.battery,
         updates_supported: crate::updates::supported(),
         package_manager: crate::updates::package_manager().map(String::from),
+        update_notice: crate::updates::notice_kind(),
         log_dir: crate::store::shown_path(&crate::logfile::dir()).display().to_string(),
         config_dir: crate::store::shown_path(&perihub_core::config::config_dir()).display().to_string(),
         system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
@@ -890,6 +1014,8 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     perihub_core::writes::set_read_only(on);
     if !on {
         state.game_lighting.suspend(false);
+        // A save test's old value it held back goes back now.
+        app.state::<crate::save_test::SaveTests>().read_only_off();
     }
     let saved = {
         let mut config = state.config.lock().unwrap();
@@ -995,6 +1121,8 @@ mod tests {
         "logitech_reset_controls",
         "logitech_drive_lights",
         "logitech_set_brightness",
+        "logitech_save_light_memory",
+        "logitech_undo_light_memory",
         "mouse_save_profile",
         "mouse_restore_factory",
         "mouse_restore_backup",
@@ -1036,7 +1164,17 @@ mod tests {
         "logitech_give_back_lights",
         // Turning the G keys on is refused by the core in read-only mode; off only gives them back.
         "logitech_set_gkeys",
+        // Only stops the countdown that would undo a save.
+        "logitech_keep_light_memory",
         "qmk_set_enabled",
+        // Only PeriHub's own settings: which key each LED of a keyboard is named after. Nothing is sent to a device.
+        "led_maps",
+        "led_map_get",
+        "led_map_select",
+        "led_map_save",
+        "led_map_delete",
+        "led_map_parse",
+        "led_map_text",
         "mouse_backups",
         "g300_info",
         "g300_keep_changes",

@@ -74,7 +74,17 @@ fn handle(mut stream: TcpStream, on_message: &impl Fn(&str, &Value) -> HttpResul
         stream.set_read_timeout(Some(left))?;
         stream.read(buf)
     });
-    let status = request.and_then(|(path, body)| on_message(&path, &body)).err().unwrap_or("200 OK");
+    // A panic while routing a message ends this request, not the listener.
+    let routed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        request.and_then(|(path, body)| on_message(&path, &body))
+    }));
+    let status = routed
+        .unwrap_or_else(|_| {
+            log::error!("game lighting: a message made PeriHub panic; it was dropped");
+            Err("500 Internal Server Error")
+        })
+        .err()
+        .unwrap_or("200 OK");
     let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
     let _ = write!(stream, "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 }
@@ -200,6 +210,21 @@ mod tests {
         let _ = s.read_to_string(&mut out);
         assert!(out.starts_with("HTTP/1.1 413"), "{out}");
         assert!(rx.recv_timeout(Duration::from_millis(100)).is_err());
+    }
+
+    #[test]
+    fn a_panic_while_routing_one_message_leaves_the_listener_running() {
+        let server = Server::start(0, |_, v| {
+            if v.get("boom").is_some() {
+                panic!("a message went wrong");
+            }
+            Ok(())
+        })
+        .unwrap();
+        let answer = post(server.port(), r#"{"boom":1}"#);
+        assert!(answer.starts_with("HTTP/1.1 500"), "{answer}");
+        let answer = post(server.port(), "{}");
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     }
 
     #[test]

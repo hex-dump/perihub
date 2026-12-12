@@ -31,6 +31,7 @@ use crate::hidpp::buttons::{self, ButtonAction, ButtonRule, Buttons, Effect};
 use crate::hidpp::controls::{self, ControlChange, ControlsWanted, MouseControls};
 use crate::hidpp::gkeys::{GKeySettings, GKeys, GKeysInfo, GKeysStatus, KeyboardMemory};
 use crate::hidpp::host::{self, Host, HostStatus, Look, ModeFeature};
+use crate::hidpp::light_memory::{self, LightMemory};
 use crate::hidpp::lighting::{Lighting, LightingNow};
 use crate::hidpp::receiver::UnsupportedDevice;
 use crate::hidpp::{Access, Battery, DpiCapabilities, Event, HidppDevice, feature};
@@ -50,6 +51,9 @@ const TIMEOUTS_IN_A_ROW: u32 = 3;
 /// While PeriHub gets the G keys: how often the keyboard's notices are read, so that a macro starts
 /// without a delay anyone notices.
 const KEYS_EVERY: Duration = Duration::from_millis(20);
+/// The interface counts down 15 seconds: what the user did not keep of the lighting a keyboard keeps in its memory
+/// (see [`LogitechTask::save_light_memory`]) is put back a bit later.
+const LIGHT_UNDO_AFTER: Duration = Duration::from_secs(20);
 
 /// Runs the software macro with this trigger key (see [`crate::softmacro::SoftMacroEngine::press`]).
 pub type GKeyHandler = Arc<dyn Fn(u8) + Send + Sync>;
@@ -165,6 +169,8 @@ pub struct LogitechLive {
     pub drive_at_start: bool,
     /// Why PeriHub does not drive them now although it should, such as G HUB running.
     pub waiting: Option<String>,
+    /// What the keyboard keeps of its lighting in its own memory and PeriHub can save (see [`light_memory_changeable`]).
+    pub light_memory: Option<LightMemoryLive>,
     /// The G keys, M keys and MR key of a keyboard that has them.
     pub gkeys: Option<GKeysLive>,
     /// What a keyboard keeps in its onboard profiles, read once (read only), for the test report.
@@ -185,6 +191,13 @@ pub struct LogitechLive {
     pub buttons_waiting: Option<String>,
 }
 
+/// What a keyboard keeps of its lighting in its own memory now, and whether a save waits to be kept or undone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LightMemoryLive {
+    pub current: LightMemory,
+    pub pending_undo: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct HostLive {
     pub look: Look,
@@ -199,6 +212,9 @@ pub struct LogitechTask {
     last_check: Instant,
     /// Set while PeriHub drives the keyboard's lights.
     host: Option<Host>,
+    /// What the keyboard kept before the last save of its startup and shutdown effects and light timers, and when
+    /// that is put back unless the user keeps it.
+    light_undo: Option<(LightMemory, Instant)>,
     last_host_check: Instant,
     gave_back: Option<String>,
     lights: LightsMemory,
@@ -269,6 +285,13 @@ fn taken_file(key: &str) -> std::path::PathBuf {
 pub fn lights_drivable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     !device.read_only && !dpi_changeable(device) && host::can_drive(&features, device.lighting.as_ref())
+}
+
+/// PeriHub can save what the keyboard keeps of its lighting: it drives the lights (see [`lights_drivable`]) and answered
+/// the reads of its startup or shutdown effect or its light timers (0x8071 functions 3 and 7).
+pub fn light_memory_changeable(device: &UnsupportedDevice) -> bool {
+    lights_drivable(device)
+        && device.lighting.as_ref().and_then(|l| l.effects.as_ref()).is_some_and(|e| !LightMemory::of(e).is_empty())
 }
 
 /// PeriHub can get the G keys of the device and run software macros with them (see
@@ -438,6 +461,7 @@ impl LogitechTask {
             gesture_min: GESTURE_MIN,
             last_focus: None,
             taken_file: None,
+            light_undo: None,
         };
         task.taken_file = Some(taken_file(&task.device.settings_key()));
         task.adopt_left_behind()?;
@@ -782,6 +806,81 @@ impl LogitechTask {
         }
     }
 
+    /// What the keyboard keeps of its lighting, as PeriHub last read or wrote it.
+    fn light_memory_live(&self) -> Option<LightMemoryLive> {
+        if !light_memory_changeable(&self.device) {
+            return None;
+        }
+        let effects = self.device.lighting.as_ref()?.effects.as_ref()?;
+        Some(LightMemoryLive { current: LightMemory::of(effects), pending_undo: self.light_undo.is_some() })
+    }
+
+    /// Saves the startup and shutdown effects and the light timers `change` has to the keyboard's own memory
+    /// (experimental). The keyboard keeps them after it is turned off, with nothing running: unlike what PeriHub
+    /// shows with the lights in host mode. Every call is read back; what was there before is put back unless the
+    /// user keeps the change (see [`Self::keep_light_memory`]) within 15 seconds, or the read-back differs. Not
+    /// while G HUB, Logi Options+ or Solaar runs.
+    pub fn save_light_memory(&mut self, change: LightMemory) -> Result<LightMemoryLive> {
+        if !light_memory_changeable(&self.device) {
+            return Err(Error::Invalid("PeriHub cannot save to this keyboard's lighting memory".into()));
+        }
+        let others = (self.programs)();
+        if !others.is_empty() {
+            return Err(Error::Invalid(format!("{} is running: close it first", others.join(" and "))));
+        }
+        let change = light_memory::check(&change)?;
+        let before = light_memory::read(&mut self.dev, &change)?;
+        match light_memory::write(&mut self.dev, &change) {
+            Ok(kept) => {
+                log::info!("{}: lighting memory saved: {kept:?}", self.device.label());
+                self.apply_light_memory(&kept);
+                // Two saves in a row: the first one's state is the one to go back to.
+                let older = self.light_undo.take().map(|(older, _)| older);
+                let before = older.map_or(before.clone(), |older| before.over(&older));
+                self.light_undo = Some((before, Instant::now() + LIGHT_UNDO_AFTER));
+            }
+            Err(error) => {
+                log::warn!("{}: saving the lighting memory failed ({error}): putting it back", self.device.label());
+                if !matches!(error, Error::Hid(_) | Error::Unreachable | Error::ReadOnly) {
+                    let _ = light_memory::write(&mut self.dev, &before);
+                }
+                return Err(error);
+            }
+        }
+        self.light_memory_live().ok_or_else(|| Error::Invalid("the keyboard's lighting memory is not shown".into()))
+    }
+
+    /// The user keeps what the last save wrote.
+    pub fn keep_light_memory(&mut self) {
+        self.light_undo = None;
+    }
+
+    /// Puts back what the keyboard kept before the saves the user has not kept.
+    pub fn undo_light_memory(&mut self) -> Result<LightMemoryLive> {
+        let (before, _) = self.light_undo.take().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
+        let kept = light_memory::write(&mut self.dev, &before)?;
+        log::info!("{}: lighting memory put back: {kept:?}", self.device.label());
+        self.apply_light_memory(&kept);
+        self.light_memory_live().ok_or_else(|| Error::Invalid("the keyboard's lighting memory is not shown".into()))
+    }
+
+    fn apply_light_memory(&mut self, kept: &LightMemory) {
+        let Some(effects) = self.device.lighting.as_mut().and_then(|l| l.effects.as_mut()) else { return };
+        let mut now = LightMemory::of(effects);
+        now.apply(kept);
+        (effects.startup, effects.shutdown, effects.idle_s, effects.sleep_s) =
+            (now.startup, now.shutdown, now.idle_s, now.sleep_s);
+    }
+
+    /// A save the user did not keep is put back once the time is up.
+    fn undo_light_memory_if_due(&mut self) {
+        if self.light_undo.as_ref().is_some_and(|(_, at)| Instant::now() >= *at)
+            && let Err(e) = self.undo_light_memory()
+        {
+            log::warn!("{}: putting the lighting memory back failed: {e}", self.device.label());
+        }
+    }
+
     /// Sets the brightness of all the lights; the keyboard keeps it, as with its brightness key.
     pub fn set_brightness(&mut self, value: u16) -> Result<()> {
         let lighting = self.device.lighting.clone().filter(|_| lights_drivable(&self.device));
@@ -949,6 +1048,7 @@ impl LogitechTask {
             host_log: (log.taken > 0).then_some(log),
             drive_at_start: self.wants_lights(),
             waiting: self.waiting.clone().filter(|_| self.host.is_none() && self.wants_lights()),
+            light_memory: self.light_memory_live(),
             gkeys: self.gkeys_live(),
             memory: self.memory.clone(),
             controls: self.controls.clone(),
@@ -1527,6 +1627,7 @@ impl Drop for LogitechTask {
 
 impl DeviceTask for LogitechTask {
     fn tick(&mut self) -> Result<Duration> {
+        self.undo_light_memory_if_due();
         if !self.memory_read {
             self.read_memory()?;
         }
@@ -1610,6 +1711,9 @@ impl DeviceTask for LogitechTask {
             if self.follows_focus() {
                 next = next.min(FOCUS_CHECK_EVERY);
             }
+        }
+        if let Some((_, at)) = &self.light_undo {
+            next = next.min(at.saturating_duration_since(Instant::now()));
         }
         // Taken buttons: their notifications are read again at once (each look waits a little).
         if !self.taken.is_empty() && !crate::writes::read_only() {
@@ -2305,6 +2409,103 @@ mod tests {
                 task.drive_lights(look).unwrap();
             }
             (task, state, pending)
+        }
+
+        /// A G915 X LS whose startup effect is off and whose timers are 60 s and 270 s, as the simulated keyboard keeps them.
+        fn open_with_light_memory() -> (LogitechTask, Kb) {
+            use crate::hidpp::lighting::PowerEffect;
+            let (dev, state, _) = keyboard_read_only();
+            {
+                let mut k = state.lock().unwrap();
+                k.effects.insert(0x0001, vec![2, 0xFF, 0x00, 0x81, 0x80, 0xAA, 0xFF]);
+                k.timers = [0, 0, 0, 60, 1, 0x0E];
+            }
+            let mut device = device();
+            let effects = device.lighting.as_mut().unwrap().effects.as_mut().unwrap();
+            effects.startup = Some(PowerEffect { enabled: false, colors: ["#ff0081".into(), "#80aaff".into()] });
+            let mut task = LogitechTask::open(dev, device, None, LightsMemory::default(), KeysLink::default()).unwrap();
+            task.programs = Vec::new;
+            (task, state)
+        }
+
+        fn pink_startup_after_ten_minutes() -> LightMemory {
+            use crate::hidpp::lighting::PowerEffect;
+            LightMemory {
+                startup: Some(PowerEffect { enabled: true, colors: ["#ff0081".into(), "#80aaff".into()] }),
+                idle_s: Some(600),
+                ..LightMemory::default()
+            }
+        }
+
+        #[test]
+        fn what_a_keyboard_keeps_of_its_lighting_is_saved_and_kept() {
+            let (mut task, state) = open_with_light_memory();
+            let live = task.live().unwrap().light_memory.unwrap();
+            assert!(!live.pending_undo && live.current.startup.as_ref().is_some_and(|s| !s.enabled));
+            let live = task.save_light_memory(pink_startup_after_ten_minutes()).unwrap();
+            assert!(live.pending_undo);
+            assert_eq!((live.current.idle_s, live.current.startup.map(|s| s.enabled)), (Some(600), Some(true)));
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0x02, 0x58, 0x01, 0x0E]);
+            // Kept: nothing is put back when the time is up.
+            task.keep_light_memory();
+            assert!(!task.live().unwrap().light_memory.unwrap().pending_undo);
+            calls(&state);
+            task.tick().unwrap();
+            assert!(calls(&state).iter().all(|c| is_read_call(c.0, c.1, &c.2)));
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0x02, 0x58, 0x01, 0x0E]);
+            // The keyboard's lights are still its own: saving takes nothing over.
+            assert!(task.live().unwrap().host.is_none());
+        }
+
+        #[test]
+        fn a_save_that_is_not_kept_is_put_back_when_the_time_is_up_or_on_request() {
+            let (mut task, state) = open_with_light_memory();
+            task.save_light_memory(pink_startup_after_ten_minutes()).unwrap();
+            // Two saves in a row go back to what the keyboard had before the first one.
+            task.save_light_memory(LightMemory { idle_s: Some(30), ..LightMemory::default() }).unwrap();
+            task.tick().unwrap();
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 30, 0x01, 0x0E], "not yet");
+            task.light_undo.as_mut().unwrap().1 = Instant::now();
+            task.tick().unwrap();
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E]);
+            assert_eq!(state.lock().unwrap().effects[&0x0001][0], 2, "the startup effect is off again");
+            let live = task.live().unwrap().light_memory.unwrap();
+            assert!(!live.pending_undo);
+            assert_eq!((live.current.idle_s, live.current.startup.map(|s| s.enabled)), (Some(60), Some(false)));
+            // On request, the same.
+            task.save_light_memory(pink_startup_after_ten_minutes()).unwrap();
+            task.undo_light_memory().unwrap();
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E]);
+            assert!(task.undo_light_memory().is_err(), "nothing left to undo");
+        }
+
+        #[test]
+        fn saving_is_refused_while_another_program_runs_or_read_only_mode_is_on() {
+            let (mut task, state) = open_with_light_memory();
+            calls(&state);
+            task.programs = || vec!["Logitech G HUB"];
+            assert!(task.save_light_memory(pink_startup_after_ten_minutes()).is_err());
+            task.programs = Vec::new;
+            {
+                let _read_only = crate::writes::test::read_only_mode();
+                assert!(matches!(task.save_light_memory(pink_startup_after_ten_minutes()), Err(Error::ReadOnly)));
+            }
+            assert!(calls(&state).iter().all(|c| is_read_call(c.0, c.1, &c.2)), "nothing but reads");
+            assert!(task.light_undo.is_none());
+            // A keyboard that keeps nothing: the save is an error and nothing waits to be undone.
+            state.lock().unwrap().forgets = true;
+            assert!(task.save_light_memory(pink_startup_after_ten_minutes()).is_err());
+            assert!(task.light_undo.is_none());
+            assert_eq!(task.live().unwrap().light_memory.unwrap().current.idle_s, Some(60));
+        }
+
+        #[test]
+        fn a_keyboard_that_cannot_be_driven_has_no_lighting_memory_to_save() {
+            let (dev, _, _) = keyboard_read_only();
+            let device = UnsupportedDevice { read_only: true, ..device() };
+            let mut task = LogitechTask::open(dev, device, None, LightsMemory::default(), KeysLink::default()).unwrap();
+            assert!(task.live().unwrap().light_memory.is_none());
+            assert!(task.save_light_memory(pink_startup_after_ten_minutes()).is_err());
         }
 
         #[test]

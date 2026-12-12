@@ -26,6 +26,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.6.7" }));
 
 import type { ControlsWanted, LogitechLive, MouseControl, MouseControls, ReceiverReport, UnsupportedReceiverDevice } from "../lib/api";
+import { loadLanguage } from "../lib/i18n/index.svelte";
 import { acceptNoWarranty } from "../lib/noWarranty";
 import { readOnly } from "../lib/readOnly.svelte";
 import LogitechDevice from "./LogitechDevice.svelte";
@@ -545,6 +546,52 @@ describe("a Logitech keyboard with G keys (issue #157)", () => {
       ],
       mr: 0,
     });
+  });
+});
+
+describe("the G keys page in another language", () => {
+  afterEach(() => loadLanguage("en"));
+
+  it("is translated, with the number of presses in the plural of the language", async () => {
+    const g915: UnsupportedReceiverDevice = {
+      ...device,
+      name: "G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD",
+      kind: 0,
+      dpi: null,
+      features: [0x8010, 0x8020, 0x8030].map((id) => ({ id, kind: 0, version: 0 })),
+    };
+    live = {
+      battery: null,
+      dpi: null,
+      saved_dpi: null,
+      lighting: null,
+      host: null,
+      gave_back: null,
+      saved_look: null,
+      host_log: null,
+      drive_at_start: false,
+      waiting: null,
+      gkeys: {
+        info: { g_keys: 5, m_keys: 3, mr: true },
+        settings: { enabled: true, banks: [], mr: 0 },
+        active: true,
+        bank: 1,
+        presses: 2,
+        last: "G1",
+        waiting: null,
+      },
+    };
+    await loadLanguage("de");
+    await open({ device: g915, receiver: { ...receiver, product_id: 0xc541, unsupported: [g915] } });
+
+    expect(screen.getByRole("heading", { name: "G-Tasten" })).toBeTruthy();
+    expect(screen.getByText(/PeriHub übernimmt die G-Tasten/)).toBeTruthy();
+    expect(screen.getByText(/2 Tastendrücke/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "G-Tasten speichern" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "G-Tasten zurückgeben" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "G1 (M1)" }).textContent).toContain("Nichts");
+    expect(screen.getByRole("heading", { name: "Was PeriHub gelesen hat" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Give the G keys back");
   });
 });
 

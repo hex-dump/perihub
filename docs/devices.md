@@ -86,9 +86,11 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   POWERPLAY mat (`c53a`) on Windows was read and saved to ([issues #4](https://github.com/hex-dump/perihub/issues/4)
   and [#28](https://github.com/hex-dump/perihub/issues/28)): the only mouse saved to over the radio so far.
 - **The G604** (`4085` through its receiver) is also recognized over **Bluetooth** (`046d:b024`, issue
-  [#43](https://github.com/hex-dump/perihub/issues/43)): 👁 PeriHub reads its profiles, buttons, DPI,
-  polling rate and battery there and changes nothing, and the page says to use the receiver to change
-  it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
+  [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
+  polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and
+  DPI levels and saves profiles over Bluetooth as an experimental feature, as through a receiver: the
+  **No warranty** box first, a backup, every sector read back, the 15-second undo, no save below 15%
+  battery, the profile list left alone. Any other memory format, and the command line, only read it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
 - **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:
@@ -150,6 +152,11 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     G HUB or Solaar starts and when it quits. Once asked, it takes them again at every start and when
     G HUB or Solaar quit, until you give them back. Tried on a G915 X LS ([issue #30](https://github.com/hex-dump/perihub/issues/30)) and, for a fixed colour, breathing and the brightness, on a G915 X LS TKL ([issue #152](https://github.com/hex-dump/perihub/issues/152)), where the tester later (2026-11-28) tried every combination of effects on the keys and the logo, and the colours per key, without any problem;
     **No warranty** box first.
+  - 🧪 **Saving what the keyboard keeps (experimental)**, on the same keyboards: the effect played when it is turned on and
+    off, and the times before its lights dim and turn off, are written to its own memory with **Save to the keyboard**
+    (0x8071 functions 3 and 7), read back, undone after 15 seconds unless kept; **No warranty** box first. Not while G HUB or
+    Solaar runs. Zone effects have no memory to go to on these keyboards. First on a G515 LS TKL
+    ([issue #253](https://github.com/hex-dump/perihub/issues/253)); nobody has tried the save yet.
   - **Solaar and logiops** set their own DPI and may undo PeriHub's: the device page says so when
     one of them runs.
   - Logitech devices PeriHub does not know behind a **LIGHTSPEED** receiver get the same page,
@@ -194,7 +201,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | PRO X 2 | wireless only | through a receiver | depends on its memory format | `40a9` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
 | G603 | wireless only | through a receiver | depends on its memory format | `406c` |
-| G604 | wireless only, Bluetooth `046d:b024` | through a receiver, or its Bluetooth node (whole mouse, read only) | depends on its memory format | `4085` |
+| G604 | wireless only, Bluetooth `046d:b024` | through a receiver, or its Bluetooth node (whole mouse) | depends on its memory format | `4085` |
 <!-- end generated -->
 
 **Memory formats known so far.** What other projects found, for mice PeriHub has not seen yet:
@@ -274,6 +281,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
+| G515 LS TKL | `046d:c355` | — | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair
@@ -311,7 +319,33 @@ K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
 Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized.
+protocol and are not recognized, except the K55 RGB below.
+
+### Corsair K55 RGB (older protocol)
+
+🧪 Experimental: nobody has tried PeriHub on one yet ([issue #255](https://github.com/hex-dump/perihub/issues/255)).
+The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
+[protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
+[ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
+(GPL: no code was copied).
+
+- PeriHub reads the identification: firmware, bootloader and polling interval, and keeps the page read-only, with the
+  reason, if it does not describe a K55 RGB.
+- **The lighting, one setting at a time, never stored**: a colour for each of its three zones (left, middle, right) or
+  for the whole keyboard, and who controls the lighting (PeriHub, or the keyboard itself). The keyboard cannot report
+  its lighting, so PeriHub cannot show it, check a change or undo one: the page says so. Nothing is stored in the
+  keyboard (it has no hardware profile): to go back to its own lighting choose "The keyboard itself", or unplug it.
+- **Left out**: the G keys and macros, key remapping, the Windows-lock light, brightness and the polling rate. The
+  sources give no command for them that works from the control interface, and the G keys send their events on the
+  interface that also carries typing, which PeriHub does not open. They wait for a capture of iCUE by a tester
+  ([how](captures.md)); the reasons are in the protocol page.
+- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
+
+<!-- generated: table k55-rgb -->
+| Keyboard | USB ID | Opened on Linux |
+|---|---|---|
+| K55 RGB | `1b1c:1b3d` | interface 1 |
+<!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
 (**Open test form** on the device page fills it in).
@@ -1012,7 +1046,10 @@ so only they may be changed.
     speed, direction and random colour (on the GMMK TKL these read 255 after its own shortcuts: that value is
     offered back as "as the keyboard set it");
   - the **colours per key**, LED by LED or all at once, in a grid of rows and columns named with OpenRGB's and
-    OpenEVision's maps (not checked on every keyboard: a key may sit elsewhere, and macro keys have no name);
+    OpenEVision's maps (not checked on every keyboard: a key may sit elsewhere, and macro keys have no name). Because
+    one id is shared by boards with other LED orders, you can **pick the LED map** that matches your keyboard (saved
+    per USB id) or **edit it**: light one LED alone, click its key on the drawing, then copy or export the map to send
+    it in the issue; see [led-maps.md](led-maps.md);
   - the **key table**: a key, a modifier or a media key can be set to another key, a modifier, a media key, or
     nothing. Each key is named by what it sent the first time PeriHub read the keyboard, which PeriHub keeps. The Fn
     key and the entries no source describes (the K580's macro keys among them) are never changed.

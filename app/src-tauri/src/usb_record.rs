@@ -238,7 +238,7 @@ pub async fn report_save_file(app: AppHandle, text: String, name: String) -> Res
         app.dialog()
             .file()
             .add_filter("Text file", &["txt"])
-            .set_title("Save the report")
+            .set_title(crate::tray_text::words().save_report)
             .set_file_name(name)
             .blocking_save_file()
     })

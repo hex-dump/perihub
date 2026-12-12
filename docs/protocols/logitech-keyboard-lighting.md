@@ -5,7 +5,7 @@ What PeriHub reads of the lighting of a Logitech HID++ 2.0 device it knows only 
 keyboard's lights in host mode (experimental, see below). The first one is the **G915 X LS**
 keyboard behind a LIGHTSPEED receiver c547 ([issue #30](https://github.com/hex-dump/perihub/issues/30)):
 firmware MPK 26.00.0012, HID++ 4.2, with features 8071 v4, 8081 v0, 8040 v0, 8101 v0, 4523 v1, 4540 v1,
-1b05 v1, 1b10 v0 and 8051 v0. The G515 LS TKL has the same set.
+1b05 v1, 1b10 v0 and 8051 v0. The G515 LS TKL has the same set (see below, issue #253).
 
 **Sources.** Facts only. Logitech's own specifications of the features: "x8071 – RGB Effects" version 4,
 "x8081 – Per-Key Lighting" version 0, "x8040 – Brightness Control" version 1 and the HID++ 2.0 draft of
@@ -230,6 +230,53 @@ The bytes after the effect id are the capabilities and the period unit of the sp
 breathing is colour, sync and period, 7691 ms; `dc e1 00 1e` for the wave is six directions, 30 ms. A G915 X LS TKL
 in logi-ghub-linux reports the same. With G HUB closed the keys went back to the keyboard's own effect (a fixed colour)
 at the brightness set before.
+
+## What a G515 LS TKL answered (issue #253, 2026-12-10, Windows, through its c547 receiver)
+
+The G515 LS TKL (wireless id `40b4`; OpenRGB's list of Logitech ids, GPL-2.0, facts only, gives `046d:c355` for it on its
+cable and `40b4` behind a LIGHTSPEED receiver) lists the same features as the G915 X LS: 8071 v4, 8081 v0, 8040 v0, 8101 v0,
+4523 v1, 4540 v1, 1b05 v1, 1b10 v0, 8051 v0, and no 0x8010, 0x8020, 0x8030 or onboard profiles, so it has no G keys. The test
+report is kept as `tests/fixtures/transcripts/logitech-g515-ls-tkl-receiver.json`.
+
+| Call | Reply (trailing zeros left out) | Reading |
+|---|---|---|
+| 8040 0 | `00 64 05 03` | maximum 100, 5 levels, no separate on/off |
+| 8071 0 `ff ff 00` | `ff 00 01 00 63 00 26 06` | one zone; nvCapabilities 0x0063: startup effect (0x01), demo (0x02), ramp-down to off (0x20), shutdown effect (0x40); extCapabilities 0x0026; 6 multi-zone effects |
+| 8071 0 `00 ff 00` | `00 00 00 01 06` | zone 0: location 1 (keys), 6 effects, **byte 5 and 6 (persistency capabilities) are 0**: no effect of the zone can be kept in the keyboard's memory |
+| 8071 0 `00 01..05 00` | ids 0x01, 0x0a, 0x15, 0x16, 0x17 (and 0x00 off) | fixed colour, breathing, cycle, wave, ripple, as on the G915 X LS |
+| 8071 3 `00 00 01` | `00 00 01 02 ff 00 81 80 aa ff` | startup effect off, colours #ff0081 #80aaff |
+| 8071 3 `00 00 40` | `00 00 40 01 ff 00 81 80 aa ff` | shutdown effect on |
+| 8071 7 `00` | `00 00 00 02 58 03 84` | dims after 600 s, off 900 s later |
+| 8081 0 pages 0–2 | 95 keys: 1–79, 97–111, 254 | no G keys, no logo key (the keyboard has one zone) |
+| 4540 0 | `0d` | layout code 13: US ANSI, as the tester wrote |
+
+The tester wrote "light effects + brightness look good. no save button". PeriHub 0.11.1 showed and drove the lights in
+host mode (RAM only) and had nothing that writes to the keyboard. The specification above says what is left that the
+keyboard can keep: only the startup and shutdown effects (function 3) and the two light timers (function 7).
+
+## Saving what a keyboard keeps (experimental)
+
+`crates/perihub-core/src/hidpp/light_memory.rs`, written from the specification's functions 3 and 7 (see Sources). It is
+the only place PeriHub writes to a keyboard's own memory, and only when the user presses **Save to the keyboard**, behind the
+No warranty box (asked once per model, with its own words) and with the 15-second keep-or-undo dialog:
+
+- **Startup (capability 0x0001) and shutdown (0x0040) effect**: function 3 with `01`, the capability (two bytes, big-endian),
+  `01` on or `02` off, and two colours (6 bytes), the layout of "Table 13" of the specification. Read back with function 3
+  and `00`. A disabled effect is compared by its state only.
+- **Light timers**: function 7 with `01`, the flags (`00 00`: none are defined, and PeriHub refuses to write timers whose
+  flags are not zero), the seconds before dimming and the seconds from dimming to off, big-endian, `ffff` for never. The two
+  timers are written together, so PeriHub reads them first and sends the one the user did not change as it was. Read back
+  with function 7 and `00`.
+- Before writing, what the keyboard keeps is read; if the read-back differs the old values are written again. Unless the user
+  keeps the change within 15 seconds (20 s in the core), the old values are written again, also across two saves in a row.
+- Not while G HUB, Logi Options+ or Solaar runs. Not in read-only mode. The keyboard's lights stay its own: this takes nothing over.
+- `Access::HostKeep` lets exactly these calls through (`is_keep_call` in `hidpp/mod.rs`), for the time of a save: functions 3
+  and 7 with `01` first, the two capabilities, on/off 1 or 2, flags zero. `is_memory_write` still refuses them for every other access.
+- Never written: the demo mode (0x0002), ramp-down to off (0x20) and active dimming (0x10) capabilities, effects with persistence
+  other than RAM, the zone effects ("persistency not supported" here), function 9 (shutdown).
+
+**Unconfirmed, until a tester presses the button**: that the G515 keeps what function 3 and 7 write across a power cycle (the
+specification says it does: "non-volatile capability"), and that function 7's flags stay `00 00` with a non-default value.
 
 ## 0x8101, 0x4523, 0x8051, 0x1b05, 0x1b10: only function 0
 

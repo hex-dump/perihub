@@ -5,18 +5,24 @@
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
   import {
     deviceDetails,
-    deviceKind,
+    deviceRequestAddress,
     deviceRequestLink,
     fitsInBox,
     reportDeviceName,
     reportVersion,
+    requestBlock,
     reportUsbId as usbId,
   } from "../lib/testReport";
+  import { requestVerdict } from "../lib/requestFilter";
   import { uniqueBy } from "../lib/unique";
-  import { t } from "../lib/i18n/index.svelte";
+  import { currentLanguage, t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
+  import GithubSend from "../components/GithubSend.svelte";
+  import { issueDraft, prepareForm } from "../lib/reportWizard";
+  import { userNames } from "../lib/redact";
 
   interface Props {
     /** No supported device is connected: this page is all the sidebar shows. */
@@ -51,13 +57,32 @@
   let manual = $state<string | null>(null);
   /** Where the report file was saved, for the device it was saved for. */
   let saved = $state<{ id: string; path: string } | null>(null);
+  /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
+  let sure = $state<Record<string, string>>({});
+  /** User names to hide in what is sent, as the test wizard hides them. */
+  let names = $state<string[]>([]);
+  /** This build can send a request from the app (it has the GitHub App's client id). */
+  let githubReady = $state(false);
+  /** The device whose request is open for sending from the app. */
+  let sending = $state<string | null>(null);
 
-  const listed = $derived(
+  const all = $derived(
     uniqueBy(
-      (devices ?? []).filter((d) => !shown.includes(usbId(d)) && deviceKind(d) !== "Headset"),
+      (devices ?? []).filter((d) => !shown.includes(usbId(d))),
       usbId,
     ),
   );
+  const verdicts = $derived(new Map(all.map((d) => [usbId(d), requestVerdict(d)])));
+  /** The devices a request can be made for, or is held back for until the user says its software changes settings. */
+  const listed = $derived(all.filter((d) => verdicts.get(usbId(d))?.kind !== "not-input"));
+  /** Not a mouse, keyboard or receiver: listed with why there is nothing to request (a headset is not listed at all). */
+  const ignored = $derived(
+    all.filter((d) => {
+      const verdict = verdicts.get(usbId(d));
+      return verdict?.kind === "not-input" && !verdict.headset;
+    }),
+  );
+  const held = (device: ReportDevice) => verdicts.get(usbId(device))?.kind === "no-channel" && sure[usbId(device)] === undefined;
 
   /** The list as last shown: the same list again changes nothing on screen, so it is not set again. */
   let shownJson = "";
@@ -79,11 +104,15 @@
     load();
     api.usbRecordInfo().then((i) => (recorder = i), () => {});
     getVersion().then((v) => (version = version || v));
+    Promise.resolve()
+      .then(() => api.githubStatus())
+      .then((s) => (githubReady = s.configured), () => (githubReady = false));
     api
       .appSettings()
       .then(async (s) => {
         system = s.system;
         version = reportVersion(await getVersion(), s.build);
+        names = userNames([s.config_dir, s.log_dir]);
       })
       .catch(() => (system = "unknown system"));
     // Not while the window is minimized: nobody sees the list.
@@ -92,7 +121,8 @@
   });
 
   /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
-  const whole = (device: ReportDevice) => deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null);
+  const whole = (device: ReportDevice) =>
+    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, sure[usbId(device)] ?? ""));
 
   async function request(device: ReportDevice | null) {
     pasteHint = null;
@@ -100,7 +130,9 @@
     const text = device && recorded ? whole(device) : "";
     // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
     const file = !fitsInBox(text);
-    const link = device ? deviceRequestLink(device, version, system, recorded, file) : { url: BLANK_FORM, shortened: false };
+    const link = device
+      ? deviceRequestLink(device, version, system, recorded, file, sure[usbId(device)] ?? "")
+      : { url: BLANK_FORM, shortened: false };
     // A recording that does not fit in the link is copied whole, for the user to paste.
     if (device && recorded && link.shortened) {
       let done = false;
@@ -136,6 +168,13 @@
       manual = text;
     }
   }
+
+  /** The request as it is sent from the app: every detail and the whole recording, private details hidden, the same
+   * headings as the form and the block last (issueDraft). */
+  const draftFor = (device: ReportDevice) =>
+    issueDraft(
+      prepareForm(deviceRequestAddress(device, version, system, recordings[usbId(device)] ?? null, sure[usbId(device)] ?? ""), "", names),
+    );
 
   /** The whole report in a text file, to attach to the request. */
   async function saveFile(device: ReportDevice) {
@@ -173,26 +212,52 @@
   </p>
   <div class="col list">
     {#each listed as device (usbId(device))}
-      <div class="card row device">
+      <div class="card row wrap device">
         <span class="col tight grow">
           <b>{reportDeviceName(device)}</b>
           <span class="muted small">
             {t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}
           </span>
         </span>
-        {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
-          <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
-            {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+        {#if held(device)}
+          <div class="held">
+            <NoChannel onsure={(software) => (sure = { ...sure, [usbId(device)]: software })} />
+          </div>
+        {:else}
+          {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
+            <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
+              {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+            </button>
+          {/if}
+          <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
+            {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
+          </button>
+          {#if recordings[usbId(device)]}
+            <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
+          {/if}
+          <button
+            type="button"
+            disabled={!version}
+            aria-expanded={githubReady ? sending === usbId(device) : undefined}
+            onclick={() => (githubReady ? (sending = sending === usbId(device) ? null : usbId(device)) : request(device))}
+          >
+            {t("settings.report.request")}
           </button>
         {/if}
-        <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
-          {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
-        </button>
-        {#if recordings[usbId(device)]}
-          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
-        {/if}
-        <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
+      {#if sure[usbId(device)]}
+        <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
+      {/if}
+      {#if githubReady && sending === usbId(device) && version}
+        <div class="card col send-panel">
+          {#snippet byForm(primary: boolean)}
+            <button type="button" class:primary onclick={() => request(device)}>
+              {primary ? t("settings.wizard.openForm") : t("settings.github.formInstead")}
+            </button>
+          {/snippet}
+          <GithubSend draft={draftFor(device)} fallback={byForm} previewOpen />
+        </div>
+      {/if}
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
         <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
       {/if}
@@ -200,32 +265,43 @@
         <div class="notice warn col" role="status">
           {#if pasteHint.file}
             <span>
-              The whole report ({pasteHint.size.toLocaleString("en")} characters) is too long for one box on GitHub, which takes
-              about 65,000. The form has only the start of it. <b>Save to file</b>, then drag that file into the form or into
-              a comment under the request (GitHub accepts .txt files).
+              {t("settings.report.tooLong.a", { size: pasteHint.size.toLocaleString(currentLanguage()) })}<b>{t("settings.report.saveFile")}</b>{t("settings.report.tooLong.b")}
             </span>
           {:else}
             <span>
-              The recording did not fit in the link, so the form has only the start of it.
+              {t("settings.report.cutShort")}
               {#if pasteHint.copied}
+                <!-- "What PeriHub saw" is the label of that field in GitHub's form, which is in English. -->
                 {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
               {:else}
-                PeriHub could not copy the whole report: press <b>Copy whole report</b>, or <b>Save to file</b> and attach
-                the file to the request.
+                {t("settings.report.notCopied.a")}<b>{t("settings.report.copyWhole")}</b>{t("settings.report.notCopied.b")}<b>{t("settings.report.saveFile")}</b>{t("settings.report.notCopied.c")}
               {/if}
             </span>
           {/if}
           <span class="row">
             {#if !pasteHint.file}
               <button type="button" class="tiny" onclick={() => copy(device)}>
-                {copied === usbId(device) ? t("settings.testReport.copied") : "Copy whole report"}
+                {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copyWhole")}
               </button>
             {/if}
-            <button type="button" class="tiny" onclick={() => saveFile(device)}>Save to file</button>
+            <button type="button" class="tiny" onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
           </span>
-          {#if saved?.id === usbId(device)}<span class="small">Saved: {saved.path}</span>{/if}
+          {#if saved?.id === usbId(device)}<span class="small">{t("settings.report.savedTo", { path: saved.path })}</span>{/if}
         </div>
       {/if}
+    {/each}
+  </div>
+{/if}
+
+{#if devices !== null && ignored.length > 0}
+  <h2 class="ignored-title">{t("settings.report.notInputTitle")}</h2>
+  <div class="col list">
+    {#each ignored as device (usbId(device))}
+      <div class="card col tight ignored">
+        <b>{reportDeviceName(device)}</b>
+        <span class="muted small">{t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}</span>
+        <span class="muted small">{t("settings.report.notInput")}</span>
+      </div>
     {/each}
   </div>
 {/if}
@@ -265,5 +341,23 @@
 
   .recorded {
     margin: -4px 0 0 4px;
+  }
+
+  .held {
+    flex: 1 0 100%;
+  }
+
+  .ignored-title {
+    margin: 22px 0 10px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .ignored {
+    opacity: 0.85;
+  }
+
+  .send-panel {
+    gap: 10px;
   }
 </style>

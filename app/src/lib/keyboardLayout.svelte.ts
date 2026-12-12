@@ -253,6 +253,7 @@ export function keyboardSize(
 const SIZE_FROM: Record<DetectedSize["from"], MessageKey> = {
   keys: "devices.layout.sizeKeys",
   model: "devices.layout.sizeModel",
+  map: "ledMap.sizeMap",
 };
 
 /** Where the size comes from, in a sentence for the page. */

@@ -8,16 +8,20 @@ mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
 mod game_lighting;
+mod github;
 mod key_access;
+mod led_map_files;
 mod logfile;
 mod macro_files;
 mod qmk_access;
 mod quick;
+mod save_test;
 mod soft_macros;
 mod store;
 #[cfg(target_os = "linux")]
 mod system_theme;
 mod tray_support;
+mod tray_text;
 mod unifying_access;
 mod updates;
 mod usb_record;
@@ -76,12 +80,8 @@ fn tell_it_keeps_running(app: &AppHandle) {
     if config.close_hint_shown {
         return;
     }
-    let shown = app
-        .notification()
-        .builder()
-        .title("PeriHub is still running")
-        .body("It keeps your lighting and settings working from the system tray. To quit: Quit in the tray menu, or Settings > Quit PeriHub.")
-        .show();
+    let words = tray_text::words();
+    let shown = app.notification().builder().title(words.still_title).body(words.still_body).show();
     match shown {
         Ok(()) => {
             config.close_hint_shown = true;
@@ -108,6 +108,8 @@ fn main() {
         .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
+    // A panic in a device's thread or in game lighting goes to the log file too, so test reports show it.
+    perihub_core::sync::log_panics();
     let mut args: Vec<String> = std::env::args().collect();
     // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
     if store::started_by_startup_task() {
@@ -157,6 +159,10 @@ fn main() {
             let loaded = AppConfig::load_checked();
             let config_problem = loaded.problem.map(|p| p.message());
             let config = loaded.config;
+            // The tray speaks the language the window showed last (see tray_text.rs).
+            if let Some(language) = config.language.as_deref().and_then(tray_text::Language::from_code) {
+                tray_text::set_language(language);
+            }
             let devices = match config::try_lock_devices() {
                 Ok(Some(lock)) => Some(lock),
                 // perihub-cli is running: its commands take a few seconds.
@@ -172,6 +178,8 @@ fn main() {
             // Before any device is opened: read-only mode applies from the first report.
             perihub_core::writes::set_read_only(config.read_only);
             let handle = app.handle().clone();
+            // Unfinished save tests: their old values go back as their devices show up, with or without a window.
+            app.manage(save_test::SaveTests::start(app.handle().clone()));
             // The device listener starts before the app profiles exist: they are set right after.
             let profiles_slot = Arc::new(OnceLock::<Arc<AppProfileEngine>>::new());
             let soft_slot = Arc::new(OnceLock::<(Arc<SoftMacroEngine>, Manager)>::new());
@@ -197,6 +205,9 @@ fn main() {
                     if let Some((soft, manager)) = soft_listener.get() {
                         soft.watch_mouse(manager.mouse_id());
                         soft.watch_keyboard(manager.keyboard_triggers());
+                    }
+                    if let Some(tests) = handle.try_state::<save_test::SaveTests>() {
+                        tests.wake(std::time::Duration::ZERO);
                     }
                     let _ = handle.emit("devices-changed", status);
                     // The tray's quick actions follow the connected devices.
@@ -233,9 +244,12 @@ fn main() {
                 game_lighting,
                 _devices: devices,
             });
+            // The devices found so far: a test PeriHub left unfinished goes back now.
+            app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 
             app.manage(updates::Available::default());
             app.manage(usb_record::UsbRecorder::default());
+            app.manage(github::Github::new());
             if args.iter().any(|a| a == AFTER_UPDATE_ARG) {
                 app.state::<updates::Available>().started_by_update();
             }
@@ -276,6 +290,9 @@ fn main() {
             if let WindowEvent::Destroyed = event {
                 // A USB recording ends with its window (USBPcap is removed all the same).
                 usb_record::cancel_on_close(window.app_handle());
+                // A save test running in it is over: the value it noted goes back now, not when the window is
+                // opened again.
+                window.state::<save_test::SaveTests>().window_closed();
                 let manager = window.state::<AppState>().manager.clone();
                 std::thread::spawn(move || {
                     if let Ok(mouse) = manager.mouse() {
@@ -322,6 +339,9 @@ fn main() {
             commands::logitech_drive_lights,
             commands::logitech_give_back_lights,
             commands::logitech_set_brightness,
+            commands::logitech_save_light_memory,
+            commands::logitech_keep_light_memory,
+            commands::logitech_undo_light_memory,
             commands::logitech_set_gkeys,
             commands::mouse_save_profile,
             commands::mouse_restore_factory,
@@ -344,6 +364,13 @@ fn main() {
             commands::peripheral_undo,
             commands::peripheral_set_blind,
             commands::peripheral_put_back_blind,
+            commands::led_maps,
+            commands::led_map_get,
+            commands::led_map_select,
+            commands::led_map_save,
+            commands::led_map_delete,
+            commands::led_map_parse,
+            commands::led_map_text,
             commands::corsair_set_lighting,
             commands::corsair_lighting_off,
             commands::corsair_keep_lighting,
@@ -360,6 +387,7 @@ fn main() {
             commands::app_get_settings,
             commands::app_set_settings,
             commands::app_quit,
+            tray_text::app_set_language,
             commands::app_log_interface_error,
             commands::app_read_only,
             commands::app_config_problem,
@@ -377,6 +405,8 @@ fn main() {
             soft_macros::soft_stop_all,
             soft_macros::soft_grant_access,
             soft_macros::soft_revoke_access,
+            led_map_files::led_map_export,
+            led_map_files::led_map_import,
             macro_files::macro_export,
             macro_files::macro_import,
             updates::update_check,
@@ -389,6 +419,21 @@ fn main() {
             usb_record::usb_record_cancel,
             usb_record::usb_record_clean_leftover,
             usb_record::report_save_file,
+            github::github_status,
+            github::github_sign_in_start,
+            github::github_sign_in_wait,
+            github::github_sign_in_cancel,
+            github::github_sign_out,
+            github::github_create_issue,
+            github::github_open,
+            github::github_open_issue,
+            save_test::save_test_begin,
+            save_test::save_test_end,
+            save_test::save_test_note,
+            save_test::save_test_drop,
+            save_test::save_test_import,
+            save_test::save_test_window_open,
+            save_test::save_test_results,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")

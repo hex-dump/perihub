@@ -86,7 +86,8 @@ crates/perihub-core     Rust library: protocols, effects, device detection, conf
   src/hidpp/            Logitech HID++ 2.0, LIGHTSPEED receivers, the onboard profile format and the list of mice
                         (see docs/protocols/logitech-onboard-profiles.md)
   src/g300.rs           Logitech G300 (feature reports; see docs/protocols/logitech-g300.md)
-  src/corsair/          Corsair mice, keyboards and receivers (see docs/protocols/corsair-bragi.md)
+  src/corsair/          Corsair mice, keyboards and receivers (see docs/protocols/corsair-bragi.md); the older K55 RGB is
+                        in src/peripheral/corsair_legacy.rs (docs/protocols/corsair-legacy.md)
   src/kblayout.rs       keyboard layouts: what keyboards report, and the system's (see docs/protocols/keyboard-layouts.md)
   src/effects.rs        lighting effects rendered on the PC
   src/manager.rs        device hotplug
@@ -128,7 +129,7 @@ cargo xtask check   # fails if one is out of date (cargo test runs it too, so CI
 | `packaging/linux/70-perihub.rules` | the whole file: one rule per USB id, with the interface the table names |
 | `docs/devices.md`, `README.md` | the tables, lists and counts between `<!-- generated: … -->` and `<!-- end generated -->` |
 | `site/index.html` | the same, with a link to each model's page, and the `data-models` the search uses after each `data-catalog` |
-| `packaging/linux/…metainfo.xml` | `<modalias>` entries, so software centres suggest PeriHub for a supported device |
+| `packaging/linux/…metainfo.xml` | `<modalias>` entries, so software centres suggest PeriHub for a supported device (the `<release>` entries are added by `release.py bump` and checked by `release.py lint`) |
 | `site/devices.json` | every device, its level, USB ids and page address, published with the website; `site/build.py` writes one page per model from it (`site/templates/device.html`) and `help-test.html`, then checks every link |
 | `app/src/lib/devices.generated.json` | the brands and models Settings lists, imported by the app at build time |
 
@@ -173,10 +174,16 @@ or on main (or, for a device that is in no release and not on main, only on a `t
 branch's `site/devices.json`, preferring the one the report's first line names; for a Logitech mouse: the memory format is not tested yet, PeriHub can write it, and the
 mouse was saved to over the cable), no line of the report is an error (a transcript is skipped, a
 cut one confirms nothing), "Messages and errors" and "What is wrong or missing" are empty, and the
-boxes that say what PeriHub shows matches are ticked (for a Logitech mouse also the two about saving). A
-Logitech keyboard PeriHub drives itself (the G213, whose lighting is only sent and never stored) has no such box, so its
-report must say `Changes: available (experimental)` with at least one write sent and none refused, and the tester must have
-ticked that a change took effect (the generic saving box, or the "Other brands" one for Apply).
+tester said what PeriHub shows matches. Since the short test form, that comes from the block **Test my device** adds at
+the end of the report (`<!-- perihub:report {JSON} -->`, read by `read_block`): no answer "no" and no check "failed",
+the name and at least one value answered "yes" for the other brands, the firmware, polling rate (and DPI on a mouse) for
+Corsair, and for a Logitech memory format the profile and DPI answered "yes" with the save test's `write_roundtrip` and
+`kept_after_replug` passed. Reports with the boxes of the old forms are read as before (the boxes that say what PeriHub
+shows matches are ticked, for a Logitech mouse also the two about saving). A Logitech keyboard PeriHub drives itself (the
+G213, whose lighting is only sent and never stored) must also say `Changes: available (experimental)` with at least one
+write sent and none refused, and the tester must have seen a change take effect (the save test's change read back, or the
+generic saving box of the old form, or its "Other brands" one for Apply). The block also gives the labels of an issue
+the app made without them (its `form`), and the USB ID, kind and brand the short form no longer asks for.
 Anything doubtful confirms nothing, and a person handles the issue as before. The `Confirm a device`
 workflow (`.github/workflows/confirm.yml`) then runs `cargo xtask confirm`, the core and xtask tests
 and `cargo xtask check`, pushes `confirm/<id>` and opens a pull request that says "Closes #N"; merging
@@ -207,6 +214,14 @@ and comes with the next release. The ids are read from PeriHub's own report in t
 found by any of the catalogue's ids: its USB ids, its `wireless_id` (behind a Logitech receiver) and its
 `bluetooth_id`; a mouse is preferred to the receiver it is paired with.
 
+What a request for a device can be is decided by `request_verdict` in `tools/triage.py` and by `requestVerdict` in
+`app/src/lib/requestFilter.ts`, which keeps the app from opening a request at all for a device that is not a mouse,
+keyboard or receiver, or that shows only plain collections and no project lists (see
+[device-request.md](device-request.md)). The two have the same rules and are tested with the same cases
+(`tools/request-filter-cases.json`, run by `tools/test_triage.py` and `app/src/lib/requestFilter.test.ts`): change
+one, and the other. A request that is not for an input device is closed as not planned; one with no settings channel
+is answered with what was seen (and, when the app asked for it, the program the author named).
+
 ## Releasing
 
 ```sh
@@ -214,18 +229,48 @@ python3 tools/release.py bump 0.8.5     # needs a summary paragraph under "## Un
 git commit -am "Version 0.8.5" && git push
 ```
 
+`bump` also adds the version's `<release>` to the AppStream metadata
+(`packaging/linux/io.github.hex_dump.perihub.metainfo.xml`) from that summary paragraph, and
+`python3 tools/release.py lint` (CI, and Tag a release) fails if the metadata does not list the version
+in `Cargo.toml` first, with the date of `CHANGELOG.md`; `python3 tools/release.py metainfo` adds any
+version the metadata lacks.
+
 Then, once CI is green on that commit, **Actions → Tag a release → Run workflow** on main. It tags the
 version and starts the release workflow, which builds the installers and the Flatpak into a draft
 release, checks every updater signature against the key in `tauri.conf.json` and `latest.json`
 against the files, attaches `SHA256SUMS.txt`, and writes the notes from the version's section of
-`CHANGELOG.md` (`python3 tools/release.py notes 0.8.5` shows them). Publishing the draft is up to
-you; once it is published the website shows the new downloads, and the AUR workflow commits
+`CHANGELOG.md` (`python3 tools/release.py notes 0.8.5` shows them). It also builds the Microsoft Store
+package, an artifact of the run to upload in Partner Center by hand (`packaging/msix/README.md`). Publishing
+the draft is up to you; once it is published the website shows the new downloads, and the AUR workflow commits
 the PKGBUILD and .SRCINFO for it to the `aur` branch. To publish on aur.archlinux.org, take those two
 files from that branch (`git clone --branch aur https://github.com/hex-dump/perihub.git`) into the AUR
 repository, check them with `makepkg`, and push by hand.
 
 `CHANGELOG.md` sections, in this order: New devices, Added, Performance, Changed, Fixed, Security,
 Removed, Known limitations. `python3 tools/release.py lint` checks them, and CI runs it.
+
+### The signing key
+
+The updater's signature key (`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, repository
+secrets) is used by one job only, **Sign the update files** of the Release workflow. The jobs that run
+npm and cargo code (`build`, `flatpak`) have a read-only token and no secret, and the job that writes the
+draft release has no secret but the workflow's token. The build makes the installers with no updater
+files (`tauri.conf.json` does not ask for them); the sign job downloads them from the run, runs only
+`tools/sign_updater.py` (Python's standard library and `openssl`: no `npm ci`, no `cargo`, no third-party
+action besides checkout and artifact transfer), checks each signature against the public key in
+`tauri.conf.json`, and writes the `.sig` files and `latest.json` in the format `tauri-action` wrote
+(`tools/test_sign_updater.py` checks it, with a key and a signature made by `tauri signer`). The Finish job then
+runs `release.py check` on everything as before.
+
+What this protects: a compromised dependency can no longer read the key while the app is built. What it does
+not: the installers it builds are what gets signed, so a compromised build can still produce a signed
+installer. The job uses `environment: release`: in Settings → Environments, the maintainer can add a required
+reviewer (the job then waits for approval, a last look at the run before the key is used) and move the two
+secrets there; without that, the job runs at once with the repository secrets.
+
+To sign by hand with the same code, with the key at hand:
+`TAURI_SIGNING_PRIVATE_KEY=… TAURI_SIGNING_PRIVATE_KEY_PASSWORD=… python3 tools/sign_updater.py sign DIR X.Y.Z OUT`,
+where `DIR` holds the five installers of the release.
 
 ## Automations
 
@@ -235,7 +280,8 @@ Removed, Known limitations. `python3 tools/release.py lint` checks them, and CI 
 | Changelog | pull requests | a change to what PeriHub does needs a CHANGELOG line, or the `no changelog` label |
 | Test build | every push to `test/…`, or by hand; for early testing, nothing waits for it | Windows installer, AppImage, .deb and Flatpak as run artifacts, which know their branch and commit (`PERIHUB_BUILD`, shown in the test report's first line; the Flatpak build tries twice); then one comment with the run link on each open issue the branch's commits name (`#30`), unless one already has it |
 | Tag a release | by hand, on main | tags the version once CI is green, starts Release |
-| Release | the tag | draft release, signature and `latest.json` checks, `SHA256SUMS.txt`, notes from CHANGELOG.md; publishing opens an Announcements discussion |
+| Release | the tag | builds without the signing key, signs the update files in a separate job (see The signing key), draft release, signature and `latest.json` checks, `SHA256SUMS.txt`, notes from CHANGELOG.md; publishing opens an Announcements discussion; calls Microsoft Store package |
+| Microsoft Store package | called by Release (once per release), a push to `store/…`, or by hand | the MSIX package of the commit as a run artifact, to upload in Partner Center by hand (`packaging/msix/README.md`); it submits nothing |
 | Release comment | a release is published | one comment on each open issue the notes or commits name, saying the version is out; nothing is closed |
 | AUR package | a release is published | PKGBUILD and .SRCINFO for it, committed to the `aur` branch (not main, which takes no pushes from bots) |
 | Website | main, a published release | builds and publishes `site/` |

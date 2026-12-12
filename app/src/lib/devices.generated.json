@@ -375,6 +375,11 @@
           "level": "experimental"
         },
         {
+          "name": "G515 LS TKL",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "G300",
           "kind": "mouse",
           "level": "supported"
@@ -676,6 +681,11 @@
         },
         {
           "name": "MAKR 75",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
+          "name": "K55 RGB",
           "kind": "keyboard",
           "level": "experimental"
         }
