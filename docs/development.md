@@ -174,10 +174,16 @@ or on main (or, for a device that is in no release and not on main, only on a `t
 branch's `site/devices.json`, preferring the one the report's first line names; for a Logitech mouse: the memory format is not tested yet, PeriHub can write it, and the
 mouse was saved to over the cable), no line of the report is an error (a transcript is skipped, a
 cut one confirms nothing), "Messages and errors" and "What is wrong or missing" are empty, and the
-boxes that say what PeriHub shows matches are ticked (for a Logitech mouse also the two about saving). A
-Logitech keyboard PeriHub drives itself (the G213, whose lighting is only sent and never stored) has no such box, so its
-report must say `Changes: available (experimental)` with at least one write sent and none refused, and the tester must have
-ticked that a change took effect (the generic saving box, or the "Other brands" one for Apply).
+tester said what PeriHub shows matches. Since the short test form, that comes from the block **Test my device** adds at
+the end of the report (`<!-- perihub:report {JSON} -->`, read by `read_block`): no answer "no" and no check "failed",
+the name and at least one value answered "yes" for the other brands, the firmware, polling rate (and DPI on a mouse) for
+Corsair, and for a Logitech memory format the profile and DPI answered "yes" with the save test's `write_roundtrip` and
+`kept_after_replug` passed. Reports with the boxes of the old forms are read as before (the boxes that say what PeriHub
+shows matches are ticked, for a Logitech mouse also the two about saving). A Logitech keyboard PeriHub drives itself (the
+G213, whose lighting is only sent and never stored) must also say `Changes: available (experimental)` with at least one
+write sent and none refused, and the tester must have seen a change take effect (the save test's change read back, or the
+generic saving box of the old form, or its "Other brands" one for Apply). The block also gives the labels of an issue
+the app made without them (its `form`), and the USB ID, kind and brand the short form no longer asks for.
 Anything doubtful confirms nothing, and a person handles the issue as before. The `Confirm a device`
 workflow (`.github/workflows/confirm.yml`) then runs `cargo xtask confirm`, the core and xtask tests
 and `cargo xtask check`, pushes `confirm/<id>` and opens a pull request that says "Closes #N"; merging
@@ -207,6 +213,14 @@ and comes with the next release. The ids are read from PeriHub's own report in t
 (`046D:C094`, `0x046d 0xc094`, `VID_046D&PID_C094`...); where they differ, the report's goes first. A device is
 found by any of the catalogue's ids: its USB ids, its `wireless_id` (behind a Logitech receiver) and its
 `bluetooth_id`; a mouse is preferred to the receiver it is paired with.
+
+What a request for a device can be is decided by `request_verdict` in `tools/triage.py` and by `requestVerdict` in
+`app/src/lib/requestFilter.ts`, which keeps the app from opening a request at all for a device that is not a mouse,
+keyboard or receiver, or that shows only plain collections and no project lists (see
+[device-request.md](device-request.md)). The two have the same rules and are tested with the same cases
+(`tools/request-filter-cases.json`, run by `tools/test_triage.py` and `app/src/lib/requestFilter.test.ts`): change
+one, and the other. A request that is not for an input device is closed as not planned; one with no settings channel
+is answered with what was seen (and, when the app asked for it, the program the author named).
 
 ## Releasing
 

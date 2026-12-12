@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping PeriHub support more mice and keyboards. Devices are added once their protocol can be verified on real hardware, so the more details you share, the better. A USB capture is optional help, never required: the request counts without it.
+        Thanks for helping PeriHub support more mice and keyboards. **Send a report** in PeriHub fills this form in. A USB capture is optional help, never required: the request counts without it.
   - type: input
     id: model
     attributes:
@@ -21,18 +21,6 @@ body:
         - Mouse
         - Keyboard
         - Receiver
-  - type: dropdown
-    id: brand
-    attributes:
-      label: Brand
-      description: "Pick Other for a brand that is not listed."
-      options:
-        - Logitech
-        - SteelSeries
-        - Corsair
-        - Razer
-        - ASUS
-        - Other
   - type: input
     id: usb-id
     attributes:
@@ -64,27 +52,6 @@ body:
   - type: textarea
     id: features
     attributes:
-      label: Anything else it can do
-      description: What the boxes above do not cover, or details such as the number of DPI levels or lighting zones.
-      placeholder: Sensor settings, lift-off distance, debounce time, actuation…
-  - type: input
-    id: software
-    attributes:
-      label: Official software it uses
-      description: The program that changes its settings on Windows, if any, with its version if you know it.
-      placeholder: e.g. Logitech G HUB, Razer Synapse 4, Corsair iCUE, a web app
-  - type: dropdown
-    id: os
-    attributes:
-      label: Operating system
-      multiple: true
-      options:
-        - Windows
-        - Linux
-  - type: checkboxes
-    id: testing
-    attributes:
-      label: Testing
-      options:
-        - label: I can run read-only diagnostic commands and share their output.
-        - label: Optionally, if I am comfortable with it, I can make a USB capture of the official software with the [capture guide](https://github.com/hex-dump/perihub/blob/main/docs/captures.md)
+      label: Anything else it can do, and its official software
+      description: "What the boxes do not cover, and the program that changes its settings (for example Logitech G HUB, Razer Synapse 4, Corsair iCUE). Optionally, a USB capture of it made with the [capture guide](https://github.com/hex-dump/perihub/blob/main/docs/captures.md)."
+      placeholder: Sensor settings, lift-off distance, debounce time… Software: …

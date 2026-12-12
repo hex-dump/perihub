@@ -1,67 +1,88 @@
 <script lang="ts">
-  // A guided test report: pick the device, read it (only reads), see exactly what the report holds,
-  // tick what was tried, and send it through PeriHub's form on GitHub.
-  import { onMount } from "svelte";
+  // A guided test report: pick the device, read it (only reads), answer a question for each value PeriHub read,
+  // optionally let PeriHub try one small save and check it (the only part that writes, after the tester presses its
+  // button), see exactly what the report holds, and send it through PeriHub's form on GitHub.
+  import { onDestroy, onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type DeviceStatus, type ReportDevice, type UsbRecorderInfo, type WriteEntry } from "../lib/api";
-    import { t } from "../lib/i18n/index.svelte";
+  import { inEnglish, t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import NoChannel from "../components/NoChannel.svelte";
+  import GithubSend from "../components/GithubSend.svelte";
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
-  import { reportVersion } from "../lib/testReport";
+  import { machineReportBlock } from "../lib/machineReport";
+  import { deviceRequestAddress, reportVersion } from "../lib/testReport";
   import { stateStatus } from "../lib/status";
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
   import {
-    candidates, checkText, checklist, checklistText, formAddress, formUrl, needsPaste, prepareForm, readDevice, reportText, stateText,
-    type Answer, type Probed, type Reading,
+    answerMap, answersText, candidates, formAddress, formUrl, issueDraft, needsPaste, prepareForm, questions, readDevice,
+    reportMeta, reportText, stateText, type Answer, type Candidate, type Probed, type Reading,
   } from "../lib/reportWizard";
+  import {
+    changeText, initialChecks, protectionText, runSaveTest, saveTestPlan, valueText, type SaveTestOptions,
+    type SaveTestResult, type StepId, type TestControl, type TestStep, type Waiting,
+  } from "../lib/saveTest";
+  import { deviceKey, earlierAnswers, lastReport, rememberReport, type MissingStep } from "../lib/testHistory";
 
   interface Props {
     status: DeviceStatus;
     /** A device of the list to start with, as the prompt for an unconfirmed device asks: it is read at once. */
     start?: string | null;
+    /** What the prompt asks for: the wizard goes to that step once the device is read. */
+    startAt?: MissingStep | null;
   }
 
-  type Step = "pick" | "read" | "record" | "preview" | "tried" | "send";
+  type Step = "pick" | "read" | "record" | "questions" | "save" | "preview" | "send";
 
   const titles = (): Record<Step, string> => ({
     pick: t("settings.wizard.step.pick"),
     read: t("settings.wizard.step.read"),
     record: t("settings.wizard.step.record"),
+    questions: t("settings.wizard.step.questions"),
+    save: t("settings.wizard.step.save"),
     preview: t("settings.wizard.step.preview"),
-    tried: t("settings.wizard.step.tried"),
     send: t("settings.wizard.step.send"),
+  });
+  const stepTitles = (): Record<StepId, string> => ({
+    write: t("settings.wizard.save.step.write"),
+    replug: t("settings.wizard.save.step.replug"),
+    restore: t("settings.wizard.save.step.restore"),
+    undo: t("settings.wizard.save.step.undo"),
   });
   /** Names of the fields of the forms, as the form shows them. */
   const FIELD_NAMES: Record<string, string> = {
     title: "Title",
     "device-type": "Device type",
-    brand: "Brand",
-    model: "Device",
+    model: "Device model",
     "usb-id": "USB ID",
-    connection: "Connection",
-    version: "PeriHub version",
-    os: "System",
     report: "Test report",
-    details: "Details",
+    details: "What PeriHub saw",
+    features: "Anything else it can do, and its official software",
   };
+  const ANSWERS: Exclude<Answer, "skipped">[] = ["yes", "no", "unsure"];
   /** The list of other devices is taken again while the first step is open, as devices come and go. */
   const REFRESH_MS = 2000;
   const COPIED_MS = 3000;
 
-  let { status, start = null }: Props = $props();
+  let { status, start = null, startAt = null }: Props = $props();
   let step = $state<Step>("pick");
   let unknown = $state<ReportDevice[] | null>(null);
   let pickedId = $state<string | null>(null);
   let version = $state("");
+  /** The version alone and the test build, for the block. */
+  let appVersion = $state("");
+  let build = $state<string | null>(null);
   let system = $state("");
   let names = $state<string[]>([]);
   let probed = $state<Probed | null>(null);
   let readings = $state<Reading[]>([]);
   let reading = $state(false);
   let answers = $state<Record<string, Answer>>({});
+  /** Some answers came from the last report of this device, for the same values. */
+  let prefilled = $state(false);
   /** The writes of this session, for the end of the report like the other test reports. */
   let writes = $state<WriteEntry[] | null>(null);
   let copied = $state(false);
@@ -77,34 +98,93 @@
   let recorderBusy = $state(false);
   /** The finished recording of the picked device, for its request. */
   let recorded = $state<string | null>(null);
+  /** The save test: what the tester chose, its steps while it runs, and how it went. */
+  let saveOptions = $state<SaveTestOptions>({ replug: true, undo: true });
+  let saveSteps = $state<TestStep[]>([]);
+  let waiting = $state<Waiting>(null);
+  let saveResult = $state<SaveTestResult | null>(null);
+  let testing = $state(false);
+  /** A question of the save test about what the lights show, waiting for the tester. */
+  let asking = $state<{ question: "colour" | "back"; resolve: (a: Answer) => void } | null>(null);
+  let control: TestControl | null = null;
   /** Only the latest reading counts: the user may go back and pick another device. */
   let readId = 0;
+  /** The program a user named for a device PeriHub sees no settings channel on, by device: with it, the device can be picked. */
+  let sure = $state<Record<string, string>>({});
 
   const list = $derived(candidates(status, unknown ?? []));
+  /** A device that shows only standard interfaces: not picked until the user says its software changes settings. */
+  const held = (c: Candidate) => c.request?.kind === "no-channel" && sure[c.id] === undefined;
+  const pickable = $derived(list.filter((c) => !held(c)));
+  const heldList = $derived(list.filter(held));
   const picked = $derived(list.find((c) => c.id === pickedId) ?? null);
-  const items = $derived(probed ? checklist(probed.candidate) : []);
+  const qs = $derived(probed ? questions(probed) : []);
+  const planned = $derived(probed ? saveTestPlan(probed) : null);
+  const plan = $derived(planned && "plan" in planned ? planned.plan : null);
+  /** Why a device PeriHub tests has no save test: said on screen and in the report. */
+  const noTest = $derived(
+    planned && "none" in planned && probed && !["unknown", "receiver"].includes(probed.candidate.target.type) ? planned.none : null,
+  );
+  const deviceName = $derived(probed?.candidate.name ?? picked?.name ?? t("settings.wizard.theDevice"));
   /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
    * and not only on the Send a report page, which the sidebar shows only when no known device is there. */
   const unknownDevice = $derived(picked?.target.type === "unknown" && picked.target.device.bus === "USB" ? picked.target.device : null);
-  /** Nothing to tick for a device PeriHub does not know: that step is left out, and the recording comes instead. */
-  const steps = $derived<Step[]>(
-    items.length > 0
-      ? ["pick", "read", "preview", "tried", "send"]
-      : unknownDevice && recorder
-        ? ["pick", "read", "record", "preview", "send"]
-        : ["pick", "read", "preview", "send"],
+  const steps = $derived<Step[]>([
+    "pick",
+    "read",
+    ...(unknownDevice && recorder ? (["record"] as const) : []),
+    ...(qs.length > 0 ? (["questions"] as const) : []),
+    ...(plan ? (["save"] as const) : []),
+    "preview",
+    "send",
+  ]);
+  const checks = $derived(saveResult?.checks ?? initialChecks(plan));
+  const extra = $derived(
+    [
+      answersText(qs, answers),
+      saveResult?.lines.join("\n") ?? "",
+      noTest ? "Save test: not offered (" + inEnglish(() => t(noTest)) + ")" : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  /** The block of a test report. A request has its own in its details (testReport.ts, requestBlock), with what the app
+   * checked before offering it: prepareForm takes that one out and puts it last. */
+  const block = $derived(
+    probed && appVersion && probed.candidate.target.type !== "unknown"
+      ? machineReportBlock(reportMeta(probed.candidate, { version: appVersion, build, system }, answerMap(qs, answers), checks, plan?.family))
+      : "",
   );
   const form = $derived(
     probed && version
       ? prepareForm(
-          formAddress(probed.candidate, probed.live, version, system, unknownDevice ? recorded : null),
-          checklistText(items, answers),
+          formAddress(probed.candidate, probed.live, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
+          extra,
           names,
-          writes ? writeLogLines(writes, readOnly.on) : [],
+          writes && probed.candidate.target.type !== "unknown" ? writeLogLines(writes, readOnly.on) : [],
+          block,
         )
       : null,
   );
   const paste = $derived(form ? needsPaste(form) : false);
+  /** What "Send to GitHub" sends, with the same headings as the form and the block last (issueDraft). A device request
+   * goes whole: the link's limit, which shortens its details in the form above, does not apply to an issue sent from
+   * the app. */
+  const draft = $derived.by(() => {
+    if (!form || !probed) return null;
+    const tg = probed.candidate.target;
+    const sending =
+      tg.type === "unknown"
+        ? prepareForm(
+            deviceRequestAddress(tg.device, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
+            extra,
+            names,
+          )
+        : form;
+    return issueDraft(sending);
+  });
+  /** The issue can be sent from here: the form is then the second choice. */
+  let canSend = $state(false);
 
   async function loadUnknown() {
     try {
@@ -122,12 +202,17 @@
       pickedId = start;
       go("read");
     }
-    getVersion().then((v) => (version = version || v));
+    getVersion().then((v) => {
+      version = version || v;
+      appVersion = appVersion || v;
+    });
     api
       .appSettings()
       .then(async (s) => {
         system = s.system;
-        version = reportVersion(await getVersion(), s.build);
+        appVersion = await getVersion();
+        build = s.build;
+        version = reportVersion(appVersion, s.build);
         names = userNames([s.config_dir, s.log_dir]);
       })
       .catch(() => (system = "unknown system"));
@@ -135,6 +220,21 @@
     const timer = setInterval(() => step === "pick" && !document.hidden && loadUnknown(), REFRESH_MS);
     return () => clearInterval(timer);
   });
+
+  // Leaving the wizard in the middle of the save test: what is left is skipped, and the old value still goes back.
+  onDestroy(() => {
+    if (control) control.cancelled = true;
+    asking?.resolve("unsure");
+  });
+
+  /** The step the prompt asked for, once the device is read. */
+  function startStep(): Step | null {
+    if (!startAt || startAt === "all") return null;
+    if (startAt === "questions") return steps.includes("questions") ? "questions" : null;
+    if (!steps.includes("save")) return null;
+    saveOptions = { replug: startAt !== "undo", undo: startAt !== "replug" };
+    return "save";
+  }
 
   async function read() {
     const id = ++readId;
@@ -149,6 +249,15 @@
     // A device that is gone cannot be reported: stay here until it is back.
     probed = result.readings[0].state === "ok" ? result : null;
     reading = false;
+    if (!probed) return;
+    // The answers given last time from this computer, where PeriHub reads the same values again.
+    const texts = Object.fromEntries(questions(probed).map((q) => [q.id, inEnglish(q.text)]));
+    const earlier = earlierAnswers(lastReport(deviceKey(probed.candidate)), texts);
+    answers = { ...earlier, ...answers };
+    prefilled = Object.keys(earlier).length > 0;
+    const next = startStep();
+    startAt = null;
+    if (next) go(next);
   }
 
   /** Read again when the report is shown, so the preview holds what is sent. */
@@ -175,10 +284,68 @@
       pickedId = id;
       probed = null;
       answers = {};
+      prefilled = false;
       recorded = null;
       recordingDevice = null;
+      saveSteps = [];
+      saveResult = null;
       copied = opened = false;
     }
+  }
+
+  /** A second click on the chosen answer takes it back. */
+  function setAnswer(id: string, a: Answer) {
+    answers = { ...answers, [id]: answers[id] === a ? "skipped" : a };
+  }
+
+  const answerLabel = (a: Answer) =>
+    a === "yes" ? t("settings.wizard.yes") : a === "no" ? t("settings.wizard.no") : t("settings.wizard.unsure");
+
+  async function startTest() {
+    if (!plan || readOnly.on || testing) return;
+    const ctl: TestControl = {
+      skip: false,
+      cancelled: false,
+      progress: (s, w) => {
+        saveSteps = s;
+        waiting = w;
+      },
+      ask: (question) => new Promise<Answer>((resolve) => (asking = { question, resolve })),
+    };
+    control = ctl;
+    testing = true;
+    saveResult = null;
+    error = null;
+    try {
+      saveResult = await runSaveTest(plan, api, { ...saveOptions }, ctl);
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      testing = false;
+      control = null;
+      asking = null;
+      waiting = null;
+    }
+  }
+
+  function answerTest(a: Answer) {
+    const q = asking;
+    asking = null;
+    q?.resolve(a);
+  }
+
+  function skipCheck() {
+    if (control) control.skip = true;
+  }
+
+  /** What this computer sent, so that the prompt for the device asks only for what is still missing. */
+  function remember() {
+    if (!probed || probed.candidate.target.type === "unknown") return;
+    rememberReport(deviceKey(probed.candidate), {
+      answers: answerMap(qs, answers),
+      checks,
+      texts: Object.fromEntries(qs.map((q) => [q.id, inEnglish(q.text)])),
+    });
   }
 
   async function copy() {
@@ -189,6 +356,7 @@
       error = null;
       manual = null;
       copied = true;
+      remember();
       setTimeout(() => (copied = false), COPIED_MS);
     } catch (e) {
       error = errorText(e);
@@ -216,6 +384,7 @@
       await api.openTestForm(formUrl(form, !paste));
       error = null;
       opened = true;
+      remember();
     } catch (e) {
       error = errorText(e);
     }
@@ -224,7 +393,10 @@
   const fieldName = (name: string) => FIELD_NAMES[name] ?? name;
   const hiddenText = (hidden: { what: string; count: number }[]) =>
     hidden.map((h) => `${h.count} ${h.what}${h.count === 1 ? "" : "s"}`).join(", ");
+  const mark = (state: string) => (state === "ok" ? "✓" : state === "fail" ? "✗" : state === "skip" ? "–" : state === "run" ? "…" : "");
+  const testFailed = $derived(!!saveResult && Object.values(saveResult.checks).includes("failed"));
 </script>
+
 
 {#snippet preview()}
   {#if form}
@@ -278,7 +450,7 @@
     </div>
   {:else}
     <div class="col list" role="radiogroup" aria-label={t("settings.wizard.devices")}>
-      {#each list as c (c.id)}
+      {#each pickable as c (c.id)}
         <button
           type="button"
           class="card row device"
@@ -295,6 +467,16 @@
         </button>
       {/each}
     </div>
+    {#if heldList.length > 0}
+      <div class="col list">
+        {#each heldList as c (c.id)}
+          <div class="card col device held">
+            <b>{c.name}</b>
+            <NoChannel onsure={(software) => { sure = { ...sure, [c.id]: software }; pick(c.id); }} />
+          </div>
+        {/each}
+      </div>
+    {/if}
   {/if}
   <div class="row nav">
     <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
@@ -307,7 +489,7 @@
     {#each readings as r (r.label)}
       <div class="row reading">
         <span class="mark" class:ok={r.state === "ok"} class:fail={r.state === "fail"}>
-          {r.state === "ok" ? "✓" : r.state === "fail" ? "✗" : r.state === "skip" ? "–" : r.state === "run" ? "…" : ""}
+          {mark(r.state)}
         </span>
         <span class="col tight">
           <span>{r.label}</span>
@@ -363,48 +545,148 @@
   <div class="notice info">
     {t("settings.wizard.previewNote")}
   </div>
+  {#if noTest}<p class="muted small">{t("settings.wizard.save.none", { name: deviceName, why: t(noTest) })}</p>{/if}
   {@render preview()}
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
     <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
-{:else if step === "tried"}
+{:else if step === "questions"}
   <div class="notice info">
-    {t("settings.wizard.triedNote", { name: probed?.candidate.name ?? "" })}
+    {t("settings.wizard.questionsNote", { name: deviceName })}
   </div>
+  {#if prefilled}<div class="notice ok">{t("settings.wizard.answersGiven")}</div>{/if}
   <div class="card col">
-    {#each items as item (item.id)}
-      <label class="row check">
-        <select bind:value={answers[item.id]} aria-label={checkText(item.label)}>
-          <option value="">{t("settings.wizard.notTried")}</option>
-          <option value="worked">{t("settings.wizard.worked")}</option>
-          <option value="failed">{t("settings.wizard.failed")}</option>
-        </select>
-        <span>{checkText(item.label)}</span>
-      </label>
+    {#each qs as q (q.id)}
+      <div class="col question" role="group" aria-label={q.text()}>
+        <span>{q.text()}</span>
+        <div class="row answers">
+          {#each ANSWERS as a (a)}
+            <button type="button" class="tiny" class:primary={answers[q.id] === a} aria-pressed={answers[q.id] === a} onclick={() => setAnswer(q.id, a)}>
+              {answerLabel(a)}
+            </button>
+          {/each}
+        </div>
+      </div>
     {/each}
   </div>
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
     <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
-{:else if step === "send"}
-  {#if paste}
-    <div class="notice warn">
-      <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
+{:else if step === "save" && plan}
+  {#if saveSteps.length === 0 && !saveResult}
+    <p class="lead">{t("settings.wizard.save.lead", { name: deviceName })}</p>
+    <div class="card col">
+      <p class="change">
+        {plan.visual
+          ? t("settings.wizard.save.changeColour", { colour: valueText(plan, plan.to), name: deviceName })
+          : t("settings.wizard.save.change", { what: changeText(plan), from: valueText(plan, plan.from), to: valueText(plan, plan.to) })}
+      </p>
+    </div>
+    <section class="card col safe" aria-label={t("settings.wizard.save.safeTitle", { name: deviceName })}>
+      <h2>{t("settings.wizard.save.safeTitle", { name: deviceName })}</h2>
+      <p class="muted small">{t("settings.wizard.save.safeLead")}</p>
+      <ul>
+        {#each plan.protections as p (p)}
+          <li>{protectionText(p)}</li>
+        {/each}
+      </ul>
+    </section>
+    {#if plan.persists || plan.undo}
+      <div class="card col options">
+        {#if plan.persists}
+          <label class="row check">
+            <input type="checkbox" bind:checked={saveOptions.replug} />
+            <span>{plan.persists === "app" ? t("settings.wizard.save.optReplugApp") : t("settings.wizard.save.optReplug")}</span>
+          </label>
+        {/if}
+        {#if plan.undo}
+          <label class="row check">
+            <input type="checkbox" bind:checked={saveOptions.undo} />
+            <span>{t("settings.wizard.save.optUndo")}</span>
+          </label>
+        {/if}
+      </div>
+    {/if}
+    {#if readOnly.on}
+      <div class="notice warn" role="alert">{t("settings.wizard.save.readOnlyMode")}</div>
+    {/if}
+    <div class="row nav">
+      <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+      <button type="button" onclick={() => move(1)}>{t("settings.wizard.save.skip")}</button>
+      <button type="button" class="primary" disabled={readOnly.on} onclick={startTest}>{t("settings.wizard.save.start")}</button>
     </div>
   {:else}
-    <div class="notice info">
-      {t("settings.wizard.opens")}
+    {#if testing}<div class="notice info">{t("settings.wizard.save.running")}</div>{/if}
+    <div class="card col">
+      {#each saveSteps as s (s.id)}
+        <div class="row reading">
+          <span class="mark" class:ok={s.state === "ok"} class:fail={s.state === "fail"}>{mark(s.state)}</span>
+          <span class="col tight">
+            <span>{stepTitles()[s.id]}</span>
+            {#if s.detail}<span class="small muted">{s.detail}</span>{/if}
+          </span>
+        </div>
+      {/each}
+    </div>
+    {#if waiting?.kind === "unplug" || waiting?.kind === "plug"}
+      <div class="notice warn row wait" role="status">
+        <span class="grow">{waiting.kind === "unplug" ? t("settings.wizard.save.unplug", { name: deviceName }) : t("settings.wizard.save.plug")}</span>
+        <button type="button" class="tiny" onclick={skipCheck}>{t("settings.wizard.save.skipCheck")}</button>
+      </div>
+    {:else if waiting?.kind === "undo"}
+      <div class="notice info" role="status">{t("settings.wizard.save.waitUndo", { seconds: waiting.seconds })}</div>
+    {/if}
+    {#if asking}
+      <div class="notice warn col" role="group" aria-label={t("settings.wizard.step.save")}>
+        <span>
+          {asking.question === "colour"
+            ? t("settings.wizard.save.askColour", { name: deviceName, colour: valueText(plan, plan.to) })
+            : t("settings.wizard.save.askBack", { name: deviceName })}
+        </span>
+        <div class="row answers">
+          {#each ANSWERS as a (a)}
+            <button type="button" class="tiny" onclick={() => answerTest(a)}>{answerLabel(a)}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if saveResult}
+      <div class="notice" class:ok={!testFailed} class:warn={testFailed}>
+        {testFailed ? t("settings.wizard.save.doneProblem") : t("settings.wizard.save.done", { name: deviceName })}
+      </div>
+    {/if}
+    <div class="row nav">
+      <button type="button" disabled={testing} onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+      {#if saveResult}
+        <button type="button" disabled={testing || readOnly.on} onclick={startTest}>{t("settings.wizard.save.again")}</button>
+      {/if}
+      <button type="button" class="primary" disabled={testing} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
     </div>
   {/if}
+{:else if step === "send"}
+  {#if !canSend}
+    {#if paste}
+      <div class="notice warn">
+        <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
+      </div>
+    {:else}
+      <div class="notice info">
+        {t("settings.wizard.opens")}
+      </div>
+    {/if}
+  {/if}
   {@render preview()}
+  {#snippet byForm(primary: boolean)}
+    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
+    <button type="button" class:primary disabled={!form} onclick={openForm}>
+      {primary ? (paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")) : t("settings.github.formInstead")}
+    </button>
+  {/snippet}
+  <GithubSend {draft} fallback={byForm} bind:available={canSend} />
   <div class="row wrap nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
-    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
-    <button type="button" class="primary" disabled={!form} onclick={openForm}>
-      {paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")}
-    </button>
   </div>
   {#if opened}
     <div class="notice ok">
@@ -537,12 +819,53 @@
   }
 
   .check {
-    gap: 12px;
+    gap: 10px;
+    align-items: flex-start;
   }
 
-  .check select {
-    flex: none;
-    width: 140px;
+  .question {
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .question:last-child {
+    border-bottom: 0;
+  }
+
+  .answers {
+    gap: 8px;
+  }
+
+  .safe h2 {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .safe p {
+    margin: 0;
+  }
+
+  .safe ul {
+    margin: 0;
+    padding-left: 20px;
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .change {
+    margin: 0;
+  }
+
+  .options {
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .wait {
+    gap: 12px;
+    align-items: center;
   }
 
   .self-start {

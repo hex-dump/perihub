@@ -6,7 +6,7 @@ vi.mock("./api", () => ({}));
 
 import type { CorsairInfo, MouseInfo, PeripheralInfo } from "./api";
 import { corsairTest, peripheralTest, reportVersion, testReport } from "./testReport";
-import { checklistText } from "./reportWizard";
+import { answersText } from "./reportWizard";
 import { writeLogLines } from "./readOnly.svelte";
 
 const peripheral = {
@@ -100,11 +100,16 @@ describe("the lines the triage workflow reads", () => {
     expect(report).toContain("Features: 0001 v1");
   });
 
-  it("what the wizard adds: the header of the writes, and the checklist the tester answered", () => {
+  it("what the wizard adds: the header of the writes, and the answers of the tester", () => {
     expect(writeLogLines([], false)[0]).toBe("Writes this session: 0 sent, 0 refused");
-    const items = [{ id: "name", label: "The name and USB ID PeriHub shows are right" }, { id: "dpi", label: "The DPI PeriHub shows matches the mouse" }];
-    expect(checklistText(items, { name: "worked", dpi: "failed" })).toBe(
-      "What I tried:\n  worked: The name and USB ID PeriHub shows are right\n  did not work: The DPI PeriHub shows matches the mouse",
+    const list = [
+      { id: "name", text: () => "PeriHub shows it as ASUS ROG Keris. Is that the right model?" },
+      { id: "dpi", text: () => "PeriHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?" },
+    ];
+    expect(answersText(list, { name: "yes", dpi: "no" })).toBe(
+      "Checked by the tester (what PeriHub read, and the answer):\n" +
+        "  [yes] PeriHub shows it as ASUS ROG Keris. Is that the right model?\n" +
+        "  [no] PeriHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?",
     );
   });
 });

@@ -232,7 +232,7 @@ jobs:
               echo "Confirms **$NAME** (\`$TARGET\`) on real hardware, from the test report in #$ISSUE."
             fi
             echo
-            echo "The triage script found a report made by PeriHub's own form, from the latest version, with no error or problem line, nothing under \"Messages and errors\" or \"What is wrong or missing\", and the boxes ticked that say what PeriHub shows matches. It is not proof: look at the report before merging. If it is wrong, close this pull request."
+            echo "The triage script found a report made by PeriHub's own form, from the latest version, with no error or problem line, nothing under \"Messages and errors\" or \"What is wrong or missing\", and the tester's answers (the block of Test my device, or the boxes of the old form) saying that what PeriHub shows matches. It is not proof: look at the report before merging. If it is wrong, close this pull request."
             echo
             echo "Changed by \`cargo xtask confirm\`: \`crates/perihub-core/src/confirmed.rs\`, the files \`cargo xtask gen\` writes, and the line under \"New devices\" in \`CHANGELOG.md\`. The workflow ran the formatting check, the core and xtask tests, \`cargo xtask check\` and the CHANGELOG lint before pushing; CI does not start on a pull request made by a workflow (and main's ruleset needs it): close and reopen the pull request, or push to the branch, to start it."
             if [ -n "$fixture" ]; then
