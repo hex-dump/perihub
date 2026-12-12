@@ -5,7 +5,8 @@
   import { getVersion } from "@tauri-apps/api/app";
   import WhatsNewDialog from "../components/WhatsNewDialog.svelte";
   import { currentNotes } from "../lib/whatsNew";
-  import { api, errorText, type AppSettings, type BatteryAlerts, type DeviceStatus, type WriteEntry } from "../lib/api";
+  import { api, errorText, type AppSettings, type BatteryAlerts, type DeviceStatus, type GithubStatus, type WriteEntry } from "../lib/api";
+  import { githubErrorText } from "../lib/githubSend";
   import { readOnly, setReadOnly, writeTime } from "../lib/readOnly.svelte";
   import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
   import TestReport from "../components/TestReport.svelte";
@@ -29,6 +30,32 @@
   // Autostart can also change outside PeriHub, for example in Task Manager.
   async function refresh() {
     settings = await api.appSettings();
+    loadGithub();
+  }
+
+  /** The GitHub sign-in used by Send to GitHub; null until known, or when this build cannot send. */
+  let github = $state<GithubStatus | null>(null);
+  let signingOut = $state(false);
+
+  async function loadGithub() {
+    try {
+      github = await api.githubStatus();
+    } catch {
+      github = null;
+    }
+  }
+
+  async function signOut() {
+    signingOut = true;
+    try {
+      await api.githubSignOut();
+      error = null;
+    } catch (e) {
+      error = githubErrorText(e);
+    } finally {
+      signingOut = false;
+      await loadGithub();
+    }
   }
 
   onMount(() => {
@@ -333,6 +360,25 @@
         <TestReport mouse={status.mouse} />
       {/if}
 
+      {#if github?.configured}
+        <hr class="sep" />
+
+        <h2>{t("settings.github.title")}</h2>
+        <p class="small">
+          {github.signed_in
+            ? github.remembered
+              ? t("settings.github.signedIn")
+              : t("settings.github.signedInSession")
+            : t("settings.github.signedOut")}
+        </p>
+        {#if github.signed_in}
+          <button class="self-start" disabled={signingOut} onclick={signOut}>{t("settings.github.signOut")}</button>
+        {/if}
+        <p class="muted small">
+          {t("settings.github.revoke.a")}<button class="link" onclick={() => api.githubOpen("applications").catch((e) => (error = githubErrorText(e)))}>github.com/settings/applications</button>{t("settings.github.revoke.b")}
+        </p>
+      {/if}
+
       <hr class="sep" />
 
       <details>
@@ -346,6 +392,9 @@
           <li>
             <b>{t("settings.page.st.backups")}</b>{t("settings.page.st.backupsA")}<code>backups</code>{t("settings.page.st.backupsB")}
           </li>
+          {#if github?.configured}
+            <li><b>{t("settings.github.title")}</b>{t("settings.github.stored")}</li>
+          {/if}
           <li>
             <b>{t("settings.page.st.log")}</b>{t("settings.page.st.colon")} <code>perihub.log</code>{t("settings.page.st.rotated")}
           </li>
@@ -582,6 +631,20 @@
     max-height: 260px;
     overflow: auto;
     line-height: 1.7;
+  }
+
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: var(--accent-2, var(--accent));
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .self-start {
+    align-self: flex-start;
   }
 
   .refused {

@@ -28,8 +28,18 @@ const writes = vi.hoisted(() => ({
   previewDpi: vi.fn(),
   applyKeymap: vi.fn(),
 }));
+/** Sending the report to GitHub from the app: not a device command. */
+const github = vi.hoisted(() => ({
+  githubStatus: vi.fn(),
+  githubSignInStart: vi.fn(),
+  githubSignInWait: vi.fn(),
+  githubSignInCancel: vi.fn(),
+  githubCreateIssue: vi.fn(),
+  githubOpen: vi.fn(),
+  githubOpenIssue: vi.fn(),
+}));
 const api = vi.hoisted(() => ({}) as Record<string, unknown>);
-Object.assign(api, readings, writes);
+Object.assign(api, readings, writes, github);
 
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.9.0" }));
@@ -65,6 +75,11 @@ beforeEach(() => {
   readings.openTestForm.mockResolvedValue(undefined);
   readings.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
   readings.onUsbRecord.mockResolvedValue(() => {});
+  // A build without the GitHub App: only the form, as before.
+  github.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
+  github.githubOpen.mockResolvedValue(undefined);
+  github.githubOpenIssue.mockResolvedValue(undefined);
+  github.githubSignInCancel.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -213,6 +228,31 @@ describe("the test wizard", () => {
     // And only the readings of the list were used.
     const used = Object.entries(readings).filter(([, fn]) => fn.mock.calls.length > 0).map(([name]) => name);
     expect(used.sort()).toEqual(["appSettings", "devicesForReport", "openTestForm", "peripheralInfo", "status", "usbRecordInfo", "writeLog"]);
+  });
+
+  it("sends the report to GitHub from the app, the form staying as the second choice", async () => {
+    github.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    github.githubCreateIssue.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77" });
+    await toPreview();
+    await click("Next");
+    await click("Next");
+    await settle();
+    expect(screen.getByRole("button", { name: "Open the form instead" })).toBeTruthy();
+    await click("Send to GitHub");
+    await settle();
+    const [title, body] = github.githubCreateIssue.mock.calls[0] as [string, string];
+    expect(title).toContain("ASUS ROG Keris");
+    expect(body).toContain("### Test report");
+    expect(body).toContain("### What PeriHub shows correctly");
+    expect(body).toContain("/home/[user]/.config/perihub");
+    expect(body).not.toContain("/home/ann");
+    // Exactly what was sent was on screen.
+    expect(document.body.textContent).toContain(body.split("\n")[0]);
+    expect(document.body.textContent).toContain("issue #77 is on GitHub");
+    for (const [name, fn] of Object.entries(writes)) expect(fn, name).not.toHaveBeenCalled();
+    expect(readings.openTestForm).not.toHaveBeenCalled();
+    await click("Open issue #77");
+    expect(github.githubOpenIssue).toHaveBeenCalledWith(77);
   });
 
   it("adds the writes of this session to the report, private details hidden", async () => {

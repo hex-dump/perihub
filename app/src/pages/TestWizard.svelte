@@ -7,9 +7,11 @@
     import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import GithubSend from "../components/GithubSend.svelte";
+  import { draftFromForm } from "../lib/githubDraft";
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
-  import { reportVersion } from "../lib/testReport";
+  import { deviceRequestAddress, reportVersion } from "../lib/testReport";
   import { stateStatus } from "../lib/status";
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
@@ -105,6 +107,18 @@
       : null,
   );
   const paste = $derived(form ? needsPaste(form) : false);
+  /** What "Send to GitHub" sends. A device request goes whole: the link's limit, which shortens its details in the
+   * form above, does not apply to an issue sent from the app. */
+  const draft = $derived.by(() => {
+    if (!form) return null;
+    const sending =
+      probed && unknownDevice
+        ? prepareForm(deviceRequestAddress(unknownDevice, version, system, recorded), checklistText(items, answers), names)
+        : form;
+    return draftFromForm(sending, system);
+  });
+  /** The issue can be sent from here: the form is then the second choice. */
+  let canSend = $state(false);
 
   async function loadUnknown() {
     try {
@@ -389,22 +403,27 @@
     <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "send"}
-  {#if paste}
-    <div class="notice warn">
-      <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
-    </div>
-  {:else}
-    <div class="notice info">
-      {t("settings.wizard.opens")}
-    </div>
+  {#if !canSend}
+    {#if paste}
+      <div class="notice warn">
+        <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
+      </div>
+    {:else}
+      <div class="notice info">
+        {t("settings.wizard.opens")}
+      </div>
+    {/if}
   {/if}
   {@render preview()}
+  {#snippet byForm(primary: boolean)}
+    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
+    <button type="button" class:primary disabled={!form} onclick={openForm}>
+      {primary ? (paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")) : t("settings.github.formInstead")}
+    </button>
+  {/snippet}
+  <GithubSend {draft} fallback={byForm} bind:available={canSend} />
   <div class="row wrap nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
-    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
-    <button type="button" class="primary" disabled={!form} onclick={openForm}>
-      {paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")}
-    </button>
   </div>
   {#if opened}
     <div class="notice ok">

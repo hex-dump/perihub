@@ -729,6 +729,29 @@ export function deviceRequestUrl(device: ReportDevice, version: string, system: 
   return deviceRequestLink(device, version, system, recording).url;
 }
 
+/** The device request form's address with these details, however long. */
+function requestAddress(device: ReportDevice, details: string): string {
+  const name = reportDeviceName(device);
+  const kind = deviceKind(device);
+  const values = {
+    title: "Device request: " + name,
+    model: name,
+    // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
+    ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
+    brand: BRANDS[device.vendor_id] ?? "Other",
+    "usb-id": reportUsbId(device),
+    details,
+  };
+  const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
+  return DEVICE_REQUEST_FORM + "&" + query.join("&");
+}
+
+/** The device request with every detail and the whole recording, not shortened for a link: for sending it to
+ * GitHub from the app, where only GitHub's limit for an issue applies. */
+export function deviceRequestAddress(device: ReportDevice, version: string, system: string, recording: string | null = null): string {
+  return requestAddress(device, deviceDetails(device, version, system, true, recording));
+}
+
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
  * does not fit in one box either, so the note in the details says to attach it as a file. */
 export function deviceRequestLink(
@@ -739,21 +762,7 @@ export function deviceRequestLink(
   attach = false,
 ): { url: string; shortened: boolean } {
   const note = attach ? SHORTENED_ATTACH : SHORTENED;
-  const name = reportDeviceName(device);
-  const link = (details: string) => {
-    const kind = deviceKind(device);
-    const values = {
-      title: "Device request: " + name,
-      model: name,
-      // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
-      ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
-      brand: BRANDS[device.vendor_id] ?? "Other",
-      "usb-id": reportUsbId(device),
-      details,
-    };
-    const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
-    return DEVICE_REQUEST_FORM + "&" + query.join("&");
-  };
+  const link = (details: string) => requestAddress(device, details);
   const full = link(deviceDetails(device, version, system, true, recording));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
   const short = (details: string) => link([details, note].join("\n"));
