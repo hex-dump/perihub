@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t, type MessageKey } from "./i18n/index.svelte";
+import type { Change, UnfinishedResult, UnfinishedTest } from "./saveTest";
 
 // ---- Types shared with the Rust backend (same field names as serde) ----
 
@@ -1186,6 +1187,9 @@ export interface PeripheralInfo {
   /** Other things read and shown as they are, such as what a profile stores: label and value. */
   details: [string, string][];
   blind: BlindSetting[];
+  /** The ids of the blind settings PeriHub sent since the device was connected, the last one sent at the end (one
+   * entry per id). Missing in an older reading. */
+  blind_order?: string[];
   /** Changes may be tried: PeriHub's app, and everything read looked as documented. */
   editable: boolean;
   /** The device can store its settings in its memory. */
@@ -1349,6 +1353,33 @@ export interface UsbRecordProgress {
 export interface UsbRecordStep {
   at_ms: number;
   name: string;
+}
+
+/** The GitHub sign-in as the backend tells it (github.rs). */
+export interface GithubStatus {
+  /** This build has the GitHub App's client id: without it only the forms are offered. */
+  configured: boolean;
+  signed_in: boolean;
+  /** Kept in the system's keyring; false: for this session only. */
+  remembered: boolean;
+}
+
+/** The code the user types on github.com/login/device. */
+export interface GithubSignIn {
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+}
+
+export interface GithubIssue {
+  number: number;
+  url: string;
+}
+
+/** How the GitHub commands fail: a code the window words, and what GitHub or the system said. */
+export interface GithubError {
+  code: string;
+  detail: string;
 }
 
 // ---- Commands ----
@@ -1527,6 +1558,20 @@ export const api = {
   setReadOnly: (on: boolean) => invoke<boolean>("app_set_read_only", { on }),
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
+  /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.
+   * Until saveTestEnd (or until the window is gone), PeriHub leaves that device to the test. */
+  saveTestBegin: (change: Change) => invoke<boolean>("save_test_begin", { change }),
+  saveTestEnd: (change: Change) => invoke<void>("save_test_end", { change }),
+  /** Notes a save test before it writes, in a file: PeriHub puts the old value back if the test does not (save_test.rs). */
+  saveTestNote: (test: UnfinishedTest) => invoke<void>("save_test_note", { test }),
+  saveTestDrop: (change: Change) => invoke<void>("save_test_drop", { change }),
+  /** The notes an older PeriHub kept in the web view. */
+  saveTestImport: (list: unknown[]) => invoke<void>("save_test_import", { list }),
+  /** At the start of the interface: what became of the unfinished save tests while there was no window. */
+  saveTestWindowOpen: () => invoke<UnfinishedResult[]>("save_test_window_open"),
+  saveTestResults: () => invoke<UnfinishedResult[]>("save_test_results"),
+  /** More results wait: saveTestResults gives them. */
+  onSaveTestResults: (handler: () => void): Promise<UnlistenFn> => listen("save-test-results", () => handler()),
   /** The writes of this session, oldest first: kept in memory only. */
   writeLog: () => invoke<WriteEntry[]>("app_write_log"),
   clearWriteLog: () => invoke<void>("app_clear_write_log"),
@@ -1547,6 +1592,18 @@ export const api = {
   revokeSoftAccess: () => invoke<void>("soft_revoke_access"),
   /** Saves a device report to a text file chosen in the system's dialog; its path, or null if cancelled. */
   saveReportFile: (text: string, name: string) => invoke<string | null>("report_save_file", { text, name }),
+  // Sending a report to GitHub as the user (github.rs). The token stays in the backend: the window only
+  // learns whether there is one.
+  githubStatus: () => invoke<GithubStatus>("github_status"),
+  githubSignInStart: () => invoke<GithubSignIn>("github_sign_in_start"),
+  /** Resolves once the user typed the code on GitHub; rejects with a GithubError. */
+  githubSignInWait: () => invoke<void>("github_sign_in_wait"),
+  githubSignInCancel: () => invoke<void>("github_sign_in_cancel"),
+  githubSignOut: () => invoke<void>("github_sign_out"),
+  githubCreateIssue: (title: string, body: string) => invoke<GithubIssue>("github_create_issue", { title, body }),
+  /** "device": where the code is typed; "applications": where the user revokes PeriHub's access. */
+  githubOpen: (page: "device" | "applications") => invoke<void>("github_open", { page }),
+  githubOpenIssue: (number: number) => invoke<void>("github_open_issue", { number }),
   /** Saves a macro to a file chosen in the system's dialog; false if cancelled. */
   exportMacro: (content: Macro, name: string) =>
     invoke<boolean>("macro_export", { content, name }),

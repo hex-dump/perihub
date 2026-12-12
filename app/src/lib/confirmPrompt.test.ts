@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CorsairInfo, DeviceStatus, MouseInfo, PeripheralInfo, ReceiverReport, UnsupportedReceiverDevice } from "./api";
 import { PROMPTED_KEY, markPrompted, nextToPrompt, promptedKeys, unconfirmedDevices } from "./confirmPrompt";
+import type { Answer } from "./reportWizard";
+import type { CheckResult } from "./saveTest";
+import { lastReport, rememberReport } from "./testHistory";
 
 export const empty = (): DeviceStatus => ({
   keyboard: null, mouse: null, keyboard_error: null, mouse_error: null, mouse_asleep: null,
@@ -111,5 +114,42 @@ describe("once only", () => {
     expect(promptedKeys().size).toBe(0);
     localStorage.setItem(PROMPTED_KEY, '{"a":1}');
     expect(promptedKeys().size).toBe(0);
+  });
+});
+describe("only what is missing", () => {
+  const full = { ...peripheral, editable: true, readable: true, problem: null, can_save: true } as unknown as PeripheralInfo;
+  const status = () => ({ ...empty(), peripherals: [full] });
+  const sent = (answers: Record<string, Answer>, checks: Record<string, CheckResult>) =>
+    rememberReport("1532:0099", { answers, checks, texts: {} });
+
+  it("asks for the whole report the first time, then one step at a time, and nothing once all is sent", () => {
+    expect(unconfirmedDevices(status()).map((d) => [d.key, d.missing])).toEqual([["1532:0099", "all"]]);
+    sent({ name: "skipped" }, {});
+    expect(unconfirmedDevices(status())[0].missing).toBe("questions");
+    sent({ name: "yes" }, { write_roundtrip: "skipped" });
+    expect(unconfirmedDevices(status())[0].missing).toBe("save");
+    sent({}, { write_roundtrip: "passed", kept_after_replug: "skipped", restored: "passed", undo_restored: "passed" });
+    const [d] = unconfirmedDevices(status());
+    expect([d.key, d.device, d.missing]).toEqual(["1532:0099#replug", "1532:0099", "replug"]);
+    // The earlier answers and checks stay: a report with only the unplugging check adds it.
+    sent({ name: "skipped" }, { write_roundtrip: "skipped", kept_after_replug: "passed" });
+    expect(unconfirmedDevices(status())).toEqual([]);
+    expect(lastReport("1532:0099")).toMatchObject({ answers: { name: "yes" }, checks: { write_roundtrip: "passed", undo_restored: "passed" } });
+  });
+
+  it("shows each missing step once", () => {
+    sent({ name: "yes" }, { write_roundtrip: "passed", restored: "passed" });
+    expect(nextToPrompt(status())?.key).toBe("1532:0099#replug");
+    markPrompted("1532:0099#replug");
+    expect(nextToPrompt(status())).toBeNull();
+    // A failed check is a result too: it is not asked again.
+    sent({}, { kept_after_replug: "failed" });
+    expect(nextToPrompt(status())?.key).toBe("1532:0099#undo");
+  });
+
+  it("does not ask for a save test a device does not have", () => {
+    const readOnly = { ...full, editable: false } as unknown as PeripheralInfo;
+    sent({ name: "yes" }, {});
+    expect(unconfirmedDevices({ ...empty(), peripherals: [readOnly] })).toEqual([]);
   });
 });

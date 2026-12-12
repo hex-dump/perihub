@@ -8,12 +8,14 @@ mod commands;
 #[cfg(target_os = "linux")]
 mod flatpak;
 mod game_lighting;
+mod github;
 mod key_access;
 mod led_map_files;
 mod logfile;
 mod macro_files;
 mod qmk_access;
 mod quick;
+mod save_test;
 mod soft_macros;
 mod store;
 #[cfg(target_os = "linux")]
@@ -176,6 +178,8 @@ fn main() {
             // Before any device is opened: read-only mode applies from the first report.
             perihub_core::writes::set_read_only(config.read_only);
             let handle = app.handle().clone();
+            // Unfinished save tests: their old values go back as their devices show up, with or without a window.
+            app.manage(save_test::SaveTests::start(app.handle().clone()));
             // The device listener starts before the app profiles exist: they are set right after.
             let profiles_slot = Arc::new(OnceLock::<Arc<AppProfileEngine>>::new());
             let soft_slot = Arc::new(OnceLock::<(Arc<SoftMacroEngine>, Manager)>::new());
@@ -201,6 +205,9 @@ fn main() {
                     if let Some((soft, manager)) = soft_listener.get() {
                         soft.watch_mouse(manager.mouse_id());
                         soft.watch_keyboard(manager.keyboard_triggers());
+                    }
+                    if let Some(tests) = handle.try_state::<save_test::SaveTests>() {
+                        tests.wake(std::time::Duration::ZERO);
                     }
                     let _ = handle.emit("devices-changed", status);
                     // The tray's quick actions follow the connected devices.
@@ -237,9 +244,12 @@ fn main() {
                 game_lighting,
                 _devices: devices,
             });
+            // The devices found so far: a test PeriHub left unfinished goes back now.
+            app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 
             app.manage(updates::Available::default());
             app.manage(usb_record::UsbRecorder::default());
+            app.manage(github::Github::new());
             if args.iter().any(|a| a == AFTER_UPDATE_ARG) {
                 app.state::<updates::Available>().started_by_update();
             }
@@ -280,6 +290,9 @@ fn main() {
             if let WindowEvent::Destroyed = event {
                 // A USB recording ends with its window (USBPcap is removed all the same).
                 usb_record::cancel_on_close(window.app_handle());
+                // A save test running in it is over: the value it noted goes back now, not when the window is
+                // opened again.
+                window.state::<save_test::SaveTests>().window_closed();
                 let manager = window.state::<AppState>().manager.clone();
                 std::thread::spawn(move || {
                     if let Ok(mouse) = manager.mouse() {
@@ -406,6 +419,21 @@ fn main() {
             usb_record::usb_record_cancel,
             usb_record::usb_record_clean_leftover,
             usb_record::report_save_file,
+            github::github_status,
+            github::github_sign_in_start,
+            github::github_sign_in_wait,
+            github::github_sign_in_cancel,
+            github::github_sign_out,
+            github::github_create_issue,
+            github::github_open,
+            github::github_open_issue,
+            save_test::save_test_begin,
+            save_test::save_test_end,
+            save_test::save_test_note,
+            save_test::save_test_drop,
+            save_test::save_test_import,
+            save_test::save_test_window_open,
+            save_test::save_test_results,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start PeriHub")

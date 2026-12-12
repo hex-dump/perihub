@@ -102,8 +102,7 @@ describe("testReport", () => {
       "Support: experimental (saves over Bluetooth)",
     );
     const fields = new URL(testFormUrl(g604, "0.9.7", "windows x86_64")).searchParams;
-    expect(fields.get("usb-id")).toBe("046d:b024");
-    expect(fields.get("connection")).toBe("Bluetooth");
+    expect(fields.get("report")).toContain("USB ID: 046d:b024");
   });
 
   it("says how far PeriHub goes with the mouse's memory format", () => {
@@ -257,24 +256,20 @@ describe("testFormUrl", () => {
     // GitHub wants a title before the report can be sent.
     expect(query.get("title")).toBe("G502 X Lightspeed test report");
     expect(query.get("device-type")).toBe("Mouse");
-    expect(query.get("brand")).toBe("Logitech");
-    expect(query.get("model")).toBe("G502 X Lightspeed");
-    expect(query.get("usb-id")).toBe("046d:c547");
-    expect(query.get("connection")).toBe("LIGHTSPEED receiver");
-    expect(query.get("version")).toBe("0.5.2");
-    expect(query.get("os")).toBe("Windows");
+    // The short form has no other boxes: the report holds the model, USB id, connection, version and system.
+    expect([...query.keys()]).toEqual(["template", "title", "device-type", "report"]);
     expect(query.get("report")).toBe(testReport(wireless, "0.5.2", "windows x86_64"));
   });
 
-  it("names the cable and Linux", () => {
-    const query = fields(testFormUrl(cable, "0.5.2", "linux x86_64"));
-    expect(query.get("connection")).toBe("USB cable");
-    expect(query.get("os")).toBe("Linux");
+  it("names the cable and Linux in the report", () => {
+    const report = fields(testFormUrl(cable, "0.5.2", "linux x86_64")).get("report")!;
+    expect(report).toContain("USB cable");
+    expect(report).toContain("linux x86_64");
   });
 
   it("keeps a name with symbols inside its own field", () => {
     const query = fields(testFormUrl({ ...cable, name: 'a&model=b "c"' }, "0.5.2", "linux x86_64"));
-    expect(query.get("model")).toBe("G502 HERO");
+    expect(query.get("title")).toBe("G502 HERO test report");
     expect(query.get("report")).toContain('reports itself as "a&model=b "c""');
   });
 });

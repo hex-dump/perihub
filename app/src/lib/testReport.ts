@@ -10,6 +10,8 @@ import { blindText } from "./blind";
 import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize } from "./keyboardColors";
+import { appFacts, type DeviceFacts, machineReport, machineReportBlock, VENDOR_BRANDS } from "./machineReport";
+import { requestVerdict } from "./requestFilter";
 
 const LOGITECH = "046d";
 const TEST_FORM = "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml";
@@ -93,6 +95,10 @@ function transcriptLines(transcript: string | undefined): string[] {
 const overBluetooth = (mouse: MouseInfo) => typeof mouse.bluetooth === "number";
 
 /** The id a report names: the cable's, the receiver's, or the one the mouse has over Bluetooth. */
+export function mouseUsbId(mouse: MouseInfo): string {
+  return usbId(mouse);
+}
+
 function usbId(mouse: MouseInfo): string {
   return `${LOGITECH}:${hex(mouse.bluetooth ?? mouse.link?.receiver_id ?? mouse.product_id)}`;
 }
@@ -222,15 +228,10 @@ export function testFormUrl(
   system: string,
   report = testReport(mouse, version, system),
 ): string {
+  // Only the fields the form has: the model, the USB ID, the connection, the version and the system are in the report.
   const fields = {
     title: `${mouse.model} test report`,
     "device-type": "Mouse",
-    brand: "Logitech",
-    model: mouse.model,
-    "usb-id": usbId(mouse),
-    connection: overBluetooth(mouse) ? "Bluetooth" : mouse.receiver ? receiverName(mouse.link?.receiver_id) : "USB cable",
-    version,
-    os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report,
   };
   return `${TEST_FORM}&${query(fields)}`;
@@ -246,14 +247,11 @@ export interface DeviceTestFields {
   report: string;
 }
 
-export function deviceTestFormUrl(fields: DeviceTestFields, version: string, system: string): string {
+/** The test form with its fields; version and system are in the report itself, as its first line. */
+export function deviceTestFormUrl(fields: DeviceTestFields, _version: string, _system: string): string {
+  // Only the fields the form has: the rest is in the report.
   const values = {
     title: `${fields.model} test report`,
-    model: fields.model,
-    "usb-id": fields.usbId,
-    connection: fields.connection,
-    version,
-    os: system.toLowerCase().startsWith("windows") ? "Windows" : "Linux",
     report: fields.report,
   };
   return `${DEVICE_TEST_FORM}&${query(values)}`;
@@ -606,7 +604,7 @@ function keyboardHasLights(device: ReportDevice, interface_: number): boolean {
  * not read: the report then says so, no kind is filled in, and the form's own choice stands. */
 export function deviceKind(device: ReportDevice): DeviceKind {
   const name = reportDeviceName(device).toLowerCase();
-  if (/headset|headphone|earbud/.test(name)) return "Headset";
+  if (/headset|headphone|earphone|earbud|microphone/.test(name)) return "Headset";
   if (/mouse/.test(name)) return "Mouse";
   if (/keyboard/.test(name)) return "Keyboard";
   const input = device.collections.filter(
@@ -622,11 +620,6 @@ export function deviceKind(device: ReportDevice): DeviceKind {
   }
   return device.collections.some((c) => c.usage_page === TELEPHONY) ? "Headset" : "Other";
 }
-
-/** The brands the forms list, by USB vendor id. */
-const BRANDS: Record<number, string> = {
-  0x046d: "Logitech", 0x1038: "SteelSeries", 0x1b1c: "Corsair", 0x1532: "Razer", 0x0b05: "ASUS",
-};
 
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
@@ -683,7 +676,8 @@ export function featureLines(reports: InterfaceFeatures[] | null): string[] {
  * collections, the shape of each interface's report descriptor and the contents of its feature reports
  * (never a serial number or a path). `raw`: also the descriptors in hex, which a maintainer can decode to
  * the last byte. `recording`: also a USB recording of the official software. `features`: also the feature
- * reports (the section is then there, saying it was left out). */
+ * reports (the section is then there, saying it was left out). `block`: the machine-readable block (requestBlock),
+ * the last lines of the details. */
 export function deviceDetails(
   device: ReportDevice,
   version: string,
@@ -691,6 +685,7 @@ export function deviceDetails(
   raw = true,
   recording: string | null = null,
   features = true,
+  block: string | null = null,
 ): string {
   const collections = device.collections.map(
     (c) =>
@@ -719,7 +714,43 @@ export function deviceDetails(
     "Feature reports (read only):",
     ...(features ? featureLines(device.feature_reports) : ["  left out of the link: use Copy report"]),
     ...(recording ? [RECORDING_HEADING, recording] : []),
+    ...(block ? [block] : []),
   ].join("\n");
+}
+
+/** What the block of a request says of a device PeriHub does not know (Test my device says the same of it). */
+export function requestFacts(device: ReportDevice): DeviceFacts {
+  const name = reportDeviceName(device);
+  const kind = deviceKind(device);
+  return {
+    usb: reportUsbId(device),
+    receiver: null,
+    slot: null,
+    kind: /receiver|dongle/i.test(name) ? "receiver" : kind === "Mouse" ? "mouse" : kind === "Keyboard" ? "keyboard" : "other",
+    brand: VENDOR_BRANDS[device.vendor_id] ?? "Other",
+    name,
+    connection: device.bus === "Bluetooth" ? "bluetooth" : "usb",
+  };
+}
+
+/** What a request says of its device for the tools that read it (machineReport.ts): the kind, the brand, how it
+ * connects and what the app checked before the request was offered (the settings channel, and that it is a mouse or
+ * keyboard). `software`: the program the user says changes its settings although PeriHub sees no channel. */
+export function requestBlock(device: ReportDevice, version: string, system: string, software = ""): string {
+  const verdict = requestVerdict(device);
+  return machineReportBlock(
+    machineReport(
+      "request",
+      requestFacts(device),
+      appFacts(version, system),
+      software ? { software_changes_settings: "yes" } : {},
+      {
+        input_device: verdict.kind === "not-input" ? "failed" : "passed",
+        settings_channel: verdict.kind === "ask" ? "passed" : "failed",
+      },
+      { software },
+    ),
+  );
 }
 
 /** Above a USB recording made by "Record the official software" (docs/captures.md). */
@@ -730,38 +761,69 @@ export const RECORDING_HEADING =
  * text areas and dropdowns from the link, not checkboxes, so what the device can do is left to be
  * ticked. The link stays under [MAX_URL]: the USB recording goes first (it is the biggest; it is cut short
  * and then left out), then the raw descriptors, then the feature reports, then the end of the details. */
-export function deviceRequestUrl(device: ReportDevice, version: string, system: string, recording: string | null = null): string {
-  return deviceRequestLink(device, version, system, recording).url;
+export function deviceRequestUrl(
+  device: ReportDevice,
+  version: string,
+  system: string,
+  recording: string | null = null,
+  software = "",
+): string {
+  return deviceRequestLink(device, version, system, recording, false, software).url;
+}
+
+/** How a request names the program the user said changes the device's settings, in the form's last box. */
+export const SOFTWARE_LINE = "Official software: ";
+
+/** The device request form's address with these details, however long. */
+function requestAddress(device: ReportDevice, details: string, software = ""): string {
+  const name = reportDeviceName(device);
+  const kind = deviceKind(device);
+  const values = {
+    title: "Device request: " + name,
+    model: name,
+    // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
+    ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
+    "usb-id": reportUsbId(device),
+    details,
+    // The short form has one box for what else the device can do and its official software.
+    ...(software ? { features: SOFTWARE_LINE + software } : {}),
+  };
+  const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
+  return DEVICE_REQUEST_FORM + "&" + query.join("&");
+}
+
+/** The device request with every detail and the whole recording, not shortened for a link: for sending it to
+ * GitHub from the app, where only GitHub's limit for an issue applies. */
+export function deviceRequestAddress(
+  device: ReportDevice,
+  version: string,
+  system: string,
+  recording: string | null = null,
+  software = "",
+): string {
+  const block = requestBlock(device, version, system, software);
+  return requestAddress(device, deviceDetails(device, version, system, true, recording, true, block), software);
 }
 
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
- * does not fit in one box either, so the note in the details says to attach it as a file. */
+ * does not fit in one box either, so the note in the details says to attach it as a file. `software`: the program
+ * the user says changes the device's settings, for a device PeriHub sees no settings channel on (it goes into the
+ * form's "Anything else it can do, and its official software" and the machine-readable block). */
 export function deviceRequestLink(
   device: ReportDevice,
   version: string,
   system: string,
   recording: string | null = null,
   attach = false,
+  software = "",
 ): { url: string; shortened: boolean } {
   const note = attach ? SHORTENED_ATTACH : SHORTENED;
-  const name = reportDeviceName(device);
-  const link = (details: string) => {
-    const kind = deviceKind(device);
-    const values = {
-      title: "Device request: " + name,
-      model: name,
-      // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
-      ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
-      brand: BRANDS[device.vendor_id] ?? "Other",
-      "usb-id": reportUsbId(device),
-      details,
-    };
-    const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
-    return DEVICE_REQUEST_FORM + "&" + query.join("&");
-  };
-  const full = link(deviceDetails(device, version, system, true, recording));
+  const block = requestBlock(device, version, system, software);
+  const link = (details: string) => requestAddress(device, details, software);
+  const full = link(deviceDetails(device, version, system, true, recording, true, block));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
-  const short = (details: string) => link([details, note].join("\n"));
+  // The machine-readable block stays, just before the note (which stays the last line): it is what the tools read.
+  const short = (details: string) => link([details, block, note].join("\n"));
   // 1. The USB recording, as many of its lines as fit (none: the section is left out).
   if (recording) {
     const rows = recording.split("\n");
@@ -779,6 +841,6 @@ export function deviceRequestLink(
   const withFeatures = deviceDetails(device, version, system, false);
   if (fitsGithubLink(short(withFeatures))) return { url: short(withFeatures), shortened: true };
   const lines = deviceDetails(device, version, system, false, null, false).split("\n");
-  while (lines.length > 1 && !fitsGithubLink(link([...lines, note].join("\n")))) lines.pop();
-  return { url: link([...lines, note].join("\n")), shortened: true };
+  while (lines.length > 1 && !fitsGithubLink(link([...lines, block, note].join("\n")))) lines.pop();
+  return { url: link([...lines, block, note].join("\n")), shortened: true };
 }

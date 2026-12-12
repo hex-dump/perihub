@@ -23,10 +23,8 @@ describe("the device test form", () => {
     const url = new URL(deviceTestFormUrl(fields, "0.6.1", "windows x86_64"));
     expect(url.origin + url.pathname).toBe("https://github.com/hex-dump/perihub/issues/new");
     expect(url.searchParams.get("template")).toBe("01_test_report.yml");
-    expect(url.searchParams.get("model")).toBe("Corsair IRONCLAW RGB WIRELESS");
-    expect(url.searchParams.get("usb-id")).toBe("1b1c:1b4c");
-    expect(url.searchParams.get("connection")).toBe("wireless receiver");
-    expect(url.searchParams.get("os")).toBe("Windows");
+    // The short form: the title and the report, which holds the model, USB id, connection and system.
+    expect([...url.searchParams.keys()]).toEqual(["template", "title", "report"]);
     const report = url.searchParams.get("report")!;
     expect(report).toContain("Firmware: 5.6.7");
     expect(report).toContain("wireless receiver 1b1c:1ba6");
