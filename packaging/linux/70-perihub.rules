@@ -73,7 +73,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09a", TAG+="uacc
 # Logitech PRO X 2 DEX
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uaccess"
 # Logitech G604
-# Over Bluetooth Low Energy (read only): its own hidraw node, one for the whole mouse.
+# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
 KERNEL=="hidraw*", KERNELS=="0005:046D:B024.*", TAG+="uaccess"
 
 # Logitech keyboards with HID++ on their own USB connection, without a receiver (read only or
@@ -691,6 +691,10 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0141", ENV{ID_USB
 # Cooler Master MM730
 KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0165", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
+# Corsair keyboards of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): the K55 RGB's
+# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
 # Pulsar CrazyLight and Lamzu Atlantis on their cable (experimental, untested; protocol from pulsar-mouse-linux
 # and lamzu-cfg): interface 1, which carries their configuration and the mouse's own input, never a keyboard's typing.
 # Pulsar X2 CrazyLight
@@ -720,4 +724,4 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="a8a5", ATTRS{idProduct}=="2255", ENV{ID_USB
 # YJX mouse (YJX, on its cable) (read only)
 KERNEL=="hidraw*", ATTRS{idVendor}=="a8a4", ATTRS{idProduct}=="2255", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 
-# Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; read only): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now.
+# Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now.

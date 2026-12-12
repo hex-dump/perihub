@@ -55,6 +55,10 @@ which sends only the keys assigned to the mouse's own buttons."#
             r#"Corsair keyboards (experimental, untested), on their USB cable: only the control interface (1). Key presses arrive on
 interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed."#
         }
+        "k55-rgb" => {
+            r#"Corsair keyboards of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): the K55 RGB's
+control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
+        }
         "corsair-receiver" => r#"Corsair wireless receivers (experimental, untested): only the control interface."#,
         "asus" => {
             r#"ASUS ROG and TUF mice (experimental, untested; protocol from libratbag). The configuration collection
@@ -90,7 +94,7 @@ them the interface OpenRazer sends to also carries typed keys."#
 which holds the vendor configuration collection and nothing else."#
         }
         "wraith" => {
-            r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; read only): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
+            r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
         }
         "evision" => {
             r#"EVision keyboards (read only, untested; facts from OpenRGB and OpenEVision): not opened on Linux. Their vendor
@@ -209,8 +213,7 @@ pub fn render(devices: &[Device]) -> String {
                 }
             }
             if let Some(id) = d.bluetooth_id {
-                writeln!(out, "# Over Bluetooth Low Energy (read only): its own hidraw node, one for the whole mouse.")
-                    .unwrap();
+                writeln!(out, "# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.").unwrap();
                 writeln!(out, "{}", bluetooth_rule(d.vendor_id, id)).unwrap();
             }
         }

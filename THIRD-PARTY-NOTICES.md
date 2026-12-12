@@ -250,8 +250,9 @@ SOFTWARE.
 ### AulaControl
 
 <https://github.com/sgtflixy/AulaControl> (commit 9a526ee), Apache License 2.0: the configuration collection,
-report and commands of the AULA WIN60 HE, which the Wraith W60 shares, how its model and lighting are read
-(`re/protocol.md`, `cli/Protocol/AulaProtocol.cs`), read in `crates/perihub-core/src/peripheral/wraith.rs` (see
+report and commands of the AULA WIN60 HE, which the Wraith W60 shares, how its model and lighting are read and written
+(`re/protocol.md`, `re/captures`; facts only, from its captures and tests on a keyboard, not from what it read in the
+vendor's page), written in `crates/perihub-core/src/peripheral/wraith.rs` (see
 `docs/protocols/wraith-he.md`). The project has no NOTICE file. Its license:
 
 ```
@@ -650,7 +651,11 @@ was copied.
   `docs/protocols/yjx-mice.md`).
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
   [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol; from ckb-next also the
-  keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`).
+  keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its
+  [corsair-protocol](https://github.com/ckb-next/corsair-protocol) notes (CC BY-SA 4.0, facts only, none of the text
+  reproduced), the older protocol of the Corsair K55 RGB: the identification, the two switches and the zone colours
+  (see `docs/protocols/corsair-legacy.md`). From OpenRGB (GPL-2.0-or-later): the K55 RGB's interface and usage page, the
+  same lighting packet and the feature report fallback of the identification (same page).
 - [QMK](https://github.com/qmk/qmk_firmware) (GPL-2.0-or-later), [vial-qmk](https://github.com/vial-kb/vial-qmk)
   (GPL-2.0) and [vial-gui](https://github.com/vial-kb/vial-gui) (GPL-2.0): the VIA and Vial commands, the
   lighting values and VialRGB's effect ids, the raw HID collection and interface of QMK keyboards, and the

@@ -4,6 +4,7 @@
 import type {
   AppSettings,
   DeviceStatus,
+  GameLightingInfo,
   KeyCatalog,
   Keymap,
   KeyboardConfig,
@@ -116,6 +117,63 @@ const settings: AppSettings = {
   build: null,
 };
 
+// Game lighting on, with the Apex picked: Counter-Strike 2's config installed, Dota 2 not found in Steam.
+const gameLighting: GameLightingInfo = {
+  config: {
+    enabled: true,
+    cs2: true,
+    dota2: true,
+    gamesense: "",
+    gamesense_all: false,
+    port: 38247,
+    devices: ["keyboard"],
+    events: {
+      health_bar: true,
+      damage: { enabled: true, color: "#ff0000" },
+      flashbang: { enabled: true, color: "#ffffff" },
+      bomb: { enabled: true, color: "#ff0000" },
+      defused: { enabled: true, color: "#00c8ff" },
+      exploded: { enabled: true, color: "#ff7800" },
+      won: { enabled: true, color: "#0064ff" },
+      lost: { enabled: true, color: "#a000ff" },
+      dead: { enabled: true, color: "#500000" },
+      armor_broken: { enabled: false, color: "#0050ff" },
+      burning: { enabled: false, color: "#ff4600" },
+      smoked: { enabled: false, color: "#808080" },
+      freeze_time: { enabled: false, color: "#ffd200" },
+      round_start: { enabled: false, color: "#00ff3c" },
+      reloading: { enabled: false, color: "#ffff00" },
+      low_ammo: { enabled: false, color: "#ff8c00" },
+      low_mana: { enabled: false, color: "#1e3cff" },
+      ultimate_ready: { enabled: false, color: "#ffc800" },
+      respawned: { enabled: false, color: "#00ff3c" },
+      roshan: { enabled: false, color: "#dc0000" },
+      day_night: { enabled: false, color: "#5050ff" },
+    },
+  },
+  status: {
+    listening: 38247,
+    error: null,
+    gg: "absent",
+    last_game: null,
+    last_seen_secs: null,
+    active: false,
+    devices: [{ key: "keyboard", label: "SteelSeries Apex 3 TKL", brand: "SteelSeries", experimental: false }],
+    gamesense_on: false,
+    gamesense_games: [],
+    discovery: { files: [] },
+  },
+  plans: [
+    {
+      game: "cs2",
+      file: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg\\gamestate_integration_perihub.cfg",
+      state: "current",
+      text: null,
+    },
+    { game: "dota2", file: null, state: "missing", text: "\"PeriHub\"\n{\n  \"uri\" \"http://127.0.0.1:38247/\"\n}" },
+  ],
+};
+
 /** Answers by command name. A command that is not here never answers, as in the tests: the page waits. */
 export const answers: Record<string, unknown> = {
   get_status: status,
@@ -138,6 +196,8 @@ export const answers: Record<string, unknown> = {
   update_available: null,
   update_just_installed: null,
   app_open_release_notes: null,
+  game_lighting_get: gameLighting,
+  game_lighting_status: gameLighting.status,
 };
 
 // ?devices=more: also a low battery on the mouse, an experimental Corsair mouse, an experimental Razer mouse

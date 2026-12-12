@@ -1,8 +1,14 @@
 name: Release
 
-# A vX.Y.Z tag creates a draft release with the Windows and Linux installers and the Flatpak bundle,
-# then checks the signatures and latest.json, attaches SHA256SUMS.txt and writes the notes from
-# CHANGELOG.md (tools/release.py). Publishing the draft stays a manual step.
+# A vX.Y.Z tag creates a draft release with the Windows and Linux installers, the Flatpak bundle and the
+# updater's signatures and latest.json, then checks the signatures and latest.json, attaches
+# SHA256SUMS.txt and writes the notes from CHANGELOG.md (tools/release.py). Publishing the draft stays
+# a manual step.
+#
+# The updater signing key is only in the "sign" job, which runs nothing but this repository's
+# tools/sign_updater.py (Python's standard library and openssl): the jobs that run npm and cargo code
+# (build, flatpak) have a read-only token and no secrets, and the job that can write to the release
+# (draft) has no secrets either. Signing happens on the files the build job made.
 on:
   push:
     tags: ["v*"]
@@ -10,10 +16,11 @@ on:
   # starts no workflow by itself.
   workflow_dispatch:
 
-permissions:
-  contents: write
+# Every job says what it needs.
+permissions: {}
 
 jobs:
+  # The installers, built without any key: they only become updater files in the "sign" job.
   build:
     name: Bundles (${{ matrix.os }})
     if: startsWith(github.ref, 'refs/tags/v')
@@ -22,8 +29,12 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # Ubuntu's mirror is sometimes very slow (55 MB in almost 3 minutes for 0.5.2): the packages
       # downloaded last time are kept. apt still checks them and downloads the ones that changed.
@@ -65,23 +76,71 @@ jobs:
         shell: bash
         run: test -n "$(jq -r .plugins.updater.pubkey app/src-tauri/tauri.conf.json)"
 
-      # Besides the installers, tauri.updater.conf.json makes signed update files and latest.json,
-      # which PeriHub on Windows downloads from the latest release (see app/src-tauri/src/updates.rs).
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+      # No signing key here: tauri.conf.json does not ask for updater files (createUpdaterArtifacts), the
+      # "sign" job makes them from these installers.
+      - name: Build
+        working-directory: app
+        run: npm run tauri -- build
+
+      # One flat folder with the files of the release, whatever the system.
+      - name: Collect the installers
+        shell: bash
+        run: |
+          mkdir dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/bundle/nsis/PeriHub_*_x64-setup.exe target/release/bundle/msi/PeriHub_*_x64_en-US.msi dist/
+          else
+            cp target/release/bundle/appimage/PeriHub_*_amd64.AppImage target/release/bundle/deb/PeriHub_*_amd64.deb target/release/bundle/rpm/PeriHub-*-1.x86_64.rpm dist/
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bundles-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  # The updater's signatures and latest.json: the only job with the signing key. It runs no npm or cargo
+  # code (no install, no build), reads the repository with a token that cannot write, and signs the files
+  # of the build job with tools/sign_updater.py. `environment: release` lets the repository ask for a
+  # reviewer's approval before this job starts, and keep the key as that environment's secret (Settings →
+  # Environments); without protection rules it runs at once.
+  sign:
+    name: Sign the update files
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      # Only the folders the signer reads, and no token left in the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /app/src-tauri/tauri.conf.json
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: bundles-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/bundles
+
+      # The signatures are checked against the public key in tauri.conf.json before the step ends: a wrong
+      # key or password stops the release here.
+      - name: Signatures and latest.json
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python3 tools/sign_updater.py sign "$RUNNER_TEMP/bundles" "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/updater"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          projectPath: app
-          tagName: ${{ github.ref_name }}
-          releaseName: PeriHub ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md.
-          releaseDraft: true
-          prerelease: false
-          args: --config ${{ github.workspace }}/app/src-tauri/tauri.updater.conf.json
-          includeUpdaterJson: true
-          updaterJsonPreferNsis: true
+          name: updater
+          path: ${{ runner.temp }}/updater/*
+          if-no-files-found: error
 
   # The Flatpak bundle (packaging/flatpak), built from source in Flathub's image, which has the GNOME
   # runtime. PeriHub is not on Flathub: the bundle is attached to the release like the other packages.
@@ -89,12 +148,16 @@ jobs:
     name: Flatpak bundle
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       # flatpak-builder runs every build step in a bubblewrap sandbox.
       options: --privileged
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # The image has the GNOME runtime in a read-only layer of the container: when Flathub has a newer
       # one, flatpak-builder updates it by renaming folders across layers, which fails with "Invalid
@@ -119,25 +182,59 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # The draft release exists once the other bundles are built.
-  flatpak-release:
-    name: Flatpak bundle to the release
-    needs: [build, flatpak]
+  # The draft release, with the installers, the signatures, latest.json and the Flatpak bundle. The only
+  # job that writes to the release, and it has no secret but the workflow's token: it runs no code of the
+  # repository either.
+  draft:
+    name: Draft release
+    needs: [build, sign, flatpak]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      # By name or pattern, not all of the run's artifacts: the Microsoft Store package is not part of the release.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: bundles-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/files
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: updater
+          path: ${{ runner.temp }}/files
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: flatpak
+          path: ${{ runner.temp }}/files
 
-      - name: Attach it to the draft release
+      # A re-run finds the draft of the first one and replaces its files.
+      - name: Create the draft, or add the files to it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" PeriHub_*_x86_64.flatpak --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ls -l "$RUNNER_TEMP/files"
+          if ! gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/files/* --draft --verify-tag \
+              --title "PeriHub $version" --notes "See CHANGELOG.md." --repo "$GITHUB_REPOSITORY"; then
+            echo "::notice::The draft exists already: its files are replaced"
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/files/* --clobber --repo "$GITHUB_REPOSITORY"
+          fi
+
+  # The Microsoft Store package of this tag (packaging/msix), a run artifact to upload in Partner Center
+  # by hand once the release is out. Called here, so that it runs once per release whoever pushed the tag.
+  msix:
+    name: Microsoft Store package
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/msix.yml
 
   # Everything is on the draft: check it, add the checksums and the notes.
   finish:
     name: Checks, checksums and notes
-    needs: [build, flatpak-release]
+    needs: draft
     runs-on: ubuntu-latest
     # The job-level permissions replace the workflow's: contents for the uploads, the other two for
     # the build provenance attestation.
@@ -150,6 +247,7 @@ jobs:
         with:
           # The tags, for the notes' comparison with the previous release.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download the draft's files
         env:

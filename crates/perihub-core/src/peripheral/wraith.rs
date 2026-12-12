@@ -2,8 +2,11 @@
 //! AULA WIN60 HE / X68HE / other W669 keyboards). The protocol is in `docs/protocols/wraith-he.md`,
 //! from AulaControl (Apache-2.0), which documents the WIN60 HE (`2e3c:c365`); the W60 (`2e3c:c368`)
 //! and X68HE (`2e3c:c365`, issue #123) have the same configuration collection. No code was copied.
-//! A W60 with firmware V3.22.19 answered the reads on Windows (issue #35): for now PeriHub only
-//! reads the model, the firmware and the key and side lighting.
+//! A W60 with firmware V3.22.19 (issue #35) and a W669 with firmware V3.22.02 (issue #254) answered the
+//! reads on Windows: PeriHub reads the model, the firmware and the key and side lighting, and changes
+//! the lighting as an experimental feature (mode, speed, brightness, both colours, direction and full
+//! colour, each zone as one write, read back and undone unless kept). Nothing else is written: key
+//! travel, SOCD and per-key colours need facts the documentation does not give from captures.
 //!
 //! The configuration collection can also send how far each key is pressed while the vendor's travel
 //! test runs. PeriHub never asks for that, skips such reports, and on Linux the keyboard needs a rule
@@ -12,7 +15,8 @@
 use std::time::Duration;
 
 use super::task::Driver;
-use super::{Command, Effect, Io, Kind, Model, Protocol, Reading, Settings};
+use super::{Choice, Command, Effect, Io, Kind, Led, LedLimits, Limits, Model, Protocol, Reading, Settings};
+use crate::color::Rgb;
 use crate::error::{Error, Result};
 
 /// Report number, then 63 bytes.
@@ -24,18 +28,54 @@ const KEY_LIGHT: u8 = 0x07;
 const SIDE_LIGHT: u8 = 0x08;
 /// Second byte of a lighting request. The answer repeats the command but has 0 here.
 const READ: u8 = 0x01;
+/// Second byte of a lighting write.
+const WRITE: u8 = 0x00;
+/// The length byte of a lighting write: 14, where the answer to a read says 12 (AulaControl's captures).
+const WRITE_LENGTH: u8 = 0x0E;
+/// The values of a lighting answer.
+const VALUES: usize = 12;
+/// Speed and brightness count 0 to 4.
+const LEVELS: u8 = 4;
+/// What one brightness level is, in percent.
+const STEP: u8 = 25;
 
 const TIMEOUT: Duration = Duration::from_millis(500);
+/// A lighting write may be answered or not (AulaControl saw the write succeed without an answer): it is not waited for long.
+const ACK_TIMEOUT: Duration = Duration::from_millis(300);
+/// After a write, answers still on their way are dropped for this long, so that none is taken for the answer to a read.
+const SETTLE: Duration = Duration::from_millis(50);
 
-/// Everything PeriHub may send, after the report number: three reads.
+/// Everything PeriHub may send, after the report number: three reads and the two lighting writes.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[REPORT_ID, DEVICE_INFO, 0x00, 0x00, 0x00], at: 0, effect: Effect::Read, name: "read model" },
     Command { prefix: &[REPORT_ID, KEY_LIGHT, READ], at: 0, effect: Effect::Read, name: "read key lighting" },
     Command { prefix: &[REPORT_ID, SIDE_LIGHT, READ], at: 0, effect: Effect::Read, name: "read side lighting" },
+    Command {
+        prefix: &[REPORT_ID, KEY_LIGHT, WRITE, 0x00, 0x00, WRITE_LENGTH],
+        at: 0,
+        effect: Effect::Change,
+        name: "set key lighting",
+    },
+    Command {
+        prefix: &[REPORT_ID, SIDE_LIGHT, WRITE, 0x00, 0x00, WRITE_LENGTH],
+        at: 0,
+        effect: Effect::Change,
+        name: "set side lighting",
+    },
 ];
 
+/// What a model of the family may do.
 #[derive(Debug, Clone, Copy)]
-pub struct Params;
+pub struct Params {
+    /// The lighting may be changed (experimental). Only where a keyboard of the platform answered the reads as
+    /// documented; an id added by itself from a request's descriptors is read only until someone has tried it.
+    pub edit: bool,
+}
+
+impl Params {
+    pub const READ: Params = Params { edit: false };
+    pub const EDIT: Params = Params { edit: true };
+}
 
 pub const MODELS: &[Model] = &[
     Model {
@@ -46,7 +86,7 @@ pub const MODELS: &[Model] = &[
         kind: Kind::Keyboard,
         interface: Some(2),
         usage_page: Some(0xFF1B),
-        protocol: Protocol::Wraith(Params),
+        protocol: Protocol::Wraith(Params::EDIT),
     },
     Model {
         vendor_id: 0x2E3C,
@@ -56,7 +96,65 @@ pub const MODELS: &[Model] = &[
         kind: Kind::Keyboard,
         interface: Some(2),
         usage_page: Some(0xFF1B),
-        protocol: Protocol::Wraith(Params),
+        protocol: Protocol::Wraith(Params::EDIT),
+    },
+];
+
+/// The effects AulaControl lists for the WIN60 HE's lighting, by the number the keyboard uses. Custom (10, per-key
+/// colours PeriHub does not write) and the microphone effect (100) are not offered; a keyboard that is in a mode
+/// that is not here (the W60's side lighting reads 5) shows it as a number and keeps it unless it is changed.
+const MODES: &[(u8, &str)] = &[
+    (0, "Static"),
+    (1, "Breath"),
+    (2, "Wave"),
+    (3, "Neon"),
+    (4, "Radar"),
+    (6, "Reactive"),
+    (7, "Aurora"),
+    (8, "Ripple"),
+    (9, "Twinkle"),
+    (11, "Cross"),
+    (12, "Speed respond"),
+    (14, "Auto ripple"),
+    (15, "Striation"),
+    (16, "Fireworks"),
+];
+
+/// One of the two lighting zones: its command, and how the page names it and its settings.
+struct Zone {
+    command: u8,
+    name: &'static str,
+    second_name: &'static str,
+    speed: &'static str,
+    speed_label: &'static str,
+    direction: &'static str,
+    direction_label: &'static str,
+    full: &'static str,
+    full_label: &'static str,
+}
+
+static ZONES: [Zone; 2] = [
+    Zone {
+        command: KEY_LIGHT,
+        name: "Key lighting",
+        second_name: "Key lighting, second colour",
+        speed: "key_speed",
+        speed_label: "Key lighting speed",
+        direction: "key_direction",
+        direction_label: "Key lighting direction",
+        full: "key_full_colour",
+        full_label: "Key lighting full colour",
+    },
+    Zone {
+        command: SIDE_LIGHT,
+        name: "Side lighting",
+        second_name: "Side lighting, second colour",
+        speed: "side_speed",
+        speed_label: "Side lighting speed",
+        direction: "side_direction",
+        direction_label: "Side lighting direction",
+        full: "side_full_colour",
+        full_label: "Side lighting full colour",
     },
 ];
 
@@ -94,10 +192,10 @@ fn firmware(model: &str) -> Option<String> {
         .then(|| last.to_string())
 }
 
-/// A lighting answer: 12 values after the length (0x0c).
-#[derive(Debug, PartialEq, Eq)]
+/// A lighting answer: 12 values after the length (0x0c). A write has the same 12 values after its length (0x0e).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Lighting {
-    /// A number: which effect it is has not been checked on this keyboard.
+    /// A number: the effects of the WIN60 HE are in [`MODES`].
     mode: u8,
     /// 0 to 4.
     speed: u8,
@@ -109,17 +207,17 @@ struct Lighting {
     direction: u8,
     /// 1: the effect cycles through all colours instead of using the colour.
     full_colour: u8,
-    /// The last value. Not documented anywhere: shown as the number.
+    /// The last value. Not documented anywhere: shown as the number, and sent back as it was read.
     last: u8,
 }
 
 impl Lighting {
     /// Report number, command, second byte, 0, index, length, then the values.
     fn parse(a: &[u8; REPORT]) -> Option<Self> {
-        if (a[5] as usize) < 12 {
+        if (a[5] as usize) < VALUES {
             return None;
         }
-        let v = &a[6..18];
+        let v = &a[6..6 + VALUES];
         Some(Self {
             mode: v[0],
             speed: v[1],
@@ -130,6 +228,17 @@ impl Lighting {
             full_colour: v[10],
             last: v[11],
         })
+    }
+
+    /// Whether the figures are those PeriHub can show and send back: speed and brightness count 0 to 4.
+    fn in_range(&self) -> bool {
+        self.speed <= LEVELS && self.brightness <= LEVELS
+    }
+
+    fn values(&self) -> [u8; VALUES] {
+        let [r, g, b] = self.colour;
+        let [r2, g2, b2] = self.second_colour;
+        [self.mode, self.speed, self.brightness, r, g, b, r2, g2, b2, self.direction, self.full_colour, self.last]
     }
 
     fn text(&self) -> String {
@@ -153,11 +262,125 @@ impl Lighting {
     }
 }
 
-pub struct Wraith;
+/// A lighting write: the report number, the command, the second byte (0), index 0, the length (14) and the 12 values,
+/// then zeros. The same as in AulaControl's captures of the vendor's page (`07 00 00 00 0e 00 04 03 ff 00 00 …`).
+fn write_request(command: u8, light: &Lighting) -> [u8; REPORT] {
+    let mut r = request(command, WRITE);
+    r[5] = WRITE_LENGTH;
+    r[6..6 + VALUES].copy_from_slice(&light.values());
+    r
+}
+
+/// What the page shows of a zone, in two LEDs: the zone with its effect, brightness and colour, then its second colour.
+fn leds_of(light: &Lighting) -> [Led; 2] {
+    [
+        Led { mode: light.mode, brightness: Some(light.brightness * STEP), color: Rgb::from_bytes(&light.colour) },
+        Led { mode: 0, brightness: None, color: Rgb::from_bytes(&light.second_colour) },
+    ]
+}
+
+fn numbers(from: u8, to: u8) -> Vec<(u16, String)> {
+    (from..=to).map(|v| (u16::from(v), v.to_string())).collect()
+}
+
+/// A setting that is a number the keyboard gave, offered with the values PeriHub knows; one it read that is not among
+/// them is offered too, so that the page shows it and keeps it.
+fn offered(known: Vec<(u16, String)>, read: u8) -> Vec<(u16, String)> {
+    let mut values = known;
+    if !values.iter().any(|(v, _)| *v == u16::from(read)) {
+        values.push((u16::from(read), format!("{read} (as the keyboard set it)")));
+    }
+    values
+}
+
+fn choices(zone: &Zone, light: &Lighting) -> [Choice; 3] {
+    [
+        Choice { id: zone.speed, label: zone.speed_label, values: numbers(0, LEVELS) },
+        // What the numbers mean depends on the effect and is not documented: the figures are shown as they are.
+        Choice { id: zone.direction, label: zone.direction_label, values: offered(numbers(0, 1), light.direction) },
+        Choice {
+            id: zone.full,
+            label: zone.full_label,
+            values: offered(vec![(0, "Off".into()), (1, "On (rainbow)".into())], light.full_colour),
+        },
+    ]
+}
+
+/// The lighting of zone `index` as `settings` ask for it, checked: `base` is what the keyboard held, whose last value
+/// goes back as it was.
+fn lighting_of(zone: &Zone, index: usize, settings: &Settings, base: &Lighting) -> Result<Lighting> {
+    let invalid = |what: &str| Error::Invalid(format!("{}: {what}", zone.name));
+    let (Some(main), Some(second)) = (settings.leds.get(index * 2), settings.leds.get(index * 2 + 1)) else {
+        return Err(invalid("not read"));
+    };
+    if second.mode != 0 || second.brightness.is_some() {
+        return Err(invalid("second colour"));
+    }
+    if main.mode != base.mode && !MODES.iter().any(|(m, _)| *m == main.mode) {
+        return Err(invalid(&format!("mode {}", main.mode)));
+    }
+    let brightness = main
+        .brightness
+        .filter(|b| *b <= 100 && b.is_multiple_of(STEP))
+        .map(|b| b / STEP)
+        .ok_or_else(|| invalid("brightness"))?;
+    let option = |id: &str, max: u8| -> Result<u8> {
+        settings.options.get(id).and_then(|v| u8::try_from(*v).ok()).filter(|v| *v <= max).ok_or_else(|| invalid(id))
+    };
+    let direction = option(zone.direction, 255)?;
+    let full_colour = option(zone.full, 255)?;
+    if full_colour > 1 && full_colour != base.full_colour {
+        return Err(invalid("full colour"));
+    }
+    Ok(Lighting {
+        mode: main.mode,
+        speed: option(zone.speed, LEVELS)?,
+        brightness,
+        colour: main.color.to_bytes(),
+        second_colour: second.color.to_bytes(),
+        direction,
+        full_colour,
+        last: base.last,
+    })
+}
+
+pub struct Wraith {
+    p: Params,
+    /// What each zone held when it was last read, when it looked as documented: the one a change starts from.
+    last: Vec<(&'static Zone, Lighting)>,
+    /// What was sent that changes something, with the keyboard's answer, for the test report.
+    sent: Vec<String>,
+}
 
 impl Wraith {
-    pub fn new(_p: Params) -> Self {
-        Self
+    pub fn new(p: Params) -> Self {
+        Self { p, last: Vec::new(), sent: Vec::new() }
+    }
+
+    /// Sends one lighting write, and drops what the keyboard sends after it (an answer, if it gives one), so that the
+    /// read that follows gets only its own answer.
+    fn send(&mut self, io: &mut Io, zone: &Zone, light: &Lighting) -> Result<()> {
+        let req = write_request(zone.command, light);
+        let mut answer = [0u8; REPORT];
+        let result = match io.numbered_output_exchange(&req, &mut answer, ACK_TIMEOUT, answers(zone.command)) {
+            Ok(()) => format!("answered {}", super::hex(&answer[..18])),
+            Err(Error::Timeout) => "no answer (the keyboard does not always give one)".into(),
+            Err(e) => {
+                self.note(zone, &req, &e.to_string());
+                return Err(e);
+            }
+        };
+        self.note(zone, &req, &result);
+        let mut late = [0u8; REPORT];
+        while io.read_matching(&mut late, SETTLE, answers(zone.command)).is_ok() {}
+        Ok(())
+    }
+
+    fn note(&mut self, zone: &Zone, req: &[u8; REPORT], result: &str) {
+        self.sent.push(format!("{}: {}, {result}", zone.name.to_lowercase(), super::hex(&req[..18])));
+        if self.sent.len() > 24 {
+            self.sent.remove(0);
+        }
     }
 }
 
@@ -168,7 +391,11 @@ fn answers(command: u8) -> impl Fn(&[u8]) -> bool {
 
 impl Driver for Wraith {
     fn commands(&self) -> Vec<Command> {
-        COMMANDS.to_vec()
+        if self.p.edit {
+            COMMANDS.to_vec()
+        } else {
+            COMMANDS.iter().copied().filter(|c| c.effect == Effect::Read).collect()
+        }
     }
 
     fn source(&self) -> &'static str {
@@ -183,9 +410,20 @@ impl Driver for Wraith {
         false
     }
 
+    /// The vendor's page has no save: a lighting that is set is taken as kept by the keyboard.
+    fn changes_stay(&self) -> bool {
+        true
+    }
+
+    fn sent(&self) -> Vec<String> {
+        self.sent.clone()
+    }
+
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
-        // Only read for now: the page shows it read-only.
-        io.forbid_changes();
+        self.last.clear();
+        if !self.p.edit {
+            io.forbid_changes();
+        }
         // For the test report, at every pass.
         let _ = io.report_descriptor();
         // One request, two answers: the model and the build date, in either order.
@@ -217,37 +455,99 @@ impl Driver for Wraith {
             details.push((label, text));
         }
         let mut problems = Vec::new();
-        for (command, label) in [(KEY_LIGHT, "Key lighting"), (SIDE_LIGHT, "Side lighting")] {
+        let mut zones: Vec<(&'static Zone, Lighting)> = Vec::new();
+        for zone in &ZONES {
             let mut a = [0u8; REPORT];
-            match io.numbered_output_exchange(&request(command, READ), &mut a, TIMEOUT, answers(command)) {
+            match io.numbered_output_exchange(&request(zone.command, READ), &mut a, TIMEOUT, answers(zone.command)) {
                 Ok(()) => match Lighting::parse(&a) {
-                    Some(light) => details.push((label.into(), light.text())),
-                    None => problems.push(format!("{label}: length {}", a[5])),
+                    Some(light) if light.in_range() => {
+                        details.push((zone.name.into(), light.text()));
+                        zones.push((zone, light));
+                    }
+                    Some(light) => {
+                        details.push((zone.name.into(), light.text()));
+                        problems.push(format!(
+                            "{}: speed {} and brightness {} (0 to {LEVELS} expected)",
+                            zone.name, light.speed, light.brightness
+                        ));
+                    }
+                    None => problems.push(format!("{}: length {}", zone.name, a[5])),
                 },
                 // A keyboard without side lights may not answer.
-                Err(Error::Timeout) if command == SIDE_LIGHT => {}
+                Err(Error::Timeout) if zone.command == SIDE_LIGHT => {}
                 Err(e) => return Err(e),
             }
+        }
+        let mut settings = Settings::default();
+        let mut limits = Limits::default();
+        for (zone, light) in &zones {
+            settings.leds.extend(leds_of(light));
+            settings.options.insert(zone.speed.into(), u16::from(light.speed));
+            settings.options.insert(zone.direction.into(), u16::from(light.direction));
+            settings.options.insert(zone.full.into(), u16::from(light.full_colour));
+            limits.leds.push(LedLimits {
+                name: zone.name.into(),
+                modes: MODES.to_vec(),
+                brightness_step: Some(STEP),
+                color: true,
+            });
+            limits.leds.push(LedLimits {
+                name: zone.second_name.into(),
+                modes: Vec::new(),
+                brightness_step: None,
+                color: true,
+            });
+            limits.options.extend(choices(zone, light));
+        }
+        // Only a keyboard whose key lighting read as documented is changed.
+        let editable = self.p.edit && problems.is_empty() && zones.first().is_some_and(|(z, _)| z.command == KEY_LIGHT);
+        if editable {
+            self.last = zones;
+        } else {
+            limits = Limits::default();
         }
         Ok(Reading {
             firmware: firmware_version,
             details,
+            settings,
+            limits,
             problem: (!problems.is_empty()).then(|| format!("unexpected answer: {}", problems.join(", "))),
             ..Default::default()
         })
     }
 
-    fn apply(&mut self, _io: &mut Io, _from: &Settings, _to: &Settings) -> Result<()> {
-        Err(Error::Invalid("this keyboard is only read for now".into()))
+    fn apply(&mut self, io: &mut Io, from: &Settings, to: &Settings) -> Result<()> {
+        if !self.p.edit {
+            return Err(Error::Invalid("this keyboard is only read for now".into()));
+        }
+        if self.last.is_empty() {
+            return Err(Error::Invalid("the keyboard was not read as documented".into()));
+        }
+        let mut writes = Vec::new();
+        for (i, (zone, then)) in self.last.clone().into_iter().enumerate() {
+            if lighting_of(zone, i, from, &then)? != then {
+                return Err(Error::Invalid("the keyboard's settings changed since they were read".into()));
+            }
+            let now = lighting_of(zone, i, to, &then)?;
+            if now != then {
+                writes.push((zone, now));
+            }
+        }
+        for (zone, light) in writes {
+            self.send(io, zone, &light)?;
+        }
+        Ok(())
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("this keyboard is only read for now".into()))
+        Err(Error::Invalid("every change is stored as it is made".into()))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, Mutex};
+
     use super::super::fake::FakeHid;
     use super::super::find;
     use super::super::task::start_for_test;
@@ -262,35 +562,62 @@ mod tests {
         a
     }
 
-    /// The answers in the report of a W60 with firmware V3.22.19 (issue #35, Windows), with key
-    /// travel reports in between as the keyboard may send them. The model's length byte says 0x32
-    /// although the text is shorter.
-    fn w60() -> FakeHid {
-        let hid = FakeHid::new(|req| {
+    /// A simulated keyboard: what its two zones hold, whether it answers a write, and every write it got.
+    struct Board {
+        model: &'static [u8],
+        key: [u8; VALUES],
+        side: Option<[u8; VALUES]>,
+        /// Answers a write, as AulaControl's captures show it may or may not.
+        acks: bool,
+        /// Keeps its old lighting whatever it is sent.
+        ignores: bool,
+        writes: Vec<Vec<u8>>,
+    }
+
+    type Shared = Arc<Mutex<Board>>;
+
+    const W60_KEY: [u8; VALUES] = [0x10, 0x04, 0x04, 0xff, 0xff, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00];
+    const W60_SIDE: [u8; VALUES] = [0x05, 0x04, 0x03, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x01, 0x01];
+
+    /// The W60 of issue #35 (firmware V3.22.19).
+    fn w60_board() -> Shared {
+        Arc::new(Mutex::new(Board {
+            model: b"W669,34,KB,ML,AP61HEARGB,V3.22.19",
+            key: W60_KEY,
+            side: Some(W60_SIDE),
+            acks: true,
+            ignores: false,
+            writes: Vec::new(),
+        }))
+    }
+
+    /// The keyboard behind `state`: it answers as the W60's report shows, with key travel reports in between as the
+    /// keyboard may send them, and keeps what a write sets. The model's length byte says 0x32 although the text is shorter.
+    fn keyboard(state: &Shared) -> FakeHid {
+        let state = state.clone();
+        let hid = FakeHid::new(move |req| {
             let travel = answer(0x21, 0x00, 0x05, &[0x01, 0x03, 0x02, 0x66, 0x00]);
-            match req[1] {
-                DEVICE_INFO => vec![
+            let mut board = state.lock().unwrap();
+            match (req[1], req[2]) {
+                (DEVICE_INFO, _) => vec![
                     travel.clone(),
-                    answer(DEVICE_INFO, 0, 0x32, b"W669,34,KB,ML,AP61HEARGB,V3.22.19"),
+                    answer(DEVICE_INFO, 0, 0x32, board.model),
                     travel,
                     answer(DEVICE_INFO, 1, 0x32, b"Aug  6 2026,13:31:21"),
                 ],
-                KEY_LIGHT => vec![
-                    travel,
-                    answer(
-                        KEY_LIGHT,
-                        0,
-                        0x0c,
-                        &[0x10, 0x04, 0x04, 0xff, 0xff, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00],
-                    ),
-                ],
-                SIDE_LIGHT => {
-                    vec![answer(
-                        SIDE_LIGHT,
-                        0,
-                        0x0c,
-                        &[0x05, 0x04, 0x03, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x01, 0x01],
-                    )]
+                (KEY_LIGHT, READ) => vec![travel, answer(KEY_LIGHT, 0, 0x0c, &board.key)],
+                (SIDE_LIGHT, READ) => board.side.map(|side| answer(SIDE_LIGHT, 0, 0x0c, &side)).into_iter().collect(),
+                (command @ (KEY_LIGHT | SIDE_LIGHT), WRITE) => {
+                    board.writes.push(req.to_vec());
+                    let values: [u8; VALUES] = req[6..6 + VALUES].try_into().unwrap();
+                    if !board.ignores {
+                        if command == KEY_LIGHT {
+                            board.key = values;
+                        } else {
+                            board.side = Some(values);
+                        }
+                    }
+                    if board.acks { vec![answer(command, 0, 0x0e, &values)] } else { Vec::new() }
                 }
                 _ => Vec::new(),
             }
@@ -299,25 +626,33 @@ mod tests {
         hid
     }
 
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("perihub-test-wraith-{name}-{}", std::process::id()))
+    }
+
+    fn w60_task(state: &Shared, name: &str) -> super::super::task::PeripheralTask {
+        let model = find(0x2E3C, 0xC368).unwrap();
+        start_for_test(Box::new(keyboard(state)), model, 0xC368, true, temp(name)).unwrap()
+    }
+
     #[test]
     fn a_keyboard_that_does_not_answer_gets_its_page_and_test_report() {
         let hid = FakeHid::new(|_| Vec::new());
         hid.0.lock().unwrap().numbered_output = true;
         hid.0.lock().unwrap().descriptor = Some(vec![0x06, 0x1B, 0xFF, 0x09, 0x91, 0xA1, 0x01, 0x85, 0x01, 0xC0]);
         let model = find(0x2E3C, 0xC368).unwrap();
-        let backups = std::env::temp_dir().join(format!("perihub-test-wraith-off-{}", std::process::id()));
-        let mut task = start_for_test(Box::new(hid), model, 0xC368, true, backups).unwrap();
+        let mut task = start_for_test(Box::new(hid), model, 0xC368, true, temp("off")).unwrap();
         assert!(task.info.details[0].1.starts_with("no answer yet"));
         let raw = task.info().unwrap().raw;
         assert!(raw.iter().any(|l| l.starts_with("report descriptor")), "kept after a refresh: {raw:?}");
     }
 
     #[test]
-    fn a_w60_reads_its_model_and_lighting_and_only_reads() {
-        let hid = w60();
+    fn a_w60_reads_its_model_and_lighting() {
+        let state = w60_board();
+        let hid = keyboard(&state);
         let model = find(0x2E3C, 0xC368).unwrap();
-        let backups = std::env::temp_dir().join(format!("perihub-test-wraith-{}", std::process::id()));
-        let task = start_for_test(Box::new(hid.clone()), model, 0xC368, true, backups).unwrap();
+        let task = start_for_test(Box::new(hid.clone()), model, 0xC368, true, temp("read")).unwrap();
         let d = &task.info.details;
         assert!(d.contains(&("Model".into(), "W669,34,KB,ML,AP61HEARGB,V3.22.19".into())), "{d:?}");
         assert!(d.contains(&("Firmware date".into(), "Aug  6 2026,13:31:21".into())), "{d:?}");
@@ -339,11 +674,196 @@ mod tests {
         );
         assert_eq!(task.info.firmware.as_deref(), Some("V3.22.19"));
         assert_eq!(task.info.problem, None);
-        assert!(!task.info.editable);
+        // Four LEDs: each zone and its second colour; the options are the speed, direction and full colour of each.
+        let s = &task.info.settings;
+        assert_eq!(s.leds.len(), 4);
+        assert_eq!((s.leds[0].mode, s.leds[0].brightness), (16, Some(100)));
+        assert_eq!((s.leds[2].mode, s.leds[2].brightness), (5, Some(75)));
+        assert_eq!(s.leds[3].color, Rgb { r: 0, g: 255, b: 0 });
+        assert_eq!(s.options.get("side_full_colour"), Some(&1));
+        assert!(task.info.editable);
+        assert!(task.info.changes_stay);
+        assert!(state.lock().unwrap().writes.is_empty(), "a reading sends no write");
         for req in hid.sent() {
             assert_eq!(req.len(), REPORT);
             assert!(COMMANDS.iter().any(|c| req.starts_with(c.prefix)), "{req:02x?}");
         }
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_key_lighting_is_written_as_in_the_vendors_capture_and_read_back() {
+        let state = w60_board();
+        let mut task = w60_task(&state, "key");
+        let mut wanted = task.info.settings.clone();
+        // Static, speed 4, brightness 3 of 4, red, no second colour: the frame of AulaControl's "static red" capture.
+        wanted.leds[0] = Led { mode: 0, brightness: Some(75), color: Rgb { r: 255, g: 0, b: 0 } };
+        wanted.leds[1].color = Rgb::BLACK;
+        wanted.options.insert("key_full_colour".into(), 0);
+        let info = task.change(&wanted, false, None).unwrap();
+        assert_eq!(info.settings, wanted);
+        let writes = state.lock().unwrap().writes.clone();
+        assert_eq!(writes.len(), 1, "only the zone that differs");
+        let mut expected = vec![0u8; REPORT];
+        expected[..14]
+            .copy_from_slice(&[0x01, 0x07, 0x00, 0x00, 0x00, 0x0e, 0x00, 0x04, 0x03, 0xff, 0x00, 0x00, 0x00, 0x00]);
+        assert_eq!(writes[0], expected);
+        assert!(
+            info.sent.iter().any(|l| l.starts_with("key lighting: 01 07 00 00 00 0e 00 04 03 ff 00 00")),
+            "{:?}",
+            info.sent
+        );
+        // The side lighting was not touched.
+        assert_eq!(state.lock().unwrap().side, Some(W60_SIDE));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_side_lighting_keeps_the_last_value_it_had_and_everything_else_can_be_changed() {
+        let state = w60_board();
+        let mut task = w60_task(&state, "side");
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[2] = Led { mode: 2, brightness: Some(25), color: Rgb { r: 1, g: 2, b: 3 } };
+        wanted.leds[3].color = Rgb { r: 4, g: 5, b: 6 };
+        wanted.options.insert("side_speed".into(), 1);
+        wanted.options.insert("side_direction".into(), 1);
+        wanted.options.insert("side_full_colour".into(), 0);
+        task.change(&wanted, false, None).unwrap();
+        let board = state.lock().unwrap();
+        assert_eq!(board.writes.len(), 1);
+        assert_eq!(board.writes[0][1], SIDE_LIGHT);
+        assert_eq!(board.writes[0][5], 0x0e);
+        // Mode, speed, brightness, colour, second colour, direction, full colour, and the last value as it was read (1).
+        assert_eq!(board.writes[0][6..18], [2, 1, 1, 1, 2, 3, 4, 5, 6, 1, 0, 1]);
+        assert!(board.writes[0][18..].iter().all(|&b| b == 0));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_keyboard_that_does_not_answer_a_write_is_still_changed_when_it_reads_back() {
+        let state = w60_board();
+        state.lock().unwrap().acks = false;
+        let mut task = w60_task(&state, "noack");
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 2;
+        let info = task.change(&wanted, false, None).unwrap();
+        assert_eq!(info.settings.leds[0].mode, 2);
+        assert!(info.sent.iter().any(|l| l.contains("no answer")), "{:?}", info.sent);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_change_that_is_not_kept_is_put_back() {
+        let state = w60_board();
+        let mut task = w60_task(&state, "undo");
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0] = Led { mode: 1, brightness: Some(50), color: Rgb { r: 0, g: 0, b: 255 } };
+        wanted.options.insert("key_speed".into(), 0);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(state.lock().unwrap().key[..3], [1, 0, 2]);
+        task.expire_undo();
+        crate::worker::DeviceTask::tick(&mut task).unwrap();
+        assert_eq!(state.lock().unwrap().key, W60_KEY);
+        assert_eq!(state.lock().unwrap().writes.len(), 2, "the change and its undo");
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_keyboard_that_keeps_its_old_lighting_is_reported_and_nothing_is_stored() {
+        let state = w60_board();
+        state.lock().unwrap().ignores = true;
+        let mut task = w60_task(&state, "ignores");
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 2;
+        let error = task.change(&wanted, false, None).unwrap_err().to_string();
+        assert!(error.contains("reads back"), "{error}");
+        assert_eq!(state.lock().unwrap().key, W60_KEY);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn nothing_changed_sends_nothing_and_what_the_keyboard_does_not_offer_is_refused() {
+        let state = w60_board();
+        let mut task = w60_task(&state, "refuse");
+        let same = task.info.settings.clone();
+        task.change(&same, false, None).unwrap();
+        let refuse = |change: &dyn Fn(&mut Settings), what: &str, task: &mut super::super::task::PeripheralTask| {
+            let mut wanted = same.clone();
+            change(&mut wanted);
+            assert!(task.change(&wanted, false, None).is_err(), "{what}");
+        };
+        // Custom (10) writes per-key colours, which PeriHub does not send; 100 is the microphone effect; 5 is not listed.
+        refuse(&|s| s.leds[0].mode = 10, "custom mode", &mut task);
+        refuse(&|s| s.leds[0].mode = 100, "microphone mode", &mut task);
+        refuse(&|s| s.leds[0].mode = 5, "an unlisted mode", &mut task);
+        refuse(&|s| s.leds[1].mode = 2, "a mode of the second colour", &mut task);
+        refuse(&|s| s.leds[0].brightness = Some(30), "a brightness between steps", &mut task);
+        refuse(&|s| _ = s.options.insert("key_speed".into(), 5), "a speed of 5", &mut task);
+        refuse(&|s| _ = s.options.insert("key_direction".into(), 7), "a direction nobody documents", &mut task);
+        refuse(&|s| _ = s.options.insert("key_full_colour".into(), 2), "full colour 2", &mut task);
+        refuse(&|s| _ = s.options.insert("unknown".into(), 1), "an unknown setting", &mut task);
+        // The side lighting's own mode (5) is kept while something else changes.
+        let mut wanted = same.clone();
+        wanted.leds[2].color = Rgb { r: 9, g: 9, b: 9 };
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(state.lock().unwrap().side.unwrap()[0], 5);
+        assert_eq!(state.lock().unwrap().writes.len(), 1);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_keyboard_without_side_lights_has_the_key_lighting_only() {
+        let state = w60_board();
+        state.lock().unwrap().side = None;
+        let mut task = w60_task(&state, "noside");
+        assert_eq!(task.info.settings.leds.len(), 2);
+        assert!(task.info.editable);
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 3;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(state.lock().unwrap().key[0], 3);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn figures_that_are_not_as_documented_leave_the_keyboard_read_only() {
+        let state = w60_board();
+        state.lock().unwrap().key[1] = 9;
+        let task = w60_task(&state, "range");
+        assert!(task.info.problem.as_deref().unwrap_or("").contains("Key lighting: speed 9"));
+        assert!(!task.info.editable);
+        assert!(task.info.limits.leds.is_empty());
+        assert!(state.lock().unwrap().writes.is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_model_that_is_only_read_has_no_write_command_and_no_limits() {
+        assert!(Wraith::new(Params::READ).commands().iter().all(|c| c.effect == Effect::Read));
+        assert!(Wraith::new(Params::EDIT).commands().iter().any(|c| c.effect == Effect::Change));
+        let state = w60_board();
+        let hid = keyboard(&state);
+        let mut io = Io::new(Box::new(hid), Wraith::new(Params::READ).commands(), true);
+        let mut driver = Wraith::new(Params::READ);
+        let reading = driver.read(&mut io).unwrap();
+        assert_eq!(reading.settings.leds.len(), 4, "the lighting is still shown");
+        assert!(reading.limits.leds.is_empty() && reading.limits.options.is_empty());
+        assert!(!io.changes_allowed());
+        assert!(driver.apply(&mut io, &reading.settings, &reading.settings).is_err());
+        assert!(state.lock().unwrap().writes.is_empty());
+    }
+
+    #[test]
+    fn a_read_only_connection_never_writes() {
+        let state = w60_board();
+        let model = find(0x2E3C, 0xC368).unwrap();
+        let mut task = start_for_test(Box::new(keyboard(&state)), model, 0xC368, false, temp("ro")).unwrap();
+        assert!(!task.info.editable);
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 2;
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(state.lock().unwrap().writes.is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 
     #[test]
@@ -359,8 +879,7 @@ mod tests {
         });
         hid.0.lock().unwrap().numbered_output = true;
         let model = find(0x2E3C, 0xC368).unwrap();
-        let backups = std::env::temp_dir().join(format!("perihub-test-wraith-order-{}", std::process::id()));
-        let task = start_for_test(Box::new(hid), model, 0xC368, true, backups).unwrap();
+        let task = start_for_test(Box::new(hid), model, 0xC368, true, temp("order")).unwrap();
         assert_eq!(task.info.details[0], ("Firmware date".into(), "Aug  6 2026,13:31:21".into()));
         assert_eq!(task.info.details[1], ("Model".into(), "W669,34,KB,V3.22.19".into()));
         assert_eq!(task.info.firmware.as_deref(), Some("V3.22.19"));
@@ -377,31 +896,37 @@ mod tests {
         });
         hid.0.lock().unwrap().numbered_output = true;
         let model = find(0x2E3C, 0xC368).unwrap();
-        let backups = std::env::temp_dir().join(format!("perihub-test-wraith-short-{}", std::process::id()));
-        let task = start_for_test(Box::new(hid), model, 0xC368, true, backups).unwrap();
+        let task = start_for_test(Box::new(hid), model, 0xC368, true, temp("short")).unwrap();
         assert!(task.info.problem.as_deref().unwrap_or("").contains("Key lighting: length 4"));
+        assert!(!task.info.editable);
     }
 
     #[test]
-    fn recognizes_w669_2e3c_c365_as_read_only_and_closed_on_linux() {
+    fn a_w669_of_issue_254_reads_and_is_changed_and_closed_on_linux() {
         let model = find(0x2E3C, 0xC365).unwrap();
         assert_eq!(model.brand, "Artery");
         assert_eq!(model.interface, Some(2));
         assert_eq!(model.usage_page, Some(0xFF1B));
         assert!(!super::super::opened_on_linux(model));
 
-        let hid = FakeHid::new(|req| match req[1] {
-            DEVICE_INFO => vec![
-                answer(DEVICE_INFO, 0, 0x32, b"W669,34,KB,SI,SI2825KZHEARGB,V3.17.07"),
-                answer(DEVICE_INFO, 1, 0x32, b"Apr 15 2026,11:20:35"),
-            ],
-            KEY_LIGHT => vec![answer(KEY_LIGHT, 0, 0x0c, &[0x04, 0x03, 0x03, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0])],
-            _ => Vec::new(),
-        });
-        hid.0.lock().unwrap().numbered_output = true;
-        let backups = std::env::temp_dir().join(format!("perihub-test-w669-c365-{}", std::process::id()));
-        let task = start_for_test(Box::new(hid), model, 0xC365, true, backups).unwrap();
-        assert_eq!(task.info.firmware.as_deref(), Some("V3.17.07"));
-        assert!(!task.info.editable);
+        // The YC75 keyboard of the report: firmware V3.22.02, key lighting Static, side lighting Wave.
+        let state = Arc::new(Mutex::new(Board {
+            model: b"W669,33,KB,YC,YC75WproHEARGB,V3.22.02",
+            key: [0x00, 0x03, 0x02, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0],
+            side: Some([0x02, 0x03, 0x02, 0xff, 0, 0, 0, 0, 0, 0, 0, 0]),
+            acks: true,
+            ignores: false,
+            writes: Vec::new(),
+        }));
+        let mut task = start_for_test(Box::new(keyboard(&state)), model, 0xC365, true, temp("w669")).unwrap();
+        assert_eq!(task.info.firmware.as_deref(), Some("V3.22.02"));
+        assert!(task.info.details.contains(&("Model".into(), "W669,33,KB,YC,YC75WproHEARGB,V3.22.02".into())));
+        assert_eq!(task.info.settings.leds[0].brightness, Some(50));
+        assert!(task.info.editable);
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[2].mode = 3;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(state.lock().unwrap().side.unwrap()[0], 3);
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 }

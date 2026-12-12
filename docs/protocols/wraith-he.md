@@ -3,8 +3,8 @@
 The Wraith W60 (`2e3c:c368`) and `2e3c:c365` keyboards on the same W669 platform (such as the AULA WIN60 HE and the
 X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)) are magnetic (Hall effect) keyboards. `2e3c` is
 the vendor id of Artery, the maker of their microcontroller. Both share USB interface 2, usage page `ff1b`, usage
-`0091` with identical 64-byte input/output reports on report id `01` (confirmed by #123's report descriptor). For now
-PeriHub only reads.
+`0091` with identical 64-byte input/output reports on report id `01` (confirmed by #123's report descriptor). PeriHub reads the
+model and the lighting and changes the lighting (experimental); nothing else is written.
 
 Source, in PeriHub's own words: [AulaControl](https://github.com/sgtflixy/AulaControl) (Apache-2.0, commit
 9a526ee), which documents the WIN60 HE and confirms the lighting and per-key actuation on a real keyboard.
@@ -12,6 +12,13 @@ Source, in PeriHub's own words: [AulaControl](https://github.com/sgtflixy/AulaCo
 **Confirmed on a W60** (firmware V3.22.19, Windows, PeriHub 0.8.4, report in issue #35): the report descriptor
 (`06 1b ff 09 91 a1 01 85 01` and an input and an output report of 63 bytes, number `01`), the device-info reads
 and the two lighting reads below answer as documented for the WIN60 HE. Writing has not been tried.
+
+**Confirmed on a W669 keyboard** (model `W669,33,KB,YC,YC75WproHEARGB,V3.22.02`, firmware V3.22.02, Windows, PeriHub
+0.11.1, report in [issue #254](https://github.com/hex-dump/perihub/issues/254)): the same descriptor and the same
+reads. The key lighting read `00 03 02 ff ff ff ff ff ff` (Static, speed 3, brightness 2, white, second colour white)
+and the side lighting `02 03 02 ff 00 …` (Wave, speed 3, brightness 2, red). Writing has not been tried. The model
+field holds the platform, the number `33`, `KB`, a two-letter code (`YC`) and a product code (`YC75WproHEARGB`):
+no commercial name, so PeriHub shows the field as it is and does not name the keyboard from it.
 
 ## Transport
 
@@ -65,13 +72,48 @@ such reports. But any program that can open the collection could, so **on Linux 
 keyboard yet**: it will take a rule the user turns on, as for QMK keyboards. On Windows, programs can open the
 collection without any rule.
 
+## Changing the lighting (experimental)
+
+A write is the read's request with the second byte `00` instead of `01`, a length of `0e` and the 12 values of the
+answer in the same order, then zeros (report number `01` first, 64 bytes):
+
+```
+01 <07 key | 08 side> 00 00 00 0e <mode> <speed> <brightness> <R G B> <R G B second> <direction> <full colour> <last> 00 00 …
+```
+
+What it rests on, and nothing more:
+
+- AulaControl's captures of what the vendor's page sends: Static, red, speed 4, brightness 3 is
+  `07 00 00 00 0e 00 04 03 ff 00 00 …`, and the Custom effect's closing frame, with mode 10, speed 4, brightness 4 and
+  green, is `07 00 00 00 0e 0a 04 04 00 ff 00 …`. The values come in the order of the answers read on the W60 and on the
+  W669 (#35, #254), and AulaControl wrote and read back a lighting on a WIN60 HE to check that order (speed and
+  brightness had first been swapped, and the round trip showed it).
+- The side lighting (`08`) is the same frame with the other command: AulaControl never wrote it on hardware, and PeriHub
+  has not either.
+- The last value is sent as it was read: AulaControl always sends 0, and the W60's side lighting reads 1, so a write
+  of 0 might change it. The two bytes after it (the length says 14, the answer 12) are 0.
+- The keyboard may or may not answer a write (AulaControl saw it succeed without an answer). PeriHub waits 300 ms for
+  one, drops what arrives in the next 50 ms so that none is taken for the answer to the next read, and then reads the
+  lighting back: that read decides whether the change took effect, and a change that does not read back is undone.
+
+The page offers, for each of the two zones: the effect (the numbers of the list above, except 10 Custom, whose per-key
+colours PeriHub does not write, and 100, the microphone effect), the speed and the brightness (0 to 4, brightness in
+steps of 25 %), the colour and the second colour, the direction (0 or 1, plus the number the keyboard had if it is
+another: what a direction does depends on the effect and is not documented) and full colour (off or on). The second
+colour has a row of its own on the page. An effect the keyboard is in that is not in the list (the W60's side lighting
+reads 5) is shown as a number and is kept unless it is changed. Which effects the side lighting has is not known: the
+numbers are the ones listed for the key lighting.
+
+The vendor's page has no save button, so PeriHub takes the lighting as kept by the keyboard (no separate Save to
+memory); whether it survives unplugging has not been checked on any keyboard.
+
 ## Left out for now
 
-Changing the lighting (`07`/`08` with values): AulaControl's write frame is `<command> 00 00 00 0e` and the 12 values
-and was tried on a WIN60 HE for `07` (never for `08`), but its length byte differs from what the W60 answers (`0c`)
-and the last value is 1 on the W60's side lighting, where AulaControl always sends 0. PeriHub waits for captures of
-the W60's own page before it writes.
-
-Per-key colours (`09`), actuation and rapid trigger (`21`), SOCD (`24`), key remapping and polling rate.
-AulaControl decodes some of them only partly: they need captures of `wraith.software` from a tester's own keyboard
-(the guide for them is on issue #35).
+Everything else AulaControl documents is left out, on purpose: it says it recovered per-key colours (`09`), actuation
+and rapid trigger (`21`), SOCD (`24`) and the key map of the WIN60 HE by reading the source of the vendor's page,
+and PeriHub takes no facts from the source of a vendor's software or web driver. What its captures of the page's
+traffic show on their own (a single key's trigger travel written for the key A, `21 00 00 00 18 0c 00 …`) is not
+enough to write or read any key without the key matrix of each keyboard, which differs between the WIN60 HE, the W60
+and the W669 and which no capture of traffic gives. They wait for captures from a tester's own keyboard with
+`docs/captures.md` (the guide for them is on issue #35): per-key colours, the Custom effect, actuation and rapid trigger,
+SOCD, key remapping, profiles and the polling rate.

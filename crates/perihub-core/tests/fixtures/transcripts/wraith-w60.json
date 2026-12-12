@@ -16,7 +16,7 @@
   "expect": {
     "firmware": "V3.22.19",
     "readable": true,
-    "editable": false,
+    "editable": true,
     "problem": null,
     "details": [
       [

@@ -162,7 +162,7 @@ class Sibling(unittest.TestCase):
             self.assertRegex(auto_add.model_name(text, WRAITH.sibling, "2e3c:c365", set()), r"^[A-Za-z0-9 +._/-]+$")
 
     def test_the_entry_goes_at_the_end_of_the_table_in_either_layout(self):
-        entry = WRAITH.sibling.entry.format(vendor="2E3C", product="C365", name="X68HE", params="Params")
+        entry = WRAITH.sibling.entry.format(vendor="2E3C", product="C365", name="X68HE", params="Params::READ")
         real = (auto_add.ROOT / WRAITH.driver).read_text()
         added = auto_add.with_entry(real, entry)
         self.assertEqual(added.count("pub const MODELS"), 1)

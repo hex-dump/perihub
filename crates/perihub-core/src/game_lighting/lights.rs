@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 use crate::keyboard::KeyboardTask;
 use crate::manager::Manager;
 use crate::peripheral::{BlindValue, PeripheralInfo, task::PeripheralTask};
+use crate::sync::LockExt;
 use crate::worker::Worker;
 
 /// Whether SteelSeries GG or Engine is on this computer now, by what the detection finds.
@@ -60,8 +61,8 @@ impl ManagerLights {
     }
 
     fn sinks(&self) -> Vec<(PeripheralInfo, Sink)> {
-        let taken = self.taken.lock().unwrap();
-        let spoiled = self.spoiled.lock().unwrap();
+        let taken = self.taken.lock_recover();
+        let spoiled = self.spoiled.lock_recover();
         self.sinks_with(&taken, &spoiled)
     }
 }
@@ -105,7 +106,7 @@ impl Lights for ManagerLights {
     }
 
     fn show(&self, key: &str, scene: &Scene) -> Result<()> {
-        let mut taken = self.taken.lock().unwrap();
+        let mut taken = self.taken.lock_recover();
         if key == KEYBOARD_KEY {
             let worker = self.manager.keyboard()?;
             let colors = scene.zones;
@@ -141,7 +142,7 @@ impl Lights for ManagerLights {
             return Ok(());
         }
         let (info, sink, session) = {
-            let spoiled = self.spoiled.lock().unwrap();
+            let spoiled = self.spoiled.lock_recover();
             let (info, sink) = self
                 .sinks_with(&taken, &spoiled)
                 .into_iter()
@@ -165,21 +166,21 @@ impl Lights for ManagerLights {
     }
 
     fn restore(&self, key: &str, restore: bool) -> Result<()> {
-        let Some(taken) = self.taken.lock().unwrap().remove(key) else { return Ok(()) };
+        let Some(taken) = self.taken.lock_recover().remove(key) else { return Ok(()) };
         match taken {
             Taken::Keyboard(worker) if worker.is_alive() => {
                 worker.call(move |k| k.end_game_lighting(restore))?;
             }
             Taken::Peripheral(worker, back) => {
                 if !(restore && worker.is_alive()) {
-                    self.spoiled.lock().unwrap().insert(key.into());
+                    self.spoiled.lock_recover().insert(key.into());
                     return Ok(());
                 }
                 let info = worker.call(move |p| match back {
                     Back::Choice(id, name) => p.set_blind(id, &BlindValue::Choice(name.into())),
                     Back::Resend(id, value) => p.set_blind(id, &value),
                 })?;
-                self.spoiled.lock().unwrap().remove(key);
+                self.spoiled.lock_recover().remove(key);
                 if self.manager.peripheral(key).is_ok_and(|current| current.same(&worker)) {
                     self.manager.peripheral_changed(&info);
                 }

@@ -6,6 +6,7 @@ import { releaseNotes } from "./vite.changelog.ts";
 export default defineConfig({
   plugins: [svelte(), releaseNotes()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // ../tools/upstream-seen.json (the ids other projects list) is bundled by lib/requestFilter.ts.
+  server: { port: 1420, strictPort: true, fs: { allow: [".."] } },
   build: { target: "es2022", outDir: "dist" },
 });

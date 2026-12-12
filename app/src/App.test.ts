@@ -25,6 +25,7 @@ vi.hoisted(() => {
 import type { DeviceStatus, ReportDevice } from "./lib/api";
 import { deviceRequestUrl } from "./lib/testReport";
 import App from "./App.svelte";
+import { updates } from "./lib/updates.svelte";
 
 const empty = (): DeviceStatus => ({
   keyboard: null,
@@ -129,6 +130,45 @@ describe("Sidebar", () => {
     (screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).click();
     await wait();
     expect(screen.queryByText("PeriHub was updated to 0.8.2.")).toBeNull();
+  });
+
+  it("tells about a new version on a copy that cannot update itself, with the file to download, until it is closed", async () => {
+    calls.status = vi.fn(async () => empty());
+    calls.updateAvailable = vi.fn(async () => ({ version: "0.13.0", notice: "deb" }));
+    const openReleaseNotes = vi.fn(async () => {});
+    calls.openReleaseNotes = openReleaseNotes;
+    render(App);
+    await wait();
+    const notice = screen.getByRole("region", { name: "PeriHub 0.13.0 is available" });
+    expect(notice.textContent).toContain("PeriHub_0.13.0_amd64.deb");
+    expect(notice.textContent).toContain("udev rules");
+    (screen.getByRole("button", { name: "Open the release page" }) as HTMLButtonElement).click();
+    expect(openReleaseNotes).toHaveBeenCalledWith("0.13.0");
+    // Closing it keeps it closed for this version.
+    (notice.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
+    await wait();
+    expect(screen.queryByRole("region", { name: "PeriHub 0.13.0 is available" })).toBeNull();
+    expect(localStorage.getItem("perihub.updateNoticeDismissed")).toBe("0.13.0");
+    updates.available = null;
+    updates.dismissed = null;
+  });
+
+  it("shows no notice for an update a Windows copy installs itself", async () => {
+    calls.status = vi.fn(async () => empty());
+    calls.updateAvailable = vi.fn(async () => ({ version: "0.13.0", notice: null }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("region", { name: /is available/ })).toBeNull();
+    updates.available = null;
+  });
+
+  it("tells the tray which language the interface shows", async () => {
+    calls.status = vi.fn(async () => empty());
+    const setLanguage = vi.fn(async () => {});
+    calls.setLanguage = setLanguage;
+    render(App);
+    await wait();
+    expect(setLanguage).toHaveBeenCalledWith("en");
   });
 
   it("says nothing about updates after a normal start", async () => {
@@ -329,7 +369,7 @@ describe("Device request", () => {
         "  interface 0: not read",
       ].join("\n"),
     );
-    expect([...url.searchParams.keys()]).toEqual(["template", "title", "model", "brand", "usb-id", "details"]);
+    expect([...url.searchParams.keys()]).toEqual(["template", "title", "model", "usb-id", "details"]);
   });
 
   it("keeps a name that already starts with its maker", () => {
@@ -382,6 +422,32 @@ describe("Test report prompt", () => {
     expect(document.body.textContent).toContain("PeriHub only reads Logitech G403 here");
     expect(prompt()).toBeNull();
     expect(calls.openTestForm).not.toHaveBeenCalled();
+  });
+
+  it("asks only for the one check still missing after a report, and not at all once nothing is missing", async () => {
+    const writable = { ...mouse(false), experimental: true, writable: true, bluetooth: null } as DeviceStatus["mouse"];
+    calls.status = vi.fn(async () => ({ ...empty(), mouse: writable, scanned: true }));
+    const record = (kept: string) =>
+      localStorage.setItem(
+        "perihub.testHistory",
+        JSON.stringify({
+          "046d:c08d": { at: 1, answers: { name: "yes" }, checks: { write_roundtrip: "passed", restored: "passed", kept_after_replug: kept, undo_restored: "passed" }, texts: {} },
+        }),
+      );
+    record("skipped");
+    const first = render(App);
+    await wait();
+    expect(screen.getByRole("region", { name: /test report/i }).textContent).toContain(
+      "One check left for Logitech G403: does a change stay after unplugging? Takes 20 seconds.",
+    );
+    expect(screen.getByRole("button", { name: "Do it now" })).toBeTruthy();
+    first.unmount();
+    localStorage.removeItem("perihub.confirmPrompted");
+    record("passed");
+    render(App);
+    await wait();
+    expect(screen.queryByText(/One check left/)).toBeNull();
+    expect(prompt()).toBeNull();
   });
 
   it("does not appear for a verified mouse", async () => {
@@ -545,5 +611,44 @@ describe("Navigation", () => {
     await wait();
     expect(heading()).toEqual(["Mouse tester"]);
     expect(document.body.textContent).not.toContain("This page hit an error");
+  });
+});
+
+describe("A save test that did not finish", () => {
+  const test = { device: "Logitech G300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750, at: 1 };
+
+  it("hands the old notes to PeriHub, then says what PeriHub did while there was no window", async () => {
+    localStorage.setItem("perihub.saveTestUnfinished", JSON.stringify([{ ...test, family: "g300" }]));
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestImport = vi.fn(async () => {});
+    calls.saveTestWindowOpen = vi.fn(async () => {
+      // Asked for after the notes were handed over.
+      expect(calls.saveTestImport).toHaveBeenCalled();
+      return [{ kind: "restored", test, value: 500 }];
+    });
+    render(App);
+    await wait();
+    expect(calls.saveTestImport).toHaveBeenCalledWith([{ ...test, family: "g300" }]);
+    expect(localStorage.getItem("perihub.saveTestUnfinished")).toBeNull();
+    expect(screen.getByText("Logitech G300: a save test was interrupted. PeriHub put the DPI of level 1 of profile 1 back to 500 DPI.")).toBeTruthy();
+  });
+
+  it("shows what PeriHub does while the window is open", async () => {
+    let tell = () => {};
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestWindowOpen = vi.fn(async () => []);
+    calls.onSaveTestResults = vi.fn(async (handler: () => void) => {
+      tell = handler;
+      return () => {};
+    });
+    calls.saveTestResults = vi.fn(async () => [{ kind: "readOnly", test }]);
+    render(App);
+    await wait();
+    expect(calls.saveTestImport).toBeUndefined();
+    expect(document.querySelector(".save-test-unfinished")).toBeNull();
+    tell();
+    await wait();
+    const notice = document.querySelector(".save-test-unfinished.warn")?.textContent ?? "";
+    expect(notice).toContain("Read-only mode is on: turn it off and PeriHub puts 500 DPI back.");
   });
 });

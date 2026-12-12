@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,7 @@ use super::server::{HttpResult, Server};
 use super::state::{Game, GameState, Message, parse};
 use crate::config::GameLightingConfig;
 use crate::error::{Error, Result};
+use crate::sync::LockExt;
 
 /// A game that sends nothing for this long is taken to be closed: the games send a heartbeat every 10 seconds.
 pub const STALE: Duration = Duration::from_secs(30);
@@ -195,7 +196,7 @@ impl GameLighting {
     /// Reconcile while holding control, with no inner lock held while joining a listener.
     fn listen(&self) {
         let (old, want, port) = {
-            let mut inner = self.shared.inner.lock().unwrap();
+            let mut inner = self.shared.inner.lock_recover();
             let c = &inner.config;
             let port = c.port;
             let want = !inner.stop
@@ -218,7 +219,7 @@ impl GameLighting {
             let shared = weak.upgrade().ok_or("503 Service Unavailable")?;
             route(&shared, port, path, body)
         });
-        let mut inner = self.shared.inner.lock().unwrap();
+        let mut inner = self.shared.inner.lock_recover();
         match started {
             Ok(server) => inner.server = Some((port, server)),
             Err(e) => {
@@ -230,9 +231,9 @@ impl GameLighting {
 
     /// The settings changed.
     pub fn set_config(&self, config: GameLightingConfig) {
-        let _control = self.control.lock().unwrap();
+        let _control = self.control.lock_recover();
         {
-            let mut inner = self.shared.inner.lock().unwrap();
+            let mut inner = self.shared.inner.lock_recover();
             if inner.stop {
                 return;
             }
@@ -263,7 +264,7 @@ impl GameLighting {
 
     /// Waits for restoration before the global write guard changes to read-only.
     pub fn suspend(&self, on: bool) {
-        let mut inner = self.shared.inner.lock().unwrap();
+        let mut inner = self.shared.inner.lock_recover();
         if inner.stop {
             return;
         }
@@ -274,14 +275,14 @@ impl GameLighting {
         let version = inner.version;
         self.shared.wake.notify_all();
         while on && !inner.stop && inner.settled < version {
-            inner = self.shared.wake.wait(inner).unwrap();
+            inner = self.shared.wake.wait(inner).unwrap_or_else(PoisonError::into_inner);
         }
     }
 
     /// Devices connected or went away.
     pub fn devices_changed(&self) {
         {
-            let mut inner = self.shared.inner.lock().unwrap();
+            let mut inner = self.shared.inner.lock_recover();
             inner.refresh = true;
             inner.version += 1;
         }
@@ -291,7 +292,7 @@ impl GameLighting {
     pub fn status(&self) -> Status {
         // The list of devices is read here and not under the lock: it asks the device manager.
         let devices = self.shared.lights.devices();
-        let inner = self.shared.inner.lock().unwrap();
+        let inner = self.shared.inner.lock_recover();
         Status {
             listening: inner.server.as_ref().map(|(_, server)| server.port()),
             error: inner.error.clone(),
@@ -313,7 +314,7 @@ impl GameLighting {
         }
         let devices = self.shared.lights.devices();
         let gg = self.shared.lights.gg();
-        let mut inner = self.shared.inner.lock().unwrap();
+        let mut inner = self.shared.inner.lock_recover();
         if inner.stop || inner.suspended || !inner.config.enabled {
             return Err(Error::Invalid("enable game lighting first".into()));
         }
@@ -334,19 +335,19 @@ impl GameLighting {
 
     /// Gives every device back and stops. PeriHub is quitting.
     pub fn shutdown(&self) {
-        let _control = self.control.lock().unwrap();
+        let _control = self.control.lock_recover();
         if self.stopped.swap(true, Ordering::SeqCst) {
             return;
         }
         let server = {
-            let mut inner = self.shared.inner.lock().unwrap();
+            let mut inner = self.shared.inner.lock_recover();
             inner.stop = true;
             inner.version += 1;
             inner.server.take()
         };
         self.shared.wake.notify_all();
         drop(server);
-        if let Some(thread) = self.thread.lock().unwrap().take() {
+        if let Some(thread) = self.thread.lock_recover().take() {
             let _ = thread.join();
         }
     }
@@ -359,7 +360,7 @@ impl Drop for GameLighting {
 }
 
 fn route(shared: &Shared, port: u16, path: &str, body: &Value) -> HttpResult {
-    let mut inner = shared.inner.lock().unwrap();
+    let mut inner = shared.inner.lock_recover();
     if inner.stop || inner.suspended || !inner.config.enabled || inner.config.port != port {
         return Err("503 Service Unavailable");
     }
@@ -448,13 +449,13 @@ fn run(shared: Arc<Shared>) {
     let mut synced: Option<(Option<u16>, Instant)> = None;
     loop {
         let should_check = {
-            let inner = shared.inner.lock().unwrap();
+            let inner = shared.inner.lock_recover();
             inner.config.enabled || !taken.is_empty()
         };
         if should_check && checked_conflict.is_none_or(|at: Instant| at.elapsed() >= CHECK_CONFLICT) {
             checked_conflict = Some(Instant::now());
             let gg = shared.lights.gg();
-            let mut inner = shared.inner.lock().unwrap();
+            let mut inner = shared.inner.lock_recover();
             // GameSense is off while GG is installed or running: what a client sent before is forgotten.
             if !allow::gamesense_allowed(gg) {
                 inner.received.remove(&Game::GameSense);
@@ -466,19 +467,19 @@ fn run(shared: Arc<Shared>) {
         // PeriHub's GameSense discovery file is there while the switch is on and GG is neither installed nor running,
         // and goes when either stops being true and when PeriHub quits. It is looked at again now and then.
         let want_port = {
-            let inner = shared.inner.lock().unwrap();
+            let inner = shared.inner.lock_recover();
             let c = &inner.config;
             (!inner.stop && c.enabled && c.gamesense_all && allow::gamesense_allowed(inner.gg)).then_some(c.port)
         };
         if synced.is_none_or(|(port, at)| port != want_port || (port.is_some() && at.elapsed() >= DISCOVERY_CHECK)) {
             let report = shared.lights.sync_discovery(want_port);
-            shared.inner.lock().unwrap().discovery = report;
+            shared.inner.lock_recover().discovery = report;
             synced = Some((want_port, Instant::now()));
         }
 
         // Snapshot the desired state. The device calls run outside the inner lock.
         let (config, devices, wanted, refresh, stale_at, preview_on, stop, gg, version) = {
-            let mut inner = shared.inner.lock().unwrap();
+            let mut inner = shared.inner.lock_recover();
             let now = Instant::now();
             // A GameSense game says how long it is believed; the others are believed for the engine's time.
             let stale = |r: &Received| r.stale.unwrap_or(shared.stale);
@@ -517,7 +518,7 @@ fn run(shared: Arc<Shared>) {
         };
         let devices = if refresh {
             let fresh = shared.lights.devices();
-            shared.inner.lock().unwrap().devices = fresh.clone();
+            shared.inner.lock_recover().devices = fresh.clone();
             fresh
         } else {
             devices
@@ -544,7 +545,7 @@ fn run(shared: Arc<Shared>) {
             }
         }
         if stop {
-            shared.inner.lock().unwrap().active = false;
+            shared.inner.lock_recover().active = false;
             shared.wake.notify_all();
             break;
         }
@@ -609,7 +610,7 @@ fn run(shared: Arc<Shared>) {
         if should_check {
             soonest(CHECK_CONFLICT);
         }
-        let mut inner = shared.inner.lock().unwrap();
+        let mut inner = shared.inner.lock_recover();
         inner.active = taken.values().any(|entry| entry.shown.is_some());
         inner.settled = version;
         shared.wake.notify_all();
@@ -618,8 +619,13 @@ fn run(shared: Arc<Shared>) {
             continue;
         }
         match wait {
-            Some(d) => drop(shared.wake.wait_timeout(inner, d.max(Duration::from_millis(5))).unwrap()),
-            None => drop(shared.wake.wait(inner).unwrap()),
+            Some(d) => drop(
+                shared
+                    .wake
+                    .wait_timeout(inner, d.max(Duration::from_millis(5)))
+                    .unwrap_or_else(PoisonError::into_inner),
+            ),
+            None => drop(shared.wake.wait(inner).unwrap_or_else(PoisonError::into_inner)),
         }
     }
 }
@@ -760,6 +766,35 @@ mod tests {
         assert!(engine.status().active);
         engine.shutdown();
         assert_eq!(fake.restored(), vec!["a".to_string()]);
+    }
+
+    #[test]
+    fn a_panic_with_the_engine_locked_does_not_stop_it() {
+        let fake = Fake::with(&[("a", 0)]);
+        let engine = engine(&fake, config(&["a"]), STALE);
+        let shared = engine.shared.clone();
+        let panicked = std::thread::spawn(move || {
+            let _inner = shared.inner.lock().unwrap();
+            panic!("a message went wrong while routing it");
+        })
+        .join();
+        assert!(panicked.is_err() && engine.shared.inner.is_poisoned());
+        // The engine's thread, the status, the settings and the shutdown all go on.
+        message_recovering(&engine.shared, &cs2(100));
+        wait_for("the first scene after the panic", || !fake.shown("a").is_empty());
+        assert!(engine.status().active);
+        engine.set_config(config(&["a"]));
+        engine.shutdown();
+        assert_eq!(fake.restored(), vec!["a".to_string()]);
+    }
+
+    /// [`message`] on a lock a panic poisoned.
+    fn message_recovering(shared: &Shared, body: &Value) {
+        let message = parse(body).unwrap();
+        let mut inner = shared.inner.lock_recover();
+        receive(&mut inner, Instant::now(), message);
+        inner.version += 1;
+        shared.wake.notify_all();
     }
 
     #[test]

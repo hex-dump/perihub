@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   setReadOnly: vi.fn(),
   writeLog: vi.fn(),
   clearWriteLog: vi.fn(),
+  githubStatus: vi.fn(),
+  githubSignOut: vi.fn(),
+  githubOpen: vi.fn(),
 }));
 
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
@@ -69,6 +72,9 @@ const autostartBox = () => screen.getByRole("checkbox", { name: /Start PeriHub w
 beforeEach(() => {
   vi.clearAllMocks();
   api.appSettings.mockResolvedValue(settings(true));
+  api.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
+  api.githubSignOut.mockResolvedValue(undefined);
+  api.githubOpen.mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
@@ -215,6 +221,20 @@ describe("Settings", () => {
     updates.installing = false;
   });
 
+  it("on a copy that cannot update itself, checks and tells, but offers no install", async () => {
+    api.appSettings.mockResolvedValue({ ...settings(true), update_notice: "appimage", check_updates: true });
+    updates.available = { version: "0.8.2", notice: "appimage" };
+    render(Settings, { props: { status } });
+    expect(await screen.findByRole("heading", { name: "Updates" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open the release page" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Update and restart" })).toBeNull();
+    expect(document.body.textContent).toContain("PeriHub_0.8.2_amd64.AppImage");
+    expect(document.body.textContent).toContain("cannot update itself: it only tells you");
+    // The same setting turns the check off.
+    expect(screen.getByRole("checkbox", { name: /Look for a new version/ })).toBeTruthy();
+    updates.available = null;
+  });
+
   it("opens the release notes of this version from What's new, and Esc closes them", async () => {
     render(Settings, { props: { status } });
     const button = await screen.findByRole("button", { name: "What's new" });
@@ -263,6 +283,27 @@ describe("Settings", () => {
     await fireEvent.click(close);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it("signs out of GitHub, and says where to revoke PeriHub's access", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    render(Settings, { props: { status } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sign out of GitHub" })).toBeTruthy());
+    expect(document.body.textContent).toContain("kept in the system's keyring");
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: false, remembered: false });
+    await fireEvent.click(screen.getByRole("button", { name: "Sign out of GitHub" }));
+    expect(api.githubSignOut).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Sign out of GitHub" })).toBeNull());
+    expect(document.body.textContent).toContain("Not signed in");
+    await fireEvent.click(screen.getByRole("button", { name: "github.com/settings/applications" }));
+    expect(api.githubOpen).toHaveBeenCalledWith("applications");
+  });
+
+  it("says nothing of GitHub in a build that cannot send to it", async () => {
+    render(Settings, { props: { status } });
+    await waitFor(() => expect(api.githubStatus).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Sign out of GitHub" })).toBeNull();
+    expect(document.body.textContent).not.toContain("Send to GitHub");
   });
 
   it("offers the test report only with a mouse connected", async () => {

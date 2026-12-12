@@ -100,6 +100,12 @@ function info(
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+/** Picks a game's card, so its setup and effects are shown under the cards. */
+async function pick(game: RegExp) {
+  await fireEvent.click(screen.getByRole("button", { name: game }));
+}
+const GAMESENSE = /^Other GameSense games/;
+
 const userAgent = navigator.userAgent;
 function pretend(agent: string) {
   Object.defineProperty(navigator, "userAgent", { value: agent, configurable: true });
@@ -204,6 +210,8 @@ describe("Game lighting", () => {
     render(GameLighting);
     await flush();
     expect(screen.getByText(/installed, not running/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: GAMESENSE }).textContent).toContain("Off while SteelSeries GG is here");
+    await pick(GAMESENSE);
     expect(screen.getByText(/Off while SteelSeries GG or Engine is installed or running/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -218,6 +226,7 @@ describe("Game lighting", () => {
     render(GameLighting);
     await flush();
     expect(screen.getByText(/SteelSeries GG or Engine: running/)).toBeTruthy();
+    await pick(GAMESENSE);
     expect(screen.getByText(/Off while SteelSeries GG or Engine is installed or running/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Preview lighting" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -287,6 +296,7 @@ describe("Game lighting", () => {
     }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(true);
+    await pick(GAMESENSE);
     expect(screen.getByText("SteelSeries GG is on this computer")).toBeTruthy();
     expect(screen.getByText(/PeriHub never takes over GG's file/)).toBeTruthy();
     expect(screen.getByText(/Quit GG: right-click its icon in the system tray/)).toBeTruthy();
@@ -313,6 +323,7 @@ describe("Game lighting", () => {
     pretend("Mozilla/5.0 (X11; Linux x86_64)");
     render(GameLighting);
     await flush();
+    await pick(GAMESENSE);
     expect(screen.getByText(/GG is not offered for Linux/)).toBeTruthy();
     expect(screen.queryByText(/Control Panel/)).toBeNull();
     expect(screen.getByText(/The switch is on but paused/)).toBeTruthy();
@@ -346,6 +357,8 @@ describe("Game lighting", () => {
     api.gameLightingStatus.mockResolvedValue(on.status);
     render(GameLighting);
     await flush();
+    expect(screen.getByRole("button", { name: GAMESENSE }).textContent).toContain("On");
+    await pick(GAMESENSE);
     expect(screen.getByText(PROTON)).toBeTruthy();
     expect(screen.getByText("PeriHub's file is in place.")).toBeTruthy();
     expect(screen.getByText("Another file or folder is here, so PeriHub left it alone.")).toBeTruthy();
@@ -363,6 +376,7 @@ describe("Game lighting", () => {
     api.gameLightingStatus.mockResolvedValue(on.status);
     render(GameLighting);
     await flush();
+    await pick(GAMESENSE);
     expect(screen.getByText(/No Proton prefix of a Steam game was found/)).toBeTruthy();
     expect(screen.getByText(/No GameSense game has talked to PeriHub yet/)).toBeTruthy();
   });
@@ -372,13 +386,55 @@ describe("Game lighting", () => {
     api.setGameLighting.mockImplementation(async (config) => info({ config }));
     render(GameLighting);
     await flush();
-    const ammo = screen.getByRole("checkbox", { name: "Magazine nearly empty (Counter-Strike 2)" }) as HTMLInputElement;
+    const ammo = screen.getByRole("checkbox", { name: "Magazine nearly empty" }) as HTMLInputElement;
     expect(ammo.checked).toBe(false);
-    expect(screen.getByRole("checkbox", { name: "Ultimate ready (Dota 2)" })).toBeTruthy();
     expect(screen.getByText(/install it again and restart the game/)).toBeTruthy();
     await fireEvent.click(ammo);
     await fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await flush();
     expect(api.setGameLighting.mock.calls[0][0].events.low_ammo.enabled).toBe(true);
+  });
+
+  it("shows only the picked game's own effects, with the shared ones for every game", async () => {
+    api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
+    render(GameLighting);
+    await flush();
+    // Counter-Strike 2 first.
+    expect(screen.getByRole("heading", { name: "What Counter-Strike 2 lights up" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Flashbang" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Ultimate ready" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Damage" })).toBeTruthy();
+
+    await pick(/^Dota 2/);
+    expect(screen.getByRole("button", { name: /^Dota 2/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("heading", { name: "What Dota 2 lights up" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Ultimate ready" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Flashbang" })).toBeNull();
+    // Damage is shared: the same colour in both games.
+    expect(screen.getByRole("checkbox", { name: "Damage" })).toBeTruthy();
+    expect(screen.getByText("Changing one of these changes it in every game.")).toBeTruthy();
+  });
+
+  it("turns a game off from its card and puts a change back with Discard", async () => {
+    api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
+    api.setGameLighting.mockImplementation(async (config) => info({ config }));
+    render(GameLighting);
+    await flush();
+    const discard = screen.getByRole("button", { name: "Discard changes" }) as HTMLButtonElement;
+    expect(discard.disabled).toBe(true);
+    const dota = screen.getByRole("checkbox", { name: "Use Dota 2" }) as HTMLInputElement;
+    await fireEvent.click(dota);
+    expect(dota.checked).toBe(false);
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Dota 2/ }).textContent).toContain("Off");
+    await fireEvent.click(discard);
+    await flush();
+    expect((screen.getByRole("checkbox", { name: "Use Dota 2" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Use Dota 2" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await flush();
+    expect(api.setGameLighting.mock.calls[0][0].dota2).toBe(false);
   });
 });

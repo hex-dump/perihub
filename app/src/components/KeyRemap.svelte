@@ -21,7 +21,16 @@
 
   /** The entries that may be changed, named by what they sent first; a name two entries share gets the entry's number. */
   const entries = $derived.by(() => {
-    const named = limits.factory.flatMap((f, i) => (f ? [{ index: i, name: keyActionLabel(f) }] : []));
+    // Same order as the list of what a key can send: by group (keys, modifiers, media) and position in that list;
+    // an entry that list does not have comes last, in the keyboard's own order.
+    const rank = (a: KeyAction) => {
+      const at = limits.actions.findIndex((x) => same(x, a));
+      return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+    };
+    const named = limits.factory
+      .flatMap((f, i) => (f ? [{ index: i, name: keyActionLabel(f), rank: rank(f) }] : []))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map(({ index, name }) => ({ index, name }));
     const count = new Map<string, number>();
     for (const e of named) count.set(e.name, (count.get(e.name) ?? 0) + 1);
     return named.map((e) => ((count.get(e.name) ?? 0) > 1 ? { ...e, name: t("devices.remap.entry", { name: e.name, index: e.index }) } : e));

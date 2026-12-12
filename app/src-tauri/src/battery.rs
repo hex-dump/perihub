@@ -8,6 +8,8 @@ use tauri::AppHandle;
 use tauri::Manager as _;
 use tauri_plugin_notification::NotificationExt;
 
+use crate::tray_text::{Words, fill};
+
 /// Starts listening. Call it after the app state exists.
 pub fn start(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<Vec<Entry>>();
@@ -25,13 +27,13 @@ pub fn start(app: AppHandle) {
             }
             let lines: Vec<String> = entries.iter().map(Entry::line).collect();
             if lines != shown {
-                crate::window::set_batteries(&app, lines.clone());
+                crate::window::set_batteries(&app, entries.clone());
                 shown = lines;
             }
             let alerts = app.state::<crate::AppState>().config.lock().unwrap().battery;
             for entry in &entries {
                 if let Some(alert) = tracker.update(entry, &alerts) {
-                    let (title, body) = message(entry, alert);
+                    let (title, body) = message(entry, alert, crate::tray_text::words());
                     if let Err(error) = app.notification().builder().title(title).body(body).show() {
                         log::warn!("cannot show a notification: {error}");
                     }
@@ -44,10 +46,25 @@ pub fn start(app: AppHandle) {
     }
 }
 
-fn message(entry: &Entry, alert: Alert) -> (String, String) {
+/// What a device's battery says in the tray: "Mouse name: 80%", with "(charging)" or "(full)" after it.
+pub fn line(entry: &Entry, words: &Words) -> String {
+    let state = if entry.full {
+        format!(" ({})", words.full)
+    } else if entry.charging {
+        format!(" ({})", words.charging)
+    } else {
+        String::new()
+    };
+    format!("{}: {}%{state}", entry.name, entry.percent)
+}
+
+fn message(entry: &Entry, alert: Alert, words: &Words) -> (String, String) {
+    let name = entry.name.as_str();
     match alert {
-        Alert::Low => (format!("{} battery is low", entry.name), format!("{}% left. Charge it soon.", entry.percent)),
-        Alert::Full => (format!("{} is fully charged", entry.name), "You can unplug it.".to_string()),
+        Alert::Low => {
+            (fill(words.low_title, &[("name", name)]), fill(words.low_body, &[("percent", &entry.percent.to_string())]))
+        }
+        Alert::Full => (fill(words.full_title, &[("name", name)]), words.full_body.to_string()),
     }
 }
 
@@ -61,10 +78,22 @@ mod tests {
 
     #[test]
     fn the_messages_are_short_and_plain() {
+        let english = crate::tray_text::words_of(crate::tray_text::Language::En);
         assert_eq!(
-            message(&entry(14), Alert::Low),
+            message(&entry(14), Alert::Low, english),
             ("G502 battery is low".to_string(), "14% left. Charge it soon.".to_string())
         );
-        assert_eq!(message(&entry(100), Alert::Full).0, "G502 is fully charged");
+        assert_eq!(message(&entry(100), Alert::Full, english).0, "G502 is fully charged");
+    }
+
+    #[test]
+    fn the_tray_line_follows_the_language() {
+        use crate::tray_text::{Language, words_of};
+        let mut charging = entry(80);
+        charging.charging = true;
+        // In English it is what the core says.
+        assert_eq!(line(&charging, words_of(Language::En)), charging.line());
+        assert_eq!(line(&charging, words_of(Language::De)), "G502: 80% (wird geladen)");
+        assert_eq!(line(&entry(80), words_of(Language::De)), "G502: 80%");
     }
 }

@@ -11,6 +11,7 @@
 
 pub mod asus;
 pub mod coolermaster;
+pub mod corsair_legacy;
 pub mod evga;
 pub mod evision;
 pub mod logitech_g213;
@@ -80,6 +81,7 @@ pub struct Command {
 pub enum Protocol {
     Asus(asus::Params),
     CoolerMaster(coolermaster::Params),
+    CorsairLegacy,
     Evga(evga::Params),
     Evision(evision::Params),
     LogitechG213,
@@ -131,6 +133,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(roccat::MODELS)
         .chain(pulsar::MODELS)
         .chain(coolermaster::MODELS)
+        .chain(corsair_legacy::MODELS)
         .chain(nordic::MODELS)
         .chain(evga::MODELS)
         .chain(evision::MODELS)
@@ -237,7 +240,13 @@ pub struct KeyColorLimits {
     /// The key at each LED, by what it sends, where a source names it; `None`: a position no source names.
     pub keys: Vec<Option<KeyAction>>,
     /// Where those names come from, and what they are worth on this keyboard: shown with them.
-    pub note: &'static str,
+    pub note: String,
+    /// The LED map the names come from, on keyboards that have several to choose from (see [`crate::ledmap`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub map: Option<crate::ledmap::LedMapInfo>,
+    /// The lighting mode that shows the colours, for the editor that lights one LED to find its key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_mode: Option<u8>,
 }
 
 /// The entries of a keyboard's key table that may be changed, and to what.
@@ -449,8 +458,8 @@ pub struct PeripheralInfo {
     /// A keyboard's physical layout, when its protocol has a read for it.
     pub layout: Option<crate::kblayout::DeviceLayout>,
     /// The ids of the settings sent with `send_blind` since the device was connected, the last one sent at the
-    /// end (one entry per id): what game lighting uses to know what to send again to give a device back.
-    #[serde(skip)]
+    /// end (one entry per id): what game lighting uses to know what to send again to give a device back, and what
+    /// the save test of Test my device sends again to put a keyboard's lighting back (saveTest.ts).
     pub blind_order: Vec<&'static str>,
 }
 
@@ -1323,7 +1332,13 @@ mod tests {
             ..Default::default()
         };
         let limits = Limits {
-            key_colors: Some(KeyColorLimits { columns: 3, keys: vec![None; 3], note: "" }),
+            key_colors: Some(KeyColorLimits {
+                columns: 3,
+                keys: vec![None; 3],
+                note: String::new(),
+                map: None,
+                show_mode: None,
+            }),
             keys: Some(KeyLimits {
                 factory: vec![Some(key(0x04)), None, None, Some(key(0x06))],
                 actions: vec![key(0x29), KeyAction::Modifier { bit: 1 }],
