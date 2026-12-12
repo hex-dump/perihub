@@ -230,6 +230,37 @@ describe("the test wizard", () => {
     expect(text).not.toContain("/home/ann");
   });
 
+  it("holds back a plain mouse and an audio card, and picks the mouse once the user names its program", async () => {
+    const base = {
+      manufacturer: null, bus: "USB", release: null, usb_interfaces: null, descriptors: [], feature_reports: null,
+    };
+    const plain = { ...base, vendor_id: 0x046d, product_id: 0xc077, product: "Logitech USB Optical Mouse", collections: [{ interface: 0, usage_page: 1, usage: 2 }] };
+    const audio = { ...base, vendor_id: 0x1b80, product_id: 0xb50c, product: "GAMDIAS USB Audio Device", collections: [{ interface: 3, usage_page: 0x0c, usage: 1 }] };
+    readings.devicesForReport.mockResolvedValue([plain, audio]);
+    readings.status.mockResolvedValue(status({ peripherals: [] }));
+    render(TestWizard, { props: { status: status({ peripherals: [] }) } });
+    await settle();
+    // Not in the list to pick from: the audio card is not listed at all, the mouse has the way to go on.
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("GAMDIAS USB Audio Device")).toBeNull();
+    expect(document.body.textContent).toContain("This device has no settings channel PeriHub can talk to");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+    await click("I'm sure its software changes settings");
+    await fireEvent.input(screen.getByRole("textbox", { name: /Which program/ }), { target: { value: "Logitech G HUB" } });
+    await click("Allow the request");
+    await settle();
+    expect(screen.getByRole("radio", { name: /Logitech USB Optical Mouse/ }).getAttribute("aria-checked")).toBe("true");
+    await click("Next");
+    await settle();
+    // The recording step (the recorder is there), then what is shared.
+    await click("Next");
+    await click("Next");
+    const preview = document.body.textContent ?? "";
+    expect(preview).toContain("Official software it uses");
+    expect(preview).toContain("Logitech G HUB");
+    expect(document.querySelector("pre.report")?.textContent).toContain('"software_changes_settings":"yes"');
+  });
+
   it("offers a recording of the official software for a USB device PeriHub does not know", async () => {
     const zap = {
       vendor_id: 0x048d, product_id: 0x5702, manufacturer: "ITE Tech. Inc.", product: "ITE Device", bus: "USB",

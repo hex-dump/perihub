@@ -14,8 +14,9 @@ import { uniqueBy } from "./unique";
 import { describe } from "./g300";
 import { english, kindName } from "./logitechFeatures";
 import { type Hidden, mergeHidden, redact } from "./redact";
+import { type RequestVerdict, requestVerdict } from "./requestFilter";
 import {
-  corsairTest, deviceKind, deviceRequestUrl, deviceTestFormUrl, g300Test, peripheralTest, RECORDING_HEADING,
+  corsairTest, deviceRequestUrl, deviceTestFormUrl, g300Test, peripheralTest, RECORDING_HEADING,
   receiverTest, reportDeviceName, reportUsbId, testFormUrl,
 } from "./testReport";
 
@@ -40,6 +41,9 @@ export interface Candidate {
   state: string;
   kind: DeviceKind;
   target: Target;
+  /** What a request for a device PeriHub does not know can be (see requestFilter.ts): "no-channel" is listed but not
+   * picked, until the user says its official software changes settings. */
+  request?: RequestVerdict;
 }
 
 const hex = (id: number) => id.toString(16).padStart(4, "0");
@@ -109,13 +113,17 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
   }
   const qmk = status.qmk.map((k) => k.key);
   for (const device of unknown) {
-    if (qmk.includes(reportUsbId(device)) || deviceKind(device) === "Headset") continue;
+    if (qmk.includes(reportUsbId(device))) continue;
+    // Not a mouse, keyboard or receiver (a headset, an audio card, a gamepad...): nothing to request, nothing to list.
+    const request = requestVerdict(device);
+    if (request.kind === "not-input") continue;
     list.push({
       id: `unknown:${reportUsbId(device)}`,
       name: reportDeviceName(device),
       state: "Not supported yet",
       kind: "other",
       target: { type: "unknown", device },
+      request,
     });
   }
   // One id per device: a device with several collections or reports must not be listed twice (the list is keyed by it).
@@ -253,13 +261,15 @@ const DEVICE_REQUEST = "template=device_request.yml";
 const TEXT_FIELDS = ["report", "details"];
 
 /** The form with its fields, from the builders of testReport.ts. `recording`: a USB recording of the official
- * software, for the request of a device PeriHub does not know. */
+ * software, for the request of a device PeriHub does not know. `software`: the program the user says changes the
+ * settings of a device PeriHub sees no channel on. */
 export function formAddress(
   c: Candidate,
   live: LogitechLive | null,
   version: string,
   system: string,
   recording: string | null = null,
+  software = "",
 ): string {
   const t = c.target;
   switch (t.type) {
@@ -276,7 +286,7 @@ export function formAddress(
     case "receiver":
       return deviceTestFormUrl(receiverTest(t.receiver, null, version, system), version, system);
     case "unknown":
-      return deviceRequestUrl(t.device, version, system, recording);
+      return deviceRequestUrl(t.device, version, system, recording, software);
   }
 }
 

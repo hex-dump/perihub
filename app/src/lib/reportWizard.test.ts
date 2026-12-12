@@ -120,6 +120,42 @@ describe("candidates", () => {
   });
 });
 
+describe("candidates the request filter turns away or holds back", () => {
+  const audio: ReportDevice = {
+    ...unknown, vendor_id: 0x1b80, product_id: 0xb50c, product: "GAMDIAS USB Audio Device",
+    collections: [{ interface: 3, usage_page: 0x0c, usage: 1 }],
+  };
+  const gamepad: ReportDevice = { ...unknown, product_id: 0x0001, product: "Acme Pad", collections: [{ interface: 0, usage_page: 1, usage: 5 }] };
+  const vendor: ReportDevice = {
+    ...unknown, product_id: 0x0002, product: "Acme Vendor Mouse",
+    collections: [{ interface: 0, usage_page: 1, usage: 2 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
+  };
+
+  it("does not list an audio card or a gamepad: there is nothing to request", () => {
+    expect(candidates(status({}), [audio, gamepad])).toEqual([]);
+  });
+
+  it("lists a plain mouse as one with no settings channel, and a device with a vendor collection as one to ask for", () => {
+    const list = candidates(status({}), [unknown, vendor]);
+    expect(list.map((c) => [c.name, c.request?.kind])).toEqual([
+      ["Acme Zap Mouse", "no-channel"],
+      ["Acme Vendor Mouse", "ask"],
+    ]);
+  });
+
+  it("opens the form of a device the user said has software for it with the program named, and without it otherwise", () => {
+    const [u] = candidates(status({}), [unknown]);
+    const named = new URL(formAddress(u, null, "0.12.0", "linux x86_64", null, "Acme Studio"));
+    expect(named.searchParams.get("software")).toBe("Acme Studio");
+    expect(named.searchParams.get("details")).toContain('"software_changes_settings":"yes"');
+    expect(new URL(formAddress(u, null, "0.12.0", "linux x86_64")).searchParams.has("software")).toBe(false);
+    // The block stays whole through the hiding of private details.
+    const form = prepareForm(formAddress(u, null, "0.12.0", "linux x86_64", null, "Acme Studio"), "", []);
+    expect(reportText(form)).toContain('<!-- perihub:report\n{"v":1,"form":"request","usb":"1234:abcd"');
+    expect(form.fields.find(([name]) => name === "software")?.[1]).toBe("Acme Studio");
+  });
+});
+
 /** An api where anything that is not a reading fails the test. */
 function readingApi(part: Partial<ReadOnlyApi> = {}): ReadOnlyApi {
   return {

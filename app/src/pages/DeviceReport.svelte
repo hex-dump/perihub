@@ -5,17 +5,19 @@
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
   import {
     deviceDetails,
-    deviceKind,
     deviceRequestLink,
     fitsInBox,
     reportDeviceName,
     reportVersion,
+    requestBlock,
     reportUsbId as usbId,
   } from "../lib/testReport";
+  import { requestVerdict } from "../lib/requestFilter";
   import { uniqueBy } from "../lib/unique";
   import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
 
   interface Props {
@@ -51,13 +53,26 @@
   let manual = $state<string | null>(null);
   /** Where the report file was saved, for the device it was saved for. */
   let saved = $state<{ id: string; path: string } | null>(null);
+  /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
+  let sure = $state<Record<string, string>>({});
 
-  const listed = $derived(
+  const all = $derived(
     uniqueBy(
-      (devices ?? []).filter((d) => !shown.includes(usbId(d)) && deviceKind(d) !== "Headset"),
+      (devices ?? []).filter((d) => !shown.includes(usbId(d))),
       usbId,
     ),
   );
+  const verdicts = $derived(new Map(all.map((d) => [usbId(d), requestVerdict(d)])));
+  /** The devices a request can be made for, or is held back for until the user says its software changes settings. */
+  const listed = $derived(all.filter((d) => verdicts.get(usbId(d))?.kind !== "not-input"));
+  /** Not a mouse, keyboard or receiver: listed with why there is nothing to request (a headset is not listed at all). */
+  const ignored = $derived(
+    all.filter((d) => {
+      const verdict = verdicts.get(usbId(d));
+      return verdict?.kind === "not-input" && !verdict.headset;
+    }),
+  );
+  const held = (device: ReportDevice) => verdicts.get(usbId(device))?.kind === "no-channel" && sure[usbId(device)] === undefined;
 
   /** The list as last shown: the same list again changes nothing on screen, so it is not set again. */
   let shownJson = "";
@@ -92,7 +107,8 @@
   });
 
   /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
-  const whole = (device: ReportDevice) => deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null);
+  const whole = (device: ReportDevice) =>
+    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, usbId(device) in sure));
 
   async function request(device: ReportDevice | null) {
     pasteHint = null;
@@ -100,7 +116,9 @@
     const text = device && recorded ? whole(device) : "";
     // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
     const file = !fitsInBox(text);
-    const link = device ? deviceRequestLink(device, version, system, recorded, file) : { url: BLANK_FORM, shortened: false };
+    const link = device
+      ? deviceRequestLink(device, version, system, recorded, file, sure[usbId(device)] ?? "")
+      : { url: BLANK_FORM, shortened: false };
     // A recording that does not fit in the link is copied whole, for the user to paste.
     if (device && recorded && link.shortened) {
       let done = false;
@@ -173,26 +191,35 @@
   </p>
   <div class="col list">
     {#each listed as device (usbId(device))}
-      <div class="card row device">
+      <div class="card row wrap device">
         <span class="col tight grow">
           <b>{reportDeviceName(device)}</b>
           <span class="muted small">
             {t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}
           </span>
         </span>
-        {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
-          <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
-            {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+        {#if held(device)}
+          <div class="held">
+            <NoChannel onsure={(software) => (sure = { ...sure, [usbId(device)]: software })} />
+          </div>
+        {:else}
+          {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
+            <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
+              {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+            </button>
+          {/if}
+          <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
+            {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
           </button>
+          {#if recordings[usbId(device)]}
+            <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
+          {/if}
+          <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
         {/if}
-        <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
-          {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
-        </button>
-        {#if recordings[usbId(device)]}
-          <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>Save to file</button>
-        {/if}
-        <button type="button" disabled={!version} onclick={() => request(device)}>{t("settings.report.request")}</button>
       </div>
+      {#if sure[usbId(device)]}
+        <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
+      {/if}
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
         <span class="muted small recorded">{t("settings.report.recordingGoes")}</span>
       {/if}
@@ -226,6 +253,19 @@
           {#if saved?.id === usbId(device)}<span class="small">Saved: {saved.path}</span>{/if}
         </div>
       {/if}
+    {/each}
+  </div>
+{/if}
+
+{#if devices !== null && ignored.length > 0}
+  <h2 class="ignored-title">{t("settings.report.notInputTitle")}</h2>
+  <div class="col list">
+    {#each ignored as device (usbId(device))}
+      <div class="card col tight ignored">
+        <b>{reportDeviceName(device)}</b>
+        <span class="muted small">{t("settings.report.deviceLine", { id: usbId(device), bus: device.bus, collections: t("settings.report.collections", { count: device.collections.length }) })}</span>
+        <span class="muted small">{t("settings.report.notInput")}</span>
+      </div>
     {/each}
   </div>
 {/if}
@@ -265,5 +305,19 @@
 
   .recorded {
     margin: -4px 0 0 4px;
+  }
+
+  .held {
+    flex: 1 0 100%;
+  }
+
+  .ignored-title {
+    margin: 22px 0 10px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .ignored {
+    opacity: 0.85;
   }
 </style>

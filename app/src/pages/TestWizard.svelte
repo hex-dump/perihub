@@ -7,6 +7,7 @@
     import { t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
   import { reportVersion } from "../lib/testReport";
@@ -15,7 +16,7 @@
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
   import {
     candidates, checkText, checklist, checklistText, formAddress, formUrl, needsPaste, prepareForm, readDevice, reportText, stateText,
-    type Answer, type Probed, type Reading,
+    type Answer, type Candidate, type Probed, type Reading,
   } from "../lib/reportWizard";
 
   interface Props {
@@ -46,6 +47,7 @@
     os: "System",
     report: "Test report",
     details: "Details",
+    software: "Official software it uses",
   };
   /** The list of other devices is taken again while the first step is open, as devices come and go. */
   const REFRESH_MS = 2000;
@@ -79,8 +81,14 @@
   let recorded = $state<string | null>(null);
   /** Only the latest reading counts: the user may go back and pick another device. */
   let readId = 0;
+  /** The program a user named for a device PeriHub sees no settings channel on, by device: with it, the device can be picked. */
+  let sure = $state<Record<string, string>>({});
 
   const list = $derived(candidates(status, unknown ?? []));
+  /** A device that shows only standard interfaces: not picked until the user says its software changes settings. */
+  const held = (c: Candidate) => c.request?.kind === "no-channel" && sure[c.id] === undefined;
+  const pickable = $derived(list.filter((c) => !held(c)));
+  const heldList = $derived(list.filter(held));
   const picked = $derived(list.find((c) => c.id === pickedId) ?? null);
   const items = $derived(probed ? checklist(probed.candidate) : []);
   /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
@@ -97,7 +105,7 @@
   const form = $derived(
     probed && version
       ? prepareForm(
-          formAddress(probed.candidate, probed.live, version, system, unknownDevice ? recorded : null),
+          formAddress(probed.candidate, probed.live, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
           checklistText(items, answers),
           names,
           writes ? writeLogLines(writes, readOnly.on) : [],
@@ -278,7 +286,7 @@
     </div>
   {:else}
     <div class="col list" role="radiogroup" aria-label={t("settings.wizard.devices")}>
-      {#each list as c (c.id)}
+      {#each pickable as c (c.id)}
         <button
           type="button"
           class="card row device"
@@ -295,6 +303,16 @@
         </button>
       {/each}
     </div>
+    {#if heldList.length > 0}
+      <div class="col list">
+        {#each heldList as c (c.id)}
+          <div class="card col device held">
+            <b>{c.name}</b>
+            <NoChannel onsure={(software) => { sure = { ...sure, [c.id]: software }; pick(c.id); }} />
+          </div>
+        {/each}
+      </div>
+    {/if}
   {/if}
   <div class="row nav">
     <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
