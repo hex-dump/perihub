@@ -18,6 +18,7 @@ use crate::hidpp::{
     Access, Battery, BatteryState, DpiCapabilities, ExtendedDpiNow, FeatureEntry, FirmwareEntity, HidppDevice, LedZone,
     OnboardInfo, ROM_SECTOR_BASE, SwLed, feature,
 };
+use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
 /// Profile formats PeriHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
@@ -47,12 +48,6 @@ const MEMORY_REUSE: Duration = Duration::from_secs(30);
 /// How long App profiles switch with the list of enabled profiles they last read (issue #124). PeriHub's own
 /// writes to the memory and another program taking the mouse make them read it again before the next switch.
 const LIST_REUSE: Duration = Duration::from_secs(5 * 60);
-/// After an experimental save, the backup goes back by itself unless the change is kept
-/// (see [`MouseTask::keep_changes`]). The interface counts down 15 seconds and undoes it itself;
-/// this is the fallback if the window was closed or stopped answering.
-const UNDO_AFTER: Duration = Duration::from_secs(20);
-/// A save that was not kept is undone when the mouse is opened again, but not a day later.
-const PENDING_UNDO_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MouseInfo {
@@ -268,10 +263,8 @@ pub struct MouseTask {
     last_profile: u8,
     /// A DPI or LED preview is shown instead of the saved settings.
     previewing: bool,
-    /// Backup taken before the last write, to undo it (see [`MouseTask::undo_last_write`]).
-    last_backup: Option<String>,
-    /// When the last experimental save is undone, unless it is kept.
-    undo_at: Option<Instant>,
+    /// The undo of the last experimental save (see [`MouseTask::undo_last_write`] and [`crate::undo`]).
+    undo: Undo,
     /// The mouse's profile list, as last read (see [`MouseTask::read_directory`]).
     list: ProfileList,
     /// The profiles last read by [`MouseTask::state`] (see [`MEMORY_REUSE`]).
@@ -544,8 +537,7 @@ impl MouseTask {
             no_battery: false,
             last_profile: 1,
             previewing: false,
-            last_backup: None,
-            undo_at: None,
+            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
             list: ProfileList::Own,
             memory: None,
             list_checked: None,
@@ -1072,8 +1064,8 @@ impl MouseTask {
         Ok(sector)
     }
 
-    /// Saves every sector to a backup and returns them.
-    fn backup_all(&mut self, label: &str) -> Result<Vec<Vec<u8>>> {
+    /// Saves every sector to a backup and returns its id and the sectors.
+    fn backup_all(&mut self, label: &str) -> Result<(String, Vec<Vec<u8>>)> {
         let mut files = Vec::new();
         for sector in 0..self.info.onboard.sector_count as u16 {
             files.push((format!("sector_{sector:04x}.bin"), self.dev.read_sector(sector, self.sector_size())?));
@@ -1083,8 +1075,7 @@ impl MouseTask {
         // The folder name only: the full path would put the user's name in the log file.
         let id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
         log::info!("mouse backup saved: {id}");
-        self.last_backup = Some(id);
-        Ok(files.into_iter().map(|(_, data)| data).collect())
+        Ok((id, files.into_iter().map(|(_, data)| data).collect()))
     }
 
     fn write_verified(&mut self, sector: u16, data: &[u8]) -> Result<()> {
@@ -1254,17 +1245,14 @@ impl MouseTask {
         if self.info.receiver {
             self.check_battery_for_radio_save()?;
         }
-        let sectors = self.backup_all(label)?;
+        let (id, sectors) = self.backup_all(label)?;
         if !self.info.experimental {
             return Ok(());
         }
         check_backup(&sectors, &self.info.onboard).map_err(|e| {
             Error::Invalid(format!("nothing was saved: PeriHub could not undo a save on this mouse ({e})"))
         })?;
-        let id = self.last_backup.clone().unwrap_or_default();
-        std::fs::write(self.pending_undo_path(), &id)?;
-        self.undo_at = Some(Instant::now() + UNDO_AFTER);
-        Ok(())
+        self.undo.arm(id, &[])
     }
 
     /// On an experimental mouse a failed save is undone at once.
@@ -1299,41 +1287,28 @@ impl MouseTask {
         }
     }
 
-    /// File that marks an experimental save that was neither kept nor undone yet. It keeps
-    /// the backup's id, so that the save is undone even after PeriHub was closed.
+    /// File that marks an experimental save that was neither kept nor undone yet.
+    #[cfg(test)]
     fn pending_undo_path(&self) -> std::path::PathBuf {
-        config::config_dir().join("backups").join(self.model.backup_dir()).join("pending-undo")
+        self.undo.mark_path()
     }
 
-    /// The user checked the mouse after a save and keeps the changes.
+    /// The user checked the mouse after an experimental save and keeps the changes.
     pub fn keep_changes(&mut self) {
-        self.undo_at = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.keep();
     }
 
     /// When the mouse is opened: a save that was neither kept nor undone (PeriHub closed, mouse
-    /// unplugged during the countdown) is undone now, if the mouse can be written to. A day later
-    /// the backup is too old to put back blindly: the mark is dropped.
+    /// unplugged during the countdown) is undone now, if the mouse can be written to.
     fn finish_pending_undo(&mut self) {
-        let path = self.pending_undo_path();
-        let Ok(id) = std::fs::read_to_string(&path) else { return };
-        let id = id.trim().to_string();
-        let stamp = id.split('-').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        if now.saturating_sub(stamp) > PENDING_UNDO_MAX_AGE.as_secs() {
-            log::warn!("a save that was not kept is too old to undo now: backup {id} left alone");
-            let _ = std::fs::remove_file(&path);
-            return;
-        }
-        // In read-only mode the undo waits, with its backup, for a connection that may send it.
-        if !self.info.writable || crate::writes::read_only() {
-            self.info.pending_undo = true;
-            return;
-        }
-        log::warn!("a save to this mouse was not kept before PeriHub closed or the mouse was unplugged: undoing it");
-        self.last_backup = Some(id);
-        if let Err(e) = self.undo_last_write() {
-            log::warn!("undo failed: {e}");
+        match self.undo.on_open(self.info.writable, &self.info.model) {
+            Opened::Nothing => {}
+            Opened::Waits => self.info.pending_undo = true,
+            Opened::Undo(_) => {
+                if let Err(e) = self.undo_last_write() {
+                    log::warn!("undo failed: {e}");
+                }
+            }
         }
     }
 
@@ -1351,11 +1326,9 @@ impl MouseTask {
     /// Puts back the memory saved before the last write: the "Keep these changes?" countdown on an
     /// experimental mouse calls this when it is not confirmed.
     pub fn undo_last_write(&mut self) -> Result<MouseRestore> {
-        self.undo_at = None;
-        let id = self.last_backup.clone().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
+        let id = self.undo.begin()?;
         let restore = self.restore_backup(&id)?;
-        self.last_backup = None;
-        let _ = std::fs::remove_file(self.pending_undo_path());
+        self.undo.done();
         log::info!("last write undone: backup {id} put back");
         Ok(restore)
     }
@@ -1598,7 +1571,7 @@ impl MouseTask {
 
 impl DeviceTask for MouseTask {
     fn tick(&mut self) -> Result<Duration> {
-        if self.undo_at.is_some_and(|at| Instant::now() >= at) {
+        if self.undo.due() {
             log::warn!("an experimental save was not kept: undoing it");
             if let Err(e) = self.undo_last_write() {
                 log::warn!("undo failed: {e}");
@@ -1636,11 +1609,7 @@ impl DeviceTask for MouseTask {
                 Err(e) => log::debug!("mouse battery: {e}"),
             }
         }
-        let next = MODE_CHECK.saturating_sub(self.last_mode_check.elapsed());
-        Ok(match self.undo_at {
-            Some(at) => next.min(at.saturating_duration_since(Instant::now())),
-            None => next,
-        })
+        Ok(self.undo.wait(MODE_CHECK.saturating_sub(self.last_mode_check.elapsed())))
     }
 }
 
