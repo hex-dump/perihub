@@ -56,6 +56,7 @@ pub enum PackageKind {
 }
 
 /// What decides the [`PackageKind`], read from the system (see [`kind_from`]).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
 struct InstallFacts<'a> {
     /// Running inside a Flatpak sandbox.
     flatpak: bool,
@@ -68,6 +69,7 @@ struct InstallFacts<'a> {
 }
 
 /// The `ID` and `ID_LIKE` words of an os-release file.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
 fn os_ids(os_release: &str) -> Vec<String> {
     os_release
         .lines()
@@ -86,6 +88,7 @@ fn os_ids(os_release: &str) -> Vec<String> {
 /// Which package a copy came from. A program under /usr on a Debian-like system is the .deb, on a
 /// Fedora- or SUSE-like one the .rpm; on any other system (Arch's package comes from the AUR, which
 /// updates it) nothing is guessed.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
 fn kind_from(facts: &InstallFacts) -> Option<PackageKind> {
     if facts.flatpak {
         return Some(PackageKind::Flatpak);
