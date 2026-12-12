@@ -13,11 +13,14 @@
     action: string;
     /** Through a LIGHTSPEED receiver, on a tested memory format: the radio is what is untested. */
     receiver?: boolean;
+    /** Over Bluetooth, on a tested memory format: the connection is what is untested (issue #43). */
+    bluetooth?: boolean;
     onconfirm: () => void;
     onclose: () => void;
   }
 
-  let { model, profileFormat, sectorSize, action, receiver = false, onconfirm, onclose }: Props = $props();
+  let { model, profileFormat, sectorSize, action, receiver = false, bluetooth = false, onconfirm, onclose }: Props =
+    $props();
 
   let understood = $state(false);
 
@@ -31,7 +34,9 @@
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="experimental-title" use:trapFocus>
     <h2 id="experimental-title">{t("dialogs.experimental.title", { model })}</h2>
-    {#if receiver}
+    {#if bluetooth}
+      <p>{t("dialogs.experimental.introBluetooth", { model, profileFormat, sectorSize })}</p>
+    {:else if receiver}
       <p>{t("dialogs.experimental.introReceiver", { model })}</p>
     {:else}
       <p>{t("dialogs.experimental.introFormat", { model, profileFormat, sectorSize })}</p>
@@ -39,19 +44,35 @@
     <ul>
       <li>
         <b>{t("dialogs.experimental.wrongLabel")}</b>
-        {receiver ? t("dialogs.experimental.wrongReceiver") : t("dialogs.experimental.wrongFormat")}
+        {bluetooth
+          ? t("dialogs.experimental.wrongBluetooth")
+          : receiver
+            ? t("dialogs.experimental.wrongReceiver")
+            : t("dialogs.experimental.wrongFormat")}
       </li>
       <li>
         <b>{t("dialogs.experimental.protectLabel")}</b>
-        {receiver ? t("dialogs.experimental.protectReceiver") : t("dialogs.experimental.protectFormat")}
+        {bluetooth
+          ? t("dialogs.experimental.protectBluetooth")
+          : receiver
+            ? t("dialogs.experimental.protectReceiver")
+            : t("dialogs.experimental.protectFormat")}
       </li>
       <li>
         <b>{t("dialogs.experimental.offLabel")}</b>
-        {receiver ? t("dialogs.experimental.offReceiver") : t("dialogs.experimental.offFormat")}
+        {bluetooth
+          ? t("dialogs.experimental.offBluetooth")
+          : receiver
+            ? t("dialogs.experimental.offReceiver")
+            : t("dialogs.experimental.offFormat")}
       </li>
     </ul>
     <p class="muted small">
-      {receiver ? t("dialogs.experimental.noteReceiver", { model }) : t("dialogs.experimental.noteFormat", { model })}
+      {bluetooth
+        ? t("dialogs.experimental.noteBluetooth", { model })
+        : receiver
+          ? t("dialogs.experimental.noteReceiver", { model })
+          : t("dialogs.experimental.noteFormat", { model })}
     </p>
     <NoWarranty device={`Logitech ${model}`} bind:accepted={understood} />
     <div class="row end">

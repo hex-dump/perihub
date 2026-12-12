@@ -154,6 +154,10 @@ from 0; a column not listed has no key in either map.
 | 4 (84–104) | 0 left Shift, 1 the ISO key right of it (OpenEVision only), 2–11 Z to /, 13 right Shift, 15 Up, 17–19 keypad 1 2 3, 20 keypad Enter |
 | 5 (105–125) | 0 left Ctrl, 1 left Win, 2 left Alt, 3 Space, 4 right Alt, 5 Fn, 6 Menu, 8 right Ctrl, 14 Left, 15 Down, 16 Right, 18 keypad 0, 19 keypad . |
 
+These tables are now the shipped map `evision-default` ([../led-maps.md](../led-maps.md)): the user can pick another map for
+a keyboard, or edit one, because the same id is shared by boards with other LED orders (issue #218). Maps only name LEDs;
+what is written is unchanged.
+
 Neither map has keys a keyboard adds to a full-size board (a K580's five macro keys and its media keys): those LEDs,
 if the keyboard has them, are among the positions without a name.
 

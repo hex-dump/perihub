@@ -78,6 +78,9 @@ pub trait Driver: Send {
     }
     /// What [`Driver::first_reading`] gave the first time, read back from the backup folder.
     fn recall_first_reading(&mut self, _bytes: &[u8]) {}
+    /// Tells the driver which USB ids it drives, before the first read: for a driver that keeps a choice of the user
+    /// per keyboard (such as the LED map of an EVision keyboard).
+    fn identify(&mut self, _vendor_id: u16, _product_id: u16) {}
     /// Where the protocol is documented, for the page and the test report.
     fn source(&self) -> &'static str;
     fn profiles(&self) -> u8;
@@ -216,6 +219,7 @@ impl PeripheralTask {
         let mut io = Io::new(hid, driver.commands(), changes)
             .with_short(short)
             .with_device(format!("{} {}", who.brand, who.name));
+        driver.identify(who.vendor_id, who.product_id);
         if let Ok(first) = std::fs::read(backups.join(FIRST_READING_FILE)) {
             driver.recall_first_reading(&first);
         }

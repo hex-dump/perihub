@@ -19,6 +19,7 @@ pub mod hid_descriptor;
 pub mod hidpp;
 pub mod kblayout;
 pub mod keyboard;
+pub mod ledmap;
 pub mod logitech;
 pub mod manager;
 pub mod mouse;

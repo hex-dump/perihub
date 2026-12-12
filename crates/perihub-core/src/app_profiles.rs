@@ -364,8 +364,9 @@ impl AppProfileEngine {
             }
             (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen)
         };
-        // Untested models and Bluetooth connections are read-only: their profile is left alone.
-        let Some(info) = self.manager.status().mouse.filter(|m| m.verified && m.bluetooth.is_none()) else {
+        // Untested models are read-only, and so is a Bluetooth connection PeriHub does not change: their profile is
+        // left alone. A tested memory over Bluetooth is `verified` only where PeriHub changes it (issue #43).
+        let Some(info) = self.manager.status().mouse.filter(|m| m.verified) else {
             return Ok(());
         };
         // Behind a receiver, switches keep their distance and a mouse that did not answer is left alone for a

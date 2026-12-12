@@ -240,7 +240,13 @@ pub struct KeyColorLimits {
     /// The key at each LED, by what it sends, where a source names it; `None`: a position no source names.
     pub keys: Vec<Option<KeyAction>>,
     /// Where those names come from, and what they are worth on this keyboard: shown with them.
-    pub note: &'static str,
+    pub note: String,
+    /// The LED map the names come from, on keyboards that have several to choose from (see [`crate::ledmap`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub map: Option<crate::ledmap::LedMapInfo>,
+    /// The lighting mode that shows the colours, for the editor that lights one LED to find its key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_mode: Option<u8>,
 }
 
 /// The entries of a keyboard's key table that may be changed, and to what.
@@ -1326,7 +1332,13 @@ mod tests {
             ..Default::default()
         };
         let limits = Limits {
-            key_colors: Some(KeyColorLimits { columns: 3, keys: vec![None; 3], note: "" }),
+            key_colors: Some(KeyColorLimits {
+                columns: 3,
+                keys: vec![None; 3],
+                note: String::new(),
+                map: None,
+                show_mode: None,
+            }),
             keys: Some(KeyLimits {
                 factory: vec![Some(key(0x04)), None, None, Some(key(0x06))],
                 actions: vec![key(0x29), KeyAction::Modifier { bit: 1 }],

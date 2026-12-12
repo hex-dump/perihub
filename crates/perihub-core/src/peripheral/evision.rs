@@ -22,7 +22,9 @@ use super::{
     Reading, Settings,
 };
 use crate::color::Rgb;
+use crate::config::AppConfig;
 use crate::error::{Error, Result};
+use crate::ledmap;
 
 /// The vendor collection: interface 1, usage page ff1c.
 const INTERFACE: i32 = 1;
@@ -103,31 +105,6 @@ const CUSTOM: u8 = 20;
 
 /// The media usages a key may send: OpenEVision's list.
 const MEDIA: [u16; 12] = [0xE9, 0xEA, 0xE2, 0xCD, 0xB5, 0xB6, 0xB7, 0x183, 0x192, 0x196, 0x18A, 0x194];
-
-/// The key at each position of the colours per key, by HID usage, 0 where no source names one: OpenEVision's map
-/// of a full-size ISO `320f:505b` and OpenRGB's map for the older controller, which agree but for three positions
-/// (55, the ANSI backslash, only in OpenRGB's; 75 and 85, the ISO keys, only in OpenEVision's). The modifiers and Fn
-/// are below.
-const LED_USAGES: [[u8; COLUMNS]; LEDS / COLUMNS] = [
-    [0x29, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0, 0x46, 0x47, 0x48, 0, 0, 0, 0],
-    [
-        0x35, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x2E, 0x2A, 0x49, 0x4A, 0x4B, 0x53,
-        0x54, 0x55, 0x56,
-    ],
-    [
-        0x2B, 0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13, 0x2F, 0x30, 0x31, 0x4C, 0x4D, 0x4E, 0x5F,
-        0x60, 0x61, 0x57,
-    ],
-    [0x39, 0x04, 0x16, 0x07, 0x09, 0x0A, 0x0B, 0x0D, 0x0E, 0x0F, 0x33, 0x34, 0x32, 0x28, 0, 0, 0, 0x5C, 0x5D, 0x5E, 0],
-    [0, 0x64, 0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0, 0, 0, 0x52, 0, 0x59, 0x5A, 0x5B, 0x58],
-    [0, 0, 0, 0x2C, 0, 0, 0x65, 0, 0, 0, 0, 0, 0, 0, 0x50, 0x51, 0x4F, 0, 0x62, 0x63, 0],
-];
-/// The modifiers in that map, by LED and bit: left Shift, right Shift, left Ctrl, left Win, left Alt, right Alt,
-/// right Ctrl.
-const LED_MODIFIERS: [(usize, u8); 7] =
-    [(84, 0x02), (97, 0x20), (105, 0x01), (106, 0x08), (107, 0x04), (109, 0x40), (113, 0x10)];
-const LED_FN: usize = 110;
-const MAP_NOTE: &str = "Key names from OpenRGB's map for these keyboards and OpenEVision's for a full-size ISO 320f:505b, not checked on every keyboard: on yours a key may sit at another position, and keys no map names (such as macro keys) are at the positions without a name.";
 
 /// How the configuration memory is laid out (see the protocol page).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -358,22 +335,6 @@ fn actions() -> Vec<KeyAction> {
         .collect()
 }
 
-/// The key at each LED of the colours per key, where a source names it.
-fn led_keys() -> Vec<Option<KeyAction>> {
-    (0..LEDS)
-        .map(|i| {
-            if i == LED_FN {
-                return Some(KeyAction::Fn);
-            }
-            if let Some((_, bit)) = LED_MODIFIERS.iter().find(|(led, _)| *led == i) {
-                return Some(KeyAction::Modifier { bit: *bit });
-            }
-            let usage = LED_USAGES[i / COLUMNS][i % COLUMNS];
-            (usage != 0).then_some(KeyAction::Key { usage })
-        })
-        .collect()
-}
-
 /// The key each entry is, from the table PeriHub first read on this keyboard: an entry that held a key, a modifier
 /// or a media usage then and holds one now may be changed; every other entry must be the same bytes as then. `Err`:
 /// the tables do not fit (another keyboard with the same id, or one changed by other software in a way that cannot
@@ -470,11 +431,58 @@ pub struct Evision {
     colors_failed: Option<String>,
     /// What was sent that changes something, with the keyboard's answer, for the test report.
     sent: Vec<String>,
+    /// "vvvv:pppp": the LED map the user picked is kept under it (see [`ledmap`]).
+    device: String,
 }
 
 impl Evision {
     pub fn new(p: Params) -> Self {
-        Self { p, last: None, keys: None, keys_tried: false, first_table: None, colors_failed: None, sent: Vec::new() }
+        Self {
+            p,
+            last: None,
+            keys: None,
+            keys_tried: false,
+            first_table: None,
+            colors_failed: None,
+            sent: Vec::new(),
+            device: String::new(),
+        }
+    }
+
+    /// The map that names the LEDs of this keyboard: the one the user picked, or the default, and the line for the
+    /// page about where it comes from.
+    fn led_map(&self, details: &mut Vec<(String, String)>) -> KeyColorLimits {
+        let resolved = ledmap::resolve(ledmap::EVISION, &self.device, &AppConfig::load())
+            .expect("the EVision family has a default map");
+        let map = &resolved.map;
+        let shown = match (resolved.chosen, resolved.user) {
+            (false, _) => String::new(),
+            (true, false) => format!("{} ({}, picked)", map.name, map.id),
+            (true, true) => format!("{} ({}, made by the user)", map.name, map.id),
+        };
+        // The default is what every reading showed before maps existed: only a choice is a line of its own.
+        if resolved.chosen {
+            details.push(("LED map".into(), shown));
+        }
+        if let Some(id) = &resolved.missing {
+            details.push((
+                "LED map not found".into(),
+                format!("the map \"{id}\" that was picked for this keyboard is gone: the default is used"),
+            ));
+        }
+        let note = match (resolved.chosen, map.notes.is_empty()) {
+            (false, false) => map.notes.clone(),
+            (false, true) => String::new(),
+            (true, false) => format!("{}: {}", map.name, map.notes),
+            (true, true) => format!("LED map: {}.", map.name),
+        };
+        KeyColorLimits {
+            columns: COLUMNS as u8,
+            keys: map.keys(),
+            note,
+            map: Some(resolved.info()),
+            show_mode: Some(CUSTOM),
+        }
     }
 
     /// Layout 1, on an id that may be changed: the key table and the colours per key are read at every reading.
@@ -569,8 +577,7 @@ impl Evision {
                     Ok(bytes) => {
                         settings.key_colors = bytes.as_chunks::<3>().0.iter().map(|c| Rgb::from_bytes(c)).collect();
                         details.push(("Colours per key".into(), format!("{LEDS} LEDs read")));
-                        color_limits =
-                            Some(KeyColorLimits { columns: COLUMNS as u8, keys: led_keys(), note: MAP_NOTE });
+                        color_limits = Some(self.led_map(&mut details));
                     }
                     Err(e @ (Error::Timeout | Error::Protocol(_))) => {
                         let why = match e {
@@ -769,6 +776,10 @@ impl Driver for Evision {
         "OpenRGB, OpenEVision (GPL-2.0, facts only)"
     }
 
+    fn identify(&mut self, vendor_id: u16, product_id: u16) {
+        self.device = format!("{vendor_id:04x}:{product_id:04x}");
+    }
+
     fn profiles(&self) -> u8 {
         if self.p.layout == Layout::Two { PROFILES } else { 1 }
     }
@@ -874,6 +885,66 @@ mod tests {
     }
 
     type Shared = Arc<Mutex<Keyboard>>;
+
+    /// The key at each LED of the default map.
+    fn default_keys() -> Vec<Option<KeyAction>> {
+        ledmap::default_map(ledmap::EVISION).expect("shipped").keys()
+    }
+
+    /// The map the driver had in its code before the maps became files: the shipped default must name the
+    /// same key at every LED.
+    mod before_the_files {
+        use super::super::{COLUMNS, KeyAction, LEDS};
+
+        /// The key at each position of the colours per key, by HID usage, 0 where no source names one: OpenEVision's map
+        /// of a full-size ISO `320f:505b` and OpenRGB's map for the older controller, which agree but for three positions
+        /// (55, the ANSI backslash, only in OpenRGB's; 75 and 85, the ISO keys, only in OpenEVision's). The modifiers and Fn
+        /// are below.
+        const LED_USAGES: [[u8; COLUMNS]; LEDS / COLUMNS] = [
+            [
+                0x29, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0, 0x46, 0x47, 0x48, 0,
+                0, 0, 0,
+            ],
+            [
+                0x35, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x2E, 0x2A, 0x49, 0x4A, 0x4B,
+                0x53, 0x54, 0x55, 0x56,
+            ],
+            [
+                0x2B, 0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13, 0x2F, 0x30, 0x31, 0x4C, 0x4D, 0x4E,
+                0x5F, 0x60, 0x61, 0x57,
+            ],
+            [
+                0x39, 0x04, 0x16, 0x07, 0x09, 0x0A, 0x0B, 0x0D, 0x0E, 0x0F, 0x33, 0x34, 0x32, 0x28, 0, 0, 0, 0x5C,
+                0x5D, 0x5E, 0,
+            ],
+            [
+                0, 0x64, 0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0, 0, 0, 0x52, 0, 0x59, 0x5A,
+                0x5B, 0x58,
+            ],
+            [0, 0, 0, 0x2C, 0, 0, 0x65, 0, 0, 0, 0, 0, 0, 0, 0x50, 0x51, 0x4F, 0, 0x62, 0x63, 0],
+        ];
+        /// The modifiers in that map, by LED and bit: left Shift, right Shift, left Ctrl, left Win, left Alt, right Alt,
+        /// right Ctrl.
+        const LED_MODIFIERS: [(usize, u8); 7] =
+            [(84, 0x02), (97, 0x20), (105, 0x01), (106, 0x08), (107, 0x04), (109, 0x40), (113, 0x10)];
+        const LED_FN: usize = 110;
+        pub const MAP_NOTE: &str = "Key names from OpenRGB's map for these keyboards and OpenEVision's for a full-size ISO 320f:505b, not checked on every keyboard: on yours a key may sit at another position, and keys no map names (such as macro keys) are at the positions without a name.";
+
+        pub fn led_keys() -> Vec<Option<KeyAction>> {
+            (0..LEDS)
+                .map(|i| {
+                    if i == LED_FN {
+                        return Some(KeyAction::Fn);
+                    }
+                    if let Some((_, bit)) = LED_MODIFIERS.iter().find(|(led, _)| *led == i) {
+                        return Some(KeyAction::Modifier { bit: *bit });
+                    }
+                    let usage = LED_USAGES[i / COLUMNS][i % COLUMNS];
+                    (usage != 0).then_some(KeyAction::Key { usage })
+                })
+                .collect()
+        }
+    }
 
     const HEADER_AT_ONE: usize = 0;
     const HEADER_AT_TWO: usize = 0x41;
@@ -1716,8 +1787,59 @@ mod tests {
     }
 
     #[test]
+    fn the_shipped_default_names_every_led_as_the_map_in_the_code_did_before() {
+        assert_eq!(default_keys(), before_the_files::led_keys());
+        assert_eq!(ledmap::default_map(ledmap::EVISION).unwrap().notes, before_the_files::MAP_NOTE);
+    }
+
+    #[test]
+    fn the_led_map_the_user_picked_names_the_leds_and_the_page_says_which() {
+        let state = keyboard_505b();
+        let m = model(0x320F, 0x5064);
+        // Nothing picked: the default, named as before.
+        let task = start_for_test(Box::new(fake(state.clone())), m, 0x5064, true, temp("map-default")).unwrap();
+        let info = &task.info;
+        let colors = info.limits.key_colors.as_ref().unwrap();
+        assert_eq!(colors.keys, default_keys());
+        let map = colors.map.as_ref().unwrap();
+        assert_eq!((map.id.as_str(), map.chosen, map.user), (ledmap::EVISION_DEFAULT, false, false));
+        assert_eq!(colors.show_mode, Some(CUSTOM));
+        assert!(colors.note.starts_with("Key names from OpenRGB's map"), "{}", colors.note);
+        assert!(
+            !info.details.iter().any(|(l, _)| l == "LED map"),
+            "the default is no line of its own: {:?}",
+            info.details
+        );
+        // Picked: the keys follow the map, the size and the note too, and another id is left alone.
+        let mut config = AppConfig::default();
+        config.led_map_choices.insert("320f:5064".into(), "evision-tkl-ansi".into());
+        config.save().unwrap();
+        let task = start_for_test(Box::new(fake(state.clone())), m, 0x5064, true, temp("map-tkl")).unwrap();
+        let colors = task.info.limits.key_colors.as_ref().unwrap();
+        let tkl = ledmap::shipped().iter().find(|m| m.id == "evision-tkl-ansi").unwrap();
+        assert_eq!(colors.keys, tkl.keys());
+        assert_eq!(colors.keys[123], None, "no keypad");
+        assert_eq!(colors.map.as_ref().unwrap().size, "tkl");
+        assert!(colors.map.as_ref().unwrap().chosen);
+        assert!(colors.note.starts_with("TKL ANSI (a guess): "), "{}", colors.note);
+        assert!(task.info.details.iter().any(|(l, v)| l == "LED map" && v.contains("evision-tkl-ansi, picked")));
+        let task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5000), 0x5000, true, temp("map-other"))
+                .unwrap();
+        assert_eq!(task.info.limits.key_colors.as_ref().unwrap().keys, default_keys());
+        // The map only names keys: the colours and the requests are the same.
+        assert_eq!(task.info.settings.key_colors.len(), LEDS);
+        // A picked map that is gone: the default, and a line that says so.
+        config.led_map_choices.insert("320f:5064".into(), "my-gone".into());
+        config.save().unwrap();
+        let task = start_for_test(Box::new(fake(state)), m, 0x5064, true, temp("map-gone")).unwrap();
+        assert_eq!(task.info.limits.key_colors.as_ref().unwrap().keys, default_keys());
+        assert!(task.info.details.iter().any(|(l, v)| l == "LED map not found" && v.contains("my-gone")));
+    }
+
+    #[test]
     fn the_led_map_names_each_key_once() {
-        let keys = led_keys();
+        let keys = default_keys();
         assert_eq!(keys.len(), LEDS);
         let named: Vec<&KeyAction> = keys.iter().flatten().collect();
         let mut sorted: Vec<String> = named.iter().map(|k| format!("{k:?}")).collect();
