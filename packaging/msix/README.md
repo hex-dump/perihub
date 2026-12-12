@@ -13,8 +13,11 @@ sees that it runs from a package (`app/src-tauri/src/store.rs`) and then:
 
 ## Build
 
-The [Microsoft Store package](../../.github/workflows/msix.yml) workflow builds it on every push to a
-`store/…` branch, on every release tag (the Tag a release workflow starts it), when a release is published and by hand, with two files in its artifact:
+The [Microsoft Store package](../../.github/workflows/msix.yml) workflow builds it once for every release:
+the [Release](../../.github/workflows/release.yml) workflow calls it on the version's tag (whoever pushed
+the tag, and whether or not the Tag a release workflow did). It also runs on every push to a `store/…`
+branch and by hand (Actions → Microsoft Store package → Run workflow), to try a change. Its run has the
+`msix` artifact with two files:
 
 - `PeriHub_X.Y.Z_x64-test.msix` and `.cer`: a test identity, signed with a throwaway certificate, to try
   the package on a computer;
@@ -43,35 +46,22 @@ It installs next to PeriHub from the installer (another identity) and shares its
 if that folder already exists. Remove it with `Get-AppxPackage PeriHub.Test | Remove-AppxPackage`,
 and the certificate from Trusted People (`certlm.msc`).
 
-## Submit to the Store
+## Submit to the Store, by hand
 
-In Partner Center the app is an MSIX app. Each submission needs the package, the privacy policy
-(`https://hex-dump.github.io/perihub/privacy.html`), the age rating questionnaire, screenshots and the
-description.
+Nothing is submitted automatically: Partner Center's API needs a Microsoft Entra tenant and an application
+in it, which the project does not have, so the workflow has no submit job. For each release, once it is published:
 
-Each release goes to the Store by itself: when a release is published on GitHub, the workflow above
-builds the Store package of its tag and sends it to Partner Center as a new submission (`msstore publish`,
-from the [Microsoft Store Developer CLI](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview)).
-It keeps the listing of the last submission and replaces a draft left in Partner Center. Microsoft checks it
-before the Store offers it, usually within a day, and the Store then updates the installed copies by itself.
-Actions → Microsoft Store package → Run workflow, with **Submit to the Microsoft Store** ticked, submits the
-package of any tag or branch by hand.
+1. Open the Release workflow's run for the version's tag (Actions → Release) and download the `msix`
+   artifact (it holds `PeriHub_X.Y.Z_x64.msix`, the Store package, and the test package and certificate).
+2. In Partner Center, open PeriHub (product `9PP9VPW4F327`) and start a new submission. Under Packages, remove
+   the old package and upload `PeriHub_X.Y.Z_x64.msix`. The listing, screenshots and answers stay those of
+   the last submission; each submission needs the privacy policy
+   (`https://hex-dump.github.io/perihub/privacy.html`), the age rating questionnaire, screenshots and the
+   description.
+3. Submit it. Microsoft certifies it, usually within a day, and then the Store updates the installed copies by itself.
 
-It needs, once, a Microsoft Entra application that Partner Center lets manage the app:
-
-1. Partner Center → Account settings → Tenants: associate a tenant (the one of the Microsoft account, or a new
-   one made there).
-2. [Microsoft Entra admin center](https://entra.microsoft.com) → App registrations → New registration (any
-   name, single tenant). Note its **Application (client) ID** and the **Directory (tenant) ID**; under
-   Certificates & secrets, add a client secret and copy its value (it is shown once).
-3. Partner Center → Account settings → User management → Microsoft Entra applications → Add: pick the
-   application and give it the **Manager** role.
-4. Partner Center → Account settings → Identifiers (or Legal info): the **Seller ID**.
-5. The four values as repository secrets: `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_CLIENT_ID`,
-   `PARTNER_CENTER_CLIENT_SECRET`, `PARTNER_CENTER_SELLER_ID` (`gh secret set NAME` asks for the value).
-
-Without them the submit job only says so, and the package of the run's `msix` artifact is uploaded by hand
-in a new submission. A client secret expires (two years at most): renew it in Entra and in the secret.
+If the artifact has no `PeriHub_X.Y.Z_x64.msix`, the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER`
+and `MSIX_PUBLISHER_DISPLAY_NAME` are not set (see Build).
 
 `runFullTrust` is a restricted capability: the submission asks why, and the answer is
 that PeriHub is a desktop app that opens the HID interfaces of the user's mice and keyboards.

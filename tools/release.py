@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Release chores, run by hand or by the release workflows.
 
-  release.py lint                  CHANGELOG.md uses the sections below (CI runs this)
+  release.py lint                  CHANGELOG.md uses the sections below, and the AppStream metadata has the current version (CI runs this)
+  release.py metainfo              adds the missing <release> entries (newer versions of CHANGELOG.md) to the AppStream metadata
   release.py bump VERSION [DATE]   new version everywhere; "## Unreleased" becomes "## VERSION — DATE"
   release.py notes VERSION         the release notes on GitHub, from that version's CHANGELOG section
   release.py check DIR VERSION     signatures, latest.json and SHA256SUMS.txt of the files in DIR
@@ -18,6 +19,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
+import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
 
@@ -121,6 +124,45 @@ def lint() -> None:
     if problems:
         fail("CHANGELOG.md:\n  " + "\n  ".join(problems))
     print("CHANGELOG.md: ok")
+    check_metainfo()
+
+
+METAINFO_RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"')
+
+
+def metainfo_problems(text: str, current: str, dated: dict[str, str]) -> list[str]:
+    """What is wrong with the AppStream metadata `text`: it must be well-formed, list `current` first among
+    versions that go down, and give each version the date CHANGELOG.md has (`dated`: version → date)."""
+    name = METAINFO.name
+    try:
+        ET.fromstring(text)
+    except ET.ParseError as e:
+        return [f"{name}: not well-formed XML ({e})"]
+    found = METAINFO_RELEASE.findall(text)
+    problems = []
+    versions = [v for v, _ in found]
+    if current not in versions:
+        problems.append(f"{name}: no <release> for {current}, the version being built (python3 tools/release.py metainfo adds it)")
+    elif versions[0] != current:
+        problems.append(f"{name}: the first <release> is {versions[0]}, not {current}")
+    if versions != sorted(versions, key=version_tuple, reverse=True) or len(set(versions)) != len(versions):
+        problems.append(f"{name}: the <release> entries are not one per version, newest first")
+    for version, day in found:
+        if version in dated and dated[version] != day:
+            problems.append(f"{name}: {version} is dated {day}, CHANGELOG.md says {dated[version]}")
+    return problems
+
+
+def cargo_version() -> str:
+    return tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+
+
+def check_metainfo() -> None:
+    dated = {r.name: r.date for r in releases() if r.date}
+    problems = metainfo_problems(METAINFO.read_text(encoding="utf-8"), cargo_version(), dated)
+    if problems:
+        fail("\n  ".join(problems))
+    print(f"{METAINFO.name}: ok")
 
 
 def plain(markdown: str) -> str:
@@ -128,6 +170,40 @@ def plain(markdown: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", markdown)
     text = text.replace("**", "").replace("`", "")
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def metainfo_entry(version: str, day: str, summary: str) -> str:
+    return (
+        f'    <release version="{version}" date="{day}">\n'
+        f"      <description>\n        <p>{plain(summary)}</p>\n      </description>\n    </release>\n"
+    )
+
+
+def metainfo_add(text: str, entries: str) -> str:
+    """`text` with `entries` (newest first) at the top of its <releases>."""
+    return replace_once(text, METAINFO.name, r"(  <releases>\n)", lambda m: m.group(1) + entries)
+
+
+def metainfo_sync(text: str) -> str:
+    """`text` with an entry for every version of CHANGELOG.md that is newer than the newest it lists."""
+    listed = [version_tuple(v) for v, _ in METAINFO_RELEASE.findall(text)]
+    newest = max(listed, default=())
+    missing = [r for r in releases() if r.name != "Unreleased" and version_tuple(r.name) > newest]
+    for r in missing:
+        if not r.summary:
+            fail(f"CHANGELOG.md: {r.name} has no summary paragraph, which is its AppStream release text")
+    # releases() runs from the newest down, as <releases> does.
+    return metainfo_add(text, "".join(metainfo_entry(r.name, r.date, r.summary_text) for r in missing)) if missing else text
+
+
+def metainfo() -> None:
+    text = METAINFO.read_text(encoding="utf-8")
+    new = metainfo_sync(text)
+    if new == text:
+        print(f"{METAINFO.name}: nothing to add")
+        return
+    METAINFO.write_text(new, encoding="utf-8")
+    print(f"{METAINFO.name}: added " + ", ".join(sorted(set(METAINFO_RELEASE.findall(new)) - set(METAINFO_RELEASE.findall(text)))))
 
 
 def replace_once(text: str, name: str, pattern: str, new, flags=0) -> str:
@@ -173,12 +249,8 @@ def bump(version: str, day: str) -> None:
     lock["version"] = lock["packages"][""]["version"] = version
     files["app/package-lock.json"] = json.dumps(lock, indent=2, ensure_ascii=False) + "\n"
     files["CHANGELOG.md"] = replace_once(files["CHANGELOG.md"], "CHANGELOG.md", r"^## Unreleased$", f"## {version} — {day}", re.M)
-    release = (
-        f'    <release version="{version}" date="{day}">\n'
-        f"      <description>\n        <p>{plain(unreleased.summary_text)}</p>\n      </description>\n    </release>\n"
-    )
     meta = str(METAINFO.relative_to(ROOT))
-    files[meta] = replace_once(files[meta], meta, r"(  <releases>\n)", lambda m: m.group(1) + release)
+    files[meta] = metainfo_add(files[meta], metainfo_entry(version, day, unreleased.summary_text))
     for name, text in files.items():
         (ROOT / name).write_text(text, encoding="utf-8")
     print(f"Version {version} ({day}): Cargo.toml, Cargo.lock, package.json, package-lock.json, tauri.conf.json, CHANGELOG.md, README.md, metainfo")
@@ -361,6 +433,8 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["lint"]:
         lint()
+    elif args == ["metainfo"]:
+        metainfo()
     elif len(args) in (2, 3) and args[0] == "bump":
         bump(args[1], args[2] if len(args) == 3 else date.today().isoformat())
     elif len(args) == 2 and args[0] == "notes":

@@ -14,6 +14,8 @@ The AppImage, `.deb` and `.rpm` packages are not signed with a distribution key.
 
 The `.sig` files and `latest.json` in each release are for PeriHub's own updater on Windows: it installs a new version only if its signature matches the public key in [tauri.conf.json](app/src-tauri/tauri.conf.json). They are separate from Windows code signing.
 
+The private key is a secret of the repository, used by one job of the [release workflow](.github/workflows/release.yml) that runs no npm or cargo code: the installers are built without the key, and that job only signs them (`tools/sign_updater.py`) and checks the signatures against the public key. How it works and what it does not protect against: [docs/development.md](docs/development.md#the-signing-key).
+
 ## Team roles
 
 - Committers and reviewers: [hex-dump](https://github.com/hex-dump), the maintainer
