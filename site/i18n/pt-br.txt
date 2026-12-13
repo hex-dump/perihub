@@ -2,46 +2,46 @@
 alternativa-g-hub.html
 
 @title g-hub-alternative.html
-Alternativa ao G HUB gratuita e de código aberto, Windows e Linux | PeriHub
+Alternativa ao G HUB para Windows e Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa gratuita e de código aberto ao G HUB para Windows e Linux: DPI, botões, iluminação e macros em mouses Logitech G. Sem conta, sem telemetria.
+Alternativa de código aberto ao G HUB para Windows e Linux: DPI, botões, iluminação e macros em mouses Logitech G, salvos no próprio mouse. Sem conta.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
 
 @title razer-synapse-alternative.html
-Alternativa ao Razer Synapse gratuita e de código aberto | PeriHub
+Alternativa ao Razer Synapse para Windows e Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa de código aberto ao Razer Synapse para Windows e Linux. 76 mouses e 69 teclados reconhecidos, por enquanto todos experimentais ou somente leitura. Sem conta.
+Alternativa de código aberto ao Razer Synapse para Windows e Linux: {razer_mice} mouses e {razer_keyboards} teclados reconhecidos, quase todos experimentais ou somente leitura.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
 
 @title steelseries-gg-alternative.html
-Alternativa ao SteelSeries GG gratuita e de código aberto | PeriHub
+Alternativa ao SteelSeries GG para Windows e Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternativa gratuita e de código aberto ao SteelSeries GG para Windows e Linux: iluminação, remapeamento de teclas e macros do Apex 3 TKL, testados. Sem conta, sem telemetria.
+Alternativa de código aberto ao SteelSeries GG para Windows e Linux: iluminação, remapeamento de teclas e macros do Apex 3 TKL, testados. Sem conta.
 
 @slug corsair-icue-alternative.html
 alternativa-corsair-icue.html
 
 @title corsair-icue-alternative.html
-Alternativa ao Corsair iCUE gratuita e de código aberto | PeriHub
+Alternativa ao Corsair iCUE para Windows e Linux | PeriHub
 
 @description corsair-icue-alternative.html
-Alternativa de código aberto ao Corsair iCUE para Windows e Linux. 26 mouses e 23 teclados lidos, uma cor testada, nenhum testado ainda em hardware real. Sem conta.
+Alternativa de código aberto ao Corsair iCUE para Windows e Linux: {corsair_mice} mouses e {corsair_keyboards} teclados lidos, quase nenhum testado ainda, e uma cor para testar.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
 
 @title logitech-gaming-software-alternative.html
-Alternativa ao Logitech Gaming Software para mouses G antigos | PeriHub
+Alternativa ao Logitech Gaming Software para mouses G | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Perdeu o Logitech Gaming Software? O PeriHub lê os mouses antigos G9, G500 e G700, muda o DPI do G500s e do G700s e trata os mouses G mais novos. Grátis, sem conta.
+Perdeu o Logitech Gaming Software? O PeriHub lê os antigos G9, G500 e G700, muda o DPI do G500s e do G700s e trata os mouses G mais novos. Grátis, sem conta.
 
 @switch
 Idioma
@@ -328,9 +328,6 @@ Pressione <b>Open the form</b> e envie o relatório (é preciso uma conta gratui
 @dba0a479 Does PeriHub fully support any Razer dev
 O PeriHub é totalmente compatível com algum dispositivo Razer?
 
-@5d3d0cfe Not yet. Razer devices are experimental 
-Ainda não. Os dispositivos Razer são experimentais ou somente leitura até que alguém que tenha um envie um relatório de teste e ele seja confirmado.
-
 @ea0038e0 Can I keep Razer Synapse running?
 Posso deixar o Razer Synapse em execução?
 
@@ -577,9 +574,6 @@ Gravadas no mouse, então funcionam em qualquer PC. As macros de software també
 @40950062 Read, and the DPI in use can be changed.
 Lidos, e o DPI em uso pode ser alterado.
 
-@45990139 PeriHub recognizes <b>76 Razer mice and 
-O PeriHub reconhece <b>76 mouses Razer e 69 teclados Razer</b>. Nenhum foi testado em hardware real ainda, então todos são experimentais ou somente leitura até que um relatório de teste os confirme.
-
 @435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Todos os dispositivos</a>
 
@@ -609,9 +603,6 @@ Testados em hardware real.
 
 @91a2845a Set by the memory format each mouse repo
 Definido pelo formato de memória que cada mouse informa.
-
-@f2356ebd A format already tested on another mouse
-Um formato já testado em outro mouse conta como compatível. Um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental, e o G502 X PLUS usa um mais novo que continua somente leitura.
 
 @93fdab8e <span class="led test" aria-hidden="true
 <span class="led test" aria-hidden="true"></span>Experimentais <span class="count">7</span>
@@ -682,9 +673,6 @@ De onde vem o suporte à Razer
 @0564a316 Razer, Logitech, Corsair and SteelSeries
 Razer, Logitech, Corsair e SteelSeries querem, cada uma, o próprio programa para DPI, taxa de polling e luzes. O PeriHub tenta ser um único aplicativo de código aberto para todas, e a Razer é a parte mais nova desse esforço.
 
-@26fe9d86 Razer support comes from facts in <a hre
-O suporte à Razer vem de fatos do <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sem copiar código, e não de testes em um dispositivo real. Ninguém confirmou ainda nenhum modelo da Razer, então nenhum recebe o rótulo de compatível.
-
 @95c1b190 Saving asks you to tick a <b>No warranty
 Para salvar, primeiro é preciso marcar uma caixa <b>No warranty</b>. Cada salvamento tem um backup, é lido de volta e desfeito após 15 segundos se você não o mantiver.
 
@@ -745,3 +733,35 @@ Os mouses G mais novos guardam as configurações na memória interna, e o PeriH
 @411290b8 By memory format.
 Pelo formato de memória.
 
+@41f24ae6 Mouse by mouse, what still works without
+Mouse por mouse, o que ainda funciona sem o LGS e o que o PeriHub deixa como está: <a href="%%ROOT%%logitech-gaming-software-removed.html">o Logitech Gaming Software acabou</a> (em inglês).
+
+@f7d17c6f What the mouse keeps once G HUB is gone,
+O que o mouse guarda quando o G HUB sai de cena, e como o PeriHub grava nele: <a href="%%ROOT%%logitech-onboard-memory.html">a memória interna dos mouses Logitech sem o G HUB</a> (em inglês).
+
+@1adea279 A format already tested on another mouse
+Um formato já testado em outro mouse conta como compatível, como o formato 5 do G502 X PLUS. Um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental, e os formatos mais novos continuam somente leitura.
+
+@929a28d2 Guides
+Guias
+
+@194ece7f Logitech Gaming Software is gone
+<a href="%%ROOT%%logitech-gaming-software-removed.html">O fim do Logitech Gaming Software</a>
+
+@cbfb75c3 Logitech onboard memory
+<a href="%%ROOT%%logitech-onboard-memory.html">Memória interna dos mouses Logitech</a>
+
+@0eec8c59 PeriHub recognizes 76 Razer mice and 69
+O PeriHub reconhece <b>76 mouses e 69 teclados Razer</b>. Dois mouses estão confirmados em hardware real, o <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> e o <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; os outros continuam experimentais ou somente leitura até que um relatório de teste os confirme.
+
+@3e7bd48f Confirmed by owners on real hardware.
+Confirmados pelos donos em hardware real.
+
+@232f535a The Naga Trinity in issue #163: DPI and
+O Naga Trinity na <a href="https://github.com/hex-dump/perihub/issues/163">issue #163</a>: DPI e taxa de polling. O DeathAdder Chroma na <a href="https://github.com/hex-dump/perihub/issues/285">issue #285</a>: DPI, taxa de polling e o brilho do logo e da roda.
+
+@831ef3b5 Razer support comes from facts in OpenRa
+O suporte a Razer vem de informações do <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sem copiar código, e não de testes em um dispositivo real. Desde então os donos confirmaram dois mouses, o Naga Trinity e o DeathAdder Chroma, e só esses dois aparecem como compatíveis.
+
+@f28b1bb4 Two mice so far: the Naga Trinity and th
+Por enquanto, dois mouses: o Naga Trinity e o DeathAdder Chroma, confirmados pelos donos. Os outros dispositivos Razer são experimentais ou somente leitura até que alguém que tenha um envie um relatório de teste e ele seja confirmado.

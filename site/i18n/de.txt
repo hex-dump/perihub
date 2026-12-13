@@ -2,46 +2,46 @@
 g-hub-alternative.html
 
 @title g-hub-alternative.html
-Kostenlose Open-Source-Alternative zu G HUB, Windows und Linux | PeriHub
+Alternative zu G HUB für Windows und Linux | PeriHub
 
 @description g-hub-alternative.html
-Kostenlose Open-Source-Alternative zu G HUB für Windows und Linux: DPI, Tasten, Beleuchtung und Makros für Logitech-G-Mäuse. Ohne Konto, ohne Telemetrie.
+Open-Source-Alternative zu G HUB für Windows und Linux: DPI, Tasten, Beleuchtung und Makros von Logitech-G-Mäusen, in der Maus gespeichert. Ohne Konto.
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternative.html
 
 @title razer-synapse-alternative.html
-Kostenlose Open-Source-Alternative zu Razer Synapse | PeriHub
+Alternative zu Razer Synapse für Windows und Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Open-Source-Alternative zu Razer Synapse für Windows und Linux. 76 Mäuse und 69 Tastaturen erkannt, bisher alle experimentell oder nur lesend. Ohne Konto.
+Open-Source-Alternative zu Razer Synapse für Windows und Linux: {razer_mice} Mäuse und {razer_keyboards} Tastaturen erkannt, die meisten experimentell oder nur lesend.
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternative.html
 
 @title steelseries-gg-alternative.html
-Kostenlose Open-Source-Alternative zu SteelSeries GG | PeriHub
+Alternative zu SteelSeries GG für Windows und Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Kostenlose Open-Source-Alternative zu SteelSeries GG für Windows und Linux: Beleuchtung, Tastenbelegung und Makros der Apex 3 TKL, getestet. Ohne Konto, ohne Telemetrie.
+Open-Source-Alternative zu SteelSeries GG für Windows und Linux: Beleuchtung, Tastenbelegung und Makros der Apex 3 TKL, getestet. Ohne Konto.
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternative.html
 
 @title corsair-icue-alternative.html
-Kostenlose Open-Source-Alternative zu Corsair iCUE | PeriHub
+Alternative zu Corsair iCUE für Windows und Linux | PeriHub
 
 @description corsair-icue-alternative.html
-Open-Source-Alternative zu Corsair iCUE für Windows und Linux. 26 Mäuse und 23 Tastaturen gelesen, eine Farbe erprobt, noch keine auf echter Hardware getestet. Ohne Konto.
+Open-Source-Alternative zu Corsair iCUE für Windows und Linux: {corsair_mice} Mäuse und {corsair_keyboards} Tastaturen gelesen, fast alle ungetestet, eine Farbe zum Ausprobieren.
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternative.html
 
 @title logitech-gaming-software-alternative.html
-Alternative zur Logitech Gaming Software für alte G-Mäuse | PeriHub
+Alternative zur Logitech Gaming Software für G-Mäuse | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Logitech Gaming Software verloren? PeriHub liest alte G9-, G500- und G700-Mäuse, ändert die DPI der G500s und G700s und kommt mit neueren G-Mäusen zurecht. Kostenlos, ohne Konto.
+Logitech Gaming Software weg? PeriHub liest alte G9, G500 und G700, ändert die DPI der G500s und G700s und kann auch neuere G-Mäuse. Kostenlos, ohne Konto.
 
 @switch
 Sprache
@@ -328,9 +328,6 @@ Drücke <b>Open the form</b> und sende den Bericht (ein kostenloses GitHub-Konto
 @dba0a479 Does PeriHub fully support any Razer dev
 Unterstützt PeriHub irgendein Razer-Gerät vollständig?
 
-@5d3d0cfe Not yet. Razer devices are experimental 
-Noch nicht. Razer-Geräte sind experimentell oder nur lesend, bis jemand mit einem solchen Gerät einen Testbericht sendet und er bestätigt wird.
-
 @ea0038e0 Can I keep Razer Synapse running?
 Kann ich Razer Synapse weiterlaufen lassen?
 
@@ -577,9 +574,6 @@ In der Maus aufgezeichnet, daher funktionieren sie an jedem PC. Software-Makros 
 @40950062 Read, and the DPI in use can be changed.
 Gelesen, und die aktive DPI lässt sich ändern.
 
-@45990139 PeriHub recognizes 76 Razer mice and 69
-PeriHub erkennt <b>76 Razer-Mäuse und 69 Razer-Tastaturen</b>. Noch keine wurde auf echter Hardware ausprobiert, daher ist jede experimentell oder nur lesend, bis ein Testbericht sie bestätigt.
-
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Alle Geräte</a>
 
@@ -609,9 +603,6 @@ Auf echter Hardware getestet.
 
 @91a2845a Set by the memory format each mouse repo
 Richtet sich nach dem Speicherformat, das jede Maus meldet.
-
-@f2356ebd A format already tested on another mouse
-Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und die G502 X PLUS nutzt ein neueres, das nur lesend bleibt.
 
 @93fdab8e Experimental 7
 <span class="led test" aria-hidden="true"></span>Experimentell <span class="count">7</span>
@@ -682,9 +673,6 @@ Woher die Razer-Unterstützung stammt
 @0564a316 Razer, Logitech, Corsair and SteelSeries
 Razer, Logitech, Corsair und SteelSeries wollen jeweils ein eigenes Programm für DPI, Abfragerate und Beleuchtung. PeriHub versucht, eine Open-Source-App für alle zu sein, und Razer ist der jüngste Teil dieses Vorhabens.
 
-@26fe9d86 Razer support comes from facts in OpenRa
-Die Razer-Unterstützung stützt sich auf Fakten aus <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, ohne kopierten Code, nicht auf Tests an einem echten Gerät. Noch hat niemand ein Razer-Modell bestätigt, deshalb ist keines als unterstützt gekennzeichnet.
-
 @95c1b190 Saving asks you to tick a No warranty bo
 Zum Speichern musst du zuerst ein Kästchen <b>No warranty</b> ankreuzen. Von jedem Speichervorgang wird eine Sicherung angelegt, er wird zurückgelesen und nach 15 Sekunden rückgängig gemacht, wenn du ihn nicht bestätigst.
 
@@ -745,3 +733,35 @@ Neuere G-Mäuse behalten ihre Einstellungen im Onboard-Speicher, und PeriHub lie
 @411290b8 By memory format.
 Nach Speicherformat.
 
+@41f24ae6 Mouse by mouse, what still works without
+Maus für Maus, was ohne LGS noch funktioniert und was PeriHub nicht anrührt: <a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software ist weg</a> (auf Englisch).
+
+@f7d17c6f What the mouse keeps once G HUB is gone,
+Was die Maus behält, wenn G HUB weg ist, und wie PeriHub darin speichert: <a href="%%ROOT%%logitech-onboard-memory.html">Logitech-Onboard-Speicher ohne G HUB</a> (auf Englisch).
+
+@1adea279 A format already tested on another mouse
+Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und neuere Formate bleiben nur lesend.
+
+@929a28d2 Guides
+Ratgeber
+
+@194ece7f Logitech Gaming Software is gone
+<a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software ist weg</a>
+
+@cbfb75c3 Logitech onboard memory
+<a href="%%ROOT%%logitech-onboard-memory.html">Onboard-Speicher von Logitech-Mäusen</a>
+
+@0eec8c59 PeriHub recognizes 76 Razer mice and 69
+PeriHub erkennt <b>76 Razer-Mäuse und 69 Razer-Tastaturen</b>. Zwei Mäuse sind auf echter Hardware bestätigt, die <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> und die <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; die anderen bleiben experimentell oder nur lesend, bis ein Testbericht sie bestätigt.
+
+@3e7bd48f Confirmed by owners on real hardware.
+Von Besitzern auf echter Hardware bestätigt.
+
+@232f535a The Naga Trinity in issue #163: DPI and
+Die Naga Trinity in <a href="https://github.com/hex-dump/perihub/issues/163">Issue #163</a>: DPI und Abfragerate. Die DeathAdder Chroma in <a href="https://github.com/hex-dump/perihub/issues/285">Issue #285</a>: DPI, Abfragerate und die Helligkeit von Logo und Mausrad.
+
+@831ef3b5 Razer support comes from facts in OpenRa
+Die Razer-Unterstützung beruht auf Fakten aus <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, ohne kopierten Code, nicht auf Tests mit einem echten Gerät. Inzwischen haben Besitzer zwei Mäuse bestätigt, die Naga Trinity und die DeathAdder Chroma, und nur diese beiden gelten als unterstützt.
+
+@f28b1bb4 Two mice so far: the Naga Trinity and th
+Bisher zwei Mäuse: die Naga Trinity und die DeathAdder Chroma, von ihren Besitzern bestätigt. Andere Razer-Geräte bleiben experimentell oder nur lesend, bis jemand mit einem solchen Gerät einen Testbericht schickt und es bestätigt ist.

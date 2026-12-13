@@ -2,46 +2,46 @@
 g-hub-alternatifi.html
 
 @title g-hub-alternative.html
-Ücretsiz ve açık kaynaklı G HUB alternatifi, Windows ve Linux | PeriHub
+G HUB alternatifi, Windows ve Linux için | PeriHub
 
 @description g-hub-alternative.html
-Windows ve Linux için ücretsiz, açık kaynaklı G HUB alternatifi: Logitech G farelerde DPI, tuşlar, aydınlatma ve makrolar. Hesap yok, telemetri yok.
+Windows ve Linux için açık kaynaklı G HUB alternatifi: Logitech G farelerde DPI, tuşlar, aydınlatma ve makrolar, farenin kendisine kaydedilir. Hesap yok.
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternatifi.html
 
 @title razer-synapse-alternative.html
-Ücretsiz ve açık kaynaklı Razer Synapse alternatifi | PeriHub
+Razer Synapse alternatifi, Windows ve Linux için | PeriHub
 
 @description razer-synapse-alternative.html
-Windows ve Linux için açık kaynaklı Razer Synapse alternatifi. 76 fare ve 69 klavye tanınıyor, şimdilik hepsi deneysel ya da salt okunur. Hesap gerekmez.
+Windows ve Linux için açık kaynaklı Razer Synapse alternatifi: {razer_mice} fare ve {razer_keyboards} klavye tanınıyor, çoğu deneysel ya da salt okunur. Hesap gerekmez.
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternatifi.html
 
 @title steelseries-gg-alternative.html
-Ücretsiz ve açık kaynaklı SteelSeries GG alternatifi | PeriHub
+SteelSeries GG alternatifi, Windows ve Linux için | PeriHub
 
 @description steelseries-gg-alternative.html
-Windows ve Linux için ücretsiz, açık kaynaklı SteelSeries GG alternatifi: Apex 3 TKL aydınlatması, tuş atama ve makrolar, test edildi. Hesap yok, telemetri yok.
+Windows ve Linux için açık kaynaklı SteelSeries GG alternatifi: Apex 3 TKL aydınlatması, tuş atama ve makrolar, test edildi. Hesap yok, telemetri yok.
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternatifi.html
 
 @title corsair-icue-alternative.html
-Ücretsiz ve açık kaynaklı Corsair iCUE alternatifi | PeriHub
+Corsair iCUE alternatifi, Windows ve Linux için | PeriHub
 
 @description corsair-icue-alternative.html
-Windows ve Linux için açık kaynaklı Corsair iCUE alternatifi. 26 fare ve 23 klavye okunuyor, bir renk denendi, henüz hiçbiri gerçek donanımda test edilmedi. Hesap gerekmez.
+Windows ve Linux için açık kaynaklı Corsair iCUE alternatifi: {corsair_mice} fare ve {corsair_keyboards} klavye okunuyor, çoğu henüz test edilmedi, bir renk denenebilir.
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternatifi.html
 
 @title logitech-gaming-software-alternative.html
-Eski G fareler için Logitech Gaming Software alternatifi | PeriHub
+Logitech Gaming Software alternatifi: eski G fareler | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Logitech Gaming Software'i mi kaybettiniz? PeriHub eski G9, G500 ve G700 fareleri okur, G500s ve G700s'te DPI'ı değiştirir, daha yeni G fareleri de yönetir. Ücretsiz, hesapsız.
+Logitech Gaming Software gitti mi? PeriHub eski G9, G500 ve G700 fareleri okur, G500s ve G700s'te DPI'ı değiştirir, yeni G fareleri de yönetir. Ücretsiz.
 
 @switch
 Dil
@@ -328,9 +328,6 @@ Farenizi veya klavyenizi bağlayın ve kenar çubuğunda <b>Test my device</b> s
 @dba0a479 Does PeriHub fully support any Razer dev
 PeriHub herhangi bir Razer cihazını tam olarak destekliyor mu?
 
-@5d3d0cfe Not yet. Razer devices are experimental 
-Henüz değil. Razer cihazları, birisi elindeki cihazla bir test raporu gönderip bu doğrulanana kadar deneysel ya da salt okunurdur.
-
 @ea0038e0 Can I keep Razer Synapse running?
 Razer Synapse çalışırken PeriHub'ı kullanabilir miyim?
 
@@ -577,9 +574,6 @@ Farenin içine kaydedilir, bu yüzden her bilgisayarda çalışır. Yazılım ma
 @40950062 Read, and the DPI in use can be changed.
 Okunur ve kullanımdaki DPI değiştirilebilir.
 
-@45990139 PeriHub recognizes <b>76 Razer mice and 
-PeriHub <b>76 Razer fare ve 69 Razer klavye</b> tanır. Hiçbiri henüz gerçek donanımda denenmedi, bu yüzden bir test raporu doğrulayana kadar her biri deneysel ya da salt okunurdur.
-
 @435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tüm cihazlar</a>
 
@@ -609,9 +603,6 @@ Gerçek donanımda test edildi.
 
 @91a2845a Set by the memory format each mouse repo
 Her farenin bildirdiği bellek biçimine göre belirlenir.
-
-@f2356ebd A format already tested on another mouse
-Başka bir farede zaten test edilmiş bir biçim desteklenen sayılır. PeriHub'ın yazabildiği ama kimsenin denemediği bir biçim deneyseldir; G502 X PLUS ise salt okunur kalan daha yeni bir biçim kullanır.
 
 @93fdab8e <span class="led test" aria-hidden="true
 <span class="led test" aria-hidden="true"></span>Deneysel <span class="count">7</span>
@@ -682,9 +673,6 @@ Razer desteği nereden geliyor
 @0564a316 Razer, Logitech, Corsair and SteelSeries
 Razer, Logitech, Corsair ve SteelSeries, DPI, yoklama hızı ve ışıklar için ayrı ayrı kendi programını ister. PeriHub hepsi için tek bir açık kaynaklı uygulama olmaya çalışır; Razer bu çabanın en genç parçasıdır.
 
-@26fe9d86 Razer support comes from facts in <a hre
-Razer desteği, gerçek bir cihazdaki testlerden değil, <a href="https://github.com/openrazer/openrazer">OpenRazer</a>'daki bilgilerden gelir; kod kopyalanmamıştır. Henüz hiç kimse bir Razer modelini doğrulamadı, bu yüzden hiçbiri desteklenen olarak etiketlenmedi.
-
 @95c1b190 Saving asks you to tick a <b>No warranty
 Kaydetmek için önce bir <b>No warranty</b> kutusunu işaretlemeniz istenir. Her kaydın yedeği alınır, geri okunur ve siz tutmazsanız 15 saniye sonra geri alınır.
 
@@ -744,3 +732,36 @@ Daha yeni G fareler ayarlarını cihaz içi bellekte tutar ve PeriHub her fareni
 
 @411290b8 By memory format.
 Bellek biçimine göre.
+
+@41f24ae6 Mouse by mouse, what still works without
+Fare fare, LGS olmadan neyin hâlâ çalıştığı ve PeriHub'ın neye dokunmadığı: <a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software artık yok</a> (İngilizce).
+
+@f7d17c6f What the mouse keeps once G HUB is gone,
+G HUB gittikten sonra farede ne kalır, PeriHub ona nasıl kaydeder: <a href="%%ROOT%%logitech-onboard-memory.html">G HUB olmadan Logitech farelerin dahili belleği</a> (İngilizce).
+
+@1adea279 A format already tested on another mouse
+Başka bir farede zaten test edilmiş bir biçim, G502 X PLUS'ın 5. biçimi gibi, desteklenen sayılır. PeriHub'ın yazabildiği ama kimsenin denemediği bir biçim deneyseldir; daha yeni biçimler salt okunur kalır.
+
+@929a28d2 Guides
+Rehberler
+
+@194ece7f Logitech Gaming Software is gone
+<a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software artık yok</a>
+
+@cbfb75c3 Logitech onboard memory
+<a href="%%ROOT%%logitech-onboard-memory.html">Logitech farelerin dahili belleği</a>
+
+@0eec8c59 PeriHub recognizes 76 Razer mice and 69
+PeriHub <b>76 Razer fare ve 69 Razer klavyeyi</b> tanıyor. İki fare gerçek donanımda doğrulandı: <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> ve <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>. Diğerleri bir test raporu onaylayana kadar deneysel ya da salt okunur kalır.
+
+@3e7bd48f Confirmed by owners on real hardware.
+Sahipleri tarafından gerçek donanımda doğrulandı.
+
+@232f535a The Naga Trinity in issue #163: DPI and
+Naga Trinity <a href="https://github.com/hex-dump/perihub/issues/163">#163 numaralı issue</a>'da: DPI ve yoklama hızı. DeathAdder Chroma <a href="https://github.com/hex-dump/perihub/issues/285">#285 numaralı issue</a>'da: DPI, yoklama hızı, logo ve tekerlek parlaklığı.
+
+@831ef3b5 Razer support comes from facts in OpenRa
+Razer desteği, kod kopyalamadan <a href="https://github.com/openrazer/openrazer">OpenRazer</a> içindeki bilgilere dayanır, gerçek bir cihazla yapılan testlere değil. O zamandan beri sahipleri iki fareyi doğruladı, Naga Trinity ve DeathAdder Chroma; yalnızca bu ikisi destekleniyor olarak gösterilir.
+
+@f28b1bb4 Two mice so far: the Naga Trinity and th
+Şimdilik iki fare: sahiplerinin doğruladığı Naga Trinity ve DeathAdder Chroma. Diğer Razer cihazları, sahibi olan biri test raporu gönderip doğrulanana kadar deneysel ya da salt okunur kalır.
