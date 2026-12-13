@@ -892,7 +892,7 @@
         {
           "name": "DeathAdder Chroma",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Mamba Chroma (Wired)",
