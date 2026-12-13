@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PeriHub: one app for gaming mice and keyboards, instead of G HUB, GG, iCUE and Synapse</title>
-  <meta name="description" content="Free, open-source app for gaming mice and keyboards on Windows and Linux, instead of Logitech G HUB, SteelSeries GG, Corsair iCUE and Razer Synapse: lighting, DPI, buttons, key remapping and macros, with no account and no telemetry.">
+  <title>PeriHub: one app for gaming mice and keyboards, Windows and Linux</title>
+  <meta name="description" content="Open-source app for gaming mice and keyboards on Windows and Linux, instead of G HUB, GG, iCUE and Synapse: lighting, DPI, buttons and macros. No account.">
   <link rel="canonical" href="https://hex-dump.github.io/perihub/">
   <meta name="google-site-verification" content="KVLvAEzYk0dIyE8OSqlv4WGCeTM5UA_0ox9jzblj8tQ">
   <meta name="color-scheme" content="dark">
@@ -957,36 +957,8 @@
                   <div class="logi-explain">
                     <h4 class="logi-title">Which Logitech G mice are supported?</h4>
                     <p>The <b>G502 HERO</b> and the <b>G502 X Wireless</b> are supported on the memory formats tested for them (a firmware update that moves a mouse to another format, such as profile format 10 on newer G502 X Wireless firmware, stays read-only until it is added). For the other <!-- generated: count logitech-onboard:by-memory-format -->29<!-- end generated --> Logitech G mice with onboard memory, what counts is the format of the memory the mouse reports, not the model. PeriHub reads it every time the mouse is plugged in, and the mouse page shows the level.</p>
-                    <div class="matrix-wrap">
-                      <table class="matrix">
-                        <caption class="visually-hidden">Level by memory format and sector size</caption>
-                        <thead>
-                          <tr><td></td><th scope="col">255-byte sectors</th><th scope="col">256-byte sectors</th></tr>
-                        </thead>
-                        <tbody>
-                          <tr>
-                            <th scope="row">Profile format 2</th>
-                            <td class="test" data-label="255-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental</td>
-                            <td class="ok" data-label="256-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported<small>as on the G502 HERO</small></td>
-                          </tr>
-                          <tr>
-                            <th scope="row">Profile format 3</th>
-                            <td class="ok" data-label="255-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported<small>as on the G502 X Wireless</small></td>
-                            <td class="test" data-label="256-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental</td>
-                          </tr>
-                          <tr>
-                            <th scope="row">Profile format 4</th>
-                            <td class="test" data-label="255-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental<small>as on the G903 HERO</small></td>
-                            <td class="test" data-label="256-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental</td>
-                          </tr>
-                          <tr>
-                            <th scope="row">Any other format</th>
-                            <td class="ro" colspan="2" data-label="Any sector size"><span class="led ro" aria-hidden="true"></span>Read-only</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                    <p class="small">Experimental saves need the <b>No warranty</b> box, and each one is undone after 15 seconds unless you keep it. Through a LIGHTSPEED receiver, a supported memory is saved as an experimental feature, as G HUB does; otherwise PeriHub only reads. What <a href="https://github.com/libratbag/libratbag">libratbag</a> found so far: the G900 uses format 3, the G203 and the G903 HERO format 4, and the G502 X PLUS format 5, which is read-only.</p>
+                    %%MEMORY_MATRIX%%
+                    <p class="small">Experimental saves need the <b>No warranty</b> box, and each one is undone after 15 seconds unless you keep it. Through a LIGHTSPEED receiver, a supported memory is saved as an experimental feature, as G HUB does; otherwise PeriHub only reads. Formats seen so far: format 1 on the G502 Proteus Core, format 3 on the G900 (from <a href="https://github.com/libratbag/libratbag">libratbag</a>), format 4 on the G203 and the G903 HERO, and format 5 on the G502 X PLUS. <a href="logitech-onboard-memory.html">How PeriHub reads and saves onboard memory</a></p>
                     <details class="models-list">
                       <summary>The <!-- generated: count logitech-onboard -->31<!-- end generated --> Logitech G mice PeriHub recognizes</summary>
                       <h5 class="models-title">With a USB cable</h5>

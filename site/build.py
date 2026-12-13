@@ -83,11 +83,14 @@ TESTED_ON = {
     # Issue #97: the report read it; nobody has reported a change yet, so the page does not say everything works.
     "devices/steelseries-rival-700-rival-710.html": "on Windows, where a user's report found and read it without errors. Nobody has reported a DPI or polling rate change on it yet, nor tried one on Linux",
 }
-# Pages written by hand for a search (G HUB alternative, Logitech mouse on Linux…): their title and description.
+# Pages written by hand for a search (G HUB alternative, Logitech mouse on Linux…): their title and description. The name
+# people search goes first; {razer_mice} and the like are counted from devices.json (article_counts), here and in the
+# translations. Search results cut a title after about 65 characters and a description after about 160: the build stops
+# past that (check_snippet).
 ARTICLES = {
     "g-hub-alternative.html": (
-        "Free, Open-Source G HUB Alternative, Windows & Linux | PeriHub",
-        "Free, open-source G HUB alternative for Windows & Linux: DPI, buttons, lighting and macros on Logitech G mice. No account, no telemetry.",
+        "G HUB Alternative for Windows and Linux | PeriHub",
+        "Open-source G HUB alternative for Windows and Linux: DPI, buttons, lighting and macros on Logitech G mice, saved in the mouse. No account.",
     ),
     "logitech-gaming-software-alternative.html": (
         "Logitech Gaming Software Alternative for Old G Mice | PeriHub",
@@ -98,17 +101,50 @@ ARTICLES = {
         "Set DPI, buttons and lighting on a Logitech G mouse on Linux with PeriHub, and see how it compares with Solaar and Piper. Free and open source.",
     ),
     "razer-synapse-alternative.html": (
-        "Free, Open-Source Razer Synapse Alternative | PeriHub",
-        "Open-source Razer Synapse alternative for Windows & Linux. 76 mice and 69 keyboards recognized, all experimental or read-only so far. No account.",
+        "Razer Synapse Alternative for Windows and Linux | PeriHub",
+        "Open-source Razer Synapse alternative for Windows and Linux: {razer_mice} mice and {razer_keyboards} keyboards recognized, most of them experimental or read-only. No account.",
     ),
     "corsair-icue-alternative.html": (
-        "Free, Open-Source Corsair iCUE Alternative | PeriHub",
-        "Open-source Corsair iCUE alternative for Windows & Linux. 26 mice and 23 keyboards read, one colour tried, none tested on hardware yet. No account.",
+        "Corsair iCUE Alternative for Windows and Linux | PeriHub",
+        "Open-source Corsair iCUE alternative for Windows and Linux: {corsair_mice} mice and {corsair_keyboards} keyboards read, most of them untested, one colour to try. No account.",
     ),
     "steelseries-gg-alternative.html": (
-        "Free, Open-Source SteelSeries GG Alternative | PeriHub",
-        "Free, open-source SteelSeries GG alternative for Windows & Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
+        "SteelSeries GG Alternative for Windows and Linux | PeriHub",
+        "Open-source SteelSeries GG alternative for Windows and Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
     ),
+    # The guides: one question each, in English only, with TechArticle data and no FAQ.
+    "logitech-gaming-software-removed.html": (
+        "Logitech Gaming Software Is Gone: G500s, G700s, G9x | PeriHub",
+        "Logitech removed Logitech Gaming Software on 31 October 2026. What PeriHub still reads and changes on the G500s, G700s, G9x, G500, G700 and G300.",
+    ),
+    "logitech-onboard-memory.html": (
+        "Logitech Onboard Memory Without G HUB: What Stays | PeriHub",
+        "What a Logitech G mouse keeps after you remove G HUB, and how PeriHub saves its profiles, DPI, buttons and macros in the mouse, with a backup first.",
+    ),
+}
+TITLE_MAX, DESCRIPTION_MAX = 65, 160
+
+# What the guide to the removal of Logitech Gaming Software says of each mouse: the build stops when devices.json moves one,
+# so that the guide is rewritten with it.
+LGS_GUIDE_LEVELS = {
+    "G500s": "experimental",
+    "G700s": "experimental",
+    "G9": "read_only",
+    "G9x": "read_only",
+    "G9x (Call of Duty MW3 Edition)": "read_only",
+    "G500": "read_only",
+    "G700": "read_only",
+    "G300": "supported",
+    "G600": "experimental",
+}
+# A mouse that showed each Logitech memory format (profile format, sector size) to PeriHub, for the table of formats
+# (docs/devices.md and docs/protocols/logitech-onboard-profiles.md).
+MEMORY_SEEN = {
+    (1, 256): "G502 Proteus Core",
+    (2, 256): "G502 HERO",
+    (3, 255): "G502 X Wireless",
+    (4, 255): "G903 HERO",
+    (5, 255): "G502 X PLUS",
 }
 
 
@@ -286,6 +322,16 @@ def does(m: dict, row: dict | None) -> str:
             "          <p>For a Logitech G mouse with onboard memory, what counts is the format of the memory the mouse "
             "reports, not the model. PeriHub reads it every time the mouse is plugged in, and the mouse page shows the level. "
             '<a href="%%ROOT%%#logitech">Which Logitech G mice are supported?</a></p>'
+        )
+    if m["family"] == "logitech-onboard":
+        out.append(
+            '          <p class="small">What this mouse keeps in its memory once G HUB is gone, and how PeriHub saves to it: '
+            '<a href="%%ROOT%%logitech-onboard-memory.html">Logitech onboard memory without G HUB</a>.</p>'
+        )
+    if m["brand"] == "Logitech" and (m["name"] in LGS_MICE or m["family"] in ("g300", "g600")):
+        out.append(
+            '          <p class="small">Logitech removed Logitech Gaming Software on 31 October 2026: '
+            '<a href="%%ROOT%%logitech-gaming-software-removed.html">what still works on each of its mice</a>.</p>'
         )
     if m["level"] == "experimental":
         text = LEVELS["experimental"][2].removeprefix("Recognized, but nobody has tried it with PeriHub yet. ")
@@ -805,6 +851,121 @@ def press(all_models: list, index_html: str) -> dict:
     }
 
 
+# ---------------------------------------------------------------- titles, counts and the guides
+
+
+def article_counts(all_models: list) -> dict:
+    """The numbers the titles and descriptions of ARTICLES (and of their translations) give as {razer_mice} and the like."""
+    count = lambda brand, kind: str(sum(m["brand"] == brand and m["kind"] == kind for m in all_models))
+    return {
+        "razer_mice": count("Razer", "mouse"),
+        "razer_keyboards": count("Razer", "keyboard"),
+        "corsair_mice": count("Corsair", "mouse"),
+        "corsair_keyboards": count("Corsair", "keyboard"),
+    }
+
+
+def check_snippet(where: str, title: str, description: str) -> list:
+    """A title or description longer than search results show (TITLE_MAX, DESCRIPTION_MAX), as text."""
+    problems = []
+    for what, text, limit in (("title", title, TITLE_MAX), ("description", description, DESCRIPTION_MAX)):
+        if len(html.unescape(text)) > limit:
+            problems.append(f"{where}: the {what} has {len(html.unescape(text))} characters, more than {limit}: {html.unescape(text)}")
+    return problems
+
+
+def tested_memories() -> list:
+    """The Logitech memory formats testers saved to, as (profile format, sector size, issue, login): the MEMORY table of
+    perihub-core's confirmed.rs, which cargo xtask confirm edits. Issue 0 and no login is the maintainer's own mouse."""
+    source = (ROOT / "crates" / "perihub-core" / "src" / "confirmed.rs").read_text()
+    table = re.search(r"pub const MEMORY: &\[MemoryConfirmation\] = &\[(.*?)\];", source, re.S)
+    assert table, "confirmed.rs has no MEMORY table: update tested_memories in build.py"
+    found = [(int(f), int(s), int(i), login) for f, s, i, login in re.findall(r'memory\((\d+), (\d+), (\d+), "([^"]*)"\)', table.group(1))]
+    assert found, "the MEMORY table of confirmed.rs is empty or written another way: update tested_memories in build.py"
+    return found
+
+
+def writable_formats() -> list:
+    """The profile formats PeriHub can write (WRITABLE_PROFILE_FORMATS in perihub-core's mouse.rs)."""
+    source = (ROOT / "crates" / "perihub-core" / "src" / "mouse.rs").read_text()
+    m = re.search(r"pub const WRITABLE_PROFILE_FORMATS: &\[u8\] = &\[([\d, ]+)\];", source)
+    assert m, "mouse.rs has no WRITABLE_PROFILE_FORMATS: update writable_formats in build.py"
+    return [int(x) for x in m.group(1).split(",")]
+
+
+def confirmed_by(issue: int, login: str) -> str:
+    if not issue:
+        return "the maintainer's own mouse"
+    return f'<a href="https://github.com/hex-dump/perihub/issues/{issue}">issue #{issue}</a>'
+
+
+def memory_matrix(tested: list) -> str:
+    """The level of a Logitech mouse by its memory format and sector size, as a table (the main page and the guide to
+    onboard memory): supported where a tester saved to that format, experimental where PeriHub can write it."""
+    done = {(f, s) for f, s, _, _ in tested}
+    rows = []
+    for fmt in writable_formats():
+        cells = []
+        for size in (255, 256):
+            seen = MEMORY_SEEN.get((fmt, size))
+            note = f"<small>as on the {seen}</small>" if seen else ""
+            if (fmt, size) in done:
+                cells.append(f'<td class="ok" data-label="{size}-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported{note}</td>')
+            else:
+                cells.append(f'<td class="test" data-label="{size}-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental{note}</td>')
+        rows.append(f'<tr><th scope="row">Profile format {fmt}</th>{"".join(cells)}</tr>')
+    rows.append(
+        '<tr><th scope="row">Any other format</th>'
+        '<td class="ro" colspan="2" data-label="Any sector size"><span class="led ro" aria-hidden="true"></span>Read-only</td></tr>'
+    )
+    body = "\n".join(f"              {r}" for r in rows)
+    return (
+        '<div class="matrix-wrap">\n'
+        '          <table class="matrix">\n'
+        '            <caption class="visually-hidden">Level by memory format and sector size</caption>\n'
+        '            <thead><tr><td></td><th scope="col">255-byte sectors</th><th scope="col">256-byte sectors</th></tr></thead>\n'
+        f"            <tbody>\n{body}\n            </tbody>\n"
+        "          </table>\n"
+        "        </div>"
+    )
+
+
+def chips(found: list) -> str:
+    return "\n".join(f'            <li><a href="{m["page"]}">{esc(m["name"])}</a></li>' for m in found)
+
+
+def onboard_guide(all_models: list, tested: list) -> dict:
+    """The values of the guide to Logitech onboard memory: the mice with onboard profiles, and the formats tested."""
+    onboard = [m for m in all_models if m["family"] == "logitech-onboard"]
+    whole = [m for m in onboard if m["level"] == "supported"]
+    assert whole and all(m["level"] in ("supported", "by_memory_format") for m in onboard), (
+        "a Logitech mouse with onboard memory has a level the guide does not explain: update logitech-onboard-memory.html"
+    )
+    formats = [
+        f"format {f} in {s}-byte sectors"
+        + (f" (the {MEMORY_SEEN[(f, s)]}'s, " if (f, s) in MEMORY_SEEN else " (")
+        + f"{confirmed_by(i, login)})"
+        for f, s, i, login in sorted(tested)
+    ]
+    return {
+        "OB_COUNT": str(len(onboard)),
+        "OB_BY_FORMAT": str(sum(m["level"] == "by_memory_format" for m in onboard)),
+        "OB_WHOLE": join_names([f"the {esc(m['name'])}" for m in whole], "and"),
+        "OB_TESTED": join_names(formats, "and"),
+        "OB_CABLE": chips([m for m in onboard if m["usb_ids"]]),
+        "OB_RADIO": chips([m for m in onboard if not m["usb_ids"]]),
+    }
+
+
+def check_lgs_guide(all_models: list) -> None:
+    by_name = {m["name"]: m["level"] for m in all_models if m["brand"] == "Logitech"}
+    for name, level in LGS_GUIDE_LEVELS.items():
+        assert by_name.get(name) == level, (
+            f"Logitech {name} is {by_name.get(name)} in devices.json, {level} in logitech-gaming-software-removed.html: "
+            "update the guide and LGS_GUIDE_LEVELS"
+        )
+
+
 # ---------------------------------------------------------------- the pages in other languages
 
 # The five pages written for a search (the alternatives to the makers' apps) exist in these languages, as site/<code>/<slug>.html.
@@ -1233,6 +1394,19 @@ def main() -> None:
     index_html = (SITE / "index.html").read_text()
     devices = json.loads((SITE / "devices.json").read_text())["devices"]
     all_models = models(devices)
+    tested = tested_memories()
+    check_lgs_guide(all_models)
+    counts = article_counts(all_models)
+    values["MEMORY_MATRIX"] = memory_matrix(tested)
+    # The Corsair page counts its models from devices.json, in English and in its translations.
+    corsair = [m for m in all_models if m["brand"] == "Corsair"]
+    for kind, key in (("mouse", "MICE"), ("keyboard", "KEYBOARDS"), ("receiver", "RECEIVERS")):
+        values[f"CORSAIR_{key}"] = str(sum(m["kind"] == kind for m in corsair))
+    snippets = check_snippet(
+        "index.html",
+        re.search(r"<title>(.*?)</title>", index_html).group(1),
+        re.search(r'<meta name="description" content="([^"]*)">', index_html).group(1),
+    )
     rows = rows_of(index_html)
     if problems := misplaced_supported(index_html, all_models):
         sys.exit("The catalogue of index.html is wrong:\n  " + "\n  ".join(problems))
@@ -1283,8 +1457,11 @@ def main() -> None:
                 "WANTED": wanted(all_models),
             }
         elif page.name in ARTICLES:
-            title, text = ARTICLES[page.name]
+            title, text = (t.format_map(counts) for t in ARTICLES[page.name])
+            snippets += check_snippet(page.name, title, text)
             extra = {"TITLE": esc(title), "DESCRIPTION": esc(text)}
+            if page.name == "logitech-onboard-memory.html":
+                extra |= onboard_guide(all_models, tested)
         elif page.name == "press.html":
             extra = press(all_models, index_html)
         elif page.name in ("index.html", "privacy.html"):
@@ -1352,7 +1529,8 @@ def main() -> None:
             assert brand in disclaimer_text, f"{code}: the translated footer does not say it is not affiliated with {brand}"
         for page in TRANSLATED:
             rel = f"{code.lower()}/{slugs[code][page]}"
-            title_text, description_text = tr[f"title {page}"], tr[f"description {page}"]
+            title_text, description_text = (tr[f"{what} {page}"].format_map(counts) for what in ("title", "description"))
+            snippets += check_snippet(rel, title_text, description_text)
             found = []
 
             def transform(text: str) -> str:
@@ -1380,6 +1558,8 @@ def main() -> None:
         problems += [f"{code}.txt: @{k} is not used by any page: remove it" for k in unused]
     if problems:
         sys.exit("The translations are out of step with the English pages:\n  " + "\n  ".join(problems))
+    if snippets:
+        sys.exit("Titles and descriptions too long for search results:\n  " + "\n  ".join(snippets))
 
     for name in ("style.css", "main.js", "devices.json"):
         shutil.copy(SITE / name, out / name)
