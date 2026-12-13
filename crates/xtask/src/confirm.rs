@@ -4,8 +4,8 @@
 //!   cargo xtask confirm --memory-format 4:255 --issue 40    a Logitech memory format (profile format:sector size)
 //!
 //! It refuses what PeriHub does not know or has confirmed already, adds the entry to
-//! `perihub-core/src/confirmed.rs` (sorted, one per line), runs `cargo xtask gen` so the catalogue,
-//! README, docs and website follow, and adds the CHANGELOG line under "## Unreleased".
+//! `perihub-core/src/confirmed.rs` (sorted, one per line), adds its row to the Supported group of site/index.html (siterow.rs), runs `cargo xtask gen` so the
+//! catalogue, README, docs and website follow, and adds the CHANGELOG line under "## Unreleased".
 //!
 //!   cargo xtask confirm 1532:00b7 --issue 40 --report ISSUE_BODY.md
 //!
@@ -19,6 +19,7 @@ use perihub_core::confirmed;
 use perihub_core::mouse::{WRITABLE_PROFILE_FORMATS, WRITABLE_SECTOR_SIZES};
 
 use crate::catalog::{self, Device, Source};
+use crate::siterow;
 use crate::transcript;
 
 const TABLE_PATH: &str = "crates/perihub-core/src/confirmed.rs";
@@ -317,6 +318,18 @@ pub fn run(args: &[String]) -> Result<(), String> {
         add_changelog_line(&read(CHANGELOG_PATH)?.replace("\r\n", "\n"), &changelog_line(&request, &label))?;
     fs::write(root.join(TABLE_PATH), table_source).map_err(|e| format!("{TABLE_PATH}: {e}"))?;
     fs::write(root.join(CHANGELOG_PATH), changelog).map_err(|e| format!("{CHANGELOG_PATH}: {e}"))?;
+    // The website lists a supported device in its Supported group (site/build.py checks it).
+    if let Target::Usb { vendor_id, product_id } = request.target {
+        let os = report.as_deref().and_then(|r| fs::read_to_string(r).ok()).and_then(|b| siterow::os_of_report(&b));
+        let devices = catalog::devices();
+        let device = devices
+            .iter()
+            .find(|d| d.vendor_id == vendor_id && d.product_ids.contains(&product_id))
+            .ok_or("the device is not in the catalogue")?;
+        let index = read(crate::site::PATH)?.replace("\r\n", "\n");
+        let index = siterow::add_row(&index, device.brand, &device.name, device.kind, os)?;
+        fs::write(root.join(crate::site::PATH), index).map_err(|e| format!("{}: {e}", crate::site::PATH))?;
+    }
     regenerate()?;
     println!(
         "confirmed {label} (issue #{}): {TABLE_PATH}, {CHANGELOG_PATH} and the generated files are updated",
