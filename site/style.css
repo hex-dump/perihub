@@ -364,6 +364,15 @@ details summary:hover { color: var(--accent); }
 .foot-links ul { list-style: none; margin: 0; padding: 0; }
 .foot-links li { margin-bottom: var(--space-2); }
 .foot-links a { color: var(--text); text-decoration: none; }
+.foot-langs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: 0.9rem; }
+.foot-langs-title { color: var(--muted); }
+.foot-langs ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); list-style: none; margin: 0; padding: 0; }
+.foot-langs a, .foot-langs [aria-current] { display: inline-block; padding: 0.4rem 0; }
+.foot-langs a { color: var(--text); text-decoration: none; }
+.foot-langs a:hover { color: var(--accent-2); text-decoration: underline; }
+.foot-langs [aria-current] { color: var(--muted); font-weight: 650; }
+/* The WebP wrapper must not take part in the layout: the image inside sits where it sat. */
+picture { display: contents; }
 .foot-links a:hover { color: var(--accent-2); text-decoration: underline; }
 .disclaimer { margin: 0; padding-top: var(--space-5); border-top: 1px solid var(--line); }
 
