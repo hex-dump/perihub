@@ -250,6 +250,9 @@ Pied de page
 @7a46d768 Discussions
 <a href="https://github.com/hex-dump/perihub/discussions">Discussions</a>
 
+@7878098b Discord
+<a href="https://discord.gg/ZPCj57N6VP">Discord</a>
+
 @ce5198af Report a problem
 <a href="https://github.com/hex-dump/perihub/issues">Signaler un problème</a>
 

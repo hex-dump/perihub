@@ -34,6 +34,7 @@
   <a href="docs/devices.md">🖱️ Devices</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
+  <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
   <a href="https://hex-dump.github.io/perihub/press.html">📰 Press kit</a>
 </p>
 
