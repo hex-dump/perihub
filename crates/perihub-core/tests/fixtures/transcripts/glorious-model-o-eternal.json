@@ -1,0 +1,41 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "3794",
+    "product_id": "a000",
+    "name": "Glorious Model O Eternal"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.13.0 on linux x86_64",
+  "source": "issue #279 (and its duplicate #280), test report of a Glorious Model O Eternal (PeriHub 0.13.0 on linux x86_64), the transcript as the report holds it",
+  "notes": [
+    "Sensor byte 0x18 (libratbag knows 06, 08, 0b, 0e, 0f), polling code 01, four DPI slots on (f0) with raw 07 0f 1f 3f, slot 2 in use (24): 800/1600/3200/6400 DPI as DPI/100 - 1."
+  ],
+  "expect": {
+    "firmware": "1009",
+    "readable": true,
+    "problem": null,
+    "settings": {
+      "dpi_levels": [
+        800,
+        1600,
+        3200,
+        6400
+      ],
+      "polling_hz": 125
+    },
+    "active_dpi": 2,
+    "limits": {
+      "dpi": null,
+      "polling_hz": []
+    }
+  },
+  "events": [
+    {"op":"feature_set","data":"05 01 00 00 00 00"},
+    {"op":"feature_get","report_id":5,"data":"05 01 31 30 30 39"},
+    {"op":"feature_set","data":"05 11 00 00 00 00"},
+    {"op":"feature_get","report_id":4,"data":"04 11 00 00 00 00 00 00 64 18 01 24 f0 07 0f 1f 3f 00 00 00 00 00 00 00 00 00 00 00 00 ff a4 0d 26 b4 ff ff 26 26 18 b3 0a ff 00 ff ff 46 00 00 ff ff ff ff ff 03 43 00 44 2a e3 95 43 07 ff 00 00 ff 00 a5 ff 00 ff 00 00 ff 00 ff 7f 00 ff 00 8b ff 00 43 44 00 ff 00 00 00 ff 00 00 00 ff ff ff 00 00 ff ff ff ff ff fa 00 ff ff 00 00 ff 00 00 ff 00 00 43 ff 00 00 00 ff 00 01 43 41 ff 00 00 00 00"}
+  ]
+}

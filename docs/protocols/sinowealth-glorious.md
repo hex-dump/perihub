@@ -92,6 +92,8 @@ The mouse answers with its configuration, **123 to 167 bytes** depending on the 
 | 29–52 | Colour of each DPI slot, 3 bytes each |
 | 53 onwards | Lighting effects and their colours (RGB or RBG depending on the model; `ff` in byte 53 means no LEDs), then on longer blocks the lift-off distance and unknown data |
 
+Byte 9 is `18` on the Model O Eternal (issue #279), a value libratbag does not list. Its four slots on (byte 12 `f0`, byte 11 `24`: 4 on, slot 2 in use) hold `07 0f 1f 3f`, which is 800, 1600, 3200, 6400 DPI as `(DPI / 100) − 1` and not the 700, 1500, 3100, 6300 of `DPI / 100`, so PeriHub shows that mouse with the first. Libratbag reads an unknown sensor as `DPI / 100`. The highest DPI of that sensor and whether its polling codes are the same (`01` here, 125 Hz by libratbag's map) are not known, so a mouse with an unlisted sensor byte is shown and never changed.
+
 The **bit order** of bytes 10 and 11 follows C bit-fields on the compilers libratbag is built with: the first field
 is in the low 4 bits. The dumps in the issues above agree. At 1000 Hz byte 10 reads `04`. In issue #1444, byte 11
 `25` (5 slots on, slot 2 in use) goes with byte 12 `e0`, where bits 0–4 are clear: 5 slots on. Reversed, the count
