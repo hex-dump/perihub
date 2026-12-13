@@ -12,6 +12,7 @@ import { blindText } from "./blind";
 import { colorName } from "./g300";
 import { inEnglish, t, type MessageKey } from "./i18n/index.svelte";
 import type { Answer, Probed, Target } from "./reportWizard";
+import { lightsDrivable } from "./logitechFeatures";
 import type { CheckResult } from "./machineReport";
 
 export type { CheckResult };
@@ -163,6 +164,8 @@ const WHY = {
   blind: "settings.wizard.save.why.blind",
   asleep: "settings.wizard.save.why.asleep",
   lightingOn: "settings.wizard.save.why.lightingOn",
+  lightMemory: "settings.wizard.save.why.lightMemory",
+  lightsRam: "settings.wizard.save.why.lightsRam",
 } satisfies Record<string, MessageKey>;
 
 type Dpi = { min: number; max: number; step: number; list: number[] };
@@ -392,7 +395,11 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
 }
 
 function receiverPlan({ receiver, device }: Extract<Target, { type: "logitech" }>, p: Probed): PlanResult {
-  if (device.read_only || !device.dpi || device.onboard) return { none: WHY.readOnly };
+  if (device.read_only) return { none: WHY.readOnly };
+  // A keyboard PeriHub drives is not read-only: the test has no change for it, and the report must not say it has none
+  // because PeriHub only reads it (issue #253). One that saves its startup effects and light timers has a page for that.
+  if (!device.dpi && lightsDrivable(device)) return { none: p.live?.light_memory ? WHY.lightMemory : WHY.lightsRam };
+  if (!device.dpi || device.onboard) return { none: WHY.readOnly };
   if (!receiver.open_slots.includes(device.slot)) return { none: WHY.asleep };
   if (!p.live || p.live.dpi === null) return { none: WHY.notRead };
   const caps: Dpi = device.dpi;
