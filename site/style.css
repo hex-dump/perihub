@@ -593,6 +593,64 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
   .dev-table tr:not([hidden]) ~ tr:not([hidden]) > td { border-top: 0; }
 }
 
+/* Model and brand pages: the breadcrumb (PeriHub › brand › model). */
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 0.6ch; list-style: none; padding: 0; margin: 0; }
+.crumbs li + li::before { content: "›"; margin-right: 0.6ch; color: var(--faint); }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+.crumbs [aria-current] { color: var(--text); }
+
+/* Brand pages: how many models at each level, then the models by level and kind. */
+.tally { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.tally a { display: inline-flex; align-items: center; padding: 0.2rem 0; color: var(--muted); text-decoration: none; }
+.tally a:hover { color: var(--text); }
+.tally b { margin-right: 0.5ch; color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.brand-level { scroll-margin-top: calc(var(--header-h) + var(--space-4)); }
+.brand-level + .brand-level { margin-top: var(--space-7); padding-top: var(--space-6); border-top: 1px solid var(--line); }
+.brand-level .level-head h2 { display: flex; align-items: center; margin: 0; font-size: 1.35rem; }
+.brand-level .level-head .led { margin-right: var(--space-3); }
+.brand-level .count, .kind-head .count, .by-brand .count { margin-left: 0.6ch; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.kind-head { margin: var(--space-5) 0 var(--space-3); font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.brand-level .dev-table { margin-top: var(--space-2); }
+.brand-foot { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-7); }
+.brand-foot h2 { font-size: 1.35rem; }
+.brand-foot p { color: var(--muted); }
+.brand-foot h2 ~ h2 { margin-top: var(--space-6); }
+.read-more { list-style: none; padding: 0; margin: 0; }
+.read-more li + li { margin-top: var(--space-2); }
+
+/* Main page: the link from each brand of the device list to its page, and the list of brand pages. */
+.brand-all { margin: var(--space-1) 0 var(--space-2); font-size: 0.9rem; }
+.brand-all a { color: var(--accent-2); }
+.by-brand { margin-top: var(--space-6); }
+.by-brand h3 { margin: 0 0 var(--space-3); font-size: 1rem; color: var(--muted); font-weight: 600; }
+.by-brand a, .brand-foot .models a { display: inline-flex; align-items: baseline; }
+
+/* Richer model pages: what PeriHub changes, notes, test reports. */
+.more-block + .more-block { margin-top: var(--space-7); }
+.more-block h2 { font-size: 1.35rem; }
+.set-table { width: 100%; max-width: 62rem; border-collapse: collapse; }
+.set-table th, .set-table td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-5) var(--space-3) 0; border-top: 1px solid var(--line); }
+.set-table thead th { padding-top: 0; border-top: 0; font-size: 0.88rem; font-weight: 500; color: var(--faint); }
+.set-table tbody th { width: 28%; font-weight: 600; color: var(--text); }
+.set-table td { color: #c8cdd8; }
+.set-after { margin: var(--space-4) 0 0; max-width: 70ch; font-size: 0.93rem; color: var(--muted); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--space-6); }
+.notes p { max-width: 62ch; color: var(--muted); }
+.notes p b { color: var(--text); }
+.reports { display: grid; gap: var(--space-5); list-style: none; padding: 0; margin: 0; max-width: 70ch; }
+.reports li { padding-left: var(--space-4); border-left: 2px solid var(--line-strong); }
+.reports p { margin: 0; color: var(--muted); }
+.report-where { margin-bottom: var(--space-1) !important; font-size: 0.9rem; color: var(--faint) !important; }
+.report-where a { color: var(--accent-2); }
+@media (max-width: 44rem) {
+  .brand-foot { grid-template-columns: 1fr; gap: var(--space-6); }
+  .set-table, .set-table tbody, .set-table tr, .set-table th, .set-table td { display: block; width: auto; }
+  .set-table thead { display: none; }
+  .set-table tbody th { width: auto; padding: var(--space-3) 0 var(--space-1); }
+  .set-table td { padding: 0 0 var(--space-3); border-top: 0; }
+}
+
 /* Windows High Contrast and other forced colours: the LEDs keep an outline, the levels stay written. */
 @media (forced-colors: active) {
   .led { border: 1px solid CanvasText; }

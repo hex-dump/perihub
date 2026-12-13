@@ -357,19 +357,43 @@ def model_title(m: dict) -> str:
 TESTED_SHORT = {
     "devices/steelseries-rival-700-rival-710.html": "a user's report read it on Windows; no DPI or polling rate change is confirmed yet",
 }
+# Search engines cut a description at about 160 characters: the build stops if one is longer.
+DESCRIPTION_MAX = 160
+# The words that open a sentence about one model's own data: a sentence cut short keeps them.
+LABELS = ("On this model PeriHub offers: ", "Particular to this model: ")
+
+
+def clip(sentence: str, room: int) -> str:
+    """The sentence cut at its last comma, semicolon or colon (outside brackets) that leaves at most `room` characters,
+    ending with a full stop; empty when no cut fits. A label such as "Particular to this model: " is never left alone."""
+    label = next((l for l in LABELS if sentence.startswith(l)), "")
+    body = sentence[len(label):].rstrip(".")
+    cuts, depth = [], 0
+    for i, ch in enumerate(body):
+        depth += ch == "(" or -(ch == ")")
+        if depth == 0 and ch in ",;:" and body[i + 1 : i + 2] == " ":
+            cuts.append(i)
+            if ch == ":":  # what follows a colon explains what comes before it: no cut inside it
+                break
+    for at in reversed(cuts):
+        text = f"{label}{body[:at]}."
+        if len(text) <= room and len(body[:at].split()) >= 2:
+            return text
+    return ""
 
 
 def description(m: dict, row: dict | None) -> str:
     """The level said honestly, then what PeriHub does with the model (the sentences of its row on the main page, and
-    what is particular to the model). About 160 characters: the closing words go first when it is long, and a sentence
-    that limits what the model can do is never dropped."""
+    what is particular to the model), in at most DESCRIPTION_MAX characters. The first sentence, which says what PeriHub
+    does, comes whole or cut at a comma; then, when there is room, the sentences that limit what the model can do, then
+    the others, all in their order. The closing words come last, if they fit."""
     level = m["level"]
     if level == "supported":
         where = TESTED_ON.get(m["page"])
         if m["page"] in TESTED_SHORT:
             state = f"supported, {TESTED_SHORT[m['page']]}."
         elif where:
-            state = f"supported, tested on real hardware {where}."
+            state = f"supported, tested {where}."
         else:
             state = "supported, tested on real hardware."
     else:
@@ -380,30 +404,34 @@ def description(m: dict, row: dict | None) -> str:
             "recognized": "not supported yet, PeriHub sends nothing to it.",
         }[level]
     sentences = []
-    own = ""  # what applies to this model alone, from its own data
     if m["brand"] == "Razer" and m.get("note"):
         # The row of the main page counts the whole family ("76 mice", "on 27 of them"): the note says what this model has.
-        own = f"On this model PeriHub offers: {m['note']}."
-    elif row and level not in ("by_memory_format", "recognized"):
-        text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
-        if row["count"] > 1 and not row["name"].startswith("Devices on"):
-            # A row shared by several models speaks of them together: on one model's page it speaks of that model.
-            text = re.sub(r"\b(They|they|Their|their|them)\b", lambda w: {"They": "It", "they": "it", "Their": "Its", "their": "its", "them": "it"}[w.group(0)], text)
-        text = text.replace("; battery on the wireless ones", "; the battery if it is wireless")
-        sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
-    note = f"Particular to this model: {m['note']}." if m.get("note") and not own else ""
+        sentences = [f"On this model PeriHub offers: {m['note']}."]
+    else:
+        if row and level not in ("by_memory_format", "recognized"):
+            text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
+            if row["count"] > 1 and not row["name"].startswith("Devices on"):
+                # A row shared by several models speaks of them together: on one model's page it speaks of that model.
+                text = re.sub(r"\b(They|they|Their|their|them)\b", lambda w: {"They": "It", "they": "it", "Their": "Its", "their": "its", "them": "it"}[w.group(0)], text)
+            text = text.replace("; battery on the wireless ones", "; the battery if it is wireless")
+            sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
+        if m.get("note"):
+            sentences.append(f"Particular to this model: {m['note']}.")
+    head = f"{full_name(m)}: {state}"
+    assert len(head) <= DESCRIPTION_MAX, f"{full_name(m)}: the name and level alone are longer than {DESCRIPTION_MAX} characters"
     limits = re.compile(r"\b(only|not|never|nothing|cannot|until|read-only|without|wait)\b", re.I)
+    if sentences and len(f"{head} {sentences[0]}") > DESCRIPTION_MAX:
+        sentences[0] = clip(sentences[0], DESCRIPTION_MAX - len(head) - 1)
+    kept = {0} if sentences and sentences[0] else set()
+    length = lambda chosen: len(" ".join([head, *(sentences[i] for i in sorted(chosen))]))
+    for i in sorted(range(1, len(sentences)), key=lambda i: not limits.search(sentences[i])):
+        if length(kept | {i}) <= DESCRIPTION_MAX:
+            kept.add(i)
+    text = " ".join([head, *(sentences[i] for i in sorted(kept))])
     app = vendor_app(m)
-    closings = [f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source.", ""]
-    head, kept = f"{full_name(m)}: {state}", []
-    for i, sentence in enumerate(sentences):
-        if len(" ".join([head, *kept, sentence])) <= 150 or limits.search(sentence) or not kept:
-            kept.append(sentence)
-    body = " ".join([head, *kept, *([own] if own else []), *([note] if note else [])])
-    for closing in closings:
-        text = f"{body} {closing}".strip()
-        if len(text) <= 165:
-            break
+    for closing in (f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source."):
+        if len(f"{text} {closing}") <= DESCRIPTION_MAX:
+            return f"{text} {closing}"
     return text
 
 
@@ -459,10 +487,253 @@ def related(m: dict, all_models: list) -> str:
         f"        <h2>Other {esc(m['brand'])} models handled the same way</h2>\n"
         f'        <ul class="models">\n{items}\n        </ul>\n'
         '        <div class="buttons">\n'
+        f'          <a class="btn" href="%%ROOT%%{brand_page(m["brand"])}"><span class="btn-text"><span class="btn-title">All {esc(m["brand"])} models</span></span></a>\n'
         '          <a class="btn" href="%%ROOT%%#devices"><span class="btn-text"><span class="btn-title">The full device list</span></span></a>\n'
         '          <a class="btn" href="%%ROOT%%help-test.html"><span class="btn-text"><span class="btn-title">Wanted: testers</span></span></a>\n'
         "        </div>\n      </div>\n    </section>"
     )
+
+
+# ---------------------------------------------------------------- brand pages, breadcrumbs and the richer model pages
+
+# site/device-pages.json: the text of each brand page, and the facts some model pages add (settings, notes, test reports).
+DEVICE_PAGES = SITE / "device-pages.json"
+# The order of the levels on a brand page.
+LEVEL_ORDER = ["supported", "by_memory_format", "experimental", "read_only", "recognized"]
+KIND_PLURALS = {"mouse": "Mice", "keyboard": "Keyboards", "receiver": "Receivers"}
+ISSUES = "https://github.com/hex-dump/perihub/issues/"
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def brand_page(brand: str) -> str:
+    return f"devices/{slug(brand)}.html"
+
+
+def load_device_pages(all_models: list) -> dict:
+    """site/device-pages.json, checked against devices.json: a brand or model it names must exist, every brand needs its
+    text, and each block has the fields the pages use."""
+    data = json.loads(DEVICE_PAGES.read_text())
+    brands = {m["brand"] for m in all_models}
+    names = {full_name(m) for m in all_models}
+    problems = [f"brand {b!r} is not in devices.json" for b in data["brands"] if b not in brands]
+    problems += [f"brand {b!r} has no text" for b in sorted(brands) if not data["brands"].get(b, {}).get("intro")]
+    for brand, info in data["brands"].items():
+        for article in info.get("articles", []):
+            if not (SITE / article).is_file():
+                problems.append(f"{brand}: {article} is not a page of site/")
+    for name, more in data["models"].items():
+        if name not in names:
+            problems.append(f"model {name!r} is not in devices.json (the name is the brand and the model, as on its page)")
+            continue
+        unknown = set(more) - {"settings", "notes", "reports"}
+        if unknown:
+            problems.append(f"{name}: unknown blocks {sorted(unknown)}")
+        for row in more.get("settings", {}).get("rows", []):
+            if len(row) != 2:
+                problems.append(f"{name}: a settings row needs two cells: {row}")
+        for note in more.get("notes", []):
+            if not note.get("title") or not note.get("text"):
+                problems.append(f"{name}: a note needs a title and its text")
+        for report in more.get("reports", []):
+            if "issue" in report and not isinstance(report["issue"], int):
+                problems.append(f"{name}: issue {report['issue']!r} is not a number")
+            if not report.get("where") or not report.get("text"):
+                problems.append(f"{name}: a report needs where and text")
+    pages = {m["page"] for m in all_models}
+    problems += [f"{brand_page(b)} would replace a model page" for b in brands if brand_page(b) in pages]
+    if problems:
+        sys.exit("site/device-pages.json is wrong:\n  " + "\n  ".join(problems))
+    return data
+
+
+def json_ld(data: dict) -> str:
+    text = json.dumps(data, indent=2, ensure_ascii=False).replace("</", "<\\/")
+    return '  <script type="application/ld+json">\n' + "\n".join("  " + line for line in text.splitlines()) + "\n  </script>"
+
+
+def software_application(index_html: str, version: str) -> dict:
+    """The SoftwareApplication of the main page, the one description of PeriHub as an app, for the other pages."""
+    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', index_html, re.S):
+        data = json.loads(block)
+        if data.get("@type") == "SoftwareApplication":
+            data.pop("@context")
+            assert "aggregateRating" not in data and "review" not in data, "PeriHub has no ratings to show"
+            return {**data, "softwareVersion": version}
+    sys.exit("index.html has no SoftwareApplication data")
+
+
+def crumbs(trail: list) -> tuple:
+    """(the visible breadcrumb, its BreadcrumbList): trail is [(name, site path)], the last one the page itself."""
+    items = []
+    for i, (name, path) in enumerate(trail):
+        if i == len(trail) - 1:
+            items.append(f'<li><span aria-current="page">{esc(name)}</span></li>')
+        else:
+            items.append(f'<li><a href="%%ROOT%%{path}">{esc(name)}</a></li>')
+    visible = f'        <nav class="crumbs" aria-label="Breadcrumb"><ol>{"".join(items)}</ol></nav>'
+    data = {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": name, "item": BASE_URL + path} for i, (name, path) in enumerate(trail)
+        ],
+    }
+    return visible, data
+
+
+def more_about(m: dict, more: dict | None) -> str:
+    """The richer part of a model page, from site/device-pages.json: what PeriHub changes, notes, test reports."""
+    if not more:
+        return ""
+    out = ['    <section class="section device-more">\n      <div class="wrap">']
+    settings = more.get("settings")
+    if settings:
+        head = settings.get("head", ["Setting", "What you can set"])
+        rows = "".join(f'<tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in settings["rows"])
+        out.append(
+            f'        <div class="more-block">\n          <h2>{settings["title"]}</h2>\n'
+            f'          <table class="set-table"><thead><tr><th scope="col">{head[0]}</th><th scope="col">{head[1]}</th></tr></thead>'
+            f"<tbody>{rows}</tbody></table>"
+            + (f'\n          <p class="set-after">{settings["after"]}</p>' if settings.get("after") else "")
+            + "\n        </div>"
+        )
+    notes = more.get("notes", [])
+    if notes:
+        cols = "\n".join(
+            "          <div>\n            <h2>" + n["title"] + "</h2>\n" + "".join(f"            <p>{p}</p>\n" for p in n["text"]) + "          </div>"
+            for n in notes
+        )
+        out.append(f'        <div class="more-block notes">\n{cols}\n        </div>')
+    reports = more.get("reports", [])
+    if reports:
+        items = []
+        for r in reports:
+            source = f'<a href="{ISSUES}{r["issue"]}">Issue #{r["issue"]}</a> · ' if "issue" in r else ""
+            items.append(f'            <li><p class="report-where">{source}{r["where"]}</p><p>{r["text"]}</p></li>')
+        out.append(
+            '        <div class="more-block">\n          <h2>Test reports</h2>\n          <ol class="reports" role="list">\n'
+            + "\n".join(items)
+            + "\n          </ol>\n        </div>"
+        )
+    out.append("      </div>\n    </section>")
+    return "\n".join(out)
+
+
+def kinds_of(models: list) -> str:
+    """"mice and keyboards", "mice" or "keyboards": what a brand makes, receivers aside."""
+    kinds = [w for k, w in (("mouse", "mice"), ("keyboard", "keyboards")) if any(m["kind"] == k for m in models)]
+    return " and ".join(kinds) or "receivers"
+
+
+def brand_values(brand: str, models: list, info: dict, rows: dict, others: list) -> dict:
+    """What the brand template (site/templates/brand.html) needs, for one brand."""
+    by_level = {level: [m for m in models if m["level"] == level] for level in LEVEL_ORDER}
+    kinds = kinds_of(models)
+    count_words = {
+        "supported": "supported",
+        "by_memory_format": "by memory format",
+        "experimental": "experimental",
+        "read_only": "read-only",
+        "recognized": "recognized only",
+    }
+    tally = "".join(
+        f'<li><a href="#{slug(level)}"><span class="led {LEVELS[level][1]}" aria-hidden="true"></span><b>{len(found)}</b> {count_words[level]}</a></li>'
+        for level, found in by_level.items()
+        if found
+    )
+    sections = []
+    for level, found in by_level.items():
+        if not found:
+            continue
+        label, led, means = LEVELS[level]
+        if level == "by_memory_format":
+            means += ' <a href="%%ROOT%%#logitech">How the memory format decides</a>.'
+        parts = [
+            f'        <section class="brand-level" id="{slug(level)}" aria-labelledby="{slug(level)}-title">',
+            f'          <div class="level-head"><h2 id="{slug(level)}-title"><span class="led {led}" aria-hidden="true"></span>{label}<span class="count">{len(found)}</span></h2><p>{means}</p></div>',
+        ]
+        if level == "supported":
+            trs = []
+            for m in found:
+                row = rows.get(m["name"])
+                what = row["does"] if row else ""
+                who = f'<span class="dev-credit">{credit(m)}</span>' if credit(m) else ""
+                trs.append(
+                    f'<tr><th scope="row"><span class="dev-name"><a href="%%ROOT%%{m["page"]}">{esc(m["name"])}</a></span>'
+                    f'<span class="dev-sub">{KINDS[m["kind"]]}</span></th><td><span class="dev-does">{what}</span>{who}</td></tr>'
+                )
+            parts.append(f'          <table class="dev-table"><caption class="visually-hidden">{esc(brand)}, supported</caption><tbody>{"".join(trs)}</tbody></table>')
+        else:
+            for kind in ("mouse", "keyboard", "receiver"):
+                of = [m for m in found if m["kind"] == kind]
+                if not of:
+                    continue
+                chips = "".join(f'<li><a href="%%ROOT%%{m["page"]}">{esc(m["name"])}</a></li>' for m in of)
+                parts.append(f'          <h3 class="kind-head">{KIND_PLURALS[kind]}<span class="count">{len(of)}</span></h3>')
+                parts.append(f'          <ul class="models">{chips}</ul>')
+        parts.append("        </section>")
+        sections.append("\n".join(parts))
+    titles = {"g-hub-alternative.html": "G HUB alternative", "logitech-mouse-linux.html": "Logitech mouse on Linux",
+              "logitech-gaming-software-alternative.html": "Logitech Gaming Software alternative",
+              "steelseries-gg-alternative.html": "SteelSeries GG alternative", "razer-synapse-alternative.html": "Razer Synapse alternative",
+              "corsair-icue-alternative.html": "Corsair iCUE alternative"}
+    reads = "".join(f'<li><a href="%%ROOT%%{a}">{titles[a]}</a></li>' for a in info.get("articles", []))
+    chips = "".join(f'<li><a href="%%ROOT%%{brand_page(b)}">{esc(b)}</a></li>' for b in others)
+    more = (f'            <h2>More about {esc(brand)}</h2>\n            <ul class="read-more" role="list">{reads}</ul>\n' if reads else "")
+    counts = ", ".join(f"{len(found)} {count_words[level]}" for level, found in by_level.items() if found)
+    title = f"{brand} {kinds}: support on Windows and Linux | PeriHub"
+    if len(title) > 70:
+        title = f"{brand} {kinds} | PeriHub"
+    if len(models) == 1:
+        text = f"{brand}: the one {KINDS[models[0]['kind']].lower()} PeriHub recognizes is {counts.split(' ', 1)[1]}. What it can do on Windows and Linux."
+    else:
+        text = f"The {len(models)} {brand} models PeriHub recognizes, by level: {counts}. What each one can do on Windows and Linux."
+    if len(text) > DESCRIPTION_MAX:
+        text = f"The {len(models)} {brand} models PeriHub recognizes, by level: {counts}."
+    assert len(text) <= DESCRIPTION_MAX, f"{brand}: the description is too long"
+    trail, ld = crumbs([("PeriHub", ""), (brand, brand_page(brand))])
+    return {
+        "TITLE": esc(title),
+        "DESCRIPTION": esc(text),
+        "CRUMBS": trail,
+        "JSON_LD": json_ld({"@context": "https://schema.org", **ld}),
+        "EYEBROW": esc(plural(len(models), "model", "models")),
+        "H1": esc(f"{brand} {kinds} in PeriHub"),
+        "LEAD": info["intro"],
+        "TALLY": f'        <ul class="tally" role="list" aria-label="Models by level">{tally}</ul>',
+        "LEVEL_SECTIONS": "\n".join(sections),
+        "MORE": more,
+        "OTHER_BRANDS": f'<ul class="models">{chips}</ul>',
+    }
+
+
+def link_brands(index_html: str, all_models: list) -> str:
+    """The main page's device list with a link to the brand's page at the end of each brand, and the list of brand pages
+    after it (%%BRAND_PAGES%%)."""
+    brands = sorted({m["brand"] for m in all_models}, key=str.lower)
+    count = {b: sum(m["brand"] == b for m in all_models) for b in brands}
+    end = index_html.index('class="finder-empty"')
+    starts = [m.start() for m in re.finditer(r'<details class="brand-row">', index_html[:end])]
+    for i in reversed(range(len(starts))):
+        segment = index_html[starts[i] : starts[i + 1] if i + 1 < len(starts) else end]
+        brand = html.unescape(re.search(r'<span class="brand-name">([^<]+)</span>', segment).group(1))
+        if brand not in count:
+            continue
+        close = segment.rfind("</details>")
+        body_end = starts[i] + segment.rfind("</div>", 0, close)
+        link = f'<p class="brand-all"><a href="{brand_page(brand)}">All {count[brand]} {esc(brand)} models, by level</a></p>\n                '
+        index_html = index_html[:body_end] + link + index_html[body_end:]
+    chips = "".join(f'<li><a href="{brand_page(b)}">{esc(b)}<span class="count">{count[b]}</span></a></li>' for b in brands)
+    nav = (
+        '<nav class="by-brand" aria-labelledby="by-brand-title">\n'
+        '          <h3 id="by-brand-title">Every model of one brand, on one page</h3>\n'
+        f'          <ul class="models">{chips}</ul>\n'
+        "        </nav>"
+    )
+    assert "%%BRAND_PAGES%%" in index_html, "index.html lacks %%BRAND_PAGES%% after the device list"
+    return index_html.replace("%%BRAND_PAGES%%", nav)
 
 
 def wanted(all_models: list) -> str:
@@ -747,7 +1018,7 @@ class Scan(HTMLParser):
         self.stack.pop()
 
 
-def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list) -> None:
+def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list, brand_of: dict) -> None:
     problems = []
     scans = {}
     for page in sorted(out.rglob("*.html")):
@@ -781,6 +1052,15 @@ def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: l
             problems.append(f"{page} was not written")
         if f'href="{page}"' not in main_page:
             problems.append(f"index.html does not link to {page}")
+    # Each brand page is reached from the main page and from the page of every model of the brand.
+    for page, brand in brand_of.items():
+        if brand not in scans:
+            problems.append(f"{brand} was not written")
+        elif page in scans and f'href="../{brand}"' not in (out / page).read_text():
+            problems.append(f"{page} does not link to {brand}")
+    for brand in set(brand_of.values()):
+        if f'href="{brand}"' not in main_page:
+            problems.append(f"index.html does not link to {brand}")
     help_test = (out / "help-test.html").read_text()
     for page in wanted_pages:
         if f'href="{page}"' not in help_test:
@@ -867,6 +1147,9 @@ def main() -> None:
     for brand in {d["brand"] for d in devices}:
         assert brand in disclaimer, f"the footer of index.html does not say it is not affiliated with {brand}"
     values.update(SITE_URL=BASE_URL, DISCLAIMER=disclaimer)
+    device_pages = load_device_pages(all_models)
+    software = software_application(index_html, values["VERSION"])
+    index_html = link_brands(index_html, all_models)
 
     if out.exists():
         shutil.rmtree(out)
@@ -920,9 +1203,18 @@ def main() -> None:
             "%%RELATED%%": related(m, all_models),
         }.items():
             body = body.replace(key, chunk)
+        trail, trail_ld = crumbs([("PeriHub", ""), (m["brand"], brand_page(m["brand"])), (m["name"], m["page"])])
+        for key, chunk in {
+            "%%CRUMBS%%": trail,
+            "%%MORE%%": more_about(m, device_pages["models"].get(full)),
+            "%%JSON_LD%%": json_ld({"@context": "https://schema.org", "@graph": [trail_ld, software]}),
+        }.items():
+            body = body.replace(key, chunk)
+        text = description(m, row)
+        assert len(text) <= DESCRIPTION_MAX, f"{full}: its description has {len(text)} characters: {text}"
         extra = {
             "TITLE": esc(model_title(m)),
-            "DESCRIPTION": esc(description(m, row)),
+            "DESCRIPTION": esc(text),
             "KIND": KINDS[m["kind"]],
             "BRAND": esc(m["brand"]),
             "FULL_NAME": esc(full),
@@ -932,6 +1224,17 @@ def main() -> None:
         }
         text = render(body, page_values(m["page"], "../", **extra), missing, "../")
         (out / m["page"]).write_text(text)
+
+    brand_template = (SITE / "templates" / "brand.html").read_text()
+    brands = sorted({m["brand"] for m in all_models}, key=str.lower)
+    for brand in brands:
+        of = [m for m in all_models if m["brand"] == brand]
+        found = brand_values(brand, of, device_pages["brands"][brand], rows, [b for b in brands if b != brand])
+        body = brand_template
+        for key in ("CRUMBS", "JSON_LD", "LEAD", "TALLY", "LEVEL_SECTIONS", "MORE", "OTHER_BRANDS"):
+            body = body.replace(f"%%{key}%%", found.pop(key))
+        text = render(body, page_values(brand_page(brand), "../", **found), missing, "../")
+        (out / brand_page(brand)).write_text(text)
 
     # The translated pages: the English page with its texts changed, and the links to the other translated pages followed.
     keep = {m["name"] for m in all_models} | {full_name(m) for m in all_models} | {"GitHub", "PeriHub"}
@@ -988,7 +1291,7 @@ def main() -> None:
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
     )
-    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages)
+    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages, {m["page"]: brand_page(m["brand"]) for m in all_models})
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 
 
