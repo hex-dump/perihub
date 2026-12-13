@@ -5,8 +5,8 @@
 <h1 align="center">PeriHub</h1>
 
 <p align="center">
-  <b>Free, open source app for gaming mice and keyboards.</b><br>
-  Instead of G HUB, GG, iCUE and Synapse. <b>Windows and Linux.</b>
+  <b>One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse.</b><br>
+  Free and open source, for <b>Windows and Linux</b>. No account, no telemetry.
 </p>
 
 <p align="center">
@@ -20,6 +20,7 @@
 <p align="center">
   <b>⬇️ Download:</b>
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_x64-setup.exe">Windows installer</a> ·
+  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_amd64.deb">.deb</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub-0.13.0-1.x86_64.rpm">.rpm</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_x86_64.flatpak">Flatpak</a> ·
@@ -32,10 +33,17 @@
   <a href="https://hex-dump.github.io/perihub/">🌐 Website</a> ·
   <a href="docs/devices.md">🖱️ Devices</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a>
+  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
+  <a href="https://hex-dump.github.io/perihub/press.html">📰 Press kit</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
+
+PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
+
+- **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->11<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Nothing to sign in to.** No account, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
 
@@ -51,7 +59,7 @@
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count all -->350<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->248<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -100,7 +108,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 
 ## Quick start
 
-1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows; the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
+1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows, or PeriHub from the [Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327); the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
 2. **Quit the maker's app** (G HUB, GG, iCUE, Synapse…) and turn off its autostart: two programs talking to the same device get in each other's way.
 3. **Open PeriHub**: your devices appear in the sidebar. Not there? Its **Send a report** page helps you ask for them.
 
@@ -141,7 +149,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -335,6 +343,12 @@ Get the file for your system from the [releases page](https://github.com/hex-dum
 **Verify a download** (releases from the first one with build provenance on): `gh attestation verify FILE -R hex-dump/perihub` checks that GitHub Actions built the file from this repository. The release also has `SHA256SUMS.txt` (`sha256sum -c --ignore-missing SHA256SUMS.txt`), and `.sig` files that PeriHub's updater checks. See [code signing](CODE_SIGNING.md).
 
 ### Windows
+
+**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
+
+**With winget**: `winget install hex-dump.PeriHub` installs the same installer as below.
+
+**With the installer**:
 
 1. Download `PeriHub_…_x64-setup.exe` and run it.
 2. The installer is not code-signed yet ([code signing policy](CODE_SIGNING.md)). If SmartScreen blocks it, click **More info → Run anyway**.
@@ -558,4 +572,4 @@ PeriHub is free. If it spared you an official app and you'd like to say thanks, 
 
 The notices of the projects PeriHub takes code or data from are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which comes with every package.
 
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA or EVision; product names belong to their owners.
+PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery or YJX; product names belong to their owners and are used only to describe compatibility.

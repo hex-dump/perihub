@@ -109,6 +109,10 @@ ARTICLES = {
 }
 
 
+# The press kit (press.html): its numbers come from the same tables as the device list, and its logo files from the app.
+PRESS_FILES = {"press/perihub-logo.svg": "app/icon.svg", "press/perihub-logo.png": "app/src-tauri/icons/icon.png"}
+
+
 def size(n: int) -> str:
     return f"{n / 1_000_000:.1f} MB"
 
@@ -493,6 +497,40 @@ def wanted(all_models: list) -> str:
     return "\n".join(out)
 
 
+def press(all_models: list, index_html: str) -> dict:
+    """The values of the press kit. Receivers are counted apart: the one number a writer copies is mice and keyboards,
+    the same one the top of the main page gives, and the build stops if the two disagree."""
+    devices = [m for m in all_models if m["kind"] != "receiver"]
+    count = lambda level: sum(m["level"] == level for m in devices)
+    shown = re.search(r"<!-- generated: count mouse\+keyboard -->(\d+)<!-- end generated -->", index_html)
+    assert shown and int(shown.group(1)) == len(devices), (
+        f"index.html says {shown and shown.group(1)} mice and keyboards, devices.json has {len(devices)}: run cargo xtask gen"
+    )
+    assert sum(count(level) for level in LEVELS) == len(devices), "a level of devices.json is missing from LEVELS"
+    supported = sorted((m for m in devices if m["level"] == "supported"), key=lambda m: full_name(m).lower())
+    items = "\n".join(f'              <li><a href="{m["page"]}">{esc(full_name(m))}</a></li>' for m in supported)
+    return {
+        "TITLE": "Press kit: facts, screenshots and logo | PeriHub",
+        "DESCRIPTION": (
+            "Descriptions ready to copy, the facts, what is tested and what is experimental, full-size screenshots and the logo "
+            "of PeriHub, a free, open-source app for gaming mice and keyboards."
+        ),
+        "P_DEVICES": str(len(devices)),
+        "P_MICE": str(sum(m["kind"] == "mouse" for m in devices)),
+        "P_KEYBOARDS": str(sum(m["kind"] == "keyboard" for m in devices)),
+        "P_RECEIVERS": str(sum(m["kind"] == "receiver" for m in all_models)),
+        "P_BRANDS": str(len({m["brand"] for m in devices})),
+        "P_SUPPORTED": str(count("supported")),
+        "P_BY_FORMAT": str(count("by_memory_format")),
+        "P_EXPERIMENTAL": str(count("experimental")),
+        "P_READ_ONLY": str(count("read_only")),
+        "P_RECOGNIZED": {0: "", 1: "One more model is recognized, but PeriHub sends nothing to it yet. "}.get(
+            count("recognized"), f"{count('recognized')} more models are recognized, but PeriHub sends nothing to them yet. "
+        ),
+        "P_SUPPORTED_LIST": items,
+    }
+
+
 # ---------------------------------------------------------------- the pages in other languages
 
 # The five pages written for a search (the alternatives to the makers' apps) exist in these languages, as site/<code>/<slug>.html.
@@ -858,6 +896,8 @@ def main() -> None:
         elif page.name in ARTICLES:
             title, text = ARTICLES[page.name]
             extra = {"TITLE": esc(title), "DESCRIPTION": esc(text)}
+        elif page.name == "press.html":
+            extra = press(all_models, index_html)
         elif page.name in ("index.html", "privacy.html"):
             root = ""  # these two write their own links
         source = index_html if page.name == "index.html" else page.read_text()
@@ -938,6 +978,9 @@ def main() -> None:
         shutil.copy(shot, out / "screenshots" / shot.name)
     shutil.copy(ROOT / "docs" / "social-preview.png", out / "social-preview.png")
     shutil.copy(ROOT / "app" / "src-tauri" / "icons" / "64x64.png", out / "icon.png")
+    for name, source in PRESS_FILES.items():
+        (out / name).parent.mkdir(exist_ok=True)
+        shutil.copy(ROOT / source, out / name)
     # robots.txt is read only at the root of hex-dump.github.io, outside this site, so there is none here.
     # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
     pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
