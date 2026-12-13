@@ -1,0 +1,102 @@
+name: winget
+
+# Once a release is published (not a draft, not a pre-release): a pull request to microsoft/winget-pkgs
+# that adds the new version of hex-dump.PeriHub, made by Komac from the NSIS installer of the release.
+# Komac reads the previous manifests from winget-pkgs, keeps their metadata (description, PrivacyUrl,
+# tags…), analyses the installer for the new ones and takes the release notes from GitHub.
+#
+# Submitting needs WINGET_TOKEN: a classic token of the hex-dump account with only the public_repo
+# scope (fine-grained tokens cannot open pull requests on winget-pkgs). Komac pushes a branch to the
+# hex-dump/winget-pkgs fork and opens the pull request from it; a moderator still reviews it.
+#
+# A dry run (by hand, or for a pull request that changes this file) builds the manifests and prints
+# them without submitting anything, with the read-only GITHUB_TOKEN.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.13.1
+        required: true
+      dry_run:
+        description: Only print the manifests, submit nothing
+        type: boolean
+        default: true
+  pull_request:
+    paths: [.github/workflows/winget.yml]
+
+permissions: {}
+
+concurrency:
+  group: winget-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+env:
+  KOMAC_VERSION: 2.17.2
+  # From the SHA256SUMS of Komac's release, checked when it was pinned.
+  KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+
+jobs:
+  update:
+    name: hex-dump.PeriHub on winget
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read        # the release's files and notes
+    steps:
+      - name: Komac
+        run: |
+          archive="komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/$archive"
+          echo "$KOMAC_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/komac"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/komac"
+          echo "$RUNNER_TEMP/komac" >> "$GITHUB_PATH"
+
+      - name: Version and installer
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          # A pull request tries the latest release, which is already on winget: only a dry run.
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          version="${TAG#v}"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/PeriHub_${version}_x64-setup.exe"
+          # The installer must be on the release before Komac downloads it.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+            | grep -qx "PeriHub_${version}_x64-setup.exe" \
+            || { echo "::error::$TAG has no PeriHub_${version}_x64-setup.exe"; exit 1; }
+          {
+            echo "version=$version"
+            echo "url=$url"
+            echo "release_notes=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Dry run
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          URL: ${{ steps.release.outputs.url }}
+          NOTES: ${{ steps.release.outputs.release_notes }}
+        run: komac update hex-dump.PeriHub --version "$VERSION" --urls "$URL" --release-notes-url "$NOTES" --dry-run
+
+      - name: Submit to winget-pkgs
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+          URL: ${{ steps.release.outputs.url }}
+          NOTES: ${{ steps.release.outputs.release_notes }}
+        run: |
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::The WINGET_TOKEN secret is missing: a classic token of hex-dump with the public_repo scope."
+            exit 1
+          fi
+          komac update hex-dump.PeriHub --version "$VERSION" --urls "$URL" --release-notes-url "$NOTES" --submit
+          echo "Pull request for hex-dump.PeriHub $VERSION opened on microsoft/winget-pkgs." >> "$GITHUB_STEP_SUMMARY"
