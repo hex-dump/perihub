@@ -3063,7 +3063,7 @@
       "brand": "Razer",
       "name": "DeathAdder Chroma",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-chroma.html",
       "usb_ids": [
         "1532:0043"
@@ -3071,6 +3071,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "Hamza-beta",
+        "issue": 285
       },
       "note": "DPI up to 10000, polling rate; brightness of logo and scroll wheel"
     },

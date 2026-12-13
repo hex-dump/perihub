@@ -529,7 +529,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga 2014 | `1532:0040` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate |
 | Naga Hex | `1532:0041` | interface 0 | 🧪 Experimental | polling rate |
 | Abyssus | `1532:0042` | interface 0 | 🧪 Experimental | polling rate |
-| DeathAdder Chroma | `1532:0043` | interface 0 | 🧪 Experimental | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
+| DeathAdder Chroma | `1532:0043` | interface 0 | ✅ Supported | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
 | Mamba Chroma (Wired) | `1532:0044` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate shown; battery shown |
 | Mamba Tournament Edition | `1532:0046` | interface 0 | 🧪 Experimental | DPI up to 16000; brightness of backlight |
 | Orochi (Wired) | `1532:0048` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel |
