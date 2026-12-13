@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Builds the website into OUT_DIR with the links and sizes of the latest release.
 
-Usage: gh release view --json tagName,assets > release.json
+Usage: gh release view --json tagName,assets,publishedAt > release.json
        python3 site/build.py release.json OUT_DIR
 
 Besides the pages in site/, it writes one page per model (devices/<brand>-<model>.html, from
-site/devices.json and site/templates/device.html), and checks the result: every internal link and
+site/devices.json and site/templates/device.html), turns the screenshots into WebP (needs cwebp, Pillow or ffmpeg;
+the Website workflow installs the `webp` package, and PERIHUB_REQUIRE_WEBP=1 makes a missing encoder an error), and checks the result: every internal link and
 fragment resolves, every tag is closed, no placeholder is left, and the sitemap lists every page.
 """
 
 import hashlib
 import html
 import json
+import os
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -695,6 +698,109 @@ def hreflang_links(page: str, slugs: dict) -> str:
     return "".join(f'  <link rel="alternate" hreflang="{code}" href="{url}">\n' for code, url in links)
 
 
+# ---------------------------------------------------------------- images, language links, sitemap dates
+
+
+def webp_encoder():
+    """A function (source png, target webp) from whatever the machine has, or None. The Website workflow installs
+    cwebp (the `webp` package of Ubuntu); Pillow or ffmpeg do on a developer's machine."""
+    if shutil.which("cwebp"):
+        return lambda src, dst: subprocess.run(
+            ["cwebp", "-quiet", "-q", "82", "-m", "6", "-alpha_q", "100", str(src), "-o", str(dst)], check=True
+        )
+    try:
+        from PIL import Image
+
+        return lambda src, dst: Image.open(src).save(dst, "WEBP", quality=82, method=6)
+    except ImportError:
+        pass
+    if shutil.which("ffmpeg"):
+        return lambda src, dst: subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-c:v", "libwebp", "-quality", "82", "-compression_level", "6", str(dst)],
+            check=True,
+        )
+    return None
+
+
+def make_webp(shots: Path) -> set:
+    """Writes a .webp beside each screenshot of the output. The PNG stays: it is the fallback of the page and what the press kit offers."""
+    encode = webp_encoder()
+    if encode is None:
+        if os.environ.get("PERIHUB_REQUIRE_WEBP"):
+            sys.exit("no WebP encoder: install cwebp (Ubuntu: apt-get install webp) or Pillow")
+        print("note: no WebP encoder (cwebp, Pillow or ffmpeg) found: the pages keep their PNG screenshots", file=sys.stderr)
+        return set()
+    done = set()
+    for png in sorted(shots.glob("*.png")):
+        target = png.with_suffix(".webp")
+        encode(png, target)
+        if target.stat().st_size >= png.stat().st_size:
+            target.unlink()  # not smaller: keep the PNG only
+            continue
+        done.add(png.name)
+    return done
+
+
+def with_pictures(text: str, webp: set) -> str:
+    """<picture> with the WebP and, as the <img> inside, the PNG that browsers without WebP (and the width and height) keep."""
+
+    def one(m: re.Match) -> str:
+        if posixpath.basename(m.group(1)) not in webp:
+            return m.group(0)
+        return f'<picture><source srcset="{m.group(1)[:-4]}.webp" type="image/webp">{m.group(0)}</picture>'
+
+    return re.sub(r'<img src="((?:\.\./)?screenshots/[\w-]+\.png)"[^>]*>', one, text)
+
+
+def with_social_tags(text: str, page: str) -> str:
+    """og:image and the Twitter card on a page that has neither (privacy.html writes its own head)."""
+    if 'property="og:image"' in text:
+        return text
+    title = re.search(r"<title>(.*?)</title>", text, re.S).group(1)
+    description = re.search(r'<meta name="description" content="([^"]*)">', text).group(1)
+    url = BASE_URL + ("" if page == "index.html" else page)
+    tags = (
+        '  <meta property="og:type" content="website">\n'
+        f'  <meta property="og:title" content="{title}">\n'
+        f'  <meta property="og:description" content="{description}">\n'
+        f'  <meta property="og:url" content="{url}">\n'
+        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=2">\n'
+        '  <meta name="twitter:card" content="summary_large_image">\n'
+    )
+    return re.sub(r"(  <link rel=\"canonical\"[^\n]*\n)", lambda m: m.group(1) + tags, text, count=1)
+
+
+def with_footer_languages(text: str, rel: str, group: dict, slugs: dict, labels: dict) -> str:
+    """Language links in the footer of every page, which work without JavaScript. A page with translations links to its own
+    versions. Another page links to the translated versions of the G HUB alternative page, the way into each language."""
+    here = posixpath.dirname(rel) or "."
+    names = {"en": "English", **LANGS}
+    if rel in group:
+        code, page = group[rel]
+        title, targets = labels[code], alternates(page, slugs)
+    else:
+        hub = TRANSLATED[0]
+        title, targets = "G HUB alternative in", {code: f"{code.lower()}/{slugs[code][hub]}" for code in LANGS}
+        code = "en"
+    items = []
+    for lang, path in targets.items():
+        if lang == code and rel in group:
+            items.append(f'<li><span aria-current="page">{names[lang]}</span></li>')
+        else:
+            items.append(f'<li><a href="{posixpath.relpath(path, here)}" hreflang="{lang}" lang="{lang}">{names[lang]}</a></li>')
+    block = f'      <nav class="foot-langs" aria-label="{esc(title)}"><span class="foot-langs-title">{esc(title)}</span><ul>{"".join(items)}</ul></nav>\n'
+    return re.sub(r'(      <p class="small disclaimer">)', lambda m: block + m.group(1), text, count=1)
+
+
+def git_date(*paths: str) -> str | None:
+    """The date (YYYY-MM-DD) of the last commit that touched one of these paths, or None outside a checkout with history."""
+    try:
+        done = subprocess.run(["git", "log", "-1", "--format=%cs", "--", *paths], cwd=ROOT, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def join_names(names: list, last: str) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" {last} " + names[-1]
 
@@ -983,10 +1089,53 @@ def main() -> None:
         shutil.copy(ROOT / source, out / name)
     # robots.txt is read only at the root of hex-dump.github.io, outside this site, so there is none here.
     # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
+    webp = make_webp(out / "screenshots")
+    group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in TRANSLATED}
+    group.update({page: ("en", page) for page in TRANSLATED})
+    labels = {"en": "Language", **{code: tr["switch"] for code, tr in languages.items()}}
+    for path in sorted(out.rglob("*.html")):
+        rel = path.relative_to(out).as_posix()
+        text = with_social_tags(path.read_text(), rel)
+        text = with_pictures(text, webp)
+        path.write_text(with_footer_languages(text, rel, group, slugs, labels))
     pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
-    urls = "".join(f"  <url><loc>{BASE_URL}{'' if page == 'index.html' else page}</loc></url>\n" for page in pages)
+    # <lastmod>: the day of the last commit to the page's source (the shared header, footer and style are left out: they would
+    # date every page alike). Pages that show the latest release or the device list also change with them.
+    published = (release.get("publishedAt") or "")[:10] or None
+    data_date = git_date("site/devices.json", "site/templates/device.html")
+    dates = {}
+
+    def shows_release(name: str) -> bool:
+        return bool(re.search(r"<!--include get-->|%%(?:VERSION|\w+_URL|\w+_SIZE)%%", (SITE / name).read_text()))
+
+    def lastmod(page: str) -> str:
+        if page.startswith("devices/"):
+            found = [published, data_date]
+        else:
+            code, english = group.get(page, (None, page))
+            found = [git_date(f"site/{english}")]
+            if code and code != "en":
+                found.append(git_date(f"site/i18n/{code.lower()}.txt"))
+            if english in ("index.html", "help-test.html", "press.html"):
+                found.append(data_date)  # their lists and counts come from the device tables
+            if shows_release(english):
+                found.append(published)
+        date = max(filter(None, found), default=None)
+        return f"<lastmod>{date}</lastmod>" if date else ""
+
+    def alternate_links(page: str) -> str:
+        if page not in group:
+            return ""
+        _, english = group[page]
+        links = [*alternates(english, slugs).items(), ("x-default", english)]
+        return "".join(f'<xhtml:link rel="alternate" hreflang="{code}" href="{BASE_URL}{path}"/>' for code, path in links)
+
+    urls = ""
+    for page in pages:
+        urls += f"  <url><loc>{BASE_URL}{'' if page == 'index.html' else page}</loc>{lastmod(page)}{alternate_links(page)}</url>\n"
     (out / "sitemap.xml").write_text(
-        f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{urls}</urlset>\n'
     )
     check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages)
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
