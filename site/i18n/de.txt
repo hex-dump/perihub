@@ -250,6 +250,9 @@ Fußzeile
 @7a46d768 Discussions
 <a href="https://github.com/hex-dump/perihub/discussions">Diskussionen</a>
 
+@7878098b Discord
+<a href="https://discord.gg/ZPCj57N6VP">Discord</a>
+
 @ce5198af Report a problem
 <a href="https://github.com/hex-dump/perihub/issues">Problem melden</a>
 
@@ -258,6 +261,9 @@ Fußzeile
 
 @ddae875f Privacy policy
 <a href="%%ROOT%%privacy.html">Datenschutzerklärung</a>
+
+@d53be505 Press kit
+<a href="%%ROOT%%press.html">Pressemappe</a>
 
 @3a4be715 Alternatives
 Alternativen

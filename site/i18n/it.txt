@@ -250,6 +250,9 @@ Piè di pagina
 @7a46d768 Discussions
 <a href="https://github.com/hex-dump/perihub/discussions">Discussioni</a>
 
+@7878098b Discord
+<a href="https://discord.gg/ZPCj57N6VP">Discord</a>
+
 @ce5198af Report a problem
 <a href="https://github.com/hex-dump/perihub/issues">Segnala un problema</a>
 
@@ -258,6 +261,9 @@ Piè di pagina
 
 @ddae875f Privacy policy
 <a href="%%ROOT%%privacy.html">Informativa sulla privacy</a>
+
+@d53be505 Press kit
+<a href="%%ROOT%%press.html">Kit per la stampa</a>
 
 @3a4be715 Alternatives
 Alternative
