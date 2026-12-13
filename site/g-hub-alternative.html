@@ -71,14 +71,16 @@
         </div>
         <ol class="levels" role="list">
           <li class="level lv-ok">
-            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">3</span></h3>
+            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">4</span></h3>
             <p class="level-means">Tested on real hardware.</p>
             <ul class="models">
               <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO</a></li>
               <li><a href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless</a></li>
               <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy keyboard</a></li>
             </ul>
             <p class="level-note">The G502 HERO is tested on Windows and on Linux. Users confirmed the G502 X Wireless (with its cable) and the G300 on their own mice, on Windows; nobody has saved to either on Linux yet.</p>
+            <p class="level-note">A user confirmed the G213 Prodigy keyboard on Windows, in <a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>. PeriHub sends its lighting: one colour for the whole keyboard or for each of its five areas, off, breathing, colour cycle and waves, with the time and brightness of the effects. The keyboard cannot report its lighting back and PeriHub stores nothing in it: unplug it to get its own lighting again. PeriHub does not open it on Linux yet.</p>
           </li>
           <li class="level lv-dep">
             <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse <span class="count">28</span></h3>
@@ -95,18 +97,17 @@
             <p class="level-note">A format already tested on another mouse counts as supported, such as the G502 X PLUS's format 5. A format PeriHub can write but nobody has tried is experimental, and newer formats stay read-only.</p>
           </li>
           <li class="level lv-test">
-            <h3><span class="led test" aria-hidden="true"></span>Experimental <span class="count">7</span></h3>
+            <h3><span class="led test" aria-hidden="true"></span>Experimental <span class="count">6</span></h3>
             <p class="level-means">Recognized, nobody has tried it yet.</p>
             <ul class="models">
               <li><a href="%%ROOT%%devices/logitech-g600.html">G600</a></li>
               <li><a href="%%ROOT%%devices/logitech-g500s.html">G500s</a></li>
               <li><a href="%%ROOT%%devices/logitech-g700s.html">G700s</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy keyboard</a></li>
               <li><a href="%%ROOT%%devices/logitech-lightspeed-receiver.html">LIGHTSPEED receiver</a></li>
               <li><a href="%%ROOT%%devices/logitech-logi-bolt-receiver.html">Logi Bolt receiver</a></li>
               <li><a href="%%ROOT%%devices/logitech-unifying-receiver.html">Unifying receiver</a></li>
             </ul>
-            <p class="level-note">On the G213 Prodigy keyboard PeriHub changes the lighting, on Windows. Devices on a Logi Bolt or Unifying receiver (MX Master, MX Anywhere, MX Keys) get a page with battery and DPI; only the DPI of those without onboard memory can be changed.</p>
+            <p class="level-note">Devices on a Logi Bolt or Unifying receiver (MX Master, MX Anywhere, MX Keys) get a page with battery and DPI; only the DPI of those without onboard memory can be changed.</p>
           </li>
           <li class="level lv-ro">
             <h3><span class="led ro" aria-hidden="true"></span>Read-only <span class="count">3</span></h3>

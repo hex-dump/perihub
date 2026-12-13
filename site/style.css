@@ -465,6 +465,7 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
 .level-means { margin: 0 0 var(--space-3); font-size: 0.92rem; color: var(--muted); }
 .level .models { margin-bottom: var(--space-3); }
 .level-note { margin: 0; font-size: 0.93rem; color: var(--muted); }
+.level-note + .level-note { margin-top: 0.75rem; }
 .level .models a { white-space: nowrap; }
 /* One level alone does not stretch across the page. */
 .levels:has(> li:only-child), .levels:has(> li:only-child) ~ .board-foot { max-width: 40rem; }

@@ -421,21 +421,18 @@ Apex 3 TKL renkleri saklamaz, GG ile de saklamaz. PeriHub klavyeyi görür görm
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Evet, Apex 3 TKL için. Tepkisel aydınlatma ve makro tuşları, PeriHub'ın kurmayı önerdiği isteğe bağlı bir udev kuralı gerektirir; neye izin verdiğine dair bir uyarıyla birlikte.
 
-@ac83ce76 PeriHub recognizes 26 Corsair mice, 23 C
-PeriHub <b>26 Corsair fare, 23 Corsair klavye</b> ve 6 alıcı tanır. Henüz hiçbir Corsair cihazı gerçek donanımda denenmedi; bu yüzden PeriHub onları okur ve tek bir renk deneyebilir. Bugün iCUE'nin yerini tutmaz.
-
+@fa6125fe PeriHub recognizes %%CORSAIR_MICE%% Cors
+PeriHub <b>%%CORSAIR_MICE%% Corsair fare, %%CORSAIR_KEYBOARDS%% Corsair klavye</b> ve %%CORSAIR_RECEIVERS%% alıcı tanır. Bir fare gerçek donanımda doğrulandı: <a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a>. PeriHub her Corsair cihazında cihazın bildirdiklerini okur ve tek bir renk deneyebilir. Bugün iCUE'nin yerini tutmaz.
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub, deneysel bir Corsair M65 RGB ULTRA'yı gösteriyor: okuduğu bilgiler ve deneysel aydınlatma
 
 @52222886 The page of an experimental Corsair mous
 Deneysel bir Corsair farenin sayfası (örnek değerler)
 
-@fe8d6b4c PeriHub reads the device and offers one 
-PeriHub cihazı okur ve oturum için tek bir renk sunar; birisi doğrulayana kadar bundan fazlasını yapmaz.
-
-@d5b7cdec Corsair support is written from the prot
-Corsair desteği, <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> ve <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>'da anlatılan protokolden, PeriHub'ın kendi sözcükleriyle ve kod kopyalamadan yazılmıştır. Gerçek bir Corsair cihazında doğrulanmamıştır.
-
+@360b9bd7 On the confirmed mouse as on the others,
+PeriHub doğrulanan farede de diğerlerinde olduğu gibi cihazı okur ve oturum için tek bir renk sunar; bundan fazlasını yapmaz.
+@3251adec Corsair support is written from the prot
+Corsair desteği, <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> ve <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>'da anlatılan protokolden, PeriHub'ın kendi sözcükleriyle ve kod kopyalamadan yazılmıştır. Şimdiye kadar gerçek donanımda tek bir cihaz doğrulandı: bir sahibi SCIMITAR ELITE WIRELESS SE'yi Windows'ta test etti.
 @96fe6de7 What it does and does not do
 Ne yapar, ne yapmaz
 
@@ -481,9 +478,8 @@ PeriHub bugün iCUE'nin yerini alabilir mi?
 @b5ccf619 No. For Corsair it reads the device and 
 Hayır. Corsair için cihazı okur ve bir oturum boyunca tek bir renk deneyebilir. DPI, tuşlar ve cihaz içi bellek sunulmaz.
 
-@866a8c5a PeriHub runs on Linux and recognizes the
-PeriHub Linux'ta çalışır ve Corsair modellerini iki sistemde de tanır, ancak henüz hiçbiri gerçek donanımda denenmedi.
-
+@c5a9d07a PeriHub runs on Linux and recognizes the
+PeriHub Linux'ta çalışır ve Corsair modellerini iki sistemde de tanır. Şimdiye kadar doğrulanan tek model olan SCIMITAR ELITE WIRELESS SE, Windows'ta test edildi; Linux'ta henüz kimse bir Corsair cihazı denemedi.
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 iCUE, OpenRGB veya ckb-next ile birlikte çalıştırabilir miyim?
 
@@ -604,15 +600,19 @@ Gerçek donanımda test edildi.
 @91a2845a Set by the memory format each mouse repo
 Her farenin bildirdiği bellek biçimine göre belirlenir.
 
-@93fdab8e <span class="led test" aria-hidden="true
-<span class="led test" aria-hidden="true"></span>Deneysel <span class="count">7</span>
+@d5df096c Supported 4
+<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">4</span>
 
+@1f3b0d02 A user confirmed the G213 Prodigy keyboa
+Bir kullanıcı G213 Prodigy klavyeyi Windows'ta doğruladı (<a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>). PeriHub aydınlatmasını gönderir: tüm klavye veya beş bölgesinin her biri için bir renk, kapalı, nefes alma, renk döngüsü ve dalgalar, efektlerin süresi ve parlaklığıyla birlikte. Klavye aydınlatmasını geri bildiremez ve PeriHub ona hiçbir şey kaydetmez: fişten çekildiğinde kendi aydınlatmasına döner. PeriHub onu Linux'ta henüz açmaz.
+
+@9e7ee8a7 Experimental 6
+<span class="led test" aria-hidden="true"></span>Deneysel <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Tanınıyor, henüz kimse denemedi.
 
-@a6055bca On the G213 Prodigy keyboard PeriHub ch
-G213 Prodigy klavyede PeriHub, Windows'ta aydınlatmayı değiştirir. Logi Bolt veya Unifying alıcısındaki cihazlar (MX Master, MX Anywhere, MX Keys) pil ve DPI içeren bir sayfa alır; yalnızca cihaz içi belleği olmayanların DPI'ı değiştirilebilir.
-
+@a41bbe49 Devices on a Logi Bolt or Unifying recei
+Logi Bolt veya Unifying alıcısındaki cihazlar (MX Master, MX Anywhere, MX Keys) pil ve DPI içeren bir sayfa alır; yalnızca cihaz içi belleği olmayanların DPI'ı değiştirilebilir.
 @c7144b19 <span class="led ro" aria-hidden="true">
 <span class="led ro" aria-hidden="true"></span>Salt okunur <span class="count">3</span>
 
@@ -703,9 +703,14 @@ Windows ve Linux için ücretsiz, açık kaynaklı bir Corsair iCUE alternatifi
 @8f15aad4 Corsair devices in PeriHub
 PeriHub'daki Corsair cihazları
 
-@67067ee3 Some of the models. All 26 mice, 23 keyb
-Modellerden bazıları. 26 farenin, 23 klavyenin ve 6 alıcının tümü <a href="%%ROOT%%#devices">cihaz sayfasında</a> yer alır.
+@c8672e10 Some of the models. All %%CORSAIR_MICE%%
+Modellerden bazıları. %%CORSAIR_MICE%% farenin, %%CORSAIR_KEYBOARDS%% klavyenin ve %%CORSAIR_RECEIVERS%% alıcının tümü <a href="%%ROOT%%#devices">cihaz sayfasında</a> yer alır.
 
+@b9d123df Confirmed by an owner on real hardware.
+Bir sahibi tarafından gerçek donanımda doğrulandı.
+
+@092cab14 Tested on Windows through its wireless r
+Windows'ta kablosuz alıcısı üzerinden test edildi (<a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>): PeriHub ürün yazılımını, yoklama hızını, DPI'ı, pili ve 4 LED'ini okudu; aydınlatma tek bir renk aldı ve kapatılınca farenin kendi aydınlatmasına döndü. Linux'ta henüz kimse denemedi.
 @5bf6b78f Where Corsair support comes from
 Corsair desteği nereden geliyor
 

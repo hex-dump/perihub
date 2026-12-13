@@ -421,21 +421,18 @@ La Apex 3 TKL non memorizza i colori, nemmeno con GG. PeriHub li riapplica appen
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Sì, per la Apex 3 TKL. L'illuminazione reattiva e i tasti macro richiedono una regola udev facoltativa che PeriHub propone di installare, con un avviso su ciò che permette.
 
-@ac83ce76 PeriHub recognizes 26 Corsair mice, 23 C
-PeriHub riconosce <b>26 mouse Corsair, 23 tastiere Corsair</b> e 6 ricevitori. Nessun dispositivo Corsair è ancora stato provato su hardware reale, quindi PeriHub li legge e può provare un colore. Oggi non sostituisce iCUE.
-
+@fa6125fe PeriHub recognizes %%CORSAIR_MICE%% Cors
+PeriHub riconosce <b>%%CORSAIR_MICE%% mouse Corsair, %%CORSAIR_KEYBOARDS%% tastiere Corsair</b> e %%CORSAIR_RECEIVERS%% ricevitori. Un mouse è confermato su hardware reale, lo <a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a>. Su ogni dispositivo Corsair PeriHub legge quello che il dispositivo riporta e può provare un colore. Oggi non sostituisce iCUE.
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub mostra un Corsair M65 RGB ULTRA sperimentale: cosa ha letto e l'illuminazione sperimentale
 
 @52222886 The page of an experimental Corsair mous
 La pagina di un mouse Corsair sperimentale (valori di esempio)
 
-@fe8d6b4c PeriHub reads the device and offers one 
-PeriHub legge il dispositivo e offre un colore per la sessione, nient'altro, finché qualcuno non lo conferma.
-
-@d5b7cdec Corsair support is written from the prot
-Il supporto Corsair è scritto a partire dal protocollo descritto in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con parole proprie di PeriHub e senza copiare codice. Non è stato verificato su un dispositivo Corsair reale.
-
+@360b9bd7 On the confirmed mouse as on the others,
+Sul mouse confermato come sugli altri, PeriHub legge il dispositivo e offre un colore per la sessione, nient'altro.
+@3251adec Corsair support is written from the prot
+Il supporto Corsair è scritto a partire dal protocollo descritto in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con parole proprie di PeriHub e senza copiare codice. Finora un solo dispositivo è stato verificato su hardware reale: un proprietario ha provato lo SCIMITAR ELITE WIRELESS SE su Windows.
 @96fe6de7 What it does and does not do
 Cosa fa e cosa non fa
 
@@ -481,9 +478,8 @@ PeriHub può sostituire iCUE oggi?
 @b5ccf619 No. For Corsair it reads the device and 
 No. Per Corsair legge il dispositivo e può provare un colore per una sessione. DPI, tasti e memoria integrata non sono offerti.
 
-@866a8c5a PeriHub runs on Linux and recognizes the
-PeriHub funziona su Linux e riconosce i modelli Corsair su entrambi i sistemi, ma nessuno è ancora stato provato su hardware reale.
-
+@c5a9d07a PeriHub runs on Linux and recognizes the
+PeriHub funziona su Linux e riconosce i modelli Corsair su entrambi i sistemi. L'unico modello confermato finora, lo SCIMITAR ELITE WIRELESS SE, è stato provato su Windows; nessuno ha ancora provato un dispositivo Corsair su Linux.
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Posso usarlo insieme a iCUE, OpenRGB o ckb-next?
 
@@ -604,15 +600,19 @@ Testati su hardware reale.
 @91a2845a Set by the memory format each mouse repo
 Lo stabilisce il formato di memoria che ogni mouse dichiara.
 
-@93fdab8e Experimental 7
-<span class="led test" aria-hidden="true"></span>Sperimentali <span class="count">7</span>
+@d5df096c Supported 4
+<span class="led ok" aria-hidden="true"></span>Supportati <span class="count">4</span>
 
+@1f3b0d02 A user confirmed the G213 Prodigy keyboa
+Un utente ha confermato la tastiera G213 Prodigy su Windows, nella <a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>. PeriHub invia la sua illuminazione: un colore per tutta la tastiera o per ciascuna delle sue cinque zone, spenta, respiro, ciclo di colori e onde, con il tempo e la luminosità degli effetti. La tastiera non può riportare la sua illuminazione e PeriHub non vi salva nulla: scollegandola torna la sua illuminazione. Su Linux PeriHub non la apre ancora.
+
+@9e7ee8a7 Experimental 6
+<span class="led test" aria-hidden="true"></span>Sperimentali <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Riconosciuti, nessuno li ha ancora provati.
 
-@a6055bca On the G213 Prodigy keyboard PeriHub ch
-Sulla tastiera G213 Prodigy PeriHub cambia l'illuminazione, su Windows. I dispositivi su un ricevitore Logi Bolt o Unifying (MX Master, MX Anywhere, MX Keys) hanno una pagina con batteria e DPI; si possono cambiare solo i DPI di quelli senza memoria integrata.
-
+@a41bbe49 Devices on a Logi Bolt or Unifying recei
+I dispositivi su un ricevitore Logi Bolt o Unifying (MX Master, MX Anywhere, MX Keys) hanno una pagina con batteria e DPI; si possono cambiare solo i DPI di quelli senza memoria integrata.
 @c7144b19 Read-only 3
 <span class="led ro" aria-hidden="true"></span>Sola lettura <span class="count">3</span>
 
@@ -703,9 +703,14 @@ Un'alternativa a Corsair iCUE gratuita e open source, per Windows e Linux
 @8f15aad4 Corsair devices in PeriHub
 Dispositivi Corsair in PeriHub
 
-@67067ee3 Some of the models. All 26 mice, 23 keyb
-Alcuni dei modelli. Tutti i 26 mouse, le 23 tastiere e i 6 ricevitori sono nella <a href="%%ROOT%%#devices">pagina dei dispositivi</a>.
+@c8672e10 Some of the models. All %%CORSAIR_MICE%%
+Alcuni dei modelli. Tutti i %%CORSAIR_MICE%% mouse, le %%CORSAIR_KEYBOARDS%% tastiere e i %%CORSAIR_RECEIVERS%% ricevitori sono nella <a href="%%ROOT%%#devices">pagina dei dispositivi</a>.
 
+@b9d123df Confirmed by an owner on real hardware.
+Confermato da un proprietario su hardware reale.
+
+@092cab14 Tested on Windows through its wireless r
+Provato su Windows tramite il suo ricevitore wireless, nella <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>: PeriHub ha letto firmware, frequenza di polling, DPI, batteria e i suoi 4 LED, e l'illuminazione ha preso un colore ed è tornata a quella del mouse una volta spenta. Nessuno l'ha ancora provato su Linux.
 @5bf6b78f Where Corsair support comes from
 Da dove viene il supporto per Corsair
 

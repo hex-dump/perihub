@@ -1398,6 +1398,10 @@ def main() -> None:
     check_lgs_guide(all_models)
     counts = article_counts(all_models)
     values["MEMORY_MATRIX"] = memory_matrix(tested)
+    # The Corsair page counts its models from devices.json, in English and in its translations.
+    corsair = [m for m in all_models if m["brand"] == "Corsair"]
+    for kind, key in (("mouse", "MICE"), ("keyboard", "KEYBOARDS"), ("receiver", "RECEIVERS")):
+        values[f"CORSAIR_{key}"] = str(sum(m["kind"] == kind for m in corsair))
     snippets = check_snippet(
         "index.html",
         re.search(r"<title>(.*?)</title>", index_html).group(1),
