@@ -1,0 +1,311 @@
+{
+  "about": "Hand-written facts for the website's brand pages and for the richer model pages, read by site/build.py. Every fact here comes from the repository (docs/, crates/) or from a GitHub issue of the project, never from decompiling a maker's software. A brand or model that does not exist in site/devices.json stops the build. Text may hold <b>, <code> and <a href>.",
+  "brands": {
+    "Logitech": {
+      "intro": "PeriHub talks to most Logitech G mice, keyboards and receivers (LIGHTSPEED, Bolt, Unifying) over Logitech's HID++ protocol; the G300 and the G600 have protocols of their own. On a G mouse with onboard memory the level follows the memory format the mouse reports, not the model, so one test report moves every mouse with the same format. The older G9, G500 and G700 mice, made for Logitech Gaming Software, are read too.",
+      "articles": [
+        "g-hub-alternative.html",
+        "logitech-mouse-linux.html",
+        "logitech-gaming-software-alternative.html"
+      ]
+    },
+    "SteelSeries": {
+      "intro": "The Apex 3 TKL is the keyboard PeriHub was started for. The Apex Pro, 7, 7 TKL and 5 share one command set, documented by OpenRGB and apex-tux. SteelSeries mice cannot report their settings, so PeriHub sends each setting on its own and never writes their memory.",
+      "articles": [
+        "steelseries-gg-alternative.html"
+      ]
+    },
+    "Razer": {
+      "intro": "Razer support is written from facts in <a href=\"https://github.com/openrazer/openrazer\">OpenRazer</a>, with no code copied. Mice are handled on their USB cable: DPI, polling rate and the brightness of their lights, which the mouse stores by itself. Some keyboards can change their backlight, game mode and lighting effects; the others are read only.",
+      "articles": [
+        "razer-synapse-alternative.html"
+      ]
+    },
+    "Corsair": {
+      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back.",
+      "articles": [
+        "corsair-icue-alternative.html"
+      ]
+    },
+    "ASUS": {
+      "intro": "ROG and TUF mice, on their cable and through their own receiver, from <a href=\"https://github.com/libratbag/libratbag\">libratbag</a>'s description of the protocol. PeriHub reads the active profile and, as an experimental feature, changes its DPI levels, polling rate, button response, angle snapping and lighting.",
+      "articles": []
+    },
+    "EVision": {
+      "intro": "EVision makes the controller inside keyboards sold by many brands, such as the Redragon K580 and the Glorious GMMK TKL. They work on Windows only for now: on Linux the controller shares its interface with what you type, so PeriHub leaves it closed.",
+      "articles": []
+    },
+    "Pulsar": {
+      "intro": "Pulsar mice on a Sonix controller and the CrazyLight mice, from the MIT project <a href=\"https://github.com/packerlschupfer/pulsar-mouse-linux\">pulsar-mouse-linux</a>: DPI stages, polling rate, debounce time, angle snapping, ripple control and motion sync.",
+      "articles": []
+    },
+    "Cooler Master": {
+      "intro": "Lighting only: the mode, colour and brightness, from USB captures of Cooler Master's own app that users attached to OpenRGB's device requests.",
+      "articles": []
+    },
+    "Glorious": {
+      "intro": "Glorious mice with a cable, built on a SinoWealth controller, from libratbag: the DPI of each slot and the polling rate. They are read only on Windows for now. The GMMK TKL keyboard is listed under EVision, the maker of its controller.",
+      "articles": []
+    },
+    "Roccat": {
+      "intro": "Roccat Kone mice, read only: PeriHub shows the profile in use, the DPI of each slot and the polling rate, and changes nothing, because the sources disagree on what a write needs.",
+      "articles": []
+    },
+    "EVGA": {
+      "intro": "The X12 can change the colour and brightness of its lights as an experimental feature. The X20 is read only on its cable, and its wireless receiver is left out.",
+      "articles": []
+    },
+    "YJX": {
+      "intro": "YJX is a receiver id shared by many wireless mice, such as the MAMBASNAKE M4, the Rajin Blaze Claws and the EWEADN GS02 Pro. PeriHub reads the model, the DPI levels, the polling rate and the battery, and changes nothing.",
+      "articles": []
+    },
+    "Lamzu": {
+      "intro": "The Lamzu Atlantis speaks the same protocol as the Pulsar CrazyLight. It is read only: its vendor id is shared by mice of other brands, and only one small project has tried writing to it.",
+      "articles": []
+    },
+    "Wraith": {
+      "intro": "The Wraith W60 keyboard, read on a real board in a test report. Its key and side lighting can be changed as an experimental feature, on Windows only for now.",
+      "articles": []
+    },
+    "Artery": {
+      "intro": "Keyboards on Artery's W669 platform, whose USB id is shared by boards such as the AULA WIN60 HE. Their key and side lighting can be changed as an experimental feature, on Windows only for now.",
+      "articles": []
+    }
+  },
+  "models": {
+    "Logitech G502 HERO": {
+      "settings": {
+        "title": "What PeriHub changes on it",
+        "rows": [
+          [
+            "Profiles",
+            "5, each with the settings below"
+          ],
+          [
+            "DPI",
+            "Up to 5 levels from 100 to 25600 in steps of 50, the default level and the DPI Shift level"
+          ],
+          [
+            "Polling rate",
+            "125, 250, 500 or 1000 Hz"
+          ],
+          [
+            "Buttons",
+            "11 buttons, and a second layer while G-Shift is held"
+          ],
+          [
+            "Macros",
+            "Assigned to a button and stored with the profile"
+          ],
+          [
+            "Lighting",
+            "Logo and DPI indicator: off, fixed colour, breathing or colour cycle"
+          ]
+        ],
+        "after": "Everything in this table is written to the mouse's onboard memory."
+      },
+      "notes": [
+        {
+          "title": "Saved in the mouse, without G HUB",
+          "text": [
+            "Profiles, DPI, buttons, macros and lights stay in the mouse, so they keep working with PeriHub closed and on a computer that has never seen PeriHub or G HUB.",
+            "A G502 HERO that nothing was ever saved to has no profile list and uses its factory profiles. PeriHub's first save creates that list, with a copy of the factory profiles. Before every save PeriHub keeps a backup, and <b>Backups…</b> on the mouse page puts it back."
+          ]
+        },
+        {
+          "title": "On Linux",
+          "text": [
+            "The maintainer uses this mouse on Linux, and it is tested there as on Windows. The .deb and .rpm packages install a udev rule that opens the mouse for the user at the screen; with the AppImage or the Flatpak the rule is added by hand, as the README shows.",
+            "The mouse profile can follow the game in focus on Hyprland, KDE Plasma and GNOME."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 20,
+          "where": "PeriHub 0.5.5 on Linux",
+          "text": "A G502 HERO with newer firmware (U1 74.00.0005) stores each profile in 255 bytes instead of 256, and PeriHub refused to save to it. 0.6.2 added that layout and 0.6.3 the first save to a mouse with no profile list; the owner confirmed it worked."
+        },
+        {
+          "issue": 269,
+          "where": "PeriHub 0.12.0 on Linux",
+          "text": "The maintainer's mouse (firmware U1 27.03.0010) in the guided save test: the DPI of one level went from 3250 to 3300, was read back from the mouse and was put back."
+        }
+      ]
+    },
+    "Logitech G903 HERO": {
+      "settings": {
+        "title": "What PeriHub does with it",
+        "head": [
+          "Connection or feature",
+          "What PeriHub does"
+        ],
+        "rows": [
+          [
+            "USB cable",
+            "Reads it, and saves profiles (DPI levels, polling rate, the 12 buttons of each layer) as an experimental feature: <b>No warranty</b> box first, a backup, every write read back, undone after 15 seconds unless you keep it"
+          ],
+          [
+            "LIGHTSPEED receiver",
+            "Reads it and changes nothing, until a save with the cable is confirmed"
+          ],
+          [
+            "Lights",
+            "Its two zones are on feature <code>0x8071</code>: PeriHub shows each zone and the effects it offers, and never changes them. A save leaves the lighting as it is"
+          ]
+        ]
+      },
+      "notes": [
+        {
+          "title": "Its memory format",
+          "text": [
+            "Both G903 HERO reports show profile format 4, in 16 sectors of 255 bytes. Format 4 is laid out like formats 2 and 3 where PeriHub writes, and PeriHub saves it since 0.9.8, with the cable only. Nobody has confirmed a save yet: one report from a save with the cable makes format 4 tested for every mouse that uses it, and opens saving through the receiver too."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 22,
+          "where": "PeriHub 0.8.2 on Linux",
+          "text": "The first mouse read through a LIGHTSPEED receiver (<code>046d:c539</code>): firmware, 5 profiles, 12 buttons, DPI 100 to 25600 in steps of 50, polling rate and memory format."
+        },
+        {
+          "issue": 115,
+          "where": "PeriHub 0.9.7 on Windows",
+          "text": "Through the same receiver, with the full feature list. The tester confirmed the firmware, profiles, DPI levels, polling rate and buttons PeriHub showed; this report is where format 4 and the <code>0x8071</code> lights come from."
+        }
+      ]
+    },
+    "Logitech G305": {
+      "notes": [
+        {
+          "title": "What to know about the G305",
+          "text": [
+            "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, as an experimental feature that stops below 15% battery; with any other format it only reads.",
+            "libratbag found that a G305 refuses to read its profile list until something was saved to it. PeriHub reads that refusal as a mouse that was never saved to and shows its factory profiles. If the format is not a tested one, PeriHub does not create that list: save a profile once with G HUB or Logitech's Onboard Memory Manager first.",
+            "Nobody has sent a G305 test report yet, so its memory format is not known."
+          ]
+        }
+      ]
+    },
+    "SteelSeries Apex 3 TKL": {
+      "settings": {
+        "title": "What PeriHub changes on it",
+        "rows": [
+          [
+            "Lighting",
+            "8 zones: static, gradient, breathing, colour cycle, wave, reactive (the zone of each key you press lights up), the built-in rainbow, or off"
+          ],
+          [
+            "Brightness",
+            "0 to 100% in 17 steps, in step with SteelSeries + F11 and F12"
+          ],
+          [
+            "Key remapping",
+            "Any key, on the normal layer and on the layer you get while holding the SteelSeries key, shown in the layout PeriHub detects: ANSI, ISO, JIS or ABNT2"
+          ],
+          [
+            "Macros",
+            "A key such as SteelSeries + 1 can start a software macro, run by PeriHub"
+          ]
+        ]
+      },
+      "notes": [
+        {
+          "title": "What the keyboard keeps without GG",
+          "text": [
+            "Key remapping is saved in the keyboard, so it works without PeriHub. The lighting is not stored by the keyboard, with GG too: PeriHub sends it again as soon as it sees the keyboard, and waits in the tray with its window closed. Software macros need PeriHub running."
+          ]
+        },
+        {
+          "title": "On Linux",
+          "text": [
+            "Tested on Linux by the maintainer, as on Windows. PeriHub opens only interface 1 of the keyboard. Reactive lighting and macro keys need a second udev rule, which PeriHub offers to install with a warning: with it, every program running under your account can read what you type on this keyboard."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "where": "Firmware 3.0.4",
+          "text": "The maintainer's own keyboard, on Windows and on Linux."
+        }
+      ]
+    },
+    "SteelSeries Apex Pro": {
+      "settings": {
+        "title": "What PeriHub changes on it",
+        "rows": [
+          [
+            "Colours",
+            "One colour for the whole keyboard, or one for each group of keys (letters, number row, F1 to F12, navigation keys and arrows, number pad, modifiers, the other keys), and back to the keyboard's own lighting"
+          ],
+          [
+            "Display",
+            "Clear the OLED display, light every pixel, or show a test pattern"
+          ],
+          [
+            "Brightness",
+            "Read, and changed in tens of percent with a backup, a read-back and the 15-second undo. Nobody has reported a change yet"
+          ]
+        ],
+        "after": "The keyboard cannot report its colours, so PeriHub sends them one at a time under a warning. They are not saved: unplugging the keyboard brings its own lighting back."
+      },
+      "notes": [
+        {
+          "title": "Not in PeriHub yet",
+          "text": [
+            "Per-key actuation points (OmniPoint), key remapping, macros and onboard profiles: no public source documents them for this keyboard. A recording of SteelSeries GG changing each of them (<b>Send a report</b>, then <b>Record the official software</b>) would let PeriHub add them."
+          ]
+        },
+        {
+          "title": "On Linux",
+          "text": [
+            "PeriHub opens only interface 1 (usage page <code>ffc0</code>), never the interfaces that carry what you type. The test report came from Windows; nobody has reported the Apex Pro on Linux yet."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 111,
+          "where": "PeriHub 0.9.8 on Windows",
+          "text": "Firmware 4.16.8. One colour for the whole keyboard, the letters, the number row, the navigation keys and a test pattern on the display: 17 writes, none refused. The tester confirmed the lighting, the keys and the change matched the keyboard, and that PeriHub found it again after unplugging. Supported since 0.9.9."
+        }
+      ]
+    },
+    "Razer DeathAdder Chroma": {
+      "settings": {
+        "title": "What PeriHub changes on it",
+        "rows": [
+          [
+            "DPI",
+            "Up to 10000"
+          ],
+          [
+            "Polling rate",
+            "Read and changed"
+          ],
+          [
+            "Lights",
+            "Brightness of the logo and of the scroll wheel"
+          ]
+        ],
+        "after": "These mice store every change by themselves, so PeriHub saves the settings first, reads them back and puts them back after 15 seconds unless you keep the change. Not offered yet: DPI stages, lighting effects and buttons."
+      },
+      "notes": [
+        {
+          "title": "On Linux",
+          "text": [
+            "PeriHub opens interface 0 of the mouse. The test report came from Windows; nobody has tried this mouse on Linux yet."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 285,
+          "where": "PeriHub 0.13.0 on Windows",
+          "text": "Firmware v1.4. The tester confirmed the model, 1800 DPI, 500 Hz and the 100% brightness PeriHub read. In the guided save test the DPI went from 1800 to 1850, was read back and was put back, and the undo worked: 4 writes, none refused."
+        }
+      ]
+    }
+  }
+}

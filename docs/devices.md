@@ -458,8 +458,8 @@ rivalcfg's own tests expect (616 reports compared).
 
 ## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
 
-🧪 Experimental: nobody has tried PeriHub on one yet. The first request is [issue #111](https://github.com/hex-dump/perihub/issues/111),
-an Apex Pro (`1038:1610`) on Windows. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
+The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
+the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental until someone tries one. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
 facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
 [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.
