@@ -387,6 +387,8 @@ export default {
   "settings.wizard.save.why.blind": "nie potrafi zgłosić swoich ustawień, więc zapisu nie dałoby się sprawdzić.",
   "settings.wizard.save.why.asleep": "jest uśpiony. Obudź go kliknięciem i odczytaj ponownie.",
   "settings.wizard.save.why.lightingOn": "eksperymentalne oświetlenie jest już włączone. Najpierw wyłącz je na jego stronie.",
+  "settings.wizard.save.why.lightMemory": "PeriHub zapisuje efekty włączania i wyłączania oraz czasy podświetlenia tej klawiatury na jej stronie (Zapisane w pamięci klawiatury), ale ten test jeszcze ich nie obejmuje.",
+  "settings.wizard.save.why.lightsRam": "PeriHub zmienia jej podświetlenie, ale klawiatura nic z tego nie zapamiętuje, więc nie ma zapisu do sprawdzenia.",
   "settings.wizard.save.step.write": "Zmień i odczytaj ponownie",
   "settings.wizard.save.step.replug": "Odłącz i podłącz ponownie",
   "settings.wizard.save.step.restore": "Przywróć poprzednią wartość i ją odczytaj",

@@ -385,6 +385,8 @@ export default {
   "settings.wizard.save.why.blind": "non sa riportare le sue impostazioni, quindi un salvataggio non potrebbe essere verificato.",
   "settings.wizard.save.why.asleep": "è in standby. Sveglialo con un clic e rileggilo.",
   "settings.wizard.save.why.lightingOn": "l'illuminazione sperimentale è già attiva. Spegnila prima dalla sua pagina.",
+  "settings.wizard.save.why.lightMemory": "PeriHub salva gli effetti di accensione e spegnimento e i tempi delle luci di questa tastiera dalla sua pagina (Conservato nella memoria della tastiera), ma questa prova non li copre ancora.",
+  "settings.wizard.save.why.lightsRam": "PeriHub cambia le sue luci, ma la tastiera non ne conserva nulla, quindi non c'è un salvataggio da provare.",
   "settings.wizard.save.step.write": "Cambia il valore e rileggilo",
   "settings.wizard.save.step.replug": "Staccalo e riattaccalo",
   "settings.wizard.save.step.restore": "Rimetti il valore di prima e rileggilo",

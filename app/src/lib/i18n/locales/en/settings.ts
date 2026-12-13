@@ -383,6 +383,8 @@ export default {
   "settings.wizard.save.why.blind": "it cannot report its settings, so a save could not be checked.",
   "settings.wizard.save.why.asleep": "it is asleep. Wake it with a click and read it again.",
   "settings.wizard.save.why.lightingOn": "experimental lighting is already on. Turn it off on its page first.",
+  "settings.wizard.save.why.lightMemory": "PeriHub saves this keyboard's startup and shutdown effects and light timers from its page (Kept in the keyboard's memory), but this test does not cover them yet.",
+  "settings.wizard.save.why.lightsRam": "PeriHub changes its lights but the keyboard keeps nothing of them, so there is no save to test.",
   "settings.wizard.save.step.write": "Change it and read it back",
   "settings.wizard.save.step.replug": "Unplug it and plug it back in",
   "settings.wizard.save.step.restore": "Put the old value back and read it",
