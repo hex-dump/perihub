@@ -383,6 +383,8 @@ export default {
   "settings.wizard.save.why.blind": "es kann seine Einstellungen nicht melden, daher ließe sich ein Speichern nicht prüfen.",
   "settings.wizard.save.why.asleep": "es schläft. Wecke es mit einem Klick und lies es erneut.",
   "settings.wizard.save.why.lightingOn": "die experimentelle Beleuchtung ist schon an. Schalte sie zuerst auf seiner Seite aus.",
+  "settings.wizard.save.why.lightMemory": "PeriHub speichert die Start- und Ausschalteffekte und die Lichttimer dieser Tastatur über ihre Seite (Im Speicher der Tastatur gehalten), aber dieser Test deckt sie noch nicht ab.",
+  "settings.wizard.save.why.lightsRam": "PeriHub ändert ihre Beleuchtung, aber die Tastatur behält davon nichts, also gibt es kein Speichern zu testen.",
   "settings.wizard.save.step.write": "Ändern und zurücklesen",
   "settings.wizard.save.step.replug": "Abstecken und wieder anstecken",
   "settings.wizard.save.step.restore": "Alten Wert zurücksetzen und lesen",
