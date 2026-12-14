@@ -74,8 +74,77 @@ fn block(brand: &str, rows: &str) -> String {
     )
 }
 
-/// `html` with the model in the Supported group, or the same text when the group has it already.
+/// `html` with the model in the Supported group, or the same text when the group has it already, and with the
+/// model taken out of the rows of the other levels (site/build.py fails while one of them still names it).
 pub fn add_row(html: &str, brand: &str, name: &str, kind: Kind, os: Option<&str>) -> Result<String, String> {
+    Ok(remove_old_rows(&add_supported_row(html, brand, name, kind, os)?, name))
+}
+
+fn line_start(html: &str, pos: usize) -> usize {
+    html[..pos].rfind('\n').map_or(0, |n| n + 1)
+}
+
+/// The end of the line `pos` is on, newline included.
+fn line_end(html: &str, pos: usize) -> usize {
+    html[pos..].find('\n').map_or(html.len(), |n| pos + n + 1)
+}
+
+/// Takes the model out of every row that names it and is not a supported one (a `data-catalog` without
+/// `supported`): out of its `data-models`, out of the brand's peek line, and the row goes when it names nothing
+/// else, and the brand's block with it when it has no row left. The same text when no such row names it.
+fn remove_old_rows(html: &str, name: &str) -> String {
+    const ROW: &str = "<tr class=\"dev\"";
+    const MODELS: &str = "data-models=\"";
+    let wanted = escape(name);
+    let mut html = html.to_string();
+    let mut from = 0;
+    while let Some(i) = html[from..].find(ROW).map(|i| i + from) {
+        from = i + ROW.len();
+        let Some(tag_end) = html[i..].find('>').map(|n| n + i) else { break };
+        let tag = html[i..tag_end].to_string();
+        let supported = tag
+            .split_once("data-catalog=\"")
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(catalog, _)| catalog.split(':').any(|part| part == "supported"));
+        if supported != Some(false) {
+            continue;
+        }
+        let Some((before, rest)) = tag.split_once(MODELS) else { continue };
+        let Some((models, after)) = rest.split_once('"') else { continue };
+        let names: Vec<&str> = models.split('|').collect();
+        if !names.contains(&wanted.as_str()) {
+            continue;
+        }
+        let kept: Vec<&str> = names.iter().copied().filter(|n| *n != wanted && !n.is_empty()).collect();
+        // The brand's block this row is in.
+        let block_start = html[..i].rfind(BLOCK);
+        if kept.is_empty() {
+            let row_end = html[i..].find("</tr>").map_or(tag_end, |n| n + i + "</tr>".len());
+            html.replace_range(line_start(&html, i)..line_end(&html, row_end), "");
+        } else {
+            let new_tag = format!("{before}{MODELS}{}\"{after}", kept.join("|"));
+            html.replace_range(i..tag_end, &new_tag);
+        }
+        if let Some(b) = block_start {
+            let end = html[b..].find(BLOCK_END).map_or(html.len(), |n| n + b + BLOCK_END.len());
+            if !html[b..end].contains(ROW) {
+                html.replace_range(line_start(&html, b)..line_end(&html, end), "");
+            } else if let Some(p) = html[b..end].find(PEEK).map(|n| n + b + PEEK.len()) {
+                // The peek line no longer names the model (when it is one of the names of the list).
+                let p_end = p + html[p..].find("</span>").unwrap_or(0);
+                let items: Vec<&str> = html[p..p_end].split(", ").collect();
+                if items.contains(&wanted.as_str()) && items.len() > 1 {
+                    let peek = items.into_iter().filter(|n| *n != wanted).collect::<Vec<_>>().join(", ");
+                    html.replace_range(p..p_end, &peek);
+                }
+            }
+        }
+        from = 0;
+    }
+    html
+}
+
+fn add_supported_row(html: &str, brand: &str, name: &str, kind: Kind, os: Option<&str>) -> Result<String, String> {
     let group_start = html.find(GROUP).ok_or_else(|| format!("{PATH}: no Supported group"))?;
     let group_end =
         html[group_start + GROUP.len()..].find(GROUP_START).map_or(html.len(), |i| group_start + GROUP.len() + i);
@@ -143,7 +212,9 @@ pub fn add_row(html: &str, brand: &str, name: &str, kind: Kind, os: Option<&str>
 mod tests {
     use super::*;
 
-    const HTML: &str = include_str!("../../../site/index.html");
+    // A frozen copy of the Supported group (and the first line of the next one), not the live page: a
+    // confirmation changes the live page (a brand's peek line, a new row), and the tests must not follow it.
+    const HTML: &str = include_str!("siterow_fixture.html");
 
     fn group(html: &str) -> &str {
         let start = html.find(GROUP).unwrap();
@@ -164,6 +235,67 @@ mod tests {
         let mine = g.find("data-models=\"Viper Test\"").unwrap();
         let next = g.find("<caption class=\"visually-hidden\">SteelSeries, supported").unwrap();
         assert!(razer < mine && mine < next);
+    }
+
+    // Rows of other levels, as the page has them: a brand block of its own (a hand-written peek line) and a
+    // shared row that names several models.
+    fn with_old_rows() -> String {
+        let old = "          <div class=\"level-group\" data-group=\"test\">
+            <div class=\"brand-rows\">
+              <details class=\"brand-row\">
+                <summary><span class=\"brand-name\">Artery</span><span class=\"brand-peek\">W669 keyboard (WIN60 HE)</span></summary>
+                <div class=\"brand-body\">
+                  <table class=\"dev-table\">
+                    <tbody>
+                      <tr class=\"dev\" data-catalog=\"Artery\" data-models=\"W669 keyboard\" data-keys=\"w669\">
+                        <th scope=\"row\">x</th>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <details class=\"brand-row\">
+                <summary><span class=\"brand-name\">Razer</span><span class=\"brand-peek\">Viper Test, Other</span></summary>
+                <div class=\"brand-body\">
+                  <table class=\"dev-table\">
+                    <tbody>
+                      <tr class=\"dev\" data-catalog=\"razer:experimental\" data-models=\"Other|Viper Test|Third\" data-keys=\"\">
+                        <th scope=\"row\">y</th>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+          </div>
+";
+        format!("{HTML}{old}")
+    }
+
+    #[test]
+    fn a_confirmed_model_leaves_the_rows_of_the_other_levels() {
+        let html = with_old_rows();
+        // Alone in its row and its block: both go.
+        let out = add_row(&html, "Artery", "W669 keyboard", Kind::Keyboard, Some("Windows")).unwrap();
+        let (supported, rest) = out.split_once("data-group=\"test\"").unwrap();
+        assert!(supported.contains("data-models=\"W669 keyboard\""));
+        assert!(!rest.contains("W669") && !rest.contains("Artery"), "{rest}");
+        assert!(rest.contains("data-models=\"Other|Viper Test|Third\""));
+        // One of several names: only that name goes, from the row and from the peek line.
+        let out = add_row(&html, "Razer", "Viper Test", Kind::Mouse, None).unwrap();
+        let rest = out.split_once("data-group=\"test\"").unwrap().1;
+        assert!(rest.contains("data-models=\"Other|Third\""), "{rest}");
+        assert!(rest.contains("brand-peek\">Other</span>"), "{rest}");
+        assert!(rest.contains("W669 keyboard"));
+        // Running it again changes nothing.
+        let again = add_row(&out, "Razer", "Viper Test", Kind::Mouse, None).unwrap();
+        assert_eq!(out, again);
+        // A page the first step already did (the row is in the group, the old row is still there) is mended.
+        let half = add_supported_row(&html, "Artery", "W669 keyboard", Kind::Keyboard, None).unwrap();
+        assert_eq!(
+            add_row(&half, "Artery", "W669 keyboard", Kind::Keyboard, None).unwrap().matches("W669 keyboard\"").count(),
+            1
+        );
     }
 
     #[test]
