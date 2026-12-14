@@ -1,0 +1,56 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b1e",
+    "name": "Corsair SCIMITAR RGB"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub's tests, from the USB recording of iCUE in issue #298 (PeriHub 0.13.0 on windows x86_64)",
+  "source": "issue #298",
+  "notes": [
+    "Built by hand from the USB recording of iCUE that issue #298 carries (a SCIMITAR RGB with release number 0x0304, Windows): every answer is the one the mouse sent to the same request there (+3.930 for the identification, +4.043 to +4.209 for the stage in use, the stages that are on and the six DPI settings of the mouse's own profile). The order of the requests is PeriHub's, not iCUE's.",
+    "The mouse asks on interface 1 and answers on interface 0, report 0e: the answers are on the 'short' collection, which is how a replay gives a driver its second collection.",
+    "Nothing was read from a PeriHub test report yet: when a tester sends one, replace this with its transcript."
+  ],
+  "expect": {
+    "problem": null,
+    "firmware": "3.04",
+    "readable": true,
+    "editable": true,
+    "can_save": false,
+    "active_dpi": 3,
+    "settings": {
+      "dpi_levels": [
+        400,
+        800,
+        1500,
+        3000,
+        6000
+      ],
+      "polling_hz": 1000
+    }
+  },
+  "events": [
+    {"op":"write","data":"00 0e 01","len":65},
+    {"op":"read","collection":"short","data":"0e 01 00 00 01 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 02 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 02 01 03 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 05 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 05 01 0f 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d0 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d0 01 00 20 03 20 03 ff 00 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d1 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d1 01 00 90 01 90 01 ff 00 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d2 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d2 01 00 20 03 20 03 ff ff ff 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d3 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d3 01 00 dc 05 dc 05 00 ff 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d4 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d4 01 00 b8 0b b8 0b ff ff 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d5 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d5 01 00 70 17 70 17 00 ff ff 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 01 01 00 01 00 00 6c dc 02","len":64}
+  ]
+}

@@ -218,6 +218,7 @@ DEVICES = [
     {"family": "g600", "brand": "Logitech", "name": "G600", "kind": "mouse", "level": "experimental", "usb_ids": ["046d:c24a"]},
     {"family": "g213", "brand": "Logitech", "name": "G213 Prodigy", "kind": "keyboard", "level": "experimental", "usb_ids": ["046d:c336"]},
     {"family": "k55-rgb", "brand": "Corsair", "name": "K55 RGB", "kind": "keyboard", "level": "experimental", "usb_ids": ["1b1c:1b3d"]},
+    {"family": "scimitar-rgb", "brand": "Corsair", "name": "SCIMITAR RGB", "kind": "mouse", "level": "experimental", "usb_ids": ["1b1c:1b1e"]},
 ]
 TESTED = {(2, 256), (3, 255)}
 
@@ -298,6 +299,14 @@ class Confirms(unittest.TestCase):
         self.assertEqual(run(device_issue(roccat, "1e7d:2c88"))["confirm"], {"usb": "1e7d:2c88"})
         self.assertIn("Settings: this device cannot be read back", ASUS_BLIND)
         self.assertEqual(run(device_issue(ASUS_BLIND, "0b05:195c"))["confirm"], {"usb": "0b05:195c"})
+
+    def test_a_scimitar_rgb_of_the_older_corsair_protocol_is_confirmed_like_another_brand(self):
+        # Its DPI is read and changed with an undo and its lighting is sent: not the Bragi Corsairs' firmware and DPI boxes.
+        scimitar = ASUS.replace("ASUS ROG Keris", "Corsair SCIMITAR RGB").replace("0b05:195c", "1b1c:1b1e")
+        self.assertEqual(run(device_issue(scimitar, "1b1c:1b1e"))["confirm"], {"usb": "1b1c:1b1e"})
+        self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e", ticked=())))
+        supported = [{**d, "level": "supported"} if d["family"] == "scimitar-rgb" else d for d in DEVICES]
+        self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e"), devices=supported))
 
     def test_a_corsair_mouse_needs_firmware_polling_and_dpi(self):
         ticked = [*triage.SHOWS_CORSAIR, *triage.SHOWS_CORSAIR_MOUSE]

@@ -326,7 +326,7 @@ K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
 Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized, except the K55 RGB below.
+protocol and are not recognized, except the K55 RGB and the SCIMITAR RGB below.
 
 ### Corsair K55 RGB (older protocol)
 
@@ -352,6 +352,35 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | K55 RGB | `1b1c:1b3d` | interface 1 |
+<!-- end generated -->
+
+### Corsair SCIMITAR RGB (older protocol)
+
+🧪 Experimental: nobody has tried PeriHub on one yet ([issue #298](https://github.com/hex-dump/perihub/issues/298)).
+The SCIMITAR RGB (`1b1c:1b1e`) speaks the same older protocol as the K55 RGB, with its own requests, described in
+[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE that a tester
+published, and from facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
+[OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied).
+
+- PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
+  profile (X and Y, the colour of the DPI light, which are on) and the stage in use, and keeps the page read-only,
+  with the reason, if any of it does not look as documented.
+- **The DPI of stages 1 to 5** can be changed, as an experimental feature behind the No warranty box, with a read-back
+  and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
+- **The lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
+  them; which light is which is not documented) or for the whole mouse, and who controls the lighting (PeriHub, or the
+  mouse itself). The mouse cannot report its lighting, so PeriHub cannot show it, check a change or undo one.
+- **Left out**: the choice of the stage in use and of the stages that are on, the DPI setting 0 (the sniper button's, by
+  Corsair's usual use), the lift-off distance, button remapping, the polling rate and the hardware lighting
+  colours. The sources give no change for them that a recording confirms; the reasons are in the protocol page.
+- PeriHub asks on interface 1 (usage page `ffc2`) and listens on interface 0 (report `0e`), where this firmware
+  answers. That interface carries the mouse's movements and clicks, never what is typed; on Linux the udev rule opens
+  the whole mouse.
+
+<!-- generated: table scimitar-rgb -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| SCIMITAR RGB | `1b1c:1b1e` | whole mouse |
 <!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)

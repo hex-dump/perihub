@@ -688,6 +688,11 @@
           "name": "K55 RGB",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "SCIMITAR RGB",
+          "kind": "mouse",
+          "level": "experimental"
         }
       ]
     },
