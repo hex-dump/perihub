@@ -89,8 +89,15 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
   polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and
   DPI levels and saves profiles over Bluetooth as an experimental feature, as through a receiver: the
-  **No warranty** box first, a backup, every sector read back, the 15-second undo, no save below 15%
-  battery, the profile list left alone. Any other memory format, and the command line, only read it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
+  **No warranty** box first, a backup, every sector read back, the 15-second undo (and the backup put back
+  by itself if the mouse drops in the middle of a save), no save below 15% battery, the profile list left
+  alone. A tester saved to a G604 over Bluetooth on Windows (72 writes sent, none refused: 0.13.0, issue
+  #43), so the G604 is **confirmed over Bluetooth**: the app and the test report say so, and the
+  safeguards stay, as for every save over a radio. Any other memory format, and the command line, only read it. **The polling rate is the
+  Bluetooth link's, not the profile's**: over Bluetooth Low Energy a report goes out at most once per connection
+  interval (7.5 ms at best), so the mouse reports at about 133 Hz whatever the profile says. PeriHub still
+  stores the 250, 500 or 1000 Hz you choose in the profile and says so beside the control over Bluetooth; the
+  mouse uses it through its LIGHTSPEED receiver. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
 - **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:
@@ -451,8 +458,8 @@ rivalcfg's own tests expect (616 reports compared).
 
 ## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
 
-🧪 Experimental: nobody has tried PeriHub on one yet. The first request is [issue #111](https://github.com/hex-dump/perihub/issues/111),
-an Apex Pro (`1038:1610`) on Windows. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
+The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
+the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental until someone tries one. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
 facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
 [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.
@@ -522,7 +529,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga 2014 | `1532:0040` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate |
 | Naga Hex | `1532:0041` | interface 0 | 🧪 Experimental | polling rate |
 | Abyssus | `1532:0042` | interface 0 | 🧪 Experimental | polling rate |
-| DeathAdder Chroma | `1532:0043` | interface 0 | 🧪 Experimental | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
+| DeathAdder Chroma | `1532:0043` | interface 0 | ✅ Supported | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
 | Mamba Chroma (Wired) | `1532:0044` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate shown; battery shown |
 | Mamba Tournament Edition | `1532:0046` | interface 0 | 🧪 Experimental | DPI up to 16000; brightness of backlight |
 | Orochi (Wired) | `1532:0048` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel |

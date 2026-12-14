@@ -101,6 +101,10 @@ describe("testReport", () => {
     expect(testReport({ ...g604, experimental: true, writable: true }, "0.9.8", "windows x86_64")).toContain(
       "Support: experimental (saves over Bluetooth)",
     );
+    // Confirmed by a tester over Bluetooth: the level says so, and saves are still experimental.
+    expect(
+      testReport({ ...g604, experimental: true, writable: true, bluetooth_confirmed: true }, "0.13.0", "windows x86_64"),
+    ).toContain("Support: confirmed by a tester over Bluetooth (saves are still experimental");
     const fields = new URL(testFormUrl(g604, "0.9.7", "windows x86_64")).searchParams;
     expect(fields.get("report")).toContain("USB ID: 046d:b024");
   });

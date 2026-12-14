@@ -57,6 +57,21 @@ class Decide(unittest.TestCase):
         edited = issue(body="### Test report\n\n```text\nPeriHub 0.11.1 on linux x86_64\nDevice: X\n```")
         self.assertIsNone(remind.decide(edited, [comment(BOT, 20, remind.EMPTY_REPORT)], NOW, set()))
 
+    def test_the_bot_s_question_on_a_device_with_no_settings_channel_is_followed_up(self):
+        ask = comment(BOT, 7, "Which official program changes its settings?\n" + remind.ASKS_AUTHOR)
+        self.assertEqual(remind.decide(issue(), [ask], NOW, set()), "remind")
+        self.assertIsNone(remind.decide(issue(), [comment(BOT, 6, remind.ASKS_AUTHOR)], NOW, set()))
+        reminded = [comment(BOT, 14, remind.ASKS_AUTHOR), comment(BOT, 7, remind.reminder(issue(), True))]
+        self.assertEqual(remind.decide(issue(), reminded, NOW, set()), "close")
+        # The author answered: nothing to follow up.
+        answered = [comment(BOT, 14, remind.ASKS_AUTHOR), comment("tester", 8, "It is CM Storm's own tool.")]
+        self.assertIsNone(remind.decide(issue(), answered, NOW, set()))
+        # Another automatic comment of the triage bot is not a question.
+        self.assertIsNone(remind.decide(issue(), [comment(BOT, 20, "Thanks! <!-- perihub-triage -->")], NOW, set()))
+        # The marker is the triage bot's own.
+        import triage
+        self.assertEqual(remind.ASKS_AUTHOR, triage.ASKS_AUTHOR)
+
     def test_never_closed_without_a_week_of_warning(self):
         # An old question reminded only yesterday (the reminder workflow was off): a week more.
         self.assertIsNone(remind.decide(issue(), thread(30, reminded=1), NOW, set()))

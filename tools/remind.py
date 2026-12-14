@@ -19,7 +19,9 @@ Only where closing is surely right (closable()), else it gets the reminder at mo
   - every label is one of SAFE_LABELS (device request, test report, needs captures, mouse, brand: X...):
     "ready to add", "needs maintainer", "keep open", packaging, bugs and the rest mean work on our side;
   - no open pull request and no test/* branch names it: a test build or a fix is waiting for it.
-The triage bot's own request for a test report that arrived empty (its comment has the marker EMPTY_REPORT) counts as such a request.
+The triage bot's own requests count as such a request too: for a test report that arrived empty (its comment has the
+marker EMPTY_REPORT), and the question it asks the author of a request for a device with no settings channel (which
+program changes its settings: the marker ASKS_AUTHOR).
 Uses the gh command line, with GH_TOKEN in the workflow.
 """
 
@@ -51,6 +53,10 @@ MAX_REMINDERS = 2
 MARK = "<!-- perihub-reminder -->"
 # The triage bot's request for a test report that arrived empty (tools/triage.py): the one automatic comment that is a request.
 EMPTY_REPORT = "<!-- perihub-empty-report -->"
+# The triage bot's question to the author of a request for a device with no settings channel (tools/triage.py).
+ASKS_AUTHOR = "<!-- perihub-asks-author -->"
+# The automatic comments that ask the author something.
+BOT_ASKS = (EMPTY_REPORT, ASKS_AUTHOR)
 # The first line of the app's report: an issue whose text has it (added by editing) is not waiting for it any more.
 HAS_REPORT = re.compile(r"^\s*PeriHub \d+\.\d+\.\d+\S* on \S+", re.M)
 # In a reminder that told the author the issue would be closed: only such a reminder lets it close.
@@ -94,13 +100,16 @@ def decide(issue: dict, comments: list[dict], now: datetime, linked: set[int]) -
         return None
     if names and not names & LOOKED_AT:
         return None
-    people = [c for c in comments if c["user"]["login"] not in BOTS or EMPTY_REPORT in c["body"]]
+    people = [c for c in comments if c["user"]["login"] not in BOTS or any(m in c["body"] for m in BOT_ASKS)]
     if not people:
         return None
     if EMPTY_REPORT in people[-1]["body"]:
         # The bot asked for the report: it counts as a request, until the reporter answers or the report is added to the text.
         if HAS_REPORT.search(issue.get("body") or ""):
             return None
+    elif ASKS_AUTHOR in people[-1]["body"]:
+        # The bot asked which program changes the device's settings: waiting for that answer.
+        pass
     elif people[-1]["user"]["login"] != MAINTAINER or not asks(people[-1]["body"]):
         return None
     asked = when(people[-1]["created_at"])

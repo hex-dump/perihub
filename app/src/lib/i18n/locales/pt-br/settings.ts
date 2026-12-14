@@ -385,6 +385,8 @@ export default {
   "settings.wizard.save.why.blind": "ele não consegue informar as configurações, então um salvamento não poderia ser conferido.",
   "settings.wizard.save.why.asleep": "ele está em repouso. Acorde-o com um clique e leia de novo.",
   "settings.wizard.save.why.lightingOn": "a iluminação experimental já está ligada. Desligue-a primeiro na página dele.",
+  "settings.wizard.save.why.lightMemory": "O PeriHub salva os efeitos de ligar e desligar e os temporizadores de luz deste teclado na página dele (Guardado na memória do teclado), mas este teste ainda não os cobre.",
+  "settings.wizard.save.why.lightsRam": "O PeriHub muda as luzes dele, mas o teclado não guarda nada delas, então não há salvamento para testar.",
   "settings.wizard.save.step.write": "Mudar e ler de volta",
   "settings.wizard.save.step.replug": "Desconectar e reconectar",
   "settings.wizard.save.step.restore": "Recolocar o valor anterior e lê-lo",

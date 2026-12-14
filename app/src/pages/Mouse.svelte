@@ -88,8 +88,8 @@
   /** Saves are possible on this connection, and read-only mode is off. */
   const writable = $derived(!!info?.writable && !readOnly.on);
 
-  /** Connected over Bluetooth Low Energy: experimental on a tested memory format, read-only otherwise (the core says
-   * which with `experimental`). */
+  /** Connected over Bluetooth Low Energy: supported on a model a tester saved to over Bluetooth (the G604), experimental
+   * on another tested memory format, read-only otherwise (the core says which with `writable` and `experimental`). */
   const overBluetooth = $derived(typeof info?.bluetooth === "number");
 
   /** Saves over the radio, and over Bluetooth, are accepted apart from saves with the cable. */
@@ -411,11 +411,15 @@
   {/each}
 {/if}
 {#if info && overBluetooth && info.experimental}
-  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expBt.summary")}>
+  <ExperimentalNotice lead={t("mouse.page.expLead")} summary={info.bluetooth_confirmed ? t("mouse.page.expBtOk.summary") : t("mouse.page.expBt.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
-    <b>{t("mouse.page.expBt.title")}</b> {t("mouse.page.expBt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {#if info.bluetooth_confirmed}
+      <b>{t("mouse.page.expBtOk.title")}</b> {t("mouse.page.expBtOk.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {:else}
+      <b>{t("mouse.page.expBt.title")}</b> {t("mouse.page.expBt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+    {/if}
   </ExperimentalNotice>
-{:else if info && overBluetooth}
+{:else if info && overBluetooth && !info.writable}
   <ExperimentalNotice lead={t("mouse.page.bt.lead")} summary={t("mouse.page.bt.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
@@ -467,6 +471,7 @@
       action={pendingWrite.action}
       receiver={info.receiver}
       bluetooth={overBluetooth}
+      bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}
       onclose={() => (pendingWrite = null)}
     />
@@ -520,10 +525,10 @@
             <input
               type="checkbox"
               checked={profile.enabled}
-              disabled={!!busy || !writable || !info.verified || info.experimental}
+              disabled={!!busy || !writable || !info.verified || info.experimental || overBluetooth}
               title={!info.verified
                 ? t("mouse.page.needsFormat")
-                : info.experimental
+                : info.experimental || overBluetooth
                   ? t("mouse.page.needsCable")
                   : undefined}
               onchange={(e) => toggleEnabled(profile.number, e.target as HTMLInputElement)}

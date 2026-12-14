@@ -33,7 +33,7 @@ Quick checks before every commit (formatting, generated files, CHANGELOG section
 git config core.hooksPath .githooks   # once per clone; git commit --no-verify skips them
 ```
 
-Run them before opening a pull request (CI runs them too, on Linux and Windows):
+Run `tools/check.sh` before pushing: it mirrors CI (fmt, clippy on Linux and the Windows target, tests, xtask, CHANGELOG, tools tests, frontend), runs every step and lists what failed; steps for paths you did not touch are skipped (`--all` runs everything, `--no-frontend` skips npm). The Windows clippy needs `mingw-w64-gcc` and `rustup target add x86_64-pc-windows-gnu`. The same steps by hand (CI runs them on Linux and Windows):
 
 ```sh
 cargo fmt --all                 # formatting
@@ -130,7 +130,7 @@ cargo xtask check   # fails if one is out of date (cargo test runs it too, so CI
 | `docs/devices.md`, `README.md` | the tables, lists and counts between `<!-- generated: … -->` and `<!-- end generated -->` |
 | `site/index.html` | the same, with a link to each model's page, and the `data-models` the search uses after each `data-catalog` |
 | `packaging/linux/…metainfo.xml` | `<modalias>` entries, so software centres suggest PeriHub for a supported device (the `<release>` entries are added by `release.py bump` and checked by `release.py lint`) |
-| `site/devices.json` | every device, its level, USB ids and page address, published with the website; `site/build.py` writes one page per model from it (`site/templates/device.html`) and `help-test.html`, then checks every link |
+| `site/devices.json` | every device, its level, USB ids and page address, published with the website; `site/build.py` writes one page per model from it (`site/templates/device.html`), one page per brand (`site/templates/brand.html`) and `help-test.html`, then checks every link. The text of the brand pages and the extra facts of some model pages (settings, notes, test reports) are written by hand in `site/device-pages.json`: a brand or model it names that `devices.json` lacks, or a brand without its text, stops the build |
 | `app/src/lib/devices.generated.json` | the brands and models Settings lists, imported by the app at build time |
 
 The text around the generated blocks is written by hand. What a block lists is a selector, described in

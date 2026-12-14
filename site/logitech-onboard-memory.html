@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "What a Logitech mouse keeps in its onboard memory without G HUB",
+    "description": "%%DESCRIPTION%%",
+    "url": "%%PAGE_URL%%",
+    "mainEntityOfPage": "%%PAGE_URL%%",
+    "image": "%%SITE_URL%%social-preview.png",
+    "inLanguage": "en",
+    "datePublished": "2026-12-13",
+    "dateModified": "2026-12-13",
+    "author": {"@type": "Organization", "name": "PeriHub", "url": "%%SITE_URL%%"},
+    "publisher": {"@type": "Organization", "name": "PeriHub", "url": "%%SITE_URL%%", "logo": {"@type": "ImageObject", "url": "%%SITE_URL%%icon.png"}}
+  }
+  </script>
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="guide" tabindex="-1">
+    <header class="guide-head">
+      <div class="wrap">
+        <div class="page-bar">
+          <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#logitech">Logitech G mice</a></p>
+        </div>
+        <h1>What a Logitech mouse keeps in its onboard memory without G HUB</h1>
+        <p class="lead">A Logitech G mouse with onboard memory carries its profiles with it: DPI levels, buttons, macros, lighting. Remove G HUB and the mouse goes on using them, on any PC. Here is what is stored there and what is not, and how PeriHub reads and writes it, with a backup before every save.</p>
+        <p class="guide-stamp">Checked against PeriHub %%VERSION%% on 13 December 2026.</p>
+      </div>
+    </header>
+
+    <div class="wrap guide-body">
+      <nav class="guide-toc" aria-label="On this page">
+        <p>On this page</p>
+        <ol>
+          <li><a href="#stays">What stays in the mouse</a></li>
+          <li><a href="#g-hub">When G HUB closes</a></li>
+          <li><a href="#saving">How PeriHub saves</a></li>
+          <li><a href="#which">Which mice</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#get-perihub">Get PeriHub</a></li>
+        </ol>
+      </nav>
+
+      <article class="guide-text">
+        <section id="stays">
+          <h2>What stays in the mouse</h2>
+          <p>Each profile in the memory holds the settings below, and the mouse applies them by itself, with no program running. Taking G HUB off the PC does not touch them. A few things only ever lived on the PC, and they need a program to run.</p>
+          <div class="where-wrap">
+            <table class="where">
+              <caption class="visually-hidden">Where each setting is kept, with the G502 HERO as the example</caption>
+              <thead><tr><th scope="col">Setting</th><th scope="col">Kept</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Profiles</th><td><span class="in">In the mouse.</span> Five on the G502 HERO, each one on or off.</td></tr>
+                <tr><th scope="row">DPI levels</th><td><span class="in">In the mouse.</span> Up to five, from 100 to 25600 on the G502 HERO, with a default and a sniper level.</td></tr>
+                <tr><th scope="row">Polling rate</th><td><span class="in">In the mouse.</span> 125, 250, 500 or 1000 Hz.</td></tr>
+                <tr><th scope="row">Buttons and G-Shift</th><td><span class="in">In the mouse.</span> Clicks, keys with modifiers, media keys, DPI and profile functions.</td></tr>
+                <tr><th scope="row">Lighting</th><td><span class="in">In the mouse.</span> Logo and DPI indicator on the G502 HERO.</td></tr>
+                <tr><th scope="row">Macros</th><td><span class="in">In the mouse.</span> Keys, clicks, media keys, scrolling and pauses, played by the mouse on any PC.</td></tr>
+                <tr><th scope="row">Software macros</th><td><span class="out">On the PC.</span> Repeating, typing text, opening a website or a program: PeriHub has to be running.</td></tr>
+                <tr><th scope="row">App profiles</th><td><span class="out">On the PC.</span> Switching the mouse profile when a game is in focus: PeriHub has to be running.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The numbers are the G502 HERO's. Other mice have fewer buttons, levels or lights; PeriHub shows the ones each mouse reports.</p>
+          <p>A mouse nothing was ever saved to has no profile list of its own. It uses the factory profiles, and PeriHub shows those.</p>
+        </section>
+
+        <section id="g-hub">
+          <h2>When G HUB closes</h2>
+          <p>While G HUB runs it takes control of the mouse, when it starts and again after every wake-up, and the mouse stops using its onboard profiles. Once G HUB is gone, the mouse uses what its memory holds: the profiles last saved to it, or the factory profiles if nothing ever was.</p>
+          <p>A mouse can stay under software control after G HUB quits. On a model tested as a whole, PeriHub gives it its profiles back within a few seconds. On the others it tells you so, and does not take the mouse back by itself. Quit G HUB and turn off its autostart: PeriHub shows a warning while it runs.</p>
+        </section>
+
+        <section id="saving">
+          <h2>How PeriHub saves to the mouse</h2>
+          <ol class="steps">
+            <li><b>It reads the memory format</b> every time the mouse connects, and shows the profiles as the mouse stores them.</li>
+            <li><b>You change a profile</b>: DPI, polling rate, buttons, lighting or macros. DPI and lighting are previewed live on the mouse. Nothing is written until you press <b>Save to mouse</b>, and leaving the page brings the saved settings back.</li>
+            <li><b>It backs up the memory</b> before writing.</li>
+            <li><b>It writes on top of the profile's own bytes</b>, changing only the fields you edited, then reads every sector back and compares it byte by byte.</li>
+            <li><b>On an experimental format</b>, it asks <b>Keep?</b>. Without an answer the backup goes back after 15 seconds, even if PeriHub was closed or the mouse unplugged in the meantime.</li>
+          </ol>
+          <h3>Undoing a change</h3>
+          <p><b>Backups…</b> on the mouse page puts any backup back, writing only what differs. <b>Factory settings</b> on a profile restores it from the mouse's factory copy, which PeriHub only ever reads. The backups are files on your PC: <code>~/.config/perihub/backups/</code> on Linux (<code>~/.var/app/io.github.hex_dump.perihub/config/perihub/backups/</code> with the Flatpak) and <code>%APPDATA%\perihub\backups\</code> on Windows.</p>
+          <h3>A mouse nothing was saved to</h3>
+          <p>With a tested format, the first save writes the profile list along with a copy of the factory profiles. The list goes last, so the mouse keeps its factory profiles until the save is complete, and a save that stops halfway changes nothing. With an untested format PeriHub does not create the list: save a profile once with G HUB or Logitech's Onboard Memory Manager first. A list that looks damaged is never written over; restoring a backup still works.</p>
+        </section>
+
+        <section id="which">
+          <h2>Which mice</h2>
+          <p>PeriHub recognizes %%OB_COUNT%% Logitech G mice with onboard memory. Of those, %%OB_WHOLE%% are tested as whole models. For the other %%OB_BY_FORMAT%%, what counts is the memory format the mouse reports, not its name: many models share a format, and the same model can change format with a firmware update.</p>
+          <p>Tested so far, with the USB cable: %%OB_TESTED%%. One test report confirms a format for every mouse that uses it.</p>
+          %%MEMORY_MATRIX%%
+          <p>Formats 1 to 5 put DPI, polling rate, buttons and lights in the same places, and PeriHub writes them alike. Format 6 and newer are only read: the PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2 use format 7.</p>
+          <ul class="limit-list plain">
+            <li><b>Through a LIGHTSPEED receiver</b>, a tested format is saved as an experimental feature, and not below 15% battery. One mouse has been saved to over the radio so far, a G502 HERO Wireless on a POWERPLAY mat (<a href="https://github.com/hex-dump/perihub/issues/28">issue #28</a>). Other formats are only read.</li>
+            <li><b>Over Bluetooth</b>, only the G604: saving works as through a receiver, and a tester confirmed it (<a href="https://github.com/hex-dump/perihub/issues/43">issue #43</a>). Bluetooth holds the mouse to about 133 Hz, whatever the profile says.</li>
+          </ul>
+          <h3>With a USB cable</h3>
+          <ul class="models">
+%%OB_CABLE%%
+          </ul>
+          <h3>Wireless only</h3>
+          <ul class="models">
+%%OB_RADIO%%
+          </ul>
+          <h3>Other Logitech mice</h3>
+          <ul class="limit-list plain">
+            <li>The <a href="%%ROOT%%devices/logitech-g300.html">G300</a> keeps three profiles in a format of its own. PeriHub edits them, and an owner confirmed it on Windows.</li>
+            <li>The <a href="%%ROOT%%devices/logitech-g600.html">G600</a> keeps three profiles too. DPI, polling rate and lighting of the profile in use can be saved at your own risk.</li>
+            <li>The G9, G9x, G500, G500s, G700 and G700s have memory PeriHub never writes: see <a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software is gone</a>.</li>
+            <li>MX mice on a Logi Bolt or Unifying receiver have no onboard profiles. PeriHub sets their DPI and wheels in RAM, as an experimental feature, and sets them again whenever they connect, while it runs.</li>
+          </ul>
+        </section>
+
+        <section id="limits">
+          <h2>Limits</h2>
+          <ul class="limit-list">
+            <li>On an experimental format, profiles cannot be switched on or off, and the profile list of a mouse nothing was saved to is not created.</li>
+            <li>Saving through a receiver is experimental, and only one mouse has done it so far.</li>
+            <li>Format 6 and newer are read-only. So are the lights of mice that use HID++ 0x8071, such as the G903 HERO and the PRO 2 LIGHTSPEED.</li>
+            <li>Software macros and app profiles need PeriHub running. App profiles work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</li>
+            <li>G HUB Lua scripts are out of scope.</li>
+          </ul>
+        </section>
+
+        <section id="get-perihub" class="guide-get">
+          <h2>Get PeriHub</h2>
+          <p>Free and open source (MIT), with no account and no telemetry. The Windows installer is %%EXE_SIZE%%.</p>
+          <!--include get-->
+          <p class="small">More on Logitech mice: <a href="%%ROOT%%g-hub-alternative.html">the G HUB alternative</a>, <a href="%%ROOT%%logitech-mouse-linux.html">Logitech mice on Linux</a>, <a href="%%ROOT%%logitech-gaming-software-removed.html">what still works without Logitech Gaming Software</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

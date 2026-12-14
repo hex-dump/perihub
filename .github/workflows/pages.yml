@@ -44,6 +44,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the sitemap's <lastmod> is the date of the last commit to each page
+
+      # build.py turns the screenshots into WebP with cwebp (or Pillow, or ffmpeg, on a developer's machine).
+      - name: Install the WebP encoder
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp
 
       - name: Build
         env:
@@ -52,8 +58,8 @@ jobs:
           # The screenshots and social preview live on the assets branch, not on main.
           git fetch --depth=1 origin assets
           git archive FETCH_HEAD screenshots social-preview.png | tar -x -C docs
-          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets > "$RUNNER_TEMP/release.json"
-          python3 site/build.py "$RUNNER_TEMP/release.json" _site
+          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets,publishedAt > "$RUNNER_TEMP/release.json"
+          PERIHUB_REQUIRE_WEBP=1 python3 site/build.py "$RUNNER_TEMP/release.json" _site
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

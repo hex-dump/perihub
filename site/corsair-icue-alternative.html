@@ -20,7 +20,7 @@
         "name": "Does it work on Linux?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "PeriHub runs on Linux and recognizes the Corsair models on both systems, but none has been tried on real hardware yet."
+          "text": "PeriHub runs on Linux and recognizes the Corsair models on both systems. The one model confirmed so far, the SCIMITAR ELITE WIRELESS SE, was tested on Windows; nobody has tried a Corsair device on Linux yet."
         }
       },
       {
@@ -55,7 +55,7 @@
         <div class="hero-cols">
           <div class="alt-text">
             <h1>A free, open-source Corsair iCUE alternative for Windows and Linux</h1>
-            <p class="lead">PeriHub recognizes <b>26 Corsair mice, 23 Corsair keyboards</b> and 6 receivers. No Corsair device has been tried on real hardware yet, so PeriHub reads them and can try one colour. It does not replace iCUE today.</p>
+            <p class="lead">PeriHub recognizes <b>%%CORSAIR_MICE%% Corsair mice, %%CORSAIR_KEYBOARDS%% Corsair keyboards</b> and %%CORSAIR_RECEIVERS%% receivers. One mouse is confirmed on real hardware, the <a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a>. On every Corsair device PeriHub reads what it reports and can try one colour. It does not replace iCUE today.</p>
             <!--include get-->
             <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
           </div>
@@ -67,9 +67,17 @@
       <div class="wrap">
         <div class="board-head">
           <h2>Corsair devices in PeriHub</h2>
-          <p>Some of the models. All 26 mice, 23 keyboards and 6 receivers are on <a href="%%ROOT%%#devices">the device page</a>.</p>
+          <p>Some of the models. All %%CORSAIR_MICE%% mice, %%CORSAIR_KEYBOARDS%% keyboards and %%CORSAIR_RECEIVERS%% receivers are on <a href="%%ROOT%%#devices">the device page</a>.</p>
         </div>
         <ol class="levels" role="list">
+          <li class="level lv-ok">
+            <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
+            <p class="level-means">Confirmed by an owner on real hardware.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a></li>
+            </ul>
+            <p class="level-note">Tested on Windows through its wireless receiver, in <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>: PeriHub read the firmware, polling rate, DPI, battery and its 4 LEDs, and the lighting took one colour and went back to the mouse's own when turned off. Nobody has tried it on Linux yet.</p>
+          </li>
           <li class="level lv-test">
             <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
             <p class="level-means">Nobody has tried them yet.</p>
@@ -83,7 +91,7 @@
             </ul>
           </li>
         </ol>
-        <p class="board-foot">PeriHub reads the device and offers one colour for the session, nothing more, until someone confirms it.</p>
+        <p class="board-foot">On the confirmed mouse as on the others, PeriHub reads the device and offers one colour for the session, nothing more.</p>
       </div>
     </section>
     <section class="alt-sec alt-why">
@@ -92,7 +100,7 @@
           <h2>Where Corsair support comes from</h2>
           <div class="why-text">
             <p>With Corsair devices next to other brands, you end up with one program per maker. PeriHub covers several brands in one small app, and its Corsair support is still early.</p>
-            <p>Corsair support is written from the protocol described in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> and <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, in PeriHub's own words with no code copied. It has not been checked on a real Corsair device.</p>
+            <p>Corsair support is written from the protocol described in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> and <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, in PeriHub's own words with no code copied. One device has been checked on real hardware so far: an owner tested the SCIMITAR ELITE WIRELESS SE on Windows.</p>
           </div>
         </div>
       </div>
@@ -133,7 +141,7 @@
             <h2>Questions</h2>
             <div class="faq">
               <details><summary>Can PeriHub replace iCUE today?</summary><p>No. For Corsair it reads the device and can try one colour for a session. DPI, buttons and onboard memory are not offered.</p></details>
-              <details><summary>Does it work on Linux?</summary><p>PeriHub runs on Linux and recognizes the Corsair models on both systems, but none has been tried on real hardware yet.</p></details>
+              <details><summary>Does it work on Linux?</summary><p>PeriHub runs on Linux and recognizes the Corsair models on both systems. The one model confirmed so far, the SCIMITAR ELITE WIRELESS SE, was tested on Windows; nobody has tried a Corsair device on Linux yet.</p></details>
               <details><summary>Can I run it next to iCUE, OpenRGB or ckb-next?</summary><p>The experimental lighting is switched off while iCUE, OpenRGB, ckb-next or OpenLinkHub is running, so two programs do not fight over one device.</p></details>
               <details><summary>How do I get my Corsair model confirmed?</summary><p>Send a test report from Test my device in PeriHub. It only reads the device.</p></details>
             </div>
