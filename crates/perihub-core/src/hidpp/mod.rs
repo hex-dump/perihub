@@ -496,6 +496,18 @@ pub struct FirmwareEntity {
     pub version: String,
 }
 
+impl FirmwareEntity {
+    /// "RBM 22.01.0006" for the test report. An entity with a version and no name (the G305 X's
+    /// type 5 entry, issue #296) is shown by its type instead of with a blank where the name goes.
+    pub fn label(&self) -> String {
+        if self.name.is_empty() {
+            format!("type {} {}", self.kind, self.version)
+        } else {
+            format!("{} {}", self.name, self.version)
+        }
+    }
+}
+
 /// One entry of a device's feature table (0x0001 function 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct FeatureEntry {
@@ -570,7 +582,7 @@ pub(crate) fn firmware_from_entities(mut entity: impl FnMut(u8) -> Result<Vec<u8
         match entity(n) {
             Ok(r) if r.len() >= 8 => {
                 if let Some(e) = firmware_entity(&r) {
-                    out.push(format!("{} {}", e.name, e.version));
+                    out.push(e.label());
                 }
             }
             Ok(_) => break,
@@ -1916,6 +1928,11 @@ pub(crate) mod tests {
         // A name padded with zeros instead of spaces.
         r[..8].copy_from_slice(&[0x02, b'U', 0, 0, 0x01, 0x02, 0x00, 0x03]);
         assert_eq!(firmware_entity(&r).unwrap().name, "U");
+        // The G305 X SUPERLIGHT's type 5 entry has a version and no name (issue #296).
+        r[..8].copy_from_slice(&[0x05, 0, 0, 0, 0x00, 0x00, 0x01, 0x25]);
+        assert_eq!(firmware_entity(&r).unwrap().label(), "type 5 00.00.0125");
+        r[..8].copy_from_slice(&[0x01, b'B', b'L', b'2', 0x58, 0x00, 0x00, 0x12]);
+        assert_eq!(firmware_entity(&r).unwrap().label(), "BL2 58.00.0012");
         r[..8].copy_from_slice(&[0x02, 0, 0, 0, 0, 0, 0, 0]);
         assert!(firmware_entity(&r).is_none());
         r[..8].copy_from_slice(&[0x02, b' ', b' ', b' ', 0, 0, 0, 0]);
