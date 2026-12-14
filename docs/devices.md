@@ -576,10 +576,11 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Basilisk V3 Pro (Wired) | `1532:00aa` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Cobra Pro (Wired) | `1532:00af` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
 | DeathAdder V3 | `1532:00b2` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
-| DeathAdder V3 Pro (Wired) | `1532:00b6`, `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00b6` | interface 0 | ✅ Supported | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V4 Pro (Wired) | `1532:00be` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
 | Viper V3 Pro (Wired) | `1532:00c0` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro (Wireless) | `1532:00c1` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; what the dongle light shows; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Basilisk V3 35K | `1532:00cb` | interface 3 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V3 Pro 35K (Wired) | `1532:00cc` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |

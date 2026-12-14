@@ -41,8 +41,19 @@ pub fn select<'a>(devices: &'a [Device], selector: &str) -> Vec<&'a Device> {
     for word in groups.iter().flatten() {
         assert!(devices.iter().any(|d| matches(d, word)), "selector {selector:?}: nothing is {word:?}");
     }
-    let found: Vec<&Device> =
-        devices.iter().filter(|d| groups.iter().any(|g| g.iter().all(|w| matches(d, w)))).collect();
+    // A model with two ids at different levels (the DeathAdder V3 Pro (Wired), 00b6 confirmed and 00c2 not) is
+    // listed once, at its best level: a group asking for a lower level leaves it out.
+    const LOWER: [&str; 4] = ["experimental", "read-only", "by-memory-format", "recognized"];
+    let supported =
+        |d: &Device| devices.iter().any(|o| o.level == Level::Supported && o.brand == d.brand && o.name == d.name);
+    let found: Vec<&Device> = devices
+        .iter()
+        .filter(|d| {
+            groups
+                .iter()
+                .any(|g| g.iter().all(|w| matches(d, w)) && !(g.iter().any(|w| LOWER.contains(w)) && supported(d)))
+        })
+        .collect();
     assert!(!found.is_empty(), "selector {selector:?} takes no device");
     found
 }
@@ -98,4 +109,22 @@ pub fn block(lines: impl IntoIterator<Item = String>, indent: &str) -> String {
         out.push('\n');
     }
     out + indent
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_confirmed_by_one_of_its_ids_is_listed_only_as_supported() {
+        // The DeathAdder V3 Pro (Wired) has two ids: 00b6 confirmed, 00c2 not.
+        let devices = crate::catalog::devices_with(&|vendor, product| (vendor, product) == (0x1532, 0x00b6));
+        let name = "DeathAdder V3 Pro (Wired)";
+        assert!(names(&devices, "Razer:supported").contains(&name));
+        assert!(!names(&devices, "Razer:experimental").contains(&name));
+        assert!(names(&devices, "Razer").contains(&name));
+        // Without the confirmation it stays experimental.
+        let devices = crate::catalog::devices_with(&|_, _| false);
+        assert!(names(&devices, "Razer:experimental").contains(&name));
+    }
 }

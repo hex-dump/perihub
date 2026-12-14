@@ -9,6 +9,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### New devices
 - **Logitech G604 over Bluetooth: confirmed on real hardware** ([#43](https://github.com/hex-dump/perihub/issues/43)): a tester ran Test my device from 0.13.0 on Windows over Bluetooth (`046d:b024`) with 72 writes sent and 0 refused, and the mouse worked as expected. The G604 is now shown as confirmed by a tester over Bluetooth: the mouse page says so instead of "not confirmed on this model yet", the No warranty box no longer says nobody has tried it, and the test report's support line reads "confirmed by a tester over Bluetooth". **Saving stays experimental, as every save over a radio does**: the No warranty box, the backup, the read-back of every sector, the 15-second undo and the automatic putting back of the backup when the mouse drops in the middle of a save are all unchanged, and the profile list and the command line still change nothing over Bluetooth. The confirmation is the new `BLUETOOTH` table of `confirmed.rs`, by Bluetooth id.
 - Razer DeathAdder Chroma confirmed on real hardware by a tester ([#285](https://github.com/hex-dump/perihub/issues/285)): now supported.
+- Razer DeathAdder V3 Pro (Wired) confirmed on real hardware by a tester ([#299](https://github.com/hex-dump/perihub/issues/299)): now supported.
 - Artery W669 keyboard 2e3c c365 confirmed on real hardware by a tester ([#301](https://github.com/hex-dump/perihub/issues/301)): now supported.
 
 ### Added
