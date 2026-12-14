@@ -15,8 +15,8 @@ use serde::Serialize;
 
 use super::lighting::Lighting;
 use super::{
-    Battery, DpiCapabilities, FeatureEntry, HIDPP10_ERROR, HidppDevice, LedZone, OnboardInfo, REPORT_LONG,
-    REPORT_SHORT, SHORT_LEN, SOFTWARE_ID, Transport, feature, unreachable_code,
+    Battery, DpiCapabilities, FeatureEntry, FirmwareEntity, HIDPP10_ERROR, HidppDevice, LedZone, OnboardInfo,
+    REPORT_LONG, REPORT_SHORT, SHORT_LEN, SOFTWARE_ID, Transport, feature, unreachable_code,
 };
 use crate::error::{Error, Result};
 
@@ -288,7 +288,7 @@ impl UnsupportedDevice {
             Err(error) => failed("device info", error)?,
         }
         match dev.firmware() {
-            Ok(firmware) => device.firmware = firmware.iter().map(|f| format!("{} {}", f.name, f.version)).collect(),
+            Ok(firmware) => device.firmware = firmware.iter().map(FirmwareEntity::label).collect(),
             Err(error) => failed("firmware", error)?,
         }
         match dev.feature_table() {
