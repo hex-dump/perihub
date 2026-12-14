@@ -1635,6 +1635,10 @@ impl DeviceTask for MouseTask {
         }
         // tick also runs after every request: the mode is read only every MODE_CHECK.
         if self.last_mode_check.elapsed() >= MODE_CHECK {
+            // What the receiver said about the radio link meanwhile goes in the log first (issue #124).
+            if let Err(e) = self.dev.note_waiting_reports() {
+                log::debug!("mouse: reading the receiver's notifications: {e}");
+            }
             match self.check_mode() {
                 Ok(()) => {}
                 // The mouse is gone, or asleep behind its receiver: the manager opens it again
