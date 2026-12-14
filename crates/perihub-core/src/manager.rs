@@ -1068,7 +1068,7 @@ impl Manager {
                         (false, false, _) => "read-only",
                     },
                     via.as_deref().map(|via| format!(", through {via}")).unwrap_or_default(),
-                    mouse.firmware.iter().map(|f| format!("{} {}", f.name, f.version)).collect::<Vec<_>>().join(", ")
+                    mouse.firmware.iter().map(crate::hidpp::FirmwareEntity::label).collect::<Vec<_>>().join(", ")
                 );
                 if mouse.receiver {
                     slots.receiver_models.insert(path.to_owned(), model.name);

@@ -648,7 +648,7 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     expect(text).toContain("ratchet, spins freely past 10");
     expect(text).toContain("high resolution off (15 steps per notch)");
     expect(text).toContain("Ratchet switch: ratcheted.");
-    expect(text).toContain("feedback in a test report on PeriHub's GitHub page is welcome");
+    expect(text).toContain("Feedback in a test report on PeriHub's GitHub page is welcome");
     expect(screen.getByText("3 computers, connected to computer 1")).toBeTruthy();
     expect(text).toContain("taken by another program");
     // The left click has no choice; back can do what middle click and forward do.

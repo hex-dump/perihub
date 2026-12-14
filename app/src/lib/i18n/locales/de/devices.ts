@@ -460,7 +460,7 @@ export default {
   "devices.mx.does": "Macht {control}",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "DPI-Werte, durch Kommas getrennt",
-  "devices.mx.feedback": "All das ist experimentell: Ob es funktioniert oder nicht, Rückmeldungen in einem Testbericht auf der GitHub-Seite von PeriHub sind willkommen.",
+  "devices.mx.feedback": "Ein Teil wurde an einem echten MX Master 3S For Business getestet: eine Software-Aktion auf der Gestentaste, das Daumenrad auf Lautstärke und das Wiederherstellen der Einstellungen nach Aus- und Einschalten der Maus. Der Rest ist experimentell, auch Zoom und die Rückkehr zu den eigenen Einstellungen der Maus. Rückmeldungen in einem Testbericht auf der GitHub-Seite von PeriHub sind willkommen.",
   "devices.mx.fixed": "Fest",
   "devices.mx.free": "frei",
   "devices.mx.freeSpin": "Freilaufend",

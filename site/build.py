@@ -192,6 +192,9 @@ def render(text: str, values: dict, missing: set, root: str, transform=None) -> 
 # ---------------------------------------------------------------- the models
 
 
+LEVEL_RANK = {"read_only": 1, "experimental": 2, "supported": 3}
+
+
 def models(devices: list) -> list:
     """One entry per model: devices with the same brand and name (a wireless mouse, or a receiver with
     several ids) share a page, and their USB ids are put together."""
@@ -209,7 +212,11 @@ def models(devices: list) -> list:
             m["wireless_ids"].append(d["wireless_id"])
         if d["linux"] not in m["linux"]:
             m["linux"].append(d["linux"])
-        assert m["level"] == d["level"] and m["kind"] == d["kind"], f"{d['name']}: its entries disagree"
+        assert m["kind"] == d["kind"], f"{d['name']}: its entries disagree"
+        # Two ids of one model (the DeathAdder V3 Pro (Wired) has 00b6 and 00c2) can stand at different
+        # levels once a tester confirms one of them: the page shows the model at the best of them.
+        if LEVEL_RANK.get(d["level"], 0) > LEVEL_RANK.get(m["level"], 0):
+            m["level"] = d["level"]
     return list(pages.values())
 
 
