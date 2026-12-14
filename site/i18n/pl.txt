@@ -283,11 +283,11 @@ Strona eksperymentalnej myszy Razer (przykładowe wartości)
 @f7a1be67 What works, at your own risk
 Co działa, na własne ryzyko
 
-@fda920b6 Mice (76)
-Myszy (76)
+@0a43a62e Mice (79)
+Myszy (79)
 
-@943d831e Read on their USB cable, with the batter
-Odczyt przez kabel USB, z baterią w 28, które ją mają. DPI, częstotliwość odpytywania (do 8000 Hz w tych, które tyle osiągają) i jasność podświetlenia można zapisać w myszy. Viper V3 Pro i Pro SE działają też za własnym kluczem sprzętowym (dongle).
+@486e345c Read on their USB cable, with the batter
+Odczyt przez kabel USB, z baterią w 31, które ją mają. DPI, częstotliwość odpytywania (do 8000 Hz w tych, które tyle osiągają) i jasność podświetlenia można zapisać w myszy. Viper V3 Pro i Pro SE, DeathAdder V3 Pro oraz DeathAdder V3 HyperSpeed działają też za własnym kluczem sprzętowym (dongle).
 
 @34266f4d One colour
 Jeden kolor

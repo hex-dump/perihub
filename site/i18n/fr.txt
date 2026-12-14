@@ -283,11 +283,11 @@ La page d'une souris Razer expérimentale (valeurs d'exemple)
 @f7a1be67 What works, at your own risk
 Ce qui fonctionne, à vos risques
 
-@fda920b6 Mice (76)
-Souris (76)
+@0a43a62e Mice (79)
+Souris (79)
 
-@943d831e Read on their USB cable, with the batter
-Lues par leur câble USB, avec la batterie sur les 28 qui en ont une. Les DPI, la fréquence d'interrogation (jusqu'à 8000 Hz sur celles qui montent aussi haut) et la luminosité des lumières peuvent être enregistrés dans la souris. Les Viper V3 Pro et Pro SE fonctionnent aussi derrière leur propre dongle.
+@486e345c Read on their USB cable, with the batter
+Lues par leur câble USB, avec la batterie sur les 31 qui en ont une. Les DPI, la fréquence d'interrogation (jusqu'à 8000 Hz sur celles qui montent aussi haut) et la luminosité des lumières peuvent être enregistrés dans la souris. Les Viper V3 Pro et Pro SE, la DeathAdder V3 Pro et la DeathAdder V3 HyperSpeed fonctionnent aussi derrière leur propre dongle.
 
 @34266f4d One colour
 Une couleur

@@ -570,6 +570,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00af", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder V3 Pro (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b6", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder V4 Pro (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00be", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Viper V3 Pro (Wired)
@@ -578,6 +580,12 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c0", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c1", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder V3 Pro (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c3", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 HyperSpeed (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c4", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 HyperSpeed (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c5", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Pro Click V2 Vertical Edition (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Basilisk V3 35K

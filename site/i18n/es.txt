@@ -283,11 +283,11 @@ La página de un ratón Razer experimental (valores de ejemplo)
 @f7a1be67 What works, at your own risk
 Qué funciona, por tu cuenta y riesgo
 
-@fda920b6 Mice (76)
-Ratones (76)
+@0a43a62e Mice (79)
+Ratones (79)
 
-@943d831e Read on their USB cable, with the batter
-Se leen por su cable USB, con la batería en 28 que la tienen. Los DPI, la frecuencia de sondeo (hasta 8000 Hz en los que llegan a tanto) y el brillo de las luces se pueden guardar en el ratón. El Viper V3 Pro y el Pro SE también funcionan detrás de su propio dongle.
+@486e345c Read on their USB cable, with the batter
+Se leen por su cable USB, con la batería en 31 que la tienen. Los DPI, la frecuencia de sondeo (hasta 8000 Hz en los que llegan a tanto) y el brillo de las luces se pueden guardar en el ratón. El Viper V3 Pro y el Pro SE, el DeathAdder V3 Pro y el DeathAdder V3 HyperSpeed también funcionan detrás de su propio dongle.
 
 @34266f4d One colour
 Un color

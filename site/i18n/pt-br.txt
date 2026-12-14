@@ -283,11 +283,11 @@ A página de um mouse Razer experimental (valores de exemplo)
 @f7a1be67 What works, at your own risk
 O que funciona, por sua conta e risco
 
-@fda920b6 Mice (76)
-Mouses (76)
+@0a43a62e Mice (79)
+Mouses (79)
 
-@943d831e Read on their USB cable, with the batter
-Lidos pelo cabo USB, com a bateria em 28 que a têm. DPI, taxa de polling (até 8000 Hz nos que chegam a tanto) e o brilho das luzes podem ser salvos no mouse. O Viper V3 Pro e o Pro SE também funcionam atrás do próprio dongle.
+@486e345c Read on their USB cable, with the batter
+Lidos pelo cabo USB, com a bateria em 31 que a têm. DPI, taxa de polling (até 8000 Hz nos que chegam a tanto) e o brilho das luzes podem ser salvos no mouse. O Viper V3 Pro e o Pro SE, o DeathAdder V3 Pro e o DeathAdder V3 HyperSpeed também funcionam atrás do próprio dongle.
 
 @34266f4d One colour
 Uma cor

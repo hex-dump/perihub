@@ -1130,6 +1130,11 @@
           "level": "supported"
         },
         {
+          "name": "DeathAdder V3 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "DeathAdder V4 Pro (Wired)",
           "kind": "mouse",
           "level": "experimental"
@@ -1141,6 +1146,16 @@
         },
         {
           "name": "Viper V3 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V3 HyperSpeed (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V3 HyperSpeed (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },

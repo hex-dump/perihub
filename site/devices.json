@@ -3841,6 +3841,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "DeathAdder V3 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v3-pro-wireless.html",
+      "usb_ids": [
+        "1532:00b7"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 35000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "DeathAdder V4 Pro (Wired)",
       "kind": "mouse",
       "level": "experimental",
@@ -3901,6 +3917,54 @@
         "interface": 0
       },
       "note": "DPI up to 35000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "DeathAdder V3 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v3-pro-wireless.html",
+      "usb_ids": [
+        "1532:00c3"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 35000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "DeathAdder V3 HyperSpeed (Wired)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v3-hyperspeed-wired.html",
+      "usb_ids": [
+        "1532:00c4"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 26000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "DeathAdder V3 HyperSpeed (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v3-hyperspeed-wireless.html",
+      "usb_ids": [
+        "1532:00c5"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 26000, polling rate; battery shown"
     },
     {
       "family": "razer",
