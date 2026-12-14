@@ -490,7 +490,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-🧪 Experimental: <!-- generated: count razer -->76<!-- end generated --> Razer mice, on their USB cable. Nobody has tried PeriHub on one yet. Their protocol
+🧪 Experimental: <!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). Nobody has tried PeriHub on one yet. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -577,9 +577,12 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Cobra Pro (Wired) | `1532:00af` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
 | DeathAdder V3 | `1532:00b2` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
 | DeathAdder V3 Pro (Wired) | `1532:00b6`, `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 Pro (Wireless) | `1532:00b7`, `1532:00c3` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V4 Pro (Wired) | `1532:00be` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
 | Viper V3 Pro (Wired) | `1532:00c0` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro (Wireless) | `1532:00c1` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; what the dongle light shows; battery shown |
+| DeathAdder V3 HyperSpeed (Wired) | `1532:00c4` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
+| DeathAdder V3 HyperSpeed (Wireless) | `1532:00c5` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Basilisk V3 35K | `1532:00cb` | interface 3 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V3 Pro 35K (Wired) | `1532:00cc` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
