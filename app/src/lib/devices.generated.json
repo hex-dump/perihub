@@ -1127,7 +1127,7 @@
         {
           "name": "DeathAdder V3 Pro (Wired)",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "DeathAdder V4 Pro (Wired)",
