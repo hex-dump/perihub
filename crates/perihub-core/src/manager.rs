@@ -201,7 +201,11 @@ fn peripheral_collections(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'static p
         for d in ordered.iter().copied() {
             let Some(model) = peripheral::find(d.vendor_id(), d.product_id()) else { continue };
             let matches = if by_usage {
+                // The Corsair mouse of the older protocol has the same usage page on interface 0, where it answers
+                // (see `corsair_answers`), and on interface 1, where it is asked: only the second is its own.
                 model.usage_page == Some(d.usage_page())
+                    && (!matches!(model.protocol, Protocol::CorsairLegacyMouse)
+                        || model.interface == Some(d.interface_number()))
             } else {
                 model.interface == Some(d.interface_number())
             };
@@ -248,6 +252,19 @@ fn hidpp_keyboard_collection<'a>(
                 }
                 _ => false,
             }
+    })
+}
+
+/// Where a Corsair mouse of the older protocol (the SCIMITAR RGB) answers: report 0e of its first interface (usage page
+/// ffc2, usage 3, a collection of its own on Windows; on Linux the hidraw node of the whole interface, which also
+/// carries the mouse's movements), as the recording of issue #298 shows. It is asked on its interface 1.
+fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a DeviceInfo> {
+    devices.iter().find(|d| {
+        d.vendor_id() == of.vendor_id()
+            && d.product_id() == of.product_id()
+            && d.serial_number() == of.serial_number()
+            && d.interface_number() == 0
+            && ((d.usage_page() == 0xFFC2 && d.usage() == 3) || (cfg!(target_os = "linux") && d.usage_page() == 1))
     })
 }
 
@@ -1881,6 +1898,10 @@ impl Manager {
                 // Its colours per key go out as very long reports, on a collection of their own on Windows.
                 Protocol::LogitechProKda => {
                     hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
+                }
+                // It answers on its first interface, not on the one it is asked on.
+                Protocol::CorsairLegacyMouse => {
+                    corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
                 }
                 _ => None,
             };
