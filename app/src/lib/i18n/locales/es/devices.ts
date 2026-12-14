@@ -464,7 +464,7 @@ export default {
   "devices.mx.does": "Hace {control}",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "Valores de DPI, separados por comas",
-  "devices.mx.feedback": "Todo esto es experimental: funcione o no, se agradecen comentarios en un informe de prueba en la página de PeriHub en GitHub.",
+  "devices.mx.feedback": "Una parte se probó en un MX Master 3S For Business real: una acción de software en el botón de gestos, la rueda del pulgar con volumen y la restauración de los ajustes tras apagar y encender el ratón. El resto es experimental, incluidos el zoom y la vuelta a los ajustes del ratón. Se agradecen comentarios en un informe de prueba en la página de PeriHub en GitHub.",
   "devices.mx.fixed": "Fijo",
   "devices.mx.free": "libre",
   "devices.mx.freeSpin": "Giro libre",
