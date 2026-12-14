@@ -1777,7 +1777,7 @@
         {
           "name": "W669 keyboard 2e3c c365",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         }
       ]
     }

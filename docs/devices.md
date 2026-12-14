@@ -1026,10 +1026,10 @@ unplugging is not known (the vendor's page has no save), so it is treated as kep
   PeriHub does not open this keyboard there yet: it will take a rule you turn on.
 
 <!-- generated: table wraith -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| Wraith W60 | `2e3c:c368` | — |
-| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| Wraith W60 | `2e3c:c368` | — | 🧪 Experimental |
+| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — | ✅ Supported |
 <!-- end generated -->
 
 ## EVision keyboards
