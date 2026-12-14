@@ -3823,7 +3823,7 @@
       "brand": "Razer",
       "name": "DeathAdder V3 Pro (Wired)",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-v3-pro-wired.html",
       "usb_ids": [
         "1532:00b6"
@@ -3831,6 +3831,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "radulescubg",
+        "issue": 299
       },
       "note": "DPI up to 35000, polling rate; battery shown"
     },
@@ -5836,13 +5840,17 @@
       "brand": "Artery",
       "name": "W669 keyboard 2e3c c365",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/artery-w669-keyboard-2e3c-c365.html",
       "usb_ids": [
         "2e3c:c365"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "bandai223",
+        "issue": 301
       }
     }
   ]

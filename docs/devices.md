@@ -136,8 +136,8 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
     back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
-    (0x1814) is shown, never changed: switching would take it away from this computer. Nobody has tried them on a
-    real device yet. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
+    (0x1814) is shown, never changed: switching would take it away from this computer. Not tried on a
+    real device yet, except that a tester tried some of it on an MX Master 3S For Business through a Logi Bolt receiver ([issue #179](https://github.com/hex-dump/perihub/issues/179)): a software action on the Gesture button (Ctrl-Shift-V) worked, the thumb wheel set to volume instead of sideways scroll worked, and PeriHub put the settings back after the mouse was turned off and on. Zoom and **Back to the device's own wheels and buttons** have not been tried, and everything else is still experimental. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
     Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
     software actions wait for a test report. Rules can be for every app or for given apps: a button with rules for
     given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
@@ -576,11 +576,12 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Basilisk V3 Pro (Wired) | `1532:00aa` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Cobra Pro (Wired) | `1532:00af` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
 | DeathAdder V3 | `1532:00b2` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
-| DeathAdder V3 Pro (Wired) | `1532:00b6`, `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00b6` | interface 0 | ✅ Supported | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V3 Pro (Wireless) | `1532:00b7`, `1532:00c3` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V4 Pro (Wired) | `1532:00be` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
 | Viper V3 Pro (Wired) | `1532:00c0` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro (Wireless) | `1532:00c1` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; what the dongle light shows; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V3 HyperSpeed (Wired) | `1532:00c4` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | DeathAdder V3 HyperSpeed (Wireless) | `1532:00c5` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
@@ -1029,10 +1030,10 @@ unplugging is not known (the vendor's page has no save), so it is treated as kep
   PeriHub does not open this keyboard there yet: it will take a rule you turn on.
 
 <!-- generated: table wraith -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| Wraith W60 | `2e3c:c368` | — |
-| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| Wraith W60 | `2e3c:c368` | — | 🧪 Experimental |
+| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — | ✅ Supported |
 <!-- end generated -->
 
 ## EVision keyboards

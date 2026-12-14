@@ -468,7 +468,7 @@ export default {
   "devices.mx.does": "Wykonuje: {control}",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "Wartości DPI, oddzielone przecinkami",
-  "devices.mx.feedback": "Wszystko to jest eksperymentalne: niezależnie od wyniku mile widziane są uwagi w raporcie z testu na stronie GitHub PeriHub.",
+  "devices.mx.feedback": "Część została sprawdzona na prawdziwym MX Master 3S For Business: akcja programowa na przycisku gestów, kółko kciuka ustawione na głośność i przywrócenie ustawień po wyłączeniu i włączeniu myszy. Reszta jest eksperymentalna, w tym zoom i powrót do własnych ustawień myszy. Uwagi w raporcie z testu na stronie GitHub PeriHub są mile widziane.",
   "devices.mx.fixed": "Stałe",
   "devices.mx.free": "swobodnie",
   "devices.mx.freeSpin": "Swobodny obrót",

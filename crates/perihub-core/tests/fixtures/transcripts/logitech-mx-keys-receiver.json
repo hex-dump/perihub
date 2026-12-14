@@ -525,7 +525,7 @@
     "firmware": [
       "BL1 08.00.0011",
       "MPK 12.01.0013",
-      " 00.00.00b0"
+      "type 5 00.00.00b0"
     ],
     "dpi": null,
     "onboard": null,

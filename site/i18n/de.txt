@@ -283,11 +283,11 @@ Die Seite einer experimentellen Razer-Maus (Beispielwerte)
 @f7a1be67 What works, at your own risk
 Was funktioniert, auf eigenes Risiko
 
-@fda920b6 Mice (76)
-Mäuse (76)
+@0a43a62e Mice (79)
+Mäuse (79)
 
-@943d831e Read on their USB cable, with the batter
-Gelesen über ihr USB-Kabel, mit dem Akkustand bei 28, die einen haben. DPI, Abfragerate (bis 8000 Hz bei denen, die so hoch gehen) und die Helligkeit der Beleuchtung lassen sich in der Maus speichern. Die Viper V3 Pro und die Pro SE funktionieren auch hinter ihrem eigenen Dongle.
+@486e345c Read on their USB cable, with the batter
+Gelesen über ihr USB-Kabel, mit dem Akkustand bei 31, die einen haben. DPI, Abfragerate (bis 8000 Hz bei denen, die so hoch gehen) und die Helligkeit der Beleuchtung lassen sich in der Maus speichern. Die Viper V3 Pro und die Pro SE, die DeathAdder V3 Pro und die DeathAdder V3 HyperSpeed funktionieren auch hinter ihrem eigenen Dongle.
 
 @34266f4d One colour
 Eine Farbe
