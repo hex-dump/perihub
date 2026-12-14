@@ -43,7 +43,7 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->11<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->12<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Nothing to sign in to.** No account, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -60,7 +60,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->341<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->238<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
