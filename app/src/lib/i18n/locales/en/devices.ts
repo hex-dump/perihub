@@ -460,7 +460,7 @@ export default {
   "devices.mx.does": "Does {control}",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "DPI values, separated by commas",
-  "devices.mx.feedback": "All of this is experimental: whether it works or not, feedback in a test report on PeriHub's GitHub page is welcome.",
+  "devices.mx.feedback": "Some of this was tried on a real MX Master 3S For Business: a software action on the Gesture button, the thumb wheel set to volume, and putting the settings back after the mouse was turned off and on. The rest is experimental, zoom and going back to the mouse's own settings included. Feedback in a test report on PeriHub's GitHub page is welcome.",
   "devices.mx.fixed": "Fixed",
   "devices.mx.free": "free",
   "devices.mx.freeSpin": "Free spin",

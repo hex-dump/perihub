@@ -464,7 +464,7 @@ export default {
   "devices.mx.does": "Faz {control}",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "Valores de DPI, separados por vírgulas",
-  "devices.mx.feedback": "Tudo isso é experimental: funcionando ou não, comentários em um relatório de teste na página do PeriHub no GitHub são bem-vindos.",
+  "devices.mx.feedback": "Uma parte foi testada em um MX Master 3S For Business real: uma ação de software no botão de gestos, a roda do polegar com volume e a restauração das configurações após desligar e ligar o mouse. O resto é experimental, incluindo o zoom e a volta às configurações do mouse. Comentários em um relatório de teste na página do PeriHub no GitHub são bem-vindos.",
   "devices.mx.fixed": "Fixo",
   "devices.mx.free": "livre",
   "devices.mx.freeSpin": "Giro livre",

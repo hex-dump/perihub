@@ -136,8 +136,8 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
     back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
-    (0x1814) is shown, never changed: switching would take it away from this computer. Nobody has tried them on a
-    real device yet. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
+    (0x1814) is shown, never changed: switching would take it away from this computer. Not tried on a
+    real device yet, except that a tester tried some of it on an MX Master 3S For Business through a Logi Bolt receiver ([issue #179](https://github.com/hex-dump/perihub/issues/179)): a software action on the Gesture button (Ctrl-Shift-V) worked, the thumb wheel set to volume instead of sideways scroll worked, and PeriHub put the settings back after the mouse was turned off and on. Zoom and **Back to the device's own wheels and buttons** have not been tried, and everything else is still experimental. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
     Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
     software actions wait for a test report. Rules can be for every app or for given apps: a button with rules for
     given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
@@ -1027,10 +1027,10 @@ unplugging is not known (the vendor's page has no save), so it is treated as kep
   PeriHub does not open this keyboard there yet: it will take a rule you turn on.
 
 <!-- generated: table wraith -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| Wraith W60 | `2e3c:c368` | — |
-| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| Wraith W60 | `2e3c:c368` | — | 🧪 Experimental |
+| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — | ✅ Supported |
 <!-- end generated -->
 
 ## EVision keyboards
