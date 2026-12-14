@@ -42,8 +42,8 @@ const MOUSE_TRACE: Duration = Duration::from_secs(12);
 /// When the app of a rule leaves the focus, a mouse behind a receiver goes back to its profile only once no rule's
 /// app has been in focus for this long: a short visit to another window (Alt-Tab to a chat, a browser) and back
 /// sends it nothing. In the log of issue #124 the mouse stopped answering right after a switch, twice, while it
-/// never did in sessions without switches; there, two thirds of the trips away from the game were shorter than
-/// 30 s, and the same changes of focus would have made 46 switches instead of 242.
+/// never did in sessions without switches; there, three quarters of the trips away from the game were shorter
+/// than 30 s, and the same changes of focus would have made 46 switches instead of 242.
 const MOUSE_RETURN_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
