@@ -373,6 +373,21 @@ describe("questions", () => {
     expect(ids(probed(first({ peripherals: [peripheral] })))).toEqual(["name", "firmware", "profile", "dpi", "polling"]);
   });
 
+  it("says the DPI of a SCIMITAR RGB are the mouse's own memory, which iCUE may not show (issue #318)", () => {
+    const scimitar = {
+      ...peripheral, key: "1b1c:1b1e", vendor_id: 0x1b1c, product_id: 0x1b1e, brand: "Corsair", model: "SCIMITAR RGB",
+      profiles: 1, active_profile: null, active_dpi: 1,
+      settings: { dpi_levels: [100, 800, 100, 3000, 100], polling_hz: 1000, options: {}, leds: [] },
+    } as unknown as PeripheralInfo;
+    const list = questions(probed(first({ peripherals: [scimitar] })));
+    const text = list.find((q) => q.id === "dpi")!.text();
+    expect(text).toContain("PeriHub reads 100 DPI in use, with the levels 100 / 800 / 100 / 3000 / 100, from the mouse's own memory.");
+    expect(text).toContain("The official software can keep other DPI on the computer");
+    // Every other mouse keeps the plain question.
+    const plain = questions(probed(first({ peripherals: [peripheral] }))).find((q) => q.id === "dpi")!.text();
+    expect(plain).not.toContain("own memory");
+  });
+
   it("writes the answers in English, and only what was answered", () => {
     const list = questions(probed(first({ corsair: [corsair] })));
     expect(answersText(list, {})).toBe("");
