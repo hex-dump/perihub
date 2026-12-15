@@ -444,6 +444,11 @@
   </provides>
 
   <releases>
+    <release version="0.14.0" date="2026-12-15">
+      <description>
+        <p>The Razer DeathAdder V3 Pro and DeathAdder V3 HyperSpeed now work over their wireless dongle and the Corsair SCIMITAR RGB mouse is new, all experimental; the Razer DeathAdder Chroma, the DeathAdder V3 Pro on its cable, the Artery W669 and the Logitech G604 over Bluetooth are now confirmed by testers. Settings can search and filter the supported devices, the MX Master 3S For Business records the wheel and button controls a tester tried, and EVision keyboards ship their first verified LED map. The Glorious Model O Eternal reads its DPI levels right, a Bluetooth mouse another program is using is no longer called asleep, and test reports name firmware entries without a name; the updater signing key never touches the disk, and the website gains a page per brand, two guides and a press kit.</p>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-12-12">
       <description>
         <p>Test my device now asks about each value PeriHub read and can try one save by itself, with a panel listing what keeps the device safe, and puts the old value back even if PeriHub is closed in the middle; reports and device requests go to GitHub from PeriHub in one click, and requests for devices PeriHub cannot configure are no longer opened. The G604 saves over Bluetooth, EVision keyboards get a choice and an editor of LED maps, Logitech keyboards save their startup effects and light timers, and the Corsair K55 RGB, the Artery W669 and the Logitech G515 LS TKL are new, all experimental. The Game lighting page is redone, the tray and notifications are translated, Linux packages that cannot update themselves say when a new version is out, and a crashed device thread, two saves in one second or an undo after a profile switch no longer leave a device in a bad state.</p>
