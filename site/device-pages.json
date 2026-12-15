@@ -143,11 +143,11 @@
         "rows": [
           [
             "USB cable",
-            "Reads it, and saves profiles (DPI levels, polling rate, the 12 buttons of each layer) as an experimental feature: <b>No warranty</b> box first, a backup, every write read back, undone after 15 seconds unless you keep it"
+            "Reads it, and saves profiles (DPI levels, polling rate, the 12 buttons of each layer): supported, since a tester saved to profile format 4 in 255-byte sectors with the cable (issue #315)"
           ],
           [
             "LIGHTSPEED receiver",
-            "Reads it and changes nothing, until a save with the cable is confirmed"
+            "Reads it, and saves profiles as an experimental feature in the interface only, as for every confirmed memory format"
           ],
           [
             "Lights",
@@ -159,7 +159,7 @@
         {
           "title": "Its memory format",
           "text": [
-            "Both G903 HERO reports show profile format 4, in 16 sectors of 255 bytes. Format 4 is laid out like formats 2 and 3 where PeriHub writes, and PeriHub saves it since 0.9.8, with the cable only. Nobody has confirmed a save yet: one report from a save with the cable makes format 4 tested for every mouse that uses it, and opens saving through the receiver too."
+            "Both G903 HERO reports show profile format 4, in 16 sectors of 255 bytes. Format 4 is laid out like formats 2 and 3 where PeriHub writes, and PeriHub saves it since 0.9.8, with the cable only. A tester saved to a G502 X with this format in 255-byte sectors with the cable (issue #315), which makes it tested for every mouse that uses it: supported with the cable and experimental through the receiver."
           ]
         }
       ],

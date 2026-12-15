@@ -1790,12 +1790,17 @@ mod tests {
         // A model tested as a whole stays tested: the G502 HERO with 255-byte sectors (issue #20).
         assert_eq!(support(hero, &untested, false, false), supported);
 
-        // Format 4 has the layout of formats 2 and 3 where PeriHub writes (the G903 HERO of issue #115):
-        // experimental with the cable, read-only through a receiver until a tester confirms it.
+        // Format 4 has the layout of formats 2 and 3 where PeriHub writes (the G903 HERO of issue #115): confirmed
+        // on real hardware by a tester (the G502 X of issue #315), so it is supported with the cable and
+        // experimental through a receiver. Only the size it was confirmed in: 256-byte sectors are not.
         let format_4 = OnboardInfo { profile_format: 4, sector_size: 255, ..g502.clone() };
-        assert_eq!(support(g403, &format_4, false, true), experimental);
-        assert_eq!(support(g403, &format_4, false, false), read_only, "the command line");
-        assert_eq!(support(g403, &format_4, true, true), read_only, "through a receiver");
+        assert_eq!(support(g403, &format_4, false, true), supported);
+        assert_eq!(support(g403, &format_4, false, false), supported, "the command line");
+        assert_eq!(support(g403, &format_4, true, true), over_radio, "through a receiver");
+        let format_4_256 = OnboardInfo { profile_format: 4, sector_size: 256, ..g502.clone() };
+        assert_eq!(support(g403, &format_4_256, false, true), experimental);
+        assert_eq!(support(g403, &format_4_256, false, false), read_only, "the command line");
+        assert_eq!(support(g403, &format_4_256, true, true), read_only, "through a receiver");
 
         // Format 1 (the G502 Proteus Core of issue #159, 256-byte sectors): the same layout where PeriHub writes, the
         // profile checked byte for byte (crates/perihub-core/tests/g502_proteus_core_format1.rs). Experimental with
@@ -2727,10 +2732,11 @@ mod tests {
 
     #[test]
     fn the_feature_list_is_read_from_a_read_only_mouse_behind_a_receiver() {
-        // Issue #22: a G903 HERO, profile format 4 with 255-byte sectors, through its receiver. PeriHub can
-        // write format 4, but nobody has tested it yet: through the receiver it only reads.
+        // Issue #22: a G903 HERO through its receiver, here with profile format 4 in 256-byte sectors (the 255-byte
+        // one is confirmed, issue #315). PeriHub can write format 4, but nobody has tested this size: through the
+        // receiver it only reads.
         let (memory, onboard) = g502_memory();
-        let format_4 = Sim::new(memory.clone(), onboard.clone()).resized(255, 4);
+        let format_4 = Sim::new(memory.clone(), onboard.clone()).resized(256, 4);
         let (task, _) = open_sim_through(format_4, G502_X_PLUS, true, true);
         assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
         let ids: Vec<u16> = task.info.features.iter().map(|f| f.id).collect();
@@ -2996,12 +3002,12 @@ mod tests {
     }
 
     #[test]
-    fn a_g903_hero_with_its_cable_saves_format_4_as_an_experimental_feature_and_only_shows_its_8071_zones() {
+    fn a_g903_hero_with_its_cable_saves_format_4_as_a_supported_feature_and_only_shows_its_8071_zones() {
         let (fake, sim) = sim_transport(g903_hero(), None);
         let requests = fake.written.clone();
         let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
         let mut task = MouseTask::open(dev, model_of(G903_HERO), true).unwrap();
-        assert!(task.info.writable && task.info.writable_format && task.info.experimental && !task.info.verified);
+        assert!(task.info.writable && task.info.writable_format && !task.info.experimental && task.info.verified);
         // The zones of 0x8071 are read and shown, with no profile slot: the sources disagree on which slot is which.
         let rgb = feature::RGB_EFFECTS;
         assert_eq!(zones_of(&task.info), [(0, 1, rgb, None), (1, 2, rgb, None)]);
@@ -3021,7 +3027,7 @@ mod tests {
         assert!(sim.lock().unwrap().written.is_empty());
 
         task.save_profile(1, &settings).unwrap();
-        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+        assert!(!task.pending_undo_path().exists(), "a confirmed memory is saved without the 15-second undo");
         {
             let mouse = sim.lock().unwrap();
             assert_eq!(mouse.written, [1]);
@@ -3030,8 +3036,6 @@ mod tests {
             let changed: Vec<usize> = (0..255).filter(|&i| mouse.user[1][i] != before[1][i]).collect();
             assert_eq!(changed, [3, 4, 253, 254]);
         }
-        task.undo_last_write().unwrap();
-        assert_eq!(sim.lock().unwrap().user, before);
 
         // Only function 0 of 0x8071 reached the mouse.
         let index = G903_FEATURES.iter().position(|&f| f == rgb).unwrap() as u8;
@@ -3042,14 +3046,15 @@ mod tests {
     }
 
     #[test]
-    fn through_its_receiver_a_g903_hero_is_read_with_its_lights_and_not_saved_to() {
+    fn through_its_receiver_a_g903_hero_is_read_with_its_lights_and_saves_are_experimental() {
         let (mut task, sim) = open_sim_through(g903_hero(), G903_HERO, true, true);
         let info = task.info.clone();
-        assert!(info.receiver && info.writable_format && !info.writable && !info.experimental && !info.verified);
+        // Format 4 in 255-byte sectors is confirmed (issue #315): through a receiver, as for any confirmed memory,
+        // saves are experimental. The lights of 0x8071 stay read-only.
+        assert!(info.receiver && info.writable_format && info.writable && info.experimental && info.verified);
         assert_eq!(zones_of(&info).len(), 2);
         let state = task.state().unwrap();
         assert_eq!(state.profiles[0].settings.buttons.len(), 12);
-        assert!(task.save_profile(1, &edited(&state, 1)).is_err());
         assert!(task.preview_led(1, &LedEffect::Off).is_err());
         let mouse = sim.lock().unwrap();
         assert!(mouse.written.is_empty() && mouse.selected.is_empty());
@@ -3846,9 +3851,9 @@ mod tests {
 
     #[test]
     fn over_bluetooth_a_memory_format_nobody_saved_to_stays_read_only() {
-        // Format 4 is one PeriHub writes, but nobody has saved to it yet: experimental with a cable only, never
-        // over Bluetooth, as through a receiver.
-        let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 4), G604, true);
+        // Format 2 in 255-byte sectors is one PeriHub writes, but nobody has saved to it yet (the confirmed one has
+        // 256): experimental with a cable only, never over Bluetooth, as through a receiver.
+        let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 2), G604, true);
         let info = task.info.clone();
         assert!(!info.verified && !info.writable && !info.experimental && info.writable_format);
         let state = task.state().unwrap();
