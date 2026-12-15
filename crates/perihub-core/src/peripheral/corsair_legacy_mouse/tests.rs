@@ -34,6 +34,8 @@ struct Mouse {
     /// A byte of an answer to put right after the echo of a read of a DPI setting, other than 0.
     flag: u8,
     silent: bool,
+    /// How many of the next reads get no answer (a report lost, or the mouse busy with another program).
+    lose: usize,
 }
 
 type Shared = Arc<Mutex<Mouse>>;
@@ -55,6 +57,7 @@ fn mouse() -> Shared {
         on_control: false,
         flag: 0,
         silent: false,
+        lose: 0,
     }))
 }
 
@@ -63,6 +66,10 @@ impl Mouse {
     fn answer(&mut self, request: &[u8]) -> Option<Vec<u8>> {
         self.requests.push(request.to_vec());
         if self.silent {
+            return None;
+        }
+        if self.lose > 0 && request[0] == GET {
+            self.lose -= 1;
             return None;
         }
         match request {
@@ -162,6 +169,9 @@ fn the_mouse_is_read_through_its_first_interface_as_the_recording_shows() {
     assert!(d.contains(&("Bootloader".into(), "0.02".into())), "{d:?}");
     assert!(d.contains(&("Polling interval".into(), "1 ms (1000 Hz)".into())), "{d:?}");
     assert!(d.contains(&("DPI stages that are on".into(), "0, 1, 2, 3".into())), "{d:?}");
+    // The rows are the mouse's own memory, which is not what iCUE shows (issue #318): the page says so.
+    let (_, onboard) = d.iter().find(|(label, _)| label == "DPI settings read from").unwrap();
+    assert!(onboard.starts_with("the mouse's own memory"), "{onboard}");
     assert!(d.contains(&("DPI stage 3".into(), "1500 DPI, light #00ff00, on".into())), "{d:?}");
     assert!(d.contains(&("DPI stage 5".into(), "6000 DPI, light #00ffff, off".into())), "{d:?}");
     assert!(d.contains(&("DPI setting 0 (not a level)".into(), "800 DPI, light #ff0000, on".into())), "{d:?}");
@@ -393,4 +403,36 @@ fn the_model_is_asked_on_its_control_interface_and_listened_to_on_the_first() {
     let model = model();
     assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
     assert!(crate::peripheral::opened_on_linux(model));
+}
+
+#[test]
+fn one_lost_answer_does_not_fail_a_reading_or_a_change() {
+    let state = mouse();
+    let mut task = start(&state, "lost");
+    // The reading of the page: the identification, and a DPI setting, each lose an answer once.
+    state.lock().unwrap().lose = 1;
+    assert_eq!(task.info().unwrap().settings.dpi_levels, [400, 800, 1500, 3000, 6000]);
+    state.lock().unwrap().requests.clear();
+    // A change reads first, then writes: one lost answer in that first read does not stop the write.
+    state.lock().unwrap().lose = 1;
+    let mut wanted = task.info.settings.clone();
+    wanted.dpi_levels[0] = 500;
+    task.change(&wanted, false, None).unwrap();
+    assert_eq!(writes(&state).len(), 1);
+    assert_eq!(task.info.settings.dpi_levels, [500, 800, 1500, 3000, 6000]);
+    // The undo of it, after the same loss.
+    state.lock().unwrap().lose = 1;
+    task.undo_last_change().unwrap();
+    assert_eq!(task.info.settings.dpi_levels, [400, 800, 1500, 3000, 6000]);
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn two_lost_answers_in_a_row_are_still_a_timeout() {
+    let state = mouse();
+    let mut task = start(&state, "lost-twice");
+    state.lock().unwrap().lose = 2;
+    assert!(matches!(task.info(), Err(Error::Timeout)));
+    assert!(writes(&state).is_empty());
+    let _ = std::fs::remove_dir_all(task.backups());
 }
