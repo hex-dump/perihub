@@ -692,7 +692,7 @@
         {
           "name": "SCIMITAR RGB",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         }
       ]
     },

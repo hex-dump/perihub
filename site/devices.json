@@ -5521,13 +5521,17 @@
       "brand": "Corsair",
       "name": "SCIMITAR RGB",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-scimitar-rgb.html",
       "usb_ids": [
         "1b1c:1b1e"
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "scott-force",
+        "issue": 320
       }
     },
     {
