@@ -174,7 +174,7 @@ fn the_mouse_is_read_through_its_first_interface_as_the_recording_shows() {
     assert!(onboard.starts_with("the mouse's own memory"), "{onboard}");
     assert!(d.contains(&("DPI stage 3".into(), "1500 DPI, light #00ff00, on".into())), "{d:?}");
     assert!(d.contains(&("DPI stage 5".into(), "6000 DPI, light #00ffff, off".into())), "{d:?}");
-    assert!(d.contains(&("DPI setting 0 (not a level)".into(), "800 DPI, light #ff0000, on".into())), "{d:?}");
+    assert!(d.contains(&("Sniper DPI".into(), "800 DPI, light #ff0000, on".into())), "{d:?}");
     // Reading only reads.
     assert!(writes(&state).is_empty());
     let kinds: Vec<_> = state.lock().unwrap().requests.iter().map(|r| r[..4].to_vec()).collect();

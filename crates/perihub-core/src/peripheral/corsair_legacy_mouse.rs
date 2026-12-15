@@ -163,7 +163,7 @@ impl Profile {
         ];
         for (n, s) in self.stages.iter().enumerate() {
             let axes = if s.x == s.y { format!("{} DPI", s.x) } else { format!("{} × {} DPI", s.x, s.y) };
-            let what = if n == 0 { "DPI setting 0 (not a level)".to_string() } else { format!("DPI stage {n}") };
+            let what = if n == 0 { "Sniper DPI".to_string() } else { format!("DPI stage {n}") };
             details
                 .push((what, format!("{axes}, light {}, {}", s.color.to_hex(), if self.on(n) { "on" } else { "off" })));
         }
