@@ -16,7 +16,9 @@ Sources (read only, for the protocol facts; none of them was run):
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its Corsair peripheral driver: the detection
   of the SCIMITAR RGB (interface 1, usage page `ffc2`), the lighting switch for mice. Marked **(OpenRGB)**.
 
-Nothing here was verified on a SCIMITAR RGB by PeriHub yet.
+The first test report ([#318](https://github.com/hex-dump/perihub/issues/318), PeriHub 0.14.0, Windows, firmware 3.04) read as documented
+(identification, firmware, polling, the answers of the six settings at the same offsets as the recording); what it does and does not
+settle is in the section "What #318 showed" below.
 
 ## The mouse's interfaces
 
@@ -119,6 +121,21 @@ The list `COMMANDS` of the module is everything the driver may send, and the con
 the identification, the reads above, the writes of stages 1 to 5, the two lighting switches and the zone colours.
 Changes go through the same task as every experimental change: the No warranty box, a backup, the read-back and the
 15-second undo.
+
+## What #318 showed
+
+A tester's mouse (firmware 3.04, iCUE installed) answered PeriHub's mode-`01` reads with the stage in use `01`, the mask `0f`, and DPI
+settings `d1`, `d3`, `d5` and `d0` at 100 DPI on both axes with the light `00 00 02`, `d2` at 800 DPI `ff ff ff` and `d4` at 3000 DPI
+`ff ff 00`. The same bytes sit at the same places as in the recording of #298 (`00`, X low and high, Y low and high, red, green, blue),
+so the parse is right. iCUE showed 800, 800, 3000, 6000 and 9000 for stages 1 to 5 and 400 for the sniper button: the same list the
+recording has iCUE write with **mode `00`** (800, 1500, 3000, 6000, 9000, and 400 with a teal light for `d0`), with stage 2 edited to
+800. So what iCUE shows is its own profile in the computer, and what PeriHub reads is the mouse's own memory, which the tester's
+mouse holds differently. What is **not** known: why the mouse's own memory has 100 DPI in four settings (`d2` and `d4` equal the values
+the recording's mouse had), whether a mode-`00` read would return iCUE's values (the notes say a read takes `00` or `01`; no capture
+shows one), and which of the two the mouse uses while iCUE runs. PeriHub says on the page that its rows are the mouse's own memory.
+
+The same report's save test wrote and restored the DPI of stage 1 (read back both times), then the undo step stopped with no answer
+to a read before the third write (the write log shows two writes). PeriHub now asks a read that got no answer once more.
 
 ## Left out, and why
 

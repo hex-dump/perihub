@@ -322,6 +322,7 @@ export default {
   "settings.wizard.q.profile": "PeriHub liest Profil {profile} von {count} als aktives Profil. Stimmt das?",
   "settings.wizard.q.dpi": "PeriHub liest {dpi} DPI in Verwendung. Nutzt dein {name} diesen Wert?",
   "settings.wizard.q.dpiLevels": "PeriHub liest {dpi} DPI in Verwendung, mit den Stufen {levels}. Nutzt dein {name} diese Werte?",
+  "settings.wizard.q.dpiOnboard": "PeriHub liest {dpi} DPI in Verwendung, mit den Stufen {levels}, aus dem eigenen Speicher der Maus. Die offizielle Software kann andere DPI auf dem Computer halten und deshalb andere Werte zeigen. Nutzt dein {name} für sich allein, ohne die offizielle Software, diese Werte?",
   "settings.wizard.q.polling": "PeriHub liest eine Abfragerate von {hz} Hz. Nutzt dein {name} diese Rate?",
   "settings.wizard.q.battery": "PeriHub liest den Akku bei {percent} %. Kommt das ungefähr hin?",
   "settings.wizard.q.colour": "PeriHub liest die Lichtfarbe als {colour}. Zeigt dein {name} diese Farbe?",
