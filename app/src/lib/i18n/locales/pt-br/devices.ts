@@ -649,6 +649,7 @@ export default {
   "devices.remap.keyToChange": "Tecla a alterar",
   "devices.remap.keys": "Teclas",
   "devices.remap.media": "Mídia",
+  "devices.remap.mediaNote": "Em alguns teclados uma tecla de mídia remapeada não muda o que a tecla faz (relatado em um Glorious GMMK TKL, issue #218). O PeriHub ainda não sabe o motivo.",
   "devices.remap.modifiers": "Modificadoras",
   "devices.remap.notOffered": "A tecla Fn e as entradas que nenhuma fonte descreve (como as teclas de macro) não são oferecidas.",
   "devices.remap.nothing": "Nada (desativada)",

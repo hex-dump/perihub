@@ -653,6 +653,7 @@ export default {
   "devices.remap.keyToChange": "Klawisz do zmiany",
   "devices.remap.keys": "Klawisze",
   "devices.remap.media": "Multimedia",
+  "devices.remap.mediaNote": "Na niektórych klawiaturach przypisany inaczej klawisz multimedialny nie zmienia tego, co robi (zgłoszono na Glorious GMMK TKL, zgłoszenie #218). PeriHub nie zna jeszcze powodu.",
   "devices.remap.modifiers": "Modyfikatory",
   "devices.remap.notOffered": "Klawisz Fn i pozycje, których nie opisuje żadne źródło (np. klawisze makr), nie są oferowane.",
   "devices.remap.nothing": "Nic (wyłączony)",

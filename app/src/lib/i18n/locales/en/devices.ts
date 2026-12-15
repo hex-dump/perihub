@@ -645,6 +645,7 @@ export default {
   "devices.remap.keyToChange": "Key to change",
   "devices.remap.keys": "Keys",
   "devices.remap.media": "Media",
+  "devices.remap.mediaNote": "On some keyboards a remapped media key does not change what the key does (reported on a Glorious GMMK TKL, issue #218). PeriHub does not know why yet.",
   "devices.remap.modifiers": "Modifiers",
   "devices.remap.notOffered": "The Fn key and the entries no source describes (such as the macro keys) are not offered.",
   "devices.remap.nothing": "Nothing (disabled)",
