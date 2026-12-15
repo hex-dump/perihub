@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
+
 ### Fixed
 - **Corsair SCIMITAR RGB: the sniper setting is named** ([#320](https://github.com/hex-dump/perihub/issues/320)): the first of the mouse's six DPI settings was shown as "DPI setting 0 (not a level)", since the written sources do not say what it is. The tester's two reports and iCUE screenshots show it is the sniper button's DPI (100 DPI with a dark light in iCUE's Device Memory Mode, then 400 DPI with the teal light of iCUE's sniper), so the page and the test report now call it "Sniper DPI".
 - **Corsair SCIMITAR RGB: the page and the test question now say the DPI are the mouse's own memory** ([#318](https://github.com/hex-dump/perihub/issues/318)): the first report read 100 DPI in use with the levels 100 / 800 / 100 / 3000 / 100, while iCUE showed 800, 800, 3000, 6000, 9000 and 400 for the sniper button. PeriHub read every answer the way the iCUE recording of #298 lays them out (same bytes, same offsets): the mouse's own profile does hold 100 DPI with the light `#000002` in four of its six settings, 800 white in stage 2 and 3000 yellow in stage 4. The numbers iCUE shows are the ones it keeps in the computer (it writes them with mode `00` in the recording; PeriHub reads and writes mode `01` only). The mouse page's details now start with "DPI settings read from: the mouse's own memory (iCUE may keep other DPI in the computer, and PeriHub does not read those)", and the DPI question of Test my device for this mouse says the same instead of asking whether the numbers match the official software (translated into every language). The report's transcript is now a replay test.
