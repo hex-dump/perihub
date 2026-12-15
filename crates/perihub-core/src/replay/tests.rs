@@ -355,7 +355,6 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
-    ("logitech-g213-prodigy.json", "issue #232: needs a test report from a version that reads the firmware (0x0003)"),
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
