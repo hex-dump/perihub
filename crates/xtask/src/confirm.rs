@@ -187,7 +187,15 @@ pub fn add_entry(source: &str, table: &str, entry: &str) -> Result<String, Strin
 /// section is made first if there is none.
 pub fn add_changelog_line(text: &str, line: &str) -> Result<String, String> {
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let unreleased = lines.iter().position(|l| l == "## Unreleased").ok_or("CHANGELOG.md has no '## Unreleased'")?;
+    let unreleased = match lines.iter().position(|l| l == "## Unreleased") {
+        Some(at) => at,
+        None => {
+            // Right after a release the heading has become "## X.Y.Z — DATE": a new one goes above the newest version.
+            let at = lines.iter().position(|l| l.starts_with("## ")).unwrap_or(lines.len());
+            lines.splice(at..at, ["## Unreleased".to_string(), String::new()]);
+            at
+        }
+    };
     let end =
         lines[unreleased + 1..].iter().position(|l| l.starts_with("## ")).map_or(lines.len(), |i| i + unreleased + 1);
     let section = lines[unreleased + 1..end].iter().position(|l| l == "### New devices").map(|i| i + unreleased + 1);
@@ -526,13 +534,23 @@ mod tests {
         let more = add_changelog_line(&made, "- Y confirmed.").unwrap();
         assert!(more.contains("### New devices\n- X confirmed.\n- Y confirmed.\n\n### Added"), "{more}");
         assert!(more.ends_with("### New devices\n- Old.\n"));
+        // Right after a release there is no Unreleased: it is made above the newest version.
+        let released = "# Changelog\n\n<!-- c -->\n\n## 0.14.0 — 2026-12-15\n\nSummary.\n\n### New devices\n- a\n";
+        assert_eq!(
+            add_changelog_line(released, "- X confirmed.").unwrap(),
+            "# Changelog\n\n<!-- c -->\n\n## Unreleased\n\n### New devices\n- X confirmed.\n\n## 0.14.0 — 2026-12-15\n\nSummary.\n\n### New devices\n- a\n"
+        );
         // Nothing but a summary under Unreleased.
         let bare = "## Unreleased\n\nSummary.\n\n## 0.8.4 — 2026-11-15\n";
         assert_eq!(
             add_changelog_line(bare, line).unwrap(),
             "## Unreleased\n\nSummary.\n\n### New devices\n- X confirmed.\n\n## 0.8.4 — 2026-11-15\n"
         );
-        assert!(add_changelog_line("## 0.8.4 — 2026-11-15\n", line).is_err());
+        assert!(
+            add_changelog_line("## 0.8.4 — 2026-11-15\n", line)
+                .unwrap()
+                .starts_with("## Unreleased\n\n### New devices\n- X confirmed.\n\n## 0.8.4")
+        );
     }
 
     #[test]
