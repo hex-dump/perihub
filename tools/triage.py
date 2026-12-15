@@ -54,6 +54,9 @@ MARK = "<!-- perihub-triage -->"
 # In the comment that asks for a missing test report: tools/remind.py takes this comment (written by the bot, which
 # it otherwise skips) as the request the issue is waiting on.
 EMPTY_REPORT = "<!-- perihub-empty-report -->"
+# In an answer that asks the request's author something and labels it "waiting for reporter" (a device with no settings
+# channel): the reminder bot (tools/remind.py) follows it up as it does the maintainer's questions.
+ASKS_AUTHOR = "<!-- perihub-asks-author -->"
 WAITING = "waiting for reporter"
 LOGITECH = "046d"
 DEVICES_MD = "https://github.com/hex-dump/perihub/blob/main/docs/devices.md"
@@ -809,7 +812,7 @@ TROUBLE = re.compile(
 # The families whose form checkbox says what PeriHub shows matches the device.
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
-    "evga", "yjx", "wraith", "steelseries-apex",
+    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb",
 }
 SHOWS_OTHER = (
     "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, "
@@ -1236,6 +1239,8 @@ def triage(
             result["comment"] = comment + note
             if label not in present:
                 result["labels"].append(label)
+            if label == WAITING:
+                result["asks_author"] = True
             # The workflow that writes and builds it (auto-add.yml) is started with the id and this issue: only an id
             # of the device the descriptors are of (PeriHub's report's, when it has one).
             from_report = not reported or found in reported
@@ -1287,6 +1292,8 @@ def main() -> None:
         result["comment"] += f"\n\n<sub>Automatic answer from the repository's triage workflow.</sub>\n{MARK}"
         if result.get("empty_report"):
             result["comment"] += f"\n{EMPTY_REPORT}"
+        if result.get("asks_author"):
+            result["comment"] += f"\n{ASKS_AUTHOR}"
     print(json.dumps(result))
 
 

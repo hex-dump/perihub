@@ -443,6 +443,8 @@ export interface MouseInfo {
   /** Connected over Bluetooth Low Energy: the id the mouse has there (the G604's `b024`). As through a receiver,
    * a tested memory format is changed and saved to as an experimental feature (issue #43); any other is only read. */
   bluetooth: number | null;
+  /** A tester saved to this model over Bluetooth (the G604, issue #43): shown as confirmed, saves stay experimental. */
+  bluetooth_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */

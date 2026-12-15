@@ -71,6 +71,10 @@ pub struct MouseInfo {
     /// receiver, a tested memory format is saved to as an experimental feature in the interface only (see
     /// [`support`]); any other memory, and the command line, only read it.
     pub bluetooth: Option<u16>,
+    /// A tester saved to this model over Bluetooth ([`confirmed::BLUETOOTH`], the G604 of issue #43). It changes what
+    /// the interface and the test report say, not how saves work: they stay experimental over the radio, with the
+    /// No warranty box, the read-back and the 15-second undo.
+    pub bluetooth_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
@@ -339,6 +343,9 @@ pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
 }
 
+/// The USB vendor id of Logitech, the first of a Bluetooth confirmation's ids.
+const LOGITECH_VENDOR: u16 = 0x046d;
+
 /// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`.
 pub fn bluetooth_support(model: &MouseModel, onboard: &OnboardInfo, untested_saves: bool) -> Support {
     let support = support(model, onboard, true, untested_saves);
@@ -478,7 +485,13 @@ impl MouseTask {
     /// `dev` comes read-only: what else PeriHub may send depends on the memory format the mouse
     /// reports (see [`support`]). `untested_saves`: whether a mouse whose memory format is untested
     /// may be saved to (only the interface, which asks whether to keep each save).
-    pub fn open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+    pub fn open(dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+        // A mouse over Bluetooth that stops answering while it is read is asleep, or used by another program.
+        let other_program = dev.other_program_flag();
+        Self::read_and_open(dev, model, untested_saves).map_err(|e| crate::hidpp::in_use_or(e, &other_program))
+    }
+
+    fn read_and_open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
         let onboard = dev.onboard_info()?;
         if onboard.memory_model != 1 || onboard.macro_format != 1 {
             return Err(Error::Protocol("onboard profile memory uses an unknown format".into()));
@@ -518,6 +531,8 @@ impl MouseTask {
             pending_undo: false,
             receiver: dev.is_behind_receiver(),
             bluetooth: if dev.is_over_bluetooth() { model.bluetooth_id } else { None },
+            bluetooth_confirmed: dev.is_over_bluetooth()
+                && model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id)),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.writable_format,
@@ -1775,12 +1790,17 @@ mod tests {
         // A model tested as a whole stays tested: the G502 HERO with 255-byte sectors (issue #20).
         assert_eq!(support(hero, &untested, false, false), supported);
 
-        // Format 4 has the layout of formats 2 and 3 where PeriHub writes (the G903 HERO of issue #115):
-        // experimental with the cable, read-only through a receiver until a tester confirms it.
+        // Format 4 has the layout of formats 2 and 3 where PeriHub writes (the G903 HERO of issue #115): confirmed
+        // on real hardware by a tester (the G502 X of issue #315), so it is supported with the cable and
+        // experimental through a receiver. Only the size it was confirmed in: 256-byte sectors are not.
         let format_4 = OnboardInfo { profile_format: 4, sector_size: 255, ..g502.clone() };
-        assert_eq!(support(g403, &format_4, false, true), experimental);
-        assert_eq!(support(g403, &format_4, false, false), read_only, "the command line");
-        assert_eq!(support(g403, &format_4, true, true), read_only, "through a receiver");
+        assert_eq!(support(g403, &format_4, false, true), supported);
+        assert_eq!(support(g403, &format_4, false, false), supported, "the command line");
+        assert_eq!(support(g403, &format_4, true, true), over_radio, "through a receiver");
+        let format_4_256 = OnboardInfo { profile_format: 4, sector_size: 256, ..g502.clone() };
+        assert_eq!(support(g403, &format_4_256, false, true), experimental);
+        assert_eq!(support(g403, &format_4_256, false, false), read_only, "the command line");
+        assert_eq!(support(g403, &format_4_256, true, true), read_only, "through a receiver");
 
         // Format 1 (the G502 Proteus Core of issue #159, 256-byte sectors): the same layout where PeriHub writes, the
         // profile checked byte for byte (crates/perihub-core/tests/g502_proteus_core_format1.rs). Experimental with
@@ -2712,10 +2732,11 @@ mod tests {
 
     #[test]
     fn the_feature_list_is_read_from_a_read_only_mouse_behind_a_receiver() {
-        // Issue #22: a G903 HERO, profile format 4 with 255-byte sectors, through its receiver. PeriHub can
-        // write format 4, but nobody has tested it yet: through the receiver it only reads.
+        // Issue #22: a G903 HERO through its receiver, here with profile format 4 in 256-byte sectors (the 255-byte
+        // one is confirmed, issue #315). PeriHub can write format 4, but nobody has tested this size: through the
+        // receiver it only reads.
         let (memory, onboard) = g502_memory();
-        let format_4 = Sim::new(memory.clone(), onboard.clone()).resized(255, 4);
+        let format_4 = Sim::new(memory.clone(), onboard.clone()).resized(256, 4);
         let (task, _) = open_sim_through(format_4, G502_X_PLUS, true, true);
         assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
         let ids: Vec<u16> = task.info.features.iter().map(|f| f.id).collect();
@@ -2981,12 +3002,12 @@ mod tests {
     }
 
     #[test]
-    fn a_g903_hero_with_its_cable_saves_format_4_as_an_experimental_feature_and_only_shows_its_8071_zones() {
+    fn a_g903_hero_with_its_cable_saves_format_4_as_a_supported_feature_and_only_shows_its_8071_zones() {
         let (fake, sim) = sim_transport(g903_hero(), None);
         let requests = fake.written.clone();
         let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
         let mut task = MouseTask::open(dev, model_of(G903_HERO), true).unwrap();
-        assert!(task.info.writable && task.info.writable_format && task.info.experimental && !task.info.verified);
+        assert!(task.info.writable && task.info.writable_format && !task.info.experimental && task.info.verified);
         // The zones of 0x8071 are read and shown, with no profile slot: the sources disagree on which slot is which.
         let rgb = feature::RGB_EFFECTS;
         assert_eq!(zones_of(&task.info), [(0, 1, rgb, None), (1, 2, rgb, None)]);
@@ -3006,7 +3027,7 @@ mod tests {
         assert!(sim.lock().unwrap().written.is_empty());
 
         task.save_profile(1, &settings).unwrap();
-        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+        assert!(!task.pending_undo_path().exists(), "a confirmed memory is saved without the 15-second undo");
         {
             let mouse = sim.lock().unwrap();
             assert_eq!(mouse.written, [1]);
@@ -3015,8 +3036,6 @@ mod tests {
             let changed: Vec<usize> = (0..255).filter(|&i| mouse.user[1][i] != before[1][i]).collect();
             assert_eq!(changed, [3, 4, 253, 254]);
         }
-        task.undo_last_write().unwrap();
-        assert_eq!(sim.lock().unwrap().user, before);
 
         // Only function 0 of 0x8071 reached the mouse.
         let index = G903_FEATURES.iter().position(|&f| f == rgb).unwrap() as u8;
@@ -3027,14 +3046,15 @@ mod tests {
     }
 
     #[test]
-    fn through_its_receiver_a_g903_hero_is_read_with_its_lights_and_not_saved_to() {
+    fn through_its_receiver_a_g903_hero_is_read_with_its_lights_and_saves_are_experimental() {
         let (mut task, sim) = open_sim_through(g903_hero(), G903_HERO, true, true);
         let info = task.info.clone();
-        assert!(info.receiver && info.writable_format && !info.writable && !info.experimental && !info.verified);
+        // Format 4 in 255-byte sectors is confirmed (issue #315): through a receiver, as for any confirmed memory,
+        // saves are experimental. The lights of 0x8071 stay read-only.
+        assert!(info.receiver && info.writable_format && info.writable && info.experimental && info.verified);
         assert_eq!(zones_of(&info).len(), 2);
         let state = task.state().unwrap();
         assert_eq!(state.profiles[0].settings.buttons.len(), 12);
-        assert!(task.save_profile(1, &edited(&state, 1)).is_err());
         assert!(task.preview_led(1, &LedEffect::Off).is_err());
         let mouse = sim.lock().unwrap();
         assert!(mouse.written.is_empty() && mouse.selected.is_empty());
@@ -3757,6 +3777,8 @@ mod tests {
         let info = task.info.clone();
         assert_eq!((info.model.as_str(), info.bluetooth, info.receiver), ("G604", Some(0xB024), false));
         assert!(info.verified && info.writable && info.experimental && info.writable_format);
+        // A tester confirmed saving over Bluetooth (issue #43): the level shown changes, the safeties do not.
+        assert!(info.bluetooth_confirmed);
         assert_eq!((info.dpi.min, info.dpi.max, info.dpi.step), (100, 25600, 50));
         assert_eq!(info.report_rates_ms, [1, 2, 4, 8]);
         assert_eq!(info.profile_list, ProfileList::Own);
@@ -3829,9 +3851,9 @@ mod tests {
 
     #[test]
     fn over_bluetooth_a_memory_format_nobody_saved_to_stays_read_only() {
-        // Format 4 is one PeriHub writes, but nobody has saved to it yet: experimental with a cable only, never
-        // over Bluetooth, as through a receiver.
-        let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 4), G604, true);
+        // Format 2 in 255-byte sectors is one PeriHub writes, but nobody has saved to it yet (the confirmed one has
+        // 256): experimental with a cable only, never over Bluetooth, as through a receiver.
+        let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 2), G604, true);
         let info = task.info.clone();
         assert!(!info.verified && !info.writable && !info.experimental && info.writable_format);
         let state = task.state().unwrap();
@@ -3868,6 +3890,50 @@ mod tests {
         let task = MouseTask::open(dev, model_of(G604), true).unwrap();
         assert_eq!(sim.lock().unwrap().user, before);
         assert!(!task.pending_undo_path().exists() && !task.info.pending_undo);
+        forget_test_files();
+    }
+
+    /// A connection to the simulated mouse on which, while `busy` is set, another program has the mouse: the
+    /// mouse answers only that program's requests (another software id), never PeriHub's.
+    struct SharedWithAnotherProgram {
+        mouse: FakeDevice,
+        busy: Arc<AtomicBool>,
+    }
+
+    impl crate::hidpp::Transport for SharedWithAnotherProgram {
+        fn write(&self, data: &[u8]) -> Result<()> {
+            if !self.busy.load(Ordering::SeqCst) {
+                return self.mouse.write(data);
+            }
+            let mut other = reply(data, &[]);
+            other[3] = (other[3] & 0xF0) | 0x01;
+            self.mouse.pending.lock().unwrap().push_back(other);
+            Ok(())
+        }
+
+        fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+            self.mouse.read_timeout(buf, millis)
+        }
+    }
+
+    /// Issue #43: with Logitech's Onboard Memory Manager open, PeriHub said the G604 over Bluetooth was asleep. A
+    /// mouse that answers another program and not PeriHub is in use, and opens again once that program is closed.
+    #[test]
+    fn a_g604_over_bluetooth_used_by_another_program_is_in_use_and_comes_back_when_it_is_closed() {
+        let sim = Arc::new(Mutex::new(g604()));
+        let busy = Arc::new(AtomicBool::new(false));
+        let connect = || SharedWithAnotherProgram { mouse: sim_connection(&sim, Some(0x00)), busy: busy.clone() };
+        // It was opened, then the other program took it while PeriHub read it.
+        let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
+        busy.store(true, Ordering::SeqCst);
+        assert!(matches!(MouseTask::open(dev, model_of(G604), true), Err(Error::InUse)));
+        // The next pass of the manager opens it again: still taken.
+        assert!(matches!(HidppDevice::over_bluetooth(connect(), true), Err(Error::InUse)));
+        // The other program is closed.
+        busy.store(false, Ordering::SeqCst);
+        let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
+        let task = MouseTask::open(dev, model_of(G604), true).unwrap();
+        assert_eq!(task.info.model, "G604");
         forget_test_files();
     }
 

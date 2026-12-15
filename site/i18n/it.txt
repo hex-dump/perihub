@@ -2,46 +2,46 @@
 alternativa-g-hub.html
 
 @title g-hub-alternative.html
-Alternativa a G HUB gratuita e open source, Windows e Linux | PeriHub
+Alternativa a G HUB per Windows e Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa a G HUB gratuita e open source per Windows e Linux: DPI, tasti, illuminazione e macro sui mouse Logitech G. Senza account, senza telemetria.
+Alternativa open source a G HUB per Windows e Linux: DPI, tasti, illuminazione e macro sui mouse Logitech G, salvati nel mouse. Senza account.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
 
 @title razer-synapse-alternative.html
-Alternativa a Razer Synapse gratuita e open source | PeriHub
+Alternativa a Razer Synapse per Windows e Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa open source a Razer Synapse per Windows e Linux. 76 mouse e 69 tastiere riconosciuti, per ora tutti sperimentali o in sola lettura. Senza account.
+Alternativa open source a Razer Synapse per Windows e Linux: {razer_mice} mouse e {razer_keyboards} tastiere riconosciuti, quasi tutti sperimentali o in sola lettura.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
 
 @title steelseries-gg-alternative.html
-Alternativa a SteelSeries GG gratuita e open source | PeriHub
+Alternativa a SteelSeries GG per Windows e Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternativa a SteelSeries GG gratuita e open source per Windows e Linux: illuminazione, rimappatura dei tasti e macro della Apex 3 TKL, testate. Senza account, senza telemetria.
+Alternativa open source a SteelSeries GG per Windows e Linux: illuminazione, rimappatura dei tasti e macro della Apex 3 TKL, testate. Senza account.
 
 @slug corsair-icue-alternative.html
 alternativa-corsair-icue.html
 
 @title corsair-icue-alternative.html
-Alternativa a Corsair iCUE gratuita e open source | PeriHub
+Alternativa a Corsair iCUE per Windows e Linux | PeriHub
 
 @description corsair-icue-alternative.html
-Alternativa open source a Corsair iCUE per Windows e Linux. 26 mouse e 23 tastiere lette, un colore provato, nessuno ancora testato su hardware vero. Senza account.
+Alternativa open source a Corsair iCUE per Windows e Linux: {corsair_mice} mouse e {corsair_keyboards} tastiere letti, quasi tutti non testati, un colore da provare.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
 
 @title logitech-gaming-software-alternative.html
-Alternativa a Logitech Gaming Software per i vecchi mouse G | PeriHub
+Alternativa a Logitech Gaming Software per mouse G | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Hai perso Logitech Gaming Software? PeriHub legge i vecchi mouse G9, G500 e G700, cambia i DPI su G500s e G700s e gestisce i mouse G più recenti. Gratuito, senza account.
+Hai perso Logitech Gaming Software? PeriHub legge i vecchi G9, G500 e G700, cambia i DPI di G500s e G700s e gestisce i mouse G recenti. Gratis, senza account.
 
 @switch
 Lingua
@@ -250,6 +250,9 @@ Piè di pagina
 @7a46d768 Discussions
 <a href="https://github.com/hex-dump/perihub/discussions">Discussioni</a>
 
+@7878098b Discord
+<a href="https://discord.gg/ZPCj57N6VP">Discord</a>
+
 @ce5198af Report a problem
 <a href="https://github.com/hex-dump/perihub/issues">Segnala un problema</a>
 
@@ -258,6 +261,9 @@ Piè di pagina
 
 @ddae875f Privacy policy
 <a href="%%ROOT%%privacy.html">Informativa sulla privacy</a>
+
+@d53be505 Press kit
+<a href="%%ROOT%%press.html">Kit per la stampa</a>
 
 @3a4be715 Alternatives
 Alternative
@@ -277,11 +283,11 @@ La pagina di un mouse Razer sperimentale (valori di esempio)
 @f7a1be67 What works, at your own risk
 Cosa funziona, a proprio rischio
 
-@fda920b6 Mice (76)
-Mouse (76)
+@0a43a62e Mice (79)
+Mouse (79)
 
-@943d831e Read on their USB cable, with the batter
-Letti tramite il cavo USB, con la batteria su 28 che ne hanno una. DPI, frequenza di polling (fino a 8000 Hz su quelli che arrivano a tanto) e luminosità delle luci si possono salvare nel mouse. Il Viper V3 Pro e il Pro SE funzionano anche attraverso il loro dongle.
+@486e345c Read on their USB cable, with the batter
+Letti tramite il cavo USB, con la batteria su 31 che ne hanno una. DPI, frequenza di polling (fino a 8000 Hz su quelli che arrivano a tanto) e luminosità delle luci si possono salvare nel mouse. Il Viper V3 Pro e il Pro SE, il DeathAdder V3 Pro e il DeathAdder V3 HyperSpeed funzionano anche attraverso il loro dongle.
 
 @34266f4d One colour
 Un colore
@@ -321,9 +327,6 @@ Premi <b>Open the form</b> e invia il rapporto (serve un account GitHub gratuito
 
 @dba0a479 Does PeriHub fully support any Razer dev
 PeriHub supporta completamente qualche dispositivo Razer?
-
-@5d3d0cfe Not yet. Razer devices are experimental 
-Non ancora. I dispositivi Razer sono sperimentali o in sola lettura finché qualcuno che ne ha uno non invia un rapporto di test e viene confermato.
 
 @ea0038e0 Can I keep Razer Synapse running?
 Posso lasciare Razer Synapse in esecuzione?
@@ -418,21 +421,18 @@ La Apex 3 TKL non memorizza i colori, nemmeno con GG. PeriHub li riapplica appen
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Sì, per la Apex 3 TKL. L'illuminazione reattiva e i tasti macro richiedono una regola udev facoltativa che PeriHub propone di installare, con un avviso su ciò che permette.
 
-@ac83ce76 PeriHub recognizes 26 Corsair mice, 23 C
-PeriHub riconosce <b>26 mouse Corsair, 23 tastiere Corsair</b> e 6 ricevitori. Nessun dispositivo Corsair è ancora stato provato su hardware reale, quindi PeriHub li legge e può provare un colore. Oggi non sostituisce iCUE.
-
+@fa6125fe PeriHub recognizes %%CORSAIR_MICE%% Cors
+PeriHub riconosce <b>%%CORSAIR_MICE%% mouse Corsair, %%CORSAIR_KEYBOARDS%% tastiere Corsair</b> e %%CORSAIR_RECEIVERS%% ricevitori. Un mouse è confermato su hardware reale, lo <a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a>. Su ogni dispositivo Corsair PeriHub legge quello che il dispositivo riporta e può provare un colore. Oggi non sostituisce iCUE.
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub mostra un Corsair M65 RGB ULTRA sperimentale: cosa ha letto e l'illuminazione sperimentale
 
 @52222886 The page of an experimental Corsair mous
 La pagina di un mouse Corsair sperimentale (valori di esempio)
 
-@fe8d6b4c PeriHub reads the device and offers one 
-PeriHub legge il dispositivo e offre un colore per la sessione, nient'altro, finché qualcuno non lo conferma.
-
-@d5b7cdec Corsair support is written from the prot
-Il supporto Corsair è scritto a partire dal protocollo descritto in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con parole proprie di PeriHub e senza copiare codice. Non è stato verificato su un dispositivo Corsair reale.
-
+@360b9bd7 On the confirmed mouse as on the others,
+Sul mouse confermato come sugli altri, PeriHub legge il dispositivo e offre un colore per la sessione, nient'altro.
+@3251adec Corsair support is written from the prot
+Il supporto Corsair è scritto a partire dal protocollo descritto in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con parole proprie di PeriHub e senza copiare codice. Finora un solo dispositivo è stato verificato su hardware reale: un proprietario ha provato lo SCIMITAR ELITE WIRELESS SE su Windows.
 @96fe6de7 What it does and does not do
 Cosa fa e cosa non fa
 
@@ -478,9 +478,8 @@ PeriHub può sostituire iCUE oggi?
 @b5ccf619 No. For Corsair it reads the device and 
 No. Per Corsair legge il dispositivo e può provare un colore per una sessione. DPI, tasti e memoria integrata non sono offerti.
 
-@866a8c5a PeriHub runs on Linux and recognizes the
-PeriHub funziona su Linux e riconosce i modelli Corsair su entrambi i sistemi, ma nessuno è ancora stato provato su hardware reale.
-
+@c5a9d07a PeriHub runs on Linux and recognizes the
+PeriHub funziona su Linux e riconosce i modelli Corsair su entrambi i sistemi. L'unico modello confermato finora, lo SCIMITAR ELITE WIRELESS SE, è stato provato su Windows; nessuno ha ancora provato un dispositivo Corsair su Linux.
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Posso usarlo insieme a iCUE, OpenRGB o ckb-next?
 
@@ -571,9 +570,6 @@ Registrate nel mouse, quindi funzionano su qualsiasi PC. Le macro software posso
 @40950062 Read, and the DPI in use can be changed.
 Letti, e i DPI in uso si possono cambiare.
 
-@45990139 PeriHub recognizes 76 Razer mice and 69 
-PeriHub riconosce <b>76 mouse Razer e 69 tastiere Razer</b>. Nessuno è ancora stato provato su hardware reale, quindi ognuno è sperimentale o in sola lettura finché un rapporto di test non lo conferma.
-
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tutti i dispositivi</a>
 
@@ -604,18 +600,19 @@ Testati su hardware reale.
 @91a2845a Set by the memory format each mouse repo
 Lo stabilisce il formato di memoria che ogni mouse dichiara.
 
-@f2356ebd A format already tested on another mouse
-Un formato già testato su un altro mouse conta come supportato. Un formato che PeriHub sa scrivere ma che nessuno ha provato è sperimentale, e il G502 X PLUS ne usa uno più recente che resta in sola lettura.
+@d5df096c Supported 4
+<span class="led ok" aria-hidden="true"></span>Supportati <span class="count">4</span>
 
-@93fdab8e Experimental 7
-<span class="led test" aria-hidden="true"></span>Sperimentali <span class="count">7</span>
+@1f3b0d02 A user confirmed the G213 Prodigy keyboa
+Un utente ha confermato la tastiera G213 Prodigy su Windows, nella <a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>. PeriHub invia la sua illuminazione: un colore per tutta la tastiera o per ciascuna delle sue cinque zone, spenta, respiro, ciclo di colori e onde, con il tempo e la luminosità degli effetti. La tastiera non può riportare la sua illuminazione e PeriHub non vi salva nulla: scollegandola torna la sua illuminazione. Su Linux PeriHub non la apre ancora.
 
+@9e7ee8a7 Experimental 6
+<span class="led test" aria-hidden="true"></span>Sperimentali <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Riconosciuti, nessuno li ha ancora provati.
 
-@a6055bca On the G213 Prodigy keyboard PeriHub ch
-Sulla tastiera G213 Prodigy PeriHub cambia l'illuminazione, su Windows. I dispositivi su un ricevitore Logi Bolt o Unifying (MX Master, MX Anywhere, MX Keys) hanno una pagina con batteria e DPI; si possono cambiare solo i DPI di quelli senza memoria integrata.
-
+@a41bbe49 Devices on a Logi Bolt or Unifying recei
+I dispositivi su un ricevitore Logi Bolt o Unifying (MX Master, MX Anywhere, MX Keys) hanno una pagina con batteria e DPI; si possono cambiare solo i DPI di quelli senza memoria integrata.
 @c7144b19 Read-only 3
 <span class="led ro" aria-hidden="true"></span>Sola lettura <span class="count">3</span>
 
@@ -676,9 +673,6 @@ Da dove viene il supporto per Razer
 @0564a316 Razer, Logitech, Corsair and SteelSeries
 Razer, Logitech, Corsair e SteelSeries vogliono ciascuna un proprio programma per DPI, frequenza di polling e luci. PeriHub cerca di essere un'unica app open source per tutte, e Razer è la parte più giovane di questo lavoro.
 
-@26fe9d86 Razer support comes from facts in OpenRa
-Il supporto per Razer nasce dai fatti documentati in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, senza copiare codice, e non da prove su un dispositivo reale. Nessuno ha ancora confermato alcun modello Razer, quindi nessuno è indicato come supportato.
-
 @95c1b190 Saving asks you to tick a No warranty bo
 Per salvare devi prima spuntare una casella <b>No warranty</b>. Per ogni salvataggio viene fatto un backup, i dati vengono riletti e dopo 15 secondi la modifica viene annullata se non la confermi.
 
@@ -709,9 +703,14 @@ Un'alternativa a Corsair iCUE gratuita e open source, per Windows e Linux
 @8f15aad4 Corsair devices in PeriHub
 Dispositivi Corsair in PeriHub
 
-@67067ee3 Some of the models. All 26 mice, 23 keyb
-Alcuni dei modelli. Tutti i 26 mouse, le 23 tastiere e i 6 ricevitori sono nella <a href="%%ROOT%%#devices">pagina dei dispositivi</a>.
+@c8672e10 Some of the models. All %%CORSAIR_MICE%%
+Alcuni dei modelli. Tutti i %%CORSAIR_MICE%% mouse, le %%CORSAIR_KEYBOARDS%% tastiere e i %%CORSAIR_RECEIVERS%% ricevitori sono nella <a href="%%ROOT%%#devices">pagina dei dispositivi</a>.
 
+@b9d123df Confirmed by an owner on real hardware.
+Confermato da un proprietario su hardware reale.
+
+@092cab14 Tested on Windows through its wireless r
+Provato su Windows tramite il suo ricevitore wireless, nella <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>: PeriHub ha letto firmware, frequenza di polling, DPI, batteria e i suoi 4 LED, e l'illuminazione ha preso un colore ed è tornata a quella del mouse una volta spenta. Nessuno l'ha ancora provato su Linux.
 @5bf6b78f Where Corsair support comes from
 Da dove viene il supporto per Corsair
 
@@ -738,3 +737,36 @@ I mouse G più recenti conservano le impostazioni nella memoria interna, e PeriH
 
 @411290b8 By memory format.
 In base al formato di memoria.
+
+@41f24ae6 Mouse by mouse, what still works without
+Mouse per mouse, cosa funziona ancora senza LGS e cosa PeriHub lascia com'è: <a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software non c'è più</a> (in inglese).
+
+@f7d17c6f What the mouse keeps once G HUB is gone,
+Cosa resta nel mouse quando G HUB non c'è più, e come PeriHub ci salva: <a href="%%ROOT%%logitech-onboard-memory.html">la memoria integrata dei mouse Logitech senza G HUB</a> (in inglese).
+
+@1adea279 A format already tested on another mouse
+Un formato già testato su un altro mouse conta come supportato, come il formato 5 del G502 X PLUS. Un formato che PeriHub sa scrivere ma che nessuno ha provato è sperimentale, e i formati più recenti restano in sola lettura.
+
+@929a28d2 Guides
+Guide
+
+@194ece7f Logitech Gaming Software is gone
+<a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software non c'è più</a>
+
+@cbfb75c3 Logitech onboard memory
+<a href="%%ROOT%%logitech-onboard-memory.html">Memoria integrata dei mouse Logitech</a>
+
+@0eec8c59 PeriHub recognizes 76 Razer mice and 69
+PeriHub riconosce <b>76 mouse e 69 tastiere Razer</b>. Due mouse sono confermati su hardware reale, il <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> e il <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; gli altri restano sperimentali o in sola lettura finché un report di test non li conferma.
+
+@3e7bd48f Confirmed by owners on real hardware.
+Confermati dai proprietari su hardware reale.
+
+@232f535a The Naga Trinity in issue #163: DPI and
+Il Naga Trinity nella <a href="https://github.com/hex-dump/perihub/issues/163">issue #163</a>: DPI e frequenza di polling. Il DeathAdder Chroma nella <a href="https://github.com/hex-dump/perihub/issues/285">issue #285</a>: DPI, frequenza di polling e luminosità di logo e rotellina.
+
+@831ef3b5 Razer support comes from facts in OpenRa
+Il supporto Razer nasce dai fatti raccolti in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, senza copiare codice, non da prove su un dispositivo reale. Da allora i proprietari hanno confermato due mouse, il Naga Trinity e il DeathAdder Chroma, e solo quei due risultano supportati.
+
+@f28b1bb4 Two mice so far: the Naga Trinity and th
+Per ora due mouse: il Naga Trinity e il DeathAdder Chroma, confermati dai loro proprietari. Gli altri dispositivi Razer restano sperimentali o in sola lettura finché chi ne ha uno non invia un report di test e viene confermato.

@@ -696,6 +696,40 @@ describe("a tested mouse", () => {
     expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
   });
 
+  it("says a tester confirmed saving over Bluetooth, and keeps the box and the undo (issue #43)", async () => {
+    await open({
+      ...info,
+      product_id: 0x4086, // its own No warranty key: the box of the test above is already ticked
+      model: "G604",
+      onboard: { ...info.onboard, profile_format: 3, sector_size: 255 },
+      bluetooth: 0xb024,
+      bluetooth_confirmed: true,
+      experimental: true,
+    });
+    expect(screen.getByText("Confirmed over Bluetooth.")).toBeTruthy();
+    expect(screen.queryByText(/Experimental: saving over Bluetooth/)).toBeNull();
+    expect(screen.queryByText(/but never over Bluetooth yet/)).toBeNull();
+    // The polling rate is the link's over Bluetooth.
+    expect(screen.getByTestId("polling-bluetooth").textContent).toMatch(/about 133 Hz/);
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("A tester has saved to the G604 over Bluetooth");
+    expect(dialog.textContent).not.toContain("never over Bluetooth yet");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
+  it("shows no Bluetooth note on the polling rate with the cable or a receiver", async () => {
+    await open();
+    expect(screen.queryByTestId("polling-bluetooth")).toBeNull();
+  });
+
   it("switches profiles through its receiver but does not save there", async () => {
     await open({ ...info, receiver: true, writable: false });
     expect(screen.getByText(/it does not save: a write over the\s+radio has never been tried/)).toBeTruthy();

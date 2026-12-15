@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Logitech Gaming Software is gone: what still works on the G500s, G700s and G9x",
+    "description": "%%DESCRIPTION%%",
+    "url": "%%PAGE_URL%%",
+    "mainEntityOfPage": "%%PAGE_URL%%",
+    "image": "%%SITE_URL%%social-preview.png",
+    "inLanguage": "en",
+    "datePublished": "2026-12-13",
+    "dateModified": "2026-12-13",
+    "author": {"@type": "Organization", "name": "PeriHub", "url": "%%SITE_URL%%"},
+    "publisher": {"@type": "Organization", "name": "PeriHub", "url": "%%SITE_URL%%", "logo": {"@type": "ImageObject", "url": "%%SITE_URL%%icon.png"}},
+    "isBasedOn": "https://support.logi.com/hc/en-us/articles/360025298053-Logitech-Gaming-Software"
+  }
+  </script>
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="guide" tabindex="-1">
+    <header class="guide-head">
+      <div class="wrap">
+        <div class="page-bar">
+          <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#logitech">Logitech G mice</a></p>
+        </div>
+        <h1>Logitech Gaming Software is gone: what still works on the G500s, G700s and G9x</h1>
+        <p class="lead">Logitech took Logitech Gaming Software (LGS) off its website on 31 October 2026. The mice it set up still work, with whatever LGS last stored in them. Below, mouse by mouse: what PeriHub can read and change, and what it leaves alone.</p>
+        <p class="guide-stamp">Checked against PeriHub %%VERSION%% on 13 December 2026. For the download and the short list, see the <a href="%%ROOT%%logitech-gaming-software-alternative.html">Logitech Gaming Software alternative</a> page.</p>
+      </div>
+    </header>
+
+    <div class="wrap guide-body">
+      <nav class="guide-toc" aria-label="On this page">
+        <p>On this page</p>
+        <ol>
+          <li><a href="#removed">What Logitech removed</a></li>
+          <li><a href="#kept">What the mouse still holds</a></li>
+          <li><a href="#mice">Mouse by mouse</a></li>
+          <li><a href="#still-installed">If LGS is still on your PC</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#get-perihub">Get PeriHub</a></li>
+        </ol>
+      </nav>
+
+      <article class="guide-text">
+        <section id="removed">
+          <h2>What Logitech removed</h2>
+          <p>Logitech's <a href="https://support.logi.com/hc/en-us/articles/360025298053-Logitech-Gaming-Software">support page for LGS</a> says that from 31 October 2026 all LGS installation files, download links and support documentation are permanently removed from its website. The same page says that G HUB has replaced LGS for all new devices since 2019, and that all hardware compatible with LGS is now out of warranty.</p>
+          <p>Neither LGS nor G HUB ever had a Linux version.</p>
+        </section>
+
+        <section id="kept">
+          <h2>What the mouse still holds</h2>
+          <p>What LGS saved into the mouse stays there when LGS is gone. PeriHub reads the profile in use as the mouse stores it. On the G9, G9x, G500, G500s, G700 and G700s it <b>never writes that memory</b>, so trying PeriHub cannot overwrite the profiles and macros LGS left behind.</p>
+          <p>The G300 is different: PeriHub edits its three profiles, and backs them up before every save.</p>
+        </section>
+
+        <section id="mice">
+          <h2>Mouse by mouse</h2>
+          <p>The level on each mouse is the one PeriHub shows. Experimental means nobody has tried that mouse with PeriHub yet: changes are at your own risk, behind a <b>No warranty</b> box, and each one is undone after 15 seconds unless you keep it.</p>
+
+          <section class="sheet lv-test" id="g500s-g700s" aria-labelledby="g500s-g700s-title">
+            <h3 id="g500s-g700s-title">G500s and G700s <span class="sheet-level"><span class="led test" aria-hidden="true"></span>Experimental</span></h3>
+            <dl>
+              <div><dt>Reads</dt><dd>The DPI in use, the polling rate, and the profile in use: DPI levels, polling rate, what each button does, and its name.</dd></div>
+              <div><dt>Changes</dt><dd>The DPI in use. PeriHub reads it back, and puts the old value back after 15 seconds unless you keep the new one.</dd></div>
+              <div><dt>Not saved</dt><dd>That DPI change lives in the mouse's RAM. According to libratbag the mouse forgets it when unplugged; nobody has confirmed this on a real mouse yet.</dd></div>
+              <div><dt>Never touched</dt><dd>The stored profiles and macros.</dd></div>
+              <div><dt>Connection</dt><dd>USB cable only.</dd></div>
+              <div><dt>Tested</dt><dd>Not yet.</dd></div>
+            </dl>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g500s.html">G500s</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g700s.html">G700s</a></li>
+            </ul>
+          </section>
+
+          <section class="sheet" id="g9-g500-g700" aria-labelledby="g9-g500-g700-title">
+            <h3 id="g9-g500-g700-title">G9, G9x, G500 and G700 <span class="sheet-level"><span class="led ro" aria-hidden="true"></span>Read-only</span></h3>
+            <dl>
+              <div><dt>Reads</dt><dd>The same as on the G500s: the DPI in use, the polling rate and the profile in use.</dd></div>
+              <div><dt>Changes</dt><dd>Nothing. The sources PeriHub is written from disagree on how these models code their DPI, so it does not send one.</dd></div>
+              <div><dt>Never touched</dt><dd>The stored profiles and macros.</dd></div>
+              <div><dt>Connection</dt><dd>USB cable only.</dd></div>
+              <div><dt>Tested</dt><dd>Not yet.</dd></div>
+            </dl>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g9.html">G9</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g9x.html">G9x</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g9x-call-of-duty-mw3-edition.html">G9x Call of Duty MW3 Edition</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g500.html">G500</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g700.html">G700</a></li>
+            </ul>
+          </section>
+
+          <section class="sheet lv-ok" id="g300" aria-labelledby="g300-title">
+            <h3 id="g300-title">G300 <span class="sheet-level"><span class="led ok" aria-hidden="true"></span>Supported</span></h3>
+            <dl>
+              <div><dt>Reads</dt><dd>Its three profiles: light colour, report rate, four DPI levels with the default one, DPI shift, and what each button does, with the profile and DPI level in use.</dd></div>
+              <div><dt>Changes</dt><dd>All of that, with only the values LGS offered. The wheel button and G4 to G9 take clicks, keys with Ctrl, Shift, Alt or Win, DPI functions and next profile. The left and right buttons stay as they are.</dd></div>
+              <div><dt>Safety net</dt><dd>A backup of the three profiles before every save, a read-back after it, and <b>Keep?</b>: without an answer the backup goes back after 15 seconds.</dd></div>
+              <div><dt>Tested</dt><dd>Yes, on Windows. In <a href="https://github.com/hex-dump/perihub/issues/21">issue #21</a> an owner saved to a real G300: the changes took effect, were still there after unplugging the mouse, and a save that was not kept was undone. Nobody has tried a G300 on Linux yet.</dd></div>
+            </dl>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
+            </ul>
+          </section>
+
+          <section class="sheet lv-test" id="g600" aria-labelledby="g600-title">
+            <h3 id="g600-title">G600 <span class="sheet-level"><span class="led test" aria-hidden="true"></span>Experimental</span></h3>
+            <dl>
+              <div><dt>Reads</dt><dd>Its three profiles, kept in the mouse.</dd></div>
+              <div><dt>Changes</dt><dd>The DPI of the slots that are on, the polling rate and the lighting of the profile in use, saved in the mouse at your own risk. Buttons and everything else are written back as PeriHub read them.</dd></div>
+              <div><dt>Tested</dt><dd>Not yet.</dd></div>
+            </dl>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g600.html">G600</a></li>
+            </ul>
+          </section>
+
+          <section class="sheet lv-dep" id="onboard" aria-labelledby="onboard-title">
+            <h3 id="onboard-title">G302, G303, G402, G403, G502 Proteus, G900 <span class="sheet-level"><span class="led dep" aria-hidden="true"></span>Depends on the memory format</span></h3>
+            <p>These mice keep their profiles in onboard memory, where G HUB saves them too. What PeriHub does with one depends on the format the mouse reports, not on the model: supported, experimental or read-only. <a href="%%ROOT%%logitech-onboard-memory.html">How onboard memory works without G HUB</a> explains it, with the formats tested so far.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/logitech-g302.html">G302</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g303.html">G303</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g402.html">G402</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g403.html">G403</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g502-proteus-core.html">G502 Proteus Core</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g502-proteus-spectrum.html">G502 Proteus Spectrum</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g900.html">G900</a></li>
+            </ul>
+          </section>
+
+          <section class="sheet" id="g400s" aria-labelledby="g400s-title">
+            <h3 id="g400s-title">G400s <span class="sheet-level"><span class="led ro" aria-hidden="true"></span>Not supported</span></h3>
+            <p>The only known way to configure it is a raw USB request PeriHub cannot send, and nothing comes back from the mouse to check it. PeriHub leaves it out.</p>
+          </section>
+
+          <p class="sheet-after">A mouse that is not on this page or in the <a href="%%ROOT%%#devices">device list</a> is not recognized: PeriHub sends nothing to it. If you own one, a <a href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml">device request</a> is how support starts.</p>
+        </section>
+
+        <section id="still-installed">
+          <h2>If LGS is still on your PC</h2>
+          <ol class="steps">
+            <li><b>Quit LGS</b> and turn off its autostart. On Windows PeriHub spots it (LCore.exe) and shows a warning while it runs: LGS keeps its own copy of a mouse's profiles and may write it back.</li>
+            <li><b>Plug the mouse in with its cable</b> and open PeriHub. It appears in the sidebar with what it stores.</li>
+            <li><b>Send a test report</b> if you can: <b>Test my device</b> in the sidebar only reads the mouse, and one report is how a model moves up a level for everyone.</li>
+          </ol>
+        </section>
+
+        <section id="limits">
+          <h2>Limits</h2>
+          <ul class="limit-list">
+            <li>PeriHub never writes the memory of the G9, G9x, G500, G500s, G700 and G700s, so it cannot edit the profiles and macros stored in them.</li>
+            <li>A DPI change on the G500s or G700s is not saved: according to libratbag it is gone once the mouse is unplugged.</li>
+            <li>None of the G9, G9x, G500, G500s, G700 and G700s has been tried with PeriHub yet.</li>
+            <li>The G300 has been confirmed on Windows only.</li>
+            <li>The G400s is not supported.</li>
+            <li>PeriHub runs on Windows and Linux, not on macOS.</li>
+          </ul>
+        </section>
+
+        <section id="get-perihub" class="guide-get">
+          <h2>Get PeriHub</h2>
+          <p>Free and open source (MIT), with no account and no telemetry. The Windows installer is %%EXE_SIZE%%.</p>
+          <!--include get-->
+          <p class="small">More on Logitech mice: <a href="%%ROOT%%logitech-onboard-memory.html">onboard memory without G HUB</a>, <a href="%%ROOT%%g-hub-alternative.html">the G HUB alternative</a>, <a href="%%ROOT%%logitech-mouse-linux.html">Logitech mice on Linux</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

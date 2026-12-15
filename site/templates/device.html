@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <!--include head-->
+%%JSON_LD%%
 </head>
 <body>
   <!--include header-->
@@ -9,7 +10,7 @@
   <main id="main" tabindex="-1">
     <section class="device-top">
       <div class="wrap">
-        <p class="crumbs"><a href="%%ROOT%%#devices">All devices</a> · <a href="%%ROOT%%help-test.html">Wanted: testers</a></p>
+%%CRUMBS%%
         <p class="eyebrow">%%KIND%% · %%BRAND%%</p>
         <h1>%%FULL_NAME%%</h1>
         <p class="level-line"><span class="led %%LED%%" aria-hidden="true"></span>%%LEVEL%%</p>
@@ -29,6 +30,7 @@
         </div>
       </div>
     </section>
+%%MORE%%
 %%RELATED%%
   </main>
 

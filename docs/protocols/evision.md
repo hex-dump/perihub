@@ -254,7 +254,7 @@ this keyboard the direction and the random colour byte read **255** after the ke
 which no source writes on layout 1 (OpenRGB's newer controller writes 255 as the random colour). The key table, read
 from `c0` in seven requests (`crates/perihub-core/tests/fixtures/transcripts/evision-gmmk-tkl.json`): 106 keys, 7
 modifiers, 4 media, 1 Fn, 2 entries `02 00 00` and eight `d0 a2 01` to `d0 a2 08` (no source names them; the GMMK TKL
-has no macro keys). Its entries come in groups of 8 by column of the keyboard (Esc, `, Tab, Caps Lock, left Shift,
+has no macro keys). A tester's map of its LEDs (issue #218, `crates/perihub-core/data/led-maps/evision-gmmk-tkl-rgb.json`) shows that the colours per key also run down the columns of the keyboard (Esc is LED 2, the digit row follows it). The tester also reports that remapping media keys does not work on this keyboard ("the remap of media keys doesn't work"). Why is not known, and no source says; PeriHub keeps offering the change and says so on the page. Its entries come in groups of 8 by column of the keyboard (Esc, `, Tab, Caps Lock, left Shift,
 left Ctrl, then a numpad key and one `d0 a2 NN`), which is not the order of the colours per key (`row * 21 +
 column`): the table does not say which LED is which key. The colours per key were not asked on a read-only id, so it
 is not known yet whether this keyboard answers command `10`; PeriHub offers Custom only once it does, with the names

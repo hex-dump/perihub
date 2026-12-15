@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Builds the website into OUT_DIR with the links and sizes of the latest release.
 
-Usage: gh release view --json tagName,assets > release.json
+Usage: gh release view --json tagName,assets,publishedAt > release.json
        python3 site/build.py release.json OUT_DIR
 
 Besides the pages in site/, it writes one page per model (devices/<brand>-<model>.html, from
-site/devices.json and site/templates/device.html), and checks the result: every internal link and
+site/devices.json and site/templates/device.html), turns the screenshots into WebP (needs cwebp, Pillow or ffmpeg;
+the Website workflow installs the `webp` package, and PERIHUB_REQUIRE_WEBP=1 makes a missing encoder an error), and checks the result: every internal link and
 fragment resolves, every tag is closed, no placeholder is left, and the sitemap lists every page.
 """
 
 import hashlib
 import html
 import json
+import os
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -80,11 +83,14 @@ TESTED_ON = {
     # Issue #97: the report read it; nobody has reported a change yet, so the page does not say everything works.
     "devices/steelseries-rival-700-rival-710.html": "on Windows, where a user's report found and read it without errors. Nobody has reported a DPI or polling rate change on it yet, nor tried one on Linux",
 }
-# Pages written by hand for a search (G HUB alternative, Logitech mouse on Linux…): their title and description.
+# Pages written by hand for a search (G HUB alternative, Logitech mouse on Linux…): their title and description. The name
+# people search goes first; {razer_mice} and the like are counted from devices.json (article_counts), here and in the
+# translations. Search results cut a title after about 65 characters and a description after about 160: the build stops
+# past that (check_snippet).
 ARTICLES = {
     "g-hub-alternative.html": (
-        "Free, Open-Source G HUB Alternative, Windows & Linux | PeriHub",
-        "Free, open-source G HUB alternative for Windows & Linux: DPI, buttons, lighting and macros on Logitech G mice. No account, no telemetry.",
+        "G HUB Alternative for Windows and Linux | PeriHub",
+        "Open-source G HUB alternative for Windows and Linux: DPI, buttons, lighting and macros on Logitech G mice, saved in the mouse. No account.",
     ),
     "logitech-gaming-software-alternative.html": (
         "Logitech Gaming Software Alternative for Old G Mice | PeriHub",
@@ -95,18 +101,55 @@ ARTICLES = {
         "Set DPI, buttons and lighting on a Logitech G mouse on Linux with PeriHub, and see how it compares with Solaar and Piper. Free and open source.",
     ),
     "razer-synapse-alternative.html": (
-        "Free, Open-Source Razer Synapse Alternative | PeriHub",
-        "Open-source Razer Synapse alternative for Windows & Linux. 76 mice and 69 keyboards recognized, all experimental or read-only so far. No account.",
+        "Razer Synapse Alternative for Windows and Linux | PeriHub",
+        "Open-source Razer Synapse alternative for Windows and Linux: {razer_mice} mice and {razer_keyboards} keyboards recognized, most of them experimental or read-only. No account.",
     ),
     "corsair-icue-alternative.html": (
-        "Free, Open-Source Corsair iCUE Alternative | PeriHub",
-        "Open-source Corsair iCUE alternative for Windows & Linux. 26 mice and 23 keyboards read, one colour tried, none tested on hardware yet. No account.",
+        "Corsair iCUE Alternative for Windows and Linux | PeriHub",
+        "Open-source Corsair iCUE alternative for Windows and Linux: {corsair_mice} mice and {corsair_keyboards} keyboards read, most of them untested, one colour to try. No account.",
     ),
     "steelseries-gg-alternative.html": (
-        "Free, Open-Source SteelSeries GG Alternative | PeriHub",
-        "Free, open-source SteelSeries GG alternative for Windows & Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
+        "SteelSeries GG Alternative for Windows and Linux | PeriHub",
+        "Open-source SteelSeries GG alternative for Windows and Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
+    ),
+    # The guides: one question each, in English only, with TechArticle data and no FAQ.
+    "logitech-gaming-software-removed.html": (
+        "Logitech Gaming Software Is Gone: G500s, G700s, G9x | PeriHub",
+        "Logitech removed Logitech Gaming Software on 31 October 2026. What PeriHub still reads and changes on the G500s, G700s, G9x, G500, G700 and G300.",
+    ),
+    "logitech-onboard-memory.html": (
+        "Logitech Onboard Memory Without G HUB: What Stays | PeriHub",
+        "What a Logitech G mouse keeps after you remove G HUB, and how PeriHub saves its profiles, DPI, buttons and macros in the mouse, with a backup first.",
     ),
 }
+TITLE_MAX, DESCRIPTION_MAX = 65, 160
+
+# What the guide to the removal of Logitech Gaming Software says of each mouse: the build stops when devices.json moves one,
+# so that the guide is rewritten with it.
+LGS_GUIDE_LEVELS = {
+    "G500s": "experimental",
+    "G700s": "experimental",
+    "G9": "read_only",
+    "G9x": "read_only",
+    "G9x (Call of Duty MW3 Edition)": "read_only",
+    "G500": "read_only",
+    "G700": "read_only",
+    "G300": "supported",
+    "G600": "experimental",
+}
+# A mouse that showed each Logitech memory format (profile format, sector size) to PeriHub, for the table of formats
+# (docs/devices.md and docs/protocols/logitech-onboard-profiles.md).
+MEMORY_SEEN = {
+    (1, 256): "G502 Proteus Core",
+    (2, 256): "G502 HERO",
+    (3, 255): "G502 X Wireless",
+    (4, 255): "G903 HERO",
+    (5, 255): "G502 X PLUS",
+}
+
+
+# The press kit (press.html): its numbers come from the same tables as the device list, and its logo files from the app.
+PRESS_FILES = {"press/perihub-logo.svg": "app/icon.svg", "press/perihub-logo.png": "app/src-tauri/icons/icon.png"}
 
 
 def size(n: int) -> str:
@@ -149,6 +192,9 @@ def render(text: str, values: dict, missing: set, root: str, transform=None) -> 
 # ---------------------------------------------------------------- the models
 
 
+LEVEL_RANK = {"read_only": 1, "experimental": 2, "supported": 3}
+
+
 def models(devices: list) -> list:
     """One entry per model: devices with the same brand and name (a wireless mouse, or a receiver with
     several ids) share a page, and their USB ids are put together."""
@@ -166,7 +212,11 @@ def models(devices: list) -> list:
             m["wireless_ids"].append(d["wireless_id"])
         if d["linux"] not in m["linux"]:
             m["linux"].append(d["linux"])
-        assert m["level"] == d["level"] and m["kind"] == d["kind"], f"{d['name']}: its entries disagree"
+        assert m["kind"] == d["kind"], f"{d['name']}: its entries disagree"
+        # Two ids of one model (the DeathAdder V3 Pro (Wired) has 00b6 and 00c2) can stand at different
+        # levels once a tester confirms one of them: the page shows the model at the best of them.
+        if LEVEL_RANK.get(d["level"], 0) > LEVEL_RANK.get(m["level"], 0):
+            m["level"] = d["level"]
     return list(pages.values())
 
 
@@ -280,6 +330,16 @@ def does(m: dict, row: dict | None) -> str:
             "reports, not the model. PeriHub reads it every time the mouse is plugged in, and the mouse page shows the level. "
             '<a href="%%ROOT%%#logitech">Which Logitech G mice are supported?</a></p>'
         )
+    if m["family"] == "logitech-onboard":
+        out.append(
+            '          <p class="small">What this mouse keeps in its memory once G HUB is gone, and how PeriHub saves to it: '
+            '<a href="%%ROOT%%logitech-onboard-memory.html">Logitech onboard memory without G HUB</a>.</p>'
+        )
+    if m["brand"] == "Logitech" and (m["name"] in LGS_MICE or m["family"] in ("g300", "g600")):
+        out.append(
+            '          <p class="small">Logitech removed Logitech Gaming Software on 31 October 2026: '
+            '<a href="%%ROOT%%logitech-gaming-software-removed.html">what still works on each of its mice</a>.</p>'
+        )
     if m["level"] == "experimental":
         text = LEVELS["experimental"][2].removeprefix("Recognized, but nobody has tried it with PeriHub yet. ")
         out.append(f'          <p class="small">{text}</p>')
@@ -353,19 +413,43 @@ def model_title(m: dict) -> str:
 TESTED_SHORT = {
     "devices/steelseries-rival-700-rival-710.html": "a user's report read it on Windows; no DPI or polling rate change is confirmed yet",
 }
+# Search engines cut a description at about 160 characters: the build stops if one is longer.
+DESCRIPTION_MAX = 160
+# The words that open a sentence about one model's own data: a sentence cut short keeps them.
+LABELS = ("On this model PeriHub offers: ", "Particular to this model: ")
+
+
+def clip(sentence: str, room: int) -> str:
+    """The sentence cut at its last comma, semicolon or colon (outside brackets) that leaves at most `room` characters,
+    ending with a full stop; empty when no cut fits. A label such as "Particular to this model: " is never left alone."""
+    label = next((l for l in LABELS if sentence.startswith(l)), "")
+    body = sentence[len(label):].rstrip(".")
+    cuts, depth = [], 0
+    for i, ch in enumerate(body):
+        depth += ch == "(" or -(ch == ")")
+        if depth == 0 and ch in ",;:" and body[i + 1 : i + 2] == " ":
+            cuts.append(i)
+            if ch == ":":  # what follows a colon explains what comes before it: no cut inside it
+                break
+    for at in reversed(cuts):
+        text = f"{label}{body[:at]}."
+        if len(text) <= room and len(body[:at].split()) >= 2:
+            return text
+    return ""
 
 
 def description(m: dict, row: dict | None) -> str:
     """The level said honestly, then what PeriHub does with the model (the sentences of its row on the main page, and
-    what is particular to the model). About 160 characters: the closing words go first when it is long, and a sentence
-    that limits what the model can do is never dropped."""
+    what is particular to the model), in at most DESCRIPTION_MAX characters. The first sentence, which says what PeriHub
+    does, comes whole or cut at a comma; then, when there is room, the sentences that limit what the model can do, then
+    the others, all in their order. The closing words come last, if they fit."""
     level = m["level"]
     if level == "supported":
         where = TESTED_ON.get(m["page"])
         if m["page"] in TESTED_SHORT:
             state = f"supported, {TESTED_SHORT[m['page']]}."
         elif where:
-            state = f"supported, tested on real hardware {where}."
+            state = f"supported, tested {where}."
         else:
             state = "supported, tested on real hardware."
     else:
@@ -376,30 +460,34 @@ def description(m: dict, row: dict | None) -> str:
             "recognized": "not supported yet, PeriHub sends nothing to it.",
         }[level]
     sentences = []
-    own = ""  # what applies to this model alone, from its own data
     if m["brand"] == "Razer" and m.get("note"):
         # The row of the main page counts the whole family ("76 mice", "on 27 of them"): the note says what this model has.
-        own = f"On this model PeriHub offers: {m['note']}."
-    elif row and level not in ("by_memory_format", "recognized"):
-        text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
-        if row["count"] > 1 and not row["name"].startswith("Devices on"):
-            # A row shared by several models speaks of them together: on one model's page it speaks of that model.
-            text = re.sub(r"\b(They|they|Their|their|them)\b", lambda w: {"They": "It", "they": "it", "Their": "Its", "their": "its", "them": "it"}[w.group(0)], text)
-        text = text.replace("; battery on the wireless ones", "; the battery if it is wireless")
-        sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
-    note = f"Particular to this model: {m['note']}." if m.get("note") and not own else ""
+        sentences = [f"On this model PeriHub offers: {m['note']}."]
+    else:
+        if row and level not in ("by_memory_format", "recognized"):
+            text = re.sub(r"<[^>]+>", "", html.unescape(row["does"])).strip()
+            if row["count"] > 1 and not row["name"].startswith("Devices on"):
+                # A row shared by several models speaks of them together: on one model's page it speaks of that model.
+                text = re.sub(r"\b(They|they|Their|their|them)\b", lambda w: {"They": "It", "they": "it", "Their": "Its", "their": "its", "them": "it"}[w.group(0)], text)
+            text = text.replace("; battery on the wireless ones", "; the battery if it is wireless")
+            sentences = [s if s.endswith(".") else s + "." for s in re.split(r"(?<=\.) ", text)]
+        if m.get("note"):
+            sentences.append(f"Particular to this model: {m['note']}.")
+    head = f"{full_name(m)}: {state}"
+    assert len(head) <= DESCRIPTION_MAX, f"{full_name(m)}: the name and level alone are longer than {DESCRIPTION_MAX} characters"
     limits = re.compile(r"\b(only|not|never|nothing|cannot|until|read-only|without|wait)\b", re.I)
+    if sentences and len(f"{head} {sentences[0]}") > DESCRIPTION_MAX:
+        sentences[0] = clip(sentences[0], DESCRIPTION_MAX - len(head) - 1)
+    kept = {0} if sentences and sentences[0] else set()
+    length = lambda chosen: len(" ".join([head, *(sentences[i] for i in sorted(chosen))]))
+    for i in sorted(range(1, len(sentences)), key=lambda i: not limits.search(sentences[i])):
+        if length(kept | {i}) <= DESCRIPTION_MAX:
+            kept.add(i)
+    text = " ".join([head, *(sentences[i] for i in sorted(kept))])
     app = vendor_app(m)
-    closings = [f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source.", ""]
-    head, kept = f"{full_name(m)}: {state}", []
-    for i, sentence in enumerate(sentences):
-        if len(" ".join([head, *kept, sentence])) <= 150 or limits.search(sentence) or not kept:
-            kept.append(sentence)
-    body = " ".join([head, *kept, *([own] if own else []), *([note] if note else [])])
-    for closing in closings:
-        text = f"{body} {closing}".strip()
-        if len(text) <= 165:
-            break
+    for closing in (f"Free, open source, no {app} needed." if app else "Free and open source, no account needed.", "Free and open source."):
+        if len(f"{text} {closing}") <= DESCRIPTION_MAX:
+            return f"{text} {closing}"
     return text
 
 
@@ -455,10 +543,253 @@ def related(m: dict, all_models: list) -> str:
         f"        <h2>Other {esc(m['brand'])} models handled the same way</h2>\n"
         f'        <ul class="models">\n{items}\n        </ul>\n'
         '        <div class="buttons">\n'
+        f'          <a class="btn" href="%%ROOT%%{brand_page(m["brand"])}"><span class="btn-text"><span class="btn-title">All {esc(m["brand"])} models</span></span></a>\n'
         '          <a class="btn" href="%%ROOT%%#devices"><span class="btn-text"><span class="btn-title">The full device list</span></span></a>\n'
         '          <a class="btn" href="%%ROOT%%help-test.html"><span class="btn-text"><span class="btn-title">Wanted: testers</span></span></a>\n'
         "        </div>\n      </div>\n    </section>"
     )
+
+
+# ---------------------------------------------------------------- brand pages, breadcrumbs and the richer model pages
+
+# site/device-pages.json: the text of each brand page, and the facts some model pages add (settings, notes, test reports).
+DEVICE_PAGES = SITE / "device-pages.json"
+# The order of the levels on a brand page.
+LEVEL_ORDER = ["supported", "by_memory_format", "experimental", "read_only", "recognized"]
+KIND_PLURALS = {"mouse": "Mice", "keyboard": "Keyboards", "receiver": "Receivers"}
+ISSUES = "https://github.com/hex-dump/perihub/issues/"
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def brand_page(brand: str) -> str:
+    return f"devices/{slug(brand)}.html"
+
+
+def load_device_pages(all_models: list) -> dict:
+    """site/device-pages.json, checked against devices.json: a brand or model it names must exist, every brand needs its
+    text, and each block has the fields the pages use."""
+    data = json.loads(DEVICE_PAGES.read_text())
+    brands = {m["brand"] for m in all_models}
+    names = {full_name(m) for m in all_models}
+    problems = [f"brand {b!r} is not in devices.json" for b in data["brands"] if b not in brands]
+    problems += [f"brand {b!r} has no text" for b in sorted(brands) if not data["brands"].get(b, {}).get("intro")]
+    for brand, info in data["brands"].items():
+        for article in info.get("articles", []):
+            if not (SITE / article).is_file():
+                problems.append(f"{brand}: {article} is not a page of site/")
+    for name, more in data["models"].items():
+        if name not in names:
+            problems.append(f"model {name!r} is not in devices.json (the name is the brand and the model, as on its page)")
+            continue
+        unknown = set(more) - {"settings", "notes", "reports"}
+        if unknown:
+            problems.append(f"{name}: unknown blocks {sorted(unknown)}")
+        for row in more.get("settings", {}).get("rows", []):
+            if len(row) != 2:
+                problems.append(f"{name}: a settings row needs two cells: {row}")
+        for note in more.get("notes", []):
+            if not note.get("title") or not note.get("text"):
+                problems.append(f"{name}: a note needs a title and its text")
+        for report in more.get("reports", []):
+            if "issue" in report and not isinstance(report["issue"], int):
+                problems.append(f"{name}: issue {report['issue']!r} is not a number")
+            if not report.get("where") or not report.get("text"):
+                problems.append(f"{name}: a report needs where and text")
+    pages = {m["page"] for m in all_models}
+    problems += [f"{brand_page(b)} would replace a model page" for b in brands if brand_page(b) in pages]
+    if problems:
+        sys.exit("site/device-pages.json is wrong:\n  " + "\n  ".join(problems))
+    return data
+
+
+def json_ld(data: dict) -> str:
+    text = json.dumps(data, indent=2, ensure_ascii=False).replace("</", "<\\/")
+    return '  <script type="application/ld+json">\n' + "\n".join("  " + line for line in text.splitlines()) + "\n  </script>"
+
+
+def software_application(index_html: str, version: str) -> dict:
+    """The SoftwareApplication of the main page, the one description of PeriHub as an app, for the other pages."""
+    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', index_html, re.S):
+        data = json.loads(block)
+        if data.get("@type") == "SoftwareApplication":
+            data.pop("@context")
+            assert "aggregateRating" not in data and "review" not in data, "PeriHub has no ratings to show"
+            return {**data, "softwareVersion": version}
+    sys.exit("index.html has no SoftwareApplication data")
+
+
+def crumbs(trail: list) -> tuple:
+    """(the visible breadcrumb, its BreadcrumbList): trail is [(name, site path)], the last one the page itself."""
+    items = []
+    for i, (name, path) in enumerate(trail):
+        if i == len(trail) - 1:
+            items.append(f'<li><span aria-current="page">{esc(name)}</span></li>')
+        else:
+            items.append(f'<li><a href="%%ROOT%%{path}">{esc(name)}</a></li>')
+    visible = f'        <nav class="crumbs" aria-label="Breadcrumb"><ol>{"".join(items)}</ol></nav>'
+    data = {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": name, "item": BASE_URL + path} for i, (name, path) in enumerate(trail)
+        ],
+    }
+    return visible, data
+
+
+def more_about(m: dict, more: dict | None) -> str:
+    """The richer part of a model page, from site/device-pages.json: what PeriHub changes, notes, test reports."""
+    if not more:
+        return ""
+    out = ['    <section class="section device-more">\n      <div class="wrap">']
+    settings = more.get("settings")
+    if settings:
+        head = settings.get("head", ["Setting", "What you can set"])
+        rows = "".join(f'<tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in settings["rows"])
+        out.append(
+            f'        <div class="more-block">\n          <h2>{settings["title"]}</h2>\n'
+            f'          <table class="set-table"><thead><tr><th scope="col">{head[0]}</th><th scope="col">{head[1]}</th></tr></thead>'
+            f"<tbody>{rows}</tbody></table>"
+            + (f'\n          <p class="set-after">{settings["after"]}</p>' if settings.get("after") else "")
+            + "\n        </div>"
+        )
+    notes = more.get("notes", [])
+    if notes:
+        cols = "\n".join(
+            "          <div>\n            <h2>" + n["title"] + "</h2>\n" + "".join(f"            <p>{p}</p>\n" for p in n["text"]) + "          </div>"
+            for n in notes
+        )
+        out.append(f'        <div class="more-block notes">\n{cols}\n        </div>')
+    reports = more.get("reports", [])
+    if reports:
+        items = []
+        for r in reports:
+            source = f'<a href="{ISSUES}{r["issue"]}">Issue #{r["issue"]}</a> · ' if "issue" in r else ""
+            items.append(f'            <li><p class="report-where">{source}{r["where"]}</p><p>{r["text"]}</p></li>')
+        out.append(
+            '        <div class="more-block">\n          <h2>Test reports</h2>\n          <ol class="reports" role="list">\n'
+            + "\n".join(items)
+            + "\n          </ol>\n        </div>"
+        )
+    out.append("      </div>\n    </section>")
+    return "\n".join(out)
+
+
+def kinds_of(models: list) -> str:
+    """"mice and keyboards", "mice" or "keyboards": what a brand makes, receivers aside."""
+    kinds = [w for k, w in (("mouse", "mice"), ("keyboard", "keyboards")) if any(m["kind"] == k for m in models)]
+    return " and ".join(kinds) or "receivers"
+
+
+def brand_values(brand: str, models: list, info: dict, rows: dict, others: list) -> dict:
+    """What the brand template (site/templates/brand.html) needs, for one brand."""
+    by_level = {level: [m for m in models if m["level"] == level] for level in LEVEL_ORDER}
+    kinds = kinds_of(models)
+    count_words = {
+        "supported": "supported",
+        "by_memory_format": "by memory format",
+        "experimental": "experimental",
+        "read_only": "read-only",
+        "recognized": "recognized only",
+    }
+    tally = "".join(
+        f'<li><a href="#{slug(level)}"><span class="led {LEVELS[level][1]}" aria-hidden="true"></span><b>{len(found)}</b> {count_words[level]}</a></li>'
+        for level, found in by_level.items()
+        if found
+    )
+    sections = []
+    for level, found in by_level.items():
+        if not found:
+            continue
+        label, led, means = LEVELS[level]
+        if level == "by_memory_format":
+            means += ' <a href="%%ROOT%%#logitech">How the memory format decides</a>.'
+        parts = [
+            f'        <section class="brand-level" id="{slug(level)}" aria-labelledby="{slug(level)}-title">',
+            f'          <div class="level-head"><h2 id="{slug(level)}-title"><span class="led {led}" aria-hidden="true"></span>{label}<span class="count">{len(found)}</span></h2><p>{means}</p></div>',
+        ]
+        if level == "supported":
+            trs = []
+            for m in found:
+                row = rows.get(m["name"])
+                what = row["does"] if row else ""
+                who = f'<span class="dev-credit">{credit(m)}</span>' if credit(m) else ""
+                trs.append(
+                    f'<tr><th scope="row"><span class="dev-name"><a href="%%ROOT%%{m["page"]}">{esc(m["name"])}</a></span>'
+                    f'<span class="dev-sub">{KINDS[m["kind"]]}</span></th><td><span class="dev-does">{what}</span>{who}</td></tr>'
+                )
+            parts.append(f'          <table class="dev-table"><caption class="visually-hidden">{esc(brand)}, supported</caption><tbody>{"".join(trs)}</tbody></table>')
+        else:
+            for kind in ("mouse", "keyboard", "receiver"):
+                of = [m for m in found if m["kind"] == kind]
+                if not of:
+                    continue
+                chips = "".join(f'<li><a href="%%ROOT%%{m["page"]}">{esc(m["name"])}</a></li>' for m in of)
+                parts.append(f'          <h3 class="kind-head">{KIND_PLURALS[kind]}<span class="count">{len(of)}</span></h3>')
+                parts.append(f'          <ul class="models">{chips}</ul>')
+        parts.append("        </section>")
+        sections.append("\n".join(parts))
+    titles = {"g-hub-alternative.html": "G HUB alternative", "logitech-mouse-linux.html": "Logitech mouse on Linux",
+              "logitech-gaming-software-alternative.html": "Logitech Gaming Software alternative",
+              "steelseries-gg-alternative.html": "SteelSeries GG alternative", "razer-synapse-alternative.html": "Razer Synapse alternative",
+              "corsair-icue-alternative.html": "Corsair iCUE alternative"}
+    reads = "".join(f'<li><a href="%%ROOT%%{a}">{titles[a]}</a></li>' for a in info.get("articles", []))
+    chips = "".join(f'<li><a href="%%ROOT%%{brand_page(b)}">{esc(b)}</a></li>' for b in others)
+    more = (f'            <h2>More about {esc(brand)}</h2>\n            <ul class="read-more" role="list">{reads}</ul>\n' if reads else "")
+    counts = ", ".join(f"{len(found)} {count_words[level]}" for level, found in by_level.items() if found)
+    title = f"{brand} {kinds}: support on Windows and Linux | PeriHub"
+    if len(title) > 70:
+        title = f"{brand} {kinds} | PeriHub"
+    if len(models) == 1:
+        text = f"{brand}: the one {KINDS[models[0]['kind']].lower()} PeriHub recognizes is {counts.split(' ', 1)[1]}. What it can do on Windows and Linux."
+    else:
+        text = f"The {len(models)} {brand} models PeriHub recognizes, by level: {counts}. What each one can do on Windows and Linux."
+    if len(text) > DESCRIPTION_MAX:
+        text = f"The {len(models)} {brand} models PeriHub recognizes, by level: {counts}."
+    assert len(text) <= DESCRIPTION_MAX, f"{brand}: the description is too long"
+    trail, ld = crumbs([("PeriHub", ""), (brand, brand_page(brand))])
+    return {
+        "TITLE": esc(title),
+        "DESCRIPTION": esc(text),
+        "CRUMBS": trail,
+        "JSON_LD": json_ld({"@context": "https://schema.org", **ld}),
+        "EYEBROW": esc(plural(len(models), "model", "models")),
+        "H1": esc(f"{brand} {kinds} in PeriHub"),
+        "LEAD": info["intro"],
+        "TALLY": f'        <ul class="tally" role="list" aria-label="Models by level">{tally}</ul>',
+        "LEVEL_SECTIONS": "\n".join(sections),
+        "MORE": more,
+        "OTHER_BRANDS": f'<ul class="models">{chips}</ul>',
+    }
+
+
+def link_brands(index_html: str, all_models: list) -> str:
+    """The main page's device list with a link to the brand's page at the end of each brand, and the list of brand pages
+    after it (%%BRAND_PAGES%%)."""
+    brands = sorted({m["brand"] for m in all_models}, key=str.lower)
+    count = {b: sum(m["brand"] == b for m in all_models) for b in brands}
+    end = index_html.index('class="finder-empty"')
+    starts = [m.start() for m in re.finditer(r'<details class="brand-row">', index_html[:end])]
+    for i in reversed(range(len(starts))):
+        segment = index_html[starts[i] : starts[i + 1] if i + 1 < len(starts) else end]
+        brand = html.unescape(re.search(r'<span class="brand-name">([^<]+)</span>', segment).group(1))
+        if brand not in count:
+            continue
+        close = segment.rfind("</details>")
+        body_end = starts[i] + segment.rfind("</div>", 0, close)
+        link = f'<p class="brand-all"><a href="{brand_page(brand)}">All {count[brand]} {esc(brand)} models, by level</a></p>\n                '
+        index_html = index_html[:body_end] + link + index_html[body_end:]
+    chips = "".join(f'<li><a href="{brand_page(b)}">{esc(b)}<span class="count">{count[b]}</span></a></li>' for b in brands)
+    nav = (
+        '<nav class="by-brand" aria-labelledby="by-brand-title">\n'
+        '          <h3 id="by-brand-title">Every model of one brand, on one page</h3>\n'
+        f'          <ul class="models">{chips}</ul>\n'
+        "        </nav>"
+    )
+    assert "%%BRAND_PAGES%%" in index_html, "index.html lacks %%BRAND_PAGES%% after the device list"
+    return index_html.replace("%%BRAND_PAGES%%", nav)
 
 
 def wanted(all_models: list) -> str:
@@ -491,6 +822,155 @@ def wanted(all_models: list) -> str:
             )
         out.append("            </div>\n          </div>")
     return "\n".join(out)
+
+
+def press(all_models: list, index_html: str) -> dict:
+    """The values of the press kit. Receivers are counted apart: the one number a writer copies is mice and keyboards,
+    the same one the top of the main page gives, and the build stops if the two disagree."""
+    devices = [m for m in all_models if m["kind"] != "receiver"]
+    count = lambda level: sum(m["level"] == level for m in devices)
+    shown = re.search(r"<!-- generated: count mouse\+keyboard -->(\d+)<!-- end generated -->", index_html)
+    assert shown and int(shown.group(1)) == len(devices), (
+        f"index.html says {shown and shown.group(1)} mice and keyboards, devices.json has {len(devices)}: run cargo xtask gen"
+    )
+    assert sum(count(level) for level in LEVELS) == len(devices), "a level of devices.json is missing from LEVELS"
+    supported = sorted((m for m in devices if m["level"] == "supported"), key=lambda m: full_name(m).lower())
+    items = "\n".join(f'              <li><a href="{m["page"]}">{esc(full_name(m))}</a></li>' for m in supported)
+    return {
+        "TITLE": "Press kit: facts, screenshots and logo | PeriHub",
+        "DESCRIPTION": (
+            "Descriptions ready to copy, the facts, what is tested and what is experimental, full-size screenshots and the logo "
+            "of PeriHub, a free, open-source app for gaming mice and keyboards."
+        ),
+        "P_DEVICES": str(len(devices)),
+        "P_MICE": str(sum(m["kind"] == "mouse" for m in devices)),
+        "P_KEYBOARDS": str(sum(m["kind"] == "keyboard" for m in devices)),
+        "P_RECEIVERS": str(sum(m["kind"] == "receiver" for m in all_models)),
+        "P_BRANDS": str(len({m["brand"] for m in devices})),
+        "P_SUPPORTED": str(count("supported")),
+        "P_BY_FORMAT": str(count("by_memory_format")),
+        "P_EXPERIMENTAL": str(count("experimental")),
+        "P_READ_ONLY": str(count("read_only")),
+        "P_RECOGNIZED": {0: "", 1: "One more model is recognized, but PeriHub sends nothing to it yet. "}.get(
+            count("recognized"), f"{count('recognized')} more models are recognized, but PeriHub sends nothing to them yet. "
+        ),
+        "P_SUPPORTED_LIST": items,
+    }
+
+
+# ---------------------------------------------------------------- titles, counts and the guides
+
+
+def article_counts(all_models: list) -> dict:
+    """The numbers the titles and descriptions of ARTICLES (and of their translations) give as {razer_mice} and the like."""
+    count = lambda brand, kind: str(sum(m["brand"] == brand and m["kind"] == kind for m in all_models))
+    return {
+        "razer_mice": count("Razer", "mouse"),
+        "razer_keyboards": count("Razer", "keyboard"),
+        "corsair_mice": count("Corsair", "mouse"),
+        "corsair_keyboards": count("Corsair", "keyboard"),
+    }
+
+
+def check_snippet(where: str, title: str, description: str) -> list:
+    """A title or description longer than search results show (TITLE_MAX, DESCRIPTION_MAX), as text."""
+    problems = []
+    for what, text, limit in (("title", title, TITLE_MAX), ("description", description, DESCRIPTION_MAX)):
+        if len(html.unescape(text)) > limit:
+            problems.append(f"{where}: the {what} has {len(html.unescape(text))} characters, more than {limit}: {html.unescape(text)}")
+    return problems
+
+
+def tested_memories() -> list:
+    """The Logitech memory formats testers saved to, as (profile format, sector size, issue, login): the MEMORY table of
+    perihub-core's confirmed.rs, which cargo xtask confirm edits. Issue 0 and no login is the maintainer's own mouse."""
+    source = (ROOT / "crates" / "perihub-core" / "src" / "confirmed.rs").read_text()
+    table = re.search(r"pub const MEMORY: &\[MemoryConfirmation\] = &\[(.*?)\];", source, re.S)
+    assert table, "confirmed.rs has no MEMORY table: update tested_memories in build.py"
+    found = [(int(f), int(s), int(i), login) for f, s, i, login in re.findall(r'memory\((\d+), (\d+), (\d+), "([^"]*)"\)', table.group(1))]
+    assert found, "the MEMORY table of confirmed.rs is empty or written another way: update tested_memories in build.py"
+    return found
+
+
+def writable_formats() -> list:
+    """The profile formats PeriHub can write (WRITABLE_PROFILE_FORMATS in perihub-core's mouse.rs)."""
+    source = (ROOT / "crates" / "perihub-core" / "src" / "mouse.rs").read_text()
+    m = re.search(r"pub const WRITABLE_PROFILE_FORMATS: &\[u8\] = &\[([\d, ]+)\];", source)
+    assert m, "mouse.rs has no WRITABLE_PROFILE_FORMATS: update writable_formats in build.py"
+    return [int(x) for x in m.group(1).split(",")]
+
+
+def confirmed_by(issue: int, login: str) -> str:
+    if not issue:
+        return "the maintainer's own mouse"
+    return f'<a href="https://github.com/hex-dump/perihub/issues/{issue}">issue #{issue}</a>'
+
+
+def memory_matrix(tested: list) -> str:
+    """The level of a Logitech mouse by its memory format and sector size, as a table (the main page and the guide to
+    onboard memory): supported where a tester saved to that format, experimental where PeriHub can write it."""
+    done = {(f, s) for f, s, _, _ in tested}
+    rows = []
+    for fmt in writable_formats():
+        cells = []
+        for size in (255, 256):
+            seen = MEMORY_SEEN.get((fmt, size))
+            note = f"<small>as on the {seen}</small>" if seen else ""
+            if (fmt, size) in done:
+                cells.append(f'<td class="ok" data-label="{size}-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported{note}</td>')
+            else:
+                cells.append(f'<td class="test" data-label="{size}-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental{note}</td>')
+        rows.append(f'<tr><th scope="row">Profile format {fmt}</th>{"".join(cells)}</tr>')
+    rows.append(
+        '<tr><th scope="row">Any other format</th>'
+        '<td class="ro" colspan="2" data-label="Any sector size"><span class="led ro" aria-hidden="true"></span>Read-only</td></tr>'
+    )
+    body = "\n".join(f"              {r}" for r in rows)
+    return (
+        '<div class="matrix-wrap">\n'
+        '          <table class="matrix">\n'
+        '            <caption class="visually-hidden">Level by memory format and sector size</caption>\n'
+        '            <thead><tr><td></td><th scope="col">255-byte sectors</th><th scope="col">256-byte sectors</th></tr></thead>\n'
+        f"            <tbody>\n{body}\n            </tbody>\n"
+        "          </table>\n"
+        "        </div>"
+    )
+
+
+def chips(found: list) -> str:
+    return "\n".join(f'            <li><a href="{m["page"]}">{esc(m["name"])}</a></li>' for m in found)
+
+
+def onboard_guide(all_models: list, tested: list) -> dict:
+    """The values of the guide to Logitech onboard memory: the mice with onboard profiles, and the formats tested."""
+    onboard = [m for m in all_models if m["family"] == "logitech-onboard"]
+    whole = [m for m in onboard if m["level"] == "supported"]
+    assert whole and all(m["level"] in ("supported", "by_memory_format") for m in onboard), (
+        "a Logitech mouse with onboard memory has a level the guide does not explain: update logitech-onboard-memory.html"
+    )
+    formats = [
+        f"format {f} in {s}-byte sectors"
+        + (f" (the {MEMORY_SEEN[(f, s)]}'s, " if (f, s) in MEMORY_SEEN else " (")
+        + f"{confirmed_by(i, login)})"
+        for f, s, i, login in sorted(tested)
+    ]
+    return {
+        "OB_COUNT": str(len(onboard)),
+        "OB_BY_FORMAT": str(sum(m["level"] == "by_memory_format" for m in onboard)),
+        "OB_WHOLE": join_names([f"the {esc(m['name'])}" for m in whole], "and"),
+        "OB_TESTED": join_names(formats, "and"),
+        "OB_CABLE": chips([m for m in onboard if m["usb_ids"]]),
+        "OB_RADIO": chips([m for m in onboard if not m["usb_ids"]]),
+    }
+
+
+def check_lgs_guide(all_models: list) -> None:
+    by_name = {m["name"]: m["level"] for m in all_models if m["brand"] == "Logitech"}
+    for name, level in LGS_GUIDE_LEVELS.items():
+        assert by_name.get(name) == level, (
+            f"Logitech {name} is {by_name.get(name)} in devices.json, {level} in logitech-gaming-software-removed.html: "
+            "update the guide and LGS_GUIDE_LEVELS"
+        )
 
 
 # ---------------------------------------------------------------- the pages in other languages
@@ -657,6 +1137,109 @@ def hreflang_links(page: str, slugs: dict) -> str:
     return "".join(f'  <link rel="alternate" hreflang="{code}" href="{url}">\n' for code, url in links)
 
 
+# ---------------------------------------------------------------- images, language links, sitemap dates
+
+
+def webp_encoder():
+    """A function (source png, target webp) from whatever the machine has, or None. The Website workflow installs
+    cwebp (the `webp` package of Ubuntu); Pillow or ffmpeg do on a developer's machine."""
+    if shutil.which("cwebp"):
+        return lambda src, dst: subprocess.run(
+            ["cwebp", "-quiet", "-q", "82", "-m", "6", "-alpha_q", "100", str(src), "-o", str(dst)], check=True
+        )
+    try:
+        from PIL import Image
+
+        return lambda src, dst: Image.open(src).save(dst, "WEBP", quality=82, method=6)
+    except ImportError:
+        pass
+    if shutil.which("ffmpeg"):
+        return lambda src, dst: subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-c:v", "libwebp", "-quality", "82", "-compression_level", "6", str(dst)],
+            check=True,
+        )
+    return None
+
+
+def make_webp(shots: Path) -> set:
+    """Writes a .webp beside each screenshot of the output. The PNG stays: it is the fallback of the page and what the press kit offers."""
+    encode = webp_encoder()
+    if encode is None:
+        if os.environ.get("PERIHUB_REQUIRE_WEBP"):
+            sys.exit("no WebP encoder: install cwebp (Ubuntu: apt-get install webp) or Pillow")
+        print("note: no WebP encoder (cwebp, Pillow or ffmpeg) found: the pages keep their PNG screenshots", file=sys.stderr)
+        return set()
+    done = set()
+    for png in sorted(shots.glob("*.png")):
+        target = png.with_suffix(".webp")
+        encode(png, target)
+        if target.stat().st_size >= png.stat().st_size:
+            target.unlink()  # not smaller: keep the PNG only
+            continue
+        done.add(png.name)
+    return done
+
+
+def with_pictures(text: str, webp: set) -> str:
+    """<picture> with the WebP and, as the <img> inside, the PNG that browsers without WebP (and the width and height) keep."""
+
+    def one(m: re.Match) -> str:
+        if posixpath.basename(m.group(1)) not in webp:
+            return m.group(0)
+        return f'<picture><source srcset="{m.group(1)[:-4]}.webp" type="image/webp">{m.group(0)}</picture>'
+
+    return re.sub(r'<img src="((?:\.\./)?screenshots/[\w-]+\.png)"[^>]*>', one, text)
+
+
+def with_social_tags(text: str, page: str) -> str:
+    """og:image and the Twitter card on a page that has neither (privacy.html writes its own head)."""
+    if 'property="og:image"' in text:
+        return text
+    title = re.search(r"<title>(.*?)</title>", text, re.S).group(1)
+    description = re.search(r'<meta name="description" content="([^"]*)">', text).group(1)
+    url = BASE_URL + ("" if page == "index.html" else page)
+    tags = (
+        '  <meta property="og:type" content="website">\n'
+        f'  <meta property="og:title" content="{title}">\n'
+        f'  <meta property="og:description" content="{description}">\n'
+        f'  <meta property="og:url" content="{url}">\n'
+        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=2">\n'
+        '  <meta name="twitter:card" content="summary_large_image">\n'
+    )
+    return re.sub(r"(  <link rel=\"canonical\"[^\n]*\n)", lambda m: m.group(1) + tags, text, count=1)
+
+
+def with_footer_languages(text: str, rel: str, group: dict, slugs: dict, labels: dict) -> str:
+    """Language links in the footer of every page, which work without JavaScript. A page with translations links to its own
+    versions. Another page links to the translated versions of the G HUB alternative page, the way into each language."""
+    here = posixpath.dirname(rel) or "."
+    names = {"en": "English", **LANGS}
+    if rel in group:
+        code, page = group[rel]
+        title, targets = labels[code], alternates(page, slugs)
+    else:
+        hub = TRANSLATED[0]
+        title, targets = "G HUB alternative in", {code: f"{code.lower()}/{slugs[code][hub]}" for code in LANGS}
+        code = "en"
+    items = []
+    for lang, path in targets.items():
+        if lang == code and rel in group:
+            items.append(f'<li><span aria-current="page">{names[lang]}</span></li>')
+        else:
+            items.append(f'<li><a href="{posixpath.relpath(path, here)}" hreflang="{lang}" lang="{lang}">{names[lang]}</a></li>')
+    block = f'      <nav class="foot-langs" aria-label="{esc(title)}"><span class="foot-langs-title">{esc(title)}</span><ul>{"".join(items)}</ul></nav>\n'
+    return re.sub(r'(      <p class="small disclaimer">)', lambda m: block + m.group(1), text, count=1)
+
+
+def git_date(*paths: str) -> str | None:
+    """The date (YYYY-MM-DD) of the last commit that touched one of these paths, or None outside a checkout with history."""
+    try:
+        done = subprocess.run(["git", "log", "-1", "--format=%cs", "--", *paths], cwd=ROOT, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def join_names(names: list, last: str) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" {last} " + names[-1]
 
@@ -709,7 +1292,7 @@ class Scan(HTMLParser):
         self.stack.pop()
 
 
-def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list) -> None:
+def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list, brand_of: dict) -> None:
     problems = []
     scans = {}
     for page in sorted(out.rglob("*.html")):
@@ -743,6 +1326,15 @@ def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: l
             problems.append(f"{page} was not written")
         if f'href="{page}"' not in main_page:
             problems.append(f"index.html does not link to {page}")
+    # Each brand page is reached from the main page and from the page of every model of the brand.
+    for page, brand in brand_of.items():
+        if brand not in scans:
+            problems.append(f"{brand} was not written")
+        elif page in scans and f'href="../{brand}"' not in (out / page).read_text():
+            problems.append(f"{page} does not link to {brand}")
+    for brand in set(brand_of.values()):
+        if f'href="{brand}"' not in main_page:
+            problems.append(f"index.html does not link to {brand}")
     help_test = (out / "help-test.html").read_text()
     for page in wanted_pages:
         if f'href="{page}"' not in help_test:
@@ -809,6 +1401,19 @@ def main() -> None:
     index_html = (SITE / "index.html").read_text()
     devices = json.loads((SITE / "devices.json").read_text())["devices"]
     all_models = models(devices)
+    tested = tested_memories()
+    check_lgs_guide(all_models)
+    counts = article_counts(all_models)
+    values["MEMORY_MATRIX"] = memory_matrix(tested)
+    # The Corsair page counts its models from devices.json, in English and in its translations.
+    corsair = [m for m in all_models if m["brand"] == "Corsair"]
+    for kind, key in (("mouse", "MICE"), ("keyboard", "KEYBOARDS"), ("receiver", "RECEIVERS")):
+        values[f"CORSAIR_{key}"] = str(sum(m["kind"] == kind for m in corsair))
+    snippets = check_snippet(
+        "index.html",
+        re.search(r"<title>(.*?)</title>", index_html).group(1),
+        re.search(r'<meta name="description" content="([^"]*)">', index_html).group(1),
+    )
     rows = rows_of(index_html)
     if problems := misplaced_supported(index_html, all_models):
         sys.exit("The catalogue of index.html is wrong:\n  " + "\n  ".join(problems))
@@ -829,6 +1434,9 @@ def main() -> None:
     for brand in {d["brand"] for d in devices}:
         assert brand in disclaimer, f"the footer of index.html does not say it is not affiliated with {brand}"
     values.update(SITE_URL=BASE_URL, DISCLAIMER=disclaimer)
+    device_pages = load_device_pages(all_models)
+    software = software_application(index_html, values["VERSION"])
+    index_html = link_brands(index_html, all_models)
 
     if out.exists():
         shutil.rmtree(out)
@@ -856,8 +1464,13 @@ def main() -> None:
                 "WANTED": wanted(all_models),
             }
         elif page.name in ARTICLES:
-            title, text = ARTICLES[page.name]
+            title, text = (t.format_map(counts) for t in ARTICLES[page.name])
+            snippets += check_snippet(page.name, title, text)
             extra = {"TITLE": esc(title), "DESCRIPTION": esc(text)}
+            if page.name == "logitech-onboard-memory.html":
+                extra |= onboard_guide(all_models, tested)
+        elif page.name == "press.html":
+            extra = press(all_models, index_html)
         elif page.name in ("index.html", "privacy.html"):
             root = ""  # these two write their own links
         source = index_html if page.name == "index.html" else page.read_text()
@@ -880,9 +1493,18 @@ def main() -> None:
             "%%RELATED%%": related(m, all_models),
         }.items():
             body = body.replace(key, chunk)
+        trail, trail_ld = crumbs([("PeriHub", ""), (m["brand"], brand_page(m["brand"])), (m["name"], m["page"])])
+        for key, chunk in {
+            "%%CRUMBS%%": trail,
+            "%%MORE%%": more_about(m, device_pages["models"].get(full)),
+            "%%JSON_LD%%": json_ld({"@context": "https://schema.org", "@graph": [trail_ld, software]}),
+        }.items():
+            body = body.replace(key, chunk)
+        text = description(m, row)
+        assert len(text) <= DESCRIPTION_MAX, f"{full}: its description has {len(text)} characters: {text}"
         extra = {
             "TITLE": esc(model_title(m)),
-            "DESCRIPTION": esc(description(m, row)),
+            "DESCRIPTION": esc(text),
             "KIND": KINDS[m["kind"]],
             "BRAND": esc(m["brand"]),
             "FULL_NAME": esc(full),
@@ -892,6 +1514,17 @@ def main() -> None:
         }
         text = render(body, page_values(m["page"], "../", **extra), missing, "../")
         (out / m["page"]).write_text(text)
+
+    brand_template = (SITE / "templates" / "brand.html").read_text()
+    brands = sorted({m["brand"] for m in all_models}, key=str.lower)
+    for brand in brands:
+        of = [m for m in all_models if m["brand"] == brand]
+        found = brand_values(brand, of, device_pages["brands"][brand], rows, [b for b in brands if b != brand])
+        body = brand_template
+        for key in ("CRUMBS", "JSON_LD", "LEAD", "TALLY", "LEVEL_SECTIONS", "MORE", "OTHER_BRANDS"):
+            body = body.replace(f"%%{key}%%", found.pop(key))
+        text = render(body, page_values(brand_page(brand), "../", **found), missing, "../")
+        (out / brand_page(brand)).write_text(text)
 
     # The translated pages: the English page with its texts changed, and the links to the other translated pages followed.
     keep = {m["name"] for m in all_models} | {full_name(m) for m in all_models} | {"GitHub", "PeriHub"}
@@ -903,7 +1536,8 @@ def main() -> None:
             assert brand in disclaimer_text, f"{code}: the translated footer does not say it is not affiliated with {brand}"
         for page in TRANSLATED:
             rel = f"{code.lower()}/{slugs[code][page]}"
-            title_text, description_text = tr[f"title {page}"], tr[f"description {page}"]
+            title_text, description_text = (tr[f"{what} {page}"].format_map(counts) for what in ("title", "description"))
+            snippets += check_snippet(rel, title_text, description_text)
             found = []
 
             def transform(text: str) -> str:
@@ -931,6 +1565,8 @@ def main() -> None:
         problems += [f"{code}.txt: @{k} is not used by any page: remove it" for k in unused]
     if problems:
         sys.exit("The translations are out of step with the English pages:\n  " + "\n  ".join(problems))
+    if snippets:
+        sys.exit("Titles and descriptions too long for search results:\n  " + "\n  ".join(snippets))
 
     for name in ("style.css", "main.js", "devices.json"):
         shutil.copy(SITE / name, out / name)
@@ -938,14 +1574,60 @@ def main() -> None:
         shutil.copy(shot, out / "screenshots" / shot.name)
     shutil.copy(ROOT / "docs" / "social-preview.png", out / "social-preview.png")
     shutil.copy(ROOT / "app" / "src-tauri" / "icons" / "64x64.png", out / "icon.png")
+    for name, source in PRESS_FILES.items():
+        (out / name).parent.mkdir(exist_ok=True)
+        shutil.copy(ROOT / source, out / name)
     # robots.txt is read only at the root of hex-dump.github.io, outside this site, so there is none here.
     # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
+    webp = make_webp(out / "screenshots")
+    group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in TRANSLATED}
+    group.update({page: ("en", page) for page in TRANSLATED})
+    labels = {"en": "Language", **{code: tr["switch"] for code, tr in languages.items()}}
+    for path in sorted(out.rglob("*.html")):
+        rel = path.relative_to(out).as_posix()
+        text = with_social_tags(path.read_text(), rel)
+        text = with_pictures(text, webp)
+        path.write_text(with_footer_languages(text, rel, group, slugs, labels))
     pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
-    urls = "".join(f"  <url><loc>{BASE_URL}{'' if page == 'index.html' else page}</loc></url>\n" for page in pages)
+    # <lastmod>: the day of the last commit to the page's source (the shared header, footer and style are left out: they would
+    # date every page alike). Pages that show the latest release or the device list also change with them.
+    published = (release.get("publishedAt") or "")[:10] or None
+    data_date = git_date("site/devices.json", "site/templates/device.html")
+    dates = {}
+
+    def shows_release(name: str) -> bool:
+        return bool(re.search(r"<!--include get-->|%%(?:VERSION|\w+_URL|\w+_SIZE)%%", (SITE / name).read_text()))
+
+    def lastmod(page: str) -> str:
+        if page.startswith("devices/"):
+            found = [published, data_date]
+        else:
+            code, english = group.get(page, (None, page))
+            found = [git_date(f"site/{english}")]
+            if code and code != "en":
+                found.append(git_date(f"site/i18n/{code.lower()}.txt"))
+            if english in ("index.html", "help-test.html", "press.html"):
+                found.append(data_date)  # their lists and counts come from the device tables
+            if shows_release(english):
+                found.append(published)
+        date = max(filter(None, found), default=None)
+        return f"<lastmod>{date}</lastmod>" if date else ""
+
+    def alternate_links(page: str) -> str:
+        if page not in group:
+            return ""
+        _, english = group[page]
+        links = [*alternates(english, slugs).items(), ("x-default", english)]
+        return "".join(f'<xhtml:link rel="alternate" hreflang="{code}" href="{BASE_URL}{path}"/>' for code, path in links)
+
+    urls = ""
+    for page in pages:
+        urls += f"  <url><loc>{BASE_URL}{'' if page == 'index.html' else page}</loc>{lastmod(page)}{alternate_links(page)}</url>\n"
     (out / "sitemap.xml").write_text(
-        f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{urls}</urlset>\n'
     )
-    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages)
+    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages, {m["page"]: brand_page(m["brand"]) for m in all_models})
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 
 

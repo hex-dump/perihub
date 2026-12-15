@@ -12,6 +12,7 @@
 pub mod asus;
 pub mod coolermaster;
 pub mod corsair_legacy;
+pub mod corsair_legacy_mouse;
 pub mod evga;
 pub mod evision;
 pub mod logitech_g213;
@@ -82,6 +83,7 @@ pub enum Protocol {
     Asus(asus::Params),
     CoolerMaster(coolermaster::Params),
     CorsairLegacy,
+    CorsairLegacyMouse,
     Evga(evga::Params),
     Evision(evision::Params),
     LogitechG213,
@@ -134,6 +136,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(pulsar::MODELS)
         .chain(coolermaster::MODELS)
         .chain(corsair_legacy::MODELS)
+        .chain(corsair_legacy_mouse::MODELS)
         .chain(nordic::MODELS)
         .chain(evga::MODELS)
         .chain(evision::MODELS)
@@ -550,6 +553,11 @@ impl Io {
         self
     }
 
+    /// The connection has a second collection (see [`Io::with_short`]).
+    pub fn has_second(&self) -> bool {
+        self.short.is_some()
+    }
+
     pub fn granted(&self) -> bool {
         self.granted
     }
@@ -875,6 +883,49 @@ impl Io {
                 reply.copy_from_slice(&scratch[..n]);
                 self.note(format!("{} → {}", hex(&payload[..payload.len().min(4)]), hex(reply)));
                 return Ok(());
+            }
+        }
+    }
+
+    /// [`Io::output_exchange`] for a device that answers on another interface than the one it is asked on (the
+    /// Corsair mice of the older protocol): the request goes out on the first collection, and the answer is taken from
+    /// the second collection, if the connection has one, or from the first. Both are emptied first, and then asked in
+    /// turn, briefly.
+    pub fn output_exchange_both(
+        &mut self,
+        payload: &[u8],
+        reply: &mut [u8],
+        timeout: Duration,
+        answers: impl Fn(&[u8]) -> bool,
+    ) -> Result<()> {
+        let command = self.command(payload)?;
+        let mut scratch = [0u8; 256];
+        for hid in std::iter::once(&self.hid).chain(self.short.as_ref()) {
+            for _ in 0..64 {
+                if hid.read_timeout(&mut scratch, 0)? == 0 {
+                    break;
+                }
+            }
+        }
+        let mut report = Vec::with_capacity(payload.len() + 1);
+        report.push(0);
+        report.extend_from_slice(payload);
+        self.logged(&command, payload, self.hid.write(&report).map(|_| ()))?;
+        let end = Instant::now() + timeout;
+        let slice = if self.short.is_some() { 5 } else { 1000 };
+        loop {
+            for hid in std::iter::once(&self.hid).chain(self.short.as_ref()) {
+                let left = end.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    self.note(format!("{} → no answer", hex(&payload[..payload.len().min(4)])));
+                    return Err(Error::Timeout);
+                }
+                let n = hid.read_timeout(&mut scratch, (left.as_millis() as i32).clamp(1, slice))?;
+                if n == reply.len() && answers(&scratch[..n]) {
+                    reply.copy_from_slice(&scratch[..n]);
+                    self.note(format!("{} → {}", hex(&payload[..payload.len().min(4)]), hex(reply)));
+                    return Ok(());
+                }
             }
         }
     }

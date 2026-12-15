@@ -1112,6 +1112,14 @@ mod tests {
         // The two Viper V3 Pro dongles: a battery, and the second polling command only on the first.
         let Protocol::Razer(se) = find(0x1532, 0x00DF).unwrap().protocol else { unreachable!() };
         assert!(se.battery.is_some() && se.poll2.is_none() && se.tid.poll_set.is_some() && se.dongle_led.is_none());
+        // The DeathAdder V3 Pro and V3 HyperSpeed behind their own dongle: the commands and wait of their cable
+        // (the first polling command, no dongle light), not the longer wait of the Viper V3 Pro's dongle.
+        for (wired, wireless) in [(0x00B6, 0x00B7), (0x00C2, 0x00C3), (0x00C4, 0x00C5)] {
+            let Protocol::Razer(w) = find(0x1532, wired).unwrap().protocol else { unreachable!() };
+            let Protocol::Razer(d) = find(0x1532, wireless).unwrap().protocol else { unreachable!() };
+            assert_eq!(format!("{w:?}"), format!("{d:?}"), "{wireless:04x}");
+            assert!(d.battery.is_some() && d.poll2.is_none() && d.dongle_led.is_none() && d.wait_us == 31000);
+        }
         // A mouse without a battery is not asked for one.
         let Protocol::Razer(da) = deathadder_v2().protocol else { unreachable!() };
         assert!(da.battery.is_none());

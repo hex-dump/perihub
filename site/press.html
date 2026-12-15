@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" tabindex="-1">
+    <section class="device-top">
+      <div class="wrap">
+        <h1>Press kit</h1>
+        <p class="lead">For writing or making a video about PeriHub: descriptions you can copy, the facts, what has been tested and what has not, and the pictures at full size. Questions go to <a href="mailto:perihub.app@outlook.com">perihub.app@outlook.com</a>.</p>
+        <nav class="press-jump" aria-label="On this page">
+          <ul>
+            <li><a href="#describe">Descriptions</a></li>
+            <li><a href="#facts">Facts</a></li>
+            <li><a href="#tested">What is tested</a></li>
+            <li><a href="#different">What is different</a></li>
+            <li><a href="#pictures">Pictures</a></li>
+            <li><a href="#author">Author and contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </section>
+
+    <section class="section" id="describe">
+      <div class="wrap">
+        <h2>Describe it in one sentence, or in three paragraphs</h2>
+        <div class="blurbs">
+          <div class="blurb">
+            <div class="blurb-bar">
+              <h3>One sentence</h3>
+              <button type="button" class="copy quiet" data-copy="" data-selected="Text selected: copy it from the menu">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </div>
+            <div class="blurb-text">
+              <p>PeriHub is a free, open-source app for Windows and Linux that sets the lighting, DPI, buttons and macros of gaming mice and keyboards from several brands, instead of Logitech G HUB, SteelSeries GG, Corsair iCUE and Razer Synapse.</p>
+            </div>
+          </div>
+          <div class="blurb">
+            <div class="blurb-bar">
+              <h3>About 50 words</h3>
+              <button type="button" class="copy quiet" data-copy="" data-selected="Text selected: copy it from the menu">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </div>
+            <div class="blurb-text">
+              <p>PeriHub is a free, open-source app for gaming mice and keyboards on Windows and Linux. One window covers lighting, DPI, buttons, key remapping and macros across brands, instead of G HUB, GG, iCUE and Synapse. It recognizes %%P_DEVICES%% mice and keyboards from %%P_BRANDS%% brands, %%P_SUPPORTED%% of them tested on real hardware so far.</p>
+            </div>
+          </div>
+          <div class="blurb">
+            <div class="blurb-bar">
+              <h3>About 150 words</h3>
+              <button type="button" class="copy quiet" data-copy="" data-selected="Text selected: copy it from the menu">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </div>
+            <div class="blurb-text">
+              <p>PeriHub is a free, open-source app for gaming mice and keyboards, for Windows and Linux. It takes the place of the makers' own apps, such as Logitech G HUB, SteelSeries GG, Corsair iCUE and Razer Synapse, with one window for lighting, DPI, polling rate, buttons, key remapping and macros, and it can switch profiles when a game comes into focus.</p>
+              <p>On Logitech G mice whose memory format has been confirmed, profiles, DPI levels, buttons and macros are written into the mouse itself, so they keep working with PeriHub closed or on another PC. It recognizes %%P_DEVICES%% mice and keyboards from %%P_BRANDS%% brands. %%P_SUPPORTED%% are tested on real hardware; most of the others are experimental or read-only until an owner sends a test report.</p>
+              <p>There is no account and no telemetry. PeriHub is written in Rust with Tauri and released under the MIT license.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="facts">
+      <div class="wrap">
+        <h2>Facts</h2>
+        <dl class="spec press-facts">
+          <div><dt>What it is</dt><dd>A desktop app that configures gaming mice and keyboards: lighting, DPI, polling rate, buttons, key remapping, macros and profiles that follow the game in focus.</dd></div>
+          <div><dt>Devices</dt><dd><b>%%P_DEVICES%% mice and keyboards</b> from %%P_BRANDS%% brands (%%P_MICE%% mice, %%P_KEYBOARDS%% keyboards), plus %%P_RECEIVERS%% wireless receivers they connect through. How many are tested is <a href="#tested">below</a>.</dd></div>
+          <div><dt>Systems</dt><dd>Windows (x64) and Linux (x86-64). No macOS.</dd></div>
+          <div><dt>Price and license</dt><dd>Free. Open source under the MIT license, <a href="https://github.com/hex-dump/perihub">source on GitHub</a>.</dd></div>
+          <div><dt>Latest version</dt><dd>%%VERSION%%. The Windows installer is %%EXE_SIZE%%; the Linux .deb is %%DEB_SIZE%%.</dd></div>
+          <div><dt>Where to get it</dt><dd>
+            <ul class="press-where">
+              <li><a href="https://github.com/hex-dump/perihub/releases/latest">GitHub releases</a>: .exe and .msi for Windows; .deb, .rpm, AppImage and a .flatpak file for Linux</li>
+              <li>winget: <code>winget install hex-dump.PeriHub</code></li>
+              <li><a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a></li>
+              <li><a href="https://hex-dump.itch.io/perihub">itch.io</a></li>
+            </ul>
+          </dd></div>
+          <div><dt>Account and data</dt><dd>No account, no ads, no telemetry. The <a href="privacy.html">privacy policy</a> says what the site and the app handle.</dd></div>
+          <div><dt>Built with</dt><dd>Rust, Tauri and Svelte.</dd></div>
+          <div><dt>Website</dt><dd><a href="./">hex-dump.github.io/perihub</a></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="tested">
+      <div class="wrap">
+        <div class="board-head">
+          <h2>What is tested, and what is not</h2>
+          <p>Every model has a level, and its page on this site says which. Please do not call a model supported if it is listed as experimental or read-only: it may still work, but nobody has confirmed it.</p>
+        </div>
+        <ul class="levels">
+          <li class="level lv-ok">
+            <h3><span class="led ok" aria-hidden="true"></span>Supported<span class="count">%%P_SUPPORTED%%</span></h3>
+            <p class="level-means">Tested on real hardware, by the author or by an owner's test report.</p>
+            <ul class="models">
+%%P_SUPPORTED_LIST%%
+            </ul>
+          </li>
+          <li class="level lv-dep">
+            <h3><span class="led dep" aria-hidden="true"></span>By memory format<span class="count">%%P_BY_FORMAT%%</span></h3>
+            <p class="level-means">Logitech G mice. Supported when the memory format the mouse reports was tested on another mouse, otherwise experimental or read-only. <a href="./#logitech">How that works</a>.</p>
+          </li>
+          <li class="level lv-test">
+            <h3><span class="led test" aria-hidden="true"></span>Experimental<span class="count">%%P_EXPERIMENTAL%%</span></h3>
+            <p class="level-means">Settings can be changed, but nobody has tried the model with PeriHub yet. Changes come with a warning, and a save to the device is undone after 15 seconds unless it is kept.</p>
+          </li>
+          <li class="level lv-ro">
+            <h3><span class="led ro" aria-hidden="true"></span>Read-only<span class="count">%%P_READ_ONLY%%</span></h3>
+            <p class="level-means">PeriHub shows the settings and changes nothing.</p>
+          </li>
+        </ul>
+        <p class="board-foot">%%P_RECOGNIZED%%The %%P_RECEIVERS%% receivers are counted apart. A test report from an owner takes a couple of minutes and moves a model up for everyone: <a href="help-test.html">Wanted: testers</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="different">
+      <div class="wrap">
+        <h2>What is different about it</h2>
+        <ul class="rows press-rows">
+          <li><h3>Settings live in the mouse</h3><p>On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons, G-Shift and macros are saved in the mouse's own memory. They keep working with PeriHub closed, and on a PC that has never seen it. The Apex 3 TKL keeps its key remapping the same way.</p></li>
+          <li><h3>Several brands, one app</h3><p>Logitech, SteelSeries, Razer, Corsair, ASUS, Glorious and others in the same window, on Windows and on Linux, where the makers' apps are not available.</p></li>
+          <li><h3>Nothing to sign in to</h3><p>No account, no ads, no telemetry and no background service. With the window closed it waits in the tray.</p></li>
+          <li><h3>Open about its limits</h3><p>The level of each model is public, and so is <a href="./#limits">the list of what it does not do yet</a>, starting with macOS.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="pictures">
+      <div class="wrap">
+        <h2>Pictures</h2>
+        <p class="sec-intro">Screenshots of PeriHub's own interface, drawn with sample devices. Each link opens the full-size PNG. You may use them, and the logo, in articles and videos about PeriHub.</p>
+        <div class="press-shots">
+          <figure class="press-shot">
+            <img src="screenshots/hero.png" width="1500" height="990" loading="lazy" alt="The lit keyboard of a SteelSeries Apex 3 TKL, with the profiles and DPI levels of a Logitech G502 HERO in front of it">
+            <figcaption><span>Keyboard and mouse together</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png">PNG, 1500 × 990</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="screenshots/keyboard-lighting.png" width="1160" height="780" loading="lazy" alt="The keyboard lighting page, with the drawn keyboard showing the wave effect">
+            <figcaption><span>Keyboard lighting</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-lighting.png">PNG, 1160 × 780</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="The key remapping page of the keyboard">
+            <figcaption><span>Key remapping</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-keys.png">PNG, 1160 × 780</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="screenshots/mouse-dpi.png" width="1160" height="780" loading="lazy" alt="The DPI levels and polling rate of a mouse profile">
+            <figcaption><span>DPI and polling rate</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-dpi.png">PNG, 1160 × 780</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="screenshots/mouse-buttons.png" width="1160" height="780" loading="lazy" alt="The buttons of a mouse profile and what each one does">
+            <figcaption><span>Mouse buttons</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-buttons.png">PNG, 1160 × 780</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="The lighting of a mouse profile">
+            <figcaption><span>Mouse lighting</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-lighting.png">PNG, 1160 × 780</a></figcaption>
+          </figure>
+          <figure class="press-shot">
+            <img src="social-preview.png" width="1280" height="640" loading="lazy" alt="PeriHub banner with the app and its name">
+            <figcaption><span>Banner</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/social-preview.png">PNG, 1280 × 640</a></figcaption>
+          </figure>
+          <figure class="press-shot press-logo">
+            <div class="logo-tile"><img src="press/perihub-logo.svg" width="160" height="160" alt="PeriHub logo"></div>
+            <figcaption><span>Logo</span> <span class="press-files"><a href="press/perihub-logo.svg" download>SVG</a> · <a href="press/perihub-logo.png" download>PNG, 512 × 512</a></span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="author">
+      <div class="wrap press-author">
+        <div>
+          <h2>Who makes it</h2>
+          <p>PeriHub is made by <a href="https://github.com/hex-dump">hex-dump</a>, a computer science student. It started on one desk: a SteelSeries Apex 3 TKL and a Logitech G502 HERO needed two apps from two companies, and after the move to Linux neither app was there. Support for other models comes from owners who send a test report.</p>
+          <blockquote class="press-quote">
+            <p>“I make it with the help of AI, and I review it and try it on my own keyboard and mouse.”</p>
+          </blockquote>
+        </div>
+        <div class="press-contact">
+          <h2>Contact</h2>
+          <p><a class="press-mail" href="mailto:perihub.app@outlook.com">perihub.app@outlook.com</a></p>
+          <p class="small">For a bug or a device request, <a href="https://github.com/hex-dump/perihub/issues">GitHub issues</a> get a faster answer. To talk with users and testers, there is a <a href="https://discord.gg/ZPCj57N6VP">Discord server</a>.</p>
+          <p class="small">Brand and product names on this page only say which devices work. PeriHub is not affiliated with or endorsed by Logitech, SteelSeries, Corsair, Razer or any other maker named here.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

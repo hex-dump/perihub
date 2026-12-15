@@ -41,7 +41,7 @@ contributions are the ones that need a real device, which the maintainer does no
 
 ## Before opening a pull request
 
-`git config core.hooksPath .githooks` turns on quick checks before every commit. Then:
+`git config core.hooksPath .githooks` turns on quick checks before every commit. Then run `tools/check.sh`: it mirrors CI (also the Windows clippy, if `mingw-w64-gcc` and the Rust target `x86_64-pc-windows-gnu` are installed), so you see every failure before pushing. The same by hand:
 
 ```sh
 cargo fmt --all

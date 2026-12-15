@@ -72,7 +72,12 @@ unless the user keeps the change.
 ## What PeriHub leaves out
 
 - Receivers, docks and the wireless ids of wireless mice: some receivers can be shared with a keyboard. Wireless mice
-  are reached on their USB cable.
+  are reached on their USB cable. The exception is a mouse that is the only thing behind its own dongle, which
+  OpenRazer documents as the mouse's class with the dongle's product id: the Viper V3 Pro and Pro SE
+  (`1532:00c1`, `00df`), the DeathAdder V3 Pro (`00b7`, `00c3`) and the DeathAdder V3 HyperSpeed (`00c5`). They
+  use the commands of the mouse on its cable, and the wait OpenRazer gives them (59.9 ms for the Viper V3 Pro, 31 ms
+  for the others). The HyperPolling Wireless Dongle (`1532:00b3`) is left out: it pairs with different mice, so
+  the DPI limit of what is behind it is not known.
 - Mice whose DPI or polling rate OpenRazer reads with another command (a one-byte DPI, the 8000 Hz polling of newer
   mice): shown where PeriHub can read them, not changed.
 - DPI stages, lighting effects other than one colour, buttons and battery.
