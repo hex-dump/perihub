@@ -173,11 +173,11 @@ No source shows a format 4 field where PeriHub writes something else, so format 
 
 ### What PeriHub does with it
 
-- **With the USB cable**, a mouse with format 4 is **experimental**, as for any memory format nobody has saved to:
-  the **No warranty** box before the first save, a backup, every write read back, and the 15-second undo.
-- **Through a receiver** it stays **read-only** until a tester confirms format 4 in 255-byte sectors with the cable
-  (`cargo xtask confirm --memory-format 4:255`); then saving over the radio opens too, as an experimental feature,
-  as for format 3.
+- Format 4 in 255-byte sectors was confirmed by a tester with a G502 X and its USB cable (issue
+  [#315](https://github.com/hex-dump/perihub/issues/315), a save test that passed). So **with the USB cable** a mouse with it is
+  supported, and **through a receiver** saving is an experimental feature, as for format 3. In 256-byte sectors format 4 is
+  still **experimental** with the cable (the **No warranty** box before the first save, a backup, every write read back,
+  and the 15-second undo) and read-only through a receiver.
 - The G903 HERO has 12 buttons: PeriHub writes the 12 slots the mouse reports in each layer and leaves the other
   four as they are. Its profile list (sector 0) in issue #115 enables profile 1 only, with `FF` as the last byte of
   each entry, and its CRC (`40 37`) matches: PeriHub reads it like any other list

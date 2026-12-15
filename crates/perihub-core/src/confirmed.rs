@@ -80,6 +80,7 @@ pub const BY_HAND: &[UsbConfirmation] = &[
 pub const MEMORY: &[MemoryConfirmation] = &[
     memory(2, 256, 0, ""),
     memory(3, 255, 15, "Fomius"),
+    memory(4, 255, 315, "scott-force"),
     memory(5, 255, 149, "noNyve"),
 ];
 
