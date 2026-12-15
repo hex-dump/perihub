@@ -164,7 +164,7 @@ back as read): if PeriHub stopped without giving it back, the mouse could not sc
 
 ## Coverage and limits of #179
 
-The capture supplies the feature indexes and DPI range. The tester verified setting and restoring DPI. The same tester, on an MX Master 3S For Business through a Logi Bolt receiver, also confirmed a software action on the Gesture button (Ctrl-Shift-V), the thumb wheel set to volume instead of sideways scroll, and that PeriHub put these settings back after the mouse was turned off and on. Zoom and the return to the mouse's own settings are not tried.
+The capture supplies the feature indexes and DPI range. The tester verified setting and restoring DPI. The same tester, on an MX Master 3S For Business through a Logi Bolt receiver, also confirmed a software action on the Gesture button (Ctrl-Shift-V), the thumb wheel set to volume instead of sideways scroll, and that PeriHub put these settings back after the mouse was turned off and on. The tester also confirmed the thumb wheel set to zoom, that Back to the device's own wheels and buttons removed the assignments (device behaviour restored), and that closing PeriHub removed them and opening it again set them again.
 Wheel settings, control flags, diversion notifications and restore failures are exercised with synthetic replies.
 The Easy-Switch reply added to the replay is synthetic. Wheel speed scaling, Flow and switching hosts have no implementation here; thumb-wheel actions are synthetic too. MX Keys (#173) and MX Keys Mini (#181) keep their read-only
 keyboard capabilities; neither report demonstrates Fn assignments or writable backlight settings.

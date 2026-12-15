@@ -460,7 +460,7 @@ export default {
   "devices.mx.does": "{control} yapar",
   "devices.mx.dpi": "DPI",
   "devices.mx.dpiValues": "DPI değerleri, virgülle ayrılmış",
-  "devices.mx.feedback": "Bir kısmı gerçek bir MX Master 3S For Business üzerinde denendi: hareket düğmesinde bir yazılım eylemi, başparmak tekerleğinin ses olarak ayarlanması ve fare kapatılıp açıldıktan sonra ayarların geri konması. Gerisi deneyseldir; yakınlaştırma ve farenin kendi ayarlarına dönüş de dahil. PeriHub'ın GitHub sayfasındaki bir test raporunda geri bildirim bekleriz.",
+  "devices.mx.feedback": "Bir kısmı gerçek bir MX Master 3S For Business üzerinde denendi: hareket düğmesinde bir yazılım eylemi, başparmak tekerleğinin ses ve yakınlaştırma olarak ayarlanması, farenin kendi tekerlek ve düğmelerine dönüş, PeriHub kapanınca kontrollerin fareye geri verilmesi ve fare kapatılıp açıldıktan veya PeriHub yeniden açıldıktan sonra ayarların geri konması. Gerisi deneyseldir. PeriHub'ın GitHub sayfasındaki bir test raporunda geri bildirim bekleriz.",
   "devices.mx.fixed": "Sabit",
   "devices.mx.free": "serbest",
   "devices.mx.freeSpin": "Serbest dönüş",
