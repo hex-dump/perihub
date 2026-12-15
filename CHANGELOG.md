@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
+
 ## 0.14.0 — 2026-12-15
 
 The Razer DeathAdder V3 Pro and DeathAdder V3 HyperSpeed now work over their wireless dongle and the Corsair SCIMITAR RGB mouse is new, all experimental; the Razer DeathAdder Chroma, the DeathAdder V3 Pro on its cable, the Artery W669, the Logitech G604 over Bluetooth and saving to Logitech profile format 4 in 255-byte sectors with the cable (G502 X, G903 HERO) are now confirmed by testers. Settings can search and filter the supported devices, the MX Master 3S For Business records the wheel and button controls a tester tried, and EVision keyboards ship their first verified LED map. The Glorious Model O Eternal reads its DPI levels right, a Bluetooth mouse another program is using is no longer called asleep, and test reports name firmware entries without a name; the updater signing key never touches the disk, and the website gains a page per brand, two guides and a press kit.
