@@ -313,12 +313,13 @@ impl LedMap {
 }
 
 /// The shipped maps, in the order they are listed: each is a file of `data/led-maps`.
-const SHIPPED_FILES: [&str; 6] = [
+const SHIPPED_FILES: [&str; 7] = [
     include_str!("../data/led-maps/evision-default.json"),
     include_str!("../data/led-maps/evision-full-ansi.json"),
     include_str!("../data/led-maps/evision-full-iso.json"),
     include_str!("../data/led-maps/evision-tkl-ansi.json"),
     include_str!("../data/led-maps/evision-tkl-iso.json"),
+    include_str!("../data/led-maps/evision-gmmk-tkl-rgb.json"),
     include_str!("../data/led-maps/evision-blank.json"),
 ];
 
@@ -520,7 +521,8 @@ mod tests {
             // A Windows checkout may turn the files' line ends into CRLF.
             assert_eq!(map.to_json(), text.replace("\r\n", "\n"), "{name} is not in the form exports have");
             assert!(shipped().contains(&map), "{name} is not listed");
-            assert!(!map.verified, "{name}: nothing is checked on a keyboard yet");
+            // Only a map a tester made on a keyboard of their own, and sent with a report, is verified.
+            assert_eq!(map.verified, name == "evision-gmmk-tkl-rgb", "{name}");
         }
         let mut ids: Vec<&str> = shipped().iter().map(|m| m.id.as_str()).collect();
         ids.sort();
@@ -533,7 +535,9 @@ mod tests {
     #[test]
     fn the_shipped_maps_agree_with_the_default_where_they_name_a_key() {
         let default = default_map(EVISION).unwrap().keys();
-        for map in shipped().iter().filter(|m| m.id != EVISION_DEFAULT && m.id != "evision-blank") {
+        // The GMMK TKL's map is a tester's own: its LEDs run down the columns, so it does not follow the full-size order.
+        let own = ["evision-default", "evision-blank", "evision-gmmk-tkl-rgb"];
+        for map in shipped().iter().filter(|m| !own.contains(&m.id.as_str())) {
             for (i, key) in map.keys().into_iter().enumerate() {
                 if key.is_some() {
                     assert_eq!(key, default[i], "{} at LED {}", map.id, i + 1);
@@ -549,6 +553,21 @@ mod tests {
         assert!(by_id("evision-blank").iter().all(Option::is_none));
         let tkl = shipped().iter().find(|m| m.id == "evision-tkl-ansi").unwrap();
         assert_eq!((tkl.size.as_str(), tkl.layout.as_str()), ("tkl", "ansi"));
+    }
+
+    #[test]
+    fn the_gmmk_tkl_map_from_issue_218_names_the_87_keys_of_the_board_with_fn_in_place_of_a_right_win() {
+        let map = shipped().iter().find(|m| m.id == "evision-gmmk-tkl-rgb").unwrap();
+        assert_eq!(
+            (map.size.as_str(), map.layout.as_str(), map.controllers.as_slice()),
+            ("tkl", "ansi", ["320f:5064".to_string()].as_slice())
+        );
+        let keys = map.keys();
+        assert_eq!(keys.iter().filter(|k| k.is_some()).count(), 87, "the 87 keys of an ANSI TKL, Fn among them");
+        assert_eq!(keys[1], Some(KeyAction::Key { usage: 41 }), "Esc is LED 2");
+        assert_eq!(keys[21 * 4 + 7], Some(KeyAction::Fn));
+        assert_eq!(keys[21 * 3 + 6], Some(KeyAction::Modifier { bit: 0x02 }), "left Shift");
+        assert!(map.fits("320f:5064") && !map.fits("320f:505b"));
     }
 
     #[test]

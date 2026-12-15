@@ -645,6 +645,7 @@ export default {
   "devices.remap.keyToChange": "Değiştirilecek tuş",
   "devices.remap.keys": "Tuşlar",
   "devices.remap.media": "Medya",
+  "devices.remap.mediaNote": "Bazı klavyelerde yeniden atanan bir medya tuşu, tuşun yaptığı işi değiştirmez (bir Glorious GMMK TKL'de bildirildi, issue #218). PeriHub nedenini henüz bilmiyor.",
   "devices.remap.modifiers": "Değiştirici tuşlar",
   "devices.remap.notOffered": "Fn tuşu ve makro tuşları gibi hiçbir kaynağın açıklamadığı girişler sunulmaz.",
   "devices.remap.nothing": "Hiçbir şey (devre dışı)",

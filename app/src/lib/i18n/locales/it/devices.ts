@@ -649,6 +649,7 @@ export default {
   "devices.remap.keyToChange": "Tasto da cambiare",
   "devices.remap.keys": "Tasti",
   "devices.remap.media": "Multimedia",
+  "devices.remap.mediaNote": "Su alcune tastiere un tasto multimediale rimappato non cambia ciò che il tasto fa (segnalato su una Glorious GMMK TKL, issue #218). PeriHub non ne conosce ancora il motivo.",
   "devices.remap.modifiers": "Modificatori",
   "devices.remap.notOffered": "Il tasto Fn e le voci che nessuna fonte descrive (come i tasti macro) non vengono proposti.",
   "devices.remap.nothing": "Nulla (disattivato)",

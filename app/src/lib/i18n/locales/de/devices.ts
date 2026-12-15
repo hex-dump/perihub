@@ -645,6 +645,7 @@ export default {
   "devices.remap.keyToChange": "Zu ändernde Taste",
   "devices.remap.keys": "Tasten",
   "devices.remap.media": "Medien",
+  "devices.remap.mediaNote": "Bei manchen Tastaturen ändert eine umbelegte Medientaste nicht, was die Taste tut (gemeldet bei einer Glorious GMMK TKL, Issue #218). PeriHub kennt den Grund noch nicht.",
   "devices.remap.modifiers": "Sondertasten",
   "devices.remap.notOffered": "Die Fn-Taste und Einträge, die in keiner Quelle beschrieben sind (etwa Makrotasten), werden nicht angeboten.",
   "devices.remap.nothing": "Keine Funktion (deaktiviert)",

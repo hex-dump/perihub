@@ -649,6 +649,7 @@ export default {
   "devices.remap.keyToChange": "Touche à changer",
   "devices.remap.keys": "Touches",
   "devices.remap.media": "Multimédia",
+  "devices.remap.mediaNote": "Sur certains claviers, une touche multimédia réassignée ne change pas ce que fait la touche (signalé sur un Glorious GMMK TKL, issue #218). PeriHub ne sait pas encore pourquoi.",
   "devices.remap.modifiers": "Modificateurs",
   "devices.remap.notOffered": "La touche Fn et les entrées qu'aucune source ne décrit (comme les touches de macro) ne sont pas proposées.",
   "devices.remap.nothing": "Rien (désactivée)",

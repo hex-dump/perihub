@@ -85,9 +85,11 @@ usage, or a key (or `fn`) is under two LEDs. A map file is at most 64 KB.
 | `evision-default` | The map PeriHub had before maps were files: OpenRGB's full-size ANSI map and OpenEVision's full-size ISO map of a `320f:505b` together (they agree but for three positions). Used until you pick another. |
 | `evision-full-ansi`, `evision-full-iso` | The same without the keys the other layout has. |
 | `evision-tkl-ansi`, `evision-tkl-iso` | **A guess**: the full-size map without the keypad columns. Nobody has checked the LED order of a TKL board; the editor is how to correct it. |
+| `evision-gmmk-tkl-rgb` | The Glorious GMMK TKL RGB (ANSI, `320f:5064`), mapped on a real keyboard by the tester of issue #218 with the editor. Its LEDs run down the columns of the keyboard, not along its rows. `verified`. |
 | `evision-blank` | No key named: to map a keyboard from scratch. |
 
-None is `verified` yet.
+Only `evision-gmmk-tkl-rgb` is `verified`. Shipped maps are listed for the keyboard but never picked on their own:
+a `320f:5064` is also a full-size board, so the default stays until the user picks a map.
 
 ## Contributing a map
 

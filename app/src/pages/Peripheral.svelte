@@ -379,8 +379,10 @@
         </div>
       {/if}
       {#if keyColors.length}
+        <!-- The page owns the open state: the click's own toggling is cancelled, or the browser toggles the details again
+             after the page has (the first click then did nothing, #218). -->
         <details class="all-leds" open={allLedsOpen ?? offDrawing > keyColors.length / 2}>
-          <summary class="small" onclick={() => (allLedsOpen = !(allLedsOpen ?? offDrawing > keyColors.length / 2))}>{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
+          <summary class="small" onclick={(e) => { e.preventDefault(); allLedsOpen = !(allLedsOpen ?? offDrawing > keyColors.length / 2); }}>{t("devices.kb.allLeds")}{offDrawing ? ` ${t("devices.kb.offDrawing", { count: offDrawing })}` : ""}</summary>
           <PerKeyColors colors={keyColors} limits={info.limits.key_colors} editable={info.editable} disabled={!!busy} bare
             onchange={(i, color) => edit((s) => (s.key_colors![i] = color))}
             onfill={(color) => edit((s) => (s.key_colors = s.key_colors!.map(() => color)))} />
