@@ -82,8 +82,10 @@ recording, and writes both: `00` first (the profile iCUE keeps in the computer: 
 then `01` with the values it had just read, which is the mouse's own profile. PeriHub reads and writes `01` only.
 
 In the recording the mouse's own profile reads: `d1` 400 DPI (red), `d2` 800 (white), `d3` 1500 (green), `d4` 3000 (yellow), `d5` 6000
-(cyan), `d0` 800 (red). PeriHub shows `d1` to `d5` as the five DPI levels and `d0` as "DPI setting 0 (not a level)": the sources do not say what
-it is for (it is the one iCUE gives a low DPI, 400, in its own profile, which fits a sniper button; nothing confirms it).
+(cyan), `d0` 800 (red). PeriHub shows `d1` to `d5` as the five DPI levels and `d0` as "Sniper DPI". The written sources do not say what `d0` is for;
+the tester of #318 and #320 showed it is the sniper button's setting. With iCUE's Device Memory Mode on, iCUE lists the sniper at
+100 DPI with a dark light while PeriHub read `d0` as 100 DPI, light `00 00 02` (#318); after the tester set the mouse's own profile
+to iCUE's values, `d0` read 400 DPI with light `#008080`, which is iCUE's sniper (400, teal) in the screenshots of #318 (#320).
 
 ### The stage in use and the stages that are on (`0e 13 02 01`, `0e 13 05 01`)
 
