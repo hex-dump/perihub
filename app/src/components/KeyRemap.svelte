@@ -104,6 +104,9 @@
       </select>
     {/if}
   </div>
+  {#if selected !== null && limits.factory[selected]?.type === "media"}
+    <p class="muted small media-note">{t("devices.remap.mediaNote")}</p>
+  {/if}
   <p class="muted small">
     {t("devices.remap.notOffered")}
   </p>

@@ -688,6 +688,11 @@
           "name": "K55 RGB",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "SCIMITAR RGB",
+          "kind": "mouse",
+          "level": "experimental"
         }
       ]
     },
@@ -892,7 +897,7 @@
         {
           "name": "DeathAdder Chroma",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Mamba Chroma (Wired)",
@@ -1127,6 +1132,11 @@
         {
           "name": "DeathAdder V3 Pro (Wired)",
           "kind": "mouse",
+          "level": "supported"
+        },
+        {
+          "name": "DeathAdder V3 Pro (Wireless)",
+          "kind": "mouse",
           "level": "experimental"
         },
         {
@@ -1141,6 +1151,16 @@
         },
         {
           "name": "Viper V3 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V3 HyperSpeed (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V3 HyperSpeed (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1777,7 +1797,7 @@
         {
           "name": "W669 keyboard 2e3c c365",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         }
       ]
     }

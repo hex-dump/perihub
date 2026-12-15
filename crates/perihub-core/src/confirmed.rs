@@ -45,9 +45,20 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x046d, 0xc336, 232, "4lexjm"),
     usb(0x1038, 0x1610, 111, "ProtoMixing"),
     usb(0x1038, 0x1730, 97, "ProtoMixing"),
+    usb(0x1532, 0x0043, 285, "Hamza-beta"),
     usb(0x1532, 0x0067, 163, "culteasyup"),
+    usb(0x1532, 0x00b6, 299, "radulescubg"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),
+    usb(0x2e3c, 0xc365, 301, "bandai223"),
     usb(0x320f, 0x5064, 218, "Tester798"),
+];
+
+/// Logitech mice a tester saved to over Bluetooth Low Energy, by the id they have there (the `bluetooth_id` of the
+/// model): saving is supported over that connection and not experimental, as it is with a cable. The memory format has
+/// to be a tested one too. Edited by hand: `cargo xtask confirm` knows USB ids and memory formats only.
+#[rustfmt::skip]
+pub const BLUETOOTH: &[UsbConfirmation] = &[
+    usb(0x046d, 0xb024, 43, "ilyonfly"),
 ];
 
 /// Models confirmed by hand, before `cargo xtask confirm` existed, whose support is written in the driver and not
@@ -69,6 +80,7 @@ pub const BY_HAND: &[UsbConfirmation] = &[
 pub const MEMORY: &[MemoryConfirmation] = &[
     memory(2, 256, 0, ""),
     memory(3, 255, 15, "Fomius"),
+    memory(4, 255, 315, "scott-force"),
     memory(5, 255, 149, "noNyve"),
 ];
 
@@ -80,6 +92,11 @@ pub fn usb_confirmed(vendor_id: u16, product_id: u16) -> bool {
 /// Who confirmed a model, by any of its USB ids: a tester's issue and login, or the maintainer (issue 0).
 pub fn credit(vendor_id: u16, product_ids: &[u16]) -> Option<&'static UsbConfirmation> {
     USB.iter().chain(BY_HAND).find(|c| c.vendor_id == vendor_id && product_ids.contains(&c.product_id))
+}
+
+/// Whether a tester saved to the mouse with this Bluetooth id over Bluetooth.
+pub fn bluetooth_confirmed(vendor_id: u16, bluetooth_id: u16) -> bool {
+    BLUETOOTH.iter().any(|c| c.vendor_id == vendor_id && c.product_id == bluetooth_id)
 }
 
 /// Whether a tester confirmed a model: any of its USB ids (a wireless mouse has one on its cable and
@@ -114,7 +131,7 @@ mod tests {
 
     #[test]
     fn tables_are_sorted_without_repeats() {
-        for table in [USB, BY_HAND] {
+        for table in [USB, BY_HAND, BLUETOOTH] {
             let usb: Vec<_> = table.iter().map(|c| (c.vendor_id, c.product_id)).collect();
             assert!(usb.windows(2).all(|w| w[0] < w[1]), "{usb:04x?}");
         }
@@ -143,7 +160,7 @@ mod tests {
                 && !l.ends_with('-')
                 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         };
-        for c in USB.iter().chain(BY_HAND) {
+        for c in USB.iter().chain(BY_HAND).chain(BLUETOOTH) {
             assert!(c.login.is_empty() == (c.issue == 0), "{:04x}:{:04x}", c.vendor_id, c.product_id);
             assert!(c.issue == 0 || valid(c.login), "{:04x}:{:04x}: {:?}", c.vendor_id, c.product_id, c.login);
         }
@@ -151,6 +168,16 @@ mod tests {
             assert!(c.login.is_empty() == (c.issue == 0), "{}:{}", c.profile_format, c.sector_size);
             assert!(c.issue == 0 || valid(c.login), "{:?}", c.login);
         }
+    }
+
+    #[test]
+    fn the_g604_over_bluetooth_is_confirmed_by_its_bluetooth_id() {
+        assert!(bluetooth_confirmed(0x046d, 0xb024));
+        // Its receiver id is not the Bluetooth id: that one is not confirmed by it.
+        assert!(!bluetooth_confirmed(0x046d, 0x4085));
+        let model = crate::hidpp::models::find_bluetooth(0xb024).unwrap();
+        assert_eq!(model.bluetooth_id, Some(0xb024));
+        assert!(BLUETOOTH.iter().all(|c| c.issue > 0));
     }
 
     #[test]

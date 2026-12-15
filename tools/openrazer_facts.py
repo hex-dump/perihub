@@ -134,8 +134,13 @@ BRIGHTNESS = {"razer_chroma_extended_matrix_get_brightness": ("razer_chroma_exte
 
 
 # Wireless ids that are the mouse itself behind its own dongle (nothing else shares the dongle), so a
-# mouse entry is right for them; OpenRazer documents them as a Viper V3 Pro with the dongle's wait.
-MOUSE_DONGLES = {"USB_DEVICE_ID_RAZER_VIPER_V3_PRO_WIRELESS", "USB_DEVICE_ID_RAZER_VIPER_V3_PRO_SE_WIRELESS"}
+# mouse entry is right for them; OpenRazer documents them as the mouse's own class with the dongle's product
+# id and the dongle's wait: the Viper V3 Pro and SE, the DeathAdder V3 Pro (and its alternate id) and the
+# DeathAdder V3 HyperSpeed (its wired id has "HYPERSPEED" in the name too). The HyperPolling dongle
+# (0x00B3) is not here: it pairs with several mice, so what it reaches (the DPI limit, say) is not known.
+MOUSE_DONGLES = {"USB_DEVICE_ID_RAZER_VIPER_V3_PRO_WIRELESS", "USB_DEVICE_ID_RAZER_VIPER_V3_PRO_SE_WIRELESS",
+                 "USB_DEVICE_ID_RAZER_DEATHADDER_V3_PRO_WIRELESS", "USB_DEVICE_ID_RAZER_DEATHADDER_V3_PRO_WIRELESS_ALT",
+                 "USB_DEVICE_ID_RAZER_DEATHADDER_V3_HYPERSPEED_WIRED", "USB_DEVICE_ID_RAZER_DEATHADDER_V3_HYPERSPEED_WIRELESS"}
 
 
 def daemon_mice(path):

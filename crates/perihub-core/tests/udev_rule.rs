@@ -95,6 +95,12 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
     use perihub_core::corsair::models::MODELS as CORSAIR;
     let lines: Vec<&str> = RULE.lines().filter(|line| line.contains(r#"ATTRS{idVendor}=="1b1c""#)).collect();
     for line in &lines {
+        // The SCIMITAR RGB is asked on interface 1 and answers on interface 0 (a mouse's movements and clicks only):
+        // its rule opens the whole mouse.
+        if line.contains(r#"ATTRS{idProduct}=="1b1e""#) {
+            assert!(!line.contains("ID_USB_INTERFACE_NUM"), "{line}");
+            continue;
+        }
         assert!(line.contains(r#"ENV{ID_USB_INTERFACE_NUM}=="01""#), "{line}");
     }
     let in_rule =
@@ -103,7 +109,7 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
-        // The K55 RGB, of the older protocol, is a model of the other brands' drivers (interface 1 too).
+        // The K55 RGB and the SCIMITAR RGB, of the older protocol, are models of the other brands' drivers.
         .chain(
             perihub_core::peripheral::models()
                 .filter(|m| m.vendor_id == 0x1B1C)

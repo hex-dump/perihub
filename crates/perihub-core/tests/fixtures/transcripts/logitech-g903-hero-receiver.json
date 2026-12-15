@@ -21,7 +21,7 @@
       "min": 100,
       "step": 50
     },
-    "experimental": false,
+    "experimental": true,
     "firmware": [
       {
         "kind": 1,
@@ -61,8 +61,8 @@
       4,
       8
     ],
-    "verified": false,
-    "writable": false,
+    "verified": true,
+    "writable": true,
     "writable_format": true
   },
   "events": [

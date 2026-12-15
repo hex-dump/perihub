@@ -383,6 +383,8 @@ export default {
   "settings.wizard.save.why.blind": "ayarlarını bildiremiyor, bu yüzden bir kaydetme kontrol edilemezdi.",
   "settings.wizard.save.why.asleep": "uyku modunda. Bir tıklamayla uyandır ve yeniden oku.",
   "settings.wizard.save.why.lightingOn": "deneysel aydınlatma zaten açık. Önce sayfasından kapat.",
+  "settings.wizard.save.why.lightMemory": "PeriHub bu klavyenin açılış ve kapanış efektlerini ve ışık zamanlayıcılarını kendi sayfasından kaydeder (Klavyenin belleğinde tutulanlar), ancak bu test henüz bunları kapsamıyor.",
+  "settings.wizard.save.why.lightsRam": "PeriHub ışıklarını değiştirir ama klavye bunlardan hiçbirini saklamaz, bu yüzden denenecek bir kayıt yok.",
   "settings.wizard.save.step.write": "Değiştir ve geri oku",
   "settings.wizard.save.step.replug": "Çıkar ve yeniden tak",
   "settings.wizard.save.step.restore": "Eski değeri geri koy ve oku",

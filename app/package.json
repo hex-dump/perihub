@@ -1,7 +1,7 @@
 {
   "name": "perihub",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,14 +15,14 @@
     "@tauri-apps/api": "2.13.0"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tauri-apps/cli": "2.13.0",
     "@testing-library/svelte": "5.4.2",
     "jsdom": "31.0.1",
-    "svelte": "5.60.0",
+    "svelte": "5.60.2",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
   }
 }

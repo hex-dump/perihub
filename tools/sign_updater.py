@@ -76,18 +76,16 @@ class SecretKey:
 
     def sign_raw(self, message: bytes) -> bytes:
         """Ed25519 signature of `message` (the algorithm hashes it itself), made by openssl."""
-        # openssl reads the key and the message from files: both go in a private folder that is gone at once.
+        # The key goes to openssl on its standard input and never touches the disk. Only the message (a
+        # hash or a public comment, not secret) is a file, because openssl cannot read both from stdin.
         der = PKCS8_ED25519 + self.seed
         with tempfile.TemporaryDirectory(prefix="sign-") as tmp:
-            key_path, msg_path = Path(tmp, "key.der"), Path(tmp, "msg")
-            key_path.touch(mode=0o600)
-            key_path.write_bytes(der)
+            msg_path = Path(tmp, "msg")
             msg_path.write_bytes(message)
             result = subprocess.run(
-                ["openssl", "pkeyutl", "-sign", "-keyform", "DER", "-inkey", str(key_path), "-rawin", "-in", str(msg_path)],
-                capture_output=True, check=False,
+                ["openssl", "pkeyutl", "-sign", "-keyform", "DER", "-inkey", "/dev/stdin", "-rawin", "-in", str(msg_path)],
+                input=der, capture_output=True, check=False,
             )
-            key_path.write_bytes(b"\0" * len(der))
         if result.returncode != 0 or len(result.stdout) != 64:
             raise RuntimeError("openssl could not sign: " + result.stderr.decode(errors="replace").strip())
         return result.stdout

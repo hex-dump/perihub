@@ -496,6 +496,18 @@ pub struct FirmwareEntity {
     pub version: String,
 }
 
+impl FirmwareEntity {
+    /// "RBM 22.01.0006" for the test report. An entity with a version and no name (the G305 X's
+    /// type 5 entry, issue #296) is shown by its type instead of with a blank where the name goes.
+    pub fn label(&self) -> String {
+        if self.name.is_empty() {
+            format!("type {} {}", self.kind, self.version)
+        } else {
+            format!("{} {}", self.name, self.version)
+        }
+    }
+}
+
 /// One entry of a device's feature table (0x0001 function 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct FeatureEntry {
@@ -570,7 +582,7 @@ pub(crate) fn firmware_from_entities(mut entity: impl FnMut(u8) -> Result<Vec<u8
         match entity(n) {
             Ok(r) if r.len() >= 8 => {
                 if let Some(e) = firmware_entity(&r) {
-                    out.push(format!("{} {}", e.name, e.version));
+                    out.push(e.label());
                 }
             }
             Ok(_) => break,
@@ -659,6 +671,23 @@ fn wireless_id_from_device_info(r: &[u8; 16]) -> Option<u16> {
     let position = (transports & ((1 << RECEIVER_BIT) - 1)).count_ones() as usize;
     let at = 7 + 2 * position;
     Some(u16::from_be_bytes([r[at], r[at + 1]]))
+}
+
+/// `error`, or [`Error::InUse`] if it says that the device does not answer and `other_program` is set (see
+/// [`HidppDevice::other_program_flag`]).
+pub fn in_use_or(error: Error, other_program: &std::sync::atomic::AtomicBool) -> Error {
+    match error {
+        Error::Unreachable if other_program.load(std::sync::atomic::Ordering::SeqCst) => Error::InUse,
+        error => error,
+    }
+}
+
+/// An answer, or an error, to a request sent with a software id other than PeriHub's: the low half of the
+/// function byte (of the byte after the error's feature index for an error). Events have software id 0.
+fn is_other_programs_answer(report: &[u8]) -> bool {
+    let at = if report[2] == 0xFF || report[2] == HIDPP10_ERROR { 4 } else { 3 };
+    let software_id = report[at] & 0x0F;
+    software_id != 0 && software_id != SOFTWARE_ID
 }
 
 /// HID++ 1.0 errors a receiver sends for one of its slots: 0x04 connection failed and
@@ -759,6 +788,18 @@ pub struct HidppDevice {
     trace_until: Option<Instant>,
     /// When the device last answered a request (an error it sends back counts: it answered).
     last_answer: Option<Instant>,
+    /// Over Bluetooth: set when something showed that another program has the device (see
+    /// [`Self::other_program_flag`]).
+    other_program: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// Windows refusing a read or a write on a connection: 0x05 access denied, 0x20 sharing violation (hidapi puts the
+/// system's error code in its message, as "WriteFile: (0x00000005) Access is denied.", in any language). hidapi opens
+/// a device that another program holds for itself without read and write access, as it does for the system's mice
+/// and keyboards: the open works, and then every read and write on it is refused with 0x05.
+fn refused_by_windows(error: &hidapi::HidError) -> bool {
+    let text = error.to_string();
+    text.contains("(0x00000005)") || text.contains("(0x00000020)")
 }
 
 impl HidppDevice {
@@ -830,8 +871,9 @@ impl HidppDevice {
             bus,
             trace_until: None,
             last_answer: None,
+            other_program: Default::default(),
         };
-        let (major, _) = device.protocol_version()?;
+        let (major, _) = device.protocol_version().map_err(|e| device.in_use_or(e))?;
         if major < 2 {
             return Err(Error::Protocol(format!("HID++ {major}.x is not supported")));
         }
@@ -845,6 +887,22 @@ impl HidppDevice {
     /// Connected over Bluetooth Low Energy (see [`Self::over_bluetooth`]).
     pub fn is_over_bluetooth(&self) -> bool {
         self.link == Link::Bluetooth
+    }
+
+    /// Set once a device over Bluetooth that did not answer PeriHub showed that another program has it: answers
+    /// to requests PeriHub did not send came while PeriHub waited for its own, so the device was awake and talking
+    /// to someone else, or Windows refused PeriHub's read or write (see [`refused_by_windows`]). Over Bluetooth
+    /// nothing else tells such a device from one that is asleep: both are [`Error::Unreachable`] to the calls, and
+    /// whoever opens the device says which with [`Self::in_use_or`]. Shared, so that it can still be read once the
+    /// device is dropped.
+    pub fn other_program_flag(&self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        std::sync::Arc::clone(&self.other_program)
+    }
+
+    /// `error`, or [`Error::InUse`] if it says that the device does not answer and [`Self::other_program_flag`]
+    /// is set.
+    pub fn in_use_or(&self, error: Error) -> Error {
+        in_use_or(error, &self.other_program)
     }
 
     /// Every request and answer since the device was opened or since the last call, as a
@@ -1010,7 +1068,13 @@ impl HidppDevice {
             // A Bluetooth mouse that does not answer, or that the system cannot write to any more, is asleep or
             // out of range, as one behind a receiver that does not answer is: the manager asks again when it
             // is back, instead of giving up on it. (A refusal to open it comes earlier, and is shown.)
-            Err(Error::Timeout | Error::Hid(_)) if self.is_over_bluetooth() => Err(Error::Unreachable),
+            Err(error @ (Error::Timeout | Error::Hid(_))) if self.is_over_bluetooth() => {
+                if matches!(&error, Error::Hid(e) if refused_by_windows(e)) {
+                    log::info!("{}: {error}: another program has it", self.label);
+                    self.other_program.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                Err(Error::Unreachable)
+            }
             // On Windows the receiver says that the mouse is asleep on its other collection: ask there.
             Err(Error::Timeout) if self.is_behind_receiver() => {
                 let (channel, long) = match self.short.as_deref() {
@@ -1056,6 +1120,12 @@ impl HidppDevice {
             let n = self.dev.read_timeout(&mut buf, remaining.as_millis().max(1) as i32)?;
             // The mouse's keyboard/media reports also arrive on this interface: ignore them.
             if n < 7 || !(buf[0] == REPORT_SHORT || buf[0] == REPORT_LONG) || !self.is_ours(buf[1]) {
+                continue;
+            }
+            // Every program that opened the device gets every report it sends: an answer with another software id
+            // is one to a request of another program (Logitech's software, Solaar, the Linux driver).
+            if self.is_over_bluetooth() && is_other_programs_answer(&buf[..n]) {
+                self.other_program.store(true, std::sync::atomic::Ordering::SeqCst);
                 continue;
             }
             if self.keep_event(&buf[..n]) {
@@ -1858,6 +1928,11 @@ pub(crate) mod tests {
         // A name padded with zeros instead of spaces.
         r[..8].copy_from_slice(&[0x02, b'U', 0, 0, 0x01, 0x02, 0x00, 0x03]);
         assert_eq!(firmware_entity(&r).unwrap().name, "U");
+        // The G305 X SUPERLIGHT's type 5 entry has a version and no name (issue #296).
+        r[..8].copy_from_slice(&[0x05, 0, 0, 0, 0x00, 0x00, 0x01, 0x25]);
+        assert_eq!(firmware_entity(&r).unwrap().label(), "type 5 00.00.0125");
+        r[..8].copy_from_slice(&[0x01, b'B', b'L', b'2', 0x58, 0x00, 0x00, 0x12]);
+        assert_eq!(firmware_entity(&r).unwrap().label(), "BL2 58.00.0012");
         r[..8].copy_from_slice(&[0x02, 0, 0, 0, 0, 0, 0, 0]);
         assert!(firmware_entity(&r).is_none());
         r[..8].copy_from_slice(&[0x02, b' ', b' ', b' ', 0, 0, 0, 0]);
@@ -1912,6 +1987,50 @@ pub(crate) mod tests {
         // USB only, like the G502 HERO.
         r[6] = 0b1000;
         assert_eq!(wireless_id_from_device_info(&r), None);
+    }
+
+    /// A connection that Windows opened without read and write access, as hidapi does when another program holds
+    /// the device for itself: every write is refused with error 5 (issue #43, Onboard Memory Manager).
+    struct RefusedByWindows;
+
+    impl Transport for RefusedByWindows {
+        fn write(&self, _: &[u8]) -> Result<()> {
+            Err(Error::Hid(hidapi::HidError::HidApiError { message: "WriteFile: (0x00000005) Accesso negato.".into() }))
+        }
+
+        fn read_timeout(&self, _: &mut [u8], _: i32) -> Result<usize> {
+            unreachable!("nothing is read after a refused write")
+        }
+    }
+
+    #[test]
+    fn a_device_over_bluetooth_that_windows_refuses_is_in_use_not_asleep() {
+        assert!(matches!(HidppDevice::over_bluetooth(RefusedByWindows, true), Err(Error::InUse)));
+        // Through a receiver nothing changes: the error is the system's.
+        assert!(matches!(HidppDevice::behind_receiver(RefusedByWindows, None, 1, true), Err(Error::Hid(_))));
+    }
+
+    /// Issue #43: while another program talks to the mouse over Bluetooth, its answers reach PeriHub too.
+    #[test]
+    fn a_device_over_bluetooth_that_answers_another_program_only_is_in_use_not_asleep() {
+        let busy = FakeDevice::new(|request| {
+            let mut other = reply(request, &[4, 2]);
+            other[3] = (other[3] & 0xF0) | 0x01;
+            vec![other]
+        });
+        let started = Instant::now();
+        assert!(matches!(HidppDevice::over_bluetooth(busy, true), Err(Error::InUse)));
+        assert!(started.elapsed() >= TIMEOUT, "its answer is not taken for PeriHub's");
+        // Events (software id 0) are no sign of another program: a mouse that sends nothing else is asleep.
+        let events = FakeDevice::new(|request| {
+            let mut event = reply(request, &[1]);
+            event[2] = 0x04;
+            event[3] = 0x00;
+            vec![event]
+        });
+        assert!(matches!(HidppDevice::over_bluetooth(events, true), Err(Error::Unreachable)));
+        let silent = FakeDevice::new(|_| Vec::new());
+        assert!(matches!(HidppDevice::over_bluetooth(silent, true), Err(Error::Unreachable)));
     }
 
     #[test]

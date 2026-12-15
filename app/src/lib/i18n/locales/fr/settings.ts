@@ -385,6 +385,8 @@ export default {
   "settings.wizard.save.why.blind": "il ne peut pas indiquer ses réglages, donc un enregistrement ne pourrait pas être vérifié.",
   "settings.wizard.save.why.asleep": "il est en veille. Réveillez-le d'un clic et relisez-le.",
   "settings.wizard.save.why.lightingOn": "l'éclairage expérimental est déjà activé. Désactivez-le d'abord sur sa page.",
+  "settings.wizard.save.why.lightMemory": "PeriHub enregistre les effets de démarrage et d'arrêt et les minuteries d'éclairage de ce clavier depuis sa page (Gardé dans la mémoire du clavier), mais ce test ne les couvre pas encore.",
+  "settings.wizard.save.why.lightsRam": "PeriHub change ses lumières, mais le clavier n'en garde rien : il n'y a donc aucun enregistrement à tester.",
   "settings.wizard.save.step.write": "Le modifier et le relire",
   "settings.wizard.save.step.replug": "Le débrancher et le rebrancher",
   "settings.wizard.save.step.restore": "Remettre l'ancienne valeur et la relire",

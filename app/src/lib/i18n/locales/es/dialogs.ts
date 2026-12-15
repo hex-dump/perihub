@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "solo acepta los valores de DPI y de frecuencia de sondeo que informa el propio ratón, guarda una copia de seguridad antes de cada escritura y vuelve a leer cada escritura. Después de cada guardado pregunta si quieres conservar los cambios y, si no hay respuesta en 15 segundos, restaura la copia de seguridad por sí mismo. Si PeriHub se cierra o el ratón se desenchufa antes, lo hace la próxima vez que se conecte el ratón. Por Bluetooth no guarda si la batería está por debajo del 15 %.",
   "dialogs.experimental.offBluetooth": "activar o desactivar perfiles, algo que PeriHub solo hace con el cable USB.",
   "dialogs.experimental.noteBluetooth": "PeriHub pregunta esto solo antes de tu primer guardado en el {model} por Bluetooth. Funcione o no, envía un informe de prueba del ratón.",
+  "dialogs.experimental.introBluetoothConfirmed": "Un tester ha guardado en el {model} por Bluetooth con PeriHub (formato de perfil {profileFormat}, sectores de {sectorSize} bytes) y funcionó. Guardar por un enlace de radio sigue siendo una función experimental, así que las protecciones de abajo siguen activas.",
+  "dialogs.experimental.noteBluetoothConfirmed": "PeriHub pregunta esto solo antes de tu primer guardado en el {model} por Bluetooth.",
   "dialogs.cancel": "Cancelar",
   "dialogs.close": "Cerrar",
   "dialogs.notice.details": "Detalles",

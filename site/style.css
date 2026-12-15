@@ -364,6 +364,15 @@ details summary:hover { color: var(--accent); }
 .foot-links ul { list-style: none; margin: 0; padding: 0; }
 .foot-links li { margin-bottom: var(--space-2); }
 .foot-links a { color: var(--text); text-decoration: none; }
+.foot-langs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: 0.9rem; }
+.foot-langs-title { color: var(--muted); }
+.foot-langs ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); list-style: none; margin: 0; padding: 0; }
+.foot-langs a, .foot-langs [aria-current] { display: inline-block; padding: 0.4rem 0; }
+.foot-langs a { color: var(--text); text-decoration: none; }
+.foot-langs a:hover { color: var(--accent-2); text-decoration: underline; }
+.foot-langs [aria-current] { color: var(--muted); font-weight: 650; }
+/* The WebP wrapper must not take part in the layout: the image inside sits where it sat. */
+picture { display: contents; }
 .foot-links a:hover { color: var(--accent-2); text-decoration: underline; }
 .disclaimer { margin: 0; padding-top: var(--space-5); border-top: 1px solid var(--line); }
 
@@ -456,6 +465,7 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
 .level-means { margin: 0 0 var(--space-3); font-size: 0.92rem; color: var(--muted); }
 .level .models { margin-bottom: var(--space-3); }
 .level-note { margin: 0; font-size: 0.93rem; color: var(--muted); }
+.level-note + .level-note { margin-top: 0.75rem; }
 .level .models a { white-space: nowrap; }
 /* One level alone does not stretch across the page. */
 .levels:has(> li:only-child), .levels:has(> li:only-child) ~ .board-foot { max-width: 40rem; }
@@ -521,6 +531,37 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
 .faq details p { margin: 0 0 var(--space-4); color: var(--muted); max-width: 64ch; }
 @media (forced-colors: active) { .level { border-top-color: CanvasText; } }
 
+/* Press kit */
+.press-jump ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: var(--space-5) 0 0; padding: 0; font-size: 0.95rem; }
+.press-jump a { display: inline-block; padding: 0.2rem 0; }
+.blurbs { display: grid; gap: var(--space-6); max-width: 50rem; }
+.blurb { padding-left: var(--space-5); border-left: 3px solid var(--line-strong); }
+.blurb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.blurb-bar h3 { margin: 0; font-size: 0.95rem; font-weight: 650; color: var(--muted); }
+.blurb-text p { margin: 0 0 var(--space-3); max-width: 66ch; font-size: 1.05rem; }
+.blurb-text p:last-child { margin-bottom: 0; }
+.copy.quiet { min-height: 2.25rem; padding: 0 var(--space-3); background: transparent; border-color: var(--line-control); color: var(--text); font-size: 0.9rem; }
+.copy.quiet:hover { border-color: var(--accent); }
+.press-facts { max-width: 56rem; }
+.press-facts b { font-weight: 650; }
+.press-where { margin: 0; padding-left: 1.1rem; }
+.press-where li { margin-bottom: var(--space-1); }
+@media (min-width: 40rem) { .press-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-5); } .press-facts dd { margin: 0; } }
+.press-rows { max-width: 62rem; }
+.press-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: var(--space-6) var(--space-5); margin-top: var(--space-5); }
+.press-shot { margin: 0; }
+.press-shot img { border-radius: var(--radius-sm); border: 1px solid var(--line-strong); }
+.press-shot figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); font-size: 0.9rem; color: var(--muted); }
+.press-shot figcaption > span:first-child { color: var(--text); font-weight: 600; }
+.logo-tile { display: grid; place-items: center; aspect-ratio: 1160 / 780; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel); }
+.logo-tile img { width: 34%; height: auto; border: 0; }
+.press-author { display: grid; gap: var(--space-6) var(--space-7); align-items: start; }
+.press-author p { color: var(--muted); max-width: 62ch; }
+.press-quote { margin: var(--space-5) 0 0; padding-left: var(--space-5); border-left: 3px solid var(--accent); }
+.press-quote p { color: var(--text); font-size: 1.1rem; }
+.press-mail { font-size: 1.15rem; font-weight: 650; overflow-wrap: anywhere; }
+@media (min-width: 56rem) { .press-author { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
 /* Tablets and narrow windows */
 @media (max-width: 860px) {
   .hero { padding-top: var(--space-6); }
@@ -562,8 +603,113 @@ html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; 
   .dev-table tr:not([hidden]) ~ tr:not([hidden]) > td { border-top: 0; }
 }
 
+/* Model and brand pages: the breadcrumb (PeriHub › brand › model). */
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 0.6ch; list-style: none; padding: 0; margin: 0; }
+.crumbs li + li::before { content: "›"; margin-right: 0.6ch; color: var(--faint); }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+.crumbs [aria-current] { color: var(--text); }
+
+/* Brand pages: how many models at each level, then the models by level and kind. */
+.tally { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.tally a { display: inline-flex; align-items: center; padding: 0.2rem 0; color: var(--muted); text-decoration: none; }
+.tally a:hover { color: var(--text); }
+.tally b { margin-right: 0.5ch; color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.brand-level { scroll-margin-top: calc(var(--header-h) + var(--space-4)); }
+.brand-level + .brand-level { margin-top: var(--space-7); padding-top: var(--space-6); border-top: 1px solid var(--line); }
+.brand-level .level-head h2 { display: flex; align-items: center; margin: 0; font-size: 1.35rem; }
+.brand-level .level-head .led { margin-right: var(--space-3); }
+.brand-level .count, .kind-head .count, .by-brand .count { margin-left: 0.6ch; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.kind-head { margin: var(--space-5) 0 var(--space-3); font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.brand-level .dev-table { margin-top: var(--space-2); }
+.brand-foot { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-7); }
+.brand-foot h2 { font-size: 1.35rem; }
+.brand-foot p { color: var(--muted); }
+.brand-foot h2 ~ h2 { margin-top: var(--space-6); }
+.read-more { list-style: none; padding: 0; margin: 0; }
+.read-more li + li { margin-top: var(--space-2); }
+
+/* Main page: the link from each brand of the device list to its page, and the list of brand pages. */
+.brand-all { margin: var(--space-1) 0 var(--space-2); font-size: 0.9rem; }
+.brand-all a { color: var(--accent-2); }
+.by-brand { margin-top: var(--space-6); }
+.by-brand h3 { margin: 0 0 var(--space-3); font-size: 1rem; color: var(--muted); font-weight: 600; }
+.by-brand a, .brand-foot .models a { display: inline-flex; align-items: baseline; }
+
+/* Richer model pages: what PeriHub changes, notes, test reports. */
+.more-block + .more-block { margin-top: var(--space-7); }
+.more-block h2 { font-size: 1.35rem; }
+.set-table { width: 100%; max-width: 62rem; border-collapse: collapse; }
+.set-table th, .set-table td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-5) var(--space-3) 0; border-top: 1px solid var(--line); }
+.set-table thead th { padding-top: 0; border-top: 0; font-size: 0.88rem; font-weight: 500; color: var(--faint); }
+.set-table tbody th { width: 28%; font-weight: 600; color: var(--text); }
+.set-table td { color: #c8cdd8; }
+.set-after { margin: var(--space-4) 0 0; max-width: 70ch; font-size: 0.93rem; color: var(--muted); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--space-6); }
+.notes p { max-width: 62ch; color: var(--muted); }
+.notes p b { color: var(--text); }
+.reports { display: grid; gap: var(--space-5); list-style: none; padding: 0; margin: 0; max-width: 70ch; }
+.reports li { padding-left: var(--space-4); border-left: 2px solid var(--line-strong); }
+.reports p { margin: 0; color: var(--muted); }
+.report-where { margin-bottom: var(--space-1) !important; font-size: 0.9rem; color: var(--faint) !important; }
+.report-where a { color: var(--accent-2); }
+@media (max-width: 44rem) {
+  .brand-foot { grid-template-columns: 1fr; gap: var(--space-6); }
+  .set-table, .set-table tbody, .set-table tr, .set-table th, .set-table td { display: block; width: auto; }
+  .set-table thead { display: none; }
+  .set-table tbody th { width: auto; padding: var(--space-3) 0 var(--space-1); }
+  .set-table td { padding: 0 0 var(--space-3); border-top: 0; }
+}
+
 /* Windows High Contrast and other forced colours: the LEDs keep an outline, the levels stay written. */
 @media (forced-colors: active) {
   .led { border: 1px solid CanvasText; }
   .skip-link, .btn.primary, .copy { border: 1px solid ButtonText; }
 }
+
+/* The guides (logitech-gaming-software-removed.html, logitech-onboard-memory.html): one long read, with its contents
+   beside it on a wide screen. The parts reuse the site's levels: the LED colours and the bar on the left of each mouse. */
+.guide-head { padding: var(--space-5) 0 var(--space-6); border-bottom: 1px solid var(--line); }
+.guide-head h1 { font-size: clamp(2rem, 1.3rem + 2vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.1; max-width: 26ch; margin-bottom: var(--space-4); }
+.guide-head .lead { font-size: 1.1rem; max-width: 62ch; color: var(--muted); }
+.guide-stamp { margin: 0; max-width: 62ch; font-size: 0.9rem; color: var(--faint); }
+.guide-body { display: grid; gap: var(--space-6); padding: var(--space-6) 0 var(--space-8); }
+.guide-toc p { margin: 0 0 var(--space-2); font-size: 0.85rem; font-weight: 650; color: var(--faint); }
+.guide-toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line-strong); }
+.guide-toc a { display: block; margin-left: -1px; padding: 0.3rem 0 0.3rem var(--space-4); border-left: 2px solid transparent; color: var(--muted); font-size: 0.92rem; text-decoration: none; }
+.guide-toc a:hover { color: var(--text); border-left-color: var(--accent); }
+@media (min-width: 60rem) {
+  .guide-body { grid-template-columns: 13rem minmax(0, 46rem); column-gap: var(--space-8); }
+  .guide-toc { position: sticky; top: calc(var(--header-h) + var(--space-5)); align-self: start; }
+}
+.guide-text > section + section { margin-top: var(--space-7); }
+.guide-text h2 { font-size: clamp(1.45rem, 1.2rem + 0.8vw, 1.75rem); }
+.guide-text h3 { margin-top: var(--space-5); }
+.guide-text p, .guide-text li { color: var(--muted); }
+.guide-text b { color: var(--text); font-weight: 600; }
+.guide-text code { font-size: 0.88em; color: var(--text); overflow-wrap: anywhere; }
+.guide-text .steps li { margin-bottom: var(--space-3); }
+.limit-list.plain li::marker { color: var(--line-control); }
+
+/* A mouse in the guide to Logitech Gaming Software: its level as a bar on the left, then what PeriHub does with it. */
+.sheet { --lv: var(--grey); margin-top: var(--space-6); padding-left: var(--space-5); border-left: 3px solid var(--lv); }
+.sheet h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); font-size: 1.15rem; }
+.sheet-level { display: inline-flex; align-items: center; font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+.sheet dl { margin: 0 0 var(--space-4); }
+.sheet dl > div { display: grid; gap: 2px var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.sheet dt { font-size: 0.88rem; color: var(--faint); }
+.sheet dd { margin: 0; color: var(--muted); }
+@media (min-width: 40rem) { .sheet dl > div { grid-template-columns: 8rem minmax(0, 1fr); } }
+.sheet-after { margin-top: var(--space-6); }
+
+/* Where each setting is kept: in the mouse (green, like a supported level) or on the PC (amber). */
+.where-wrap { overflow-x: auto; margin: var(--space-4) 0 var(--space-5); }
+.where { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.where th, .where td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-4) var(--space-3) 0; border-top: 1px solid var(--line); }
+.where thead th { padding-top: 0; border-top: 0; font-size: 0.85rem; font-weight: 600; color: var(--faint); }
+.where tbody th { width: 30%; font-weight: 600; color: var(--text); }
+.where td { color: var(--muted); }
+.where .in, .where .out { font-weight: 600; }
+.where .in { color: var(--ok); }
+.where .out { color: var(--warn); }
+.guide-get .get { margin-top: var(--space-4); }

@@ -1228,6 +1228,32 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     expect(api.peripheralChange.mock.calls[0][1].key_colors).toEqual(["#0000ff", ...colors.slice(1)]);
   });
 
+  // Issue #218: the first click on "Every LED, by position" did nothing: the page set `open` from its state and the
+  // browser then toggled the details by itself as well. The click's default is cancelled so only the page toggles it
+  // (jsdom toggles at another moment than a browser does, so the cancelled default is what the test can check).
+  it("opens and closes the every-LED grid at each click, the first one included", async () => {
+    render(Peripheral, { props: { info: evision, error: null } });
+    const grid = document.querySelector("details.all-leds") as HTMLDetailsElement;
+    const summary = grid.querySelector("summary")!;
+    expect(await fireEvent.click(summary), "the browser's own toggling is cancelled").toBe(false);
+    await wait(0);
+    expect(grid.open).toBe(false);
+    await fireEvent.click(summary);
+    await wait(0);
+    expect(grid.open).toBe(true);
+    // 125 of the 126 LEDs are not on the drawing here, so it starts open.
+    expect(grid.open).toBe(true);
+    await fireEvent.click(summary);
+    await wait(0);
+    expect(grid.open).toBe(false);
+    await fireEvent.click(summary);
+    await wait(0);
+    expect(grid.open).toBe(true);
+    await fireEvent.click(summary);
+    await wait(0);
+    expect(grid.open).toBe(false);
+  });
+
   it("shows the colours and the changed keys without anything to change on a read-only connection", () => {
     render(Peripheral, { props: { info: { ...evision, editable: false }, error: null } });
     expect(screen.queryByLabelText("Esc (row 1, column 1)")).toBeNull();

@@ -63,9 +63,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   which PeriHub reads from the mouse every time it connects. Many models share a format, and the
   same model can change format with a firmware update, so the level is not fixed per model:
   - ✅ **a tested format**: profile format 2 in 256-byte sectors (the G502 HERO's), format 3 in
-    255-byte sectors (the G502 X Wireless's), or format 5 in 255-byte sectors (the G502 X PLUS's). The mouse is supported, whatever the model.
+    255-byte sectors (the G502 X Wireless's), format 4 in 255-byte sectors (the G502 X's and the G903 HERO's), or format 5 in 255-byte sectors (the G502 X PLUS's). The mouse is supported, whatever the model.
   - 🧪 **a format PeriHub can write but nobody has tried yet** (format 1 to 5 in other 255- or 256-byte
-    sectors; format 4 is the G903 HERO's and format 1 the G502 Proteus Core's, with the layout of 2 and 3 where PeriHub writes, see
+    sectors; format 1 is the G502 Proteus Core's, with the layout of 2 and 3 where PeriHub writes, see
     [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md)): you can save at your own risk with the USB cable. Before the first save to that
     mouse PeriHub asks you to tick a **No warranty** box, and each save is undone after 15 seconds
     unless you keep it. Enabling or disabling profiles stays off.
@@ -89,8 +89,15 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
   polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and
   DPI levels and saves profiles over Bluetooth as an experimental feature, as through a receiver: the
-  **No warranty** box first, a backup, every sector read back, the 15-second undo, no save below 15%
-  battery, the profile list left alone. Any other memory format, and the command line, only read it. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
+  **No warranty** box first, a backup, every sector read back, the 15-second undo (and the backup put back
+  by itself if the mouse drops in the middle of a save), no save below 15% battery, the profile list left
+  alone. A tester saved to a G604 over Bluetooth on Windows (72 writes sent, none refused: 0.13.0, issue
+  #43), so the G604 is **confirmed over Bluetooth**: the app and the test report say so, and the
+  safeguards stay, as for every save over a radio. Any other memory format, and the command line, only read it. **The polling rate is the
+  Bluetooth link's, not the profile's**: over Bluetooth Low Energy a report goes out at most once per connection
+  interval (7.5 ms at best), so the mouse reports at about 133 Hz whatever the profile says. PeriHub still
+  stores the 250, 500 or 1000 Hz you choose in the profile and says so beside the control over Bluetooth; the
+  mouse uses it through its LIGHTSPEED receiver. On Linux a udev rule opens the mouse's Bluetooth node (`KERNELS=="0005:046D:B024.*"`). Through the
   receiver a G604 follows its memory format (format 3 in 255-byte sectors, as its own answers say, like
   the G502 X Wireless's): see [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md).
 - **PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2** (profile format 7) are recognized, with a cable (not the PRO X 2:
@@ -129,8 +136,8 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
     back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
-    (0x1814) is shown, never changed: switching would take it away from this computer. Nobody has tried them on a
-    real device yet. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
+    (0x1814) is shown, never changed: switching would take it away from this computer. Not tried on a
+    real device yet, except that a tester tried some of it on an MX Master 3S For Business through a Logi Bolt receiver ([issue #179](https://github.com/hex-dump/perihub/issues/179)): a software action on the Gesture button (Ctrl-Shift-V) worked, the thumb wheel set to volume instead of sideways scroll worked, and PeriHub put the settings back after the mouse was turned off and on. The thumb wheel set to zoom also worked, **Back to the device's own wheels and buttons** removed the button assignments (the mouse's own behaviour came back), and closing PeriHub handed the controls back to the mouse, with opening it again setting them again. Everything else is still experimental. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
     Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
     software actions wait for a test report. Rules can be for every app or for given apps: a button with rules for
     given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
@@ -319,7 +326,7 @@ K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
 Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized, except the K55 RGB below.
+protocol and are not recognized, except the K55 RGB and the SCIMITAR RGB below.
 
 ### Corsair K55 RGB (older protocol)
 
@@ -345,6 +352,35 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | K55 RGB | `1b1c:1b3d` | interface 1 |
+<!-- end generated -->
+
+### Corsair SCIMITAR RGB (older protocol)
+
+🧪 Experimental: nobody has tried PeriHub on one yet ([issue #298](https://github.com/hex-dump/perihub/issues/298)).
+The SCIMITAR RGB (`1b1c:1b1e`) speaks the same older protocol as the K55 RGB, with its own requests, described in
+[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE that a tester
+published, and from facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
+[OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied).
+
+- PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
+  profile (X and Y, the colour of the DPI light, which are on) and the stage in use, and keeps the page read-only,
+  with the reason, if any of it does not look as documented.
+- **The DPI of stages 1 to 5** can be changed, as an experimental feature behind the No warranty box, with a read-back
+  and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
+- **The lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
+  them; which light is which is not documented) or for the whole mouse, and who controls the lighting (PeriHub, or the
+  mouse itself). The mouse cannot report its lighting, so PeriHub cannot show it, check a change or undo one.
+- **Left out**: the choice of the stage in use and of the stages that are on, the DPI setting 0 (the sniper button's, by
+  Corsair's usual use), the lift-off distance, button remapping, the polling rate and the hardware lighting
+  colours. The sources give no change for them that a recording confirms; the reasons are in the protocol page.
+- PeriHub asks on interface 1 (usage page `ffc2`) and listens on interface 0 (report `0e`), where this firmware
+  answers. That interface carries the mouse's movements and clicks, never what is typed; on Linux the udev rule opens
+  the whole mouse.
+
+<!-- generated: table scimitar-rgb -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| SCIMITAR RGB | `1b1c:1b1e` | whole mouse |
 <!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
@@ -451,8 +487,8 @@ rivalcfg's own tests expect (616 reports compared).
 
 ## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
 
-🧪 Experimental: nobody has tried PeriHub on one yet. The first request is [issue #111](https://github.com/hex-dump/perihub/issues/111),
-an Apex Pro (`1038:1610`) on Windows. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
+The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
+the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental until someone tries one. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
 facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
 [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.
@@ -483,7 +519,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-🧪 Experimental: <!-- generated: count razer -->76<!-- end generated --> Razer mice, on their USB cable. Nobody has tried PeriHub on one yet. Their protocol
+🧪 Experimental: <!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). Nobody has tried PeriHub on one yet. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -522,7 +558,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga 2014 | `1532:0040` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate |
 | Naga Hex | `1532:0041` | interface 0 | 🧪 Experimental | polling rate |
 | Abyssus | `1532:0042` | interface 0 | 🧪 Experimental | polling rate |
-| DeathAdder Chroma | `1532:0043` | interface 0 | 🧪 Experimental | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
+| DeathAdder Chroma | `1532:0043` | interface 0 | ✅ Supported | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
 | Mamba Chroma (Wired) | `1532:0044` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate shown; battery shown |
 | Mamba Tournament Edition | `1532:0046` | interface 0 | 🧪 Experimental | DPI up to 16000; brightness of backlight |
 | Orochi (Wired) | `1532:0048` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel |
@@ -569,10 +605,14 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Basilisk V3 Pro (Wired) | `1532:00aa` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Cobra Pro (Wired) | `1532:00af` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
 | DeathAdder V3 | `1532:00b2` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
-| DeathAdder V3 Pro (Wired) | `1532:00b6`, `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00b6` | interface 0 | ✅ Supported | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 Pro (Wireless) | `1532:00b7`, `1532:00c3` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V4 Pro (Wired) | `1532:00be` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
 | Viper V3 Pro (Wired) | `1532:00c0` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro (Wireless) | `1532:00c1` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; what the dongle light shows; battery shown |
+| DeathAdder V3 Pro (Wired) | `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
+| DeathAdder V3 HyperSpeed (Wired) | `1532:00c4` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
+| DeathAdder V3 HyperSpeed (Wireless) | `1532:00c5` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Basilisk V3 35K | `1532:00cb` | interface 3 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V3 Pro 35K (Wired) | `1532:00cc` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
@@ -1019,10 +1059,10 @@ unplugging is not known (the vendor's page has no save), so it is treated as kep
   PeriHub does not open this keyboard there yet: it will take a rule you turn on.
 
 <!-- generated: table wraith -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| Wraith W60 | `2e3c:c368` | — |
-| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| Wraith W60 | `2e3c:c368` | — | 🧪 Experimental |
+| Artery W669 keyboard 2e3c c365 | `2e3c:c365` | — | ✅ Supported |
 <!-- end generated -->
 
 ## EVision keyboards

@@ -68,6 +68,12 @@ const DPI_STEP: u16 = 100;
 const SENSORS: [(u8, u16, bool); 4] =
     [(0x06, 12000, true), (0x08, 7200, false), (0x0E, 10200, true), (0x0F, 16000, false)];
 
+/// Sensor bytes no source documents but that mice report. `0x18` is the Model O Eternal (issue #279): its DPI slots
+/// hold 7, 15, 31, 63, which are 800, 1600, 3200, 6400 DPI as DPI / 100 − 1 (and 700, 1500, 3100, 6300, values no
+/// mouse uses, as DPI / 100). Libratbag does not know the byte. These are only shown: the highest DPI and the polling
+/// codes of such a mouse are unknown, so nothing is changed on it.
+const SEEN_SENSORS: [(u8, bool); 1] = [(0x18, true)];
+
 const POLLING: [(u8, u16); 4] = [(1, 125), (2, 250), (3, 500), (4, 1000)];
 
 /// After a write the block is read back this many times, this far apart, until it matches: OpenRGB
@@ -117,7 +123,10 @@ fn sensor(block: &[u8]) -> Option<(u8, u16, bool)> {
 
 fn to_dpi(block: &[u8], raw: u8) -> u16 {
     // An unknown sensor reads as libratbag reads it: DPI / 100.
-    let minus_one = sensor(block).is_some_and(|(_, _, m)| m);
+    let minus_one = sensor(block)
+        .map(|(_, _, m)| m)
+        .or_else(|| SEEN_SENSORS.iter().find(|(id, _)| *id == block[SENSOR]).map(|(_, m)| *m));
+    let minus_one = minus_one.unwrap_or(false);
     (raw as u16 + u16::from(minus_one)) * 100
 }
 
@@ -156,7 +165,10 @@ fn parse(block: &[u8]) -> Parsed {
             limits.dpi = Some(DpiLimits { min: DPI_MIN, max, step: DPI_STEP });
         }
     }
-    limits.polling_hz = POLLING.iter().map(|(_, hz)| *hz).collect();
+    // The polling codes are libratbag's, for the sensors it knows: on any other mouse the rate is shown, not changed.
+    if sensor(block).is_some() {
+        limits.polling_hz = POLLING.iter().map(|(_, hz)| *hz).collect();
+    }
     Parsed { settings, limits, active_dpi: (active > 0).then_some(active), slots_on, problems }
 }
 
@@ -195,6 +207,9 @@ fn rewrite(block: &[u8], parsed: &Parsed, to: &Settings) -> Result<Vec<u8>> {
         }
     }
     if to.polling_hz != parsed.settings.polling_hz {
+        if sensor(block).is_none() {
+            return Err(Error::Invalid("polling rate: unknown sensor".into()));
+        }
         let code = POLLING
             .iter()
             .find(|(_, hz)| Some(*hz) == to.polling_hz)
@@ -723,5 +738,32 @@ mod tests {
         let mut io = Io::new(Box::new(fake(state.clone())), COMMANDS.to_vec(), false);
         assert!(io.send_numbered(&model_o_block(CONFIG_SHORT)).is_err(), "no store on a read-only connection");
         assert!(state.lock().unwrap().sent.is_empty());
+    }
+
+    /// The Model O Eternal of issue #279, answering from its report: sensor byte `0x18` (unknown to libratbag), polling
+    /// code 1, four slots on holding 7, 15, 31, 63. Shown as 800, 1600, 3200, 6400 DPI (DPI / 100 − 1), not as 700,
+    /// 1500, 3100, 6300; read-only, since this sensor's highest DPI and polling codes are not known.
+    #[test]
+    fn the_model_o_eternal_reads_from_its_own_answers_and_is_not_changed() {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/glorious-model-o-eternal.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let replay = Replay::new(&t, Classifier::Commands(COMMANDS.to_vec())).unwrap();
+        let m = find(0x3794, 0xA000).unwrap();
+        let mut task = start_for_test(Box::new(replay.collection(MAIN)), m, 0xA000, true, temp("eternal")).unwrap();
+        assert_eq!(task.info.problem, None);
+        assert_eq!(task.info.firmware.as_deref(), Some("1009"));
+        assert_eq!(task.info.settings.dpi_levels, [800, 1600, 3200, 6400]);
+        assert_eq!(task.info.active_dpi, Some(2));
+        assert_eq!(task.info.settings.polling_hz, Some(125));
+        assert!(task.info.limits.dpi.is_none() && task.info.limits.polling_hz.is_empty());
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[0] = 900;
+        assert!(task.change(&wanted, false, None).is_err());
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(1000);
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(replay.sent().iter().all(|(_, d)| d[0] == CMD_REPORT), "{:?}", replay.sent());
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 }

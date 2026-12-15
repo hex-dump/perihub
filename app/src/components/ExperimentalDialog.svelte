@@ -15,11 +15,13 @@
     receiver?: boolean;
     /** Over Bluetooth, on a tested memory format: the connection is what is untested (issue #43). */
     bluetooth?: boolean;
+    /** A tester saved to this model over Bluetooth: the intro says so, the safeguards stay. */
+    bluetoothConfirmed?: boolean;
     onconfirm: () => void;
     onclose: () => void;
   }
 
-  let { model, profileFormat, sectorSize, action, receiver = false, bluetooth = false, onconfirm, onclose }: Props =
+  let { model, profileFormat, sectorSize, action, receiver = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
     $props();
 
   let understood = $state(false);
@@ -35,7 +37,12 @@
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="experimental-title" use:trapFocus>
     <h2 id="experimental-title">{t("dialogs.experimental.title", { model })}</h2>
     {#if bluetooth}
-      <p>{t("dialogs.experimental.introBluetooth", { model, profileFormat, sectorSize })}</p>
+      <p>
+        {t(
+          bluetoothConfirmed ? "dialogs.experimental.introBluetoothConfirmed" : "dialogs.experimental.introBluetooth",
+          { model, profileFormat, sectorSize },
+        )}
+      </p>
     {:else if receiver}
       <p>{t("dialogs.experimental.introReceiver", { model })}</p>
     {:else}
@@ -69,7 +76,7 @@
     </ul>
     <p class="muted small">
       {bluetooth
-        ? t("dialogs.experimental.noteBluetooth", { model })
+        ? t(bluetoothConfirmed ? "dialogs.experimental.noteBluetoothConfirmed" : "dialogs.experimental.noteBluetooth", { model })
         : receiver
           ? t("dialogs.experimental.noteReceiver", { model })
           : t("dialogs.experimental.noteFormat", { model })}

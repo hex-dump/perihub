@@ -12,7 +12,7 @@
         "name": "Does PeriHub fully support any Razer device?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Not yet. Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed."
+          "text": "Two mice so far: the Naga Trinity and the DeathAdder Chroma, confirmed by their owners. Other Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed."
         }
       },
       {
@@ -55,7 +55,7 @@
         <div class="hero-cols">
           <div class="alt-text">
             <h1>A free, open-source Razer Synapse alternative for Windows and Linux</h1>
-            <p class="lead">PeriHub recognizes <b>76 Razer mice and 69 Razer keyboards</b>. None has been tried on real hardware yet, so every one is experimental or read-only until a test report confirms it.</p>
+            <p class="lead">PeriHub recognizes <b>76 Razer mice and 69 Razer keyboards</b>. Two mice are confirmed on real hardware, the <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> and the <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; the others stay experimental or read-only until a test report confirms them.</p>
             <!--include get-->
             <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
           </div>
@@ -70,6 +70,15 @@
           <p>Some of the models. The full list is on <a href="%%ROOT%%#devices">the device page</a>, and each model has its own page.</p>
         </div>
         <ol class="levels" role="list">
+          <li class="level lv-ok">
+            <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
+            <p class="level-means">Confirmed by owners on real hardware.</p>
+            <ul class="models">
+              <li><a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a></li>
+              <li><a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a></li>
+            </ul>
+            <p class="level-note">The Naga Trinity in <a href="https://github.com/hex-dump/perihub/issues/163">issue #163</a>: DPI and polling rate. The DeathAdder Chroma in <a href="https://github.com/hex-dump/perihub/issues/285">issue #285</a>: DPI, polling rate and the brightness of the logo and scroll wheel.</p>
+          </li>
           <li class="level lv-test">
             <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
             <p class="level-means">Nobody has tried them yet.</p>
@@ -100,7 +109,7 @@
           <h2>Where Razer support comes from</h2>
           <div class="why-text">
             <p>Razer, Logitech, Corsair and SteelSeries each want their own program for DPI, polling rate and lights. PeriHub tries to be one open-source app for all of them, and Razer is the youngest part of that effort.</p>
-            <p>Razer support comes from facts in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, with no code copied, not from tests on a real device. Nobody has confirmed any Razer model yet, so none is labelled supported.</p>
+            <p>Razer support comes from facts in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, with no code copied, not from tests on a real device. Owners have since confirmed two mice, the Naga Trinity and the DeathAdder Chroma, and only those two are labelled supported.</p>
           </div>
         </div>
       </div>
@@ -110,7 +119,7 @@
         <h2>What works, at your own risk</h2>
         <div class="does-cols">
           <ul class="rows" role="list">
-            <li><h3>Mice (76)</h3><p>Read on their USB cable, with the battery on 28 that have one. DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved to the mouse. The Viper V3 Pro and Pro SE also work behind their own dongle.</p></li>
+            <li><h3>Mice (79)</h3><p>Read on their USB cable, with the battery on 31 that have one. DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved to the mouse. The Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also work behind their own dongle.</p></li>
             <li><h3>One colour</h3><p>On 27 mice one colour can be sent without saving it, under a warning that it cannot be checked or undone. Lighting effects are never stored, because the mouse cannot report them back.</p></li>
             <li><h3>Keyboards (69)</h3><p>Read only, on Windows: firmware, layout, backlight brightness, game mode and battery. The BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2 are experimental (brightness, game mode, macro light, effects and one colour, from OpenRazer's facts), on Windows; the BlackWidow V4 Mini HyperSpeed is the only Razer keyboard PeriHub opens on Linux for now.</p></li>
             <li><h3>Safety net</h3><p>Saving asks you to tick a <b>No warranty</b> box first. Each save is backed up, read back and undone after 15 seconds unless you keep it.</p></li>
@@ -135,7 +144,7 @@
           <div class="faq-col">
             <h2>Questions</h2>
             <div class="faq">
-              <details><summary>Does PeriHub fully support any Razer device?</summary><p>Not yet. Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed.</p></details>
+              <details><summary>Does PeriHub fully support any Razer device?</summary><p>Two mice so far: the Naga Trinity and the DeathAdder Chroma, confirmed by their owners. Other Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed.</p></details>
               <details><summary>Can I keep Razer Synapse running?</summary><p>Quit it and turn off its autostart: two programs talking to the same device get in each other's way.</p></details>
               <details><summary>Will it change my lighting effect?</summary><p>PeriHub never stores a Razer lighting effect, since it cannot read one back. On 27 mice it can show one colour without saving it.</p></details>
               <details><summary>I own a Razer device. How do I help?</summary><p>Install PeriHub, open Test my device and send the report. It only reads your device, and one report counts for everyone with that model.</p></details>

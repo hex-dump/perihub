@@ -5,8 +5,8 @@
 <h1 align="center">PeriHub</h1>
 
 <p align="center">
-  <b>Free, open source app for gaming mice and keyboards.</b><br>
-  Instead of G HUB, GG, iCUE and Synapse. <b>Windows and Linux.</b>
+  <b>One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse.</b><br>
+  Free and open source, for <b>Windows and Linux</b>. No account, no telemetry.
 </p>
 
 <p align="center">
@@ -19,11 +19,12 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_x64-setup.exe">Windows installer</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub-0.13.0-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.13.0/PeriHub_0.13.0_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.0/PeriHub_0.14.0_x64-setup.exe">Windows installer</a> ·
+  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.0/PeriHub_0.14.0_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.0/PeriHub-0.14.0-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.0/PeriHub_0.14.0_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.0/PeriHub_0.14.0_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -32,10 +33,18 @@
   <a href="https://hex-dump.github.io/perihub/">🌐 Website</a> ·
   <a href="docs/devices.md">🖱️ Devices</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a>
+  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
+  <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
+  <a href="https://hex-dump.github.io/perihub/press.html">📰 Press kit</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
+
+PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
+
+- **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->345<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->13<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Nothing to sign in to.** No account, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
 
@@ -51,17 +60,18 @@
 
 ¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware uses a memory format PeriHub cannot write yet, so it stays read-only.
 
-In all, PeriHub recognizes <!-- generated: count all -->350<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->249<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count all -->350<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->249<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->354<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->250<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->354<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. On <!-- generated: count experimental -->250<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->345<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->241<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->61<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
-| PeriHub 0.9.8 on Windows | Memory (RAM) |
+| PeriHub 0.13.0 on Windows | Memory (RAM) |
 |---|---|
 | In the tray | **3 MB** |
-| Window open | **45 MB** |
+| Window open | **40 MB** |
 
-Measured on a clean Windows virtual machine with no devices connected, on 26 November 2026 ([how](#performance)). We do not publish numbers for the official apps: we have not measured them on the same machine.
+Measured on a clean Windows virtual machine with no devices connected, on 13 December 2026 ([how](#performance)). We do not publish numbers for the official apps: we have not measured them on the same machine.
 
 ## Help test your device
 
@@ -78,7 +88,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 ## Highlights
 
 - 🆓 **Free and open source**: no account, no ads, no telemetry.
-- 🪶 **Small**: an installer of about 5 MB, about 4 MB of memory while it waits in the tray.
+- 🪶 **Small**: an installer of about 6 MB, about 4 MB of memory while it waits in the tray.
 - 💾 **Settings stay in your devices**: key mapping, mouse profiles, DPI and macros keep working with PeriHub closed, on any PC.
 - 🛡️ **Careful with your devices**: only known commands, a backup before every write, and every write read back ([how](#safety)).
 - 🧩 **Many brands in one app**: Logitech, SteelSeries, Corsair, Razer, ASUS and more ([devices](#devices)).
@@ -101,7 +111,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 
 ## Quick start
 
-1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows; the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
+1. **Download** the file for your system from the [latest release](https://github.com/hex-dump/perihub/releases/latest): the `setup.exe` on Windows, or PeriHub from the [Microsoft Store](https://apps.microsoft.com/detail/9PP9VPW4F327); the `.deb`, `.rpm`, Flatpak or AppImage on Linux ([which one](#download-and-install)).
 2. **Quit the maker's app** (G HUB, GG, iCUE, Synapse…) and turn off its autostart: two programs talking to the same device get in each other's way.
 3. **Open PeriHub**: your devices appear in the sidebar. Not there? Its **Send a report** page helps you ask for them.
 
@@ -122,8 +132,8 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Logitech G600** | 🧪 Read; DPI, polling rate and lighting of the profile in use can be saved at your own risk |
 | **Logitech G500s, G700s** with a cable, whose software Logitech no longer offers | 🧪 Read the profile in use; the DPI in use can be changed, not saved; their memory is never written |
 | **Logitech G9, G9x, G500, G700** with a cable | 👁 Profile in use, DPI, polling rate and buttons |
-| <!-- generated: count Corsair:mouse -->26<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard -->24<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, SCIMITAR, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk |
-| <!-- generated: count razer:experimental -->75<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and the Viper V3 Pro and Pro SE behind their own dongle | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->28<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->27<!-- end generated --> of them one colour can be sent without saving it |
+| <!-- generated: count Corsair:mouse -->27<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard -->24<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, SCIMITAR, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk. The older SCIMITAR RGB also changes its DPI stages (kept by the mouse, with an undo) and the colours of its five zones |
+| <!-- generated: count razer:experimental -->76<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and the Viper V3 Pro and Pro SE, DeathAdder V3 Pro and DeathAdder V3 HyperSpeed behind their own dongle | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->31<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->27<!-- end generated --> of them one colour can be sent without saving it |
 | <!-- generated: count razer-keyboard -->69<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V3 and V4 families, Huntsman, Ornata V3, Cynosa V2 (<!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> models, facts from OpenRazer): also change the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only the V4 Mini HyperSpeed for now, the others on Windows |
 | <!-- generated: count steelseries-mice:experimental -->32<!-- end generated --> more **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu) | 🧪 They cannot report their settings: DPI, polling rate, colours and effects are sent one at a time, never saved to the mouse |
 | <!-- generated: count steelseries-apex:experimental -->3<!-- end generated --> **SteelSeries Apex 7, Apex 7 TKL and Apex 5** keyboards | 🧪 Firmware and brightness read, the brightness can be changed at your own risk; one colour for the whole keyboard or for a group of keys, back to the keyboard's own lighting, and the display, sent one at a time and not saved |
@@ -142,7 +152,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -204,7 +214,7 @@ What decides how PeriHub saves a Logitech mouse's profiles is the format of its 
 - **A format PeriHub can write but nobody has tried yet** (format 1 to 5 in other 255- or 256-byte sector sizes): the mouse page says so, and you can save at your own risk with the USB cable. Before your first save to that mouse PeriHub asks you to tick the **No warranty** box below. Each save is undone after 15 seconds unless you keep it.
 - **Any other format** (6 and newer): read-only.
 - **Through a receiver**, as G HUB does: with a tested format, saving is experimental, because PeriHub has saved over the radio on one mouse so far, a G502 HERO Wireless on a POWERPLAY mat ([issue #28](https://github.com/hex-dump/perihub/issues/28)). It asks for the **No warranty** box before the first save through the receiver, undoes each save after 15 seconds unless you keep it, and does not save below 15% battery. With any other format it only reads.
-- **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): with a tested format, as through a receiver, PeriHub switches profiles and DPI levels and saves as an experimental feature, because nobody has saved to a mouse over Bluetooth with PeriHub yet: the **No warranty** box before the first save over Bluetooth, each save undone after 15 seconds unless you keep it, no save below 15% battery. With any other format, and from the command line, it only reads.
+- **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): with a tested format PeriHub switches profiles and DPI levels and saves as an experimental feature, as through a receiver, and a tester confirmed it on a G604: the **No warranty** box before the first save, a backup, every sector read back, each save undone after 15 seconds unless you keep it, no save below 15% battery. Bluetooth caps the mouse at about 133 Hz whatever polling rate the profile holds; the saved rate is used through the receiver. With any other format, and from the command line, it only reads.
 
 One test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
 
@@ -337,6 +347,12 @@ Get the file for your system from the [releases page](https://github.com/hex-dum
 
 ### Windows
 
+**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
+
+**With winget**: `winget install hex-dump.PeriHub` installs the same installer as below.
+
+**With the installer**:
+
 1. Download `PeriHub_…_x64-setup.exe` and run it.
 2. The installer is not code-signed yet ([code signing policy](CODE_SIGNING.md)). If SmartScreen blocks it, click **More info → Run anyway**.
 3. **Quit SteelSeries GG, Logitech G HUB and Corsair iCUE**, and turn off their autostart: two programs talking to the same device get in each other's way.
@@ -378,11 +394,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: PeriHub tel
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.13.0: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.14.0: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.13.0/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.14.0/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
@@ -452,15 +468,15 @@ More: [how the release files are signed](CODE_SIGNING.md) · [reporting a securi
 
 ## Performance
 
-| PeriHub 0.9.8 on Windows | |
+| PeriHub 0.13.0 on Windows | |
 |---|---|
-| Download | **5.3 MB** installer |
-| On disk | **21 MB** |
+| Download | **6.1 MB** installer |
+| On disk | **24 MB** |
 | In the tray | **3 MB** of memory |
-| Window open | **45 MB** of memory |
+| Window open | **40 MB** of memory |
 | Background services, account, ads, telemetry | none |
 
-These numbers come from a clean Windows virtual machine with no devices connected ([run](https://github.com/hex-dump/perihub/actions/runs/45883743025), 26 November 2026). On a real Windows 11 PC with a keyboard and a mouse connected, PeriHub 0.8.2 used 4 MB of memory in the tray.
+These numbers come from a clean Windows virtual machine with no devices connected ([run](https://github.com/hex-dump/perihub/actions/runs/49166187117), 13 December 2026). On a real Windows 11 PC with a keyboard and a mouse connected, PeriHub 0.8.2 used 4 MB of memory in the tray.
 
 PeriHub is written in Rust and draws its window with WebView2, the web engine of Windows, instead of shipping its own browser. The engine runs only while the window is open. How these numbers were measured: [docs/development.md](docs/development.md#performance-measurements).
 
@@ -515,8 +531,8 @@ The interface is in English. More languages are planned.
 - **Windows**: tested on a real Windows 11 PC (lighting, key remapping, mouse profiles and macros, app profiles, tray, autostart, updates, software macros). Creating software macros has been tried on Linux only.
 - **Logitech G300**: reading and saving were confirmed by one user, on Windows ([issue #21](https://github.com/hex-dump/perihub/issues/21)). No G300 has been tried on Linux yet.
 - **Logitech mice through a LIGHTSPEED receiver**: with a tested memory format PeriHub switches their profile and DPI level, and saving is experimental. A G903 HERO was read through a receiver on Linux ([issue #22](https://github.com/hex-dump/perihub/issues/22)), and a G502 HERO Wireless on a POWERPLAY mat on Windows was read and saved to ([issues #4](https://github.com/hex-dump/perihub/issues/4) and [#28](https://github.com/hex-dump/perihub/issues/28)): the only mouse saved to over the radio so far. Their buttons do not start software macros.
-- **Devices on a Logi Bolt or Unifying receiver**, such as the MX Master 3S, are experimental: a tester set the DPI of an MX Master 3S For Business through a Logi Bolt receiver and put its own back ([issue #179](https://github.com/hex-dump/perihub/issues/179)). Each one gets a page with what it can do, its battery and DPI, and a test report. On devices without onboard memory the DPI can be changed, and on the MX mice also the wheel's ratchet (SmartShift), high-resolution scrolling and its direction, the thumb wheel's direction and what each button does: PeriHub sets them in the device's RAM, so the device forgets them when it is turned off or falls asleep, and PeriHub sets them again when it connects or wakes up (it checks every 10 seconds), while PeriHub is running. The Easy-Switch computer is shown, never switched. Other Logitech devices PeriHub does not know, also behind a LIGHTSPEED receiver, get a read-only page. Solaar and logiops may undo it: PeriHub says so when one of them runs. Bluetooth and the USB cable of these devices are not supported yet. On Linux the Unifying receivers need an [optional rule](#optional-unifying-receivers), because the typing of the keyboards paired with them goes through the same interface.
-- **Corsair devices** (and the K55 RGB's lighting) have not been tried on real hardware yet. With more than one device on the same receiver, only the first one is shown, and the Slipstream V2 receiver is not recognized.
+- **Devices on a Logi Bolt or Unifying receiver**, such as the MX Master 3S, are experimental: a tester set the DPI of an MX Master 3S For Business through a Logi Bolt receiver and put its own back ([issue #179](https://github.com/hex-dump/perihub/issues/179)). Each one gets a page with what it can do, its battery and DPI, and a test report. On devices without onboard memory the DPI can be changed, and on the MX mice also the wheel's ratchet (SmartShift), high-resolution scrolling and its direction, the thumb wheel's direction and what each button does (a tester confirmed a software action on the Gesture button, the thumb wheel set to volume and to zoom, going back to the mouse's own wheels and buttons, that closing PeriHub hands the controls back to the mouse, and that they were put back after the mouse was turned off and on or PeriHub was opened again): PeriHub sets them in the device's RAM, so the device forgets them when it is turned off or falls asleep, and PeriHub sets them again when it connects or wakes up (it checks every 10 seconds), while PeriHub is running. The Easy-Switch computer is shown, never switched. Other Logitech devices PeriHub does not know, also behind a LIGHTSPEED receiver, get a read-only page. Solaar and logiops may undo it: PeriHub says so when one of them runs. Bluetooth and the USB cable of these devices are not supported yet. On Linux the Unifying receivers need an [optional rule](#optional-unifying-receivers), because the typing of the keyboards paired with them goes through the same interface.
+- **Corsair devices** (and the K55 RGB's lighting, and the older SCIMITAR RGB) have not been tried on real hardware yet. With more than one device on the same receiver, only the first one is shown, and the Slipstream V2 receiver is not recognized.
 - **App profiles** work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME only. They switch lighting and mouse profiles, not key mappings.
 - **Software macros** on Linux skip characters the keyboard layout cannot type. On Windows many games ignore typed text, but not keys.
 - **Not available yet**: GameSense. **Out of scope**: SteelSeries Sonar and Moments, G HUB Lua scripts.
@@ -542,7 +558,7 @@ PeriHub is free. If it spared you an official app and you'd like to say thanks, 
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB): the Apex 8-zone lighting protocol. No code was copied.
 - [libratbag](https://github.com/libratbag/libratbag) (MIT): Logitech HID++ 2.0, onboard profiles, the list of Logitech mice and the G300's format.
 - [gorkemgun/apex-3-tkl](https://github.com/gorkemgun/apex-3-tkl) (MIT): the Apex 3 TKL key mapping.
-- [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub): Corsair's protocol, described in our own words in [docs/protocols/corsair-bragi.md](docs/protocols/corsair-bragi.md), and, with [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), the older protocol of the K55 RGB in [docs/protocols/corsair-legacy.md](docs/protocols/corsair-legacy.md). No code was copied.
+- [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub): Corsair's protocol, described in our own words in [docs/protocols/corsair-bragi.md](docs/protocols/corsair-bragi.md), and, with [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), the older protocol of the K55 RGB in [docs/protocols/corsair-legacy.md](docs/protocols/corsair-legacy.md) and of the SCIMITAR RGB in [docs/protocols/corsair-legacy-mouse.md](docs/protocols/corsair-legacy-mouse.md). No code was copied.
 - [libratbag](https://github.com/libratbag/libratbag) (MIT), and OpenRGB for each mouse's interface: the ASUS ROG and TUF mice and their protocol, in [docs/protocols/asus-rog.md](docs/protocols/asus-rog.md).
 - [OpenRazer](https://github.com/openrazer/openrazer): the Razer mice and their protocol, described in our own words in [docs/protocols/razer-mice.md](docs/protocols/razer-mice.md). No code was copied.
 - [libratbag](https://github.com/libratbag/libratbag) (MIT): the Glorious mice and their SinoWealth protocol, in [docs/protocols/sinowealth-glorious.md](docs/protocols/sinowealth-glorious.md), the Logitech G600, in [docs/protocols/logitech-g600.md](docs/protocols/logitech-g600.md), and the Roccat Kone mice, in [docs/protocols/roccat-kone.md](docs/protocols/roccat-kone.md).
@@ -559,4 +575,4 @@ PeriHub is free. If it spared you an official app and you'd like to say thanks, 
 
 The notices of the projects PeriHub takes code or data from are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which comes with every package.
 
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA or EVision; product names belong to their owners.
+PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery or YJX; product names belong to their owners and are used only to describe compatibility.

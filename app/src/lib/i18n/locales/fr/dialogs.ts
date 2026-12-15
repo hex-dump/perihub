@@ -18,6 +18,8 @@ export default {
   "dialogs.experimental.protectBluetooth": "il n'accepte que les valeurs de DPI et de fréquence d'interrogation indiquées par la souris elle-même, enregistre une sauvegarde avant chaque écriture et relit chaque écriture. Après chaque enregistrement, il demande s'il faut garder les modifications, et remet la sauvegarde en place tout seul après 15 secondes sans réponse. Si PeriHub est fermé ou la souris débranchée avant, il le fait à la prochaine connexion de la souris. Par Bluetooth, il n'enregistre pas quand la batterie est sous 15 %.",
   "dialogs.experimental.offBluetooth": "l'activation et la désactivation des profils, que PeriHub ne fait qu'avec le câble USB.",
   "dialogs.experimental.noteBluetooth": "PeriHub ne pose cette question qu'avant votre premier enregistrement dans la {model} par Bluetooth. Que cela fonctionne ou non, envoyez un rapport de test de la souris.",
+  "dialogs.experimental.introBluetoothConfirmed": "Un testeur a enregistré dans la {model} en Bluetooth avec PeriHub (format de profil {profileFormat}, secteurs de {sectorSize} octets) et cela a fonctionné. Enregistrer par une liaison radio reste une fonction expérimentale : les protections ci-dessous restent actives.",
+  "dialogs.experimental.noteBluetoothConfirmed": "PeriHub ne pose cette question qu’avant votre premier enregistrement dans la {model} en Bluetooth.",
   "dialogs.cancel": "Annuler",
   "dialogs.close": "Fermer",
   "dialogs.notice.details": "Détails",

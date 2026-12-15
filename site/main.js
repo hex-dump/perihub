@@ -28,22 +28,31 @@
     buttons.hidden = true;
     show(".mac-note");
   }
+})();
 
+// Copy buttons: on every page, also those without downloads (the press kit).
+(function () {
   // Clipboard access is often missing in the in-app browsers of social apps: the link stays visible
   // and selectable as text either way. The result goes in a status line next to the button, so
   // screen readers announce it too.
+  // A link sits next to its button (.copy-row). A text of the press kit is the paragraphs of its .blurb, copied with a
+  // blank line between them; its button has an empty data-copy.
   document.querySelectorAll("[data-copy]").forEach((button) => {
-    const status = button.parentElement.querySelector(".copy-status");
+    const box = button.closest(".blurb") || button.parentElement;
+    const source = box.querySelector(".url, .blurb-text");
+    const status = box.querySelector(".copy-status");
+    const text = () =>
+      button.dataset.copy || [...source.querySelectorAll("p")].map((p) => p.textContent.replace(/\s+/g, " ").trim()).join("\n\n");
     let timer;
     button.addEventListener("click", async () => {
       clearTimeout(timer);
       let message;
       try {
-        await navigator.clipboard.writeText(button.dataset.copy);
+        await navigator.clipboard.writeText(text());
         message = button.dataset.copied || "Copied";
       } catch {
         const range = document.createRange();
-        range.selectNodeContents(button.parentElement.querySelector(".url"));
+        range.selectNodeContents(source);
         const selection = getSelection();
         selection.removeAllRanges();
         selection.addRange(range);

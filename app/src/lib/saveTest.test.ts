@@ -83,6 +83,15 @@ const bolt = {
   open_slots: [1], slots: [], unsupported: [wireless],
 } as unknown as ReceiverReport;
 
+// A G515 LS TKL through a LIGHTSPEED receiver (issue #253): lights driven by PeriHub, no DPI, nothing a mouse has.
+const keyboardLights = {
+  ...wireless, name: "G515 LS TKL", kind: 0, dpi: null,
+  features: [0x8071, 0x8081, 0x8101].map((id) => ({ id, kind: 0, version: 0 })),
+  lighting: { brightness: null, effects: { zones: [{ index: 0, location: 1, effects: [] }], startup: null, shutdown: null, idle_s: 600, sleep_s: 900 }, keys: [], layout: null, raw: [], errors: [] },
+} as unknown as UnsupportedReceiverDevice;
+const lightsReceiver = (device: UnsupportedReceiverDevice = keyboardLights) =>
+  ({ ...bolt, product_id: 0xc547, bolt: false, unsupported: [device] }) as unknown as ReceiverReport;
+
 const status = (part: Partial<DeviceStatus>): DeviceStatus =>
   ({ mouse: null, g300: null, corsair: [], peripherals: [], receivers: [], qmk: [], ...part }) as DeviceStatus;
 
@@ -124,6 +133,24 @@ describe("the plan and the panel, by family", () => {
     expect(whyNot(probe({ receivers: [{ ...bolt, open_slots: [] }] }, { live: { dpi: 1000, saved_dpi: null } as LogitechLive }))).toBe(
       "settings.wizard.save.why.asleep",
     );
+  });
+
+  it("a keyboard whose lights PeriHub drives is not called read-only: it keeps its settings elsewhere (issue #253)", () => {
+    const memory = { current: { idle_s: 600, sleep_s: 900 }, pending_undo: false };
+    // It saves its startup effects and light timers from its page: the test does not cover that yet, and says so.
+    expect(whyNot(probe({ receivers: [lightsReceiver()] }, { live: { dpi: null, light_memory: memory } as unknown as LogitechLive }))).toBe(
+      "settings.wizard.save.why.lightMemory",
+    );
+    // Lights only in RAM: nothing the keyboard keeps.
+    expect(whyNot(probe({ receivers: [lightsReceiver()] }, { live: { dpi: null, light_memory: null } as unknown as LogitechLive }))).toBe(
+      "settings.wizard.save.why.lightsRam",
+    );
+    // A device PeriHub really only reads still says so.
+    const only = { ...keyboardLights, read_only: true };
+    expect(whyNot(probe({ receivers: [lightsReceiver(only)] }, { live: { dpi: null, light_memory: memory } as unknown as LogitechLive }))).toBe(
+      "settings.wizard.save.why.readOnly",
+    );
+    expect(whyNot(probe({ receivers: [lightsReceiver({ ...keyboardLights, features: [] })] }))).toBe("settings.wizard.save.why.readOnly");
   });
 
   it("the G300, another brand, a device through a receiver and a Corsair", () => {

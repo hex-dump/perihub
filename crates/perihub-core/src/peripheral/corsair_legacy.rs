@@ -31,37 +31,37 @@ const USAGE_PAGE: u16 = 0xFFC2;
 pub const K55_RGB: u16 = 0x1B3D;
 
 /// Every report is 64 bytes, sent as output report 0.
-const PACKET: usize = 64;
+pub(super) const PACKET: usize = 64;
 /// How long the keyboard has to answer a read on the interrupt endpoint, before the feature report is tried.
 const TIMEOUT: Duration = Duration::from_millis(1000);
 /// How long to wait before reading the feature report that follows a request sent as one.
 const FEATURE_WAIT: Duration = Duration::from_millis(30);
 /// ckb-next waits this long after switching the special functions.
-const SETTLE: Duration = Duration::from_millis(30);
+pub(super) const SETTLE: Duration = Duration::from_millis(30);
 
 /// Commands (the first byte of a packet).
-const SET: u8 = 0x07;
-const GET: u8 = 0x0E;
+pub(super) const SET: u8 = 0x07;
+pub(super) const GET: u8 = 0x0E;
 /// Fields (the second byte).
-const IDENT: u8 = 0x01;
+pub(super) const IDENT: u8 = 0x01;
 const SPECIAL: u8 = 0x04;
-const LIGHTING: u8 = 0x05;
+pub(super) const LIGHTING: u8 = 0x05;
 const ZONES: u8 = 0x25;
 /// Values of the special-function and lighting fields.
-const HARDWARE: u8 = 0x01;
-const SOFTWARE: u8 = 0x02;
+pub(super) const HARDWARE: u8 = 0x01;
+pub(super) const SOFTWARE: u8 = 0x02;
 /// The last argument of the software lighting packet: 3 on keyboards (ckb-next, OpenRGB).
 const KEYBOARD: u8 = 0x03;
 
 /// What the identification says the device is: 0xC0 is a keyboard, 0xC1 a mouse, 0xC2 a mousepad.
 const KIND_KEYBOARD: u8 = 0xC0;
 /// Where the identification holds what (the bytes of the packet, report number not counted).
-const AT_FIRMWARE: usize = 8;
-const AT_BOOTLOADER: usize = 10;
-const AT_VENDOR: usize = 12;
-const AT_PRODUCT: usize = 14;
-const AT_POLL: usize = 16;
-const AT_KIND: usize = 20;
+pub(super) const AT_FIRMWARE: usize = 8;
+pub(super) const AT_BOOTLOADER: usize = 10;
+pub(super) const AT_VENDOR: usize = 12;
+pub(super) const AT_PRODUCT: usize = 14;
+pub(super) const AT_POLL: usize = 16;
+pub(super) const AT_KIND: usize = 20;
 /// Bytes of the answer shown in the test report: up to the kind and the layout byte.
 const SHOWN: usize = 24;
 
@@ -105,7 +105,7 @@ pub const MODELS: &[Model] = &[Model {
     protocol: Protocol::CorsairLegacy,
 }];
 
-fn packet(bytes: &[u8]) -> [u8; PACKET] {
+pub(super) fn packet(bytes: &[u8]) -> [u8; PACKET] {
     let mut p = [0u8; PACKET];
     p[..bytes.len()].copy_from_slice(bytes);
     p
@@ -122,21 +122,21 @@ fn zones_packet(zones: &[Rgb; 3]) -> [u8; PACKET] {
 
 /// What the identification says, as the sources lay it out.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Ident {
-    firmware: u16,
-    bootloader: u16,
-    vendor: u16,
+pub(super) struct Ident {
+    pub(super) firmware: u16,
+    pub(super) bootloader: u16,
+    pub(super) vendor: u16,
     /// Little endian (ckb-next); OpenRGB reads the two bytes the other way round for keyboards, so both are kept.
-    product: u16,
-    product_swapped: u16,
-    poll_ms: u8,
-    kind: u8,
+    pub(super) product: u16,
+    pub(super) product_swapped: u16,
+    pub(super) poll_ms: u8,
+    pub(super) kind: u8,
     /// The first bytes of the answer, for the test report.
-    head: Vec<u8>,
+    pub(super) head: Vec<u8>,
 }
 
 impl Ident {
-    fn parse(a: &[u8; PACKET]) -> Self {
+    pub(super) fn parse(a: &[u8; PACKET]) -> Self {
         let word = |at: usize| u16::from_le_bytes([a[at], a[at + 1]]);
         Self {
             firmware: word(AT_FIRMWARE),
@@ -175,11 +175,11 @@ impl Ident {
 
     /// "30.08" for 0x3008: Corsair names a firmware by the hexadecimal digits of its two bytes (its K55 RGB
     /// update file is K55_App_v3008, and the keyboard's own release number reads 0x3009).
-    fn version(word: u16) -> String {
+    pub(super) fn version(word: u16) -> String {
         format!("{:x}.{:02x}", word >> 8, word & 0xFF)
     }
 
-    fn details(&self) -> Vec<(String, String)> {
+    pub(super) fn details(&self) -> Vec<(String, String)> {
         let poll = match self.poll_ms {
             0 => "not reported".to_string(),
             ms => format!("{ms} ms ({} Hz)", 1000 / u32::from(ms)),
@@ -206,7 +206,7 @@ fn identify(io: &mut Io) -> Result<Ident> {
     Ok(Ident::parse(&answer))
 }
 
-fn refused(problem: String, details: Vec<(String, String)>) -> Reading {
+pub(super) fn refused(problem: String, details: Vec<(String, String)>) -> Reading {
     Reading { details, problem: Some(problem), ..Default::default() }
 }
 
