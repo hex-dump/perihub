@@ -6,11 +6,20 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
-### New devices
-- Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
-
 ### Added
 - **YJX mice with report number `f0`: PeriHub now reads them** ([#325](https://github.com/hex-dump/perihub/issues/325)): the first report of a mouse on the YJX receiver (`a8a5:2255`) said "Changes: off (this mouse numbers its reports (f0), a format PeriHub does not send yet)" and nothing was read, since PeriHub sent only to mice without report numbers. The descriptor in the report declares report number `f0` alone (63 bytes in and out), the format of [EWEADN-GS02-Pro-Control](https://github.com/mimuruu/EWEADN-GS02-Pro-Control) (MIT), so PeriHub now sends such a mouse three reads and nothing else: the version (`f0 03`), the settings (`f0 0e a5 0b 2e 01 01 01 00 00`) and the battery (`f0 30 a5 0b 2e 01 01 01 00 00`), and shows the model name, the DPI levels and the one in use, the polling rate, the lighting mode, the lift-off distance and the battery. The mouse stays read-only: nothing is written, and any other report numbering is still left alone. The test report's transcript has every request and answer. Not known yet: whether the version command answers on these mice, and no mouse has answered these reads (the replay test uses a simulated one built from the sources).
+
+## 0.14.1 — 2026-12-16
+
+PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.
+
+### New devices
+- Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
+- Razer DeathAdder Essential (2021) confirmed on real hardware by a tester ([#323](https://github.com/hex-dump/perihub/issues/323)): now supported.
+- Razer DeathAdder V3 Pro (Wireless) confirmed on real hardware by a tester ([#327](https://github.com/hex-dump/perihub/issues/327)): now supported.
+
+### Added
+- **A system notification when a new version is out**: until now a new version showed only in the tray menu and inside the window, easy to miss with PeriHub running hidden in the tray. The background check (at start and once a day, with "Check for updates" on in Settings) now also shows a desktop notification, once per version: on Windows it says to open PeriHub or its tray menu to install it, on the Linux copies that cannot update themselves (.deb, .rpm, AppImage, Flatpak) it points to the download link in PeriHub. "Check now" in Settings shows no notification, since its answer is already on the screen. Translated into every language.
 
 ### Fixed
 - **Corsair SCIMITAR RGB: the sniper setting is named** ([#320](https://github.com/hex-dump/perihub/issues/320)): the first of the mouse's six DPI settings was shown as "DPI setting 0 (not a level)", since the written sources do not say what it is. The tester's two reports and iCUE screenshots show it is the sniper button's DPI (100 DPI with a dark light in iCUE's Device Memory Mode, then 400 DPI with the teal light of iCUE's sniper), so the page and the test report now call it "Sniper DPI".

@@ -1,0 +1,51 @@
+name: Clean test branches
+
+# Every week (tools/clean_test_branches.py): a test/… branch is deleted when all of this is so: every commit of it is in
+# the latest published release (git cherry), no open pull request has it as its head, and every issue named in the
+# "Test: #N" lines of its own commits is closed (or it names none). A branch whose work is released but whose issue
+# is still open is only listed in the run's summary, for the maintainer. main, assets, aur and confirm/… are never
+# touched. The summary names the commit of each branch it deletes, which is how to make it again.
+# By hand: Actions → Clean test branches → Run workflow. A run by hand is a dry run unless "dry_run" is unticked:
+# it lists what would be deleted and deletes nothing.
+on:
+  schedule:
+    - cron: "41 5 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only say what would be deleted
+        type: boolean
+        required: false
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: clean-test-branches
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # The schedule deletes; a run by hand deletes only when the box is unticked.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Branches
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ]; then
+            python3 -I tools/clean_test_branches.py --repo "$GITHUB_REPOSITORY" --summary "$GITHUB_STEP_SUMMARY"
+          else
+            python3 -I tools/clean_test_branches.py --repo "$GITHUB_REPOSITORY" --summary "$GITHUB_STEP_SUMMARY" --delete
+          fi

@@ -1082,7 +1082,7 @@
         {
           "name": "DeathAdder Essential (2021)",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Basilisk V3",
@@ -1137,7 +1137,7 @@
         {
           "name": "DeathAdder V3 Pro (Wireless)",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "DeathAdder V4 Pro (Wired)",
