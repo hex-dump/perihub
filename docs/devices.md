@@ -595,7 +595,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga Pro (Wired) | `1532:008f` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Viper 8KHz | `1532:0091` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo |
 | Naga X | `1532:0096` | interface 3 | 🧪 Experimental | DPI up to 18000, polling rate; brightness of scroll wheel and left side; one colour, not saved |
-| DeathAdder Essential (2021) | `1532:0098` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of logo |
+| DeathAdder Essential (2021) | `1532:0098` | interface 0 | ✅ Supported | DPI up to 6400, polling rate; brightness of logo |
 | Basilisk V3 | `1532:0099` | interface 3 | 🧪 Experimental | DPI up to 26000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Viper Mini SE (Wired) | `1532:009e` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | DeathAdder V2 Lite | `1532:00a1` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |

@@ -8,6 +8,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### New devices
 - Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
+- Razer DeathAdder Essential (2021) confirmed on real hardware by a tester ([#323](https://github.com/hex-dump/perihub/issues/323)): now supported.
 - Razer DeathAdder V3 Pro (Wireless) confirmed on real hardware by a tester ([#327](https://github.com/hex-dump/perihub/issues/327)): now supported.
 
 ### Fixed
