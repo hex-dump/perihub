@@ -138,6 +138,8 @@ pub struct AppConfig {
     pub battery: crate::battery::BatteryAlerts,
     /// PeriHub already said, the first time the window was closed, that it keeps running in the tray.
     pub close_hint_shown: bool,
+    /// The last new version a notification told about: each version is announced once, not at every start.
+    pub update_notified: Option<String>,
     /// The language of the interface (a code such as "de"), as the window last told: the tray and the
     /// notifications speak it even when no window is open.
     pub language: Option<String>,
@@ -165,6 +167,7 @@ impl Default for AppConfig {
             read_only: false,
             battery: Default::default(),
             close_hint_shown: false,
+            update_notified: None,
             language: None,
         }
     }
