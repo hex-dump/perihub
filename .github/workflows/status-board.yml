@@ -4,9 +4,13 @@ name: Status board
 # request grouped by where it stands (in the latest release, coming in the next one, test build, being written,
 # needs a recording). Remade when an issue, a release or main's catalogue changes, and once a day; the issue is
 # edited only when something moved. The first run makes it, pins it and locks it (people talk in their own issues).
+# It also lists the issues that share a USB id, and the open issues waiting on the maintainer (the last comment by a
+# person is not the maintainer's), so a new comment starts it too; the days of that list move once a day.
 on:
   issues:
     types: [opened, closed, reopened, labeled, unlabeled, edited]
+  issue_comment:
+    types: [created]
   release:
     types: [published]
   push:
@@ -35,6 +39,7 @@ jobs:
           ref: main
           sparse-checkout: |
             tools/status_board.py
+            tools/notify.py
             tools/triage.py
             tools/platforms.py
             tools/upstream-seen.json

@@ -12,8 +12,9 @@ permissions:
 jobs:
   entry:
     name: CHANGELOG entry
-    # Old bot pull requests (bot/*) change no code.
-    if: ${{ !startsWith(github.head_ref, 'bot/') && !contains(github.event.pull_request.labels.*.name, 'no changelog') }}
+    # Old bot pull requests (bot/*) change no code, and the confirm workflow's (confirm/*) bot writes the CHANGELOG line
+    # itself.
+    if: ${{ !startsWith(github.head_ref, 'bot/') && !startsWith(github.head_ref, 'confirm/') && !contains(github.event.pull_request.labels.*.name, 'no changelog') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

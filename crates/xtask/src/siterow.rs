@@ -144,6 +144,86 @@ fn remove_old_rows(html: &str, name: &str) -> String {
     html
 }
 
+/// A row of the Supported group as `row` writes it: what it takes to write it again.
+#[derive(Debug, PartialEq, Eq)]
+struct Written {
+    brand: String,
+    /// As it is in `data-models`, escaped.
+    name: String,
+    kind: Kind,
+    os: Option<String>,
+}
+
+fn unescape(text: &str) -> String {
+    text.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// The Supported group of `html`.
+fn supported_group(html: &str) -> Result<&str, String> {
+    let start = html.find(GROUP).ok_or_else(|| format!("{PATH}: no Supported group"))?;
+    let end = html[start + GROUP.len()..].find(GROUP_START).map_or(html.len(), |i| start + GROUP.len() + i);
+    Ok(&html[start..end])
+}
+
+/// The text between `open` and the next `close` in `text`.
+fn between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
+    let from = text.find(open)? + open.len();
+    Some(&text[from..from + text[from..].find(close)?])
+}
+
+/// The rows of the Supported group that `row` wrote (one model, "Tested on a real mouse, on Linux."), with the
+/// brand of the block they are in. Rows written by hand are not among them.
+fn written_rows(html: &str) -> Result<Vec<Written>, String> {
+    let group = supported_group(html)?;
+    let mut rows = Vec::new();
+    for block in group.split(BLOCK).skip(1) {
+        let brand = between(block, NAME, "</span>")
+            .map(unescape)
+            .ok_or_else(|| format!("{PATH}: a brand block has no brand-name"))?;
+        for tr in block.split("<tr class=\"dev\"").skip(1) {
+            let tr = tr.split("</tr>").next().unwrap_or(tr);
+            let (Some(name), Some(sub), Some(does)) = (
+                between(tr, "data-models=\"", "\""),
+                between(tr, "<span class=\"dev-sub\">", "</span>"),
+                between(tr, "<span class=\"dev-does\">", "</span>"),
+            ) else {
+                continue;
+            };
+            let Some(rest) = does.strip_prefix("Tested on a real ") else { continue };
+            let (word, os) = match rest.strip_suffix('.').and_then(|r| r.split_once(", on ")) {
+                Some((word, os)) => (word, Some(os.to_string())),
+                None => (rest.strip_suffix('.').unwrap_or(rest), None),
+            };
+            let kind = match word {
+                "mouse" => Kind::Mouse,
+                "keyboard" => Kind::Keyboard,
+                "receiver" => Kind::Receiver,
+                _ => continue,
+            };
+            if name.contains('|') || kind_word(kind) != sub.to_lowercase() {
+                continue;
+            }
+            rows.push(Written { brand: brand.clone(), name: name.to_string(), kind, os });
+        }
+    }
+    Ok(rows)
+}
+
+/// `current` (the page as it is on main, with the rows of a branch that were merged into it) with the rows the
+/// branch added to the Supported group written again: the ones `branch` has and `base` (the page at the merge
+/// base) had not. `confirm` writes a row the same way, so two confirmations that touch the same lines of the page need
+/// no hand merge. A row that is there already, or is not one `confirm` wrote, is left alone.
+pub fn carry_rows(base: &str, branch: &str, current: &str) -> Result<String, String> {
+    let known: Vec<String> = written_rows(base)?.into_iter().map(|r| r.name).collect();
+    let mut html = current.to_string();
+    for row in written_rows(branch)? {
+        if !known.contains(&row.name) {
+            html = add_row(&html, &row.brand, &unescape(&row.name), row.kind, row.os.as_deref())?;
+        }
+    }
+    Ok(html)
+}
+
 fn add_supported_row(html: &str, brand: &str, name: &str, kind: Kind, os: Option<&str>) -> Result<String, String> {
     let group_start = html.find(GROUP).ok_or_else(|| format!("{PATH}: no Supported group"))?;
     let group_end =
@@ -346,5 +426,64 @@ mod tests {
         assert_eq!(os_of_report("### Operating system\n\nmacOS 15\n"), Some("macOS"));
         assert_eq!(os_of_report("### Operating system\n\n_No response_\n"), None);
         assert_eq!(os_of_report("nothing"), None);
+    }
+
+    #[test]
+    fn the_rows_of_a_branch_are_written_again_on_a_page_that_moved() {
+        // The branch confirmed a Razer mouse (and a new brand); main has meanwhile confirmed another model.
+        let branch = add_row(
+            &add_row(HTML, "Razer", "Viper Test", Kind::Mouse, Some("Linux")).unwrap(),
+            "Glorious",
+            "Model O",
+            Kind::Mouse,
+            None,
+        )
+        .unwrap();
+        let main = add_row(HTML, "Razer", "Naga Test", Kind::Mouse, Some("Windows")).unwrap();
+        let out = carry_rows(HTML, &branch, &main).unwrap();
+        let g = group(&out);
+        for wanted in ["Viper Test", "Naga Test", "Model O"] {
+            assert_eq!(g.matches(&format!("data-models=\"{wanted}\"")).count(), 1, "{wanted}: {g}");
+        }
+        assert!(g.contains("Naga Trinity, DeathAdder Chroma, Naga Test, Viper Test</span>"), "{g}");
+        assert!(
+            g.contains("Tested on a real mouse, on Linux.</span>") && g.contains("Tested on a real mouse, on Windows.")
+        );
+        // Every row is closed: the block count and the row count agree.
+        assert_eq!(out.matches("<tr class=\"dev\"").count(), out.matches("</tr>").count());
+        // The same page whichever order the two confirmations came in, and a second pass changes nothing.
+        let other = add_row(
+            &add_row(&main, "Razer", "Viper Test", Kind::Mouse, Some("Linux")).unwrap(),
+            "Glorious",
+            "Model O",
+            Kind::Mouse,
+            None,
+        )
+        .unwrap();
+        assert_eq!(out, other);
+        assert_eq!(carry_rows(HTML, &branch, &out).unwrap(), out);
+        // Nothing to carry: the page stays as it is. A row the base had is not brought back.
+        assert_eq!(carry_rows(HTML, HTML, &main).unwrap(), main);
+        assert_eq!(carry_rows(&branch, &branch, &main).unwrap(), main);
+    }
+
+    #[test]
+    fn rows_written_by_hand_are_not_carried() {
+        // The rows of the real page were edited by hand as much as written by confirm (a sentence about what the
+        // device does comes before "Tested on a real mouse"): only the ones in the shape confirm writes are
+        // found, with the brand of their block.
+        let page = add_row(HTML, "Razer", "Viper Test", Kind::Mouse, Some("Linux")).unwrap();
+        assert_eq!(written_rows(&page).unwrap().len(), written_rows(HTML).unwrap().len() + 1);
+        let edited = page.replace(
+            "<span class=\"dev-does\">Tested on a real mouse, on Linux.",
+            "<span class=\"dev-does\">Lighting. Tested on a real mouse, on Linux.",
+        );
+        assert_eq!(written_rows(&edited).unwrap().len(), written_rows(HTML).unwrap().len());
+        let written = written_rows(&add_row(HTML, "Razer", "A &b", Kind::Receiver, Some("macOS")).unwrap()).unwrap();
+        let mine = written.iter().find(|r| r.name == "A &amp;b").unwrap();
+        assert_eq!(
+            *mine,
+            Written { brand: "Razer".into(), name: "A &amp;b".into(), kind: Kind::Receiver, os: Some("macOS".into()) }
+        );
     }
 }

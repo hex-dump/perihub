@@ -9,11 +9,19 @@
 # an issue that is still open. Conflicts are solved only where there is one right answer: the generated files are
 # taken from main and written again by cargo xtask gen, the files with generated blocks keep the lines of both
 # sides (the blocks are then written again), and CHANGELOG.md is main's with the branch's own entries moved to
-# "## Unreleased" (tools/changelog_carry.py: a device on a test branch is in no release yet). Any other conflict, or a gen that fails, leaves the
-# branch alone and is listed at the end (exit 1), for a person.
+# "## Unreleased" (tools/changelog_carry.py: a device on a test branch is in no release yet): the merge itself is
+# in tools/merge-main.sh, which tools/refresh-confirm-prs.sh uses too. Any other conflict leaves the branch alone
+# and is listed at the end, for a person.
 # With --push the merge is pushed and the branch's test build started (a push made with GITHUB_TOKEN does not start
 # it by itself; with a personal token it would, so this is only for the workflow). Without it nothing leaves this
 # clone. Needs git, gh (GH_TOKEN), cargo; works on a detached HEAD and leaves it as it found it.
+#
+# What counts as a failure: a branch whose merge conflicts where there is no right answer (the old test branches
+# of a device nobody finished, which conflict at every release) is a state, not an error: it is named in the log
+# ("NEEDS A PERSON", which the workflow turns into a warning and a line of the summary) and the run still succeeds.
+# A branch whose commits are all in main already (git cherry shows no "+": it was merged, rebased or cherry-picked)
+# is left alone with a log line: merging main into it is pointless. Anything else that goes wrong (git, the
+# CHANGELOG lint, cargo xtask gen, the push, starting the build) is "FAILED" and the exit code is 1.
 set -euo pipefail
 
 push=false
@@ -27,26 +35,21 @@ for arg in "$@"; do
 done
 repo=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 
-# Written whole by cargo xtask gen, and the files it writes blocks of (crates/xtask).
-whole=(site/devices.json packaging/linux/70-perihub.rules app/preview/data.json app/src/lib/devices.generated.json)
-lines_of_both=(README.md docs/devices.md site/index.html packaging/linux/io.github.hex_dump.perihub.metainfo.xml)
-in_list() { local f=$1; shift; for x in "$@"; do [ "$x" = "$f" ] && return 0; done; return 1; }
-
-# The helper as it is here, whatever the branches have.
-helpers=$(mktemp -d)
-cp "$(dirname "$0")/changelog_carry.py" "$(dirname "$0")/release.py" "$helpers/"
+source "$(dirname "$0")/merge-main.sh"
+merge_init
 
 git fetch --quiet --no-tags origin "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/test/*:refs/remotes/origin/test/*"
-start=$(git rev-parse HEAD)
-trap 'git merge --abort 2>/dev/null || true; git checkout --quiet --detach "$start"; rm -rf "$helpers"' EXIT
 
-BOT_GIT=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
-
-refreshed=() skipped=() failed=()
+refreshed=() skipped=() conflicts=() failed=()
 for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/test/); do
   [ -n "$only" ] && [ "$branch" != "$only" ] && continue
   if git merge-base --is-ancestor origin/main "origin/$branch"; then
     skipped+=("$branch: has main already")
+    continue
+  fi
+  # No commit of its own is missing from main (by patch, so a rebased or cherry-picked one counts): nothing to test.
+  if ! git cherry origin/main "origin/$branch" | grep -q '^+'; then
+    skipped+=("$branch: all its commits are in main already")
     continue
   fi
   waiting=()
@@ -59,70 +62,14 @@ for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/orig
     continue
   fi
 
-  git checkout --quiet --detach "origin/$branch"
-  if ! git "${BOT_GIT[@]}" merge --quiet --no-ff --no-commit origin/main > "$helpers/merge.log" 2>&1; then
-    if ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
-      tail -n 20 "$helpers/merge.log" >&2
-      failed+=("$branch: git merge failed")
-      continue
-    fi
-    unsolved=()
-    while IFS= read -r f; do
-      [ -z "$f" ] && continue
-      if [ "$f" = CHANGELOG.md ]; then
-        continue  # written below, from the three versions
-      elif in_list "$f" "${whole[@]}"; then
-        git checkout --quiet --theirs -- "$f"
-      elif in_list "$f" "${lines_of_both[@]}"; then
-        tmp=$(mktemp -d)
-        git show ":1:$f" > "$tmp/base" 2>/dev/null || : > "$tmp/base"
-        git show ":2:$f" > "$tmp/ours"
-        git show ":3:$f" > "$tmp/theirs"
-        git merge-file --union -p "$tmp/ours" "$tmp/base" "$tmp/theirs" > "$f" || true
-        rm -rf "$tmp"
-      else
-        unsolved+=("$f")
-        continue
-      fi
-      git add -- "$f"
-    done < <(git diff --name-only --diff-filter=U)
-    if [ ${#unsolved[@]} -gt 0 ]; then
-      git merge --abort
-      failed+=("$branch: conflicts in ${unsolved[*]}")
-      continue
-    fi
-  fi
-  if ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
-    failed+=("$branch: merge left no MERGE_HEAD")
-    continue
-  fi
-  # If everything except CHANGELOG.md is already in main (e.g. merged or cherry-picked via another branch),
-  # there is nothing left on this test branch to build.
-  if git diff --quiet origin/main -- . ':!CHANGELOG.md'; then
-    git merge --abort 2>/dev/null || git reset --quiet --hard
-    skipped+=("$branch: already in main")
-    continue
-  fi
-  # CHANGELOG.md, conflict or not: main's, with the branch's entries under Unreleased.
-  mb=$(git merge-base origin/main "origin/$branch")
-  git show "$mb:CHANGELOG.md" > "$helpers/base.md"
-  git show "origin/main:CHANGELOG.md" > "$helpers/main.md"
-  git show "origin/$branch:CHANGELOG.md" > "$helpers/branch.md"
-  python3 "$helpers/changelog_carry.py" "$helpers/base.md" "$helpers/main.md" "$helpers/branch.md" > CHANGELOG.md
-  git add CHANGELOG.md
-  if ! python3 tools/release.py lint > /dev/null 2>&1; then
-    git merge --abort 2>/dev/null || git reset --quiet --hard
-    failed+=("$branch: CHANGELOG.md does not pass the lint after the merge")
-    continue
-  fi
-  if ! cargo xtask gen > "$helpers/gen.log" 2>&1; then
-    # Its end, for the person who takes over (to stderr: the summary lists only the outcomes).
-    tail -n 30 "$helpers/gen.log" >&2
-    git merge --abort 2>/dev/null || git reset --quiet --hard
-    failed+=("$branch: cargo xtask gen failed after the merge")
-    continue
-  fi
-  git add -u
+  rc=0
+  merge_main_into "$branch" test || rc=$?
+  case $rc in
+    0) ;;
+    1) conflicts+=("$branch: $merge_why"); continue ;;
+    3) skipped+=("$branch: $merge_why"); continue ;;
+    *) failed+=("$branch: $merge_why"); continue ;;
+  esac
   git "${BOT_GIT[@]}" \
     commit --quiet --no-verify -m "Merge main into $branch: a test build with the latest release (${waiting[*]})"
   if $push; then
@@ -135,5 +82,6 @@ done
 
 for s in "${refreshed[@]}"; do echo "refreshed: $s"; done
 for s in "${skipped[@]}"; do echo "left as it is: $s"; done
-for s in "${failed[@]}"; do echo "NEEDS A PERSON: $s"; done
+for s in "${conflicts[@]}"; do echo "NEEDS A PERSON: $s"; done
+for s in "${failed[@]}"; do echo "FAILED: $s"; done
 [ ${#failed[@]} -eq 0 ]
