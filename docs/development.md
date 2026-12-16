@@ -164,7 +164,11 @@ memory format PeriHub does not write, and anything confirmed already. Otherwise 
 backup, read-back, undo) for now. With `--report FILE` (the text of the issue), the transcript at the
 end of its test report also becomes a replay fixture ([replay.md](replay.md)) when it is whole, read-only
 and the device's own; its `expect` holds only what the confirmation is about, and the values the tester
-confirmed are added by hand.
+confirmed are added by hand. A confirmation must not break a test, since the workflow runs them before it pushes: in
+`cargo test`, the mouse code reads a fixed set of tested memory formats (`TESTED_MEMORY_FOR_TESTS` in `mouse.rs`), not
+`confirmed::MEMORY`, so the mouse tests and the replays of the transcripts give the same result whatever is confirmed
+today. A test that needs a format nobody saved to takes one outside that set; the tests of `xtask` that edit files work on
+text of their own (`siterow_fixture.html`, strings), not on the live site.
 
 The same happens by itself for a clean report: `tools/triage.py` (run on every new issue) says a test
 report confirms something only if it was made by the app (first line `PeriHub X.Y.Z on …`, from the
@@ -192,8 +196,12 @@ it is the maintainer's one click. A new device goes into main and the next relea
 waiting for a tester, so this is the normal case; a device that only a test branch has (a test build made it
 available before it was merged) takes that branch as the base (input `branch`): the confirmation is pushed to
 the branch itself and the pull request from it to main is opened, or the one open already is reused
-(`tools/test-branch-devices.sh` lists the devices of the test branches). A pull request opened with `GITHUB_TOKEN` does not start CI, which
-main's ruleset requires: close and reopen it. If Actions may not create pull requests in the
+(`tools/test-branch-devices.sh` lists the devices of the test branches). A push or a pull request made with `GITHUB_TOKEN` starts no CI, which
+main's ruleset requires: after pushing, the workflow starts CI on the branch itself (`gh workflow run ci.yml --ref <branch>`,
+a `workflow_dispatch` run, also for a confirmation pushed onto a `test/…` branch), so the pull request's checks come from that run
+on the head commit and nobody has to push an empty commit; the Changelog check skips `confirm/*` pull requests (the
+bot writes the CHANGELOG line). When the repository has no `## Unreleased` section (right after a release),
+`cargo xtask confirm` makes it above the newest version, with `### New devices`. If Actions may not create pull requests in the
 repository, it pushes the branch and comments with the link to open it. To run it by hand:
 **Actions → Confirm a device → Run workflow** with the issue number. `tools/test_triage.py` tests the
 decision.
@@ -278,7 +286,7 @@ where `DIR` holds the five installers of the release.
 | Workflow | When | What it does |
 |---|---|---|
 | CI | every push and pull request | tests, formatting, clippy, generated files, CHANGELOG sections; dependency licenses and advisories (`deny.toml`, `tools/check_npm_licenses.py`) |
-| Changelog | pull requests | a change to what PeriHub does needs a CHANGELOG line, or the `no changelog` label |
+| Changelog | pull requests (not `bot/*` or `confirm/*`) | a change to what PeriHub does needs a CHANGELOG line, or the `no changelog` label |
 | Test build | every push to `test/…`, or by hand; for early testing, nothing waits for it | Windows installer, AppImage, .deb and Flatpak as run artifacts, which know their branch and commit (`PERIHUB_BUILD`, shown in the test report's first line; the Flatpak build tries twice); then one comment with the run link on each open issue the branch's commits name (`#30`), unless one already has it |
 | Tag a release | by hand, on main | tags the version once CI is green, starts Release |
 | Release | the tag | builds without the signing key, signs the update files in a separate job (see The signing key), draft release, signature and `latest.json` checks, `SHA256SUMS.txt`, notes from CHANGELOG.md; publishing opens an Announcements discussion; calls Microsoft Store package |
@@ -289,7 +297,7 @@ where `DIR` holds the five installers of the release.
 | Triage | a new issue | answers requests (the device's level; "ready to add" when a project documents it or its descriptors show the collection of a family PeriHub has a driver for, `tools/platforms.py`; else "needs captures" with what was checked), asks old test reports to retry, labels brand and kind; a clean test report starts Confirm a device, and an id that can be added without a person starts Auto-add a device |
 | Refresh test branches | a release is published, or by hand (one `test/…` branch or all) | every `test/…` branch whose own commits name an open issue with `Test: #N` gets main merged in (`tools/refresh-test-branches.sh`: generated files from main and `cargo xtask gen`, files with generated blocks keep both sides' lines, the branch's CHANGELOG entries move under Unreleased with `tools/changelog_carry.py`), then its Test build is started, whose notify job posts the new link and deletes the old one. A branch with any other conflict is left alone and named in the run's summary (the run fails) |
 | Auto-add a device | triage when a request is "ready to add" with an id that can be added without a person, or by hand (`issue`, `usb`, and `family` for a request whose collection matches but has no report descriptor) | two ways (`tools/auto_add.py`): OpenRazer's mice (`tools/triage.py` `MECHANICAL`, `GENERATORS`): the id goes in `tools/auto-add.json` and `tools/openrazer_facts.py` writes the table from the source at the commit the table names; a sibling id of a family whose configuration collection and reports the request shows (`tools/platforms.py`, checked again from the issue): the id goes into the family's table in its driver, read only, named after the request's Device model, and keeps the family's Linux rule. Then `cargo xtask gen`, a line under New devices in CHANGELOG.md, the checks, and the commit (`Test: #N`) on `test/auto-VVVV-PPPP`; the branch is pushed, Test build is started by hand (a push made with the workflow token starts nothing), and a pull request to main (not a draft) is opened for the maintainer to merge after CI (close and reopen it: a pull request opened by a workflow starts no CI), so the device is in the next release; a clean test report makes it supported. If it cannot be written or a check fails, nothing is commented and the issue gets the label `needs maintainer`. Nothing is pushed to main |
-| Confirm a device | triage, or by hand | `cargo xtask confirm` for the report in an issue, checks, and a pull request that makes the device supported; for a device only on a `test/…` branch, the commit goes to that branch and the pull request is from it to main |
+| Confirm a device | triage, or by hand | `cargo xtask confirm` for the report in an issue, checks, and a pull request that makes the device supported; for a device only on a `test/…` branch, the commit goes to that branch and the pull request is from it to main; then CI is started on the pushed branch by hand (`gh workflow run ci.yml`, a `workflow_dispatch` run), since a push or pull request made with `GITHUB_TOKEN` starts none |
 | Status board | issues, releases, main's catalogue, daily, or by hand | `tools/status_board.py` keeps the pinned, locked issue "Device support: where every request stands": every open device request grouped by where it stands (latest release, next release, test build, being written, needs a recording), edited only when something moved |
 | Reminders | every day | `tools/remind.py`: a reminder when an author has not answered the maintainer's question or request (`asks()` in `tools/notify.py`: a question mark, "if you can …", "it would help …", "tell me …", "paste the report here" …) for 7 days (device requests, test reports and unlabeled issues). Where closing is surely right it says so; a reminder sent when it was not (test branch, unsafe label) is followed by one more with the warning once it is, never more than two, and the issue is closed as "not planned" with the label `no answer` 14 days after the question and at least 7 after that warning. Only then: the label `waiting for reporter`, no label but device request, test report, needs captures, mouse, keyboard, question and `brand: …` (so never `ready to add`, `needs maintainer`, `keep open`, bugs, packaging), no open pull request or `test/…` branch names it, not the maintainer's own. When its author comments, Waiting for reporter reopens it |
 | Waiting for reporter | a new comment on an issue | the label `waiting for reporter` when the maintainer asks something, removed when the reporter answers |

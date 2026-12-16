@@ -114,6 +114,38 @@ class Sync(unittest.TestCase):
                 release.metainfo_sync(METAINFO)
 
 
+class Lint(unittest.TestCase):
+    """The shape `cargo xtask confirm` gives a CHANGELOG that has no "## Unreleased" (right after a release)."""
+
+    MADE = """# Changelog
+
+<!-- sections -->
+
+## Unreleased
+
+### New devices
+- X confirmed.
+
+## 1.2.0 — 2026-03-02
+
+The second release.
+
+### Added
+- a thing
+"""
+
+    def lint(self, text: str):
+        with with_changelog(text), mock.patch.object(release, "check_metainfo"):
+            release.lint()
+
+    def test_an_unreleased_section_with_only_new_devices_and_no_summary_passes(self):
+        self.lint(self.MADE)
+
+    def test_new_devices_must_come_before_the_other_sections(self):
+        with self.assertRaises(SystemExit):
+            self.lint(self.MADE.replace("### New devices\n- X confirmed.", "### Added\n- a\n\n### New devices\n- X confirmed."))
+
+
 class Repository(unittest.TestCase):
     def test_the_metadata_of_this_repository_lists_the_version_being_built(self):
         text = release.METAINFO.read_text(encoding="utf-8")
