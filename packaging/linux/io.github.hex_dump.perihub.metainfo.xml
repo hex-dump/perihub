@@ -444,6 +444,11 @@
   </provides>
 
   <releases>
+    <release version="0.14.1" date="2026-12-16">
+      <description>
+        <p>PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-12-15">
       <description>
         <p>The Razer DeathAdder V3 Pro and DeathAdder V3 HyperSpeed now work over their wireless dongle and the Corsair SCIMITAR RGB mouse is new, all experimental; the Razer DeathAdder Chroma, the DeathAdder V3 Pro on its cable, the Artery W669 and the Logitech G604 over Bluetooth are now confirmed by testers. Settings can search and filter the supported devices, the MX Master 3S For Business records the wheel and button controls a tester tried, and EVision keyboards ship their first verified LED map. The Glorious Model O Eternal reads its DPI levels right, a Bluetooth mouse another program is using is no longer called asleep, and test reports name firmware entries without a name; the updater signing key never touches the disk, and the website gains a page per brand, two guides and a press kit.</p>

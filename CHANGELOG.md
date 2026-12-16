@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.14.1 — 2026-12-16
+
+PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.
 
 ### New devices
 - Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
