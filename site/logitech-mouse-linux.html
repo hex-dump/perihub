@@ -81,7 +81,7 @@
             <p class="level-note">On Linux the G502 HERO is tested. The G502 X Wireless and the G300 were confirmed by users on Windows; nobody has saved to either on Linux yet. A G502 X Wireless read on Linux had a newer firmware whose memory format PeriHub cannot write yet, so it stays read-only.</p>
           </li>
           <li class="level lv-dep">
-            <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse <span class="count">28</span></h3>
+            <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse <span class="count">29</span></h3>
             <p class="level-means">Set by the memory format each mouse reports.</p>
             <ul class="models">
               <li><a href="%%ROOT%%devices/logitech-g-pro.html">G Pro</a></li>
@@ -91,7 +91,7 @@
               <li><a href="%%ROOT%%devices/logitech-g305.html">G305</a></li>
               <li><a href="%%ROOT%%devices/logitech-g604.html">G604</a></li>
             </ul>
-            <p class="level-note">The G604 over Bluetooth is read only; use its LIGHTSPEED receiver to change it. Unifying receivers need an optional udev rule on Linux, because what you type on keyboards paired to them uses the same interface; Solaar's own rule already opens it.</p>
+            <p class="level-note">The G604 has tester-confirmed Bluetooth saves on Windows (issue #43); the wireless safeguards remain. Format 5 was confirmed on Linux via the G502 X PLUS cable (issue #149). The G203 LIGHTSYNC (046d:c092) retained a saved DPI after reconnecting on Linux (issue #326). Unifying receivers need an optional udev rule on Linux, because what you type on keyboards paired to them uses the same interface; Solaar's own rule already opens it.</p>
           </li>
         </ol>
       </div>

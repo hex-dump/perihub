@@ -58,7 +58,7 @@ LEVELS = {
         "dep",
         "Supported, experimental or read-only, by the memory each mouse reports.",
     ),
-    "supported": ("Supported", "ok", "Tested on real hardware: everything on its page works."),
+    "supported": ("Supported", "ok", "Tested on real hardware: see the device page for what was confirmed."),
     "recognized": ("Recognized", "ro", "Recognized, but PeriHub sends nothing to it yet."),
 }
 # The apps the main page names as the ones PeriHub replaces.
@@ -79,6 +79,15 @@ TESTED_ON = {
     "devices/logitech-g502-hero.html": "on Windows and on Linux",
     # Issues #15 and #39. On Linux, #125 read one whose firmware moved to a memory format PeriHub cannot write yet.
     "devices/logitech-g502-x-wireless.html": "on Windows (nobody has saved to one on Linux yet)",
+    "devices/corsair-scimitar-rgb.html": "on Windows (DPI write, restore and timed undo; no reconnect test)",
+    "devices/corsair-scimitar-elite-wireless-se.html": "on Windows through its wireless receiver",
+    "devices/razer-deathadder-chroma.html": "on Windows over USB",
+    "devices/razer-deathadder-essential-2021.html": "on Windows over USB",
+    "devices/razer-deathadder-v3-pro-wired.html": "on Windows over USB, ID 1532:00b6",
+    "devices/razer-deathadder-v3-pro-wireless.html": "on Windows through its own dongle, ID 1532:00b7",
+    "devices/logitech-g213-prodigy.html": "on Windows",
+    "devices/evision-rgb-keyboard-320f-5064.html": "on Windows on a Glorious GMMK TKL RGB",
+    "devices/artery-w669-keyboard-2e3c-c365.html": "on Windows",
     "devices/logitech-g300.html": "on Windows (nobody has tried one on Linux yet)",  # issue #21
     # Issue #97: the report read it; nobody has reported a change yet, so the page does not say everything works.
     "devices/steelseries-rival-700-rival-710.html": "on Windows, where a user's report found and read it without errors. Nobody has reported a DPI or polling rate change on it yet, nor tried one on Linux",
@@ -143,7 +152,7 @@ MEMORY_SEEN = {
     (1, 256): "G502 Proteus Core",
     (2, 256): "G502 HERO",
     (3, 255): "G502 X Wireless",
-    (4, 255): "G903 HERO",
+    (4, 255): "G502 X",
     (5, 255): "G502 X PLUS",
 }
 
@@ -370,11 +379,9 @@ def lead_text(m: dict) -> str:
     full, kind = esc(full_name(m)), m["kind"]
     if m["level"] == "supported":
         where = TESTED_ON.get(m["page"])
-        if where and ". " in where:  # tested only in part: it says what
-            return f"PeriHub supports the {full}: it was tested on real hardware {where}."
         if where:
-            return f"PeriHub supports the {full}: it was tested on real hardware {where}, and everything PeriHub offers for it works."
-        return f"PeriHub supports the {full}: it was tested on real hardware, and everything PeriHub offers for it works."
+            return f"PeriHub supports the {full}: it was tested on real hardware {where}."
+        return f"PeriHub supports the {full}: it was tested on real hardware."
     if m["level"] == "by_memory_format":
         return (
             f"PeriHub recognizes the {full}, a Logitech G mouse with onboard memory. Whether it is supported, experimental or "
@@ -1405,6 +1412,8 @@ def main() -> None:
     check_lgs_guide(all_models)
     counts = article_counts(all_models)
     values["MEMORY_MATRIX"] = memory_matrix(tested)
+    values["RAZER_MICE"] = counts["razer_mice"]
+    values["RAZER_KEYBOARDS"] = counts["razer_keyboards"]
     # The Corsair page counts its models from devices.json, in English and in its translations.
     corsair = [m for m in all_models if m["brand"] == "Corsair"]
     for kind, key in (("mouse", "MICE"), ("keyboard", "KEYBOARDS"), ("receiver", "RECEIVERS")):

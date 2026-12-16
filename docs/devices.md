@@ -8,7 +8,7 @@ anything to a device it does not recognize.
 
 | Level | What PeriHub does |
 |---|---|
-| ✅ **Supported** | Everything works, tested on real hardware. |
+| ✅ **Supported** | Tested on real hardware; see the report for the connection and features confirmed. |
 | 🧪 **Experimental** | Recognized, not tested yet. PeriHub reads it, and you can make experimental changes at your own risk (see each section). |
 | 👁 **Read-only** | Recognized, not tested yet. PeriHub reads it and changes nothing. |
 
@@ -293,9 +293,9 @@ offered, and the connection refuses anything but reads. The test report has ever
 
 ## Corsair
 
-🧪 Experimental: <!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->23<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
+<!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->23<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
 the wireless ones also through their receiver (Slipstream `1ba6`, `1bdc`, `2b00`, and the older
-HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2).
+HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). The SCIMITAR ELITE WIRELESS SE is supported (issue #239); the other newer models remain experimental.
 
 - PeriHub reads the firmware, polling rate and DPI.
 - **Experimental lighting**, for the session only: one colour on every LED or key, at your own risk.
@@ -356,7 +356,7 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 
 ### Corsair SCIMITAR RGB (older protocol)
 
-🧪 Experimental: nobody has tried PeriHub on one yet ([issue #298](https://github.com/hex-dump/perihub/issues/298)).
+✅ Supported: onboard DPI write/read-back, restoration and timed undo confirmed on Windows ([issue #320](https://github.com/hex-dump/perihub/issues/320)). Reconnect persistence and lighting writes were not covered by this test.
 The SCIMITAR RGB (`1b1c:1b1e`) speaks the same older protocol as the K55 RGB, with its own requests, described in
 [protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE that a tester
 published, and from facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
@@ -365,8 +365,7 @@ published, and from facts in [ckb-next](https://github.com/ckb-next/ckb-next) an
 - PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
   profile (X and Y, the colour of the DPI light, which are on) and the stage in use, and keeps the page read-only,
   with the reason, if any of it does not look as documented.
-- **The DPI of stages 1 to 5** can be changed, as an experimental feature behind the No warranty box, with a read-back
-  and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
+- **The DPI of stages 1 to 5** can be changed with a read-back and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
 - **The lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
   them; which light is which is not documented) or for the whole mouse, and who controls the lighting (PeriHub, or the
   mouse itself). The mouse cannot report its lighting, so PeriHub cannot show it, check a change or undo one.
@@ -519,7 +518,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-🧪 Experimental: <!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). Nobody has tried PeriHub on one yet. Their protocol
+<!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -535,8 +534,8 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
   these mice cannot be read back, so PeriHub cannot show it, check the colour or put the effect from
   before back, and the warning stays on screen. Nobody has checked yet how long the colour lasts or
   what comes back after the mouse is unplugged. PeriHub never stores a lighting effect on them.
-- Their wireless receivers and docks are left out, since some can be shared with a keyboard: use
-  the USB cable. Not offered yet: DPI stages, lighting effects, buttons, battery.
+- Other wireless receivers and docks are left out, since some can be shared with a keyboard. Use
+  a listed connection. Not offered yet: DPI stages, lighting effects and buttons; battery is shown where reported.
 
 <!-- generated: table razer -->
 | Mouse | USB ID | Opened on Linux | Level | What PeriHub changes |
@@ -1045,11 +1044,10 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 
 ## Wraith W60
 
-🧪 Experimental, on Windows only for now: read on a real W60 (`2e3c:c368`, firmware V3.22.19, [issue #35](https://github.com/hex-dump/perihub/issues/35)) and on a W669 keyboard (`2e3c:c365`, model `YC75WproHEARGB`, firmware V3.22.02, [issue #254](https://github.com/hex-dump/perihub/issues/254)). `2e3c:c365` is the shared USB ID of other keyboards on the same Artery/W669 platform (such as the AULA WIN60 HE and the X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)), whose configuration collection matches byte-for-byte. Described in [protocols/wraith-he.md](protocols/wraith-he.md)
+On Windows only for now: W60 remains experimental and W669 is supported (brightness write, restore and timed undo confirmed in [issue #301](https://github.com/hex-dump/perihub/issues/301)). Read on a real W60 (`2e3c:c368`, firmware V3.22.19, [issue #35](https://github.com/hex-dump/perihub/issues/35)) and on a W669 keyboard (`2e3c:c365`, model `YC75WproHEARGB`, firmware V3.22.02, [issue #254](https://github.com/hex-dump/perihub/issues/254)). `2e3c:c365` is the shared USB ID of other keyboards on the same Artery/W669 platform (such as the AULA WIN60 HE and the X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)), whose configuration collection matches byte-for-byte. Described in [protocols/wraith-he.md](protocols/wraith-he.md)
 from [AulaControl](https://github.com/sgtflixy/AulaControl) (Apache-2.0): no code was copied. PeriHub reads the model,
 the firmware version, the firmware date and the key and side lighting, and changes the lighting of both zones: the effect
-(14 of AulaControl's list), speed, brightness, both colours, direction and full colour. Nobody has tried a change on a
-keyboard yet: it needs the No warranty box, is read back, and is undone after 15 seconds unless you keep it. Whether the lighting survives
+(14 of AulaControl's list), speed, brightness, both colours, direction and full colour. The W669 brightness was tested; other lighting changes need further confirmation. Changes are read back and undone after 15 seconds unless you keep them. Whether the lighting survives
 unplugging is not known (the vendor's page has no save), so it is treated as kept by the keyboard.
 
 - Left out: per-key colours and the Custom effect, actuation and rapid trigger, SOCD, key remapping and the polling rate.
