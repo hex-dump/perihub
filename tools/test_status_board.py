@@ -75,5 +75,73 @@ class Board(unittest.TestCase):
         self.assertEqual(status_board.written(issues, RELEASED, MAIN, BRANCHES, {}), [1, 2])
 
 
+def comment(login, when, *, kind="User", body="text"):
+    return {"user": {"login": login, "type": kind}, "created_at": when, "body": body}
+
+
+def thread(number, comments, labels=(), state="open", **extra):
+    issue = {"number": number, "title": f"Issue {number}", "state": state, "labels": [{"name": n} for n in labels], **extra}
+    return issue, comments
+
+
+class Waiting(unittest.TestCase):
+    def test_lists_the_issues_whose_last_person_is_not_the_maintainer_longest_wait_first(self):
+        threads = [
+            thread(1, [comment("hex-dump", "2026-11-01T00:00:00Z"), comment("alice", "2026-11-10T00:00:00Z")]),
+            thread(2, [comment("alice", "2026-11-18T12:00:00Z"), comment("hex-dump", "2026-11-19T00:00:00Z")]),
+            # Bots do not count: the last person is still alice, since the 5th (15 days).
+            thread(3, [comment("alice", "2026-11-05T00:00:00Z"), comment("github-actions[bot]", "2026-11-19T00:00:00Z", kind="Bot")]),
+            # Waiting for the reporter, closed, a pull request, no comments at all: not listed.
+            thread(4, [comment("alice", "2026-11-01T00:00:00Z")], labels=["waiting for reporter"]),
+            thread(5, [comment("alice", "2026-11-01T00:00:00Z")], state="closed"),
+            thread(6, [comment("alice", "2026-11-01T00:00:00Z")], pull_request={}),
+            thread(7, []),
+            # Only a bot has commented.
+            thread(8, [comment("some-app", "2026-11-01T00:00:00Z", kind="Bot")]),
+        ]
+        rows = status_board.waiting_on_maintainer(threads, NOW)
+        self.assertEqual([(r[0], r[3]) for r in rows], [(3, 15), (1, 10)])
+
+    def test_days_and_order(self):
+        threads = [
+            thread(10, [comment("bob", "2026-11-18T00:00:00Z")]),
+            thread(11, [comment("alice", "2026-11-05T00:00:00Z"), comment("github-actions[bot]", "2026-11-19T00:00:00Z", kind="Bot")]),
+        ]
+        self.assertEqual(
+            status_board.waiting_on_maintainer(threads, NOW), [(11, "Issue 11", "alice", 15), (10, "Issue 10", "bob", 2)]
+        )
+
+    def test_the_section_is_in_the_board_and_absent_when_nobody_waits(self):
+        threads = [thread(10, [comment("bob", "2026-11-18T00:00:00Z")])]
+        text = status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], threads)
+        self.assertIn("### ⌛ Waiting on the maintainer (1)", text)
+        self.assertIn("| #10 | Issue 10 | @bob | 2 |", text)
+        self.assertNotIn("Waiting on the maintainer", status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], []))
+
+
+class SameDevice(unittest.TestCase):
+    def test_issues_with_the_same_id_are_marked_and_listed_whatever_the_titles(self):
+        report = {"number": 20, "title": "Test report: totally different", "labels": [{"name": "test report"}],
+                  "body": "### USB ID (vendor:product)\n\n1532:0078\n"}
+        issues = [request(1, "Razer Viper", "1532:0078"), request(2, "Another name", "1532:0078"), request(3, "Evision RGB Keyboard", "320f:505b")]
+        text = status_board.board(issues, RELEASED, MAIN, BRANCHES, NOW, {}, [report])
+        self.assertIn("same device as #2, #20", text)
+        self.assertIn("same device as #1, #20", text)
+        self.assertNotIn("| #3 | Evision RGB Keyboard | `320f:505b` | experimental · same", text)
+        self.assertIn("### 🔗 Same device in several issues (1)", text)
+        self.assertIn("| `1532:0078` | #1, #2, #20 |", text)
+
+    def test_issues_behind_one_receiver_are_not_the_same_device(self):
+        receiver = {"brand": "Logitech", "name": "LIGHTSPEED receiver", "kind": "receiver", "level": "read_only", "usb_ids": ["046d:c547"]}
+        issues = [request(1, "Logitech G915 X", "046d:c547"), request(2, "Logitech G305 X", "046d:c547")]
+        text = status_board.board(issues, RELEASED + [receiver], MAIN + [receiver], BRANCHES, NOW, {})
+        self.assertNotIn("Same device", text)
+        self.assertNotIn("same device as", text)
+
+    def test_no_section_when_every_device_has_one_issue(self):
+        text = status_board.board([request(1, "Razer Viper", "1532:0078")], RELEASED, MAIN, BRANCHES, NOW, {})
+        self.assertNotIn("Same device", text)
+
+
 if __name__ == "__main__":
     unittest.main()

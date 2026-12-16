@@ -161,7 +161,7 @@ jobs:
           gh workflow run test-build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           # Nor does it start CI, and neither does a pull request opened with GITHUB_TOKEN: CI is started here on the
           # branch (ci.yml allows workflow_dispatch). Its checks run on the branch's head commit, so they show on
-          # the pull request; main's ruleset requires none, so nobody has to close and reopen it.
+          # the pull request and count for main's required checks (matched by name), so nobody has to close and reopen it.
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
       - name: Open the pull request

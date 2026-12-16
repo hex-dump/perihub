@@ -34,8 +34,23 @@ pub const WRITABLE_SECTOR_SIZES: std::ops::RangeInclusive<usize> =
 /// Whether a memory format (profile format, sector size) was saved to on a real mouse, with its USB
 /// cable: the table is `confirmed::MEMORY`, where `cargo xtask confirm` adds the formats testers
 /// confirm. The memory format decides how a save is laid out, not the model.
+#[cfg(not(test))]
 fn tested_memory(profile_format: u8, sector_size: u16) -> bool {
     confirmed::memory_tested(profile_format, sector_size)
+}
+
+/// The memory formats the tests of this crate (the mouse tests and the replays of the transcripts) treat as saved
+/// to on a real mouse. It is a fixed set and not [`confirmed::MEMORY`]: every confirmation made by
+/// `cargo xtask confirm` (the bot's, too) adds a format to that table, and a test that said "nobody has saved to
+/// this format" or expected a mouse to be experimental would fail the day somebody did. A test that needs a format
+/// nobody saved to takes one that is not here (format 4 in 256-byte sectors, format 2 in 255, format 1 in 256), and
+/// stays right whatever is confirmed; the table itself is checked in `confirmed.rs`.
+#[cfg(test)]
+const TESTED_MEMORY_FOR_TESTS: &[(u8, u16)] = &[(2, 256), (3, 255), (4, 255), (5, 255)];
+
+#[cfg(test)]
+fn tested_memory(profile_format: u8, sector_size: u16) -> bool {
+    TESTED_MEMORY_FOR_TESTS.contains(&(profile_format, sector_size))
 }
 const ONBOARD_MODE: u8 = 1;
 const HOST_MODE: u8 = 2;
