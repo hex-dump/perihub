@@ -3,7 +3,8 @@
 Many wireless mice (MAMBASNAKE M4, Rajin Blaze Claws, K-Snake X11, EWEADN GS02 Pro, Noir M2-NEX…) use a
 receiver that calls itself "YJX-CHIP USB Receiver", USB id `a8a5:2255`, and `a8a4:2255` on the cable. The same id
 stands for different mice, configured from web pages on `yjx2012.com`. **None has been tried with PeriHub yet**, and
-for now PeriHub only reads.
+for now PeriHub only reads. The first report of a mouse with report number `f0` is [issue #325](https://github.com/hex-dump/perihub/issues/325)
+(its descriptor below); PeriHub had sent nothing to it.
 
 Sources, in PeriHub's own words:
 - [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) (MIT, commit ed9e0e9), from a capture of the
@@ -18,10 +19,19 @@ Sources, in PeriHub's own words:
 - USB interface 2, a vendor collection (usage page `ff01`, usage `10`) with 64-byte input and output reports. The
   receiver's interfaces 0 and 1 are the mouse and a keyboard: PeriHub never opens them.
 - Two sources send the reports **without a report number**: a request starts with `55`, then the command; the
-  answer starts with `aa`, then the same command. EWEADN's mouse uses **report number `f0`** instead.
+  answer starts with `aa`, then the same command. EWEADN's mouse uses **report number `f0`** instead: the request is
+  the `f0` report number, then the command (EWEADN's `_send` puts `f0` in byte 0 and the command in byte 1, the place
+  of `55`), and its code reads an answer by dropping the `f0` and taking the command from the next byte. So the
+  commands and the layout of the answers are the same, with `f0` in the place of `55` and `aa`; the layout of the
+  settings write in EWEADN (`f0 0f ae 0a 2f 01 01 01 …`) is the one of claws-mouse-linux's (`55 0f ae 0a 2f 01 01 01 …`),
+  which is how the two are known to be the same format.
+- The descriptor of the collection in the report of issue #325 (receiver `a8a5:2255`, Windows) declares exactly that:
+  `06 01 ff 09 10 a1 01 85 f0 19 01 29 08 15 00 26 ff 00 75 08 95 3f 81 02 19 01 29 08 15 00 26 ff 00 75 08 95 3f 91 02 c0`,
+  page `ff01`, usage `10`, report number `f0`, 63 bytes in and 63 out: 64 bytes with the number.
 - So PeriHub first reads the collection's report descriptor (a request to the system, nothing reaches the mouse's
-  configuration). Only when it declares no report number does PeriHub send anything. Otherwise it shows the mouse
-  read-only, with the descriptor in its test report.
+  configuration). It sends its reads with `55` when the descriptor has no report number, and with report number `f0`
+  when `f0` is the only one it declares. Any other numbering is left alone: the mouse is shown read-only, with the
+  descriptor in its test report.
 - The mouse also sends reports by itself (`aa fa ae …` when its DPI button is pressed): PeriHub takes only an
   answer whose second byte is the command it sent.
 - Through the receiver a mouse that is off does not answer: PeriHub asks again later.
@@ -34,6 +44,15 @@ Sources, in PeriHub's own words:
 | `55 0e`, zeros | the settings, below |
 | `55 30 a5 0b 2e 01 01 00 00 00`, zeros | battery in percent at byte 8, `01` at byte 9 while charging |
 
+With report number `f0` (EWEADN-GS02-Pro-Control, `backend/hid.py`) the same reads go out as `f0 0e a5 0b 2e 01 01 01 00 00`
+for the settings and `f0 30 a5 0b 2e 01 01 01 00 00` for the battery, with a `01` at byte 7 where OpenMouse's battery
+request has `00`; PeriHub sends EWEADN's bytes with `f0`, since that is what ran on a mouse of that format. The answers
+begin with `f0` and the command, and the settings and the battery sit at the same bytes (EWEADN reads them one byte
+lower, after dropping the `f0`). PeriHub asks for the version with `f0 03`, as claws-mouse-linux does without a number.
+EWEADN asks for its "version" with command `04`, which claws-mouse-linux says is the serial number (UTF-16LE), so PeriHub
+does not send it. Through the receiver a mouse that is off answers the settings with zeros only (EWEADN): PeriHub reads
+that as "no answer yet" and asks again later.
+
 The settings answer: byte 9 the lighting mode, byte 10 the polling rate (`1`–`4`: 125, 250, 500, 1000 Hz), byte
 11 the number of DPI levels (1–6), byte 12 the level in use (from 1), bytes 13–24 the six levels as 16-bit
 little-endian DPI, byte 49 the lift-off distance. Out-of-range values make the page show what was read and change
@@ -41,6 +60,14 @@ nothing.
 
 The MAMBASNAKE M4's vendor page, in the tester's screenshots, shows six levels from 200 to 24000 DPI, 125 to
 1000 Hz, the scroll direction, a lighting mode list of its own, five buttons, macros and a factory reset.
+
+## Not known
+
+- **Which mouse the report of issue #325 is from** is not in the report, and no mouse has answered PeriHub's `f0` reads
+  yet. The framing is the one both MIT sources agree on and the descriptor declares; whether the version command `03`
+  gets an answer on a mouse with report number `f0` (EWEADN never sends it) is not known, and neither is the layout of the
+  reports a mouse sends by itself with `f0` (`aa fa ae …` is known without a number only): PeriHub takes only an answer
+  whose second byte is the command it sent.
 
 ## Left out for now
 

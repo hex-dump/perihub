@@ -220,7 +220,7 @@ SOFTWARE.
 ### EWEADN-GS02-Pro-Control
 
 <https://github.com/mimuruu/EWEADN-GS02-Pro-Control> (commit f31692d), MIT license: that some mice of the same
-platform number their reports (`f0`), which PeriHub does not send to, and the battery command
+platform number their reports (`f0`), the bytes of the settings and battery reads sent with it, and the battery command
 (`backend/hid.py`). See `docs/protocols/yjx-mice.md`.
 
 ```

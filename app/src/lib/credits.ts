@@ -91,7 +91,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/mimuruu/EWEADN-GS02-Pro-Control",
         license: "MIT license",
         copyright: ["Copyright (c) 2026 yudhis"],
-        notes: ["(commit f31692d) That some mice of the YJX platform number their reports, and the battery command (docs/protocols/yjx-mice.md)."],
+        notes: ["(commit f31692d) That some mice of the YJX platform number their reports (f0), the bytes of the reads sent with it, and the battery command (docs/protocols/yjx-mice.md)."],
       },
       {
         name: "AulaControl",
