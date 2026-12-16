@@ -2325,5 +2325,24 @@ class SameDevice(unittest.TestCase):
             self.assertTrue(result["comment"].endswith(triage.MARK))
 
 
+class BrandFromVendor(unittest.TestCase):
+    """The brand label of an id the catalogue does not know comes from its vendor id only when that id is the brand's own:
+    a chip maker's vendor id (Sino Wealth 258a, in Glorious mice and many others) says nothing about the brand (#332)."""
+
+    DEVICES = [
+        {"brand": "Glorious", "kind": "mouse", "usb_ids": ["258a:0036"]},
+        {"brand": "Razer", "kind": "mouse", "usb_ids": ["1532:0084"]},
+    ]
+
+    def test_an_unknown_id_of_a_chip_makers_vendor_gets_no_brand(self):
+        self.assertEqual(triage.brand_labels("258a:002f", self.DEVICES), [])
+
+    def test_a_known_id_of_a_chip_makers_vendor_gets_its_brand(self):
+        self.assertEqual(triage.brand_labels("258a:0036", self.DEVICES), ["brand: Glorious", "mouse"])
+
+    def test_an_unknown_id_of_a_brands_own_vendor_gets_the_brand(self):
+        self.assertEqual(triage.brand_labels("1532:00ff", self.DEVICES), ["brand: Razer"])
+
+
 if __name__ == "__main__":
     unittest.main()

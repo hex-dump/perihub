@@ -295,16 +295,29 @@ def test_build(text: str) -> str | None:
     return m.group(1) if m else None
 
 
+# USB vendor ids that usb.ids registers to the brand itself: an unknown id of these is still that brand's. The other
+# vendor ids of the catalogue are not in usb.ids, or belong to a chip maker (Microdia 0c45; Sino Wealth 258a, EVision
+# 320f, Compx 3554 and the like) whose chips many brands put in their devices: "SINO WEALTH Mouse" (258a:002f, #332)
+# is no Glorious. For those only an id the catalogue knows names the brand.
+BRAND_VENDORS = frozenset({"046d", "0b05", "1038", "1532", "1b1c", "1e7d", "2516"})
+
+
 def brand_labels(usb: str | None, devices: list[dict]) -> list[str]:
-    """"brand: X" for a vendor PeriHub knows, and "mouse" or "keyboard" for a device it knows."""
+    """"brand: X" for a device PeriHub knows, or for an unknown one of a vendor id that is the brand's own
+    (BRAND_VENDORS), and "mouse" or "keyboard" for a device it knows."""
     if not usb:
         return []
     labels = []
     vendor = usb.split(":")[0]
-    brands = sorted({d["brand"] for i, having in index(devices).items() if i.startswith(vendor + ":") for d, _ in having})
+    known = [d for d, _ in index(devices).get(usb, [])]
+    if known:
+        brands = sorted({d["brand"] for d in known})
+    elif vendor in BRAND_VENDORS:
+        brands = sorted({d["brand"] for i, having in index(devices).items() if i.startswith(vendor + ":") for d, _ in having})
+    else:
+        brands = []
     if len(brands) == 1:
         labels.append(f"brand: {brands[0]}")
-    known = [d for d, _ in index(devices).get(usb, [])]
     if known and known[0]["kind"] in ("mouse", "keyboard"):
         labels.append(known[0]["kind"])
     return labels
