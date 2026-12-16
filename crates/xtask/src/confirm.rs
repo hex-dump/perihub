@@ -183,6 +183,54 @@ pub fn add_entry(source: &str, table: &str, entry: &str) -> Result<String, Strin
     Ok(out.join("\n") + "\n")
 }
 
+/// `source` with the entries of the table that starts at the line `table` in order, as `add_entry` keeps them. Two
+/// confirmation branches that add a line at the same place leave the lines of both in no order after a merge; an
+/// entry twice (two reports of one device) is an error, for a person.
+pub fn sort_table(source: &str, table: &str) -> Result<String, String> {
+    let lines: Vec<&str> = source.lines().collect();
+    let start = lines
+        .iter()
+        .position(|l| l.trim() == table)
+        .ok_or_else(|| format!("{TABLE_PATH}: no table starts with {table:?}"))?
+        + 1;
+    let end = lines[start..].iter().position(|l| l.trim() == "];").ok_or("the table does not end")? + start;
+    let mut keyed =
+        lines[start..end].iter().map(|l| sort_key(l).map(|k| (k, l.to_string()))).collect::<Result<Vec<_>, _>>()?;
+    keyed.sort();
+    if let Some(pair) = keyed.windows(2).find(|w| w[0].0 == w[1].0) {
+        return Err(format!("{TABLE_PATH}: two entries for {:?}", pair[0].1.trim()));
+    }
+    let mut out: Vec<String> = lines[..start].iter().map(|l| l.to_string()).collect();
+    out.extend(keyed.into_iter().map(|(_, e)| e));
+    out.extend(lines[end..].iter().map(|l| l.to_string()));
+    Ok(out.join("\n") + "\n")
+}
+
+/// `cargo xtask carry-confirm BASE_INDEX BRANCH_INDEX`, for tools/refresh-confirm-prs.sh after main was merged into a
+/// confirmation branch: the rows the branch added to the Supported group of site/index.html (BASE_INDEX is the page
+/// at the merge base, BRANCH_INDEX the branch's) are written again on the page as it is now, the way `confirm` wrote
+/// them, and the tables of confirmed.rs are put in order again. Nothing changes when the merge left both right.
+pub fn carry(args: &[String]) -> Result<(), String> {
+    let [base, branch] = args else { return Err("usage: cargo xtask carry-confirm BASE_INDEX BRANCH_INDEX".into()) };
+    let root = crate::root();
+    let read = |path: &std::path::Path| {
+        fs::read_to_string(path).map(|t| t.replace("\r\n", "\n")).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let current = read(&root.join(crate::site::PATH))?;
+    let index = siterow::carry_rows(&read(base.as_ref())?, &read(branch.as_ref())?, &current)?;
+    if index != current {
+        fs::write(root.join(crate::site::PATH), index).map_err(|e| format!("{}: {e}", crate::site::PATH))?;
+        println!("{}: the rows of the branch are written again", crate::site::PATH);
+    }
+    let table = read(&root.join(TABLE_PATH))?;
+    let sorted = sort_table(&sort_table(&table, USB_TABLE)?, MEMORY_TABLE)?;
+    if sorted != table {
+        fs::write(root.join(TABLE_PATH), sorted).map_err(|e| format!("{TABLE_PATH}: {e}"))?;
+        println!("{TABLE_PATH}: the entries are in order again");
+    }
+    Ok(())
+}
+
 /// `text` (CHANGELOG.md) with `line` added under "### New devices" of "## Unreleased", where the
 /// section is made first if there is none.
 pub fn add_changelog_line(text: &str, line: &str) -> Result<String, String> {
@@ -564,5 +612,28 @@ mod tests {
             changelog_line(&memory, "profile format 4 in 255-byte sectors")
                 .starts_with("- Logitech mice with profile format 4")
         );
+    }
+
+    #[test]
+    fn a_table_is_put_in_order_again() {
+        let source = "pub const USB: &[UsbConfirmation] = &[\n    usb(0x1532, 0x00b7, 327, \"b\"),\n    usb(0x1532, 0x0098, 323, \"a\"),\n    usb(0x046d, 0xc336, 232, \"c\"),\n];\n\npub const BY_HAND: &[UsbConfirmation] = &[\n    usb(0x2000, 0x0001, 0, \"\"),\n    usb(0x1000, 0x0001, 0, \"\"),\n];\n";
+        let out = sort_table(source, USB_TABLE).unwrap();
+        let entries: Vec<&str> = out.lines().skip(1).take(3).collect();
+        assert_eq!(
+            entries,
+            [
+                "    usb(0x046d, 0xc336, 232, \"c\"),",
+                "    usb(0x1532, 0x0098, 323, \"a\"),",
+                "    usb(0x1532, 0x00b7, 327, \"b\"),"
+            ]
+        );
+        // Nothing else moved (another table keeps its own order), and a table in order stays as it is.
+        assert!(out.ends_with(&source[source.find("\npub const BY_HAND").unwrap()..]));
+        assert_eq!(sort_table(&out, USB_TABLE).unwrap(), out);
+        // The same entry twice, or a line that is not an entry: for a person.
+        let twice = source.replace("usb(0x046d, 0xc336, 232, \"c\")", "usb(0x1532, 0x00b7, 327, \"b\")");
+        assert!(sort_table(&twice, USB_TABLE).unwrap_err().contains("two entries"));
+        assert!(sort_table(&source.replace("    usb(0x046d", "    // x\n    usb(0x046d"), USB_TABLE).is_err());
+        assert!(sort_table(source, MEMORY_TABLE).is_err());
     }
 }

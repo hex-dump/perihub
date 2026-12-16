@@ -4,9 +4,12 @@ name: Refresh test branches
 # an open issue) gets main merged in and a new test build, so that testers try the device with every fix of the
 # release (a test build made before 0.9.6 lacked, for one, report links that fit through GitHub's login page).
 # The test build's notify job then posts the new link on the issue and deletes the old one.
-# tools/refresh-test-branches.sh does the work: generated files are written again with cargo xtask gen, the
-# branch's CHANGELOG entries go under Unreleased, and a branch with any other conflict is left alone and named
-# in the log (the run fails, for a person to merge it by hand).
+# tools/refresh-test-branches.sh does the work (the merge itself is tools/merge-main.sh): generated files are written
+# again with cargo xtask gen, the branch's CHANGELOG entries go under Unreleased, and a branch with any other conflict
+# is left alone and named in the log and the summary, with a warning, for a person to merge by hand. That is a
+# state of an old test branch (the same few conflict at every release), not a failure: the run succeeds. It fails
+# only for an error of its own (git, gen, the push, starting the build). A branch whose commits are all in main
+# already is skipped.
 # By hand: Actions → Refresh test branches → Run workflow, for every branch or only one.
 on:
   release:
@@ -70,3 +73,4 @@ jobs:
         run: |
           { echo "### Test branches"; echo; sed 's/^/- /' "$RUNNER_TEMP/log" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
           grep '^NEEDS A PERSON' "$RUNNER_TEMP/log" 2>/dev/null | sed 's/^/::warning::/' || true
+          grep '^FAILED' "$RUNNER_TEMP/log" 2>/dev/null | sed 's/^/::error::/' || true
