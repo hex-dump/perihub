@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads a new device request or test report and says what the triage workflow should do.
 
-  triage.py EVENT.json LATEST_VERSION [RELEASED_DEVICES.json [BRANCHES.json]]   → {"comment": "..." or null, "labels": [...]}
+  triage.py EVENT.json LATEST_VERSION [RELEASED_DEVICES.json [BRANCHES.json]] [--others ISSUES.json]   → {"comment": "..." or null, "labels": [...]}
                                            plus {"confirm": {...}, "issue": N} when the report confirms something,
                                            or {"auto_add": "1532:00c1", "issue": N} when the id can be added without a person
 
@@ -36,12 +36,17 @@ trying it earlier, and its reports start "PeriHub 0.9.5 (test build test/x@abc12
 BRANCHES.json ({"test/x": [devices of site/devices.json on that branch]}, made by
 tools/test-branch-devices.sh) lets a clean report of such a build confirm a device that only its branch has (not
 merged yet) on that branch: {"usb": ..., "branch": "test/x"}. A test build is never told to update (it is as new as its branch).
+With --others (the open issues and those closed in the last 60 days, labelled "device request" or "test report", as the GitHub
+API gives them) a request or report whose USB id (primary_id; a receiver's id never counts, the id of the device behind it does) another of them has too gets one line in its answer, or alone
+as the comment when there is none: "Same device as #X (open) and #Y." Only the id is compared, never the titles; nothing is
+closed or labelled for it.
 The issue text comes from anyone: it is only parsed, never run.
 """
 
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -1278,7 +1283,66 @@ def triage(
     return result
 
 
+def receiver_ids(devices: list[dict]) -> frozenset[str]:
+    """The ids the catalogue gives to receivers and dongles (kind "receiver": LIGHTSPEED, Bolt, Unifying, Corsair
+    SLIPSTREAM...): one id for many different devices, so it never says which device an issue is about."""
+    return frozenset(usb.lower() for d in devices if d.get("kind") == "receiver" for usb in d.get("usb_ids", []))
+
+
+def primary_id(issue: dict, receivers: frozenset[str] = frozenset()) -> str | None:
+    """The one USB id an issue is about, for telling which issues are about the same device: PeriHub's own report's first
+    id (the device's behind its receiver, "wireless id", comes first), else the form's field. A receiver's id is skipped
+    (receiver_ids): with no other id the issue has none, and is linked to nothing. Only the id is compared, never the title."""
+    body = issue.get("body") or ""
+    block = read_block(body)
+    answers = fields(without_block(body))
+    answers = from_block(answers, block, app_report(answers))
+    saw = answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or body
+    reported, typed = request_ids(answers, saw)
+    ids = [usb.lower() for usb in (reported or typed) if usb.lower() not in receivers]
+    return ids[0] if ids else None
+
+
+# How long a closed issue still counts as the same device's (an open one always does).
+RELATED_DAYS = 60
+RELATED_MAX = 5
+
+
+def related_line(
+    number: int, usb: str | None, others: list[dict], now: datetime, receivers: frozenset[str] = frozenset()
+) -> str | None:
+    """One line naming the other issues about the same USB id: open ones, and ones closed in the last RELATED_DAYS days.
+    Pull requests and the issue itself are left out. Nothing is closed or labelled because of it."""
+    if not usb:
+        return None
+    found = []
+    for other in others:
+        if other.get("number") == number or "pull_request" in other:
+            continue
+        names = {label["name"] for label in other.get("labels", [])}
+        if not names & set(TYPES) or primary_id(other, receivers) != usb.lower():
+            continue
+        if other.get("state") == "open":
+            found.append((other["number"], True))
+        elif other.get("closed_at") and now - datetime.fromisoformat(other["closed_at"].replace("Z", "+00:00")) <= timedelta(days=RELATED_DAYS):
+            found.append((other["number"], False))
+    found.sort()
+    if not found:
+        return None
+    parts = [f"#{n}" + (" (open)" if is_open else "") for n, is_open in found[:RELATED_MAX]]
+    more = f" and {len(found) - RELATED_MAX} more" if len(found) > RELATED_MAX else ""
+    joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"Same device as {joined}{more}."
+
+
 def main() -> None:
+    args = sys.argv[:]
+    others: list[dict] = []
+    if "--others" in args:
+        i = args.index("--others")
+        others = json.loads(Path(args[i + 1]).read_text())
+        del args[i : i + 2]
+    sys.argv = args
     if len(sys.argv) not in (3, 4, 5):
         sys.exit(__doc__)
     event = json.loads(Path(sys.argv[1]).read_text())
@@ -1288,6 +1352,15 @@ def main() -> None:
     upstream = json.loads((ROOT / "tools/upstream-seen.json").read_text())
     branches = json.loads(Path(sys.argv[4]).read_text()) if len(sys.argv) == 5 else None
     result = triage(event["issue"], sys.argv[2], released, current, upstream=upstream, branches=branches)
+    # A request or a report of a device other issues are about too gets one line saying so, in its answer or alone.
+    kinds = {label["name"] for label in event["issue"].get("labels", [])}
+    if others and not result.get("close") and (kinds | set(result["labels"])) & set(TYPES):
+        skip = receiver_ids(current + released)
+        same = related_line(
+            event["issue"].get("number", 0), primary_id(event["issue"], skip), others, datetime.now(timezone.utc), skip
+        )
+        if same:
+            result["comment"] = f"{result['comment']}\n\n{same}" if result["comment"] else same
     if result["comment"]:
         result["comment"] += f"\n\n<sub>Automatic answer from the repository's triage workflow.</sub>\n{MARK}"
         if result.get("empty_report"):
