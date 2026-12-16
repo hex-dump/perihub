@@ -5,7 +5,8 @@
 
 RELEASED.json is site/devices.json of the latest release, BRANCHES.json the devices of each test/* branch
 (tools/test-branch-devices.sh); main's site/devices.json is read from the checkout. Without --apply the board is
-printed; with it, the issue with the marker is edited (made, pinned and locked the first time), only when its text
+printed (with two more sections: issues that share a USB id, and "Waiting on the maintainer", the open issues whose last
+comment by a person is not the maintainer's, read from every open issue's comments); with it, the issue with the marker is edited (made, pinned and locked the first time), only when its text
 changes, and a request whose device is written (in the latest release or on main) loses its "ready to add" label. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
 """
 
@@ -16,7 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from triage import fields, find, knows, next_steps, request_ids  # noqa: E402
+from notify import MAINTAINER, bot, when  # noqa: E402
+from triage import fields, find, knows, next_steps, primary_id, request_ids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "hex-dump/perihub"
@@ -38,6 +40,42 @@ GROUPS = [
     ("recording", "🎙️ Needs a recording", "No public documentation: a recording of its official software (**Send a report** → **Record the official software**) is what lets it be added."),
     ("other", "💬 Being looked at", "A maintainer is looking into it."),
 ]
+
+
+WAITING_LABEL = "waiting for reporter"
+
+
+def human(comment: dict) -> bool:
+    """A comment by a person: bots (the triage, the reminders, github-actions) never count."""
+    return not bot(comment) and comment["user"].get("type") != "Bot"
+
+
+def waiting_on_maintainer(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
+    """The open issues whose last comment by a person is not the maintainer's (the same login tools/notify.py and
+    tools/remind.py use), and that are not "waiting for reporter": the ball is with us. (number, title, who, days),
+    the longest wait first. An issue nobody has commented on is not listed: it is new, the triage has just seen it."""
+    out = []
+    for issue, comments in threads:
+        labels = {label["name"] for label in issue["labels"]}
+        if "pull_request" in issue or issue["state"] != "open" or WAITING_LABEL in labels:
+            continue
+        people = [c for c in comments if human(c)]
+        if not people or people[-1]["user"]["login"] == MAINTAINER:
+            continue
+        last = people[-1]
+        out.append((issue["number"], issue["title"].replace("|", "/").strip(), last["user"]["login"], (now - when(last["created_at"])).days))
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
+def same_device(issues: list[dict]) -> dict[str, list[int]]:
+    """The USB ids that more than one of the issues is about (primary_id: the id, never the title), with their numbers."""
+    by_id: dict[str, list[int]] = {}
+    for issue in sorted(issues, key=lambda i: i["number"]):
+        labels = {label["name"] for label in issue["labels"]}
+        usb = primary_id(issue)
+        if usb and "pull_request" not in issue and "wontfix" not in labels:
+            by_id.setdefault(usb, []).append(issue["number"])
+    return {usb: numbers for usb, numbers in by_id.items() if len(numbers) > 1}
 
 
 def name_of(issue: dict) -> str:
@@ -118,7 +156,14 @@ def board(
     branches: dict[str, list[dict]],
     now: datetime,
     upstream: dict[str, list[str]] | None = None,
+    reports: list[dict] | None = None,
+    threads: list[tuple[dict, list[dict]]] | None = None,
 ) -> str:
+    """reports: the open test reports, only to tell which issues are about the same device as a request. threads: every
+    open issue with its comments, for "Waiting on the maintainer"."""
+    shared = same_device(
+        [i for i in [*issues, *(reports or [])] if {"device request", "test report"} & {l["name"] for l in i["labels"]}]
+    )
     rows: dict[str, list[str]] = {key: [] for key, _, _ in GROUPS}
     for issue in sorted(issues, key=lambda i: i["number"]):
         labels = {label["name"] for label in issue["labels"]}
@@ -126,7 +171,9 @@ def board(
             continue
         group, note = place(issue, released, main, branches, upstream or {})
         usb = (asked_ids(issue) or ["?"])[0]
-        notes = [n for n in (note, "⏳ waiting for an answer" if "waiting for reporter" in labels else "") if n]
+        twins = next((n for n in shared.values() if issue["number"] in n), [])
+        also = "same device as " + ", ".join(f"#{n}" for n in twins if n != issue["number"]) if twins else ""
+        notes = [n for n in (note, "⏳ waiting for an answer" if "waiting for reporter" in labels else "", also) if n]
         rows[group].append(f"| #{issue['number']} | {name_of(issue)} | `{usb}` | {' · '.join(notes)} |")
     total = sum(len(r) for r in rows.values())
     out = [
@@ -141,12 +188,30 @@ def board(
         if not rows[key]:
             continue
         out += ["", f"### {heading} ({len(rows[key])})", "", meaning, "", "| Issue | Device | USB ID | Notes |", "|---|---|---|---|", *rows[key]]
+    if shared:
+        out += ["", f"### 🔗 Same device in several issues ({len(shared)})", "",
+                "Requests and test reports with the same USB ID: one device, so one answer is enough.", "",
+                "| USB ID | Issues |", "|---|---|",
+                *(f"| `{usb}` | {', '.join(f'#{n}' for n in numbers)} |" for usb, numbers in sorted(shared.items()))]
+    waiting = waiting_on_maintainer(threads or [], now)
+    if waiting:
+        out += ["", f"### ⌛ Waiting on the maintainer ({len(waiting)})", "",
+                "Open issues whose last comment is from someone else than the maintainer, longest wait first. "
+                "Issues waiting for their reporter are not here.", "",
+                "| Issue | Title | Last comment by | Days |", "|---|---|---|---|",
+                *(f"| #{n} | {title} | @{who} | {days} |" for n, title, who, days in waiting)]
     out += ["", f"<sub>Updated {now:%Y-%m-%d %H:%M} UTC by the Status board workflow.</sub>", MARK]
     return "\n".join(out)
 
 
 def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
+
+
+def gh_issues(label: str) -> list[dict]:
+    """The open issues with a label, as the API gives them."""
+    out = gh("api", "--paginate", f"repos/{REPO}/issues?state=open&labels={label}&per_page=100", "--jq", ".[]")
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
 def main() -> None:
@@ -157,10 +222,19 @@ def main() -> None:
     released = json.loads(Path(args[0]).read_text())["devices"]
     branches = json.loads(Path(args[1]).read_text())
     main_devices = json.loads((ROOT / "site/devices.json").read_text())["devices"]
-    out = gh("api", "--paginate", f"repos/{REPO}/issues?state=open&labels=device%20request&per_page=100", "--jq", ".[]")
-    issues = [json.loads(line) for line in out.splitlines() if line.strip()]
+    issues = gh_issues("device%20request")
     upstream = json.loads((ROOT / "tools/upstream-seen.json").read_text())
-    text = board(issues, released, main_devices, branches, datetime.now(timezone.utc), upstream)
+    now = datetime.now(timezone.utc)
+    reports = gh_issues("test%20report")
+    # Every open issue with its comments (the ones that have any), for "Waiting on the maintainer".
+    everything = [json.loads(l) for l in gh("api", "--paginate", f"repos/{REPO}/issues?state=open&per_page=100", "--jq", ".[]").splitlines() if l.strip()]
+    threads = []
+    for issue in everything:
+        if "pull_request" in issue:
+            continue
+        found = gh("api", "--paginate", f"repos/{REPO}/issues/{issue['number']}/comments?per_page=100", "--jq", ".[]") if issue.get("comments") else ""
+        threads.append((issue, [json.loads(l) for l in found.splitlines() if l.strip()]))
+    text = board(issues, released, main_devices, branches, now, upstream, reports, threads)
     done = written(issues, released, main_devices, branches, upstream)
     if not apply:
         print(text)
