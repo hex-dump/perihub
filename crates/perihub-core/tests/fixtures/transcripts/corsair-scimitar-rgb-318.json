@@ -1,0 +1,55 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b1e",
+    "name": "Corsair SCIMITAR RGB"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.14.0 on windows x86_64",
+  "source": "issue #318",
+  "notes": [
+    "From the test report of issue #318 (PeriHub 0.14.0, Windows, a SCIMITAR RGB with firmware 3.04, iCUE installed). The answers are the ones the mouse gave to PeriHub's reads of its own profile (mode 01): stage in use 1, stages on 0 to 3, and DPI settings d1, d3, d5 and d0 at 100 DPI with the light 000002, d2 at 800 DPI white and d4 at 3000 DPI yellow. The parser reads each answer the way the iCUE recording of issue #298 lays it out (the same bytes, the same offsets); the tester's iCUE showed other numbers (800, 800, 3000, 6000, 9000, sniper 400), which iCUE keeps in the computer (mode 00) and PeriHub never reads. Nothing proves why the mouse's own memory holds 100 DPI in four of its six settings."
+  ],
+  "expect": {
+    "problem": null,
+    "firmware": "3.04",
+    "readable": true,
+    "editable": true,
+    "can_save": false,
+    "active_dpi": 1,
+    "settings": {
+      "dpi_levels": [
+        100,
+        800,
+        100,
+        3000,
+        100
+      ],
+      "polling_hz": 1000
+    }
+  },
+  "events": [
+    {"op":"descriptor","data":"06 c2 ff 09 04 a1 01 09 02 15 00 26 ff 00 75 08 95 40 81 02 09 04 15 00 26 ff 00 75 08 95 40 91 02 09 02 15 00 26 ff 00 75 08 95 40 b1 02 c0"},
+    {"op":"write","data":"00 0e 01","len":65},
+    {"op":"read","collection":"short","data":"0e 01 00 00 01 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 02 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 02 01 01 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 05 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 05 01 0f 01 00 01 04 03 02 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d0 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d0 01 00 64 00 64 00 00 00 02 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d1 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d1 01 00 64 00 64 00 00 00 02 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d2 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d2 01 00 20 03 20 03 ff ff ff 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d3 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d3 01 00 64 00 64 00 00 00 02 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d4 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d4 01 00 b8 0b b8 0b ff ff 00 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d5 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d5 01 00 64 00 64 00 00 00 02 1c 1b 1e 1b 01 01 01 30 c1 ff 40 03 5e 00 01 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 01 00 01 00 00 6c dc 02","len":64}
+  ]
+}

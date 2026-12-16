@@ -251,8 +251,9 @@ async fn download(app: &AppHandle, update: &Update) -> Result<PathBuf, String> {
 
 /// Remembers the result of a check; a version not seen before is announced in the tray and to
 /// the interface, if it is open, and its installer is downloaded (not for a copy that only gets a
-/// notice: it keeps no update to install).
-fn found(app: &AppHandle, update: Option<Update>) {
+/// notice: it keeps no update to install). A check in the background also tells with a system
+/// notification (see [`notify`]); "Check now" does not, its answer is already on the screen.
+fn found(app: &AppHandle, update: Option<Update>, background: bool) {
     let state = app.state::<Available>();
     let info = update.as_ref().map(UpdateInfo::of);
     let installs = supported();
@@ -267,6 +268,7 @@ fn found(app: &AppHandle, update: Option<Update>) {
         log::info!("PeriHub {} is available", info.version);
         crate::window::show_update(app, &info.version);
         let _ = app.emit("update-available", &info);
+        notify(app, &info, background);
         if !installs {
             return;
         }
@@ -276,6 +278,38 @@ fn found(app: &AppHandle, update: Option<Update>) {
                 log::warn!("PeriHub {}: {error}", update.version);
             }
         });
+    }
+}
+
+/// What the notification about a new version says: how to install it, or where to find it for a
+/// copy that only gets a notice.
+fn notification(info: &UpdateInfo, words: &crate::tray_text::Words) -> (String, String) {
+    let title = crate::tray_text::fill(words.update_title, &[("version", &info.version)]);
+    let body = if info.notice.is_some() { words.update_notice_body } else { words.update_body };
+    (title, body.to_string())
+}
+
+/// Tells about a new version with a system notification, once per version: PeriHub starts with the
+/// system and checks at every start, and the same news at every login would only be noise. With
+/// `show` false (the user checked from Settings and sees the answer) the version only counts as told.
+fn notify(app: &AppHandle, info: &UpdateInfo, show: bool) {
+    use tauri_plugin_notification::NotificationExt;
+    let state = app.state::<AppState>();
+    let mut config = state.config.lock().unwrap();
+    if config.update_notified.as_deref() == Some(info.version.as_str()) {
+        return;
+    }
+    if show {
+        let (title, body) = notification(info, crate::tray_text::words());
+        if let Err(error) = app.notification().builder().title(title).body(body).show() {
+            // Not marked as told: the next start tries again.
+            log::warn!("cannot show a notification: {error}");
+            return;
+        }
+    }
+    config.update_notified = Some(info.version.clone());
+    if let Err(error) = config.save() {
+        log::warn!("cannot save the settings: {error}");
     }
 }
 
@@ -301,7 +335,7 @@ pub fn watch(app: AppHandle) {
         loop {
             if app.state::<AppState>().config.lock().unwrap().check_updates {
                 match tauri::async_runtime::block_on(find(&app)) {
-                    Ok(update) => found(&app, update),
+                    Ok(update) => found(&app, update, true),
                     Err(error) => log::warn!("{error}"),
                 }
             }
@@ -318,7 +352,7 @@ pub fn watch(app: AppHandle) {
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     let update = find(&app).await?;
     let info = update.as_ref().map(UpdateInfo::of);
-    found(&app, update);
+    found(&app, update, false);
     Ok(info)
 }
 
@@ -438,5 +472,16 @@ mod tests {
         std::fs::write(dir.join("install.json"), b"{}").unwrap();
         assert!(unpacked_by_scoop(&dir));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_notification_says_how_to_get_the_new_version() {
+        let words = crate::tray_text::words();
+        let installs = UpdateInfo { version: "0.15.0".into(), notice: None };
+        let (title, body) = notification(&installs, words);
+        assert!(title.contains("0.15.0"), "{title}");
+        assert_eq!(body, words.update_body);
+        let notice = UpdateInfo { version: "0.15.0".into(), notice: Some(PackageKind::Deb) };
+        assert_eq!(notification(&notice, words).1, words.update_notice_body);
     }
 }

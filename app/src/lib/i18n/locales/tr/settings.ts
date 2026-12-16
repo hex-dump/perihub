@@ -322,6 +322,7 @@ export default {
   "settings.wizard.q.profile": "PeriHub kullanımdaki profili {profile} / {count} olarak okuyor. Doğru mu?",
   "settings.wizard.q.dpi": "PeriHub kullanımda {dpi} DPI okuyor. {name} bunu mu kullanıyor?",
   "settings.wizard.q.dpiLevels": "PeriHub kullanımda {dpi} DPI okuyor, seviyeler {levels}. {name} bunu mu kullanıyor?",
+  "settings.wizard.q.dpiOnboard": "PeriHub, farenin kendi belleğinden {dpi} DPI kullanımda okuyor, seviyeler {levels}. Resmi yazılım DPI değerlerini bilgisayarda tutabilir ve farklı sayılar gösterebilir. {name} resmi yazılım olmadan bunu mu kullanıyor?",
   "settings.wizard.q.polling": "PeriHub {hz} Hz yoklama hızı okuyor. {name} bunu mu kullanıyor?",
   "settings.wizard.q.battery": "PeriHub pili %{percent} olarak okuyor. Aşağı yukarı doğru mu?",
   "settings.wizard.q.colour": "PeriHub ışık rengini {colour} olarak okuyor. {name} bu rengi mi gösteriyor?",

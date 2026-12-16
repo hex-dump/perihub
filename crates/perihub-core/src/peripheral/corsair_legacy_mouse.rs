@@ -70,6 +70,11 @@ const ZONE_LABELS: [&str; ZONES] = ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zon
 pub const ALL_ID: &str = "colour";
 pub const CONTROL_ID: &str = "control";
 const PERIHUB: &str = "PeriHub, with the colours above";
+/// What the page and the test report say the DPI rows are: the mouse's own profile (mode `01`), which is not the one
+/// iCUE shows. In the recording of issue #298 iCUE writes its own DPI with mode `00`, and the report of issue #318 has
+/// a mouse whose own profile holds 100 DPI in four settings while iCUE showed 800 to 9000.
+const ONBOARD: &str =
+    "the mouse's own memory (iCUE may keep other DPI in the computer, and PeriHub does not read those)";
 const MOUSE_ITSELF: &str = "The mouse itself";
 
 const fn read(prefix: &'static [u8], name: &'static str) -> Command {
@@ -149,6 +154,7 @@ impl Profile {
 
     fn details(&self) -> Vec<(String, String)> {
         let mut details = vec![
+            ("DPI settings read from".into(), ONBOARD.into()),
             ("DPI stage in use".into(), self.in_use.to_string()),
             (
                 "DPI stages that are on".into(),
@@ -157,7 +163,7 @@ impl Profile {
         ];
         for (n, s) in self.stages.iter().enumerate() {
             let axes = if s.x == s.y { format!("{} DPI", s.x) } else { format!("{} × {} DPI", s.x, s.y) };
-            let what = if n == 0 { "DPI setting 0 (not a level)".to_string() } else { format!("DPI stage {n}") };
+            let what = if n == 0 { "Sniper DPI".to_string() } else { format!("DPI stage {n}") };
             details
                 .push((what, format!("{axes}, light {}, {}", s.color.to_hex(), if self.on(n) { "on" } else { "off" })));
         }
@@ -193,6 +199,16 @@ fn ask(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
     Ok(answer)
 }
 
+/// [`ask`], once more if the mouse gave no answer: a read changes nothing, so asking again is safe. The report of
+/// issue #318 has a read that got no answer in the middle of a test whose other reads were answered; one answer
+/// that never comes (the mouse busy with another program's request, or a report lost) must not fail a whole reading.
+fn ask_again(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
+    match ask(io, request) {
+        Err(Error::Timeout) => ask(io, request),
+        answer => answer,
+    }
+}
+
 /// What is wrong with the identification, if that makes it unsafe to go on: another vendor, product or kind.
 fn problem(ident: &Ident) -> Option<String> {
     if ident.vendor != VENDOR {
@@ -216,11 +232,11 @@ fn problem(ident: &Ident) -> Option<String> {
 /// The DPI settings of the mouse's own profile. A value the sources do not describe is a problem, which keeps the
 /// page read-only: PeriHub would write over it.
 fn read_profile(io: &mut Io) -> Result<std::result::Result<Profile, String>> {
-    let in_use = ask(io, &[GET, MOUSE, IN_USE, PROFILE])?[4];
-    let mask = ask(io, &[GET, MOUSE, MASK, PROFILE])?[4];
+    let in_use = ask_again(io, &[GET, MOUSE, IN_USE, PROFILE])?[4];
+    let mask = ask_again(io, &[GET, MOUSE, MASK, PROFILE])?[4];
     let mut stages = [Stage { x: 0, y: 0, color: Rgb::BLACK }; SETTINGS];
     for (n, stage) in stages.iter_mut().enumerate() {
-        let a = ask(io, &[GET, MOUSE, DPI + n as u8, PROFILE])?;
+        let a = ask_again(io, &[GET, MOUSE, DPI + n as u8, PROFILE])?;
         // The byte before the two DPI is 0 in every answer of the recording: another value is not written over.
         if a[4] != 0 {
             return Ok(Err(format!("DPI setting {n} reads {:02x} where the recording has 00", a[4])));
@@ -297,7 +313,11 @@ impl CorsairLegacyMouse {
 
     /// The identification, and the DPI of the mouse's own profile.
     fn read_all(&mut self, io: &mut Io) -> Result<Reading> {
-        let answer = ask(io, &[GET, IDENT])?;
+        // A mouse that answered before is asked again if one answer is missing; one that never did is not.
+        let answer = match ask(io, &[GET, IDENT]) {
+            Err(Error::Timeout) if self.ident.is_some() => ask(io, &[GET, IDENT])?,
+            answer => answer?,
+        };
         let ident = Ident::parse(&answer);
         let mut details = ident.details();
         if let Some(problem) = problem(&ident) {

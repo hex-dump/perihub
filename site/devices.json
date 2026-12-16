@@ -3663,7 +3663,7 @@
       "brand": "Razer",
       "name": "DeathAdder Essential (2021)",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-essential-2021.html",
       "usb_ids": [
         "1532:0098"
@@ -3671,6 +3671,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "Finn3exe",
+        "issue": 323
       },
       "note": "DPI up to 6400, polling rate; brightness of logo"
     },
@@ -3843,7 +3847,7 @@
       "brand": "Razer",
       "name": "DeathAdder V3 Pro (Wireless)",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-v3-pro-wireless.html",
       "usb_ids": [
         "1532:00b7"
@@ -3851,6 +3855,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "radulescubg",
+        "issue": 327
       },
       "note": "DPI up to 35000, polling rate; battery shown"
     },
@@ -5521,13 +5529,17 @@
       "brand": "Corsair",
       "name": "SCIMITAR RGB",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-scimitar-rgb.html",
       "usb_ids": [
         "1b1c:1b1e"
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "scott-force",
+        "issue": 320
       }
     },
     {
