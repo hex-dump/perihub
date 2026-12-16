@@ -1,6 +1,7 @@
 //! cargo xtask gen: writes the files generated from the device tables in perihub-core.
 //! cargo xtask check: fails if one of them is out of date (also run by cargo test).
 //! cargo xtask confirm: a tester confirmed a device or a Logitech memory format (see confirm.rs).
+//! cargo xtask carry-confirm: after main was merged into a confirmation branch (tools/refresh-confirm-prs.sh).
 
 mod appdevices;
 mod catalog;
@@ -77,8 +78,18 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("carry-confirm") => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            match confirm::carry(&args) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(message) => {
+                    eprintln!("{message}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         _ => {
-            eprintln!("usage: cargo xtask gen | check | confirm (see docs/development.md)");
+            eprintln!("usage: cargo xtask gen | check | confirm | carry-confirm (see docs/development.md)");
             ExitCode::FAILURE
         }
     }

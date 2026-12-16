@@ -8,13 +8,17 @@ on:
   # Every pull request, also one that only changes the website: the required checks must run, and
   # the "Website builds" job catches a site that would stop the Pages deploy.
   pull_request:
-  # Run by hand on a branch (its checks do not count for a pull request's required checks).
+  # Run by hand on a branch, or by a workflow that pushed one with GITHUB_TOKEN, which starts no push or pull
+  # request run (confirm.yml, auto-add.yml: `gh workflow run ci.yml --ref <branch>`). The checks are on the branch's
+  # head commit, so a pull request from it shows them, and the ruleset's required checks (by name) accept them.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # A newer push to the same pull request or test branch replaces the run in progress; main finishes every run.
+# A run started by hand on a branch (ci-refs/heads/<branch>) shares the group of a push to that branch (a newer one
+# of the two replaces the older, as intended) and never the one of a pull request's own run (ci-refs/pull/N/merge).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

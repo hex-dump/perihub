@@ -10,9 +10,15 @@ name: Confirm a device
 # it is used, and the issue text is never put in a command. The pull request says what was confirmed
 # and quotes nothing from the issue.
 #
-# A pull request made with GITHUB_TOKEN does not start CI, so the checks run here before anything is
-# pushed. If the repository does not let Actions create pull requests (Settings → Actions → General),
-# the branch is pushed and the issue gets a comment with the link to open it.
+# The checks run here before anything is pushed, and CI is started on the pushed branch by hand: neither a push
+# nor a pull request made with GITHUB_TOKEN starts a workflow by itself (the pull_request runs of CI and Changelog
+# that GitHub still creates for the bot's pull request fail at once with no jobs: "workflow file issue"). A
+# workflow_dispatch made with GITHUB_TOKEN is allowed, and ci.yml has one, so after the push this workflow runs
+# `gh workflow run ci.yml --ref <branch>`: the pull request's checks then come from that run, on the head
+# commit of the branch, and main's ruleset (required checks by name) accepts them. The same goes for a
+# confirmation pushed onto a test/… branch, and nobody has to push an empty commit. Changelog skips confirm/*
+# pull requests, since the bot writes the CHANGELOG line itself. If the repository does not let Actions create
+# pull requests (Settings → Actions → General), the branch is pushed and the issue gets a comment with the link to open it.
 #
 # A new device goes into main and the next release as experimental without waiting for a tester, so a
 # confirmation normally has main as the base and a confirm/<id> branch. A device that only a test/<name> branch
@@ -125,6 +131,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      actions: write # start CI on the pushed branch
     concurrency:
       group: confirm-${{ inputs.issue }}
       cancel-in-progress: false
@@ -192,8 +199,8 @@ jobs:
             cargo xtask confirm --memory-format "$TARGET" --issue "$ISSUE" --report "$RUNNER_TEMP/body.md"
           fi
 
-      # What CI would check, since it does not start for a pull request opened here. A replay fixture that
-      # does not replay is left out (it is the only new file there can be): the confirmation stands without it.
+      # What CI would check before anything is pushed (CI itself is started on the branch after the push). A replay
+      # fixture that does not replay is left out (it is the only new file there can be): the confirmation stands without it.
       - name: Checks
         if: steps.branch.outputs.exists != 'true'
         run: |
@@ -225,6 +232,15 @@ jobs:
             -m "The test report in #$ISSUE had no errors, and what PeriHub shows matched. Made by the confirm workflow: cargo xtask confirm."
           git push origin "HEAD:refs/heads/$BRANCH"
 
+          # The push, and the pull request opened below, are made with GITHUB_TOKEN and start no CI: it is started
+          # here on the branch (ci.yml allows workflow_dispatch). Its checks run on the head commit of the branch, so
+          # they show on the pull request. Its concurrency group is the branch's (ci-refs/heads/<branch>), which a
+          # pull request's own run (ci-refs/pull/N/merge) never shares, and a later push to a test/… branch replaces
+          # it as it does any run. A failure here is not fatal: the pull request is still opened, and a push to the
+          # branch starts CI.
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" \
+            || echo "::warning::CI could not be started on $BRANCH: push to the branch to start it."
+
           {
             if [ -n "$BASE_BRANCH" ]; then
               echo "Adds **$NAME** (\`$TARGET\`), confirmed on real hardware by a tester with the test build of this branch: the test report is in #$ISSUE. The branch has the device's support; the last commit confirms it, so it is supported in the next release once this is merged."
@@ -234,7 +250,7 @@ jobs:
             echo
             echo "The triage script found a report made by PeriHub's own form, from the latest version, with no error or problem line, nothing under \"Messages and errors\" or \"What is wrong or missing\", and the tester's answers (the block of Test my device, or the boxes of the old form) saying that what PeriHub shows matches. It is not proof: look at the report before merging. If it is wrong, close this pull request."
             echo
-            echo "Changed by \`cargo xtask confirm\`: \`crates/perihub-core/src/confirmed.rs\`, the files \`cargo xtask gen\` writes, and the line under \"New devices\" in \`CHANGELOG.md\`. The workflow ran the formatting check, the core and xtask tests, \`cargo xtask check\` and the CHANGELOG lint before pushing; CI does not start on a pull request made by a workflow (and main's ruleset needs it): close and reopen the pull request, or push to the branch, to start it."
+            echo "Changed by \`cargo xtask confirm\`: \`crates/perihub-core/src/confirmed.rs\`, the files \`cargo xtask gen\` writes, and the line under \"New devices\" in \`CHANGELOG.md\`. The workflow ran the formatting check, the core and xtask tests, \`cargo xtask check\` and the CHANGELOG lint before pushing, and then started CI on the branch itself (a workflow_dispatch run: a pull request made by a workflow starts none), so the checks below are those of the head commit. The failed \`CI\` and \`Changelog\` runs with no jobs that GitHub creates for a pull request opened by a workflow can be ignored."
             if [ -n "$fixture" ]; then
               echo
               echo "It also adds a replay test from the transcript at the end of the report: \`$fixture\`. Its \`expect\` holds only what the confirmation is about. Before merging, read it for anything that tells the tester's unit apart, and add the values the tester confirmed ([docs/replay.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/replay.md))."

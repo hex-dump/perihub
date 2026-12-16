@@ -1,0 +1,88 @@
+name: Refresh confirmation pull requests
+
+# The "Confirm a device" bot opens a pull request from confirm/<id> for each clean test report. Two of them touch the
+# same lines of CHANGELOG.md, site/index.html and crates/perihub-core/src/confirmed.rs, so after one is merged the others
+# conflict, and the maintainer used to merge main into them by hand (once leaving a row of the website table unclosed,
+# which made "Website builds" fail). On every push to main this brings main into each open confirmation pull request
+# that is behind it (tools/refresh-confirm-prs.sh, with the merge of tools/merge-main.sh that Refresh test branches
+# uses): generated files written again by cargo xtask gen, the CHANGELOG line under Unreleased, and the website row
+# written again on main's page by cargo xtask carry-confirm, the way the confirmation wrote it, not merged by hand.
+# A pull request with conflicts it cannot solve, or with a commit of a person on its branch, is left alone (a warning
+# in the run). The merge is pushed with GITHUB_TOKEN, which starts no workflow, so CI is started on the branch with
+# `gh workflow run ci.yml`.
+# By hand: Actions → Refresh confirmation pull requests → Run workflow, for every pull request or only one branch.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Only this confirm/… branch (empty for all of them)
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+# One run at a time, and a newer push to main waits for it (it would find the branches it has just updated).
+concurrency:
+  group: refresh-confirm-prs
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # Most pushes to main find nothing to do: Rust is installed only when a pull request is behind.
+      - name: Which pull requests are behind main
+        id: find
+        run: |
+          set -euo pipefail
+          if [ -n "$BRANCH" ]; then
+            [[ "$BRANCH" =~ ^confirm/[A-Za-z0-9._-]+$ ]] || { echo "::error::Not a confirm/… branch."; exit 1; }
+          fi
+          bash tools/refresh-confirm-prs.sh --list $BRANCH | tee "$RUNNER_TEMP/behind"
+          if [ -s "$RUNNER_TEMP/behind" ]; then echo "todo=true" >> "$GITHUB_OUTPUT"; else echo "No confirmation pull request is behind main."; fi
+        shell: bash
+
+      # cargo xtask gen builds perihub-core and links what the app links (libudev, xkbcommon...): the same
+      # packages as CI, so a new system library in main needs no change here.
+      - name: System dependencies
+        if: steps.find.outputs.todo == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libxkbcommon-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: steps.find.outputs.todo == 'true'
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: steps.find.outputs.todo == 'true'
+
+      - name: Merge main into the pull requests that are behind
+        if: steps.find.outputs.todo == 'true'
+        run: |
+          set -euo pipefail
+          bash tools/refresh-confirm-prs.sh --push $BRANCH | tee "$RUNNER_TEMP/log"
+        shell: bash
+
+      - name: Summary
+        if: always() && steps.find.outputs.todo == 'true'
+        run: |
+          { echo "### Confirmation pull requests"; echo; sed 's/^/- /' "$RUNNER_TEMP/log" 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+          grep '^NEEDS A PERSON' "$RUNNER_TEMP/log" 2>/dev/null | sed 's/^/::warning::/' || true
+          grep '^FAILED' "$RUNNER_TEMP/log" 2>/dev/null | sed 's/^/::error::/' || true
