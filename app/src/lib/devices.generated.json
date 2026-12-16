@@ -1082,7 +1082,7 @@
         {
           "name": "DeathAdder Essential (2021)",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Basilisk V3",

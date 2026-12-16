@@ -3663,7 +3663,7 @@
       "brand": "Razer",
       "name": "DeathAdder Essential (2021)",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-essential-2021.html",
       "usb_ids": [
         "1532:0098"
@@ -3671,6 +3671,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "Finn3exe",
+        "issue": 323
       },
       "note": "DPI up to 6400, polling rate; brightness of logo"
     },

@@ -8,6 +8,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### New devices
 - Corsair SCIMITAR RGB confirmed on real hardware by a tester ([#320](https://github.com/hex-dump/perihub/issues/320)): now supported.
+- Razer DeathAdder Essential (2021) confirmed on real hardware by a tester ([#323](https://github.com/hex-dump/perihub/issues/323)): now supported.
 
 ### Fixed
 - **Corsair SCIMITAR RGB: the sniper setting is named** ([#320](https://github.com/hex-dump/perihub/issues/320)): the first of the mouse's six DPI settings was shown as "DPI setting 0 (not a level)", since the written sources do not say what it is. The tester's two reports and iCUE screenshots show it is the sniper button's DPI (100 DPI with a dark light in iCUE's Device Memory Mode, then 400 DPI with the teal light of iCUE's sniper), so the page and the test report now call it "Sniper DPI".
