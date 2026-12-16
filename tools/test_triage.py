@@ -2256,6 +2256,25 @@ class SameDevice(unittest.TestCase):
         self.assertIsNone(triage.related_line(12, "046d:c092", [same_title], self.NOW))
         self.assertIsNone(triage.related_line(12, None, [same_title], self.NOW))
 
+    def test_a_receiver_id_alone_links_nothing(self):
+        receivers = triage.receiver_ids([{"kind": "receiver", "usb_ids": ["046D:C547"]}, {"kind": "mouse", "usb_ids": ["046d:c092"]}])
+        self.assertEqual(receivers, frozenset({"046d:c547"}))
+        others = [self.other(5, "046d:c547"), self.other(6, "046d:c547")]
+        self.assertIsNone(triage.primary_id(others[0], receivers))
+        self.assertIsNone(triage.related_line(12, triage.primary_id(self.other(12, "046d:c547"), receivers), others, self.NOW, receivers))
+
+    def test_the_same_device_behind_a_receiver_links(self):
+        receivers = frozenset({"046d:c547"})
+
+        def behind(number, wireless):
+            line = f"Connection: LIGHTSPEED receiver 046d:c547, slot 1, wireless id {wireless}"
+            saw = answer("What PeriHub saw", f"PeriHub 0.9.0 on linux x86_64\n{line}\nReceiver: LIGHTSPEED receiver, USB ID 046d:c547")
+            return {"number": number, "state": "open", "labels": [{"name": "test report"}], "title": "t",
+                    "body": answer("USB ID (vendor:product)", "046d:c547") + saw}
+
+        self.assertEqual(triage.primary_id(behind(5, "40b5"), receivers), "046d:40b5")
+        self.assertEqual(triage.related_line(12, "046d:40b5", [behind(5, "40b5"), behind(6, "4088")], self.NOW, receivers), "Same device as #5 (open).")
+
     def test_many_issues_are_cut_off(self):
         others = [self.other(n, "046d:c092") for n in range(1, 9)]
         line = triage.related_line(20, "046d:c092", others, self.NOW)

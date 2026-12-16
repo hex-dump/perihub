@@ -37,7 +37,7 @@ BRANCHES.json ({"test/x": [devices of site/devices.json on that branch]}, made b
 tools/test-branch-devices.sh) lets a clean report of such a build confirm a device that only its branch has (not
 merged yet) on that branch: {"usb": ..., "branch": "test/x"}. A test build is never told to update (it is as new as its branch).
 With --others (the open issues and those closed in the last 60 days, labelled "device request" or "test report", as the GitHub
-API gives them) a request or report whose USB id (primary_id) another of them has too gets one line in its answer, or alone
+API gives them) a request or report whose USB id (primary_id; a receiver's id never counts, the id of the device behind it does) another of them has too gets one line in its answer, or alone
 as the comment when there is none: "Same device as #X (open) and #Y." Only the id is compared, never the titles; nothing is
 closed or labelled for it.
 The issue text comes from anyone: it is only parsed, never run.
@@ -1283,17 +1283,24 @@ def triage(
     return result
 
 
-def primary_id(issue: dict) -> str | None:
+def receiver_ids(devices: list[dict]) -> frozenset[str]:
+    """The ids the catalogue gives to receivers and dongles (kind "receiver": LIGHTSPEED, Bolt, Unifying, Corsair
+    SLIPSTREAM...): one id for many different devices, so it never says which device an issue is about."""
+    return frozenset(usb.lower() for d in devices if d.get("kind") == "receiver" for usb in d.get("usb_ids", []))
+
+
+def primary_id(issue: dict, receivers: frozenset[str] = frozenset()) -> str | None:
     """The one USB id an issue is about, for telling which issues are about the same device: PeriHub's own report's first
-    id, else the form's field (the same order the answers go by). Only the id is compared, never the title."""
+    id (the device's behind its receiver, "wireless id", comes first), else the form's field. A receiver's id is skipped
+    (receiver_ids): with no other id the issue has none, and is linked to nothing. Only the id is compared, never the title."""
     body = issue.get("body") or ""
     block = read_block(body)
     answers = fields(without_block(body))
     answers = from_block(answers, block, app_report(answers))
     saw = answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or body
     reported, typed = request_ids(answers, saw)
-    ids = reported or typed
-    return ids[0].lower() if ids else None
+    ids = [usb.lower() for usb in (reported or typed) if usb.lower() not in receivers]
+    return ids[0] if ids else None
 
 
 # How long a closed issue still counts as the same device's (an open one always does).
@@ -1301,7 +1308,9 @@ RELATED_DAYS = 60
 RELATED_MAX = 5
 
 
-def related_line(number: int, usb: str | None, others: list[dict], now: datetime) -> str | None:
+def related_line(
+    number: int, usb: str | None, others: list[dict], now: datetime, receivers: frozenset[str] = frozenset()
+) -> str | None:
     """One line naming the other issues about the same USB id: open ones, and ones closed in the last RELATED_DAYS days.
     Pull requests and the issue itself are left out. Nothing is closed or labelled because of it."""
     if not usb:
@@ -1311,7 +1320,7 @@ def related_line(number: int, usb: str | None, others: list[dict], now: datetime
         if other.get("number") == number or "pull_request" in other:
             continue
         names = {label["name"] for label in other.get("labels", [])}
-        if not names & set(TYPES) or primary_id(other) != usb.lower():
+        if not names & set(TYPES) or primary_id(other, receivers) != usb.lower():
             continue
         if other.get("state") == "open":
             found.append((other["number"], True))
@@ -1346,7 +1355,10 @@ def main() -> None:
     # A request or a report of a device other issues are about too gets one line saying so, in its answer or alone.
     kinds = {label["name"] for label in event["issue"].get("labels", [])}
     if others and not result.get("close") and (kinds | set(result["labels"])) & set(TYPES):
-        same = related_line(event["issue"].get("number", 0), primary_id(event["issue"]), others, datetime.now(timezone.utc))
+        skip = receiver_ids(current + released)
+        same = related_line(
+            event["issue"].get("number", 0), primary_id(event["issue"], skip), others, datetime.now(timezone.utc), skip
+        )
         if same:
             result["comment"] = f"{result['comment']}\n\n{same}" if result["comment"] else same
     if result["comment"]:

@@ -131,6 +131,13 @@ class SameDevice(unittest.TestCase):
         self.assertIn("### 🔗 Same device in several issues (1)", text)
         self.assertIn("| `1532:0078` | #1, #2, #20 |", text)
 
+    def test_issues_behind_one_receiver_are_not_the_same_device(self):
+        receiver = {"brand": "Logitech", "name": "LIGHTSPEED receiver", "kind": "receiver", "level": "read_only", "usb_ids": ["046d:c547"]}
+        issues = [request(1, "Logitech G915 X", "046d:c547"), request(2, "Logitech G305 X", "046d:c547")]
+        text = status_board.board(issues, RELEASED + [receiver], MAIN + [receiver], BRANCHES, NOW, {})
+        self.assertNotIn("Same device", text)
+        self.assertNotIn("same device as", text)
+
     def test_no_section_when_every_device_has_one_issue(self):
         text = status_board.board([request(1, "Razer Viper", "1532:0078")], RELEASED, MAIN, BRANCHES, NOW, {})
         self.assertNotIn("Same device", text)

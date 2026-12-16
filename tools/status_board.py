@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notify import MAINTAINER, bot, when  # noqa: E402
-from triage import fields, find, knows, next_steps, primary_id, request_ids  # noqa: E402
+from triage import fields, find, knows, next_steps, primary_id, receiver_ids, request_ids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "hex-dump/perihub"
@@ -67,12 +67,13 @@ def waiting_on_maintainer(threads: list[tuple[dict, list[dict]]], now: datetime)
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
-def same_device(issues: list[dict]) -> dict[str, list[int]]:
-    """The USB ids that more than one of the issues is about (primary_id: the id, never the title), with their numbers."""
+def same_device(issues: list[dict], receivers: frozenset[str] = frozenset()) -> dict[str, list[int]]:
+    """The USB ids that more than one of the issues is about (primary_id: the id, never the title; a receiver's id is no
+    device, so issues behind one receiver are not grouped), with their numbers."""
     by_id: dict[str, list[int]] = {}
     for issue in sorted(issues, key=lambda i: i["number"]):
         labels = {label["name"] for label in issue["labels"]}
-        usb = primary_id(issue)
+        usb = primary_id(issue, receivers)
         if usb and "pull_request" not in issue and "wontfix" not in labels:
             by_id.setdefault(usb, []).append(issue["number"])
     return {usb: numbers for usb, numbers in by_id.items() if len(numbers) > 1}
@@ -162,7 +163,8 @@ def board(
     """reports: the open test reports, only to tell which issues are about the same device as a request. threads: every
     open issue with its comments, for "Waiting on the maintainer"."""
     shared = same_device(
-        [i for i in [*issues, *(reports or [])] if {"device request", "test report"} & {l["name"] for l in i["labels"]}]
+        [i for i in [*issues, *(reports or [])] if {"device request", "test report"} & {l["name"] for l in i["labels"]}],
+        receiver_ids(released + main),
     )
     rows: dict[str, list[str]] = {key: [] for key, _, _ in GROUPS}
     for issue in sorted(issues, key=lambda i: i["number"]):
