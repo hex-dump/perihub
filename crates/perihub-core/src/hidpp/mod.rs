@@ -750,6 +750,14 @@ pub struct Event {
 /// At most this many events wait to be read: older ones are dropped.
 const MAX_EVENTS: usize = 64;
 
+/// Wireless device status: the device sends its event (01 01 01 and the like) when it connects to its receiver again,
+/// after it was switched on or restarted; Solaar reads status 1 as a reconnection. PeriHub never sends to this
+/// feature: it only writes its events in the log (issue #124).
+const WIRELESS_DEVICE_STATUS: u16 = 0x1D4B;
+/// The notification a receiver sends about the radio link of the device in one of its slots (HID++ 1.0 "device
+/// connection"): bit 0x40 of its first data byte is set while the link is not established.
+const RECEIVER_LINK_NOTIFICATION: u8 = 0x41;
+
 /// How a device is reached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Link {
@@ -788,6 +796,10 @@ pub struct HidppDevice {
     trace_until: Option<Instant>,
     /// When the device last answered a request (an error it sends back counts: it answered).
     last_answer: Option<Instant>,
+    /// Nothing is sent to the device before then (see [`Self::hold_requests_for`]).
+    quiet_until: Option<Instant>,
+    /// The index of [`WIRELESS_DEVICE_STATUS`], once [`Self::feature_table`] listed it.
+    status_index: Option<u8>,
     /// Over Bluetooth: set when something showed that another program has the device (see
     /// [`Self::other_program_flag`]).
     other_program: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -871,6 +883,8 @@ impl HidppDevice {
             bus,
             trace_until: None,
             last_answer: None,
+            quiet_until: None,
+            status_index: None,
             other_program: Default::default(),
         };
         let (major, _) = device.protocol_version().map_err(|e| device.in_use_or(e))?;
@@ -961,6 +975,13 @@ impl HidppDevice {
         self.trace_until.is_some_and(|until| Instant::now() < until)
     }
 
+    /// Sends nothing to the device for `duration` from now: the next request waits until then. After a profile
+    /// switch the mouse loads the new profile, and the firmware's own profile button sends nothing to it meanwhile
+    /// (issue #124).
+    pub fn hold_requests_for(&mut self, duration: Duration) {
+        self.quiet_until = Some(Instant::now() + duration);
+    }
+
     /// How long ago the device last answered a request, if it ever did.
     pub fn since_last_answer(&self) -> Option<Duration> {
         self.last_answer.map(|at| at.elapsed())
@@ -1034,12 +1055,36 @@ impl HidppDevice {
         read: bool,
         timeout: Duration,
     ) -> Result<[u8; 16]> {
+        if let Some(until) = self.quiet_until.take() {
+            let wait = until.saturating_duration_since(Instant::now());
+            if !wait.is_zero() {
+                std::thread::sleep(wait);
+            }
+        }
         let bus = std::sync::Arc::clone(&self.bus);
         let _turn = receiver::take_turn(&bus);
         let sent = Instant::now();
+        let answered_before = self.last_answer;
         let result = self.transact_in_turn(index, function, params, read, timeout);
         if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
             self.last_answer = Some(Instant::now());
+        }
+        // A request the device did not answer, while (behind a receiver) the receiver still says it is there, gets a
+        // line in the log even when nothing is traced: a mouse that stops answering without leaving its receiver
+        // showed nothing before (issue #124).
+        if !self.tracing_requests()
+            && let Err(error @ Error::Timeout) = &result
+        {
+            let last = answered_before.map_or_else(
+                || "it has not answered yet".to_string(),
+                |at| format!("its last answer came {} ms before", at.elapsed().as_millis()),
+            );
+            log::info!(
+                "{}: HID++ {} function {function}: {error} after {} ms; {last}",
+                self.label,
+                self.feature_at(index),
+                sent.elapsed().as_millis()
+            );
         }
         if self.tracing_requests() {
             let outcome = match &result {
@@ -1122,6 +1167,7 @@ impl HidppDevice {
             if n < 7 || !(buf[0] == REPORT_SHORT || buf[0] == REPORT_LONG) || !self.is_ours(buf[1]) {
                 continue;
             }
+            self.note_link_report(&buf[..n]);
             // Every program that opened the device gets every report it sends: an answer with another software id
             // is one to a request of another program (Logitech's software, Solaar, the Linux driver).
             if self.is_over_bluetooth() && is_other_programs_answer(&buf[..n]) {
@@ -1164,12 +1210,78 @@ impl HidppDevice {
             let mut data = [0u8; 16];
             let len = (report.len() - 4).min(16);
             data[..len].copy_from_slice(&report[4..4 + len]);
+            if self.status_index == Some(report[2]) {
+                log::info!(
+                    "{}: wireless status event (0x1d4b): {} (status 01: it connected to its receiver again)",
+                    self.label,
+                    crate::peripheral::hex(&data[..3])
+                );
+            }
             if self.events.len() == MAX_EVENTS {
                 self.events.pop_front();
             }
             self.events.push_back((report[2], report[3] >> 4, data));
         }
         event
+    }
+
+    /// Writes a receiver's notification about this device's radio link in the log, with its bytes (issue #124: a
+    /// mouse stopped answering while its receiver still answered for it, and nothing said whether the link had
+    /// dropped). Nothing for a device that is not behind a receiver, or for any other report.
+    fn note_link_report(&self, report: &[u8]) {
+        if let Some(up) = self.link_notification(report) {
+            let link = if up { "up" } else { "down" };
+            log::info!(
+                "{}: the receiver says its radio link is {link} (notification 0x41: {})",
+                self.label,
+                crate::peripheral::hex(&report[3..7])
+            );
+        }
+    }
+
+    /// Whether `report` is the receiver's notification about this device's radio link, and then whether the link
+    /// is up.
+    fn link_notification(&self, report: &[u8]) -> Option<bool> {
+        (self.is_behind_receiver()
+            && report.len() >= 7
+            && report[0] == REPORT_SHORT
+            && report[1] == self.device_index
+            && report[2] == RECEIVER_LINK_NOTIFICATION)
+            .then(|| report[4] & 0x40 == 0)
+    }
+
+    /// Reads what waits on the connection without sending anything, for a device behind a receiver: the
+    /// receiver's notifications about its radio link and its wireless status events go in the log, and its other
+    /// events are kept for [`Self::events`]. On Windows the receiver's notifications come on its short collection,
+    /// which only this and the presence check read (issue #124).
+    pub fn note_waiting_reports(&mut self) -> Result<()> {
+        if !self.is_behind_receiver() {
+            return Ok(());
+        }
+        let mut buf = [0u8; 64];
+        for _ in 0..MAX_EVENTS {
+            let mut any = false;
+            let n = self.dev.read_timeout(&mut buf, 0)?;
+            if n > 0 {
+                any = true;
+                let report = buf;
+                self.note_link_report(&report[..n]);
+                self.keep_event(&report[..n]);
+            }
+            if let Some(short) = &self.short {
+                let n = short.read_timeout(&mut buf, 0)?;
+                if n > 0 {
+                    any = true;
+                    let report = buf;
+                    self.note_link_report(&report[..n]);
+                    self.keep_event(&report[..n]);
+                }
+            }
+            if !any {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// The events the device sent since the last call: those that came while PeriHub waited for a
@@ -1322,6 +1434,8 @@ impl HidppDevice {
             let r = self.call(feature::FEATURE_SET, 1, &[index])?;
             out.push(FeatureEntry { id: u16::from_be_bytes([r[0], r[1]]), kind: r[2], version: r[3] });
         }
+        self.status_index =
+            out.iter().position(|f| f.id == WIRELESS_DEVICE_STATUS).and_then(|i| u8::try_from(i + 1).ok());
         Ok(out)
     }
 
@@ -2464,6 +2578,53 @@ pub(crate) mod tests {
         let reply = dev.call(feature::RGB_EFFECTS, 5, &[0]).unwrap();
         assert_eq!(reply[0], 0, "the reply, not a notification");
         assert!(dev.events(0).unwrap().is_empty(), "software id f is no event");
+    }
+
+    /// Issue #124: what waits on a receiver's connection is read without sending anything, the receiver's
+    /// notifications about the device's radio link are told apart from the device's events, and the index of the
+    /// wireless status feature is taken from the feature list, which is read anyway.
+    #[test]
+    fn waiting_reports_are_read_without_sending_anything() {
+        let fake = FakeDevice::new(|request| {
+            let payload: Vec<u8> = match (request[2], request[3] >> 4) {
+                (0, 1) => vec![4, 2, request[6]],
+                (0, 0) => vec![u8::from(u16::from_be_bytes([request[4], request[5]]) == feature::FEATURE_SET)],
+                (1, 0) => vec![2],
+                (1, 1) if request[4] == 1 => vec![0x00, 0x01, 0, 0],
+                (1, 1) => vec![0x1D, 0x4B, 0, 0],
+                _ => return vec![],
+            };
+            vec![reply(request, &payload)]
+        });
+        let pending = fake.pending.clone();
+        let written = fake.written.clone();
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let ids: Vec<u16> = dev.feature_table().unwrap().iter().map(|f| f.id).collect();
+        assert_eq!(ids, [feature::FEATURE_SET, WIRELESS_DEVICE_STATUS]);
+        assert_eq!(dev.status_index, Some(2));
+
+        let link = |flags: u8| vec![REPORT_SHORT, 1, RECEIVER_LINK_NOTIFICATION, 0x0C, flags, 0x7F, 0x40];
+        assert_eq!(dev.link_notification(&link(0x00)), Some(true));
+        assert_eq!(dev.link_notification(&link(0x40)), Some(false));
+        let mut other_slot = link(0x00);
+        other_slot[1] = 2;
+        assert_eq!(dev.link_notification(&other_slot), None);
+        assert_eq!(dev.link_notification(&event_report(2, 0, &[1, 1, 1])), None);
+
+        let sent = written.lock().unwrap().len();
+        pending.lock().unwrap().extend([link(0x40), link(0x00), event_report(2, 0, &[1, 1, 1])]);
+        dev.note_waiting_reports().unwrap();
+        assert!(pending.lock().unwrap().is_empty(), "everything waiting was read");
+        assert_eq!(written.lock().unwrap().len(), sent, "nothing was sent");
+        assert_eq!(dev.events.len(), 1, "the wireless status event is kept as an event");
+
+        // On its cable there is no receiver to hear from: nothing is read.
+        let cable = FakeDevice::new(|request| vec![reply(request, &[4, 2, request[6]])]);
+        let cable_pending = cable.pending.clone();
+        let mut dev = HidppDevice::new(cable, models::WIRED_INDEX, true).unwrap();
+        cable_pending.lock().unwrap().push_back(link(0x40));
+        dev.note_waiting_reports().unwrap();
+        assert_eq!(cable_pending.lock().unwrap().len(), 1);
     }
 
     #[test]

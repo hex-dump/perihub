@@ -39,6 +39,12 @@ const MOUSE_PAUSE: Duration = Duration::from_secs(60);
 /// and the next two presence checks (every 5 s), so that a mouse dropping off its receiver can be lined up, to
 /// the millisecond, with the change of focus and what was sent to it (issue #124).
 const MOUSE_TRACE: Duration = Duration::from_secs(12);
+/// When the app of a rule leaves the focus, a mouse behind a receiver goes back to its profile only once no rule's
+/// app has been in focus for this long: a short visit to another window (Alt-Tab to a chat, a browser) and back
+/// sends it nothing. In the log of issue #124 the mouse stopped answering right after a switch, twice, while it
+/// never did in sessions without switches; there, three quarters of the trips away from the game were shorter
+/// than 30 s, and the same changes of focus would have made 46 switches instead of 242.
+const MOUSE_RETURN_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 struct PendingUpdate {
@@ -76,6 +82,11 @@ struct State {
     mouse_switched: Option<(Instant, u8)>,
     /// When the app in focus last changed, for the log of the switch that follows (issue #124).
     focus_seen: Option<Instant>,
+    /// Since when no rule asks for a mouse profile while one is in use (see [`MOUSE_RETURN_DELAY`]).
+    mouse_leaving: Option<Instant>,
+    /// The profile App profiles last left the mouse on (switched to, or found active), to notice a mouse that
+    /// changed profile without them: its own button, or a restart (issue #124).
+    mouse_left_on: Option<u8>,
 }
 
 pub struct AppProfileEngine {
@@ -90,6 +101,8 @@ pub struct AppProfileEngine {
     /// [`MOUSE_SWITCH_GAP`] and [`MOUSE_PAUSE`], shorter in tests.
     mouse_gap: Duration,
     mouse_pause: Duration,
+    /// [`MOUSE_RETURN_DELAY`], none in most tests.
+    mouse_return: Duration,
 }
 
 impl Drop for AppProfileEngine {
@@ -101,7 +114,7 @@ impl Drop for AppProfileEngine {
 
 impl AppProfileEngine {
     pub fn new(manager: Manager, profiles: AppProfiles, presets: Vec<LightingPreset>) -> Arc<Self> {
-        Self::with_timing(manager, profiles, presets, FOCUS_DEBOUNCE, MOUSE_SWITCH_GAP, MOUSE_PAUSE)
+        Self::with_timing(manager, profiles, presets, FOCUS_DEBOUNCE, MOUSE_SWITCH_GAP, MOUSE_PAUSE, MOUSE_RETURN_DELAY)
     }
 
     #[cfg(test)]
@@ -111,7 +124,7 @@ impl AppProfileEngine {
         presets: Vec<LightingPreset>,
         debounce_delay: Duration,
     ) -> Arc<Self> {
-        Self::with_timing(manager, profiles, presets, debounce_delay, MOUSE_SWITCH_GAP, MOUSE_PAUSE)
+        Self::with_timing(manager, profiles, presets, debounce_delay, MOUSE_SWITCH_GAP, MOUSE_PAUSE, Duration::ZERO)
     }
 
     fn with_timing(
@@ -121,6 +134,7 @@ impl AppProfileEngine {
         debounce_delay: Duration,
         mouse_gap: Duration,
         mouse_pause: Duration,
+        mouse_return: Duration,
     ) -> Arc<Self> {
         let state = State { profiles, presets, ..State::default() };
         Arc::new(Self {
@@ -133,6 +147,7 @@ impl AppProfileEngine {
             debounce_delay,
             mouse_gap,
             mouse_pause,
+            mouse_return,
         })
     }
 
@@ -293,6 +308,8 @@ impl AppProfileEngine {
                 state.mouse_connected = status.mouse.is_some();
                 state.mouse = None;
                 state.mouse_before = None;
+                state.mouse_leaving = None;
+                state.mouse_left_on = None;
                 if let Some(mouse) = &status.mouse {
                     // The pause of a mouse that did not answer outlasts its going away and coming back (issue
                     // #124: it drops off the receiver and is opened again ten seconds later); another mouse
@@ -357,12 +374,15 @@ impl AppProfileEngine {
     }
 
     fn apply_mouse(&self, target: Option<u8>) -> Result<()> {
-        let (before, asked, paused, focus_seen) = {
-            let state = self.state.lock().unwrap();
+        let (before, asked, paused, focus_seen, left_on) = {
+            let mut state = self.state.lock().unwrap();
+            if target.is_some() {
+                state.mouse_leaving = None;
+            }
             if state.mouse == target || !state.mouse_connected {
                 return Ok(());
             }
-            (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen)
+            (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen, state.mouse_left_on)
         };
         // Untested models are read-only, and so is a Bluetooth connection PeriHub does not change: their profile is
         // left alone. A tested memory over Bluetooth is `verified` only where PeriHub changes it (issue #43).
@@ -372,6 +392,28 @@ impl AppProfileEngine {
         // Behind a receiver, switches keep their distance and a mouse that did not answer is left alone for a
         // while (issue #124). With its cable, it is switched at once.
         let over_receiver = info.receiver;
+        // Leaving a rule's app: over the radio the mouse stays on the rule's profile for a while, so that a quick
+        // visit to another window and back sends it nothing (see [`MOUSE_RETURN_DELAY`]).
+        if over_receiver && target.is_none() && !self.mouse_return.is_zero() {
+            let now = Instant::now();
+            let mut state = self.state.lock().unwrap();
+            if state.profiles.enabled {
+                let since = *state.mouse_leaving.get_or_insert(now);
+                let ready = since + self.mouse_return;
+                if now < ready {
+                    if since == now {
+                        log::info!(
+                            "app profiles: the mouse goes back to its profile in {} s if no rule's app comes back \
+                             in focus",
+                            self.mouse_return.as_secs()
+                        );
+                    }
+                    drop(state);
+                    self.update_at(ready);
+                    return Ok(());
+                }
+            }
+        }
         if over_receiver {
             let mut ready = asked.map(|asked| asked + self.mouse_gap);
             if let Some((until, _)) = paused {
@@ -404,6 +446,12 @@ impl AppProfileEngine {
                 m.trace_requests_for(MOUSE_TRACE);
             }
             let active = m.active_profile()?;
+            if let Some(left) = left_on.filter(|&left| left != active) {
+                log::info!(
+                    "app profiles: the mouse is on profile {active}, not on profile {left} where App profiles left \
+                     it: it changed profile without them (its own button, or a restart)"
+                );
+            }
             // Back to the profile in use before the first rule, if it is still enabled.
             let go_back = |m: &mut crate::mouse::MouseTask| -> Result<Option<(u8, u8)>> {
                 if let Some(prev) = before.filter(|&prev| prev != active) {
@@ -414,7 +462,7 @@ impl AppProfileEngine {
                 }
                 Ok(None)
             };
-            match target {
+            let done = match target {
                 // Already the active one: nothing to send, not even a reading of the profile list.
                 // Remember the profile in use before the first rule, to go back to it later.
                 Some(number) if number == active => Ok((before.or(Some(active)), None)),
@@ -427,9 +475,10 @@ impl AppProfileEngine {
                     }
                 }
                 None => Ok((None, go_back(m)?)),
-            }
+            };
+            done.map(|(back, switched)| (back, switched, active))
         });
-        let (back, switched) = match result {
+        let (back, switched, active) = match result {
             Ok(done) => done,
             // The mouse stopped answering in the middle of it: whether the switch got there is not known, and
             // sending it again, or the next one, to a mouse that does not answer is what must not happen. It is
@@ -449,6 +498,8 @@ impl AppProfileEngine {
         let mut state = self.state.lock().unwrap();
         state.mouse = target;
         state.mouse_before = back;
+        state.mouse_leaving = None;
+        state.mouse_left_on = Some(switched.map_or(active, |(_, to)| to));
         if let Some((from, to)) = switched {
             log::info!("app profiles: mouse switched from profile {from} to {to}");
             state.mouse_switched = Some((Instant::now(), to));
@@ -724,6 +775,7 @@ mod tests {
             Duration::ZERO,
             Duration::ZERO,
             Duration::from_secs(60),
+            Duration::ZERO,
         );
         engine.devices_changed(&status);
         assert!(engine.focus_changed(Some("game.exe".into())));
@@ -775,6 +827,7 @@ mod tests {
                 Duration::ZERO,
                 Duration::ZERO,
                 Duration::from_secs(60),
+                Duration::ZERO,
             );
             engine.devices_changed(&status);
             let tracing = || manager.mouse().unwrap().call(|m| Ok(m.tracing_requests())).unwrap();
@@ -810,6 +863,7 @@ mod tests {
             Duration::from_millis(10),
             Duration::ZERO,
             pause,
+            Duration::ZERO,
         );
         engine.devices_changed(&status);
         assert!(engine.focus_changed(Some("editor.exe".into())));
@@ -852,8 +906,15 @@ mod tests {
             rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
         };
         let gap = Duration::from_millis(600);
-        let engine =
-            AppProfileEngine::with_timing(manager, profiles, Vec::new(), Duration::from_millis(30), gap, MOUSE_PAUSE);
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::from_millis(30),
+            gap,
+            MOUSE_PAUSE,
+            Duration::ZERO,
+        );
         engine.devices_changed(&status);
         let selected = || sim.lock().unwrap().selected.clone();
 
@@ -888,6 +949,7 @@ mod tests {
             Duration::from_millis(10),
             gap,
             MOUSE_PAUSE,
+            Duration::ZERO,
         );
         let opened = Instant::now();
         engine.devices_changed(&status);
@@ -935,6 +997,7 @@ mod tests {
             Duration::ZERO,
             Duration::from_secs(60),
             Duration::from_secs(60),
+            Duration::ZERO,
         );
         engine.devices_changed(&status);
         assert!(engine.focus_changed(Some("game.exe".into())));
@@ -963,7 +1026,8 @@ mod tests {
         };
         let gap = Duration::from_secs(30);
         let debounce = Duration::from_millis(20);
-        let engine = AppProfileEngine::with_timing(manager, profiles, Vec::new(), debounce, gap, MOUSE_PAUSE);
+        let engine =
+            AppProfileEngine::with_timing(manager, profiles, Vec::new(), debounce, gap, MOUSE_PAUSE, Duration::ZERO);
         engine.devices_changed(&status);
         let asked = engine.state.lock().unwrap().mouse_asked.unwrap();
 
@@ -976,6 +1040,149 @@ mod tests {
         wait_until(|| engine.debouncer.pending.lock().unwrap().deadline.is_some_and(|at| at > due));
         assert_eq!(engine.debouncer.pending.lock().unwrap().deadline, Some(asked + gap));
         assert!(sim.lock().unwrap().selected.is_empty());
+    }
+
+    /// Issue #124: leaving a rule's app, a mouse behind a receiver stays on the rule's profile for a while, so that
+    /// a quick visit to another window and back sends it nothing at all; once no rule's app has been in focus for
+    /// that long it goes back, once.
+    #[test]
+    fn a_short_trip_away_from_the_game_sends_nothing_to_a_mouse_on_its_receiver() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(3) }],
+        };
+        let back_after = Duration::from_millis(500);
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::from_millis(10),
+            Duration::ZERO,
+            MOUSE_PAUSE,
+            back_after,
+        );
+        engine.devices_changed(&status);
+        let selected = || sim.lock().unwrap().selected.clone();
+
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        wait_until(|| !selected().is_empty());
+        assert_eq!(selected(), [[0, 3]]);
+
+        // Away for less than the delay, through two windows, and back: not a single request.
+        let requests = sim.lock().unwrap().requests;
+        assert!(engine.focus_changed(Some("chat.exe".into())));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(engine.focus_changed(Some("browser.exe".into())));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        std::thread::sleep(back_after + Duration::from_millis(200));
+        assert_eq!(sim.lock().unwrap().requests, requests, "a quick trip away asked the mouse something");
+        assert_eq!(selected(), [[0, 3]]);
+
+        // Away for longer: back to profile 1 once the delay is over, and only then.
+        let left = Instant::now();
+        assert!(engine.focus_changed(Some("chat.exe".into())));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(selected(), [[0, 3]], "back before the delay");
+        wait_until(|| selected().len() >= 2);
+        assert!(left.elapsed() >= back_after - Duration::from_millis(50), "{:?}", left.elapsed());
+        assert_eq!(selected(), [[0, 3], [0, 1]]);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(selected(), [[0, 3], [0, 1]]);
+
+        // A rule's app is switched to at once, delay or not.
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        wait_until(|| selected().len() >= 3);
+        assert_eq!(selected(), [[0, 3], [0, 1], [0, 3]]);
+    }
+
+    /// The delay before going back is for a mouse behind a receiver: with its cable the mouse goes back at once, and
+    /// App profiles turned off put it back at once too.
+    #[test]
+    fn a_wired_mouse_or_app_profiles_turned_off_go_back_at_once() {
+        let (task, sim) = sim_mouse(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(3) }],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles.clone(),
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            MOUSE_PAUSE,
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert!(engine.focus_changed(Some("notes.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3], [0, 1]]);
+
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles.clone(),
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            MOUSE_PAUSE,
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3]]);
+        engine.set_profiles(AppProfiles { enabled: false, ..profiles }, Vec::new());
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3], [0, 1]]);
+    }
+
+    /// Issue #124: App profiles remember the profile they left the mouse on, so that the log can say when the mouse
+    /// is found on another one (its own button, or a restart: the mouse of #124 came back on profile 1).
+    #[test]
+    fn the_profile_the_mouse_was_left_on_is_remembered() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(3) },
+                AppRule { app: "editor.exe".into(), lighting: None, mouse_profile: Some(2) },
+            ],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            profiles,
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            MOUSE_PAUSE,
+            Duration::ZERO,
+        );
+        engine.devices_changed(&status);
+        let left_on = || engine.state.lock().unwrap().mouse_left_on;
+        assert_eq!(left_on(), None);
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert_eq!(left_on(), Some(3));
+
+        // The mouse restarts on profile 1; the next switch starts from there.
+        sim.lock().unwrap().active = [0, 1];
+        assert!(engine.focus_changed(Some("editor.exe".into())));
+        assert_eq!(left_on(), Some(2));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3], [0, 2]]);
+
+        // Gone and back: nothing is assumed about the mouse that comes back.
+        let mut gone = status.clone();
+        gone.mouse = None;
+        engine.devices_changed(&gone);
+        assert_eq!(left_on(), None);
     }
 
     #[test]

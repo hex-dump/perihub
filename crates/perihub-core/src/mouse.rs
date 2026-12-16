@@ -45,6 +45,12 @@ const MODE_CHECK: Duration = Duration::from_secs(5);
 /// them and no other program took the mouse: opening the mouse page again and again read the whole memory each
 /// time, well over a hundred requests (issue #156).
 const MEMORY_REUSE: Duration = Duration::from_secs(30);
+/// How long nothing is sent to a mouse over the radio after a profile switch it answered: it loads the new profile
+/// meanwhile, as after a press of its own profile button, when no request reaches it either (issue #124).
+const SWITCH_SETTLE: Duration = Duration::from_secs(1);
+/// How long every request to a mouse over the radio gets a line in the log after a switch by hand (Make active, the
+/// tray, the command line): as long as App profiles trace theirs, so that both kinds of switch can be compared.
+const MANUAL_SWITCH_TRACE: Duration = Duration::from_secs(12);
 /// How long App profiles switch with the list of enabled profiles they last read (issue #124). PeriHub's own
 /// writes to the memory and another program taking the mouse make them read it again before the next switch.
 const LIST_REUSE: Duration = Duration::from_secs(5 * 60);
@@ -1507,6 +1513,9 @@ impl MouseTask {
         Ok(enabled.get(number as usize - 1).copied().unwrap_or(false))
     }
 
+    /// A switch by hand: Make active on the mouse page, the tray or the command line. Over the radio it is logged,
+    /// with every request for a while after it, as App profiles log theirs (issue #124). The profile list is the
+    /// one read less than [`LIST_REUSE`] ago, as for App profiles: the mouse page has just read it.
     pub fn set_active_profile(&mut self, number: u8) -> Result<()> {
         self.check_controllable()?;
         self.check_number(number)?;
@@ -1515,10 +1524,28 @@ impl MouseTask {
                 "profile {number} is not in use yet: the mouse has only its factory profiles until one is saved to it"
             )));
         }
-        if !self.is_profile_enabled(number)? {
-            return Err(Error::Invalid(format!("profile {number} is disabled on the mouse")));
+        let over_radio = self.info.over_radio();
+        let from = self.last_profile;
+        let started = Instant::now();
+        if over_radio {
+            self.dev.trace_requests_for(MANUAL_SWITCH_TRACE);
+            log::info!("mouse: switch by hand to profile {number} starts (profile {from} was the last seen active)");
         }
-        self.select_enabled(number)
+        let result = match self.profile_enabled_recently(number) {
+            Ok(true) => self.select_enabled(number),
+            Ok(false) => Err(Error::Invalid(format!("profile {number} is disabled on the mouse"))),
+            Err(e) => Err(e),
+        };
+        if over_radio {
+            match &result {
+                Ok(()) => log::info!(
+                    "mouse: switched by hand from profile {from} to {number} in {} ms",
+                    started.elapsed().as_millis()
+                ),
+                Err(e) => log::info!("mouse: switch by hand to profile {number} failed: {e}"),
+            }
+        }
+        result
     }
 
     /// App profiles: selects profile `number` if the mouse's list has it enabled; `false`, and nothing sent, if
@@ -1548,8 +1575,12 @@ impl MouseTask {
         }
     }
 
-    /// Selects profile `number`, which the caller found enabled.
+    /// Selects profile `number`, which the caller found enabled. A switch changes which profile is in use, not the
+    /// memory: the profiles read before it still hold, and are not read again right after it (Make active read the
+    /// whole memory, about a hundred requests, while the mouse was loading the profile: issue #124). Over the radio
+    /// nothing more is sent for [`SWITCH_SETTLE`].
     fn select_enabled(&mut self, number: u8) -> Result<()> {
+        let changes_before = self.dev.changes();
         match self.select_profile(number) {
             // The mouse refuses while another program controls it: check, then try once more.
             Err(Error::Hidpp(HidppErrorCode(0x02))) => {
@@ -1562,6 +1593,13 @@ impl MouseTask {
             other => other?,
         }
         self.last_profile = number;
+        let changes = self.dev.changes();
+        if let Some(memory) = self.memory.as_mut().filter(|m| m.changes == changes_before) {
+            memory.changes = changes;
+        }
+        if self.info.over_radio() {
+            self.dev.hold_requests_for(SWITCH_SETTLE);
+        }
         Ok(())
     }
 
@@ -1612,6 +1650,10 @@ impl DeviceTask for MouseTask {
         }
         // tick also runs after every request: the mode is read only every MODE_CHECK.
         if self.last_mode_check.elapsed() >= MODE_CHECK {
+            // What the receiver said about the radio link meanwhile goes in the log first (issue #124).
+            if let Err(e) = self.dev.note_waiting_reports() {
+                log::debug!("mouse: reading the receiver's notifications: {e}");
+            }
             match self.check_mode() {
                 Ok(()) => {}
                 // The mouse is gone, or asleep behind its receiver: the manager opens it again
@@ -2425,6 +2467,53 @@ mod tests {
         let before = sent();
         task.state().unwrap();
         assert_eq!(sent() - before, whole, "a change sent: everything is read again");
+    }
+
+    /// Make active sends the switch alone (issue #124): the profile list and the profiles the mouse page read still
+    /// hold, since a switch changes which profile is in use, not the memory. Before, each click read the list
+    /// before the switch and the whole memory right after it, while the mouse was loading the profile.
+    #[test]
+    fn a_switch_by_hand_sends_only_the_switch_and_keeps_the_profiles_read() {
+        let (fake, sim) = sim_transport(Sim::g502(), None);
+        let written = fake.written.clone();
+        let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+        let mut task = MouseTask::open(dev, model_of(G502_HERO), false).unwrap();
+        let sent = || written.lock().unwrap().len();
+        let first = task.state().unwrap();
+
+        let before = sent();
+        task.set_active_profile(2).unwrap();
+        assert_eq!(sent() - before, 1, "the switch alone");
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+        let before = sent();
+        let after = task.state().unwrap();
+        assert_eq!(sent() - before, 3, "active profile, DPI level and DPI only");
+        assert_eq!(after.active_profile, 2);
+        assert_eq!(serde_json::to_string(&after.profiles).unwrap(), serde_json::to_string(&first.profiles).unwrap());
+    }
+
+    /// Over the radio the mouse is left alone for a moment after a switch it answered, as after a press of its own
+    /// profile button (issue #124); with its cable the next request goes at once.
+    #[test]
+    fn a_switch_over_the_radio_leaves_the_mouse_alone_while_it_loads_the_profile() {
+        let (mut task, _) = open_sim_through(Sim::g502(), G502_HERO, false, true);
+        task.state().unwrap();
+        task.set_active_profile(2).unwrap();
+        let started = Instant::now();
+        assert_eq!(task.active_profile().unwrap(), 2);
+        assert!(started.elapsed() >= SWITCH_SETTLE - Duration::from_millis(50), "{:?}", started.elapsed());
+        // Only the request right after the switch waits.
+        let started = Instant::now();
+        task.active_profile().unwrap();
+        assert!(started.elapsed() < SWITCH_SETTLE / 2);
+
+        let (mut task, _) = open_sim(Sim::g502(), G502_HERO, false);
+        task.state().unwrap();
+        task.set_active_profile(2).unwrap();
+        let started = Instant::now();
+        task.active_profile().unwrap();
+        assert!(started.elapsed() < SWITCH_SETTLE / 2, "with its cable: no wait");
     }
 
     /// A mode check whose write Windows leaves pending opens the mouse again instead of ending its thread
