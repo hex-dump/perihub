@@ -1181,8 +1181,6 @@ pub fn save_test_drop(tests: tauri::State<'_, SaveTests>, change: Change) -> Res
 }
 
 /// The user puts the old value of a test PeriHub held back (Held) back on the device connected now.
-// Until main.rs lists it in generate_handler! (save_test::save_test_restore, after save_test_drop).
-#[allow(dead_code)]
 #[tauri::command]
 pub async fn save_test_restore(app: AppHandle, change: Change) -> Result<Outcome, String> {
     with_devices(app, move |app, devices| {
