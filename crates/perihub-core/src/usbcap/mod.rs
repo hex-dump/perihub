@@ -7,12 +7,14 @@
 //! writes its transfers as short lines, step by step. Left out, always: every other device on the
 //! bus, sound and video (isochronous transfers), the string descriptors that can hold the serial
 //! number, and the reports a device sends that are not vendor-defined (key presses, mouse
-//! movements), also when what an interface carries is not known.
+//! movements), also when what an interface carries is not known. The serial number is also written
+//! as `xx` wherever the device repeats it inside a report that is kept (see [`serial`]).
 
 pub mod descriptors;
 pub mod packet;
 pub mod pcap;
 pub mod record;
+pub mod serial;
 pub mod summary;
 
 #[cfg(test)]

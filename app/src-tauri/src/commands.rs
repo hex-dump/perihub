@@ -1018,6 +1018,8 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
         state.game_lighting.suspend(false);
         // A save test's old value it held back goes back now.
         app.state::<crate::save_test::SaveTests>().read_only_off();
+        // And the rule of the app in focus, which was not applied while it was on.
+        state.profiles.read_only_off();
     }
     let saved = {
         let mut config = state.config.lock().unwrap();
@@ -1233,6 +1235,103 @@ mod tests {
                     "{name} is new: add it to WRITES (and start it with writes_allowed()?) if it changes a device, or to OTHERS"
                 );
             }
+        }
+    }
+
+    /// The rows of `KNOWN_ERRORS` in app/src/lib/api.ts: the words of each pattern, in lowercase, and the key it gives.
+    /// The patterns are read as lists of words: one with anything else in it makes this reader say so.
+    fn known_errors() -> Vec<(Vec<String>, String)> {
+        let api = include_str!("../../src/lib/api.ts").replace("\r\n", "\n");
+        let start =
+            api.find("const KNOWN_ERRORS").expect("KNOWN_ERRORS is not in app/src/lib/api.ts: update this reader");
+        let table = &api[start..];
+        let table = &table[..table.find("\n];").expect("the end of KNOWN_ERRORS was not found: update this reader")];
+        let rows: Vec<_> = table
+            .lines()
+            .filter_map(|line| {
+                let (pattern, rest) = line.trim().strip_prefix("[/")?.split_once("/i, \"")?;
+                let key = rest.split('"').next()?;
+                assert!(
+                    !pattern.contains(['\\', '[', ']', '(', ')', '{', '}', '^', '$', '.', '*', '+', '?']),
+                    "{pattern}: this reader knows words and | only: update it"
+                );
+                Some((pattern.split('|').map(str::to_lowercase).collect(), key.to_string()))
+            })
+            .collect();
+        assert!(rows.len() >= 8, "only {} rows of KNOWN_ERRORS were read: update this reader", rows.len());
+        rows
+    }
+
+    /// The key api.ts gives an error text: PeriHub's own advice about the udev rule is shown as it is, then the first
+    /// row whose words the text has. `None`: the text is shown as the backend said it.
+    fn key_of(rows: &[(Vec<String>, String)], text: &str) -> Option<String> {
+        let text = text.to_lowercase();
+        if text.contains("udev rule") {
+            return None;
+        }
+        rows.iter().find(|(words, _)| words.iter().any(|w| text.contains(w.as_str()))).map(|(_, key)| key.clone())
+    }
+
+    /// Each error of the core that the window has a message for reaches it, and the others are shown as they are.
+    /// (The texts themselves are pinned in the core's tests/opus_regress_error_texts.rs.)
+    #[test]
+    fn the_errors_of_the_core_reach_the_message_of_the_interface_that_is_meant_for_them() {
+        use perihub_core::error::HidppErrorCode;
+        let rows = known_errors();
+        let cases: Vec<(Error, Option<&str>)> = vec![
+            (Error::ReadOnly, Some("shell.error.readOnly")),
+            (Error::Unreachable, Some("shell.error.asleep")),
+            (Error::Timeout, Some("shell.error.timeout")),
+            (Error::NotConnected, Some("shell.error.notConnected")),
+            (Error::OtherDevice, Some("shell.error.differentDevice")),
+            (Error::Hidpp(HidppErrorCode(0x08)), Some("shell.error.busy")),
+            // Shown as they are: nothing the window could say about them in a few words.
+            (Error::InUse, None),
+            (Error::Hidpp(HidppErrorCode(0x02)), None),
+            (Error::Hidpp(HidppErrorCode(0x09)), None),
+            (Error::FeatureMissing(0x8100), None),
+            (Error::Protocol("a short answer".into()), None),
+            (Error::Invalid("profile 7".into()), None),
+        ];
+        for (error, key) in cases {
+            assert_eq!(key_of(&rows, &error.to_string()).as_deref(), key, "{error}");
+        }
+        // The command wraps nothing: what the window gets is the text of the error (see `blocking`).
+        assert_eq!(writes_allowed(), Ok(()));
+        assert_eq!(Error::ReadOnly.to_string(), "Read-only mode is on");
+    }
+
+    /// What the table of api.ts should do and does not today (see the report of the audit): a text goes to the
+    /// message of whatever its words say, and some say another thing than what happened. Run with `--ignored`.
+    #[test]
+    #[ignore = "proposal for the table of app/src/lib/api.ts: these texts reach a message that says another thing"]
+    fn the_texts_that_reach_a_message_that_says_another_thing() {
+        let rows = known_errors();
+        let advice_to_try_again = [
+            "shell.error.timeout",
+            "shell.error.busy",
+            "shell.error.busyOther",
+            "shell.error.asleep",
+            "shell.error.notConnected",
+        ];
+        // A file of PeriHub's own (settings, backups) that cannot be written is no device that PeriHub may not open.
+        let file = "file error: Permission denied (os error 13)";
+        assert_ne!(key_of(&rows, file).as_deref(), Some("shell.error.permission"), "{file}");
+        // A save whose undo failed too: "try again" is the one thing that must not be said.
+        for undo_failed in [
+            "unexpected response from the device: the device did not respond in time. Putting the backup back failed too (the device did not respond in time): try Backups…, or Logitech G HUB.",
+            "unexpected response from the device: HID error: hidapi error: Device or resource busy. Putting the backup back failed too (device not connected): try Backups…, or Logitech G HUB.",
+        ] {
+            let key = key_of(&rows, undo_failed);
+            assert!(key.as_deref().is_none_or(|k| !advice_to_try_again.contains(&k)), "{undo_failed}: {key:?}");
+        }
+        // A request that may still finish on the device, or an earlier one that is still running: not "try again".
+        for in_doubt in [
+            "the device did not respond in time, and the request may still finish on it: the save",
+            "the device is still finishing an earlier request that did not respond in time: the save",
+        ] {
+            let key = key_of(&rows, in_doubt);
+            assert!(key.as_deref().is_none_or(|k| !advice_to_try_again.contains(&k)), "{in_doubt}: {key:?}");
         }
     }
 

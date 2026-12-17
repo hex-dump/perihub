@@ -62,7 +62,7 @@ struct InstallFacts<'a> {
     flatpak: bool,
     /// Started from an AppImage (the `APPIMAGE` variable the AppImage runtime sets).
     appimage: bool,
-    /// The program is under /usr, where the packages put it.
+    /// The program is where the packages put it (see [`in_package_path`]).
     in_usr: bool,
     /// The contents of /etc/os-release.
     os_release: &'a str,
@@ -85,9 +85,9 @@ fn os_ids(os_release: &str) -> Vec<String> {
         .collect()
 }
 
-/// Which package a copy came from. A program under /usr on a Debian-like system is the .deb, on a
-/// Fedora- or SUSE-like one the .rpm; on any other system (Arch's package comes from the AUR, which
-/// updates it) nothing is guessed.
+/// Which package a copy came from. The program at /usr/bin/perihub on a Debian-like system is the .deb, on
+/// a Fedora- or SUSE-like one the .rpm; on any other system (Arch's package comes from the AUR, which
+/// updates it) and for a copy anywhere else, under /usr/local too, nothing is guessed.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
 fn kind_from(facts: &InstallFacts) -> Option<PackageKind> {
     if facts.flatpak {
@@ -110,6 +110,34 @@ fn kind_from(facts: &InstallFacts) -> Option<PackageKind> {
     }
 }
 
+/// Whether the program is where the official .deb and .rpm put it.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
+fn in_package_path(exe: &std::path::Path) -> bool {
+    // Exactly that file: under /usr/local, or anywhere else under /usr, it was put there by hand (a
+    // `make install`, a tarball), and no package update applies to it. Linux names the program of a
+    // process "… (deleted)" once a package update replaced its file while it runs.
+    let exe = exe.to_str().map(|e| e.strip_suffix(" (deleted)").unwrap_or(e));
+    exe == Some("/usr/bin/perihub")
+}
+
+/// Whether this process is the AppImage's own program, from what the AppImage runtime sets.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
+fn from_appimage(
+    appimage: Option<&std::ffi::OsStr>,
+    appdir: Option<&std::ffi::OsStr>,
+    exe: Option<&std::path::Path>,
+) -> bool {
+    if appimage.is_none_or(|v| v.is_empty()) {
+        return false;
+    }
+    // Every program an AppImage starts inherits its variables, PeriHub's .deb too when it is started from
+    // a terminal of another AppImage: this one is the AppImage only when its program is inside its mount.
+    match (appdir.filter(|d| !d.is_empty()), exe) {
+        (Some(dir), Some(exe)) => exe.starts_with(dir),
+        _ => true,
+    }
+}
+
 /// How this copy was installed, if it is one that does not update itself and can only be told about
 /// a new version: always `None` on Windows and macOS.
 pub fn notice_kind() -> Option<PackageKind> {
@@ -121,8 +149,12 @@ pub fn notice_kind() -> Option<PackageKind> {
             let exe = std::env::current_exe().ok();
             kind_from(&InstallFacts {
                 flatpak: crate::flatpak::active(),
-                appimage: std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty()),
-                in_usr: exe.as_deref().is_some_and(|e| e.starts_with("/usr/")),
+                appimage: from_appimage(
+                    std::env::var_os("APPIMAGE").as_deref(),
+                    std::env::var_os("APPDIR").as_deref(),
+                    exe.as_deref(),
+                ),
+                in_usr: exe.as_deref().is_some_and(in_package_path),
                 os_release: &os_release,
             })
         })
@@ -452,6 +484,76 @@ mod tests {
         assert_eq!(kind(false, true, false, ARCH), Some(PackageKind::Appimage));
         // The AppImage runtime's own files are not under /usr of the system; on a Debian it still is the AppImage.
         assert_eq!(kind(false, true, true, DEBIAN), Some(PackageKind::Appimage));
+    }
+
+    fn path(text: &str) -> &std::path::Path {
+        std::path::Path::new(text)
+    }
+
+    fn os(text: &str) -> Option<&std::ffi::OsStr> {
+        Some(std::ffi::OsStr::new(text))
+    }
+
+    #[test]
+    fn a_copy_somebody_put_under_usr_by_hand_is_not_the_package() {
+        // Where the official .deb and .rpm put the program.
+        assert!(in_package_path(path("/usr/bin/perihub")));
+        // A "make install", a tarball unpacked in /usr/local, a copy in /usr/lib or /usr/share, a build in
+        // a folder under /usr: nobody's package put them there, so no package update applies to them.
+        for exe in [
+            "/usr/local/bin/perihub",
+            "/usr/local/perihub/perihub",
+            "/usr/lib/perihub/perihub",
+            "/usr/share/perihub/perihub",
+            "/usr/src/perihub/target/release/perihub",
+            "/usr/bin/other-name",
+            "/usr/bin/perihub/perihub",
+            "/usr/binperihub",
+            "/home/someone/.local/bin/perihub",
+            "/opt/perihub/perihub",
+            "perihub",
+        ] {
+            assert!(!in_package_path(path(exe)), "{exe}");
+            assert_eq!(kind(false, false, in_package_path(path(exe)), DEBIAN), None, "{exe}");
+            assert_eq!(kind(false, false, in_package_path(path(exe)), FEDORA), None, "{exe}");
+        }
+    }
+
+    /// Review: on Linux `current_exe` reads /proc/self/exe, which names a program that a package update replaced while it
+    /// ran as "/usr/bin/perihub (deleted)". The kind is worked out on the first call (OnceLock), which for a PeriHub
+    /// started hidden comes from the update check, 10 s after the start or later: the .deb that apt updated meanwhile is
+    /// then taken for a copy put there by hand (the old `starts_with("/usr/")` matched it).
+    #[test]
+    fn review_the_package_program_replaced_while_it_runs_is_still_the_package() {
+        assert!(in_package_path(path("/usr/bin/perihub (deleted)")));
+    }
+
+    #[test]
+    fn an_appimage_is_the_program_inside_its_own_mount() {
+        let mount = "/tmp/.mount_PeriHuAbCdEf";
+        let inside = path("/tmp/.mount_PeriHuAbCdEf/usr/bin/perihub");
+        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), os(mount), Some(inside)));
+        // The runtime of an older AppImage sets no APPDIR: APPIMAGE alone says it.
+        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), None, Some(inside)));
+        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), os(mount), None));
+        // Not set, or empty.
+        assert!(!from_appimage(None, os(mount), Some(inside)));
+        assert!(!from_appimage(os(""), os(mount), Some(inside)));
+        // PeriHub's .deb started from a terminal that another AppImage opened inherits that AppImage's
+        // variables, but its program is not inside that mount: it is the .deb.
+        let other = "/tmp/.mount_KittyXyZ123";
+        assert!(!from_appimage(os("/home/u/Kitty.AppImage"), os(other), Some(path("/usr/bin/perihub"))));
+        assert_eq!(
+            kind(
+                false,
+                from_appimage(os("/home/u/Kitty.AppImage"), os(other), Some(path("/usr/bin/perihub"))),
+                in_package_path(path("/usr/bin/perihub")),
+                DEBIAN
+            ),
+            Some(PackageKind::Deb)
+        );
+        // A mount whose name only starts like the other one is not inside it.
+        assert!(!from_appimage(os("/x.AppImage"), os("/tmp/.mount_A"), Some(path("/tmp/.mount_AB/usr/bin/perihub"))));
     }
 
     #[test]

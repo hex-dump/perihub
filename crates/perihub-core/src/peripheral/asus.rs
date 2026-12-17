@@ -820,6 +820,110 @@ mod tests {
         let _ = std::fs::remove_dir_all(backups);
     }
 
+    /// Opened while read-only mode is on, a change that was not kept waits with its mark; it is undone once the mode is
+    /// off, not only the next time the device is plugged in.
+    #[test]
+    fn a_change_left_pending_while_read_only_mode_is_on_is_undone_once_it_is_off() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("pending-read-only");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0);
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let mut task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task.tick().unwrap();
+            assert_eq!(mouse.lock().unwrap().rate, 0, "read-only: nothing sent");
+            task
+        };
+        task.tick().unwrap();
+        assert_eq!(mouse.lock().unwrap().rate, 3, "back to 1000 Hz once read-only mode is off");
+        assert!(!task.info.pending_undo && !task.undo_pending());
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
+    /// Review: a saved change found not kept while read-only mode was on is undone by the tick once the mode is off.
+    /// The memory the next save is backed up from must be the memory after that undo (as the opening does with
+    /// `in_memory.clear()`): otherwise the undo of the next save that is not kept puts the earlier change back.
+    #[test]
+    fn review_the_save_after_a_pending_undo_done_by_the_tick_is_backed_up_from_the_memory_after_it() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("review-pending-read-only-memory");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, true, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0, "the saved change that was not kept");
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task
+        };
+        task.tick().unwrap();
+        assert_eq!(mouse.lock().unwrap().rate, 3, "undone once read-only mode is off");
+        assert_eq!(mouse.lock().unwrap().saved.map(|s| s.1), Some(3), "and saved");
+
+        // The next save, of another setting, is not kept either: its undo puts back the memory as it is now.
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[0] = 600;
+        task.change(&wanted, true, None).unwrap();
+        task.expire_undo();
+        task.tick().unwrap();
+        let m = mouse.lock().unwrap();
+        assert_eq!(m.dpi[0], 3, "the DPI is back");
+        assert_eq!(m.rate, 3, "the undo put back the polling rate of the change undone before");
+        drop(m);
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
+    /// Review: after read-only mode goes off, the first thing the device's thread runs may be a change from the page (a
+    /// request runs before the tick of its turn). It arms its own undo over the mark of the change found not kept, and
+    /// the tick that then finishes the pending undo reads that new mark: it puts back the backup of the user's change at
+    /// once, without its countdown, and the change found not kept stays in the device for good.
+    #[test]
+    fn review_a_change_made_before_the_tick_after_read_only_mode_is_not_undone_in_place_of_the_pending_one() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("review-pending-then-change");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0, "the change that was not kept");
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task
+        };
+        // Read-only mode is off; the user's change reaches the thread before its next tick.
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[0] = 600;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(mouse.lock().unwrap().dpi[0], 5);
+        task.tick().unwrap();
+        let m = mouse.lock().unwrap();
+        assert_eq!(m.dpi[0], 5, "the user's change was undone at once, without its countdown");
+        drop(m);
+        assert!(task.undo_pending(), "the user's change has no countdown of its own any more");
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
     #[test]
     fn two_level_layout_puts_the_rate_after_two_dpis() {
         let mouse = standard();

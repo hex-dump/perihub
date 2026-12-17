@@ -857,6 +857,8 @@ impl LogitechTask {
 
     /// Puts back what the keyboard kept before the saves the user has not kept.
     pub fn undo_light_memory(&mut self) -> Result<LightMemoryLive> {
+        // Refused first: the put-back is kept for when the mode is off, not given up with nothing sent.
+        crate::writes::refuse_if_read_only()?;
         let (before, _) = self.light_undo.take().ok_or_else(|| Error::Invalid("nothing to undo".into()))?;
         let kept = light_memory::write(&mut self.dev, &before)?;
         log::info!("{}: lighting memory put back: {kept:?}", self.device.label());
@@ -872,9 +874,10 @@ impl LogitechTask {
             (now.startup, now.shutdown, now.idle_s, now.sleep_s);
     }
 
-    /// A save the user did not keep is put back once the time is up.
+    /// A save the user did not keep is put back once the time is up, or once read-only mode is off if it was up then.
     fn undo_light_memory_if_due(&mut self) {
-        if self.light_undo.as_ref().is_some_and(|(_, at)| Instant::now() >= *at)
+        if !crate::writes::read_only()
+            && self.light_undo.as_ref().is_some_and(|(_, at)| Instant::now() >= *at)
             && let Err(e) = self.undo_light_memory()
         {
             log::warn!("{}: putting the lighting memory back failed: {e}", self.device.label());
@@ -1713,7 +1716,11 @@ impl DeviceTask for LogitechTask {
             }
         }
         if let Some((_, at)) = &self.light_undo {
-            next = next.min(at.saturating_duration_since(Instant::now()));
+            let left = at.saturating_duration_since(Instant::now());
+            // Up in read-only mode: put back at the first look after the mode is off, not by spinning until then.
+            if !(left.is_zero() && crate::writes::read_only()) {
+                next = next.min(left);
+            }
         }
         // Taken buttons: their notifications are read again at once (each look waits a little).
         if !self.taken.is_empty() && !crate::writes::read_only() {
@@ -2477,6 +2484,29 @@ mod tests {
             task.undo_light_memory().unwrap();
             assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E]);
             assert!(task.undo_light_memory().is_err(), "nothing left to undo");
+        }
+
+        /// Read-only mode goes on while the 15 seconds of a save to the keyboard's lighting memory run out: nothing can
+        /// be put back then, and the put-back is kept (it is in memory only: given up, the save would stay in the
+        /// keyboard for good) until the mode is off, without the thread spinning on a time that is already up.
+        #[test]
+        fn a_save_whose_time_is_up_in_read_only_mode_is_put_back_when_the_mode_is_off() {
+            let (mut task, state) = open_with_light_memory();
+            task.save_light_memory(pink_startup_after_ten_minutes()).unwrap();
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0x02, 0x58, 0x01, 0x0E]);
+            task.light_undo.as_mut().unwrap().1 = Instant::now();
+            calls(&state);
+            {
+                let _read_only = crate::writes::test::read_only_mode();
+                let wait = task.tick().unwrap();
+                assert!(wait > Duration::ZERO, "the thread would spin on a put-back that cannot be sent");
+                assert!(matches!(task.undo_light_memory(), Err(Error::ReadOnly)));
+                assert!(task.light_undo.is_some(), "the put-back was given up");
+                assert!(calls(&state).iter().all(|c| is_read_call(c.0, c.1, &c.2)), "something was sent");
+            }
+            task.tick().unwrap();
+            assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E], "the save stayed in the keyboard");
+            assert!(task.light_undo.is_none());
         }
 
         #[test]
