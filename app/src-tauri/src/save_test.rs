@@ -9,7 +9,7 @@
 //! A value goes back by itself only on the unit the test was made on. Two mice of one model have the same USB ids and
 //! may hold the same value, so the note keeps which unit it was (its serial number, hashed, and its connection in this
 //! run of PeriHub): on another unit, or one PeriHub cannot tell apart, nothing is written and the note stays, and the
-//! interface can leave it (save_test_drop). The value is read,
+//! interface offers to put the value back (save_test_restore) or to leave it (save_test_drop). The value is read,
 //! compared and written in one request to the device's thread, so no other device can take its place in between.
 
 use std::collections::{HashMap, HashSet};
@@ -169,8 +169,8 @@ pub enum Outcome {
         test: UnfinishedTest,
     },
     /// Not put back: the note stays, and it is tried again the next time the device is there. `held`: nothing was
-    /// sent because PeriHub cannot tell that the device there is the unit of the test; the interface may offer to leave
-    /// it (save_test_drop). An older interface shows `error`.
+    /// sent because PeriHub cannot tell that the device there is the unit of the test; the interface may offer to put
+    /// the value back (save_test_restore) or to leave it (save_test_drop). An older interface shows `error`.
     Failed {
         #[serde(serialize_with = "shown")]
         test: UnfinishedTest,
@@ -403,6 +403,12 @@ pub trait Devices {
 /// back. Only on the unit of the test (see decide) and over the value the test wrote: a value changed since is left
 /// alone. Nothing is sent in read-only mode.
 pub fn finish(test: &UnfinishedTest, devices: &dyn Devices, sleep: &dyn Fn(Duration), now: &Now) -> Outcome {
+    settle(test, devices, sleep, now, false)
+}
+
+/// finish, or with `asked` the user's own choice to put the value back on the unit there now, whichever it is: then
+/// only the profile is checked.
+fn settle(test: &UnfinishedTest, devices: &dyn Devices, sleep: &dyn Fn(Duration), now: &Now, asked: bool) -> Outcome {
     if devices.read_only() {
         return Outcome::ReadOnly { test: test.clone() };
     }
@@ -433,7 +439,8 @@ pub fn finish(test: &UnfinishedTest, devices: &dyn Devices, sleep: &dyn Fn(Durat
         Ok(seen) => seen,
         Err(error) => return failed(error),
     };
-    if let Err(reason) = decide(test, &seen.unit, now) {
+    let allowed = if asked { same_profile(test, &seen.unit) } else { decide(test, &seen.unit, now) };
+    if let Err(reason) = allowed {
         return held(reason, seen.value);
     }
     let Some(value) = seen.value else { return failed(Failure::NotRead) };
@@ -672,6 +679,37 @@ impl Restorer {
             checked.reported = true;
         }
         checked
+    }
+
+    /// The user asks for the old value of the device's note to go back now, on the unit connected now, after PeriHub
+    /// held it back (see Held): read, compared with the value the test wrote, and written in one request to the
+    /// device, never in read-only mode and never onto another profile. The note goes only once the old value reads
+    /// back; a value changed since is left alone, and so is the note.
+    pub fn restore(&self, change: &Change, devices: &dyn Devices, sleep: &dyn Fn(Duration)) -> Result<Outcome, String> {
+        let device = change.device();
+        let busy = devices.undo_waiting(change);
+        let test = {
+            let mut inner = self.inner.lock().unwrap();
+            let test = inner
+                .tests
+                .iter()
+                .find(|t| t.change.device() == device)
+                .cloned()
+                .ok_or("there is no unfinished save test on this device")?;
+            if inner.running.contains(&device) || inner.restoring.contains(&device) || busy {
+                return Err("PeriHub is still busy with this device: try again in a moment".into());
+            }
+            inner.restoring.insert(device.clone());
+            test
+        };
+        let outcome = settle(&test, devices, sleep, &self.now(), true);
+        outcome.log();
+        let mut inner = self.inner.lock().unwrap();
+        inner.restoring.remove(&device);
+        if matches!(outcome, Outcome::Restored { .. } | Outcome::Already { .. }) {
+            self.settled(&mut inner, &test);
+        }
+        Ok(outcome)
     }
 }
 
@@ -1123,6 +1161,17 @@ pub fn save_test_drop(tests: tauri::State<'_, SaveTests>, change: Change) -> Res
     tests.restorer.drop_note(&change).map_err(|e| e.to_string())
 }
 
+/// The user puts the old value of a test PeriHub held back (Held) back on the device connected now.
+// Until main.rs lists it in generate_handler! (save_test::save_test_restore, after save_test_drop).
+#[allow(dead_code)]
+#[tauri::command]
+pub async fn save_test_restore(app: AppHandle, change: Change) -> Result<Outcome, String> {
+    with_devices(app, move |app, devices| {
+        app.state::<SaveTests>().restorer.restore(&change, devices, &std::thread::sleep)
+    })
+    .await
+}
+
 /// The notes PeriHub 0.12 kept in the web view, handed over once. Entries it cannot read are left out.
 #[tauri::command]
 pub fn save_test_import(tests: tauri::State<'_, SaveTests>, list: Vec<serde_json::Value>) -> Result<(), String> {
@@ -1389,6 +1438,8 @@ mod tests {
         // Said once, not at every change of the devices.
         check(&r, &d);
         assert!(r.take_results().is_empty());
+        // Nor when the user asks.
+        assert_eq!(kinds(&[r.restore(&g502(), &d, &|_| {}).unwrap()]), ["readOnly"]);
         assert!(d.writes.borrow().is_empty());
         d.read_only.set(false);
         r.read_only_off();
@@ -1471,6 +1522,7 @@ mod tests {
         assert!(r.begin(&g502()));
         r.note(note(g502()), &d).unwrap();
         assert_eq!(check(&r, &d), Checked { reported: false, waiting: true });
+        assert!(r.restore(&g502(), &d, &|_| {}).is_err(), "not put back by hand either");
         assert!(d.writes.borrow().is_empty());
         // The test could not put its value back: it goes back once the test is over.
         r.end(&g502());
@@ -1708,6 +1760,7 @@ mod tests {
         d.unit.borrow_mut().profile = Some(2);
         check(&r, &d);
         assert_eq!(results(&r), [held(note(peripheral()), Reason::Profile, Some(1650))]);
+        assert_eq!(kinds(&[r.restore(&peripheral(), &d, &|_| {}).unwrap()]), ["held: profile"]);
         assert!(d.writes.borrow().is_empty());
         assert_eq!(noted(&r).len(), 1);
         // Switched between the reading and the write: the request that writes sees it.
@@ -1763,6 +1816,10 @@ mod tests {
         check(&r, &d);
         assert_eq!(kinds(&r.take_results()), ["held: unconfirmed"]);
         assert!(d.writes.borrow().is_empty());
+        // The user puts it back.
+        assert_eq!(kinds(&[r.restore(&g502(), &d, &|_| {}).unwrap()]), ["restored"]);
+        assert_eq!(*d.writes.borrow(), [1600]);
+        assert!(noted(&r).is_empty());
     }
 
     #[test]
@@ -1778,6 +1835,31 @@ mod tests {
             assert_eq!(kinds(&r.take_results()), [kind], "{offset}");
             assert_eq!(noted(&r).is_empty(), kind == "restored");
         }
+    }
+
+    #[test]
+    fn the_user_puts_a_held_value_back_on_the_unit_there_now() {
+        let r = restorer("by-hand");
+        let d = Fake::new(1650);
+        assert!(r.restore(&g502(), &d, &|_| {}).is_err(), "no note");
+        r.note(note(g502()), &d).unwrap();
+        d.plug(2, None, 2400);
+        check(&r, &d);
+        assert_eq!(kinds(&r.take_results()), ["held: unconfirmed"]);
+        // Changed since: left alone, and the note stays for the user to drop.
+        assert_eq!(
+            bare(r.restore(&g502(), &d, &|_| {}).unwrap()),
+            Outcome::Changed { test: note(g502()), value: 2400 }
+        );
+        assert_eq!(noted(&r).len(), 1);
+        d.value.set(1650);
+        assert_eq!(
+            bare(r.restore(&g502(), &d, &|_| {}).unwrap()),
+            Outcome::Restored { test: note(g502()), value: 1600 }
+        );
+        assert_eq!(*d.writes.borrow(), [1600]);
+        assert!(noted(&r).is_empty());
+        assert!(r.begin(&g502()));
     }
 
     #[test]
