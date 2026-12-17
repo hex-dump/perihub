@@ -34,6 +34,7 @@ jobs:
   # recognized by its first line and gets the label it lacks.
   triage:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       confirm: ${{ steps.answer.outputs.confirm }}
       branch: ${{ steps.answer.outputs.branch }}

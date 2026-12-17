@@ -10,6 +10,7 @@ mod docs;
 mod json;
 mod metainfo;
 mod preview;
+mod search_index;
 mod select;
 mod site;
 mod siterow;
@@ -68,6 +69,24 @@ fn main() -> ExitCode {
             }
             if stale.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
+        Some("index") => {
+            let content = search_index::render(&catalog::devices());
+            match std::env::args().nth(2).as_deref() {
+                Some("-") => print!("{content}"),
+                Some(out) => {
+                    let path = Path::new(out);
+                    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                        std::fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{out}: {e}"));
+                    }
+                    std::fs::write(path, content).unwrap_or_else(|e| panic!("{out}: {e}"));
+                }
+                None => {
+                    let path = root().join(search_index::PATH);
+                    std::fs::write(&path, content).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                }
+            }
+            ExitCode::SUCCESS
+        }
         Some("confirm") => {
             let args: Vec<String> = std::env::args().skip(2).collect();
             match confirm::run(&args) {
@@ -89,7 +108,9 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: cargo xtask gen | check | confirm | carry-confirm (see docs/development.md)");
+            eprintln!(
+                "usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm (see docs/development.md)"
+            );
             ExitCode::FAILURE
         }
     }
