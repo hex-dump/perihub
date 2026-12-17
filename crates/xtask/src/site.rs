@@ -519,8 +519,7 @@ mod tests {
 
     #[test]
     fn current_main_index_html_has_zero_diff() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
-        let old = std::fs::read_to_string(root.join(PATH)).unwrap();
+        let old = crate::read(PATH);
         let devices = catalog::devices();
         let rendered = render(&old, &devices);
         assert_eq!(rendered, old, "site/index.html must produce zero diff on current main");

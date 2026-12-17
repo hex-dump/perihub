@@ -24,12 +24,14 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Git may check out text files with CRLF on Windows. Render against LF on every OS.
+fn read(path: &str) -> String {
+    std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}")).replace("\r\n", "\n")
+}
+
 /// Every generated file, with its new content.
 fn generated() -> Vec<(&'static str, String)> {
     let devices = catalog::devices();
-    let read = |path: &str| {
-        std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}")).replace("\r\n", "\n")
-    };
     vec![
         (udev::PATH, udev::render(&devices)),
         (docs::PATH, docs::render(docs::PATH, &read(docs::PATH), &devices)),
