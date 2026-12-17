@@ -273,6 +273,11 @@ impl AppProfileEngine {
         self.state.lock().unwrap().lighting = None;
     }
 
+    /// Read-only mode went off: the rule of the app in focus, which was not applied while it was on, is now.
+    pub fn read_only_off(self: &Arc<Self>) {
+        self.schedule_update();
+    }
+
     /// A device that connects starts from its own settings, so the matching rule is applied again.
     pub fn devices_changed(&self, status: &DeviceStatus) {
         let presence_changed = {
@@ -336,7 +341,7 @@ impl AppProfileEngine {
     }
 
     fn update(&self) {
-        // Read-only mode: nothing is sent; the rule is applied at the next change after it is off.
+        // Read-only mode: nothing is sent; the rule is applied when it goes off (see [`Self::read_only_off`]).
         if crate::writes::read_only() {
             return;
         }
@@ -1226,6 +1231,24 @@ mod tests {
         assert!(engine.focus_changed(None));
         wait_until(|| sim.lock().unwrap().selected.len() >= 2);
         assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]], "left on the profile of a window that is gone");
+    }
+
+    /// Read-only mode on: nothing is sent, and the rule of the app in focus waits. When it goes off, the rule is
+    /// applied without waiting for the next change of focus.
+    #[test]
+    fn the_rule_of_the_app_in_focus_is_applied_when_read_only_mode_goes_off() {
+        let (task, sim) = sim_mouse(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_debounce(manager, two_rules(), Vec::new(), Duration::ZERO);
+        let read_only = crate::writes::test::read_only_mode();
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        assert!(sim.lock().unwrap().selected.is_empty(), "sent in read-only mode");
+
+        drop(read_only);
+        engine.read_only_off();
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]], "the rule did not apply when read-only mode went off");
     }
 
     #[test]

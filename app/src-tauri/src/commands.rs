@@ -1018,6 +1018,8 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
         state.game_lighting.suspend(false);
         // A save test's old value it held back goes back now.
         app.state::<crate::save_test::SaveTests>().read_only_off();
+        // And the rule of the app in focus, which was not applied while it was on.
+        state.profiles.read_only_off();
     }
     let saved = {
         let mut config = state.config.lock().unwrap();
