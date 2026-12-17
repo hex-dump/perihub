@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech G309 LIGHTSPEED, read only** ([#338](https://github.com/hex-dump/perihub/issues/338)): a tester's report showed the G309 (wireless id `40b1`, behind a `c53a` receiver) as an unknown device, so PeriHub listed what it has but could not show its DPI now, its polling rate or its profiles. It is now a known model, read like the PRO mice: the DPI range (100 to 25600, 383 values), the DPI in use through `0x2202`, the polling rates (125 to 1000 Hz) and the one in use through `0x8061`, the battery, and its five profiles of memory format 6 in 10 sectors of 255 bytes, shown on the mouse page and in the test report. Format 6 is read with the layout of format 7 without its bunny-hop byte, which libratbag's issue reports for the PRO X Superlight 2 and nobody has checked on a G309 yet: the test report marks those lines. Nothing is written, since no tool has saved to format 6 yet, and PeriHub never switches the onboard mode. The mouse also lists a Bluetooth id (`046d:b03c`) in its device info: PeriHub reads it over Bluetooth like the G604 (a udev rule opens its node on Linux), untried. The report is kept as the replay test `logitech-g309-receiver.json`.
+
 ## 0.14.1 — 2026-12-16
 
 PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.

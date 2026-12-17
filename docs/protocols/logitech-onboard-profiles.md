@@ -378,7 +378,7 @@ The G903 HERO lists `0x8071` (RGB effects) and not `0x8070` (colour LED effects)
   in block *n*: right on the G502 HERO Wireless (#28), not checked on the others (`profile_led_slot` in
   crates/perihub-core/src/hidpp/mod.rs).
 
-## Format 7 and the extended DPI and polling rate features
+## Format 7 (and 6) and the extended DPI and polling rate features
 
 The PRO 2 LIGHTSPEED (`046d:c09a`, through a receiver `40a8`) and the PRO X 2 DEX (`c0a0`, `40b8`)
 of issues [#33](https://github.com/hex-dump/perihub/issues/33) and
@@ -437,6 +437,16 @@ numbered 0 to 6: 125, 250, 500, 1000, 2000, 4000 and 8000 Hz.
 | 208 | 2 × 11 | lights: two zones of 11 bytes, in the usual form |
 | 230 | 2 × 11 | the lights of the second layer |
 | 253 | 2 | CRC-CCITT of the sector, as in the other formats |
+
+### Format 6
+
+The G309 LIGHTSPEED (wireless id `40b1`, [#338](https://github.com/hex-dump/perihub/issues/338)) reports memory
+model 1, **profile format 6**, macro format 1, 5 profiles (1 factory), 6 buttons and 10 sectors of 255 bytes, with
+`0x2202` (DPI list 100 to 12800 in steps of 50, then to 25600 in steps of 100; its axes answer is `00 05 08`: no Y
+axis, no lift-off distance) and `0x8061` (125 to 1000 Hz). The report was a receiver probe and holds no profile
+sector. PeriHub reads format 6 with the layout of format 7, minus the bunny-hop byte (libratbag's issue #1572 says
+the Superlight 2's older firmware has that layout), and does not write it. The report's lines for format 6 profiles
+say that the layout is not checked: a tester compares them with the official software.
 
 ### What PeriHub does with it
 
