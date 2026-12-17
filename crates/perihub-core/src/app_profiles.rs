@@ -272,14 +272,16 @@ impl AppProfileEngine {
 
     /// A device that connects starts from its own settings, so the matching rule is applied again.
     pub fn devices_changed(&self, status: &DeviceStatus) {
-        self.debouncer.pending.lock().unwrap().deadline = None;
-        {
+        let presence_changed = {
             let mut state = self.state.lock().unwrap();
+            let mut changed = false;
             if state.keyboard_connected != status.keyboard.is_some() {
+                changed = true;
                 state.keyboard_connected = status.keyboard.is_some();
                 state.lighting = None;
             }
             if state.mouse_connected != status.mouse.is_some() {
+                changed = true;
                 // Lines a mouse that drops off its receiver up with the last switch (issue #124).
                 if state.mouse_connected
                     && state.profiles.enabled
@@ -307,7 +309,18 @@ impl AppProfileEngine {
                     }
                 }
             }
+            changed
+        };
+        let mut pending = self.debouncer.pending.lock().unwrap();
+        // A change that is not a device coming or going (the manager reports every one, of any device) is no reason
+        // to apply a focus that is still settling, or a switch that waits for its gap: the update already due reads
+        // the state as it is then. Without this, an Alt-Tab through other windows reached the mouse as the switches
+        // the debounce is there to skip (issue #124).
+        if !presence_changed && pending.deadline.is_some() {
+            return;
         }
+        pending.deadline = None;
+        drop(pending);
         self.update();
     }
 
@@ -1075,6 +1088,36 @@ mod tests {
             engine.devices_changed(&status);
             assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 3]], "back on {comes_back_on:?}");
         }
+    }
+
+    /// The manager reports a change of any device, and each one used to apply the app in focus at once, whatever
+    /// the debounce: an Alt-Tab through other windows then reached the mouse as the switches the debounce is there
+    /// to skip (issue #124).
+    #[test]
+    fn a_status_change_does_not_apply_the_focus_before_it_settles() {
+        let (task, sim) = sim_mouse(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let debounce = Duration::from_millis(300);
+        let engine = AppProfileEngine::with_debounce(manager, two_rules(), Vec::new(), debounce);
+        engine.devices_changed(&status);
+        let selected = || sim.lock().unwrap().selected.clone();
+
+        let changed = Instant::now();
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        // Another device reports something.
+        engine.devices_changed(&status);
+        assert!(selected().is_empty(), "the focus was applied before it settled");
+        wait_until(|| !selected().is_empty());
+        assert!(changed.elapsed() >= debounce - Duration::from_millis(50), "applied after {:?}", changed.elapsed());
+        assert_eq!(selected(), [[0, 2]]);
+
+        // The flip through another window, with a status change in the middle: nothing is sent.
+        assert!(engine.focus_changed(None));
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        std::thread::sleep(debounce + Duration::from_millis(200));
+        assert_eq!(selected(), [[0, 2]], "the flip reached the mouse");
     }
 
     #[test]
