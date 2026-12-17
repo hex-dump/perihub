@@ -114,8 +114,10 @@ fn kind_from(facts: &InstallFacts) -> Option<PackageKind> {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // used on Linux and by the tests
 fn in_package_path(exe: &std::path::Path) -> bool {
     // Exactly that file: under /usr/local, or anywhere else under /usr, it was put there by hand (a
-    // `make install`, a tarball), and no package update applies to it.
-    exe == std::path::Path::new("/usr/bin/perihub")
+    // `make install`, a tarball), and no package update applies to it. Linux names the program of a
+    // process "… (deleted)" once a package update replaced its file while it runs.
+    let exe = exe.to_str().map(|e| e.strip_suffix(" (deleted)").unwrap_or(e));
+    exe == Some("/usr/bin/perihub")
 }
 
 /// Whether this process is the AppImage's own program, from what the AppImage runtime sets.
