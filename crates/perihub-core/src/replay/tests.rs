@@ -352,9 +352,16 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
 /// the game mode, are checked in `peripheral::razer_keyboard`'s tests). The G213 transcript (issue #232) was recorded before
 /// PeriHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
-/// No answer is invented.
+/// The `320f:505b` of issue #341 was recorded before PeriHub tried the capabilities read on a 505b that does not answer
+/// as documented (its key table in the second form, a mode no source names): `peripheral::evision`'s tests play its
+/// answers with no answer to that read. No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
+    (
+        "evision-505b-341.json",
+        "issue #341: needs a test report from a version that tries the capabilities read on a 320f:505b with another \
+         firmware; its other answers are checked by `peripheral::evision`'s tests",
+    ),
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",
