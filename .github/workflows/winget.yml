@@ -42,6 +42,7 @@ jobs:
     name: hex-dump.PeriHub on winget
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read        # the release's files and notes
     steps:

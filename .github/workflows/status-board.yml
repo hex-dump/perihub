@@ -33,6 +33,7 @@ jobs:
     # Its own edits do not start it again.
     if: "github.event_name != 'issues' || github.event.issue.title != 'Device support: where every request stands'"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

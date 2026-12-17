@@ -1,12 +1,12 @@
-// The brands and models PeriHub supports, from devices.generated.json (cargo xtask gen writes it
-// from the driver tables, and cargo xtask check fails when it is out of date).
-import generated from "./devices.generated.json";
+import { models } from "../../../site/catalog-index.json";
 import { t } from "./i18n/index.svelte";
 
 export type Level = "supported" | "experimental" | "read_only" | "by_memory_format" | "recognized";
 
 export interface DeviceModel {
   name: string;
+  closed?: boolean;
+  aliases?: string[];
   kind: "mouse" | "keyboard" | "receiver";
   level: Level;
 }
@@ -66,7 +66,33 @@ export const LEVELS: { level: Level; label: string; note: string }[] = [
   },
 ];
 
-export const brands: DeviceBrand[] = generated.brands as DeviceBrand[];
+export const brands: DeviceBrand[] = [];
+type Revision = { brand: string; name: string; level: string; linux: { kind: string } };
+const revisions = new Map<string, Revision[]>();
+for (const { brand, name, kind, level, variants, aliases } of models) {
+  let group = brands.find((b) => b.brand === brand);
+  if (!group) {
+    group = { brand, models: [] };
+    brands.push(group);
+  }
+  group.models.push({ name, kind: kind as DeviceModel["kind"], level: level as Level, aliases });
+  for (const variant of variants) {
+    const ids = [...variant.usb_ids];
+    if ("wireless_id" in variant) ids.push(variant.wireless_id);
+    if ("bluetooth_id" in variant) ids.push(variant.bluetooth_id);
+    const keys = new Set(ids.filter((id): id is string => !!id)
+      .flatMap((id) => [id.replace(":", ""), id.slice(-4)]));
+    for (const key of keys) {
+      const entries = revisions.get(key) ?? [];
+      entries.push({ brand, name, level: variant.level, linux: variant.linux });
+      revisions.set(key, entries);
+    }
+  }
+}
+
+export function hardwareMatches(normalizedId: string) {
+  return revisions.get(normalizedId) ?? [];
+}
 
 /** The models of a brand at each level that has any, most supported first. */
 export function byLevel(models: DeviceModel[]) {

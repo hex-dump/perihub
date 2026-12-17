@@ -56,6 +56,7 @@ jobs:
   decide:
     name: Does the report confirm something?
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: read
@@ -74,6 +75,7 @@ jobs:
             tools/upstream-seen.json
             tools/test-branch-devices.sh
             site/devices.json
+            site/catalog-index.json
             crates/perihub-core/src/confirmed.rs
           sparse-checkout-cone-mode: false
 
@@ -127,6 +129,7 @@ jobs:
     needs: decide
     if: needs.decide.outputs.target != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write

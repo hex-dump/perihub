@@ -2,7 +2,7 @@
   // Which brands and models PeriHub knows, and how far. A search box and two filters (support level, device
   // type) find a model without opening every brand: with no search and no filter the brands stay closed and
   // show their counts per level; with one, the brands that have a match are listed open, with only those models.
-  import { LEVELS, brands as all, byLevel, type DeviceBrand, type DeviceModel, type Level } from "../lib/devices";
+  import { LEVELS, brands as all, hardwareMatches, byLevel, type DeviceBrand, type DeviceModel, type Level } from "../lib/devices";
   import { levelStatus } from "../lib/status";
   import { t } from "../lib/i18n/index.svelte";
   import Status from "./Status.svelte";
@@ -28,13 +28,23 @@
   // "G 502", "g502" and "G-502" find the same mouse; "razer viper" finds the Razer Vipers.
   const norm = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   const needle = $derived(norm(query));
-  const matches = (brand: string, m: DeviceModel) =>
-    (kind === "all" || m.kind === kind) && (!needle || norm(m.name).includes(needle) || norm(brand + m.name).includes(needle));
+  // Keep the level of the exact hardware revision, even on a shared model page.
+  const variants = $derived(hardwareMatches(needle));
+  function lookup(brand: string, model: DeviceModel) {
+    const hit = variants.find((d) => d.brand === brand && d.name === model.name);
+    if (hit) return [{ ...model, level: hit.level as Level, closed: hit.linux.kind === "closed" }];
+    if (variants.length) return [];
+    return !needle || norm(model.name).includes(needle) || norm(brand + model.name).includes(needle)
+      || model.aliases?.some((alias) => norm(alias).includes(needle))
+      ? [{ ...model, closed: false }] : [];
+  }
+  const matches = (m: DeviceModel) => kind === "all" || m.kind === kind;
 
   const total = $derived(brands.reduce((n, b) => n + b.models.length, 0));
   const kinds = $derived((Object.keys(KIND_FILTER) as Kind[]).filter((k) => brands.some((b) => b.models.some((m) => m.kind === k))));
   // Matches of the search and the type, before the level: the counts on the level buttons.
-  const found = $derived(brands.map((b) => ({ brand: b.brand, models: b.models.filter((m) => matches(b.brand, m)) })));
+  const results = $derived(brands.map((b) => ({ brand: b.brand, models: b.models.flatMap((m) => lookup(b.brand, m)) })));
+  const found = $derived(results.map((b) => ({ brand: b.brand, models: b.models.filter(matches) })));
   const perLevel = $derived(
     LEVELS.map((l) => ({ ...l, n: found.reduce((n, b) => n + b.models.filter((m) => m.level === l.level).length, 0) })),
   );
@@ -49,7 +59,7 @@
   const shownTotal = $derived(shown.reduce((n, b) => n + b.models.length, 0));
   // With no match under the filters, how many the search alone finds in every level and type.
   const elsewhere = $derived(
-    needle ? brands.reduce((n, b) => n + b.models.filter((m) => norm(m.name).includes(needle) || norm(b.brand + m.name).includes(needle)).length, 0) : 0,
+    needle ? results.reduce((n, b) => n + b.models.length, 0) : 0,
   );
   const picked = $derived(LEVELS.find((l) => l.level === level));
 
@@ -73,7 +83,7 @@
         type="search"
         class="search"
         bind:value={query}
-        placeholder={t("shell.supported.search")}
+        placeholder={t("shell.supported.search") + " · VID:PID"}
         aria-label={t("shell.supported.searchLabel")}
         autocomplete="off"
         spellcheck="false"
@@ -149,7 +159,7 @@
                   {/if}
                   <ul class="grid">
                     {#each l.models as m (m.name)}
-                      <li class="model">{m.name}</li>
+                      <li class="model">{m.name}{#if m.closed} · {t("shell.supported.closed")}{/if}</li>
                     {/each}
                   </ul>
                 {/each}

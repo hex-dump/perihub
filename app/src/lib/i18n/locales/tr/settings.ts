@@ -177,7 +177,7 @@ export default {
   "settings.wizard.hidden": "Paylaşılmadan önce gizlenenler:",
   "settings.wizard.hiddenList": " {list}. Aşağıda [user], [id hidden] gibi ifadelerle gösterilir.",
   "settings.wizard.nothingPrivate": "PeriHub bu raporda gizlenecek özel bilgi bulamadı.",
-  "settings.wizard.lead": "Test etmek istediğiniz fareyi, klavyeyi veya alıcıyı seçin. PeriHub cihazı okur ve rapor içeriğini gösterir. Ardından “GitHub'a gönder” issue'yu sizin için açar ya da GitHub'da form açılır; her iki durumda da ücretsiz bir GitHub hesabı gerekir. “GitHub'a gönder” veya Submit düğmesine basana kadar hiçbir şey gönderilmez.",
+  "settings.wizard.lead": "Bir cihaz seçin. PeriHub ayarları okur ve raporu gösterir. Göndermek için GitHub hesabınız ve onayınız gerekir.",
   "settings.wizard.looking": "Cihazlar aranıyor…",
   "settings.wizard.noDevice": "PeriHub hiçbir cihaz bulamadı. Cihazınız bağlıysa bir hub veya yuva kullanmadan doğrudan bilgisayara takın ve birkaç saniye bekleyin.",
   "settings.wizard.devices": "Cihazlar",
@@ -446,4 +446,5 @@ export default {
   "settings.report.notCopied.b": " düğmesine ya da ",
   "settings.report.notCopied.c": " düğmesine basın ve dosyayı isteğe ekleyin.",
   "settings.page.noticeOnly": "Bu kurulum türünde PeriHub kendini güncelleyemez: yalnızca yeni bir sürüm çıktığında haber verir ve hiçbir şey kurmaz.",
+  "settings.usb.failedWindows": "Hiçbir yere hiçbir şey gönderilmez. Kayıt olmadan da isteği gönderebilirsiniz. Yeniden denemek için USBPcap'i kendiniz kurun (desowin.org/usbpcap adresinden veya Wireshark ile) ve Windows'u yeniden başlatın: PeriHub onu kullanır ve kurulu bırakır. Ayrıntılar PeriHub'ın günlüğünde (Ayarlar → Günlük klasörünü aç) bulunur.",
 } as Record<string, string>;

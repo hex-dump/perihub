@@ -23,7 +23,7 @@
 # Needs git, python3 and cargo; works on a detached HEAD.
 
 # Written whole by cargo xtask gen, and the files it writes blocks of (crates/xtask).
-merge_whole=(site/devices.json packaging/linux/70-perihub.rules app/preview/data.json app/src/lib/devices.generated.json)
+merge_whole=(site/devices.json site/catalog-index.json packaging/linux/70-perihub.rules app/preview/data.json app/src/lib/devices.generated.json)
 merge_lines_of_both=(README.md docs/devices.md site/index.html packaging/linux/io.github.hex_dump.perihub.metainfo.xml)
 # What every confirmation edits too (MODE confirm): cargo xtask carry-confirm writes the rows of the page again.
 merge_confirm_lines_of_both=(crates/perihub-core/src/confirmed.rs)

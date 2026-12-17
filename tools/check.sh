@@ -23,11 +23,13 @@ done
 # with pipefail, -q quitting early could make echo die of SIGPIPE and read as "no match".
 run_rust=1
 run_frontend=1
+run_generated=1
 if [ "$all" -eq 0 ] && git rev-parse --verify -q origin/main > /dev/null; then
     changed=$( { git diff --name-only origin/main; git ls-files --others --exclude-standard; } | sort -u)
     if [ -n "$changed" ]; then
         echo "$changed" | grep -E '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)' > /dev/null || run_rust=0
         echo "$changed" | grep -v '^app/src-tauri/' | grep -E '^(app/|\.github/workflows/ci\.yml$)' > /dev/null || run_frontend=0
+        echo "$changed" | grep -E '^(Cargo\.(toml|lock)$|crates/|README\.md$|docs/devices\.md$|site/(index\.html|devices\.json|catalog-index\.json)$|app/src/lib/devices\.generated\.json$|app/preview/catalog\.generated\.ts$|packaging/linux/(70-perihub\.rules|io\.github\.hex_dump\.perihub\.metainfo\.xml)$|\.github/workflows/ci\.yml$)' > /dev/null || run_generated=0
     fi
 fi
 [ "$frontend" -eq 0 ] && run_frontend=0
@@ -84,9 +86,14 @@ if [ "$run_rust" -eq 1 ]; then
         step "clippy (Windows, gnu target)" windows_clippy
     fi
     step "cargo test" cargo test --workspace
-    step "cargo xtask check" cargo xtask check
 else
     skip "Rust steps" "no Rust-relevant path changed, use --all"
+fi
+
+if [ "$run_rust" -eq 1 ] || [ "$run_generated" -eq 1 ]; then
+    step "cargo xtask check" cargo xtask check
+else
+    skip "cargo xtask check" "no generated output or Rust source changed, use --all"
 fi
 
 step "CHANGELOG lint" python3 tools/release.py lint

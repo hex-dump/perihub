@@ -2325,5 +2325,95 @@ class SameDevice(unittest.TestCase):
             self.assertTrue(result["comment"].endswith(triage.MARK))
 
 
+class BrandFromVendor(unittest.TestCase):
+    """The brand label of an id the catalogue does not know comes from its vendor id only when that id is the brand's own:
+    a chip maker's vendor id (Sino Wealth 258a, in Glorious mice and many others) says nothing about the brand (#332)."""
+
+    DEVICES = [
+        {"brand": "Glorious", "kind": "mouse", "usb_ids": ["258a:0036"]},
+        {"brand": "Razer", "kind": "mouse", "usb_ids": ["1532:0084"]},
+    ]
+
+    def test_an_unknown_id_of_a_chip_makers_vendor_gets_no_brand(self):
+        self.assertEqual(triage.brand_labels("258a:002f", self.DEVICES), [])
+
+    def test_a_known_id_of_a_chip_makers_vendor_gets_its_brand(self):
+        self.assertEqual(triage.brand_labels("258a:0036", self.DEVICES), ["brand: Glorious", "mouse"])
+
+    def test_an_unknown_id_of_a_brands_own_vendor_gets_the_brand(self):
+        self.assertEqual(triage.brand_labels("1532:00ff", self.DEVICES), ["brand: Razer"])
+
+
+class ConfirmationDiagnosis(unittest.TestCase):
+    """Structured rejection reasons for incomplete or ineligible test reports."""
+
+    def diagnose(self, issue, *, latest=LATEST, devices=DEVICES, current=None, tested=TESTED, branches=None):
+        body = issue.get("body", "")
+        block = triage.read_block(body)
+        answers = triage.fields(triage.without_block(body))
+        answers = triage.from_block(answers, block, triage.app_report(answers))
+        return triage.confirmation_diagnosis(
+            answers, latest, devices, devices if current is None else current, tested, branches, block
+        )
+
+    def codes(self, diag):
+        return {r["code"] for r in diag["reasons"]}
+
+    def test_clean_report_has_no_reasons(self):
+        issue = test_report_issue(ASUS, "0b05:195c", shows=[triage.SHOWS_OTHER])
+        diag = self.diagnose(issue)
+        self.assertEqual(diag["confirmed"], {"usb": "0b05:195c"})
+        self.assertEqual(diag["reasons"], [])
+
+    def test_missing_report_and_outdated_version_and_reported_errors(self):
+        empty = test_report_issue("", "0b05:195c")
+        self.assertIn("missing_report", self.codes(self.diagnose(empty)))
+
+        old_asus = ASUS.replace("PeriHub 0.9.0", "PeriHub 0.8.0")
+        outdated = test_report_issue(old_asus, "0b05:195c", version="0.8.0", shows=[triage.SHOWS_OTHER])
+        self.assertIn("outdated_version", self.codes(self.diagnose(outdated)))
+
+        with_err = test_report_issue(ASUS, "0b05:195c", shows=[triage.SHOWS_OTHER], wrong="DPI slider stuck")
+        self.assertIn("reported_errors", self.codes(self.diagnose(with_err)))
+
+    def test_mouse_missing_firmware_like_336(self):
+        no_fw = "\n".join(line for line in MOUSE.splitlines() if not line.startswith("Firmware:"))
+        issue = test_report_issue(no_fw, "046d:c08f", shows=triage.SHOWS_MOUSE, saved=triage.SAVING_MOUSE)
+        diag = self.diagnose(issue)
+        self.assertIsNone(diag["confirmed"])
+        self.assertIn("missing_firmware", self.codes(diag))
+
+    def test_mouse_over_lightspeed_instead_of_usb_cable_like_338(self):
+        issue = test_report_issue(MOUSE_RECEIVER, "046d:c539", shows=triage.SHOWS_MOUSE, saved=triage.SAVING_MOUSE)
+        diag = self.diagnose(issue)
+        self.assertIsNone(diag["confirmed"])
+        self.assertIn("missing_connection_usb_cable", self.codes(diag))
+
+    def test_unticked_boxes_and_missing_lighting_seen(self):
+        unticked = test_report_issue(ASUS, "0b05:195c", shows=[])
+        diag = self.diagnose(unticked)
+        self.assertIsNone(diag["confirmed"])
+        self.assertIn("missing_checks", self.codes(diag))
+
+        g213_no_saw = test_report_issue(G213, "046d:c336", kind="Keyboard", brand="Logitech", saved=[])
+        diag_g213 = self.diagnose(g213_no_saw)
+        self.assertIsNone(diag_g213["confirmed"])
+        self.assertIn("missing_lighting_seen", self.codes(diag_g213))
+
+    def test_ambiguous_branch_and_unclean_block(self):
+        branch_dev = [{"family": "asus", "brand": "ASUS", "name": "ROG Keris", "kind": "mouse", "level": "experimental", "usb_ids": ["0b05:195c"]}]
+        issue = test_report_issue(ASUS, "0b05:195c", shows=[triage.SHOWS_OTHER])
+        diag = self.diagnose(issue, devices=[], current=[], branches={"test/a": branch_dev, "test/b": branch_dev})
+        self.assertIsNone(diag["confirmed"])
+        self.assertIn("ambiguous_branch", self.codes(diag))
+
+        bad_block = '<!-- perihub:report {"v":1,"form":"test","usb":"0b05:195c","answers":{"name":"no"},"checks":{}} -->'
+        issue_bad = dict(test_report_issue(ASUS, "0b05:195c", shows=[triage.SHOWS_OTHER]))
+        issue_bad["body"] += "\n" + bad_block
+        diag_bad = self.diagnose(issue_bad)
+        self.assertIsNone(diag_bad["confirmed"])
+        self.assertIn("unclean_block", self.codes(diag_bad))
+
+
 if __name__ == "__main__":
     unittest.main()

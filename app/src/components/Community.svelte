@@ -1,9 +1,12 @@
 <script lang="ts">
-  // A quiet "Support me" entry at the bottom of the sidebar: two links, opened only on a click.
+  // One "Community" entry at the bottom of the sidebar: the Discord server and the issue tracker, and the two ways to
+  // support the project. Links open only on a click.
   import { api, errorText } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
 
+  const DISCORD_URL = "https://discord.gg/ZPCj57N6VP";
+  const ISSUES_URL = "https://github.com/hex-dump/perihub/issues";
   const COFFEE_URL = "https://buymeacoffee.com/hexdump1";
   const GITHUB_URL = "https://github.com/hex-dump/perihub";
 
@@ -29,15 +32,18 @@
 
 <svelte:window onkeydown={close} onpointerdown={close} />
 
-<div class="support" bind:this={root}>
-  <button class="ghost toggle" aria-expanded={open} aria-controls="support-links" onclick={() => (open = !open)}>
-    <Icon name="heart" />
-    <span>{t("shell.support.toggle")}</span>
+<div class="community" bind:this={root}>
+  <button class="ghost toggle" aria-expanded={open} aria-controls="community-links" onclick={() => (open = !open)}>
+    <Icon name="chat" />
+    <span>{t("shell.community.toggle")}</span>
   </button>
   {#if open}
-    <div class="pop" id="support-links" role="group" aria-label={t("shell.support.label")}>
-      <p class="small muted">{t("shell.support.intro")}</p>
-      <a href={COFFEE_URL} onclick={(e) => openLink(e, COFFEE_URL)}><Icon name="coffee" /> {t("shell.support.coffee")}</a>
+    <div class="pop" id="community-links" role="group" aria-label={t("shell.community.toggle")}>
+      <h3>{t("shell.community.toggle")}</h3>
+      <a class="discord" href={DISCORD_URL} onclick={(e) => openLink(e, DISCORD_URL)}><Icon name="discord" size={26} /> {t("shell.community.discord")}</a>
+      <a href={ISSUES_URL} onclick={(e) => openLink(e, ISSUES_URL)}><Icon name="issue" /> {t("shell.community.issues")}</a>
+      <h3>{t("shell.support.label")}</h3>
+      <a class="coffee" href={COFFEE_URL} onclick={(e) => openLink(e, COFFEE_URL)}><Icon name="heart" /> {t("shell.support.coffee")}</a>
       <a href={GITHUB_URL} onclick={(e) => openLink(e, GITHUB_URL)}><Icon name="star" /> {t("shell.support.star")}</a>
       {#if error}<p class="small" role="alert">{error}</p>{/if}
     </div>
@@ -45,7 +51,7 @@
 </div>
 
 <style>
-  .support {
+  .community {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -69,8 +75,7 @@
 
   .toggle :global(svg) {
     flex: none;
-    color: #f43f5e;
-    fill: currentColor;
+    color: var(--accent);
   }
 
   .pop {
@@ -88,6 +93,19 @@
     z-index: 10;
   }
 
+  .pop h3 {
+    margin: 4px 2px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .pop h3:not(:first-child) {
+    margin-top: 10px;
+  }
+
   .pop p {
     margin: 0 2px 6px;
   }
@@ -102,7 +120,23 @@
     text-decoration: none;
   }
 
-  .pop a:hover {
+  .pop a :global(svg) {
+    flex: none;
+  }
+
+  .pop a.discord :global(svg) {
+    margin: -3px;
+    color: #5865f2;
+    stroke-width: 2;
+  }
+
+  .pop a.coffee :global(svg) {
+    color: #f43f5e;
+    fill: currentColor;
+  }
+
+  .pop a:hover,
+  .pop a:focus-visible {
     background: var(--panel-3);
   }
 </style>

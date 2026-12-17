@@ -8,6 +8,7 @@ export const LANGUAGES = [
   { code: "pl", name: "Polski" },
   { code: "pt-br", name: "Português (Brasil)" },
   { code: "tr", name: "Türkçe" },
+  { code: "zh", name: "简体中文" },
 ] as const;
 
 export type LanguageCode = (typeof LANGUAGES)[number]["code"];

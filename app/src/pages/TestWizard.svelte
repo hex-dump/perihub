@@ -70,6 +70,17 @@
   let { status, start = null, startAt = null }: Props = $props();
   let step = $state<Step>("pick");
   let unknown = $state<ReportDevice[] | null>(null);
+  function navigateChoice(event: KeyboardEvent, index: number) {
+    const count = pickable.length;
+    const target = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1,
+      ArrowUp: index - 1, Home: 0, End: count - 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const next = (target + count) % count;
+    pick(pickable[next].id);
+    (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>("button.device")[next]?.focus();
+  }
+
   let pickedId = $state<string | null>(null);
   let version = $state("");
   /** The version alone and the test build, for the block. */
@@ -450,12 +461,14 @@
     </div>
   {:else}
     <div class="col list" role="radiogroup" aria-label={t("settings.wizard.devices")}>
-      {#each pickable as c (c.id)}
+      {#each pickable as c, index (c.id)}
         <button
           type="button"
           class="card row device"
           class:picked={c.id === pickedId}
           role="radio"
+          tabindex={c.id === (picked?.id ?? pickable[0]?.id) ? 0 : -1}
+          onkeydown={(event) => navigateChoice(event, index)}
           aria-checked={c.id === pickedId}
           onclick={() => pick(c.id)}
         >
@@ -753,6 +766,21 @@
     gap: 12px;
     text-align: left;
     width: 100%;
+  }
+
+  .device[role="radio"]::before {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+  }
+
+  .device[aria-checked="true"]::before {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 3px var(--panel);
   }
 
   .device.picked {

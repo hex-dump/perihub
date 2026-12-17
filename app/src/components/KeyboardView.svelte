@@ -338,13 +338,14 @@
   }
 
   button.cap:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--text);
+    box-shadow: 0 0 0 2px var(--bg);
     outline-offset: 2px;
     z-index: 3;
   }
 
   /* Selected: an accent ring and the cap pressed in. */
-  .cap.selected {
+  .cap.selected:not(:focus-visible) {
     z-index: 2;
     box-shadow: 0 0 0 2px var(--accent);
   }
@@ -366,7 +367,7 @@
   }
 
   .cap.locked .legend {
-    opacity: 0.5;
+    opacity: 0.8;
   }
 
   @media (prefers-reduced-motion: no-preference) {

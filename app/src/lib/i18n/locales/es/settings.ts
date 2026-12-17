@@ -179,7 +179,7 @@ export default {
   "settings.wizard.hidden": "Ocultado antes de compartir:",
   "settings.wizard.hiddenList": " {list}. Más abajo aparecen como [user], [id hidden] y similares.",
   "settings.wizard.nothingPrivate": "PeriHub no encontró nada privado que ocultar en este informe.",
-  "settings.wizard.lead": "Elige el ratón, el teclado o el receptor que quieres probar. PeriHub lo lee y te muestra lo que contiene el informe. Después, «Enviar a GitHub» abre la incidencia por ti, o se abre el formulario en GitHub; en ambos casos hace falta una cuenta gratuita de GitHub. No se envía nada antes de que pulses «Enviar a GitHub» o Submit.",
+  "settings.wizard.lead": "Elige un dispositivo. PeriHub lee sus ajustes y te muestra el informe. Para enviarlo necesitas una cuenta de GitHub y debes confirmar el envío.",
   "settings.wizard.looking": "Buscando dispositivos…",
   "settings.wizard.noDevice": "PeriHub no encontró ningún dispositivo. Si el tuyo está conectado, enchúfalo directamente al ordenador (no a través de un hub ni de una base) y espera unos segundos.",
   "settings.wizard.devices": "Dispositivos",
@@ -448,4 +448,5 @@ export default {
   "settings.report.notCopied.b": ", o ",
   "settings.report.notCopied.c": " y adjunta el archivo a la solicitud.",
   "settings.page.noticeOnly": "En este tipo de instalación PeriHub no puede actualizarse solo: únicamente te avisa cuando sale una versión nueva y no instala nada.",
+  "settings.usb.failedWindows": "No se envía nada a ningún sitio. Aún puedes enviar la solicitud sin una grabación. Para intentarlo de nuevo, instala USBPcap tú mismo (desde desowin.org/usbpcap o con Wireshark) y reinicia Windows: entonces PeriHub lo usará y lo dejará instalado. El registro de PeriHub (Ajustes → Abrir la carpeta de registros) tiene los detalles.",
 } as Record<string, string>;

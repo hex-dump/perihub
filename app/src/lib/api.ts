@@ -1335,6 +1335,7 @@ export interface MouseRestore {
 
 /** What the USB recorder of the Send a report page can do here. */
 export interface UsbRecorderInfo {
+  reason_code?: "store" | "unavailable" | null;
   available: boolean;
   /** Why it cannot record here, when it cannot. */
   reason: string | null;
@@ -1566,6 +1567,7 @@ export const api = {
   saveTestEnd: (change: Change) => invoke<void>("save_test_end", { change }),
   /** Notes a save test before it writes, in a file: PeriHub puts the old value back if the test does not (save_test.rs). */
   saveTestNote: (test: UnfinishedTest) => invoke<void>("save_test_note", { test }),
+  saveTestRestore: (change: Change) => invoke<UnfinishedResult>("save_test_restore", { change }),
   saveTestDrop: (change: Change) => invoke<void>("save_test_drop", { change }),
   /** The notes an older PeriHub kept in the web view. */
   saveTestImport: (list: unknown[]) => invoke<void>("save_test_import", { list }),
@@ -1665,17 +1667,59 @@ export function rawErrorText(error: unknown): string {
       : JSON.stringify(error);
 }
 
+export function needsReadback(error: unknown): boolean {
+  return /may still finish on it|still finishing an earlier request/i.test(rawErrorText(error));
+}
+
 /** Causes people meet often, and what to do about them. The first match wins; a message that
  * matches none is shown as it came. The raw text stays in brackets for reports and for the log. */
 const KNOWN_ERRORS: [RegExp, MessageKey][] = [
+  [/putting the backup back failed too|putting the settings from before back failed too/i, "shell.error.undoFailed"],
+  [/file error: /i, "shell.error.file"],
   [/read-only mode is on/i, "shell.error.readOnly"],
   [/permission denied|access is denied|access denied/i, "shell.error.permission"],
   [/device or resource busy|resource busy|already in use|sharing violation/i, "shell.error.busyOther"],
   [/turned off or asleep/i, "shell.error.asleep"],
+  [/may still finish/i, "shell.error.unconfirmed"],
+  [/still finishing an earlier request/i, "shell.error.pending"],
   [/did not respond in time|timed out|timeout/i, "shell.error.timeout"],
   [/device not connected|no such device|not connected/i, "shell.error.notConnected"],
   [/different device answers/i, "shell.error.differentDevice"],
   [/device busy/i, "shell.error.busy"],
+];
+
+/** PeriHub's own messages from the backend that are shown to a person as they are, each with its
+ * translation. The patterns match the whole text (an optional full stop aside); the first capture
+ * group, when there is one, fills the placeholder named in the third entry ({manager}, {status}...).
+ * The raw text is not repeated: the backend sentence is already the message itself. */
+const BACKEND_MESSAGES: [RegExp, MessageKey, string?][] = [
+  [/^Choose a port between 1024 and 65535\.?$/i, "shell.error.gamePort"],
+  [/^Use up to 64 uppercase letters, digits, hyphens or underscores for the GameSense ID\.?$/i, "shell.error.gameId"],
+  [
+    /^SteelSeries GG or Engine is installed or running: close it, or uninstall it, before games that speak GameSense can talk to PeriHub\.?$/i,
+    "shell.error.gameGgRunning",
+  ],
+  [/^Enable game lighting and select this game before installing its configuration\.?$/i, "shell.error.gameEnableFirst"],
+  [/^PeriHub was installed with (.+): update it from there\.?$/i, "shell.error.managed", "manager"],
+  [/^on Linux, updates come from your packages\.?$/i, "shell.error.linuxPackages"],
+  [
+    /^PeriHub runs as a Flatpak, which cannot install system rules: run this in a terminal\.?$/i,
+    "shell.error.flatpakRules",
+  ],
+  [/^GitHub answered (\d+)$/i, "shell.error.githubStatus", "status"],
+  [
+    /^not authorized: the password window could not be shown \(is a polkit agent running\?\)$/i,
+    "shell.error.polkit",
+  ],
+  [/^the command failed \(exit code (.+)\)$/i, "shell.error.commandFailed", "code"],
+  [
+    /^it was turned off in Task Manager: turn PeriHub on again in Task Manager, Startup apps \(or Settings, Apps, Startup\)$/i,
+    "shell.error.autostartTaskManager",
+  ],
+  [/^a policy of this computer does not allow it$/i, "shell.error.autostartPolicyBlock"],
+  [/^a policy of this computer starts PeriHub at sign-in$/i, "shell.error.autostartPolicyOn"],
+  [/^the startup task could not be changed$/i, "shell.error.autostartFailed"],
+  [/^Windows left it off \(state (.+)\)$/i, "shell.error.autostartState", "state"],
 ];
 
 /** An error from the backend as a sentence a person can act on. */
@@ -1683,6 +1727,10 @@ export function errorText(error: unknown): string {
   const raw = rawErrorText(error);
   // PeriHub's own advice (the udev rule) says more than the general one.
   if (/udev rule/i.test(raw)) return raw;
+  for (const [pattern, key, param] of BACKEND_MESSAGES) {
+    const match = pattern.exec(raw.trim());
+    if (match) return t(key, param && match[1] !== undefined ? { [param]: match[1] } : undefined);
+  }
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(raw));
   if (!known) return raw;
   const text = t(known[1]);
