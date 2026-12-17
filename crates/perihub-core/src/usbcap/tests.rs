@@ -483,7 +483,8 @@ fn a_serial_number_is_found_as_text_or_as_utf16_and_merged() {
     let data = [b"xx".as_slice(), b"ab12cd34", b"yy", &utf16, b"ab12cd34ab12cd34"].concat();
     // As characters in either case and as UTF-16; copies side by side are one stretch of bytes.
     assert_eq!(serial::find(&data, "AB12CD34"), [2..10, 12..44]);
-    assert_eq!(serial::hex_hiding(&[0x41, 0x42, 0x43], &[1..2]), "41xx43");
+    let one_byte = 1..2;
+    assert_eq!(serial::hex_hiding(&[0x41, 0x42, 0x43], std::slice::from_ref(&one_byte)), "41xx43");
     // One that tells no unit apart is never looked for.
     assert!(serial::find(b"000000 000000", "000000").is_empty());
     assert!(serial::find(b"abc abc", "abc").is_empty());

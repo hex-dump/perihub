@@ -260,9 +260,10 @@ pub fn hide_in_text(text: String, serial: Option<&str>) -> String {
 }
 
 fn bytes_of(hex: &str) -> Option<Vec<u8>> {
-    (hex.len() % 2 == 0)
-        .then(|| (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect())
-        .flatten()
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect()
 }
 
 /// A device PeriHub opens, or names, by itself: it has its own entry in the interface already. On
