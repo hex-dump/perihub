@@ -517,6 +517,15 @@ mod tests {
         }
     }
 
+    /// Review: on Linux `current_exe` reads /proc/self/exe, which names a program that a package update replaced while it
+    /// ran as "/usr/bin/perihub (deleted)". The kind is worked out on the first call (OnceLock), which for a PeriHub
+    /// started hidden comes from the update check, 10 s after the start or later: the .deb that apt updated meanwhile is
+    /// then taken for a copy put there by hand (the old `starts_with("/usr/")` matched it).
+    #[test]
+    fn review_the_package_program_replaced_while_it_runs_is_still_the_package() {
+        assert!(in_package_path(path("/usr/bin/perihub (deleted)")));
+    }
+
     #[test]
     fn an_appimage_is_the_program_inside_its_own_mount() {
         let mount = "/tmp/.mount_PeriHuAbCdEf";
