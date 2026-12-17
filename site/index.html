@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PeriHub: one app for gaming mice and keyboards, Windows and Linux</title>
-  <meta name="description" content="Open-source app for gaming mice and keyboards on Windows and Linux, instead of G HUB, GG, iCUE and Synapse: lighting, DPI, buttons and macros. No account.">
+  <title>PeriHub | Mouse and keyboard settings for Windows and Linux</title>
+  <meta name="description" content="Check your model or USB ID, then set mouse DPI, buttons and keyboard lighting on Windows or Linux. Free and open source. No account required.">
   <link rel="canonical" href="https://hex-dump.github.io/perihub/">
   <meta name="google-site-verification" content="KVLvAEzYk0dIyE8OSqlv4WGCeTM5UA_0ox9jzblj8tQ">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0e0f13">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="stylesheet" href="style.css">
   <meta property="og:type" content="website">
   <meta property="og:title" content="PeriHub: one app for gaming mice and keyboards">
-  <meta property="og:description" content="Open source, for Windows and Linux, instead of G HUB, GG, iCUE and Synapse. No account, no telemetry.">
+  <meta property="og:description" content="Open source, for Windows and Linux, instead of G HUB, GG, iCUE and Synapse. No account required, no telemetry.">
   <meta property="og:url" content="https://hex-dump.github.io/perihub/">
-  <meta property="og:image" content="https://hex-dump.github.io/perihub/social-preview.png?v=2">
+  <meta property="og:image" content="https://hex-dump.github.io/perihub/social-preview.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
   <script src="main.js" defer></script>
   <script type="application/ld+json">
@@ -25,7 +25,7 @@
     "name": "PeriHub",
     "description": "Free, open-source app to configure gaming keyboards and mice on Windows and Linux, instead of SteelSeries GG, Logitech G HUB, Corsair iCUE and Razer Synapse.",
     "url": "https://hex-dump.github.io/perihub/",
-    "image": "https://hex-dump.github.io/perihub/social-preview.png?v=2",
+    "image": "https://hex-dump.github.io/perihub/social-preview.png?v=3",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11, Linux",
     "softwareVersion": "%%VERSION%%",
@@ -36,7 +36,7 @@
   }
   </script>
 </head>
-<body>
+<body class="home">
   <!-- Icons drawn for this page, used with <use>. All decorative: the text next to them says the same. -->
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-light" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></symbol>
@@ -64,7 +64,7 @@
         <ul id="site-menu" class="site-menu" popover>
           <li><a href="#features">Features</a></li>
           <li><a href="#devices">Devices</a></li>
-          <li><a href="help-test.html">Wanted: testers</a></li>
+          <li><a href="help-test.html">Help test</a></li>
           <li><a href="#download">Download</a></li>
           <li><a href="#support">Support</a></li>
         </ul>
@@ -128,132 +128,47 @@
               <p><b>PeriHub is not available for macOS.</b> It runs on Windows and Linux.</p>
             </div>
             <p class="meta">Version %%VERSION%% · <a href="#download">Other packages and install notes</a></p>
+          <p class="eyebrow">Open source &nbsp; / &nbsp; Windows + Linux</p>
+          <h1>One app for<br><em>both hands.</em></h1>
+          <p class="lead">Logitech mouse, SteelSeries keyboard? Set DPI, remap keys and adjust lighting in PeriHub.</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Free download</a>
+            <a class="lookup" href="#devices">Check compatibility</a>
           </div>
+          <p class="meta"><svg class="icon" aria-hidden="true"><use href="#i-feather"/></svg> v%%VERSION%% &nbsp; · &nbsp; %%EXE_SIZE%% Windows installer</p>
         </div>
-        <figure class="hero-shot">
-          <img src="screenshots/keyboard-lighting.png" width="1160" height="780" fetchpriority="high" alt="PeriHub showing the keyboard lighting page with the wave effect">
-        </figure>
+        <img class="desk" src="desk.webp" width="1536" height="1024" fetchpriority="high" alt="">
       </div>
-      <ul class="facts wrap">
-        <li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No account</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No ads, no telemetry</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No background services</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>MIT license</li>
-      </ul>
-    </section>
-
-    <section id="about" class="section">
-      <div class="wrap about-grid">
-        <div class="why">
-          <p class="kicker">About</p>
-          <h2>Why I made this</h2>
-          <p>I'm a computer science student. My desk has a SteelSeries Apex 3 TKL and a Logitech G502 HERO, which meant two apps from two companies, both heavy, just to set some colors and a few buttons.</p>
-          <p>Then I moved my gaming PC to Linux, and neither app exists there. So I wrote one app for both. It does a few things and tries to do them well: lights, key remapping, DPI, macros, and a profile that switches when a game opens.</p>
-          <p>I make it with the help of AI, and I review it and try it on my own keyboard and mouse. Support for other devices comes from people who own them and send a test report.</p>
-          <p class="sign"><a href="https://github.com/hex-dump">hex-dump</a></p>
-        </div>
-        <div class="limits-box" id="limits">
-          <h2>Not there yet</h2>
-          <ul class="limits">
-            <li>Only <!-- generated: count supported -->16<!-- end generated --> models are tested on real hardware, plus the Logitech G mice whose memory format was tested on another mouse. The others are <a href="#devices">experimental or read-only</a> until someone with one sends a report.</li>
-            <li>Saving a Logitech mouse through its LIGHTSPEED receiver is experimental: one mouse has tried it so far.</li>
-            <li>Corsair devices are only read, plus one color until you close PeriHub.</li>
-            <li>No macOS.</li>
-            <li>The Windows installer is not code-signed yet, so SmartScreen warns you. PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft.</li>
-            <li>It can't share a device with the official app: quit G HUB, GG, iCUE or Synapse first.</li>
-            <li>Profiles that follow the game in focus work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME, not on other Linux desktops yet.</li>
-          </ul>
-        </div>
+      <div class="wrap coverage">
+        <span><!-- generated: count mouse+keyboard -->346<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands</span>
+        <a href="#devices">Browse devices <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
     <section id="features" class="section">
       <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">Features</p>
-          <h2>What it does</h2>
+        <div class="tour">
+          <div>
+            <p class="kicker">Inside PeriHub</p>
+            <h2>Take a look</h2>
+            <p class="muted">These settings are for the Apex 3 TKL and G502 HERO. Controls vary by model.</p>
+            <div class="tour-controls" role="group" aria-label="App screenshots" hidden>
+              <button type="button"><svg class="icon" aria-hidden="true"><use href="#i-light"/></svg>Keyboard lighting</button>
+              <button type="button"><svg class="icon" aria-hidden="true"><use href="#i-keys"/></svg>Key remapping</button>
+              <button type="button"><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg>DPI and polling rate</button>
+              <button type="button"><svg class="icon" aria-hidden="true"><use href="#i-macro"/></svg>Mouse buttons</button>
+              <button type="button"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg>Mouse lighting</button>
+            </div>
+          </div>
+          <div class="screens" aria-live="polite">
+            <figure><img src="screenshots/keyboard-lighting.png" width="1160" height="780" alt="PeriHub showing the keyboard lighting page with the wave effect"><figcaption>SteelSeries Apex 3 TKL · Lighting</figcaption></figure>
+            <figure><img src="screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="Key remapping"><figcaption>SteelSeries Apex 3 TKL · Key remapping</figcaption></figure>
+            <figure><img src="screenshots/mouse-dpi.png" width="1160" height="780" loading="lazy" alt="Mouse DPI and polling rate"><figcaption>Logitech G502 HERO · DPI and polling rate</figcaption></figure>
+            <figure><img src="screenshots/mouse-buttons.png" width="1160" height="780" loading="lazy" alt="Mouse buttons"><figcaption>Logitech G502 HERO · Buttons</figcaption></figure>
+            <figure><img src="screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="Mouse lighting"><figcaption>Logitech G502 HERO · Lighting</figcaption></figure>
+          </div>
         </div>
-        <div class="cards">
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-light"/></svg>
-            <h3>Keyboard lighting</h3>
-            <p>Static colors for each zone, gradient, breathing, color cycle, wave, reactive (the zone of each key you press lights up) and the keyboard's built-in effects.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-keys"/></svg>
-            <h3>Key remapping</h3>
-            <p>Change any key, also on the layer you get while holding the SteelSeries key. Saved in the keyboard, so it works without PeriHub.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-mouse"/></svg>
-            <h3>Mouse profiles</h3>
-            <p>Onboard profiles with DPI levels, polling rate, every button, G-Shift and lighting. All saved in the mouse.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-macro"/></svg>
-            <h3>Macros</h3>
-            <p>Record macros into the mouse memory, so they work on any PC. Software macros can also repeat, type text, or open a website or a program.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-apps"/></svg>
-            <h3>App profiles</h3>
-            <p>Switch lighting and mouse profile when a game is in focus, and switch back when you leave it. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-feather"/></svg>
-            <h3>Light on your PC</h3>
-            <p>A %%EXE_SIZE%% installer for Windows. With the window closed it sits in the tray using about 4 MB of memory (version 0.8.2 on Windows 11). No background services.</p>
-          </article>
-        </div>
-
-        <div class="gallery">
-          <figure><img src="screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="Key remapping"><figcaption>Key remapping</figcaption></figure>
-          <figure><img src="screenshots/mouse-dpi.png" width="1160" height="780" loading="lazy" alt="Mouse DPI and polling rate"><figcaption>DPI and polling rate</figcaption></figure>
-          <figure><img src="screenshots/mouse-buttons.png" width="1160" height="780" loading="lazy" alt="Mouse buttons"><figcaption>Mouse buttons</figcaption></figure>
-          <figure><img src="screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="Mouse lighting"><figcaption>Mouse lighting</figcaption></figure>
-        </div>
-      </div>
-    </section>
-
-    <section id="desktop" class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">Why an app</p>
-          <h2>What a desktop app does for you</h2>
-          <p class="lead">Some things only a program on your own computer can do. This is what PeriHub does with that, and where it has limits.</p>
-        </div>
-        <div class="cards">
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-chip"/></svg>
-            <h3>Settings that stay in the device</h3>
-            <p>On devices that store them, such as a mouse's onboard profiles or the Apex 3 TKL's key remapping, the settings are saved in the device and keep working with PeriHub closed, on any PC. Devices that cannot store them, such as the color of a Corsair device, need PeriHub to keep running.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-macro"/></svg>
-            <h3>Two kinds of macros</h3>
-            <p>Macros recorded into the mouse memory run by themselves. Software macros (repeat, type text, open a website or a program) are run by PeriHub, so it has to be running for those.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-apps"/></svg>
-            <h3>Profiles that follow your game</h3>
-            <p>Lighting and mouse profile switch when a game is in focus and switch back when you leave it. It needs PeriHub running, on Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-feather"/></svg>
-            <h3>In the tray, and at startup</h3>
-            <p>Closing the window keeps PeriHub in the tray, where you can switch the mouse profile, the DPI level or the keyboard lighting preset without opening it. It can start with the system and stay hidden. A Linux desktop with no system tray quits on close instead.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-code"/></svg>
-            <h3>An app on Linux, not a web page</h3>
-            <p>On Linux you install it as a .deb, an .rpm, an AppImage or a Flatpak and start it from your menu. There is no browser tab to keep open.</p>
-          </article>
-          <article class="card">
-            <svg class="card-icon" aria-hidden="true"><use href="#i-lock"/></svg>
-            <h3>No account, no telemetry</h3>
-            <p>Nothing to sign in to, no ads and no usage data. It is free and open source under the MIT license.</p>
-          </article>
-        </div>
+        <ul class="facts"><li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No account required</li><li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No ads or telemetry</li><li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>No background services</li><li><svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg>MIT license</li></ul>
       </div>
     </section>
 
@@ -263,15 +178,18 @@
           <p class="kicker">Compatibility</p>
           <h2>Devices</h2>
           <p class="lead">PeriHub recognizes <!-- generated: count mouse+keyboard -->346<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus the <!-- generated: count receiver -->9<!-- end generated --> wireless receivers some of them connect through. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count mouse:experimental+keyboard:experimental -->238<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
+          <h2>Find your device</h2>
         </div>
 
         <div class="finder" hidden>
-          <label class="visually-hidden" for="device-search">Find your device</label>
-          <input type="search" id="device-search" class="finder-input" placeholder="Find your mouse or keyboard, e.g. G703 or DeathAdder" autocomplete="off" spellcheck="false">
+          <label class="finder-label" for="device-search">Search by model, brand or hardware ID</label>
+          <input type="search" id="device-search" class="finder-input" placeholder="Logitech G703, Viper or 1532:00c2" autocomplete="off" spellcheck="false">
+          <div class="finder-links" hidden></div>
           <p class="finder-status" role="status"></p>
         </div>
 
         <div class="catalogue">
+          <p class="small catalogue-summary">PeriHub recognizes <!-- generated: count mouse+keyboard -->346<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus the <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> models have hardware confirmation. Logitech G mice can also qualify by memory format. Another <!-- generated: count mouse:experimental+keyboard:experimental -->238<!-- end generated --> mice and keyboards allow experimental changes.</p>
           <div class="level-group" data-group="ok">
             <div class="level-head">
               <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
@@ -1270,10 +1188,10 @@
             <ol class="steps">
               <li>Install PeriHub and quit the maker's app (G HUB, GG, iCUE, Synapse…).</li>
               <li>Connect the device with its USB cable.</li>
-              <li>Open its page in PeriHub and press <b>Open test form</b>. It opens a report on GitHub with what PeriHub read already filled in.</li>
+              <li>Open <b>Test my device</b> in the sidebar. Choose your device and check the values PeriHub reads.</li>
               <li>Check that it matches your device, and send it. You need a free GitHub account.</li>
             </ol>
-            <p>It takes a few minutes and it is safe: sending a report only reads the device. <a href="help-test.html">Wanted: testers</a> lists every model that needs one.</p>
+            <p>You can skip the optional save test, which changes a setting on the device. <a href="help-test.html">Help test</a> lists every model that needs one.</p>
             <a class="btn primary" href="https://github.com/hex-dump/perihub/issues/new/choose"><span class="btn-text"><span class="btn-title">Send a test report</span></span></a>
           </div>
           <div class="help">
@@ -1289,37 +1207,86 @@
     <section id="download" class="section">
       <div class="wrap">
         <div class="section-head">
-          <p class="kicker">Get PeriHub</p>
           <h2>Download</h2>
           <p class="meta">Version %%VERSION%% · <a href="https://github.com/hex-dump/perihub/releases/latest">Release notes</a> · <a href="%%SUMS_URL%%">SHA-256 checksums</a></p>
         </div>
-        <div class="platforms">
-          <div class="platform" id="windows">
-            <h3>Windows 10 and 11</h3>
-            <ul class="files">
-              <li><a href="%%EXE_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Installer (.exe)</a> <span>%%EXE_SIZE%%</span></li>
-              <li><a href="%%MSI_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Installer (.msi)</a> <span>%%MSI_SIZE%%</span></li>
-              <li><a href="https://apps.microsoft.com/detail/9PP9VPW4F327"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Microsoft Store</a> <span>signed, updated by the Store</span></li>
-            </ul>
-            <div class="note warn">
-              <p><b>The installer is not code-signed yet.</b> Your browser may say the file is not commonly downloaded: choose <b>Keep</b>. If Windows SmartScreen blocks it, click <b>More info → Run anyway</b>.</p>
-              <p class="small">PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft and has no warning. A new version reaches it a few days after the release, and it cannot record the official software for a device request. See the <a href="https://github.com/hex-dump/perihub/blob/main/CODE_SIGNING.md">code signing policy</a>.</p>
-            </div>
-            <p>Before you start PeriHub, <b>quit SteelSeries GG and Logitech G HUB</b> and turn off their autostart: two apps talking to the same device get in each other's way.</p>
-            <p class="small">No drivers needed. PeriHub tells you when a new version is out and updates with one click. With Scoop: <a href="https://github.com/Kissshot-2003/perihub-scoop">community bucket</a>.</p>
+        <div class="get" id="get">
+          <div class="buttons os-buttons">
+            <a class="btn primary" data-os="windows" href="%%EXE_URL%%">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              <span class="btn-text"><span class="btn-title">Download for Windows</span>
+              <span class="btn-sub">Installer · %%EXE_SIZE%%</span></span>
+            </a>
+            <a class="btn" data-os="linux" href="#linux">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              <span class="btn-text"><span class="btn-title">Download for Linux</span>
+              <span class="btn-sub">.deb, .rpm<!--if FLATPAK-->, Flatpak<!--end FLATPAK--> or AppImage</span></span>
+            </a>
           </div>
-          <div class="platform" id="linux">
-            <h3>Linux</h3>
-            <ul class="files">
-              <li><a href="%%DEB_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Debian, Ubuntu (.deb)</a> <span>%%DEB_SIZE%%</span></li>
-              <li><a href="%%RPM_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Fedora, openSUSE (.rpm)</a> <span>%%RPM_SIZE%%</span></li>
-              <li><a href="%%APPIMAGE_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>AppImage, any distribution</a> <span>%%APPIMAGE_SIZE%%</span></li>
-              <!--if FLATPAK--><li><a href="%%FLATPAK_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Flatpak, any distribution with Flatpak</a> <span>%%FLATPAK_SIZE%%</span></li><!--end FLATPAK-->
-            </ul>
-            <p>Pick the .deb or the .rpm if your distribution uses them: they are much smaller, because they use your system's web engine, and they set up USB access by themselves. The AppImage works everywhere and brings its own engine, which makes it larger. It is also listed on <a href="https://appimage.github.io/PeriHub/">AppImageHub</a>.</p>
-            <p class="small">With the AppImage<!--if FLATPAK--> or the Flatpak<!--end FLATPAK-->, see <a href="https://github.com/hex-dump/perihub#usb-permissions">USB permissions</a>.<!--if FLATPAK--> The Flatpak does not update by itself: <a href="https://github.com/hex-dump/perihub#linux">how to install it</a>.<!--end FLATPAK--> On Arch and CachyOS you can <a href="https://github.com/hex-dump/perihub#linux">build the package</a> from the repository.</p>
+          <div class="linux-choices" hidden>
+            <p class="choices-title">Download for Linux</p>
+            <div class="buttons choice-grid">
+              <a class="btn primary" href="%%DEB_URL%%">
+                <span class="btn-text"><span class="btn-title">Debian, Ubuntu</span>
+                <span class="btn-sub">.deb · %%DEB_SIZE%%</span></span>
+              </a>
+              <a class="btn primary" href="%%RPM_URL%%">
+                <span class="btn-text"><span class="btn-title">Fedora, openSUSE</span>
+                <span class="btn-sub">.rpm · %%RPM_SIZE%%</span></span>
+              </a>
+              <a class="btn" href="%%APPIMAGE_URL%%">
+                <span class="btn-text"><span class="btn-title">Any distribution</span>
+                <span class="btn-sub">AppImage · %%APPIMAGE_SIZE%%</span></span>
+              </a>
+              <!--if FLATPAK--><a class="btn" href="%%FLATPAK_URL%%">
+                <span class="btn-text"><span class="btn-title">With Flatpak</span>
+                <span class="btn-sub">.flatpak · %%FLATPAK_SIZE%%</span></span>
+              </a><!--end FLATPAK-->
+            </div>
+            <p class="small">The .deb and .rpm are smaller and set up USB access by themselves. On Arch and CachyOS, <a href="https://github.com/hex-dump/perihub#linux">build the package</a> from the repository.</p>
+          </div>
+          <div class="note mobile-note" hidden>
+            <p><b>PeriHub runs on Windows and Linux PCs.</b> Open this page on your computer to download it:</p>
+            <div class="copy-row">
+              <code class="url">hex-dump.github.io/perihub</code>
+              <button type="button" class="copy" data-copy="https://hex-dump.github.io/perihub/">Copy link</button>
+              <span class="copy-status" role="status"></span>
+            </div>
+          </div>
+          <div class="note mac-note" hidden>
+            <p><b>PeriHub is not available for macOS.</b> It runs on Windows and Linux.</p>
           </div>
         </div>
+        <details class="package-list" id="packages">
+          <summary>All packages and installation notes</summary>
+          <div class="platforms">
+            <div class="platform" id="windows">
+              <h3>Windows 10 and 11</h3>
+              <ul class="files">
+                <li><a href="%%EXE_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Installer (.exe)</a> <span>%%EXE_SIZE%%</span></li>
+                <li><a href="%%MSI_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Installer (.msi)</a> <span>%%MSI_SIZE%%</span></li>
+                <li><a href="https://apps.microsoft.com/detail/9PP9VPW4F327"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Microsoft Store</a> <span>signed, updated by the Store</span></li>
+              </ul>
+              <div class="note warn">
+                <p><b>The installer is not code-signed yet.</b> Your browser may say the file is not commonly downloaded: choose <b>Keep</b>. If Windows SmartScreen blocks it, click <b>More info → Run anyway</b>.</p>
+                <p class="small">PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft and has no warning. A new version reaches it a few days after the release, and it cannot record the official software for a device request. See the <a href="https://github.com/hex-dump/perihub/blob/main/CODE_SIGNING.md">code signing policy</a>.</p>
+              </div>
+              <p>Before you start PeriHub, <b>quit SteelSeries GG and Logitech G HUB</b> and turn off their autostart: two apps talking to the same device get in each other's way.</p>
+              <p class="small">No drivers needed. PeriHub tells you when a new version is out and updates with one click. With Scoop: <a href="https://github.com/Kissshot-2003/perihub-scoop">community bucket</a>.</p>
+            </div>
+            <div class="platform" id="linux">
+              <h3>Linux</h3>
+              <ul class="files">
+                <li><a href="%%DEB_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Debian, Ubuntu (.deb)</a> <span>%%DEB_SIZE%%</span></li>
+                <li><a href="%%RPM_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Fedora, openSUSE (.rpm)</a> <span>%%RPM_SIZE%%</span></li>
+                <li><a href="%%APPIMAGE_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>AppImage, any distribution</a> <span>%%APPIMAGE_SIZE%%</span></li>
+                <!--if FLATPAK--><li><a href="%%FLATPAK_URL%%"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Flatpak, any distribution with Flatpak</a> <span>%%FLATPAK_SIZE%%</span></li><!--end FLATPAK-->
+              </ul>
+              <p>Pick the .deb or the .rpm if your distribution uses them: they are much smaller, because they use your system's web engine, and they set up USB access by themselves. The AppImage works everywhere and brings its own engine, which makes it larger. It is also listed on <a href="https://appimage.github.io/PeriHub/">AppImageHub</a>.</p>
+              <p class="small">With the AppImage<!--if FLATPAK--> or the Flatpak<!--end FLATPAK-->, see <a href="https://github.com/hex-dump/perihub#usb-permissions">USB permissions</a>.<!--if FLATPAK--> The Flatpak does not update by itself: <a href="https://github.com/hex-dump/perihub#linux">how to install it</a>.<!--end FLATPAK--> On Arch and CachyOS you can <a href="https://github.com/hex-dump/perihub#linux">build the package</a> from the repository.</p>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -1331,10 +1298,69 @@
         </div>
         <ul class="safety">
           <li><svg class="card-icon" aria-hidden="true"><use href="#i-chip"/></svg><div><b>No firmware changes.</b> PeriHub only writes the settings the official apps write too, with commands verified one by one.</div></li>
-          <li><svg class="card-icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Checked writes and backups.</b> Everything written to a device is read back and compared, and the previous state is saved first.</div></li>
-          <li><svg class="card-icon" aria-hidden="true"><use href="#i-lock"/></svg><div><b>Your data stays on your PC.</b> PeriHub works offline. On Windows it only asks GitHub for new versions, and you can turn that off.</div></li>
+          <li><svg class="card-icon" aria-hidden="true"><use href="#i-check"/></svg><div><b>Profile backups.</b> PeriHub backs up Logitech onboard profiles before saving. Temporary lighting effects may have no read-back.</div></li>
+          <li><svg class="card-icon" aria-hidden="true"><use href="#i-lock"/></svg><div><b>Works offline.</b> Update checks are optional. You choose whether to send a report to GitHub.</div></li>
           <li><svg class="card-icon" aria-hidden="true"><use href="#i-code"/></svg><div><b>Open source.</b> The code is on <a href="https://github.com/hex-dump/perihub">GitHub</a> under the MIT license. Details in the <a href="https://github.com/hex-dump/perihub#safety">README</a>.</div></li>
         </ul>
+      </div>
+    </section>
+
+    <section id="desktop" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>What works with PeriHub closed?</h2>
+          <p class="lead">Onboard settings travel with the device. Software shortcuts and automatic switching run on your PC.</p>
+        </div>
+        <div class="cards">
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-chip"/></svg>Settings that stay in the device</summary>
+            <p>On devices that store them, such as a mouse's onboard profiles or the Apex 3 TKL's key remapping, the settings are saved in the device and keep working with PeriHub closed, on any PC. Devices that cannot store them, such as the color of a Corsair device, need PeriHub to keep running.</p>
+          </details>
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-macro"/></svg>Two kinds of macros</summary>
+            <p>Macros recorded into the mouse memory run by themselves. Software macros (repeat, type text, open a website or a program) are run by PeriHub, so it has to be running for those.</p>
+          </details>
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-apps"/></svg>Profiles that follow your game</summary>
+            <p>Lighting and mouse profile switch when a game is in focus and switch back when you leave it. It needs PeriHub running, on Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</p>
+          </details>
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-feather"/></svg>In the tray, and at startup</summary>
+            <p>Closing the window keeps PeriHub in the tray, where you can switch the mouse profile, the DPI level or the keyboard lighting preset without opening it. It can start with the system and stay hidden. A Linux desktop with no system tray quits on close instead.</p>
+          </details>
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-code"/></svg>An app on Linux, not a web page</summary>
+            <p>On Linux you install it as a .deb, an .rpm, an AppImage or a Flatpak and start it from your menu. There is no browser tab to keep open.</p>
+          </details>
+          <details class="card">
+            <summary><svg class="card-icon" aria-hidden="true"><use href="#i-lock"/></svg>Offline configuration</summary>
+            <p>Configure devices offline. GitHub sign-in is optional for sending reports.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="section">
+      <div class="wrap about-grid">
+        <div class="why">
+          <h2>Why I made this</h2>
+          <p>I'm a computer science student. My desk has a SteelSeries Apex 3 TKL and a Logitech G502 HERO, which meant two apps from two companies, both heavy, just to set some colors and a few buttons.</p>
+          <p>Then I moved my gaming PC to Linux, and neither app exists there. So I wrote one app for both. It does a few things and tries to do them well: lights, key remapping, DPI, macros, and a profile that switches when a game opens.</p>
+          <p>I make it with the help of AI, and I review it and try it on my own keyboard and mouse. Support for other devices comes from people who own them and send a test report.</p>
+          <p class="sign"><a href="https://github.com/hex-dump">hex-dump</a></p>
+        </div>
+        <div class="limits-box" id="limits">
+          <h2>Current limits</h2>
+          <ul class="limits">
+            <li>Only <!-- generated: count supported -->16<!-- end generated --> models are tested on real hardware, plus the Logitech G mice whose memory format was tested on another mouse. The others are <a href="#devices">experimental or read-only</a> until someone with one sends a report.</li>
+            <li>Saving a Logitech mouse through its LIGHTSPEED receiver is experimental: one mouse has tried it so far.</li>
+            <li>Most Corsair changes are experimental. The SCIMITAR RGB can save DPI to onboard memory.</li>
+            <li>No macOS.</li>
+            <li>The Windows installer is not code-signed yet, so SmartScreen warns you. PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft.</li>
+            <li>It can't share a device with the official app: quit G HUB, GG, iCUE or Synapse first.</li>
+            <li>Profiles that follow the game in focus work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME, not on other Linux desktops yet.</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -1348,12 +1374,12 @@
           <article class="support-card star">
             <h3><span class="support-icon" aria-hidden="true">★</span> Star it on GitHub</h3>
             <p>It helps other people find the project.</p>
-            <a class="btn primary" href="https://github.com/hex-dump/perihub"><span class="btn-text"><span class="btn-title">★ Star on GitHub</span></span></a>
+            <a class="btn primary" href="https://github.com/hex-dump/perihub"><span class="btn-text"><span class="btn-title">Star on GitHub</span></span></a>
           </article>
           <article class="support-card">
             <h3><span class="support-icon" aria-hidden="true">☕</span> Buy me a coffee</h3>
             <p>Only if you want to. Every feature stays free.</p>
-            <a class="btn" href="https://buymeacoffee.com/hexdump1"><span class="btn-text"><span class="btn-title">☕ Buy me a coffee</span><span class="btn-sub">buymeacoffee.com</span></span></a>
+            <a class="btn" href="https://buymeacoffee.com/hexdump1"><span class="btn-text"><span class="btn-title">Buy me a coffee</span><span class="btn-sub">buymeacoffee.com</span></span></a>
           </article>
         </div>
       </div>

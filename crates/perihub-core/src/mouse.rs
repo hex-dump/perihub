@@ -1126,9 +1126,9 @@ impl MouseTask {
         self.dev.write_sector(sector, data, &self.info.onboard)?;
         let back = self.dev.read_sector(sector, self.sector_size())?;
         if back != data {
+            // Not the folder: it holds the user's name, and this text goes to the interface and into reports.
             return Err(Error::Protocol(format!(
-                "sector {sector:#06x} read back differs from what was written (backup in {})",
-                crate::config::config_dir().join("backups").display()
+                "sector {sector:#06x} read back differs from what was written (the backup from before is in Backups…)"
             )));
         }
         Ok(())
@@ -2053,6 +2053,13 @@ mod tests {
         gone: Arc<AtomicBool>,
         /// Goes away once this many sectors were written, before the sector is read back.
         asleep_after_writes: Option<usize>,
+        /// Sector writes are accepted and not stored: the read-back differs.
+        forgets_writes: bool,
+        /// The transport panics once this many sectors were written (see `panic_now`).
+        panic_after_writes: Option<usize>,
+        /// Set once the sector counted by `panic_after_writes` is written: the connection panics when it answers,
+        /// after it let go of the simulated mouse.
+        panic_now: bool,
         /// 0x1300 functions 1 and 4: what each light is, and what it shows (function 0 counts them).
         sw_led_info: Vec<Vec<u8>>,
         sw_led_state: Vec<Vec<u8>>,
@@ -2117,6 +2124,9 @@ mod tests {
                 onboard_extra: Vec::new(),
                 gone: Arc::default(),
                 asleep_after_writes: None,
+                forgets_writes: false,
+                panic_after_writes: None,
+                panic_now: false,
                 sw_led_info: Vec::new(),
                 sw_led_state: Vec::new(),
             }
@@ -2295,11 +2305,15 @@ mod tests {
                 }
                 (feature::ONBOARD_PROFILES, 8) => {
                     let (sector, length, data) = self.writing.take().ok_or(INVALID_ARGUMENT)?;
-                    self.user[sector as usize] = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
+                    let data = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
+                    if !self.forgets_writes {
+                        self.user[sector as usize] = data;
+                    }
                     self.written.push(sector);
                     if self.asleep_after_writes == Some(self.written.len()) {
                         self.gone.store(true, Ordering::SeqCst);
                     }
+                    self.panic_now = self.panic_after_writes == Some(self.written.len());
                     vec![]
                 }
                 (feature::ONBOARD_PROFILES, 0x0B) => vec![0],
@@ -2340,7 +2354,13 @@ mod tests {
                 let found = features.iter().position(|&f| f == id).map_or(0, |i| i as u8);
                 vec![reply(request, &[found])]
             } else {
-                match mouse.lock().unwrap().answer(features[index], function, &request[4..]) {
+                let (answer, panic_now) = {
+                    let mut sim = mouse.lock().unwrap();
+                    let answer = sim.answer(features[index], function, &request[4..]);
+                    (answer, std::mem::take(&mut sim.panic_now))
+                };
+                assert!(!panic_now, "the connection went wrong in the middle of a save");
+                match answer {
                     Ok(payload) => vec![reply(request, &payload)],
                     Err(code) => {
                         let mut error = reply(request, &[]);
@@ -3721,6 +3741,143 @@ mod tests {
         drop(mouse);
         assert!(task.state().is_ok(), "reads still work");
         assert!(!task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
+    /// Read-only mode goes on while the 20 seconds of an experimental save run out: nothing is sent, the undo is not
+    /// given up, and it goes through at the next tick after the mode is off.
+    #[test]
+    fn an_undo_that_falls_due_in_read_only_mode_waits_for_it_to_go_off() {
+        let (mut task, sim) = open_sim_through(g502_x(), G502_X_WIRELESS, true, true);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        let saved = sim.lock().unwrap().user.clone();
+        assert_ne!(saved, before);
+
+        {
+            let _read_only = crate::writes::test::read_only_mode();
+            task.undo.expire();
+            let wait = task.tick().unwrap();
+            assert!(wait > Duration::ZERO, "the thread would spin on an undo that cannot be sent");
+            assert!(matches!(task.undo_last_write(), Err(Error::ReadOnly)));
+            assert_eq!(sim.lock().unwrap().user, saved, "nothing is sent in read-only mode");
+            assert!(task.undo.counting_down() && task.pending_undo_path().exists(), "the undo was given up");
+        }
+        task.tick().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before, "the save that was not kept stayed in the mouse");
+        assert!(!task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
+    /// Between an experimental save and its undo the user, then an app profile, switch the mouse to another profile:
+    /// the undo puts back the sectors that were saved and nothing else, and leaves the mouse on the profile it was
+    /// switched to. The backup is of the memory, not of whichever profile is active.
+    #[test]
+    fn an_undo_after_a_change_of_profile_puts_back_the_sectors_that_were_saved() {
+        let (mut task, sim) = open_sim_through(g502_x(), G502_X_WIRELESS, true, true);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        let saved = sim.lock().unwrap().user.clone();
+        assert_ne!(saved[2], before[2]);
+        assert_eq!(sim.lock().unwrap().written, [2]);
+
+        task.set_active_profile(3).unwrap();
+        assert!(task.switch_profile_if_enabled(1).unwrap());
+        assert!(task.pending_undo_path().exists(), "a change of profile is no reason to give the undo up");
+        task.undo.expire();
+        task.tick().unwrap();
+
+        assert_eq!(sim.lock().unwrap().user, before, "the save was not undone, or something else was written");
+        assert_eq!(sim.lock().unwrap().written, [2, 2], "the undo wrote a sector that was not saved");
+        assert_eq!(sim.lock().unwrap().active, [0, 1], "the mouse is not on the profile it was switched to");
+        assert!(!task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
+    /// A panic on the mouse's thread with an experimental save waiting to be undone, in the middle of the save, in
+    /// the request that made it or in the tick after it: the thread ends, the mark of the save stays on the disk,
+    /// and when the manager opens the mouse again the backup goes back before anything else.
+    #[test]
+    fn a_panic_with_an_undo_pending_is_undone_when_the_mouse_is_opened_again() {
+        use crate::worker::Worker;
+        use std::sync::atomic::AtomicBool;
+
+        struct Doomed {
+            task: MouseTask,
+            panic_in_tick: Arc<AtomicBool>,
+        }
+        impl DeviceTask for Doomed {
+            fn tick(&mut self) -> Result<Duration> {
+                assert!(!self.panic_in_tick.load(Ordering::SeqCst), "a tick went wrong");
+                self.task.tick()
+            }
+        }
+
+        // The thread of the mouse is named like the test's, so that both use the same folder for the backups.
+        let name = std::thread::current().name().unwrap().to_string();
+        for case in ["in the middle of the save", "in the request that saved", "in the tick after the save"] {
+            let (task, sim) = open_sim_through(g502_x(), G502_X_WIRELESS, true, true);
+            let before = sim.lock().unwrap().user.clone();
+            let panic_in_tick = Arc::new(AtomicBool::new(false));
+            let worker = Worker::spawn(&name, Doomed { task, panic_in_tick: panic_in_tick.clone() });
+            let save = |d: &mut Doomed| {
+                let state = d.task.state()?;
+                d.task.save_profile(2, &edited(&state, 2))
+            };
+            match case {
+                "in the middle of the save" => {
+                    sim.lock().unwrap().panic_after_writes = Some(1);
+                    assert!(matches!(worker.call(move |d| save(d).map(|_| ())), Err(Error::NotConnected)), "{case}");
+                }
+                "in the request that saved" => {
+                    let died = worker.call(move |d| -> Result<()> {
+                        save(d)?;
+                        panic!("an answer was shorter than documented");
+                    });
+                    assert!(matches!(died, Err(Error::NotConnected)), "{case}");
+                }
+                _ => {
+                    worker.call(move |d| save(d).map(|_| ())).unwrap();
+                    panic_in_tick.store(true, Ordering::SeqCst);
+                    // The tick that follows the next request panics.
+                    let _ = worker.call(|_| Ok(()));
+                }
+            }
+            for _ in 0..400 {
+                if !worker.is_alive() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(!worker.is_alive(), "{case}: the thread of the mouse did not end");
+            assert_ne!(sim.lock().unwrap().user[2], before[2], "{case}: the save did not get to the mouse");
+            let mark = config::config_dir().join("backups").join(model_of(G502_X_WIRELESS).backup_dir());
+            assert!(mark.join(crate::undo::PENDING_FILE).exists(), "{case}: the save is not marked as not kept");
+
+            // The manager opens the mouse again.
+            let dev = HidppDevice::behind_receiver(sim_connection(&sim, None), None, 1, true).unwrap();
+            let task = MouseTask::open(dev, model_of(G502_X_WIRELESS), true).unwrap();
+            assert_eq!(sim.lock().unwrap().user, before, "{case}: the backup did not go back");
+            assert!(!task.pending_undo_path().exists() && !task.info.pending_undo, "{case}");
+            forget_test_files();
+        }
+    }
+
+    /// The error of a write the mouse does not keep goes to the interface, and from there into reports: it never
+    /// names the folder of the backups, which holds the user's name (the backup's id is all the log shows).
+    #[test]
+    fn a_write_that_does_not_read_back_is_reported_without_the_path_of_the_backups() {
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        sim.lock().unwrap().forgets_writes = true;
+        let state = task.state().unwrap();
+        let error = task.save_profile(2, &edited(&state, 2)).unwrap_err().to_string();
+        assert!(error.contains("read back differs from what was written"), "{error}");
+        let folder = config::config_dir();
+        let user = folder.to_string_lossy();
+        assert!(!error.contains(user.as_ref()), "the error names a folder of the user's: {error}");
+        assert!(error.contains("Backups"), "it does not say where the backup is: {error}");
         forget_test_files();
     }
 

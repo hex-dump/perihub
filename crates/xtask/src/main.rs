@@ -10,6 +10,7 @@ mod docs;
 mod json;
 mod metainfo;
 mod preview;
+mod search_index;
 mod select;
 mod site;
 mod siterow;
@@ -23,12 +24,14 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Git may check out text files with CRLF on Windows. Render against LF on every OS.
+fn read(path: &str) -> String {
+    std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}")).replace("\r\n", "\n")
+}
+
 /// Every generated file, with its new content.
 fn generated() -> Vec<(&'static str, String)> {
     let devices = catalog::devices();
-    let read = |path: &str| {
-        std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}")).replace("\r\n", "\n")
-    };
     vec![
         (udev::PATH, udev::render(&devices)),
         (docs::PATH, docs::render(docs::PATH, &read(docs::PATH), &devices)),
@@ -36,6 +39,7 @@ fn generated() -> Vec<(&'static str, String)> {
         (site::PATH, site::render(&read(site::PATH), &devices)),
         (metainfo::PATH, metainfo::render(&read(metainfo::PATH), &devices)),
         (json::PATH, json::render(&devices)),
+        (search_index::PATH, search_index::render(&devices)),
         (appdevices::PATH, appdevices::render(&devices)),
         (preview::PATH, preview::render()),
     ]
@@ -68,6 +72,24 @@ fn main() -> ExitCode {
             }
             if stale.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
+        Some("index") => {
+            let content = search_index::render(&catalog::devices());
+            match std::env::args().nth(2).as_deref() {
+                Some("-") => print!("{content}"),
+                Some(out) => {
+                    let path = Path::new(out);
+                    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                        std::fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{out}: {e}"));
+                    }
+                    std::fs::write(path, content).unwrap_or_else(|e| panic!("{out}: {e}"));
+                }
+                None => {
+                    let path = root().join(search_index::PATH);
+                    std::fs::write(&path, content).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                }
+            }
+            ExitCode::SUCCESS
+        }
         Some("confirm") => {
             let args: Vec<String> = std::env::args().skip(2).collect();
             match confirm::run(&args) {
@@ -89,7 +111,9 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: cargo xtask gen | check | confirm | carry-confirm (see docs/development.md)");
+            eprintln!(
+                "usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm (see docs/development.md)"
+            );
             ExitCode::FAILURE
         }
     }

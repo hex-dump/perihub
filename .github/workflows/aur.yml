@@ -23,6 +23,7 @@ jobs:
   pkgbuild:
     name: PKGBUILD and .SRCINFO
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write       # push the aur branch
     steps:

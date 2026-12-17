@@ -126,9 +126,15 @@
       box.checked = !box.checked;
     }
   }
+
+  function jumpTo(section: string) {
+    const panel = document.getElementById("settings-" + section);
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView?.({ block: "start" });
+  }
 </script>
 
-<header class="page-head settings-head">
+<header class="page-head">
   <div class="col tight grow">
     <h1>{t("settings.page.title")}</h1>
     <span class="muted small">{t("settings.page.subtitle")}</span>
@@ -138,9 +144,17 @@
 
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
+<nav class="sections" aria-label={t("settings.page.title")}>
+  <button onclick={() => jumpTo("appearance")}>{t("settings.page.appearance")}</button>
+  <button onclick={() => jumpTo("startup")}>{t("settings.page.startup")}</button>
+  <button onclick={() => jumpTo("readOnly")}>{t("settings.page.readOnly")}</button>
+  <button onclick={() => jumpTo("devices")}>{t("settings.page.devices")}</button>
+  <button onclick={() => jumpTo("about")}>{t("settings.page.about")}</button>
+</nav>
+
 <div class="settings-grid">
   <div class="settings-col">
-    <section class="panel-group">
+    <section class="panel-group" id="settings-appearance" tabindex="-1">
       <h2>{t("settings.page.appearance")}</h2>
       <div class="col theme-block">
         <span class="label" id="theme-label">{t("settings.page.theme")}</span>
@@ -152,6 +166,7 @@
               class:active={prefs.theme === theme.id}
               aria-pressed={prefs.theme === theme.id}
               aria-label={theme.label}
+              title={theme.description}
               onclick={() => setTheme(theme.id)}
             >
               <span class="theme-preview" style:background={bg} style:border-color={line} aria-hidden="true">
@@ -165,7 +180,6 @@
                 </span>
               </span>
               <span class="theme-name">{theme.label}</span>
-              <span class="theme-desc muted">{theme.description}</span>
             </button>
           {/each}
         </div>
@@ -203,7 +217,7 @@
       </p>
     </section>
 
-    <section class="panel-group">
+    <section class="panel-group" id="settings-startup" tabindex="-1">
       <h2>{t("settings.page.startup")}</h2>
       {#if settings}
         <label class="row">
@@ -297,7 +311,7 @@
   </div>
 
   <div class="settings-col">
-    <section class="panel-group">
+    <section class="panel-group" id="settings-readOnly" tabindex="-1">
       <h2>{t("settings.page.readOnly")}</h2>
       <label class="row">
         <input type="checkbox" checked={readOnly.on} disabled={switching}
@@ -334,7 +348,7 @@
       </details>
     </section>
 
-    <section class="panel-group">
+    <section class="panel-group" id="settings-devices" tabindex="-1">
       <h2>{t("settings.page.devices")}</h2>
       <div class="small">
         {#each lines as line, i (i)}
@@ -423,7 +437,7 @@
       </details>
     </section>
 
-    <section class="panel-group">
+    <section class="panel-group" id="settings-about" tabindex="-1">
       <h2>{t("settings.page.about")}</h2>
       <div class="row wrap about">
         <div class="col about-text">
@@ -454,14 +468,6 @@
 {/if}
 
 <style>
-  .settings-head {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 20px;
-    align-items: flex-end;
-    flex-wrap: wrap;
-  }
-
   .tight {
     gap: 3px;
   }
@@ -596,11 +602,6 @@
     color: var(--text);
   }
 
-  .theme-desc {
-    font-size: 12px;
-    font-weight: 400;
-  }
-
   .swatches {
     gap: 12px;
   }
@@ -656,4 +657,9 @@
   .refused {
     color: var(--warn);
   }
+
+  .sections { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .sections button { font-size: 13px; padding: 6px 10px; }
+  .panel-group { scroll-margin-top: 12px; }
+  .panel-group:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>

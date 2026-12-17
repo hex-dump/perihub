@@ -39,6 +39,7 @@ const loaders: Record<Exclude<LanguageCode, "en">, () => Promise<{ default: Mess
   pl: () => import("./locales/pl"),
   "pt-br": () => import("./locales/pt-br"),
   tr: () => import("./locales/tr"),
+  zh: () => import("./locales/zh"),
 };
 
 /** Language of the interface now. */

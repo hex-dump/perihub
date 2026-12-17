@@ -80,6 +80,7 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
             echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "generated=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed=$(git diff --name-only "$BASE...$HEAD")
@@ -93,11 +94,16 @@ jobs:
           else
             echo "frontend=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ -z "$changed" ] || echo "$changed" | grep -qE '^(Cargo\.(toml|lock)$|crates/|README\.md$|docs/devices\.md$|site/(index\.html|devices\.json|catalog-index\.json)$|app/src/lib/devices\.generated\.json$|app/preview/catalog\.generated\.ts$|packaging/linux/(70-perihub\.rules|io\.github\.hex_dump\.perihub\.metainfo\.xml)$|\.github/workflows/ci\.yml$)'; then
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # Ubuntu's mirror is sometimes very slow (55 MB in almost 3 minutes for 0.5.2): the packages
       # downloaded last time are kept. apt still checks them and downloads the ones that changed.
       - name: Downloaded system packages (Linux)
-        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
+        if: runner.os == 'Linux' && (steps.changes.outputs.rust == 'true' || steps.changes.outputs.generated == 'true')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/apt-archives/*.deb
@@ -105,7 +111,7 @@ jobs:
           restore-keys: apt-${{ matrix.os }}-
 
       - name: System dependencies (Linux)
-        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
+        if: runner.os == 'Linux' && (steps.changes.outputs.rust == 'true' || steps.changes.outputs.generated == 'true')
         run: |
           mkdir -p ~/apt-archives
           sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/ 2>/dev/null || true
@@ -114,13 +120,13 @@ jobs:
           cp /var/cache/apt/archives/*.deb ~/apt-archives/
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.rust == 'true' || (runner.os == 'Linux' && steps.changes.outputs.generated == 'true')
         with:
           toolchain: stable
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.rust == 'true' || (runner.os == 'Linux' && steps.changes.outputs.generated == 'true')
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
@@ -170,3 +176,7 @@ jobs:
       - name: Test
         if: steps.changes.outputs.rust == 'true'
         run: cargo test --workspace
+
+      - name: Generated files (xtask check)
+        if: runner.os == 'Linux' && (steps.changes.outputs.rust == 'true' || steps.changes.outputs.generated == 'true')
+        run: cargo xtask check

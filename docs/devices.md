@@ -11,9 +11,10 @@ anything to a device it does not recognize.
 | ✅ **Supported** | Tested on real hardware; see the report for the connection and features confirmed. |
 | 🧪 **Experimental** | Recognized, not tested yet. PeriHub reads it, and you can make experimental changes at your own risk (see each section). |
 | 👁 **Read-only** | Recognized, not tested yet. PeriHub reads it and changes nothing. |
+| **Depends on the memory format** | PeriHub checks the format reported by the mouse to determine its support level. |
+| **Recognized** | PeriHub identifies the device without sending commands. |
 
-A device moves up a level when its owner sends a test report: **Open test form** on its page in
-PeriHub opens the report on GitHub already filled in. For Logitech mice with onboard profiles the
+Use **Test my device** in the sidebar to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
 level follows the memory format the mouse reports, so one report moves up every mouse that uses
 the same format.
 

@@ -13,13 +13,13 @@ describe("the key each LED lights", () => {
     expect(usageOfAction({ type: "modifier", bit: 0x20 })).toBe(0xe5);
     expect(usageOfAction({ type: "modifier", bit: 0x03 })).toBeNull();
     expect(usageOfAction({ type: "media", usage: 0xcd })).toBeNull();
-    expect(usageOfAction({ type: "fn" })).toBeNull();
+    expect(usageOfAction({ type: "fn" })).toBe(0xf1);
     expect(usageOfAction(null)).toBeNull();
   });
 
   it("maps a drawn key to its LED, the first LED winning", () => {
     const map = ledByUsage([key(0x29), null, key(0x04), { type: "modifier", bit: 0x02 }, key(0x04), { type: "fn" }]);
-    expect([...map]).toEqual([[0x29, 0], [0x04, 2], [0xe1, 3]]);
+    expect([...map]).toEqual([[0x29, 0], [0x04, 2], [0xe1, 3], [0xf1, 5]]);
     expect(usagesOf([key(0x04), key(0x04), null, { type: "modifier", bit: 0x80 }])).toEqual([0x04, 0xe7]);
     expect(isOff("#000000")).toBe(true);
     expect(isOff("#ff0000")).toBe(false);

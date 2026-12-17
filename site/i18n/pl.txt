@@ -47,7 +47,7 @@ Zniknął Logitech Gaming Software? PeriHub odczytuje stare myszy G9, G500 i G70
 Język
 
 @note
-<b>Uwaga:</b> PeriHub, czyli sama aplikacja, oraz reszta strony są po angielsku. Ta strona to wierne tłumaczenie <a href="%%EN%%">angielskiej strony oryginalnej</a>: te same fakty, te same ograniczenia.
+<a href="%%EN%%">Oryginalna strona w języku angielskim</a>
 
 @copied
 Skopiowano
@@ -79,7 +79,7 @@ Menu
 @1e12a1dc Devices
 <a href="%%ROOT%%#devices">Urządzenia</a>
 
-@50805a62 Wanted: testers
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">Szukamy testerów</a>
 
 @f0ed56c1 Download

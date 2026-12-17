@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Physical } from "./api";
 import { FORM_FACTORS } from "./keyboardFormFactor";
-import { FN_KEY, capRects, capsBounds, keyboardCaps, neighbour, standardCaps } from "./keyboardGeometry";
+import { FN_KEY, capRects, capsBounds, fnTakesWin, keyboardCaps, neighbour, standardCaps } from "./keyboardGeometry";
 import { capLegend, layoutCaps, type KeyCap } from "./keys";
 
 const SHAPES: Physical[] = ["ansi", "iso", "jis", "abnt"];
@@ -72,6 +72,21 @@ describe("standard keyboards", () => {
     expect(has("100", "ansi", 0xe7)).toBe(true);
     const enter = standardCaps("tkl", "iso").find((c) => c.usage === 0x28)!;
     expect([enter.h, enter.lip]).toEqual([2, 0.25]);
+  });
+
+  it("draw Fn in the place of the right Win key when the keyboard's map says so (#218)", () => {
+    const usages = (fnForWin: boolean) => standardCaps("tkl", "ansi", fnForWin).map((c) => c.usage);
+    expect(usages(false)).toContain(0xe7);
+    expect(usages(true)).toContain(FN_KEY);
+    expect(usages(true)).not.toContain(0xe7);
+    expect(usages(true).length).toBe(usages(false).length);
+    const win = standardCaps("tkl", "ansi").find((c) => c.usage === 0xe7)!;
+    const fn = standardCaps("tkl", "ansi", true).find((c) => c.usage === FN_KEY)!;
+    expect([fn.x, fn.y, fn.w]).toEqual([win.x, win.y, win.w]);
+    expect(keyboardCaps("tkl", "iso", undefined, true).some((c) => c.usage === FN_KEY)).toBe(true);
+    expect(fnTakesWin([0x04, FN_KEY])).toBe(true);
+    expect(fnTakesWin([0x04, FN_KEY, 0xe7])).toBe(false);
+    expect(fnTakesWin([0x04])).toBe(false);
   });
 
   it("keep the Apex 3 TKL's own drawing", () => {

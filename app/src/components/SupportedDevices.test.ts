@@ -87,6 +87,18 @@ describe("SupportedDevices", () => {
     expect(screen.getByText("Beta")).toBeTruthy();
   });
 
+  it("uses the exact revision and finds standalone receivers", async () => {
+    render(SupportedDevices);
+    const search = screen.getByRole("searchbox");
+    for (const [id, level] of [["1532:00C2", "experimental"], ["1532:00b6", "supported"]]) {
+      await fireEvent.input(search, { target: { value: id } });
+      const row = screen.getByText("DeathAdder V3 Pro (Wired)").closest("details")!;
+      expect(within(row).getByText("1 " + level)).toBeTruthy();
+    }
+    await fireEvent.input(search, { target: { value: "Logitech LIGHTSPEED receiver" } });
+    expect(screen.getByText("LIGHTSPEED receiver")).toBeTruthy();
+  });
+
   it("lists the generated brands by default", () => {
     render(SupportedDevices);
     expect(generated.length).toBeGreaterThan(5);

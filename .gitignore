@@ -12,3 +12,5 @@ docs/social-preview.png
 .unslop-anything/
 .claude/worktrees/
 /node_modules/
+
+.DS_Store
