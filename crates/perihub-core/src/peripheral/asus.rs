@@ -849,6 +849,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(backups);
     }
 
+    /// Review: a saved change found not kept while read-only mode was on is undone by the tick once the mode is off.
+    /// The memory the next save is backed up from must be the memory after that undo (as the opening does with
+    /// `in_memory.clear()`): otherwise the undo of the next save that is not kept puts the earlier change back.
+    #[test]
+    fn review_the_save_after_a_pending_undo_done_by_the_tick_is_backed_up_from_the_memory_after_it() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("review-pending-read-only-memory");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, true, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0, "the saved change that was not kept");
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task
+        };
+        task.tick().unwrap();
+        assert_eq!(mouse.lock().unwrap().rate, 3, "undone once read-only mode is off");
+        assert_eq!(mouse.lock().unwrap().saved.map(|s| s.1), Some(3), "and saved");
+
+        // The next save, of another setting, is not kept either: its undo puts back the memory as it is now.
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[0] = 600;
+        task.change(&wanted, true, None).unwrap();
+        task.expire_undo();
+        task.tick().unwrap();
+        let m = mouse.lock().unwrap();
+        assert_eq!(m.dpi[0], 3, "the DPI is back");
+        assert_eq!(m.rate, 3, "the undo put back the polling rate of the change undone before");
+        drop(m);
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
     #[test]
     fn two_level_layout_puts_the_rate_after_two_dpis() {
         let mouse = standard();
