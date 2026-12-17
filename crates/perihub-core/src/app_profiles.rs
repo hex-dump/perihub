@@ -40,6 +40,9 @@ const MOUSE_PAUSE: Duration = Duration::from_secs(60);
 /// the millisecond, with the change of focus and what was sent to it (issue #124).
 const MOUSE_TRACE: Duration = Duration::from_secs(12);
 
+/// How soon a change refused because an earlier request to the device is still in doubt is tried again.
+const BUSY_RETRY: Duration = Duration::from_millis(500);
+
 #[derive(Default)]
 struct PendingUpdate {
     deadline: Option<Instant>,
@@ -380,7 +383,14 @@ impl AppProfileEngine {
             }
         };
         let lighting = lighting.unwrap_or_else(|| self.manager.keyboard_config().lighting);
-        self.manager.keyboard()?.call(move |k| k.set_lighting(lighting))?;
+        if let Err(error) = self.manager.keyboard()?.call(move |k| k.set_lighting(lighting)) {
+            // An earlier request to the keyboard did not respond in time and may still run: the lighting of the app
+            // in focus goes out once it ends, not at the next change of focus.
+            if matches!(error, Error::Unconfirmed | Error::Busy) {
+                self.update_at(Instant::now() + BUSY_RETRY);
+            }
+            return Err(error);
+        }
         self.state.lock().unwrap().lighting = target;
         Ok(())
     }
@@ -480,7 +490,11 @@ impl AppProfileEngine {
             // The mouse stopped answering in the middle of it: whether the switch got there is not known, and
             // sending it again, or the next one, to a mouse that does not answer is what must not happen. It is
             // left alone for a while; the next switch reads its active profile first.
-            Err(error @ (Error::Timeout | Error::Unreachable | Error::Hid(_))) if over_receiver => {
+            // The same for a switch that may still finish (Unconfirmed), or one refused because an earlier request
+            // to the mouse may still finish (Busy).
+            Err(error @ (Error::Timeout | Error::Unconfirmed | Error::Busy | Error::Unreachable | Error::Hid(_)))
+                if over_receiver =>
+            {
                 let until = Instant::now() + self.mouse_pause;
                 self.state.lock().unwrap().mouse_paused_until = Some((until, info.product_id));
                 log::warn!(
@@ -488,6 +502,12 @@ impl AppProfileEngine {
                     self.mouse_pause.as_secs()
                 );
                 self.update_at(until);
+                return Err(error);
+            }
+            // With its cable: tried again once the request in doubt has had time to end, with what the app in focus
+            // asks for then. Refused requests send nothing, so this is no storm, and the switch is not lost.
+            Err(error @ (Error::Unconfirmed | Error::Busy)) => {
+                self.update_at(Instant::now() + BUSY_RETRY);
                 return Err(error);
             }
             Err(error) => return Err(error),
@@ -1263,5 +1283,82 @@ mod tests {
         drop(engine);
         assert_eq!(weak.strong_count(), 0);
         assert!(debouncer.pending.lock().unwrap().stopped);
+    }
+
+    /// A request to the mouse that did not respond in time and still runs on it.
+    fn leave_mouse_in_doubt(manager: &Manager) -> std::sync::mpsc::Sender<()> {
+        let mouse = manager.mouse().unwrap();
+        let (started_tx, started) = std::sync::mpsc::channel();
+        let (release, release_rx) = std::sync::mpsc::channel::<()>();
+        let left = mouse.call_within(Duration::from_millis(300), move |_| {
+            let _ = started_tx.send(());
+            let _ = release_rx.recv();
+            Ok(())
+        });
+        started.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert!(matches!(left, Err(Error::Unconfirmed)), "{left:?}");
+        assert!(mouse.in_doubt());
+        release
+    }
+
+    /// With its cable: a switch refused because an earlier request to the mouse is still in doubt is sent once that
+    /// request ends, not lost until the next change of focus, and nothing is sent meanwhile.
+    #[test]
+    fn a_switch_refused_while_a_request_is_in_doubt_is_sent_once_it_ends() {
+        let (task, sim) = sim_mouse(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager.clone(),
+            profiles,
+            Vec::new(),
+            Duration::from_millis(10),
+            Duration::ZERO,
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        let release = leave_mouse_in_doubt(&manager);
+        let requests = sim.lock().unwrap().requests;
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(sim.lock().unwrap().requests, requests, "nothing is sent while the mouse is in doubt");
+        release.send(()).unwrap();
+        wait_until(|| !sim.lock().unwrap().selected.is_empty());
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]], "the switch of the app in focus was lost");
+    }
+
+    /// Behind a receiver: a mouse with a request in doubt is left alone as one that did not answer (issue #124).
+    #[test]
+    fn a_mouse_on_a_receiver_with_a_request_in_doubt_is_left_alone() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, false, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let profiles = AppProfiles {
+            enabled: true,
+            rules: vec![AppRule { app: "game.exe".into(), lighting: None, mouse_profile: Some(2) }],
+        };
+        let engine = AppProfileEngine::with_timing(
+            manager.clone(),
+            profiles,
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            Duration::from_secs(60),
+        );
+        engine.devices_changed(&status);
+        let release = leave_mouse_in_doubt(&manager);
+        let requests = sim.lock().unwrap().requests;
+        assert!(engine.focus_changed(Some("game.exe".into())));
+        assert!(engine.state.lock().unwrap().mouse_paused_until.is_some(), "not paused: it would be asked again");
+        release.send(()).unwrap();
+        assert!(manager.mouse().unwrap().settle(Duration::from_secs(3)));
+        for app in ["notes.exe", "game.exe"] {
+            assert!(engine.focus_changed(Some(app.into())));
+        }
+        assert_eq!(sim.lock().unwrap().requests, requests, "asked again during the pause");
     }
 }

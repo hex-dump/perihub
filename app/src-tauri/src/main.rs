@@ -296,6 +296,8 @@ fn main() {
                 let manager = window.state::<AppState>().manager.clone();
                 std::thread::spawn(move || {
                     if let Ok(mouse) = manager.mouse() {
+                        // A request in doubt ends first: the preview still goes back.
+                        mouse.settle(std::time::Duration::from_secs(5));
                         let _ = mouse.call(|m| m.revert_preview_if_any());
                     }
                 });

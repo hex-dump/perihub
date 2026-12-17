@@ -866,6 +866,22 @@ impl Devices for Connected<'_> {
     }
 
     fn undo_waiting(&self, change: &Change) -> bool {
+        // A request that did not respond in time still runs on the device, and every request to it is refused
+        // until it ends: the check looks again soon instead of failing now and waiting for the device to be
+        // plugged in again.
+        let manager = &self.state.manager;
+        let in_doubt = match change {
+            Change::LogitechMemory { .. } => manager.mouse().is_ok_and(|w| w.in_doubt()),
+            Change::G300 { .. } => manager.g300().is_ok_and(|w| w.in_doubt()),
+            Change::Peripheral { key, .. } => manager.peripheral(key).is_ok_and(|w| w.in_doubt()),
+            Change::LogitechReceiver { receiver_id, slot, .. } => {
+                manager.logitech(*receiver_id, *slot).is_ok_and(|w| w.in_doubt())
+            }
+            Change::Corsair { .. } | Change::KeyboardLighting { .. } => false,
+        };
+        if in_doubt {
+            return true;
+        }
         let s = &self.status;
         match change {
             Change::LogitechMemory { .. } => s.mouse.as_ref().is_some_and(|m| m.pending_undo),

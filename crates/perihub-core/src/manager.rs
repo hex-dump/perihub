@@ -35,6 +35,10 @@ use crate::softmacro::KeyboardTriggers;
 use crate::sync::LockExt;
 use crate::worker::Worker;
 
+/// How long giving the lights back waits for a request in doubt to end (see [`Worker::settle`]): requests used to
+/// wait up to 30 s in the queue for it; quitting should not.
+const RELEASE_SETTLE: Duration = Duration::from_secs(5);
+
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// How long a mouse that did not answer in time while it was opened waits before it is opened again.
 const MOUSE_RETRY: Duration = Duration::from_secs(10);
@@ -1723,6 +1727,8 @@ impl Manager {
             }
         }
         for worker in workers {
+            // A request that did not respond in time ends first: giving the lights back is not refused because of it.
+            worker.settle(RELEASE_SETTLE);
             let _ = if forget {
                 worker.call(|d| d.give_back_lights().map(|_| ()))
             } else {
@@ -1736,6 +1742,7 @@ impl Manager {
     pub fn release_logitech_for_read_only(&self) {
         let workers: Vec<_> = self.slots.lock_recover().logitech.values().map(|(w, _)| w.clone()).collect();
         for worker in workers {
+            worker.settle(RELEASE_SETTLE);
             let _ = worker.call(|d| d.give_back_for_read_only());
         }
     }
@@ -2249,6 +2256,7 @@ impl Manager {
     pub fn release_corsair(&self) {
         let workers: Vec<_> = self.slots.lock_recover().corsair.iter().map(|(_, w, _)| w.clone()).collect();
         for worker in workers {
+            worker.settle(RELEASE_SETTLE);
             if let Ok(info) = worker.call(|m| m.turn_off_lighting()) {
                 self.corsair_changed(&info);
             }
