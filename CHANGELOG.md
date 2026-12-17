@@ -6,6 +6,8 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.
+
 ### Added
 - Search by hardware ID in Settings and on the website. Results distinguish revisions of the same model and include standalone receivers.
 - **A Community entry in the sidebar**, replacing "Support me": one entry at the bottom opens a small panel with two groups. "Community" has the link to the PeriHub Discord server and one to GitHub issues for reporting a bug or requesting a device; "Support PeriHub" keeps Buy me a coffee and Star on GitHub. Links open only on a click, and the texts are in every language.
@@ -16,6 +18,8 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - Compact mouse profiles on smaller windows, shortcuts to Settings sections and arrow-key navigation in the device test.
 
 ### Fixed
+- After a timeout, PeriHub checks the device again before sending another change. If an interrupted test may belong to another device or profile, PeriHub holds the recovery note for review.
+- File access and rollback failures now have distinct messages. GitHub sign-in errors and logs omit sensitive response details.
 - Keyboard focus stays above the save bar. The website matches brand and model together, and download options wrap on narrow screens.
 - **The Fn key is drawn, and can be coloured, on a keyboard that has it where the right Win key would be** ([#218](https://github.com/hex-dump/perihub/issues/218)): when the LED map names an Fn key and no right Win key (as the Glorious GMMK TKL RGB's does), the keyboard drawn at the top of the page now shows Fn in that place instead of a right Win key that does not exist, so Fn can be clicked, coloured and named in the LED map editor from the drawing.
 

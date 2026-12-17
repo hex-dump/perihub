@@ -1,7 +1,4 @@
-// The brands and models PeriHub supports, from devices.generated.json (cargo xtask gen writes it
-// from the driver tables, and cargo xtask check fails when it is out of date).
-import { devices } from "../../../site/devices.json";
-import generated from "./devices.generated.json";
+import { models } from "../../../site/catalog-index.json";
 import { t } from "./i18n/index.svelte";
 
 export type Level = "supported" | "experimental" | "read_only" | "by_memory_format" | "recognized";
@@ -9,6 +6,7 @@ export type Level = "supported" | "experimental" | "read_only" | "by_memory_form
 export interface DeviceModel {
   name: string;
   closed?: boolean;
+  aliases?: string[];
   kind: "mouse" | "keyboard" | "receiver";
   level: Level;
 }
@@ -68,24 +66,27 @@ export const LEVELS: { level: Level; label: string; note: string }[] = [
   },
 ];
 
-export const brands: DeviceBrand[] = generated.brands.map(({ brand, models }) => ({
-  brand, models: [...models] as DeviceModel[],
-}));
-
-// The public catalogue also includes standalone receivers and revision-specific IDs.
-const revisions = new Map<string, typeof devices>();
-for (const device of devices) {
-  if (device.kind === "receiver") {
-    const group = brands.find((b) => b.brand === device.brand);
-    if (group && !group.models.some((m) => m.name === device.name)) {
-      group.models.push({ name: device.name, kind: "receiver", level: device.level as Level });
-    }
+export const brands: DeviceBrand[] = [];
+type Revision = { brand: string; name: string; level: string; linux: { kind: string } };
+const revisions = new Map<string, Revision[]>();
+for (const { brand, name, kind, level, variants, aliases } of models) {
+  let group = brands.find((b) => b.brand === brand);
+  if (!group) {
+    group = { brand, models: [] };
+    brands.push(group);
   }
-  for (const id of device.usb_ids) {
-    const key = id.toLowerCase().replace(":", "");
-    const entries = revisions.get(key) ?? [];
-    entries.push(device);
-    revisions.set(key, entries);
+  group.models.push({ name, kind: kind as DeviceModel["kind"], level: level as Level, aliases });
+  for (const variant of variants) {
+    const ids = [...variant.usb_ids];
+    if ("wireless_id" in variant) ids.push(variant.wireless_id);
+    if ("bluetooth_id" in variant) ids.push(variant.bluetooth_id);
+    const keys = new Set(ids.filter((id): id is string => !!id)
+      .flatMap((id) => [id.replace(":", ""), id.slice(-4)]));
+    for (const key of keys) {
+      const entries = revisions.get(key) ?? [];
+      entries.push({ brand, name, level: variant.level, linux: variant.linux });
+      revisions.set(key, entries);
+    }
   }
 }
 

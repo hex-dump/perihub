@@ -37,6 +37,7 @@ fn generated() -> Vec<(&'static str, String)> {
         (site::PATH, site::render(&read(site::PATH), &devices)),
         (metainfo::PATH, metainfo::render(&read(metainfo::PATH), &devices)),
         (json::PATH, json::render(&devices)),
+        (search_index::PATH, search_index::render(&devices)),
         (appdevices::PATH, appdevices::render(&devices)),
         (preview::PATH, preview::render()),
     ]

@@ -35,6 +35,7 @@
     if (hit) return [{ ...model, level: hit.level as Level, closed: hit.linux.kind === "closed" }];
     if (variants.length) return [];
     return !needle || norm(model.name).includes(needle) || norm(brand + model.name).includes(needle)
+      || model.aliases?.some((alias) => norm(alias).includes(needle))
       ? [{ ...model, closed: false }] : [];
   }
   const matches = (m: DeviceModel) => kind === "all" || m.kind === kind;

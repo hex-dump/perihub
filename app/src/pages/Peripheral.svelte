@@ -4,7 +4,7 @@
   // without saving it to the device's memory, always under a warning; Save to memory asks for the
   // No warranty box the first time. Every change is undone unless kept.
   import { onDestroy } from "svelte";
-  import { api, errorText, type LedKey, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
+  import { api, errorText, needsReadback, type LedKey, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { peripheralTest } from "../lib/testReport";
   import DeviceHead from "../components/DeviceHead.svelte";
@@ -84,9 +84,15 @@
     identifying = false;
   });
 
+  let awaitingRead = $state(false);
   const timer = setInterval(() => {
-    if (!initial || draft || busy || confirmKeep || document.hidden) return;
-    api.peripheralInfo(initial.key).then((i) => (live = i)).catch(() => {});
+    if (!initial || (draft && !awaitingRead) || busy || confirmKeep || document.hidden) return;
+    api.peripheralInfo(initial.key).then((i) => {
+      if (!busy && i.key === initial?.key) {
+        live = i;
+        awaitingRead = false;
+      }
+    }).catch(() => {});
   }, LIVE_MS);
   onDestroy(() => clearInterval(timer));
 
@@ -113,6 +119,15 @@
     } catch (e) {
       error = errorText(e);
       draft = null;
+      if (needsReadback(e) && info) {
+        awaitingRead = true;
+        try {
+          live = await api.peripheralInfo(info.key);
+          awaitingRead = false;
+        } catch (readError) {
+          error += " " + errorText(readError);
+        }
+      }
     } finally {
       busy = null;
     }
@@ -631,11 +646,11 @@
           {/if}
           <span class="grow"></span>
           {#if changed}<span class="unsaved">{t("devices.peripheral.unsaved")}</span>{/if}
-          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
+          <button disabled={!changed || awaitingRead || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
           {#if info.changes_stay}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
           {:else}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
             {#if info.can_save}
               <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
             {/if}

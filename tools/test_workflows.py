@@ -24,6 +24,7 @@ GENERATED_OUTPUTS = [
     "docs/devices.md",
     "site/index.html",
     "site/devices.json",
+    "site/catalog-index.json",
     "app/src/lib/devices.generated.json",
     "app/preview/catalog.generated.ts",
     "packaging/linux/70-perihub.rules",
@@ -446,6 +447,7 @@ class TestCiAndCheckShFilters(unittest.TestCase):
             "docs/devices.md",
             "site/index.html",
             "site/devices.json",
+            "site/catalog-index.json",
             "app/src/lib/devices.generated.json",
             "app/preview/catalog.generated.ts",
         ]

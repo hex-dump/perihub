@@ -105,8 +105,8 @@
   const norm = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   const [catalogue, labels] = JSON.parse(finder.dataset.index || "[{},{}]");
   const links = finder.querySelector(".finder-links");
-  const index = new Map(Object.entries(catalogue).map(([name, [brand, page, levels]]) => [
-    name, { page, full: norm(brand + name), ids: Object.entries(levels) },
+  const index = new Map(Object.entries(catalogue).map(([name, [brand, page, levels, aliases]]) => [
+    name, { page, full: norm(brand + name), aliases: aliases.map(norm), ids: Object.entries(levels) },
   ]));
   const devices = [...document.querySelectorAll(".dev")].map((el) => ({
     el,
@@ -118,14 +118,14 @@
 
   function update() {
     const query = norm(input.value);
-    const id = /^[a-f0-9]{8}$/.test(query) ? query.slice(0, 4) + ":" + query.slice(4) : "";
+    const id = /^[a-f0-9]{8}$/.test(query) ? query.slice(0, 4) + ":" + query.slice(4) : /^[a-f0-9]{4}$/.test(query) ? query : "";
     const hits = new Map();
     let shown = 0;
     for (const d of devices) {
       const models = query ? d.models.filter((name) => {
         const entry = index.get(name);
-        const variant = id && entry?.ids.find(([key]) => key.toLowerCase() === id);
-        if (!variant && !norm(name).includes(query) && !entry?.full.includes(query)) return false;
+        const variant = id && entry?.ids.find(([key]) => key.toLowerCase() === id || key.toLowerCase().endsWith(":" + id));
+        if (!variant && !norm(name).includes(query) && !entry?.full.includes(query) && !entry?.aliases.some((alias) => alias.includes(query))) return false;
         if (entry) hits.set(name, { page: entry.page, variant });
         return true;
       }) : [];

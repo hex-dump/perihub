@@ -32,7 +32,7 @@
   import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
-  import { handOverUnfinished, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
+  import { handOverUnfinished, unfinishedText, valueText, type UnfinishedResult } from "./lib/saveTest";
 
   type Page =
     | "keyboard"
@@ -283,14 +283,41 @@
   // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): PeriHub puts its old
   // value back as soon as its device is there, also with no window (save_test.rs), and keeps what it did for this
   // window to say, in a notice each, until it is closed.
-  let unfinished = $state<{ id: number; kind: "ok" | "warn" | "error"; text: string }[]>([]);
+  type Recovery = {
+    id: number;
+    result: UnfinishedResult;
+    busy: boolean;
+    error: string | null;
+  };
+  let unfinished = $state<Recovery[]>([]);
   let unfinishedId = 0;
   function showUnfinished(results: UnfinishedResult[]) {
-    for (const r of results) {
-      const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
-      unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
+    for (const result of results) {
+      // A reconnect can replace a pending decision with an automatic recovery.
+      unfinished = unfinished.filter((n) => n.result.test.at !== result.test.at ||
+        JSON.stringify(n.result.test.change) !== JSON.stringify(result.test.change));
+      unfinished.push({ id: ++unfinishedId, result, busy: false, error: null });
     }
   }
+
+  async function resolveTest(n: Recovery, restore: boolean) {
+    if (n.busy || n.result.kind !== "failed" || !n.result.held) return;
+    if (restore && (readOnly.on || n.result.held.reason === "otherUnit")) return;
+    n.busy = true;
+    n.error = null;
+    try {
+      const change = $state.snapshot(n.result.test.change);
+      const result = restore ? await api.saveTestRestore(change) : await api.saveTestDrop(change);
+      if (!unfinished.some((x) => x.id === n.id)) return;
+      unfinished = unfinished.filter((x) => x.id !== n.id);
+      if (result) showUnfinished([result]);
+    } catch (e) {
+      n.error = errorText(e);
+    } finally {
+      n.busy = false;
+    }
+  }
+
   // The tray and the notifications have no window of their own to read the language from: tell them
   // at start and whenever it changes (they keep it for the next start).
   $effect(() => {
@@ -616,9 +643,20 @@
         </div>
       {/if}
       {#each unfinished as n (n.id)}
-        <div class="notice row save-test-unfinished {n.kind}" role={n.kind === "ok" ? "status" : "alert"}>
-          <span class="grow">{n.text}</span>
-          <button class="tiny" onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
+        {@const r = n.result}
+        {@const held = r.kind === "failed" && r.held}
+        {@const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" && !held ? "error" : "warn"}
+        <div class="notice row save-test-unfinished {kind}" role={kind === "ok" ? "status" : "alert"}>
+          <span class="grow">{unfinishedText(r)}{#if n.error} {n.error}{/if}</span>
+          {#if held}
+            {#if held.reason !== "otherUnit"}
+              <button class="tiny" disabled={n.busy || readOnly.on} onclick={() => resolveTest(n, true)}>
+                {t("shell.saveTest.putBack", { from: valueText({ change: r.test.change, visual: false }, r.test.from) })}
+              </button>
+            {/if}
+            <button class="tiny" disabled={n.busy} onclick={() => resolveTest(n, false)}>{t("shell.saveTest.leave")}</button>
+          {/if}
+          <button class="tiny" disabled={n.busy} onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
         </div>
       {/each}
       {#if openNotice()}

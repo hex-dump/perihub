@@ -1304,7 +1304,6 @@ mod tests {
     /// What the table of api.ts should do and does not today (see the report of the audit): a text goes to the
     /// message of whatever its words say, and some say another thing than what happened. Run with `--ignored`.
     #[test]
-    #[ignore = "proposal for the table of app/src/lib/api.ts: these texts reach a message that says another thing"]
     fn the_texts_that_reach_a_message_that_says_another_thing() {
         let rows = known_errors();
         let advice_to_try_again = [

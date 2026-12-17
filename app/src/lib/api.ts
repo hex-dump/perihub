@@ -1335,6 +1335,7 @@ export interface MouseRestore {
 
 /** What the USB recorder of the Send a report page can do here. */
 export interface UsbRecorderInfo {
+  reason_code?: "store" | "unavailable" | null;
   available: boolean;
   /** Why it cannot record here, when it cannot. */
   reason: string | null;
@@ -1566,6 +1567,7 @@ export const api = {
   saveTestEnd: (change: Change) => invoke<void>("save_test_end", { change }),
   /** Notes a save test before it writes, in a file: PeriHub puts the old value back if the test does not (save_test.rs). */
   saveTestNote: (test: UnfinishedTest) => invoke<void>("save_test_note", { test }),
+  saveTestRestore: (change: Change) => invoke<UnfinishedResult>("save_test_restore", { change }),
   saveTestDrop: (change: Change) => invoke<void>("save_test_drop", { change }),
   /** The notes an older PeriHub kept in the web view. */
   saveTestImport: (list: unknown[]) => invoke<void>("save_test_import", { list }),
@@ -1665,15 +1667,21 @@ export function rawErrorText(error: unknown): string {
       : JSON.stringify(error);
 }
 
+export function needsReadback(error: unknown): boolean {
+  return /may still finish on it|still finishing an earlier request/i.test(rawErrorText(error));
+}
+
 /** Causes people meet often, and what to do about them. The first match wins; a message that
  * matches none is shown as it came. The raw text stays in brackets for reports and for the log. */
 const KNOWN_ERRORS: [RegExp, MessageKey][] = [
+  [/putting the backup back failed too|putting the settings from before back failed too/i, "shell.error.undoFailed"],
+  [/file error: /i, "shell.error.file"],
   [/read-only mode is on/i, "shell.error.readOnly"],
   [/permission denied|access is denied|access denied/i, "shell.error.permission"],
   [/device or resource busy|resource busy|already in use|sharing violation/i, "shell.error.busyOther"],
   [/turned off or asleep/i, "shell.error.asleep"],
   [/may still finish/i, "shell.error.unconfirmed"],
-  [/still finishing an earlier request/i, "shell.error.busy"],
+  [/still finishing an earlier request/i, "shell.error.pending"],
   [/did not respond in time|timed out|timeout/i, "shell.error.timeout"],
   [/device not connected|no such device|not connected/i, "shell.error.notConnected"],
   [/different device answers/i, "shell.error.differentDevice"],

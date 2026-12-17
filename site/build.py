@@ -1453,10 +1453,16 @@ def main() -> None:
     software = software_application(index_html, values["VERSION"])
     index_html = link_brands(index_html, all_models)
     # Share the model pages with the local finder, including each revision's own level.
-    catalogue = {
-        m["name"]: [m["brand"], m["page"], m["levels"]]
-        for m in all_models
-    }
+    search = json.loads((SITE / "catalog-index.json").read_text())["models"]
+    assert {m["page"] for m in search} == {m["page"] for m in all_models}, "run cargo xtask gen"
+    catalogue = {}
+    for model in search:
+        levels = {}
+        for variant in model["variants"]:
+            for key in [*variant["usb_ids"], variant.get("wireless_id"), variant.get("bluetooth_id")]:
+                if key:
+                    levels[key] = variant["level"]
+        catalogue[model["name"]] = [model["brand"], model["page"], levels, model["aliases"]]
     assert len(catalogue) == len(all_models), "ambiguous data-models name in the finder"
     index = json.dumps([catalogue, {key: value[0] for key, value in LEVELS.items()}], separators=(",", ":"))
 
@@ -1602,7 +1608,7 @@ def main() -> None:
     if snippets:
         sys.exit("Titles and descriptions too long for search results:\n  " + "\n  ".join(snippets))
 
-    for name in ("style.css", "main.js", "devices.json", "desk.webp"):
+    for name in ("style.css", "main.js", "devices.json", "catalog-index.json", "desk.webp"):
         shutil.copy(SITE / name, out / name)
     for shot in (ROOT / "docs" / "screenshots").glob("*.png"):
         shutil.copy(shot, out / "screenshots" / shot.name)

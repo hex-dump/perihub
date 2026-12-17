@@ -5,6 +5,7 @@
   import {
     api,
     errorText,
+    needsReadback,
     type Battery,
     type MouseInfo,
     type MouseState,
@@ -145,6 +146,17 @@
       message = t("mouse.page.undone");
     } catch (e) {
       error = errorText(e);
+      if (needsReadback(e)) {
+        const identity = loadedFor;
+        draft = null;
+        previewing = false;
+        try {
+          const state = await api.mouseState();
+          if (identity === loadedFor) adopt(state);
+        } catch (readError) {
+          error += " " + errorText(readError);
+        }
+      }
     } finally {
       busy = null;
     }

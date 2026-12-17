@@ -13,7 +13,7 @@ describe("errorText", () => {
     expect(denied).toContain("(HID error: hidapi error: Permission denied)");
     expect(errorText("the device did not respond in time")).toContain("did not answer in time");
     expect(errorText("the device did not respond in time, and the request may still finish on it")).toContain("before saving again");
-    expect(errorText("the device is still finishing an earlier request that did not respond in time")).toContain("busy");
+    expect(errorText("the device is still finishing an earlier request that did not respond in time")).toContain("still finishing");
     expect(errorText("the mouse is turned off or asleep")).toContain("Wake it");
     expect(errorText("device not connected")).toContain("not connected any more");
     expect(errorText("the mouse rejected the command: device busy (0x08)")).toContain("busy");

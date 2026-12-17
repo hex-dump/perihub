@@ -510,7 +510,7 @@ describe("Problems at start-up", () => {
     await wait();
     (screen.getByRole("button", { name: "Turn off" }) as HTMLButtonElement).click();
     await wait();
-    expect(screen.getByText(/Could not turn read-only mode off: file error: disk full/)).toBeTruthy();
+    expect(screen.getByText(/Could not turn read-only mode off: Could not access a local file/)).toBeTruthy();
   });
 });
 
@@ -621,6 +621,30 @@ describe("Navigation", () => {
 
 describe("A save test that did not finish", () => {
   const test = { device: "Logitech G300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750, at: 1 };
+
+  it.each(["otherUnit", "expired", "profile", "unconfirmed"])("requires a decision for %s", async (reason) => {
+    calls.readOnly = vi.fn(async () => false);
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestWindowOpen = vi.fn(async () => [{
+      kind: "failed", test, error: { why: "device", message: "held" }, held: { reason, value: 750 },
+    }]);
+    calls.saveTestRestore = vi.fn(async () => ({ kind: "restored", test, value: 500, own: true }));
+    calls.saveTestDrop = vi.fn(async () => {});
+    render(App);
+    await wait();
+    expect(calls.saveTestRestore).not.toHaveBeenCalled();
+    const restore = screen.queryByText("Restore 500 DPI");
+    if (reason === "otherUnit") {
+      expect(restore).toBeNull();
+      await fireEvent.click(screen.getByText("Discard recovery note"));
+      expect(calls.saveTestDrop).toHaveBeenCalledWith(test.change);
+    } else {
+      await fireEvent.click(restore!);
+      await wait();
+      expect(calls.saveTestRestore).toHaveBeenCalledExactlyOnceWith(test.change);
+      expect(screen.getByText(/now reports its own DPI value of 500 DPI/)).toBeTruthy();
+    }
+  });
 
   it("hands the old notes to PeriHub, then says what PeriHub did while there was no window", async () => {
     localStorage.setItem("perihub.saveTestUnfinished", JSON.stringify([{ ...test, family: "g300" }]));

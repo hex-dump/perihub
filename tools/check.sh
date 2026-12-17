@@ -29,7 +29,7 @@ if [ "$all" -eq 0 ] && git rev-parse --verify -q origin/main > /dev/null; then
     if [ -n "$changed" ]; then
         echo "$changed" | grep -E '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)' > /dev/null || run_rust=0
         echo "$changed" | grep -v '^app/src-tauri/' | grep -E '^(app/|\.github/workflows/ci\.yml$)' > /dev/null || run_frontend=0
-        echo "$changed" | grep -E '^(Cargo\.(toml|lock)$|crates/|README\.md$|docs/devices\.md$|site/(index\.html|devices\.json)$|app/src/lib/devices\.generated\.json$|app/preview/catalog\.generated\.ts$|packaging/linux/(70-perihub\.rules|io\.github\.hex_dump\.perihub\.metainfo\.xml)$|\.github/workflows/ci\.yml$)' > /dev/null || run_generated=0
+        echo "$changed" | grep -E '^(Cargo\.(toml|lock)$|crates/|README\.md$|docs/devices\.md$|site/(index\.html|devices\.json|catalog-index\.json)$|app/src/lib/devices\.generated\.json$|app/preview/catalog\.generated\.ts$|packaging/linux/(70-perihub\.rules|io\.github\.hex_dump\.perihub\.metainfo\.xml)$|\.github/workflows/ci\.yml$)' > /dev/null || run_generated=0
     fi
 fi
 [ "$frontend" -eq 0 ] && run_frontend=0

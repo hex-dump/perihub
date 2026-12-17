@@ -75,6 +75,7 @@ jobs:
             tools/upstream-seen.json
             tools/test-branch-devices.sh
             site/devices.json
+            site/catalog-index.json
             crates/perihub-core/src/confirmed.rs
           sparse-checkout-cone-mode: false
 
