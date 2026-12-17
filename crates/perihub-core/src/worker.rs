@@ -137,6 +137,20 @@ impl<T: DeviceTask> Worker<T> {
         self.is_alive() && self.load.in_doubt.load(Ordering::SeqCst) > 0
     }
 
+    /// Waits, at most `within`, for a request left in doubt to end; true when none is left. For what must not be
+    /// skipped because of one, such as giving the lights back before quitting: those requests waited in the queue
+    /// before requests were refused while one is in doubt.
+    pub fn settle(&self, within: Duration) -> bool {
+        let end = std::time::Instant::now() + within;
+        while self.in_doubt() {
+            if std::time::Instant::now() >= end {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        true
+    }
+
     /// How many requests wait for the device's thread (a measure: nothing is decided on it). 0 once the thread has
     /// ended, whose queue is dropped unread.
     pub fn queued(&self) -> usize {
@@ -148,7 +162,8 @@ impl<T: DeviceTask> Worker<T> {
         self.call_within(CALL_TIMEOUT, f)
     }
 
-    fn call_within<R: Send + 'static>(
+    /// [`Self::call`] with its own time limit (tests in this crate use a few milliseconds).
+    pub(crate) fn call_within<R: Send + 'static>(
         &self,
         timeout: Duration,
         f: impl FnOnce(&mut T) -> Result<R> + Send + 'static,
@@ -579,5 +594,17 @@ mod tests {
         }
         assert!(worker.call(|t| Ok(t.value)).unwrap() as usize >= seen[0] + seen[1], "{seen:?}");
         assert!(!worker.in_doubt());
+    }
+    #[test]
+    fn settle_waits_for_a_request_left_in_doubt_and_no_longer() {
+        let worker = Worker::spawn("test-settle", Fake::default());
+        assert!(worker.settle(Duration::ZERO), "nothing in doubt: free at once");
+        let release = leave_in_doubt(&worker);
+        assert!(!worker.settle(Duration::from_millis(30)), "still in doubt after the wait");
+        let waiting = worker.clone();
+        let settled = thread::spawn(move || waiting.settle(Duration::from_secs(3)));
+        release.send(Ok(1)).unwrap();
+        assert!(settled.join().unwrap());
+        assert_eq!(worker.call(|t| Ok(t.value)).unwrap(), 1);
     }
 }
