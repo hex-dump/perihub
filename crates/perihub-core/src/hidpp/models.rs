@@ -93,6 +93,10 @@ pub const MODELS: &[MouseModel] = &[
     // Issue #207: the PRO X 2 (not the DEX) through a c54d receiver, format 7 as the two above. Its cable id was
     // not in the report, so it is known by its wireless id only until a report from a cable tells it.
     receiver_only(0x40A9, "PRO X 2"),
+    // Issue #338: the G309 through a c53a receiver (no data cable). Profile format 6, 0x2202 and 0x8061 as the PRO
+    // mice above, which PeriHub only reads. Its device info (0x0003) lists a Bluetooth id too, b03c, next to the
+    // receiver id 40b1: nobody has connected it that way yet, so it is read there like the G604, and nothing more.
+    MouseModel { bluetooth_id: Some(0xB03C), ..receiver_only(0x40B1, "G309 LIGHTSPEED") },
     receiver_only(0x4074, "G305"),
     receiver_only(0x406C, "G603"),
     // libratbag's device file for the G604 lists its Bluetooth id too; it is the id the request of issue #43 shows.
@@ -144,6 +148,10 @@ mod tests {
         assert_eq!(find_wireless(0x40B8).unwrap().name, "PRO X 2 DEX");
         assert_eq!(find(0xC0A0).unwrap().name, "PRO X 2 DEX");
         assert_eq!(find_wireless(0x40A9).unwrap().name, "PRO X 2");
+        // Issue #338: read from a mouse behind a c53a receiver.
+        assert_eq!(find_wireless(0x40B1).unwrap().name, "G309 LIGHTSPEED");
+        assert!(!find_wireless(0x40B1).unwrap().has_cable());
+        assert_eq!(find_bluetooth(0xB03C).unwrap().name, "G309 LIGHTSPEED");
     }
 
     #[test]
