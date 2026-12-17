@@ -713,4 +713,5 @@ export default {
   "devices.logitech.whatRead": "PeriHub’ın okudukları",
   "devices.gkeys.presses.one": "{count} basış",
   "devices.gkeys.presses.other": "{count} basış",
+  "devices.logitech.noticeGkeys": "PeriHub, {name} aygıtını bildirdiği özelliklerden tanır. G tuşlarını kullanabilir; bunu böyle bir {kind} üzerinde henüz kimse denemedi. Geri kalan her şey yalnızca okunur. Çalışsın ya da çalışmasın, PeriHub'ın GitHub sayfasındaki bir test raporu yardımcı olur.",
 } as Record<string, string>;

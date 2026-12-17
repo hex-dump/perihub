@@ -994,6 +994,7 @@ LANGS = {
     "fr": "Français",
     "pl": "Polski",
     "tr": "Türkçe",
+    "zh": "简体中文",
 }
 TRANSLATED = [
     "g-hub-alternative.html",

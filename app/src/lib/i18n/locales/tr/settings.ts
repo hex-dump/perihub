@@ -446,4 +446,5 @@ export default {
   "settings.report.notCopied.b": " düğmesine ya da ",
   "settings.report.notCopied.c": " düğmesine basın ve dosyayı isteğe ekleyin.",
   "settings.page.noticeOnly": "Bu kurulum türünde PeriHub kendini güncelleyemez: yalnızca yeni bir sürüm çıktığında haber verir ve hiçbir şey kurmaz.",
+  "settings.usb.failedWindows": "Hiçbir yere hiçbir şey gönderilmez. Kayıt olmadan da isteği gönderebilirsiniz. Yeniden denemek için USBPcap'i kendiniz kurun (desowin.org/usbpcap adresinden veya Wireshark ile) ve Windows'u yeniden başlatın: PeriHub onu kullanır ve kurulu bırakır. Ayrıntılar PeriHub'ın günlüğünde (Ayarlar → Günlük klasörünü aç) bulunur.",
 } as Record<string, string>;

@@ -530,7 +530,7 @@
       <button class:active={page === "qmk"} aria-current={page === "qmk" ? "page" : undefined} onclick={() => go("qmk")}>
         <Icon name="keyboard" />
         <span class="col tight">
-          <span class="name">QMK keyboards</span>
+          <span class="name">{t("devices.qmk.title")}</span>
           <Status kind="ok" label={t("shell.status.found", { count: status.qmk.length })} />
         </span>
       </button>

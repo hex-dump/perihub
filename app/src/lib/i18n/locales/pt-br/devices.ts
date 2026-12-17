@@ -718,4 +718,5 @@ export default {
   "devices.gkeys.presses.one": "{count} pressionamento",
   "devices.gkeys.presses.many": "{count} de pressionamentos",
   "devices.gkeys.presses.other": "{count} pressionamentos",
+  "devices.logitech.noticeGkeys": "O PeriHub reconhece o {name} pelos recursos que ele informa. Ele pode usar as teclas G, que ninguém testou em um {kind} assim ainda; todo o resto é apenas lido. Funcione ou não, um relatório de teste na página do PeriHub no GitHub ajuda.",
 } as const;

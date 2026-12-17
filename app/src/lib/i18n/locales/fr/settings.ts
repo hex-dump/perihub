@@ -448,4 +448,5 @@ export default {
   "settings.report.notCopied.b": ", ou ",
   "settings.report.notCopied.c": " et joignez le fichier à la demande.",
   "settings.page.noticeOnly": "Avec ce type d’installation, PeriHub ne peut pas se mettre à jour : il vous signale seulement qu’une nouvelle version est sortie et n’installe rien.",
+  "settings.usb.failedWindows": "Rien n'est envoyé nulle part. Vous pouvez quand même envoyer la demande sans enregistrement. Pour réessayer, installez USBPcap vous-même (depuis desowin.org/usbpcap, ou avec Wireshark) et redémarrez Windows : PeriHub l'utilisera alors et le laissera installé. Le journal de PeriHub (Paramètres → Ouvrir le dossier des journaux) contient les détails.",
 } as const;

@@ -446,4 +446,5 @@ export default {
   "settings.report.notCopied.b": " oder ",
   "settings.report.notCopied.c": " und hänge die Datei an die Anfrage an.",
   "settings.page.noticeOnly": "Bei dieser Installationsart kann sich PeriHub nicht selbst aktualisieren: Es sagt dir nur, wenn eine neue Version erschienen ist, und installiert nichts.",
+  "settings.usb.failedWindows": "Nichts wird irgendwohin gesendet. Du kannst die Anfrage trotzdem ohne Aufzeichnung senden. Um es erneut zu versuchen, installiere USBPcap selbst (von desowin.org/usbpcap oder mit Wireshark) und starte Windows neu: Danach nutzt PeriHub es und lässt es installiert. Die Details stehen in PeriHubs Protokoll (Einstellungen → Protokollordner öffnen).",
 } as Record<string, string>;
