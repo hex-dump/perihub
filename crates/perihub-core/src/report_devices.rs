@@ -540,6 +540,14 @@ mod tests {
         assert_eq!(json["feature_reports"][0]["reports"][0]["hex"], "200102");
     }
 
+    /// Review: a "serial number" that is the device's own name (cheap devices point iSerialNumber at the product string)
+    /// tells no unit apart, yet it erases the name of the device in the request, and the same text in its feature reports.
+    #[test]
+    fn review_a_serial_number_that_is_the_product_name_does_not_erase_the_name() {
+        assert_eq!(hide_in_text("USB Gaming Mouse".into(), Some("USB Gaming Mouse")), "USB Gaming Mouse");
+        assert_eq!(hide_in_text("Wireless Receiver".into(), Some("Receiver")), "Wireless Receiver");
+    }
+
     /// hidapi's list cannot be faked here: the one place the serial number is read (`DeviceInfo`) must
     /// pass what it lists through the two filters.
     #[test]
