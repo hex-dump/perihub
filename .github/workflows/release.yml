@@ -256,7 +256,7 @@ jobs:
 
       # Each signature against the updater key in tauri.conf.json, latest.json against the files.
       - name: Signatures, latest.json and SHA256SUMS.txt
-        run: python3 tools/release.py check "$RUNNER_TEMP/release" "${GITHUB_REF_NAME#v}"
+        run: python3 tools/release.py check "$RUNNER_TEMP/release" "${GITHUB_REF_NAME#v}" --write-sums
 
       # A signed statement from GitHub that each file was built by this workflow from this tag:
       # `gh attestation verify FILE -R hex-dump/perihub`. It covers every file the draft will have,
