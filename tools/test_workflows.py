@@ -486,6 +486,10 @@ class TestCiAndCheckShFilters(unittest.TestCase):
         self.assertIn("run: cargo xtask check", self.ci_text)
         self.assertRegex(
             self.ci_text,
+            r"name: System dependencies \(Linux\)\n\s+if:[^\n]*steps\.changes\.outputs\.generated == 'true'",
+        )
+        self.assertRegex(
+            self.ci_text,
             r"dtolnay/rust-toolchain@[0-9a-f]{40}[^\n]*\n\s+if:[^\n]*steps\.changes\.outputs\.generated == 'true'",
         )
         self.assertRegex(

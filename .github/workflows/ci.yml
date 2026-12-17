@@ -103,7 +103,7 @@ jobs:
       # Ubuntu's mirror is sometimes very slow (55 MB in almost 3 minutes for 0.5.2): the packages
       # downloaded last time are kept. apt still checks them and downloads the ones that changed.
       - name: Downloaded system packages (Linux)
-        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
+        if: runner.os == 'Linux' && (steps.changes.outputs.rust == 'true' || steps.changes.outputs.generated == 'true')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/apt-archives/*.deb
@@ -111,7 +111,7 @@ jobs:
           restore-keys: apt-${{ matrix.os }}-
 
       - name: System dependencies (Linux)
-        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true'
+        if: runner.os == 'Linux' && (steps.changes.outputs.rust == 'true' || steps.changes.outputs.generated == 'true')
         run: |
           mkdir -p ~/apt-archives
           sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/ 2>/dev/null || true

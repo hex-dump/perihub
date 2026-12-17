@@ -108,7 +108,9 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm (see docs/development.md)");
+            eprintln!(
+                "usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm (see docs/development.md)"
+            );
             ExitCode::FAILURE
         }
     }

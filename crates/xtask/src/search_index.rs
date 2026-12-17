@@ -124,10 +124,8 @@ fn variant_confirmed_by(d: &Device) -> Option<ConfirmedBy> {
     product_ids.dedup();
 
     for id in product_ids {
-        let entry = confirmed::USB
-            .iter()
-            .chain(confirmed::BY_HAND)
-            .find(|c| c.vendor_id == d.vendor_id && c.product_id == id);
+        let entry =
+            confirmed::USB.iter().chain(confirmed::BY_HAND).find(|c| c.vendor_id == d.vendor_id && c.product_id == id);
         if let Some(c) = entry {
             matched.push((c, format!("{:04x}:{id:04x}", d.vendor_id)));
         }
@@ -381,7 +379,8 @@ pub fn render(devices: &[Device]) -> String {
         let page = catalog::page(brand, &name);
         let id = page.strip_prefix("devices/").unwrap_or(&page).strip_suffix(".html").unwrap_or(&page).to_owned();
 
-        let mut variant_pairs: Vec<(&Device, VariantEntry)> = group.into_iter().map(|d| (d, build_variant(d))).collect();
+        let mut variant_pairs: Vec<(&Device, VariantEntry)> =
+            group.into_iter().map(|d| (d, build_variant(d))).collect();
         variant_pairs.sort_by(|(da, va), (db, vb)| {
             va.usb_ids
                 .cmp(&vb.usb_ids)
@@ -393,11 +392,8 @@ pub fn render(devices: &[Device]) -> String {
 
         let kind = variant_pairs[0].0.kind;
         let family = variant_pairs[0].0.family;
-        let summary_level = variant_pairs
-            .iter()
-            .map(|(_, v)| v.level)
-            .max_by_key(|&l| level_rank(l))
-            .unwrap_or(Level::Recognized);
+        let summary_level =
+            variant_pairs.iter().map(|(_, v)| v.level).max_by_key(|&l| level_rank(l)).unwrap_or(Level::Recognized);
 
         let mut ids: BTreeSet<String> = BTreeSet::new();
         let mut has_lightspeed_wireless = false;
