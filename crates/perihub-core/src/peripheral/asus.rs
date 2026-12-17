@@ -888,6 +888,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(backups);
     }
 
+    /// Review: after read-only mode goes off, the first thing the device's thread runs may be a change from the page (a
+    /// request runs before the tick of its turn). It arms its own undo over the mark of the change found not kept, and
+    /// the tick that then finishes the pending undo reads that new mark: it puts back the backup of the user's change at
+    /// once, without its countdown, and the change found not kept stays in the device for good.
+    #[test]
+    fn review_a_change_made_before_the_tick_after_read_only_mode_is_not_undone_in_place_of_the_pending_one() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("review-pending-then-change");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0, "the change that was not kept");
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task
+        };
+        // Read-only mode is off; the user's change reaches the thread before its next tick.
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[0] = 600;
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(mouse.lock().unwrap().dpi[0], 5);
+        task.tick().unwrap();
+        let m = mouse.lock().unwrap();
+        assert_eq!(m.dpi[0], 5, "the user's change was undone at once, without its countdown");
+        drop(m);
+        assert!(task.undo_pending(), "the user's change has no countdown of its own any more");
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
     #[test]
     fn two_level_layout_puts_the_rate_after_two_dpis() {
         let mouse = standard();
