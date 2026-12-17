@@ -145,11 +145,14 @@ fn shown<S: serde::Serializer>(test: &UnfinishedTest, serializer: S) -> Result<S
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Outcome {
-    /// Put back and read back.
+    /// Put back and read back. `own`: a device through a receiver that PeriHub set no DPI on before the test was given
+    /// its own DPI back, and `value` is that DPI as read, which may differ from the one before the test.
     Restored {
         #[serde(serialize_with = "shown")]
         test: UnfinishedTest,
         value: u32,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        own: bool,
     },
     /// Already back: nothing sent.
     Already {
@@ -469,7 +472,7 @@ fn settle(test: &UnfinishedTest, devices: &dyn Devices, sleep: &dyn Fn(Duration)
     if back != test.from && !own {
         return failed(Failure::ReadsBack { value: back });
     }
-    Outcome::Restored { test: test.clone(), value: back }
+    Outcome::Restored { test: test.clone(), value: back, own }
 }
 
 #[derive(Default)]
@@ -1359,7 +1362,7 @@ mod tests {
     fn bare(outcome: Outcome) -> Outcome {
         let strip = |test: UnfinishedTest| UnfinishedTest { unit: None, ..test };
         match outcome {
-            Outcome::Restored { test, value } => Outcome::Restored { test: strip(test), value },
+            Outcome::Restored { test, value, own } => Outcome::Restored { test: strip(test), value, own },
             Outcome::Already { test, value } => Outcome::Already { test: strip(test), value },
             Outcome::Changed { test, value } => Outcome::Changed { test: strip(test), value },
             Outcome::ReadOnly { test } => Outcome::ReadOnly { test: strip(test) },
@@ -1400,7 +1403,7 @@ mod tests {
         assert_eq!(check(&r, &d), Checked { reported: true, waiting: false });
         assert_eq!(*d.writes.borrow(), [1600]);
         assert_eq!(d.keeps.get(), 1);
-        assert_eq!(results(&r), [Outcome::Restored { test: note(g502()), value: 1600 }]);
+        assert_eq!(results(&r), [Outcome::Restored { test: note(g502()), value: 1600, own: false }]);
         assert!(noted(&r).is_empty());
         assert!(!r.path.exists());
         // Shown once, and done once.
@@ -1498,7 +1501,7 @@ mod tests {
         d.read_fails.set(3);
         let slept = Cell::new(0);
         let outcome = finish(&mine, &d, &|_| slept.set(slept.get() + 1), &now);
-        assert_eq!(bare(outcome), Outcome::Restored { test: note(g502()), value: 1600 });
+        assert_eq!(bare(outcome), Outcome::Restored { test: note(g502()), value: 1600, own: false });
         assert_eq!(slept.get(), 3);
 
         let d = Fake::new(1650);
@@ -1631,14 +1634,26 @@ mod tests {
     }
 
     #[test]
-    fn gives_a_device_through_a_receiver_its_own_dpi_back() {
+    fn gives_a_device_through_a_receiver_its_own_dpi_back_and_says_it_is_its_own() {
         let r = restorer("receiver");
         let change = Change::LogitechReceiver { receiver_id: 0xc548, slot: 1, saved_dpi: None };
         let d = Fake::new(1050);
         r.note(UnfinishedTest { from: 1000, to: 1050, ..note(change.clone()) }, &d).unwrap();
         check(&r, &d);
-        assert!(matches!(&r.take_results()[..], [Outcome::Restored { value: 800, .. }]));
+        let outcomes = r.take_results();
+        assert!(matches!(&outcomes[..], [Outcome::Restored { value: 800, own: true, .. }]));
         assert!(noted(&r).is_empty());
+        // Detected, not put back: the interface can tell.
+        let json = serde_json::to_value(&outcomes[0]).unwrap();
+        assert_eq!((&json["kind"], &json["value"], &json["own"]), (&"restored".into(), &800.into(), &true.into()));
+        // A device PeriHub set a DPI on gets that DPI back, and nothing more is said.
+        let change = Change::LogitechReceiver { receiver_id: 0xc548, slot: 1, saved_dpi: Some(1000) };
+        r.note(UnfinishedTest { from: 1000, to: 1050, ..note(change.clone()) }, &d).unwrap();
+        d.value.set(1050);
+        check(&r, &d);
+        let json = serde_json::to_value(&r.take_results()[0]).unwrap();
+        assert_eq!(json["value"], 1000);
+        assert!(json.get("own").is_none());
     }
 
     // ---- Which unit ----
@@ -1855,7 +1870,7 @@ mod tests {
         d.value.set(1650);
         assert_eq!(
             bare(r.restore(&g502(), &d, &|_| {}).unwrap()),
-            Outcome::Restored { test: note(g502()), value: 1600 }
+            Outcome::Restored { test: note(g502()), value: 1600, own: false }
         );
         assert_eq!(*d.writes.borrow(), [1600]);
         assert!(noted(&r).is_empty());
@@ -2032,6 +2047,8 @@ mod tests {
             assert_eq!(json["held"], serde_json::json!({ "reason": name, "value": null }));
             assert!(json["error"]["message"].as_str().unwrap().ends_with("nothing was put back automatically"));
         }
+        let restored = Outcome::Restored { test, value: 1600, own: false };
+        assert!(serde_json::to_value(&restored).unwrap().get("own").is_none());
         // A note without a unit, as the interface sends it, reads as one.
         let sent: UnfinishedTest = serde_json::from_value(serde_json::json!({
             "device": "G502 HERO",
