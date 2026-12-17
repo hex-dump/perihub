@@ -2,6 +2,7 @@
 // helpers turn a map's rows into one list of LEDs and back, assign a key to an LED, and read a map from the text a
 // user pasted. Nothing here talks to a keyboard.
 import type { KeyAction, LedKey, LedMap } from "./api";
+import { FN_KEY } from "./keyboardGeometry";
 
 /** One entry per LED, in LED order (row after row). */
 export function flatKeys(map: Pick<LedMap, "keys">): LedKey[] {
@@ -23,9 +24,9 @@ export function ledKeyAction(key: LedKey): KeyAction | null {
   return { type: "key", usage: key };
 }
 
-/** The usage a drawn key has, when an LED holds it. */
+/** The usage a drawn key has, when an LED holds it (Fn: FN_KEY, the number the drawing gives it). */
 export function ledKeyUsage(key: LedKey): number | null {
-  return key === "fn" || key === 0 ? null : key;
+  return key === "fn" ? FN_KEY : key === 0 ? null : key;
 }
 
 /** The LED that holds a usage, if any. */

@@ -9,6 +9,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### Added
 - **Simplified Chinese**: the interface, the tray menu and the notifications are translated into Simplified Chinese (`zh`), and the five alternative pages of the website have a Chinese translation (`site/i18n/zh.txt`). The texts that were still fixed in the interface (the QMK entry in the sidebar, the note after a failed USB recording on Windows, the G-key notice on Logitech devices) and fifteen messages from the backend that were shown as they came now go through the translation table; every language has the new keys.
 
+### Fixed
+- **The Fn key is drawn, and can be coloured, on a keyboard that has it where the right Win key would be** ([#218](https://github.com/hex-dump/perihub/issues/218)): when the LED map names an Fn key and no right Win key (as the Glorious GMMK TKL RGB's does), the keyboard drawn at the top of the page now shows Fn in that place instead of a right Win key that does not exist, so Fn can be clicked, coloured and named in the LED map editor from the drawing.
+
 ## 0.14.1 — 2026-12-16
 
 PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.

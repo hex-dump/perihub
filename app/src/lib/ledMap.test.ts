@@ -33,7 +33,7 @@ describe("LED map helpers", () => {
     expect(ledKeyAction(0xe1)).toEqual({ type: "modifier", bit: 0x02 });
     expect(ledKeyAction(0xe7)).toEqual({ type: "modifier", bit: 0x80 });
     expect(ledKeyAction("fn")).toEqual({ type: "fn" });
-    expect(ledKeyUsage("fn")).toBeNull();
+    expect(ledKeyUsage("fn")).toBe(0xf1);
     expect(ledKeyUsage(0)).toBeNull();
     expect(ledKeyUsage(0xe1)).toBe(0xe1);
   });
