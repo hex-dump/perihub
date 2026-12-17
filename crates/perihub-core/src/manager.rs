@@ -1423,7 +1423,8 @@ impl Manager {
             slots.direct.retain(|key, _| {
                 let there = direct.iter().any(|d| d.key == *key);
                 if !there {
-                    log::info!("Logitech device on its own USB connection gone ({})", key.to_string_lossy());
+                    // Not its path: on Windows the path of a Bluetooth LE device ends with the device's address.
+                    log::info!("Logitech device on its own USB connection gone");
                 }
                 there
             });

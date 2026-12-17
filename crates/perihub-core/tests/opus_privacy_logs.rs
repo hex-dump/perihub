@@ -32,23 +32,7 @@ const DEBUG_OF: &[&str] = &["info", "device", "dev", "entry", "report", "request
 
 /// What is still logged that way, to be fixed in files that are not this audit's to change: the file, a
 /// piece of the call, and why. See the report of the audit for the exact patch of each.
-const PENDING: &[(&str, &str, &str)] = &[
-    (
-        "crates/perihub-core/src/manager.rs",
-        "key.to_string_lossy()",
-        "the HID path of a Logitech device that went away: on Windows a Bluetooth LE path ends with the device's address",
-    ),
-    (
-        "crates/perihub-core/src/focus/kwin.rs",
-        "dir.display()",
-        "the folder of the KWin script is under /run/user/<uid>",
-    ),
-    (
-        "app/src-tauri/src/save_test.rs",
-        "path.display()",
-        "the file of the unfinished save tests is under the user's folder (a user name on Windows)",
-    ),
-];
+const PENDING: &[(&str, &str, &str)] = &[];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

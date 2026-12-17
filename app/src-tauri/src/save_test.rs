@@ -515,7 +515,8 @@ impl Restorer {
     fn load_in(path: PathBuf, boot: String) -> Self {
         let tests = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                log::warn!("cannot read {}: {e}", path.display());
+                // The file's name, not its path: the path holds the user's name on Windows.
+                log::warn!("cannot read {FILE}: {e}");
                 Vec::new()
             }),
             Err(_) => Vec::new(),
@@ -624,7 +625,7 @@ impl Restorer {
         let before = inner.tests.clone();
         inner.tests.retain(|t| t != test);
         if let Err(e) = Self::save(&self.path, &inner.tests) {
-            log::warn!("cannot save {}: {e}", self.path.display());
+            log::warn!("cannot save {FILE}: {e}");
             inner.tests = before;
         }
     }
