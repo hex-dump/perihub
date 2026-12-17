@@ -28,6 +28,10 @@ struct Progress {
 pub struct RecorderInfo {
     available: bool,
     reason: Option<String>,
+    /// Why, as a code the window can word in the user's language: "store" (PeriHub from the Microsoft
+    /// Store) or "unavailable" (the system lacks what the recording needs; `reason` says what, in English).
+    /// `None` when it is available. The old window ignores it and shows `reason`.
+    reason_code: Option<&'static str>,
     /// "USBPcap" or "usbmon".
     tool: &'static str,
     windows: bool,
@@ -42,23 +46,36 @@ const NOT_FROM_STORE: &str = "PeriHub from the Microsoft Store cannot install th
 
 #[tauri::command]
 pub fn usb_record_info() -> RecorderInfo {
-    if crate::store::packaged() {
+    info(crate::store::packaged(), record::unavailable, record::leftover)
+}
+
+/// What the window is told. From the Microsoft Store package nothing of the recorder is asked, not even
+/// whether a driver is left over: `unavailable` and `leftover` are not called.
+fn info(packaged: bool, unavailable: impl FnOnce() -> Option<String>, leftover: impl FnOnce() -> bool) -> RecorderInfo {
+    if packaged {
         return RecorderInfo {
             available: false,
             reason: Some(NOT_FROM_STORE.into()),
+            reason_code: Some("store"),
             tool: record::TOOL,
             windows: cfg!(windows),
             leftover: false,
         };
     }
-    let reason = record::unavailable();
+    let reason = unavailable();
     RecorderInfo {
         available: reason.is_none(),
+        reason_code: reason.as_ref().map(|_| "unavailable"),
         reason,
         tool: record::TOOL,
         windows: cfg!(windows),
-        leftover: record::leftover(),
+        leftover: leftover(),
     }
+}
+
+/// The refusal of every command that would start a recording, or clean up after one, in the Store package.
+fn refuse_in_store(packaged: bool) -> Result<(), String> {
+    if packaged { Err(NOT_FROM_STORE.into()) } else { Ok(()) }
 }
 
 /// A report descriptor of the device, as the Send a report page has it.
@@ -142,9 +159,7 @@ fn start(
     product: Option<String>,
     descriptors: Vec<Descriptor>,
 ) -> Result<(), String> {
-    if crate::store::packaged() {
-        return Err(NOT_FROM_STORE.into());
-    }
+    refuse_in_store(crate::store::packaged())?;
     let state = app.state::<UsbRecorder>();
     let mut current = lock(&state.current);
     if current.is_some() {
@@ -199,9 +214,7 @@ pub fn cancel_on_close(app: &AppHandle) {
 #[tauri::command]
 pub async fn usb_record_clean_leftover(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        if crate::store::packaged() {
-            return Err(NOT_FROM_STORE.to_string());
-        }
+        refuse_in_store(crate::store::packaged())?;
         let state = app.state::<UsbRecorder>();
         let mut current = lock(&state.current);
         if current.is_some() {
@@ -257,6 +270,62 @@ mod tests {
     fn the_report_file_has_a_plain_name() {
         assert_eq!(file_name("perihub-report-320f-5075"), "perihub-report-320f-5075.txt");
         assert_eq!(file_name("../a b\\c"), "a_b_c.txt");
+    }
+
+    fn panics<T>() -> T {
+        panic!("the Store package asked the recorder")
+    }
+
+    #[test]
+    fn in_the_store_package_the_window_is_told_it_is_off_and_why_without_asking_the_recorder() {
+        let info = info(true, panics, panics);
+        let json = serde_json::to_value(&info).unwrap();
+        assert_eq!(json["available"], false);
+        assert_eq!(json["reason"], NOT_FROM_STORE);
+        assert_eq!(json["reason_code"], "store");
+        assert_eq!(json["leftover"], false);
+        // The same fields as before, and the code: nothing the old window reads moved.
+        let mut keys: Vec<&str> = json.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["available", "leftover", "reason", "reason_code", "tool", "windows"]);
+        // It says what is wrong and where the way out is.
+        assert!(NOT_FROM_STORE.contains("Microsoft Store") && NOT_FROM_STORE.contains("hex-dump.github.io/perihub"));
+    }
+
+    #[test]
+    fn outside_the_store_the_reason_is_the_systems_and_the_code_says_there_is_one() {
+        let off =
+            info(false, || Some("pkexec (polkit), which asks for the password, is not installed".into()), || false);
+        let json = serde_json::to_value(&off).unwrap();
+        assert_eq!((json["available"].clone(), json["reason_code"].clone()), (false.into(), "unavailable".into()));
+        assert!(json["reason"].as_str().unwrap().contains("pkexec"));
+        let on = serde_json::to_value(info(false, || None, || true)).unwrap();
+        assert_eq!(
+            (on["available"].clone(), on["reason"].clone(), on["reason_code"].clone()),
+            (true.into(), serde_json::Value::Null, serde_json::Value::Null)
+        );
+        assert_eq!(on["leftover"], true);
+    }
+
+    #[test]
+    fn every_command_that_starts_or_cleans_a_recording_refuses_in_the_store_first() {
+        assert_eq!(refuse_in_store(true), Err(NOT_FROM_STORE.to_string()));
+        assert_eq!(refuse_in_store(false), Ok(()));
+        let source = include_str!("usb_record.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        // The recorder is started or cleaned up in two places only, and each asks the refusal before it
+        // takes the recording's state or runs anything.
+        assert_eq!(code.matches("record::start(").count(), 1);
+        assert_eq!(code.matches("record::clean_leftover(").count(), 1);
+        for (call, state) in
+            [("record::start(", "lock(&state.current)"), ("record::clean_leftover(", "lock(&state.current)")]
+        {
+            let at = code.find(call).unwrap();
+            let function = &code[..at];
+            let refusal = function.rfind("refuse_in_store(crate::store::packaged())?;").expect(call);
+            let taken = function.rfind(state).expect(call);
+            assert!(refusal < taken, "{call}: the state is taken before the Store is refused");
+        }
     }
 
     #[test]
