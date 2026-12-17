@@ -874,7 +874,8 @@ impl Devices for Connected<'_> {
         let in_doubt = match change {
             Change::LogitechMemory { .. } => manager.mouse().is_ok_and(|w| w.in_doubt()),
             Change::G300 { .. } => manager.g300().is_ok_and(|w| w.in_doubt()),
-            Change::Peripheral { key, .. } => manager.peripheral(key).is_ok_and(|w| w.in_doubt()),
+            // Every unit of the model: the one the note is about may not be the first.
+            Change::Peripheral { key, .. } => manager.peripherals_with_key(key).iter().any(|w| w.in_doubt()),
             Change::LogitechReceiver { receiver_id, slot, .. } => {
                 manager.logitech(*receiver_id, *slot).is_ok_and(|w| w.in_doubt())
             }
