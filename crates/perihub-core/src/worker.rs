@@ -2,7 +2,7 @@
 //! and the interface never overlap on the same HID connection.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
@@ -19,13 +19,17 @@ type Job<T> = Box<dyn FnOnce(&mut T) + Send>;
 pub struct Worker<T> {
     tx: Sender<Job<T>>,
     alive: Arc<AtomicBool>,
+    id: u64,
 }
 
 impl<T> Clone for Worker<T> {
     fn clone(&self) -> Self {
-        Self { tx: self.tx.clone(), alive: self.alive.clone() }
+        Self { tx: self.tx.clone(), alive: self.alive.clone(), id: self.id }
     }
 }
+
+/// The ids of the device threads started since PeriHub started: never 0, never given twice.
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -80,7 +84,13 @@ impl<T: DeviceTask> Worker<T> {
                 }
             })
             .expect("failed to start the device thread");
-        Self { tx, alive }
+        Self { tx, alive, id: NEXT_ID.fetch_add(1, Ordering::Relaxed) }
+    }
+
+    /// This device thread, among all those started since PeriHub started: the same id means the same connection to
+    /// the same physical device (a device unplugged and plugged back gets a new thread). Never kept across a restart.
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     /// Both handles talk to the same thread.
@@ -188,6 +198,8 @@ mod tests {
             "invalid value: refused"
         );
         assert!(worker.is_alive() && worker.same(&worker.clone()));
+        assert_eq!(worker.id(), worker.clone().id());
+        assert_ne!(worker.id(), Worker::spawn("test-order-other", Fake::default()).id(), "one id per device thread");
     }
 
     #[test]
