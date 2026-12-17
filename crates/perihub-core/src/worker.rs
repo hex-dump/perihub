@@ -210,6 +210,11 @@ impl<T: DeviceTask> Worker<T> {
                 // left, so that its end (which uncounts it) cannot come first.
                 load.in_doubt.fetch_add(1, Ordering::SeqCst);
                 if state.compare_exchange(STARTED, LEFT, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+                    // Its answer may have come between the timeout and now (sent just before the request ends): then
+                    // it is no request in doubt, and its end uncounts it.
+                    if let Ok(result) = reply_rx.try_recv() {
+                        return result;
+                    }
                     log::warn!(
                         "a request is still running on the device after {} s: nothing else is sent until it ends",
                         timeout.as_secs()
