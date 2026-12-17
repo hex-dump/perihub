@@ -1672,6 +1672,8 @@ const KNOWN_ERRORS: [RegExp, MessageKey][] = [
   [/permission denied|access is denied|access denied/i, "shell.error.permission"],
   [/device or resource busy|resource busy|already in use|sharing violation/i, "shell.error.busyOther"],
   [/turned off or asleep/i, "shell.error.asleep"],
+  [/may still finish/i, "shell.error.unconfirmed"],
+  [/still finishing an earlier request/i, "shell.error.busy"],
   [/did not respond in time|timed out|timeout/i, "shell.error.timeout"],
   [/device not connected|no such device|not connected/i, "shell.error.notConnected"],
   [/different device answers/i, "shell.error.differentDevice"],

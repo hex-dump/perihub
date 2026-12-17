@@ -9,24 +9,29 @@
   <main id="main" tabindex="-1">
     <section class="device-top">
       <div class="wrap">
-        <h1>Press kit</h1>
-        <p class="lead">For writing or making a video about PeriHub: descriptions you can copy, the facts, what has been tested and what has not, and the pictures at full size. Questions go to <a href="mailto:perihub.app@outlook.com">perihub.app@outlook.com</a>.</p>
-        <nav class="press-jump" aria-label="On this page">
-          <ul>
-            <li><a href="#describe">Descriptions</a></li>
-            <li><a href="#facts">Facts</a></li>
-            <li><a href="#tested">What is tested</a></li>
-            <li><a href="#different">What is different</a></li>
-            <li><a href="#pictures">Pictures</a></li>
-            <li><a href="#author">Author and contact</a></li>
-          </ul>
-        </nav>
+        <div class="press-intro">
+          <div>
+            <h1>Press kit</h1>
+            <p class="lead">Copy a description, verify device support or download full-size screenshots. For interviews, contact <a href="mailto:perihub.app@outlook.com">perihub.app@outlook.com</a>.</p>
+            <nav class="press-jump" aria-label="On this page">
+              <ul>
+                <li><a href="#describe">Descriptions</a></li>
+                <li><a href="#facts">Facts</a></li>
+                <li><a href="#tested">What is tested</a></li>
+                <li><a href="#different">What is different</a></li>
+                <li><a href="#pictures">Pictures</a></li>
+                <li><a href="#author">Contact</a></li>
+              </ul>
+            </nav>
+          </div>
+          <a href="#pictures"><img src="screenshots/keyboard-lighting.png" width="1160" height="780" alt="View PeriHub screenshots and logo"></a>
+        </div>
       </div>
     </section>
 
     <section class="section" id="describe">
       <div class="wrap">
-        <h2>Describe it in one sentence, or in three paragraphs</h2>
+        <h2>About PeriHub</h2>
         <div class="blurbs">
           <div class="blurb">
             <div class="blurb-bar">
@@ -57,7 +62,7 @@
             <div class="blurb-text">
               <p>PeriHub is a free, open-source app for gaming mice and keyboards, for Windows and Linux. It takes the place of the makers' own apps, such as Logitech G HUB, SteelSeries GG, Corsair iCUE and Razer Synapse, with one window for lighting, DPI, polling rate, buttons, key remapping and macros, and it can switch profiles when a game comes into focus.</p>
               <p>On Logitech G mice whose memory format has been confirmed, profiles, DPI levels, buttons and macros are written into the mouse itself, so they keep working with PeriHub closed or on another PC. It recognizes %%P_DEVICES%% mice and keyboards from %%P_BRANDS%% brands. %%P_SUPPORTED%% are tested on real hardware; most of the others are experimental or read-only until an owner sends a test report.</p>
-              <p>There is no account and no telemetry. PeriHub is written in Rust with Tauri and released under the MIT license.</p>
+              <p>Device settings work offline without an account. PeriHub collects no telemetry. PeriHub is written in Rust with Tauri and released under the MIT license.</p>
             </div>
           </div>
         </div>
@@ -81,7 +86,7 @@
               <li><a href="https://hex-dump.itch.io/perihub">itch.io</a></li>
             </ul>
           </dd></div>
-          <div><dt>Account and data</dt><dd>No account, no ads, no telemetry. The <a href="privacy.html">privacy policy</a> says what the site and the app handle.</dd></div>
+          <div><dt>Account and data</dt><dd>No account required, no ads, no telemetry. The <a href="privacy.html">privacy policy</a> says what the site and the app handle.</dd></div>
           <div><dt>Built with</dt><dd>Rust, Tauri and Svelte.</dd></div>
           <div><dt>Website</dt><dd><a href="./">hex-dump.github.io/perihub</a></dd></div>
         </dl>
@@ -125,7 +130,7 @@
         <ul class="rows press-rows">
           <li><h3>Settings live in the mouse</h3><p>On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons, G-Shift and macros are saved in the mouse's own memory. They keep working with PeriHub closed, and on a PC that has never seen it. The Apex 3 TKL keeps its key remapping the same way.</p></li>
           <li><h3>Several brands, one app</h3><p>Logitech, SteelSeries, Razer, Corsair, ASUS, Glorious and others in the same window, on Windows and on Linux, where the makers' apps are not available.</p></li>
-          <li><h3>Nothing to sign in to</h3><p>No account, no ads, no telemetry and no background service. With the window closed it waits in the tray.</p></li>
+          <li><h3>Offline configuration</h3><p>No account required, no ads, no telemetry and no background service. With the window closed it waits in the tray.</p></li>
           <li><h3>Open about its limits</h3><p>The level of each model is public, and so is <a href="./#limits">the list of what it does not do yet</a>, starting with macOS.</p></li>
         </ul>
       </div>

@@ -47,7 +47,7 @@ Perdeu o Logitech Gaming Software? O PeriHub lê os antigos G9, G500 e G700, mud
 Idioma
 
 @note
-<b>Aviso:</b> o PeriHub, ou seja, o aplicativo, e o restante do site estão em inglês. Esta página é a tradução fiel da <a href="%%EN%%">página original em inglês</a>: os mesmos fatos, os mesmos limites.
+<a href="%%EN%%">Página original em inglês</a>
 
 @copied
 Copiado
@@ -79,7 +79,7 @@ Menu
 @1e12a1dc Devices
 <a href="%%ROOT%%#devices">Dispositivos</a>
 
-@50805a62 Wanted: testers
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">Procuramos testadores</a>
 
 @f0ed56c1 Download

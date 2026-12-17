@@ -1,5 +1,6 @@
 // The brands and models PeriHub supports, from devices.generated.json (cargo xtask gen writes it
 // from the driver tables, and cargo xtask check fails when it is out of date).
+import { devices } from "../../../site/devices.json";
 import generated from "./devices.generated.json";
 import { t } from "./i18n/index.svelte";
 
@@ -7,6 +8,7 @@ export type Level = "supported" | "experimental" | "read_only" | "by_memory_form
 
 export interface DeviceModel {
   name: string;
+  closed?: boolean;
   kind: "mouse" | "keyboard" | "receiver";
   level: Level;
 }
@@ -66,7 +68,30 @@ export const LEVELS: { level: Level; label: string; note: string }[] = [
   },
 ];
 
-export const brands: DeviceBrand[] = generated.brands as DeviceBrand[];
+export const brands: DeviceBrand[] = generated.brands.map(({ brand, models }) => ({
+  brand, models: [...models] as DeviceModel[],
+}));
+
+// The public catalogue also includes standalone receivers and revision-specific IDs.
+const revisions = new Map<string, typeof devices>();
+for (const device of devices) {
+  if (device.kind === "receiver") {
+    const group = brands.find((b) => b.brand === device.brand);
+    if (group && !group.models.some((m) => m.name === device.name)) {
+      group.models.push({ name: device.name, kind: "receiver", level: device.level as Level });
+    }
+  }
+  for (const id of device.usb_ids) {
+    const key = id.toLowerCase().replace(":", "");
+    const entries = revisions.get(key) ?? [];
+    entries.push(device);
+    revisions.set(key, entries);
+  }
+}
+
+export function hardwareMatches(normalizedId: string) {
+  return revisions.get(normalizedId) ?? [];
+}
 
 /** The models of a brand at each level that has any, most supported first. */
 export function byLevel(models: DeviceModel[]) {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Every call the test does not set up stays pending, so the pages just wait.
@@ -471,7 +471,12 @@ describe("Test report prompt", () => {
     await wait();
     (screen.getByRole("button", { name: "Test my device" }) as HTMLButtonElement).click();
     await wait();
-    expect(document.body.textContent).toContain("Pick the mouse, keyboard or receiver you want to test");
+    const choices = screen.getAllByRole("radio");
+    expect(choices.every((el) => el.getAttribute("aria-checked") === "false")).toBe(true);
+    choices[0].focus();
+    await fireEvent.keyDown(choices[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(choices[1]);
+    expect(choices[1].getAttribute("aria-checked")).toBe("true");
   });
 });
 

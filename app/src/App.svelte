@@ -340,7 +340,7 @@
     };
   });
   /** Smooth wheel scrolling on <main> (WebKitGTK's default wheel step is choppy). Respects prefers-reduced-motion. */
-  function smoothWheel(node: HTMLElement) {
+  function smoothWheel(node: HTMLElement, _route: string) {
     let target = node.scrollTop;
     let current = node.scrollTop;
     let raf = 0;
@@ -397,6 +397,12 @@
     node.addEventListener("wheel", onWheel, { passive: false });
     node.addEventListener("scroll", onScroll, { passive: true });
     return {
+      // A new page starts at its title, even during a wheel animation.
+      update(_nextRoute: string) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = lastTime = target = current = 0;
+        node.scrollTop = 0;
+      },
       destroy() {
         node.removeEventListener("wheel", onWheel);
         node.removeEventListener("scroll", onScroll);
@@ -561,7 +567,6 @@
       </button>
     {/if}
 
-    <div class="grow"></div>
     <h3>{t("shell.nav.tools")}</h3>
     <button
       class:active={page === "wizard"}
@@ -586,6 +591,7 @@
       <Icon name="star" />
       <span class="name">{t("gameLighting.nav")}</span>
     </button>
+    <div class="grow"></div>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
       <!-- The update chip goes under the name: next to it, a long word (Aggiornamento, Atualização) ran out of the
@@ -598,7 +604,7 @@
     <Community />
   </nav>
 
-  <main use:smoothWheel>
+  <main use:smoothWheel={page + ":" + (tab ?? "")}>
     <div class="content">
       {#if prompt}
         <div class="notice info row confirm" role="region" aria-label={t("shell.prompt.region")}>
@@ -729,7 +735,7 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr);
+    grid-template-columns: clamp(200px, 18vw, 244px) minmax(0, 1fr);
     height: 100vh;
   }
 
@@ -737,17 +743,16 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 20px 12px 16px;
-    background: var(--panel);
+    padding: 20px 14px 16px;
+    background: var(--sidebar);
     border-right: 1px solid var(--line);
     overflow-y: auto;
     scroll-behavior: smooth;
   }
 
   nav h3 {
-    margin: 16px 10px 4px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    margin: 24px 10px 6px;
+    color: var(--accent-2);
   }
 
   nav .brand + h3 {
@@ -764,11 +769,13 @@
     text-align: left;
     background: transparent;
     border: 1px solid transparent;
-    padding: 10px 12px;
+    padding: 10px;
+    font-weight: 500;
     color: var(--muted);
   }
 
-  nav button:hover:not(:disabled) {
+  nav button:hover:not(:disabled),
+  nav button:focus-visible {
     background: var(--panel-2);
     border-color: transparent;
     color: var(--text);
@@ -776,22 +783,13 @@
 
   nav button.active,
   nav button.active:hover:not(:disabled) {
-    background: var(--panel-3);
+    background: var(--panel-2);
     border-color: var(--line-strong);
     color: var(--text);
   }
 
-  /* The page on screen: an edge in the accent. The icon stays in the text color, so the accent next to a
-     device's state never reads as that state. */
-  nav button.active::before {
-    content: "";
-    position: absolute;
-    left: -12px;
-    top: 10px;
-    bottom: 10px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
+  nav button.active > :global(svg) {
+    color: var(--accent);
   }
 
   nav button :global(svg) {
@@ -848,8 +846,9 @@
     align-items: center;
     gap: 10px;
     font-weight: 700;
-    font-size: 18px;
-    letter-spacing: -0.01em;
+    font-size: 22px;
+    letter-spacing: -0.04em;
+    margin-bottom: 10px;
     padding: 0 10px;
   }
 
@@ -859,6 +858,7 @@
   }
 
   main {
+    scroll-padding-bottom: var(--action-space, 12px);
     --pad-x: clamp(20px, 3vw, 44px);
     --pad-y: clamp(18px, 2.4vw, 32px);
     overflow-y: auto;
@@ -880,5 +880,12 @@
     .shell {
       grid-template-columns: 184px minmax(0, 1fr);
     }
+  }
+
+  @media (max-height: 740px) {
+    nav { padding: 10px; gap: 2px; }
+    nav h3, nav .brand + h3 { margin-top: 8px; padding-top: 6px; }
+    nav button { padding-block: 6px; }
+    main { --pad-y: 14px; }
   }
 </style>

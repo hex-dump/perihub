@@ -47,7 +47,7 @@ Logitech Gaming Software gitti mi? PeriHub eski G9, G500 ve G700 fareleri okur, 
 Dil
 
 @note
-<b>Not:</b> PeriHub, yani uygulama, ve sitenin geri kalanı İngilizcedir. Bu sayfa, <a href="%%EN%%">İngilizce özgün sayfanın</a> sadık bir çevirisidir: aynı bilgiler, aynı sınırlar.
+<a href="%%EN%%">İngilizce özgün sayfa</a>
 
 @copied
 Kopyalandı
@@ -79,7 +79,7 @@ Menü
 @1e12a1dc Devices
 <a href="%%ROOT%%#devices">Cihazlar</a>
 
-@50805a62 Wanted: testers
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">Test edenler aranıyor</a>
 
 @f0ed56c1 Download
