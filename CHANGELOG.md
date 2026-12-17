@@ -7,6 +7,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### Added
+- **A Community entry in the sidebar**, replacing "Support me": one entry at the bottom opens a small panel with two groups. "Community" has the link to the PeriHub Discord server and one to GitHub issues for reporting a bug or requesting a device; "Support PeriHub" keeps Buy me a coffee and Star on GitHub. Links open only on a click, and the texts are in every language.
 - **Simplified Chinese**: the interface, the tray menu and the notifications are translated into Simplified Chinese (`zh`), and the five alternative pages of the website have a Chinese translation (`site/i18n/zh.txt`). The texts that were still fixed in the interface (the QMK entry in the sidebar, the note after a failed USB recording on Windows, the G-key notice on Logitech devices) and fifteen messages from the backend that were shown as they came now go through the translation table; every language has the new keys.
 
 ### Fixed

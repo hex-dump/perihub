@@ -23,7 +23,7 @@
   import MouseTester from "./pages/MouseTester.svelte";
   import Icon from "./components/Icon.svelte";
   import Status from "./components/Status.svelte";
-  import Support from "./components/Support.svelte";
+  import Community from "./components/Community.svelte";
   import WhatsNewDialog from "./components/WhatsNewDialog.svelte";
   import type { ReleaseNotes } from "./lib/changelog";
   import { notesToShow } from "./lib/whatsNew";
@@ -595,7 +595,7 @@
         {#if updates.available}<span class="chip accent update">{t("shell.nav.update")}</span>{/if}
       </span>
     </button>
-    <Support />
+    <Community />
   </nav>
 
   <main use:smoothWheel>

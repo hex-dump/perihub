@@ -34,12 +34,14 @@ const TEST_FORM_URLS: &[&str] = &[
     "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
 ];
 
-/// The links of the Support entry in the sidebar, the GitHub Discussions feedback link, and the public pages the Game
+/// The links of the Support and Community entries in the sidebar, the GitHub Discussions feedback link, and the public pages the Game
 /// lighting page points to (SteelSeries' support articles on quitting and uninstalling GG, and the GameSense SDK).
 const SUPPORT_URLS: &[&str] = &[
     "https://buymeacoffee.com/hexdump1",
     "https://github.com/hex-dump/perihub",
     "https://github.com/hex-dump/perihub/discussions",
+    "https://github.com/hex-dump/perihub/issues",
+    "https://discord.gg/ZPCj57N6VP",
     "https://support.steelseries.com/hc/en-us/articles/42674673521037-Not-seeing-your-device-in-Engine",
     "https://support.steelseries.com/hc/en-us/articles/15253527314829-How-To-Fix-SteelSeries-GG-Not-Opening",
     "https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/sending-game-events.md",
@@ -1069,7 +1071,7 @@ pub fn app_open_test_form(url: String) -> CmdResult<()> {
     perihub_core::softmacro::inject::open_target(&url).map_err(|e| e.to_string())
 }
 
-/// Opens one of the two links of the Support entry in the browser. Those exact addresses only.
+/// Opens one of the links of the Support and Community entries in the browser. Those exact addresses only.
 #[tauri::command]
 pub fn app_open_support_link(url: String) -> CmdResult<()> {
     if !SUPPORT_URLS.contains(&url.as_str()) {
