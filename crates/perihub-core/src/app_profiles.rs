@@ -63,6 +63,9 @@ struct State {
     /// Profile a rule activated on the mouse, and the profile to go back to afterwards.
     mouse: Option<u8>,
     mouse_before: Option<u8>,
+    /// The product id of the mouse last seen, which `mouse_before` belongs to: it outlasts that mouse going away and
+    /// coming back (a mouse that sleeps behind its receiver keeps the profile a rule gave it), not another mouse.
+    mouse_product: Option<u16>,
     keyboard_connected: bool,
     mouse_connected: bool,
     /// When App profiles last asked the mouse anything (or it was opened behind its receiver), for
@@ -280,7 +283,10 @@ impl AppProfileEngine {
                 state.keyboard_connected = status.keyboard.is_some();
                 state.lighting = None;
             }
-            if state.mouse_connected != status.mouse.is_some() {
+            // Another mouse in its place (found in the same pass) starts from its own settings too.
+            let replaced =
+                status.mouse.as_ref().is_some_and(|m| state.mouse_product.is_some_and(|p| p != m.product_id));
+            if state.mouse_connected != status.mouse.is_some() || replaced {
                 changed = true;
                 // Lines a mouse that drops off its receiver up with the last switch (issue #124).
                 if state.mouse_connected
@@ -294,8 +300,13 @@ impl AppProfileEngine {
                 }
                 state.mouse_connected = status.mouse.is_some();
                 state.mouse = None;
-                state.mouse_before = None;
+                // The profile to go back to outlasts the same mouse going away and coming back: it kept the profile
+                // the rule gave it, and the app that lost the focus meanwhile must still give it back (issue #124).
                 if let Some(mouse) = &status.mouse {
+                    if state.mouse_product != Some(mouse.product_id) {
+                        state.mouse_before = None;
+                    }
+                    state.mouse_product = Some(mouse.product_id);
                     // The pause of a mouse that did not answer outlasts its going away and coming back (issue
                     // #124: it drops off the receiver and is opened again ten seconds later); another mouse
                     // starts without it.
@@ -372,7 +383,10 @@ impl AppProfileEngine {
     fn apply_mouse(&self, target: Option<u8>) -> Result<()> {
         let (before, asked, paused, focus_seen) = {
             let state = self.state.lock().unwrap();
-            if state.mouse == target || !state.mouse_connected {
+            // Nothing is applied, but a profile to go back to is still owed: the rule that gave it is gone and the
+            // mouse may still be on it (it came back from sleep on it, or its switch got there without an answer).
+            let owes_a_return = target.is_none() && state.mouse_before.is_some();
+            if (state.mouse == target && !owes_a_return) || !state.mouse_connected {
                 return Ok(());
             }
             (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen)
@@ -411,12 +425,16 @@ impl AppProfileEngine {
         // through the mouse's thread, which takes its turns on the receiver with everything else PeriHub sends.
         let mouse = self.manager.mouse()?;
         self.state.lock().unwrap().mouse_asked = Some(Instant::now());
+        // The profile the mouse was on, as soon as it is read: a switch that fails after that may still have got there.
+        let seen = Arc::new(Mutex::new(None));
+        let seen_by_mouse = Arc::clone(&seen);
         // It gives the profile to go back to later, and the switch it sent (from, to), if any.
         let result = mouse.call(move |m| {
             if over_receiver {
                 m.trace_requests_for(MOUSE_TRACE);
             }
             let active = m.active_profile()?;
+            *seen_by_mouse.lock().unwrap() = Some(active);
             // Back to the profile in use before the first rule, if it is still enabled.
             let go_back = |m: &mut crate::mouse::MouseTask| -> Result<Option<(u8, u8)>> {
                 if let Some(prev) = before.filter(|&prev| prev != active) {
@@ -442,6 +460,16 @@ impl AppProfileEngine {
                 None => Ok((None, go_back(m)?)),
             }
         });
+        if result.is_err() {
+            // Whether the switch got there is not known (see below): the profile to go back to is not lost with it.
+            let seen = *seen.lock().unwrap();
+            let mut state = self.state.lock().unwrap();
+            if let (Some(seen), Some(wanted), None) = (seen, target, state.mouse_before)
+                && seen != wanted
+            {
+                state.mouse_before = Some(seen);
+            }
+        }
         let (back, switched) = match result {
             Ok(done) => done,
             // The mouse stopped answering in the middle of it: whether the switch got there is not known, and
@@ -496,6 +524,9 @@ mod tests {
         requests: usize,
         /// It stops answering, as the mouse of issue #124 did in the middle of a switch.
         silent: bool,
+        /// The next profile switch gets there, but its answer is lost and the mouse is silent from then on: the
+        /// switch that PeriHub cannot tell from one that never arrived.
+        lose_select_reply: bool,
     }
 
     fn sim_mouse(enabled: &[bool]) -> (MouseTask, Arc<StdMutex<TestMouse>>) {
@@ -533,6 +564,7 @@ mod tests {
             list_reads: 0,
             requests: 0,
             silent: false,
+            lose_select_reply: false,
         }));
         let mouse = state.clone();
         let fake = FakeDevice::new(move |request| {
@@ -583,6 +615,11 @@ mod tests {
                         let active = [p[0], p[1]];
                         m.active = active;
                         m.selected.push(active);
+                        if m.lose_select_reply {
+                            m.lose_select_reply = false;
+                            m.silent = true;
+                            return vec![];
+                        }
                         vec![]
                     }
                     (feature::ONBOARD_PROFILES, 4) => m.active.to_vec(),
@@ -1118,6 +1155,77 @@ mod tests {
         assert!(engine.focus_changed(Some("a.exe".into())));
         std::thread::sleep(debounce + Duration::from_millis(200));
         assert_eq!(selected(), [[0, 2]], "the flip reached the mouse");
+    }
+
+    /// The mouse sleeps (or drops off its receiver) while an app with a rule has the focus, and wakes on the profile
+    /// the rule gave it: when the app loses the focus it still goes back to the profile it was on before the rule.
+    #[test]
+    fn a_mouse_that_comes_back_still_goes_back_to_its_own_profile() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            two_rules(),
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            MOUSE_PAUSE,
+        );
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+        let mut gone = status.clone();
+        gone.mouse = None;
+        engine.devices_changed(&gone);
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(None));
+        assert_eq!(
+            sim.lock().unwrap().selected,
+            [[0, 2], [0, 1]],
+            "left on the profile of the app that lost the focus"
+        );
+
+        // Another mouse that takes its place has nothing to go back to: it is left on the profile it came with.
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1], [0, 2]]);
+        engine.devices_changed(&gone);
+        assert!(engine.focus_changed(None));
+        let mut other = status.clone();
+        other.mouse.as_mut().unwrap().product_id += 1;
+        engine.devices_changed(&other);
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1], [0, 2]], "another mouse was switched");
+        assert!(engine.state.lock().unwrap().mouse_before.is_none());
+    }
+
+    /// A switch whose answer is lost may have got there: the profile the mouse was on before it is still the one to
+    /// go back to once the mouse answers again.
+    #[test]
+    fn a_switch_that_got_lost_halfway_is_still_taken_back() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            two_rules(),
+            Vec::new(),
+            Duration::from_millis(10),
+            Duration::ZERO,
+            Duration::from_millis(150),
+        );
+        engine.devices_changed(&status);
+        sim.lock().unwrap().lose_select_reply = true;
+        assert!(engine.focus_changed(Some("a.exe".into())));
+        wait_until(|| engine.state.lock().unwrap().mouse_paused_until.is_some());
+        assert!(engine.state.lock().unwrap().mouse_paused_until.is_some(), "the lost answer was not noticed");
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2]], "the switch got there");
+
+        // The mouse answers again, and the app that had the focus is gone.
+        sim.lock().unwrap().silent = false;
+        assert!(engine.focus_changed(None));
+        wait_until(|| sim.lock().unwrap().selected.len() >= 2);
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 1]], "left on the profile of a window that is gone");
     }
 
     #[test]
