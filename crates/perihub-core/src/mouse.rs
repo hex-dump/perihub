@@ -1124,9 +1124,9 @@ impl MouseTask {
         self.dev.write_sector(sector, data, &self.info.onboard)?;
         let back = self.dev.read_sector(sector, self.sector_size())?;
         if back != data {
+            // Not the folder: it holds the user's name, and this text goes to the interface and into reports.
             return Err(Error::Protocol(format!(
-                "sector {sector:#06x} read back differs from what was written (backup in {})",
-                crate::config::config_dir().join("backups").display()
+                "sector {sector:#06x} read back differs from what was written (the backup from before is in Backups…)"
             )));
         }
         Ok(())
@@ -2047,6 +2047,8 @@ mod tests {
         gone: Arc<AtomicBool>,
         /// Goes away once this many sectors were written, before the sector is read back.
         asleep_after_writes: Option<usize>,
+        /// Sector writes are accepted and not stored: the read-back differs.
+        forgets_writes: bool,
         /// The transport panics once this many sectors were written (see `panic_now`).
         panic_after_writes: Option<usize>,
         /// Set once the sector counted by `panic_after_writes` is written: the connection panics when it answers,
@@ -2114,6 +2116,7 @@ mod tests {
                 onboard_extra: Vec::new(),
                 gone: Arc::default(),
                 asleep_after_writes: None,
+                forgets_writes: false,
                 panic_after_writes: None,
                 panic_now: false,
                 sw_led_info: Vec::new(),
@@ -2294,7 +2297,10 @@ mod tests {
                 }
                 (feature::ONBOARD_PROFILES, 8) => {
                     let (sector, length, data) = self.writing.take().ok_or(INVALID_ARGUMENT)?;
-                    self.user[sector as usize] = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
+                    let data = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
+                    if !self.forgets_writes {
+                        self.user[sector as usize] = data;
+                    }
                     self.written.push(sector);
                     if self.asleep_after_writes == Some(self.written.len()) {
                         self.gone.store(true, Ordering::SeqCst);
@@ -3676,6 +3682,22 @@ mod tests {
             assert!(!task.pending_undo_path().exists() && !task.info.pending_undo, "{case}");
             forget_test_files();
         }
+    }
+
+    /// The error of a write the mouse does not keep goes to the interface, and from there into reports: it never
+    /// names the folder of the backups, which holds the user's name (the backup's id is all the log shows).
+    #[test]
+    fn a_write_that_does_not_read_back_is_reported_without_the_path_of_the_backups() {
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        sim.lock().unwrap().forgets_writes = true;
+        let state = task.state().unwrap();
+        let error = task.save_profile(2, &edited(&state, 2)).unwrap_err().to_string();
+        assert!(error.contains("read back differs from what was written"), "{error}");
+        let folder = config::config_dir();
+        let user = folder.to_string_lossy();
+        assert!(!error.contains(user.as_ref()), "the error names a folder of the user's: {error}");
+        assert!(error.contains("Backups"), "it does not say where the backup is: {error}");
+        forget_test_files();
     }
 
     #[test]
