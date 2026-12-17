@@ -1007,6 +1007,76 @@ mod tests {
         assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
     }
 
+    fn two_rules() -> AppProfiles {
+        AppProfiles {
+            enabled: true,
+            rules: vec![
+                AppRule { app: "a.exe".into(), lighting: None, mouse_profile: Some(2) },
+                AppRule { app: "b.exe".into(), lighting: None, mouse_profile: Some(3) },
+            ],
+        }
+    }
+
+    /// Issue #124: a run of focus changes, however fast, ends on the profile of the last window, a flip that
+    /// settles back where it started sends nothing, and a window that goes away gives the mouse its own profile back.
+    #[test]
+    fn rapid_focus_changes_end_on_the_profile_of_the_last_window() {
+        let (task, sim) = sim_mouse(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_debounce(manager, two_rules(), Vec::new(), Duration::from_millis(100));
+        engine.devices_changed(&status);
+        let selected = || sim.lock().unwrap().selected.clone();
+        let settle = || std::thread::sleep(Duration::from_millis(300));
+
+        // A, B, A: the mouse is asked for profile 2 once, and never for 3.
+        for app in ["a.exe", "b.exe", "a.exe"] {
+            assert!(engine.focus_changed(Some(app.into())));
+        }
+        wait_until(|| !selected().is_empty());
+        settle();
+        assert_eq!(selected(), [[0, 2]]);
+
+        // A, B, no window, B: ends on B's profile, with one switch.
+        for app in [Some("b.exe"), None, Some("b.exe")] {
+            assert!(engine.focus_changed(app.map(String::from)));
+        }
+        wait_until(|| selected().len() >= 2);
+        settle();
+        assert_eq!(selected(), [[0, 2], [0, 3]]);
+
+        // B goes away for good: the profile in use before the first rule comes back.
+        assert!(engine.focus_changed(None));
+        wait_until(|| selected().len() >= 3);
+        settle();
+        assert_eq!(selected(), [[0, 2], [0, 3], [0, 1]]);
+    }
+
+    /// The mouse goes away while the app in focus changes and comes back: it gets the profile of the app in focus
+    /// then, whichever profile it comes back on.
+    #[test]
+    fn a_mouse_unplugged_during_a_focus_change_gets_the_profile_of_the_last_window() {
+        for comes_back_on in [[0u8, 2u8], [0, 1]] {
+            let (task, sim) = sim_mouse(&[true, true, true, true, false]);
+            let manager = Manager::with_mouse_for_test(task);
+            let status = manager.status();
+            let engine = AppProfileEngine::with_debounce(manager, two_rules(), Vec::new(), Duration::ZERO);
+            engine.devices_changed(&status);
+            assert!(engine.focus_changed(Some("a.exe".into())));
+            assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+            let mut gone = status.clone();
+            gone.mouse = None;
+            engine.devices_changed(&gone);
+            assert!(engine.focus_changed(Some("b.exe".into())), "nothing can be sent to a mouse that is not there");
+            assert_eq!(sim.lock().unwrap().selected, [[0, 2]]);
+
+            sim.lock().unwrap().active = comes_back_on;
+            engine.devices_changed(&status);
+            assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 3]], "back on {comes_back_on:?}");
+        }
+    }
+
     #[test]
     fn dropping_engine_stops_debouncer_without_leaking_strong_ref() {
         let (task, _sim) = sim_mouse(&[true, true, false, false, false]);
