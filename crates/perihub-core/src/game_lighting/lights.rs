@@ -15,6 +15,10 @@ use crate::peripheral::{BlindValue, PeripheralInfo, task::PeripheralTask};
 use crate::sync::LockExt;
 use crate::worker::Worker;
 
+/// How long giving a device back waits for a request in doubt on it to end (see [`Worker::settle`]): such a request
+/// refuses the next ones, and the game's lighting would stay on the device, also after PeriHub quits.
+const GIVE_BACK_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Whether SteelSeries GG or Engine is on this computer now, by what the detection finds.
 pub fn gg_now() -> GgState {
     GgState::of(crate::conflicts::steelseries_gg_installed(), crate::conflicts::steelseries_gg_running())
@@ -169,6 +173,7 @@ impl Lights for ManagerLights {
         let Some(taken) = self.taken.lock_recover().remove(key) else { return Ok(()) };
         match taken {
             Taken::Keyboard(worker) if worker.is_alive() => {
+                worker.settle(GIVE_BACK_SETTLE);
                 worker.call(move |k| k.end_game_lighting(restore))?;
             }
             Taken::Peripheral(worker, back) => {
@@ -176,6 +181,7 @@ impl Lights for ManagerLights {
                     self.spoiled.lock_recover().insert(key.into());
                     return Ok(());
                 }
+                worker.settle(GIVE_BACK_SETTLE);
                 let info = worker.call(move |p| match back {
                     Back::Choice(id, name) => p.set_blind(id, &BlindValue::Choice(name.into())),
                     Back::Resend(id, value) => p.set_blind(id, &value),
@@ -186,6 +192,7 @@ impl Lights for ManagerLights {
                 }
             }
             Taken::Corsair(worker, product_id, previous) if restore && worker.is_alive() => {
+                worker.settle(GIVE_BACK_SETTLE);
                 let info = worker.call(move |t| match previous {
                     Some(color) => t.set_lighting(color),
                     None => t.turn_off_lighting(),

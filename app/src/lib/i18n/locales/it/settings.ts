@@ -179,7 +179,7 @@ export default {
   "settings.wizard.hidden": "Dati nascosti prima della condivisione:",
   "settings.wizard.hiddenList": " {list}. Qui sotto appaiono come [user], [id hidden] e simili.",
   "settings.wizard.nothingPrivate": "PeriHub non ha trovato dati privati da nascondere in questo rapporto.",
-  "settings.wizard.lead": "Scegli il mouse, la tastiera o il ricevitore da provare. PeriHub lo legge e ti mostra il contenuto del rapporto. Poi «Invia a GitHub» apre la segnalazione per te, oppure si apre il modulo su GitHub; in entrambi i casi serve un account GitHub gratuito. Nulla viene inviato prima che tu prema «Invia a GitHub» o Submit.",
+  "settings.wizard.lead": "Scegli un dispositivo. PeriHub legge le impostazioni e ti mostra il rapporto. Per inviarlo servono un account GitHub e la tua conferma.",
   "settings.wizard.looking": "Ricerca dei dispositivi…",
   "settings.wizard.noDevice": "PeriHub non ha trovato dispositivi. Se il tuo è collegato, collegalo direttamente al computer senza usare hub o dock e attendi qualche secondo.",
   "settings.wizard.devices": "Dispositivi",

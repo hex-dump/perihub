@@ -18,7 +18,7 @@ use serde::Serialize;
 use crate::feature_reports::{self, FeatureRead, Outcome};
 use crate::hid_descriptor::{self, TopCollection};
 use crate::hidpp::{direct, models, receiver};
-use crate::{corsair, g300, peripheral};
+use crate::{corsair, g300, peripheral, usbcap};
 
 const STEELSERIES: u16 = 0x1038;
 /// The Apex 3 TKL, and the Apex 3, which PeriHub recognizes and names without opening it.
@@ -107,7 +107,10 @@ impl Entry {
             BusType::Bluetooth => "Bluetooth",
             _ => return None,
         };
-        let text = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
+        // The serial number is never kept: it only finds itself again in the names and the reports.
+        let text = |s: Option<&str>| {
+            s.map(str::trim).filter(|s| !s.is_empty()).map(|s| hide_in_text(s.to_owned(), d.serial_number()))
+        };
         Some(Self {
             vendor_id: d.vendor_id(),
             product_id: d.product_id(),
@@ -157,7 +160,8 @@ pub fn entries(api: &HidApi, cache: &mut DetailsCache, features: bool) -> Vec<En
                     && entry.collection.usage_page != 0x0B
                     && !is_headset_name(entry.product.as_deref())
                 {
-                    details.features = Some(read_features(api, d, details.descriptor.as_deref()));
+                    let read = read_features(api, d, details.descriptor.as_deref());
+                    details.features = Some(hide_serial(read, d.serial_number()));
                 }
                 entry.details = details.clone();
                 seen.push(path);
@@ -230,6 +234,36 @@ pub(crate) fn read_sysfs(class_dir: &Path, node_path: &str) -> NodeDetails {
         .and_then(|usb| std::fs::read_to_string(usb.join("bNumInterfaces")).ok())
         .and_then(|n| n.trim().parse().ok());
     NodeDetails { descriptor, usb_interfaces, features: None }
+}
+
+/// What `read` holds, with the unit's serial number (the one the system lists the device under) written
+/// as `xx`. A feature report is whatever the device keeps in it: some put their serial number in a
+/// "device information" report, and the bytes of a report go into the public issue as they are.
+pub fn hide_serial(mut read: FeatureRead, serial: Option<&str>) -> FeatureRead {
+    let Some(serial) = serial else { return read };
+    for report in &mut read.reports {
+        let Some(bytes) = report.hex.as_deref().and_then(bytes_of) else { continue };
+        let found = usbcap::serial::find(&bytes, serial);
+        if !found.is_empty() {
+            report.hex = Some(usbcap::serial::hex_hiding(&bytes, &found));
+        }
+    }
+    read
+}
+
+/// `text` (a name the device gave itself), with the unit's serial number written as `xx`.
+pub fn hide_in_text(text: String, serial: Option<&str>) -> String {
+    match serial.map(str::trim) {
+        Some(serial) if usbcap::serial::tells_units_apart(serial) => text.replace(serial, "xx"),
+        _ => text,
+    }
+}
+
+fn bytes_of(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect()
 }
 
 /// A device PeriHub opens, or names, by itself: it has its own entry in the interface already. On
@@ -504,6 +538,24 @@ mod tests {
         let json = serde_json::to_value(&devices[0]).unwrap();
         assert_eq!(json["feature_reports"][1]["outcome"], "not_opened");
         assert_eq!(json["feature_reports"][0]["reports"][0]["hex"], "200102");
+    }
+
+    /// Review: a "serial number" that is the device's own name (cheap devices point iSerialNumber at the product string)
+    /// tells no unit apart, yet it erases the name of the device in the request, and the same text in its feature reports.
+    #[test]
+    fn review_a_serial_number_that_is_the_product_name_does_not_erase_the_name() {
+        assert_eq!(hide_in_text("USB Gaming Mouse".into(), Some("USB Gaming Mouse")), "USB Gaming Mouse");
+        assert_eq!(hide_in_text("Wireless Receiver".into(), Some("Receiver")), "Wireless Receiver");
+    }
+
+    /// hidapi's list cannot be faked here: the one place the serial number is read (`DeviceInfo`) must
+    /// pass what it lists through the two filters.
+    #[test]
+    fn what_hidapi_lists_goes_through_the_serial_filters() {
+        let source = include_str!("report_devices.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        assert!(code.contains("hide_in_text(s.to_owned(), d.serial_number())"), "names");
+        assert!(code.contains("hide_serial(read, d.serial_number())"), "feature reports");
     }
 
     #[cfg(target_os = "linux")]

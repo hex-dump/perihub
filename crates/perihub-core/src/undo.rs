@@ -86,22 +86,29 @@ impl Undo {
         self.at.is_some()
     }
 
-    /// The countdown has run out: time to undo.
+    /// The countdown has run out: time to undo. Not while read-only mode is on: nothing can be sent then, and an undo
+    /// that was tried anyway would be given up (see [`Self::begin`]) with the change still in the device. It stays
+    /// due, and goes through at the first look after the mode is off.
     pub fn due(&self) -> bool {
-        self.at.is_some_and(|at| Instant::now() >= at)
+        self.at.is_some_and(|at| Instant::now() >= at) && !crate::writes::read_only()
     }
 
-    /// How long a device thread may wait before it looks again: `longest`, or less if the countdown ends sooner.
+    /// How long a device thread may wait before it looks again: `longest`, or less if the countdown ends sooner. A
+    /// countdown that ran out in read-only mode does not make it spin: it looks again after `longest`.
     pub fn wait(&self, longest: Duration) -> Duration {
         match self.at {
-            Some(at) => longest.min(at.saturating_duration_since(Instant::now())),
+            Some(at) => {
+                let left = at.saturating_duration_since(Instant::now());
+                if left.is_zero() && crate::writes::read_only() { longest } else { longest.min(left) }
+            }
             None => longest,
         }
     }
 
     /// The backup an undo puts back. The countdown stops: an undo that fails is not tried again by itself, but the
-    /// mark stays for the next opening.
+    /// mark stays for the next opening. In read-only mode nothing is begun, and the countdown goes on.
     pub fn begin(&mut self) -> Result<String> {
+        crate::writes::refuse_if_read_only()?;
         self.at = None;
         self.backup.clone().ok_or_else(|| Error::Invalid("nothing to undo".into()))
     }
@@ -186,6 +193,27 @@ mod tests {
         assert!(undo.keep());
         assert!(!undo.counting_down() && !undo.mark_path().exists());
         assert!(!undo.keep(), "kept already");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Read-only mode goes on during the countdown: the undo cannot be sent, so it is not tried (and not given up) until
+    /// the mode is off, and a device thread does not spin on a countdown that has run out.
+    #[test]
+    fn an_undo_that_runs_out_in_read_only_mode_waits_for_it_to_go_off() {
+        let dir = folder("read-only");
+        let mut undo = Undo::new(dir.clone());
+        let id = now_id("profile1");
+        undo.arm(id.clone(), &[]).unwrap();
+        undo.expire();
+        {
+            let _read_only = crate::writes::test::read_only_mode();
+            assert!(!undo.due(), "an undo is not tried while nothing can be sent");
+            assert_eq!(undo.wait(Duration::from_secs(2)), Duration::from_secs(2), "the thread would spin");
+            assert!(matches!(undo.begin(), Err(Error::ReadOnly)));
+            assert!(undo.counting_down() && undo.mark_path().exists(), "the undo was given up");
+        }
+        assert!(undo.due());
+        assert_eq!(undo.begin().unwrap(), id);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

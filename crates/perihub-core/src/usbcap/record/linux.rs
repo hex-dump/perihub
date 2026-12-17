@@ -65,6 +65,8 @@ struct SysDevice {
     bus: u16,
     address: u16,
     descriptors: Vec<u8>,
+    /// What sysfs says of its serial number: only to find it again in the recording and hide it.
+    serial: Option<String>,
 }
 
 fn find(vendor_id: u16, product_id: u16) -> Vec<SysDevice> {
@@ -84,7 +86,7 @@ fn find(vendor_id: u16, product_id: u16) -> Vec<SysDevice> {
         }
         if let (Some(bus), Some(address)) = (dec("busnum"), dec("devnum")) {
             let descriptors = std::fs::read(dir.join("descriptors")).unwrap_or_default();
-            found.push(SysDevice { bus, address, descriptors });
+            found.push(SysDevice { bus, address, descriptors, serial: read("serial").filter(|s| !s.is_empty()) });
         }
     }
     found.sort_by_key(|d| (d.bus, d.address));
@@ -141,6 +143,7 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
         usb_descriptors: Some(first.descriptors.clone()).filter(|d| !d.is_empty()),
         report_descriptors: request.report_descriptors,
         others: None,
+        serial: devices.iter().find_map(|d| d.serial.clone()),
     };
     events(Event::Status("Waiting for your password…".into()));
     let mut child = Command::new("pkexec")

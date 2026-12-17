@@ -32,7 +32,7 @@
   import type { MissingStep } from "./lib/testHistory";
   import logo from "../icon.svg";
   import { logInterfaceError } from "./lib/interfaceErrors";
-  import { handOverUnfinished, unfinishedText, type UnfinishedResult } from "./lib/saveTest";
+  import { handOverUnfinished, unfinishedText, valueText, type UnfinishedResult } from "./lib/saveTest";
 
   type Page =
     | "keyboard"
@@ -283,14 +283,41 @@
   // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): PeriHub puts its old
   // value back as soon as its device is there, also with no window (save_test.rs), and keeps what it did for this
   // window to say, in a notice each, until it is closed.
-  let unfinished = $state<{ id: number; kind: "ok" | "warn" | "error"; text: string }[]>([]);
+  type Recovery = {
+    id: number;
+    result: UnfinishedResult;
+    busy: boolean;
+    error: string | null;
+  };
+  let unfinished = $state<Recovery[]>([]);
   let unfinishedId = 0;
   function showUnfinished(results: UnfinishedResult[]) {
-    for (const r of results) {
-      const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" ? "error" : "warn";
-      unfinished = [...unfinished, { id: ++unfinishedId, kind, text: unfinishedText(r) }];
+    for (const result of results) {
+      // A reconnect can replace a pending decision with an automatic recovery.
+      unfinished = unfinished.filter((n) => n.result.test.at !== result.test.at ||
+        JSON.stringify(n.result.test.change) !== JSON.stringify(result.test.change));
+      unfinished.push({ id: ++unfinishedId, result, busy: false, error: null });
     }
   }
+
+  async function resolveTest(n: Recovery, restore: boolean) {
+    if (n.busy || n.result.kind !== "failed" || !n.result.held) return;
+    if (restore && (readOnly.on || n.result.held.reason === "otherUnit")) return;
+    n.busy = true;
+    n.error = null;
+    try {
+      const change = $state.snapshot(n.result.test.change);
+      const result = restore ? await api.saveTestRestore(change) : await api.saveTestDrop(change);
+      if (!unfinished.some((x) => x.id === n.id)) return;
+      unfinished = unfinished.filter((x) => x.id !== n.id);
+      if (result) showUnfinished([result]);
+    } catch (e) {
+      n.error = errorText(e);
+    } finally {
+      n.busy = false;
+    }
+  }
+
   // The tray and the notifications have no window of their own to read the language from: tell them
   // at start and whenever it changes (they keep it for the next start).
   $effect(() => {
@@ -340,7 +367,7 @@
     };
   });
   /** Smooth wheel scrolling on <main> (WebKitGTK's default wheel step is choppy). Respects prefers-reduced-motion. */
-  function smoothWheel(node: HTMLElement) {
+  function smoothWheel(node: HTMLElement, _route: string) {
     let target = node.scrollTop;
     let current = node.scrollTop;
     let raf = 0;
@@ -397,6 +424,12 @@
     node.addEventListener("wheel", onWheel, { passive: false });
     node.addEventListener("scroll", onScroll, { passive: true });
     return {
+      // A new page starts at its title, even during a wheel animation.
+      update(_nextRoute: string) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = lastTime = target = current = 0;
+        node.scrollTop = 0;
+      },
       destroy() {
         node.removeEventListener("wheel", onWheel);
         node.removeEventListener("scroll", onScroll);
@@ -561,7 +594,6 @@
       </button>
     {/if}
 
-    <div class="grow"></div>
     <h3>{t("shell.nav.tools")}</h3>
     <button
       class:active={page === "wizard"}
@@ -586,6 +618,7 @@
       <Icon name="star" />
       <span class="name">{t("gameLighting.nav")}</span>
     </button>
+    <div class="grow"></div>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
       <!-- The update chip goes under the name: next to it, a long word (Aggiornamento, Atualização) ran out of the
@@ -598,7 +631,7 @@
     <Community />
   </nav>
 
-  <main use:smoothWheel>
+  <main use:smoothWheel={page + ":" + (tab ?? "")}>
     <div class="content">
       {#if prompt}
         <div class="notice info row confirm" role="region" aria-label={t("shell.prompt.region")}>
@@ -610,9 +643,20 @@
         </div>
       {/if}
       {#each unfinished as n (n.id)}
-        <div class="notice row save-test-unfinished {n.kind}" role={n.kind === "ok" ? "status" : "alert"}>
-          <span class="grow">{n.text}</span>
-          <button class="tiny" onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
+        {@const r = n.result}
+        {@const held = r.kind === "failed" && r.held}
+        {@const kind = r.kind === "restored" || r.kind === "already" ? "ok" : r.kind === "failed" && !held ? "error" : "warn"}
+        <div class="notice row save-test-unfinished {kind}" role={kind === "ok" ? "status" : "alert"}>
+          <span class="grow">{unfinishedText(r)}{#if n.error} {n.error}{/if}</span>
+          {#if held}
+            {#if held.reason !== "otherUnit"}
+              <button class="tiny" disabled={n.busy || readOnly.on} onclick={() => resolveTest(n, true)}>
+                {t("shell.saveTest.putBack", { from: valueText({ change: r.test.change, visual: false }, r.test.from) })}
+              </button>
+            {/if}
+            <button class="tiny" disabled={n.busy} onclick={() => resolveTest(n, false)}>{t("shell.saveTest.leave")}</button>
+          {/if}
+          <button class="tiny" disabled={n.busy} onclick={() => (unfinished = unfinished.filter((x) => x.id !== n.id))}>{t("shell.close")}</button>
         </div>
       {/each}
       {#if openNotice()}
@@ -729,7 +773,7 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr);
+    grid-template-columns: clamp(200px, 18vw, 244px) minmax(0, 1fr);
     height: 100vh;
   }
 
@@ -737,17 +781,16 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 20px 12px 16px;
-    background: var(--panel);
+    padding: 20px 14px 16px;
+    background: var(--sidebar);
     border-right: 1px solid var(--line);
     overflow-y: auto;
     scroll-behavior: smooth;
   }
 
   nav h3 {
-    margin: 16px 10px 4px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    margin: 24px 10px 6px;
+    color: var(--accent-2);
   }
 
   nav .brand + h3 {
@@ -764,11 +807,13 @@
     text-align: left;
     background: transparent;
     border: 1px solid transparent;
-    padding: 10px 12px;
+    padding: 10px;
+    font-weight: 500;
     color: var(--muted);
   }
 
-  nav button:hover:not(:disabled) {
+  nav button:hover:not(:disabled),
+  nav button:focus-visible {
     background: var(--panel-2);
     border-color: transparent;
     color: var(--text);
@@ -776,22 +821,13 @@
 
   nav button.active,
   nav button.active:hover:not(:disabled) {
-    background: var(--panel-3);
+    background: var(--panel-2);
     border-color: var(--line-strong);
     color: var(--text);
   }
 
-  /* The page on screen: an edge in the accent. The icon stays in the text color, so the accent next to a
-     device's state never reads as that state. */
-  nav button.active::before {
-    content: "";
-    position: absolute;
-    left: -12px;
-    top: 10px;
-    bottom: 10px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
+  nav button.active > :global(svg) {
+    color: var(--accent);
   }
 
   nav button :global(svg) {
@@ -848,8 +884,9 @@
     align-items: center;
     gap: 10px;
     font-weight: 700;
-    font-size: 18px;
-    letter-spacing: -0.01em;
+    font-size: 22px;
+    letter-spacing: -0.04em;
+    margin-bottom: 10px;
     padding: 0 10px;
   }
 
@@ -859,6 +896,7 @@
   }
 
   main {
+    scroll-padding-bottom: var(--action-space, 12px);
     --pad-x: clamp(20px, 3vw, 44px);
     --pad-y: clamp(18px, 2.4vw, 32px);
     overflow-y: auto;
@@ -880,5 +918,12 @@
     .shell {
       grid-template-columns: 184px minmax(0, 1fr);
     }
+  }
+
+  @media (max-height: 740px) {
+    nav { padding: 10px; gap: 2px; }
+    nav h3, nav .brand + h3 { margin-top: 8px; padding-top: 6px; }
+    nav button { padding-block: 6px; }
+    main { --pad-y: 14px; }
   }
 </style>

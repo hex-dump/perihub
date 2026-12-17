@@ -179,7 +179,7 @@ export default {
   "settings.wizard.hidden": "Ocultado antes de compartir:",
   "settings.wizard.hiddenList": " {list}. Más abajo aparecen como [user], [id hidden] y similares.",
   "settings.wizard.nothingPrivate": "PeriHub no encontró nada privado que ocultar en este informe.",
-  "settings.wizard.lead": "Elige el ratón, el teclado o el receptor que quieres probar. PeriHub lo lee y te muestra lo que contiene el informe. Después, «Enviar a GitHub» abre la incidencia por ti, o se abre el formulario en GitHub; en ambos casos hace falta una cuenta gratuita de GitHub. No se envía nada antes de que pulses «Enviar a GitHub» o Submit.",
+  "settings.wizard.lead": "Elige un dispositivo. PeriHub lee sus ajustes y te muestra el informe. Para enviarlo necesitas una cuenta de GitHub y debes confirmar el envío.",
   "settings.wizard.looking": "Buscando dispositivos…",
   "settings.wizard.noDevice": "PeriHub no encontró ningún dispositivo. Si el tuyo está conectado, enchúfalo directamente al ordenador (no a través de un hub ni de una base) y espera unos segundos.",
   "settings.wizard.devices": "Dispositivos",

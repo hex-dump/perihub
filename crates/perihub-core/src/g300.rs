@@ -643,6 +643,8 @@ mod tests {
         slow_reads: usize,
         /// Writes are accepted but not stored.
         forgetful: bool,
+        /// Report 0xF0: the mouse's buttons change the active profile and the DPI level.
+        active: Vec<u8>,
     }
 
     impl Fake {
@@ -652,6 +654,7 @@ mod tests {
                 sent: Vec::new(),
                 slow_reads: 0,
                 forgetful: false,
+                active: ACTIVE.to_vec(),
             })))
         }
 
@@ -664,7 +667,7 @@ mod tests {
         fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
             let mut state = self.state();
             let data = match buf[0] {
-                0xF0 => ACTIVE.to_vec(),
+                0xF0 => state.active.clone(),
                 id @ 0xF3..=0xF5 => {
                     let i = (id - 0xF3) as usize;
                     match state.sent.iter().rev().find(|r| r[0] == id) {
@@ -843,6 +846,56 @@ mod tests {
         assert_eq!(fake.state().sent.len(), 2);
         assert!(!task.pending_undo_path().exists());
         assert_eq!(task.info.profiles[2].dpi_levels, [1000, 1000, 1000, 1000]);
+        forget(&task.backups);
+    }
+
+    /// The profile button of the mouse is pressed before the countdown runs out: the undo puts back the profile that was
+    /// saved, and only that one, whichever profile is active now.
+    #[test]
+    fn an_undo_after_a_change_of_profile_puts_the_backup_back_on_the_profile_it_was_saved_from() {
+        let fake = Fake::new();
+        let mut task = editable(&fake, "undo-after-switch");
+        let mut s = settings(1);
+        s.dpi_levels = vec![1000, 1250, 1500, 1750];
+        task.save(1, &s).unwrap();
+        assert_eq!(task.info.active_profile, 1);
+
+        // The user switches the mouse to profile 3, which PeriHub finds out when it asks.
+        fake.state().active = vec![0xF0, 0x22, 0x00, 0x00];
+        assert_eq!(task.info().unwrap().active_profile, 3);
+        task.undo.expire();
+        task.tick().unwrap();
+
+        let state = fake.state();
+        assert_eq!(state.profiles[0], bytes(P1), "profile 1 is not back");
+        assert_eq!((state.profiles[1].clone(), state.profiles[2].clone()), (bytes(P2), bytes(P3)));
+        // Two writes in all, the save and the undo, both to profile 1's report: nothing went onto another one.
+        assert_eq!(state.sent.iter().map(|r| r[0]).collect::<Vec<_>>(), [0xF3, 0xF3]);
+        drop(state);
+        assert_eq!(task.info.active_profile, 3);
+        assert!(!task.pending_undo_path().exists(), "the undo did not go through");
+        forget(&task.backups);
+    }
+
+    /// Read-only mode goes on during the countdown of a save: the undo that falls due is not sent, and goes through
+    /// when the mode is off.
+    #[test]
+    fn an_undo_that_falls_due_in_read_only_mode_waits_for_it_to_go_off() {
+        let fake = Fake::new();
+        let mut task = editable(&fake, "undo-read-only");
+        let mut s = settings(3);
+        s.dpi_levels = vec![1000, 1250, 1500, 1750];
+        task.save(3, &s).unwrap();
+        {
+            let _read_only = crate::writes::test::read_only_mode();
+            task.undo.expire();
+            task.tick().unwrap();
+            assert_eq!(fake.state().sent.len(), 1, "an undo was sent in read-only mode");
+            assert!(task.undo.counting_down() && task.pending_undo_path().exists(), "the undo was given up");
+        }
+        task.tick().unwrap();
+        assert_eq!(fake.state().profiles[2], bytes(P3), "the save that was not kept stayed in the mouse");
+        assert!(!task.pending_undo_path().exists());
         forget(&task.backups);
     }
 

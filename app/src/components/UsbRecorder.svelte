@@ -129,7 +129,7 @@
 
   {#if phase === "setup"}
     {#if !info.available}
-      <div class="notice warn">{t("settings.usb.unavailable", { reason: info.reason ?? "" })}</div>
+      <div class="notice warn">{info.reason_code === "store" ? t("shell.recorder.store") : t("settings.usb.unavailable", { reason: info.reason ?? "" })}</div>
     {:else}
       <p class="small">
         {t("settings.usb.intro")}

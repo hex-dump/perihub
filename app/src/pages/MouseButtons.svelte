@@ -105,6 +105,11 @@
   }
 
   .buttons {
+    background: transparent;
+    padding-inline: 0;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
     display: grid;
     grid-template-columns: 200px 1fr;
     align-items: center;

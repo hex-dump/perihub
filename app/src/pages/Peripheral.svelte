@@ -4,7 +4,7 @@
   // without saving it to the device's memory, always under a warning; Save to memory asks for the
   // No warranty box the first time. Every change is undone unless kept.
   import { onDestroy } from "svelte";
-  import { api, errorText, type LedKey, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
+  import { api, errorText, needsReadback, type LedKey, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { peripheralTest } from "../lib/testReport";
   import DeviceHead from "../components/DeviceHead.svelte";
@@ -77,6 +77,8 @@
   const opened = $derived(initial ? `${initial.key}-${initial.editable}` : "gone");
   $effect(() => {
     void opened;
+    awaitingRead = false;
+    readEpoch++;
     live = null;
     draft = null;
     confirmKeep = false;
@@ -84,9 +86,17 @@
     identifying = false;
   });
 
+  let readEpoch = 0;
+  let awaitingRead = $state(false);
   const timer = setInterval(() => {
-    if (!initial || draft || busy || confirmKeep || document.hidden) return;
-    api.peripheralInfo(initial.key).then((i) => (live = i)).catch(() => {});
+    if (!initial || (draft && !awaitingRead) || busy || confirmKeep || document.hidden) return;
+    const epoch = readEpoch;
+    api.peripheralInfo(initial.key).then((i) => {
+      if (epoch === readEpoch && !busy && i.key === initial?.key) {
+        live = i;
+        awaitingRead = false;
+      }
+    }).catch(() => {});
   }, LIVE_MS);
   onDestroy(() => clearInterval(timer));
 
@@ -97,7 +107,7 @@
   let message = $state<string | null>(null);
 
   function edit(change: (s: PeripheralSettings) => void) {
-    if (!info) return;
+    if (!info || awaitingRead) return;
     if (!draft) draftProfile = info.active_profile;
     const next: PeripheralSettings = structuredClone($state.snapshot(draft ?? info.settings));
     change(next);
@@ -106,6 +116,7 @@
   }
 
   async function run(label: string, task: () => Promise<void>) {
+    const epoch = ++readEpoch;
     busy = label;
     error = message = null;
     try {
@@ -113,13 +124,24 @@
     } catch (e) {
       error = errorText(e);
       draft = null;
+      if (needsReadback(e) && info) {
+        awaitingRead = true;
+        try {
+          const fresh = await api.peripheralInfo(info.key);
+          if (epoch !== readEpoch) return;
+          live = fresh;
+          awaitingRead = false;
+        } catch (readError) {
+          error += " " + errorText(readError);
+        }
+      }
     } finally {
       busy = null;
     }
   }
 
   function send(save: boolean) {
-    if (!info || !shown) return;
+    if (!info || !shown || awaitingRead) return;
     const key = info.key;
     const settings = $state.snapshot(shown) as PeripheralSettings;
     return run(save ? t("devices.peripheral.saving") : t("devices.peripheral.sending"), async () => {
@@ -631,13 +653,13 @@
           {/if}
           <span class="grow"></span>
           {#if changed}<span class="unsaved">{t("devices.peripheral.unsaved")}</span>{/if}
-          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
+          <button disabled={!changed || awaitingRead || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
           {#if info.changes_stay}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
           {:else}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
             {#if info.can_save}
-              <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+              <button disabled={awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
             {/if}
           {/if}
         </ActionBar>

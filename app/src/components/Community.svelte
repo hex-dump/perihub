@@ -135,7 +135,8 @@
     fill: currentColor;
   }
 
-  .pop a:hover {
+  .pop a:hover,
+  .pop a:focus-visible {
     background: var(--panel-3);
   }
 </style>
