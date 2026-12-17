@@ -92,6 +92,14 @@ impl GithubError {
     fn github(detail: impl Into<String>) -> Self {
         Self::new("github", detail)
     }
+    /// The error without any of `secrets` in what it says: an answer that repeats one (a proxy that echoes
+    /// the request, a server that quotes the code it refused) must not take it to the window or the log.
+    fn without(mut self, secrets: &[&str]) -> Self {
+        for secret in secrets.iter().filter(|s| s.len() >= 8) {
+            self.detail = self.detail.replace(secret, "[hidden]");
+        }
+        self
+    }
 }
 
 /// GitHub's address for the sign-in and for the API: other ones only in tests.
@@ -636,7 +644,7 @@ impl Github {
                 }
                 Poll::Fail(e) => {
                     self.end_pending(id);
-                    return Err(e);
+                    return Err(e.without(&[&device_code]));
                 }
             }
         }
@@ -683,6 +691,7 @@ impl Github {
                 Ok(fresh)
             }
             Err(e) => {
+                let e = e.without(&[&refresh, &token.access]);
                 if e.code == "signed_out" {
                     let _ = self.forget().await;
                 }
@@ -715,7 +724,8 @@ impl Github {
             .bearer_auth(&token.access)
             .body(payload.to_string());
         let (status, answer) = self.post(&url, request).await?;
-        let outcome = issue_outcome(status, &answer);
+        let outcome = issue_outcome(status, &answer)
+            .map_err(|e| e.without(&[&token.access, token.refresh.as_deref().unwrap_or_default()]));
         match &outcome {
             Ok(issue) => log::info!("GitHub: issue #{} created", issue.number),
             Err(e) => {
@@ -784,5 +794,7 @@ pub fn github_open_issue(number: u64) -> Result<(), GithubError> {
     perihub_core::softmacro::inject::open_target(&issue_url(number)).map_err(|e| GithubError::github(e.to_string()))
 }
 
+#[cfg(test)]
+mod opus_privacy_tests;
 #[cfg(test)]
 mod tests;
