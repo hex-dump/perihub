@@ -467,6 +467,7 @@ impl PeripheralTask {
     /// if the device switched profile since, nothing is changed.
     pub fn change(&mut self, wanted: &Settings, save: bool, profile: Option<u8>) -> Result<PeripheralInfo> {
         crate::writes::refuse_if_read_only()?;
+        self.finish_waiting_undo();
         if !self.info.editable {
             return Err(Error::Invalid(match &self.info.problem {
                 Some(problem) => format!("nothing is changed on this device: {problem}"),
@@ -609,6 +610,20 @@ impl PeripheralTask {
         Ok(self.info.clone())
     }
 
+    /// A change found not kept when the device was opened in read-only mode waits with its mark (Opened::Waits): it is
+    /// undone once the mode is off, not only the next time the device is plugged in. Before the next change too, which
+    /// would write its own mark over this one, and then undo itself at once in its place. Tried once: an undo that
+    /// fails keeps its mark for the next opening, as at the opening.
+    fn finish_waiting_undo(&mut self) {
+        if self.info.pending_undo && self.io.granted() && !crate::writes::read_only() {
+            self.info.pending_undo = false;
+            self.finish_pending_undo();
+            // What the undo left: the memory now, as after the opening.
+            self.in_memory.clear();
+            self.note_memory();
+        }
+    }
+
     /// When the device is opened: a change that was neither kept nor undone is undone now.
     fn finish_pending_undo(&mut self) {
         let who = format!("{} {}", self.info.brand, self.info.model);
@@ -629,13 +644,7 @@ impl PeripheralTask {
 
 impl DeviceTask for PeripheralTask {
     fn tick(&mut self) -> Result<Duration> {
-        // A change found not kept when the device was opened in read-only mode waits with its mark (Opened::Waits):
-        // it is undone once the mode is off, not only the next time the device is plugged in. Tried once: an undo
-        // that fails keeps its mark for the next opening, as at the opening.
-        if self.info.pending_undo && self.io.granted() && !crate::writes::read_only() {
-            self.info.pending_undo = false;
-            self.finish_pending_undo();
-        }
+        self.finish_waiting_undo();
         if self.undo.due() {
             log::warn!("a change to the {} was not kept: undoing it", self.info.model);
             if let Err(e) = self.undo_last_change() {
