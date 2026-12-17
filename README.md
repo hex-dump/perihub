@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse.</b><br>
-  Free and open source, for <b>Windows and Linux</b>. No account, no telemetry.
+  Free and open source, for <b>Windows and Linux</b>. No account required, no telemetry.
 </p>
 
 <p align="center">
@@ -19,12 +19,12 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.1/PeriHub_0.14.1_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.15.0/PeriHub_0.15.0_x64-setup.exe">Windows installer</a> ·
   <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.1/PeriHub_0.14.1_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.1/PeriHub-0.14.1-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.1/PeriHub_0.14.1_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.14.1/PeriHub_0.14.1_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.15.0/PeriHub_0.15.0_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.15.0/PeriHub-0.15.0-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.15.0/PeriHub_0.15.0_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.15.0/PeriHub_0.15.0_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -44,7 +44,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
 - **Several brands in one app.** <!-- generated: count mouse+keyboard -->345<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
-- **Nothing to sign in to.** No account, no ads, no telemetry, no background service. MIT license.
+- **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
 
@@ -99,7 +99,7 @@ If you own a device marked 🧪 or 👁:
 2. Open **Test my device** in the sidebar and follow the steps, or press **Open test form** on the device's page. It opens a report on GitHub with what PeriHub read already filled in: no key presses, apps or log lines.
 3. Check that what PeriHub shows matches your device, and send it. You need a free GitHub account.
 
-The models that need a test, each with its own page, are on [Wanted: testers](https://hex-dump.github.io/perihub/help-test.html). Once someone confirms a model, it becomes fully supported for everyone. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
+The models that need a test, each with its own page, are on [Wanted: testers](https://hex-dump.github.io/perihub/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
 
 Which device should come next? Vote for yours, or add it, in [this discussion](https://github.com/hex-dump/perihub/discussions/147).
 
@@ -108,7 +108,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 - 🆓 **Free and open source**: no account, no ads, no telemetry.
 - 🪶 **Small**: an installer of about 6 MB, about 4 MB of memory while it waits in the tray.
 - 💾 **Settings stay in your devices**: key mapping, mouse profiles, DPI and macros keep working with PeriHub closed, on any PC.
-- 🛡️ **Careful with your devices**: only known commands, a backup before every write, and every write read back ([how](#safety)).
+- 🛡️ **Careful with your devices**: only known commands, backups and read-back for Logitech onboard profiles ([how](#safety)).
 - 🧩 **Many brands in one app**: Logitech, SteelSeries, Corsair, Razer, ASUS and more ([devices](#devices)).
 - 🎮 **App profiles**: the lighting and the mouse profile follow the game or app in focus.
 
@@ -205,7 +205,7 @@ Not on the list? Open a [device request](https://github.com/hex-dump/perihub/iss
 ### Everything else
 
 - **App profiles**: while a game or an app is in focus, PeriHub can switch the keyboard lighting and the mouse profile, and switch back afterwards. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME (Wayland and X11; GNOME 45 or newer, through a small GNOME Shell extension that the App profiles page helps you install). PeriHub only reads the app's identifier (the executable name or window class), never window titles or contents.
-- **Backups**: before every write to a device, PeriHub saves its memory, and **Backups…** puts it back.
+- **Backups**: before saving a Logitech onboard profile, PeriHub backs it up, and **Backups…** puts it back.
 - **Updates in one click** on Windows, signed, and only when you choose.
 
 <table>
@@ -411,11 +411,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: PeriHub tel
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.14.1: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.15.0: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.14.1/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.15.0/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
@@ -473,13 +473,13 @@ Software macros type and click through a virtual keyboard and mouse (`/dev/uinpu
 
 PeriHub never touches firmware. It uses the same settings commands as the official apps, with more safeguards:
 
-- **Only known commands.** The code can send only commands that have been checked, and refuses the others before they reach the device. The command that restarts the Apex into its firmware updater cannot even be written. On Logitech mice only a short list of HID++ features is used, and a receiver's pairing commands are never sent. On Corsair devices only property reads, and with experimental lighting the commands lighting needs, can get through.
+- **Only known commands.** The code can send only commands that have been checked, and refuses the others before they reach the device. The command that restarts the Apex into its firmware updater cannot even be written. On Logitech mice only a short list of HID++ features is used, and a receiver's pairing commands are never sent. Corsair commands vary by model, including onboard DPI on the SCIMITAR RGB.
 - **Untested devices are only read**, unless you use an [experimental feature](#experimental-features). A Logitech mouse whose memory format is untested is saved to only after the No warranty box, with the USB cable, and each save is undone unless you keep it.
-- **Every write is checked.** Mouse profiles are changed on top of their original bytes and read back byte by byte. The keyboard's key mapping is tried in RAM first and saved only if the read-back matches.
-- **Backups** before every write: in `~/.config/perihub/backups/` on Linux (`~/.var/app/io.github.hex_dump.perihub/config/perihub/backups/` in the Flatpak) and `%APPDATA%\perihub\backups\` on Windows. **Backups…** puts one back, writing only what differs.
+- **Read-back depends on the device.** Some temporary lighting effects cannot be read back. Logitech onboard profiles are changed on top of their original bytes and read back byte by byte. The keyboard's key mapping is tried in RAM first and saved only if the read-back matches.
+- **Logitech onboard profile backups** are kept in `~/.config/perihub/backups/` on Linux (`~/.var/app/io.github.hex_dump.perihub/config/perihub/backups/` in the Flatpak) and `%APPDATA%\perihub\backups\` on Windows. **Backups…** puts one back, writing only what differs.
 - **Factory profiles are never written**: they are only read, to restore a profile.
 - **Your key presses stay on your PC.** Reactive lighting and software macros read keys only while they need to, keep only which zone to light or which macro to start, and drop keys from other devices at once. Nothing you type is stored, logged or sent.
-- **No data leaves your PC.** PeriHub works offline. The only connection: on Windows, and on Linux for the `.deb`, `.rpm`, AppImage and Flatpak, it asks GitHub for the latest version at start and once a day (you can turn this off). On Windows it installs an update only if you ask and its signature matches PeriHub's key; on Linux it only shows a notice with a link to the release page and installs nothing.
+- **Offline configuration.** Reports and device requests can be posted to GitHub with your approval ([sign-in details](docs/github-app.md)). PeriHub also offers update checks. On Windows, and on Linux for the `.deb`, `.rpm`, AppImage and Flatpak, it asks GitHub for the latest version at start and once a day (you can turn this off). On Windows it installs an update only if you ask and its signature matches PeriHub's key; on Linux it only shows a notice with a link to the release page and installs nothing.
 
 More: [how the release files are signed](CODE_SIGNING.md) · [reporting a security issue](SECURITY.md).
 
@@ -552,7 +552,7 @@ The interface is in English. More languages are planned.
 - **Corsair devices**: the SCIMITAR ELITE WIRELESS SE and SCIMITAR RGB have tester-confirmed support. Most other Corsair devices, including the K55 RGB lighting, remain experimental; the SCIMITAR RGB onboard DPI test did not check reconnect persistence. With more than one device on the same receiver, only the first one is shown, and the Slipstream V2 receiver is not recognized.
 - **App profiles** work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME only. They switch lighting and mouse profiles, not key mappings.
 - **Software macros** on Linux skip characters the keyboard layout cannot type. On Windows many games ignore typed text, but not keys.
-- **Not available yet**: GameSense. **Out of scope**: SteelSeries Sonar and Moments, G HUB Lua scripts.
+- **GameSense lighting** is experimental and off by default. Screen and vibration effects are unavailable. **Out of scope**: SteelSeries Sonar and Moments, G HUB Lua scripts.
 
 ## Help and contributing
 

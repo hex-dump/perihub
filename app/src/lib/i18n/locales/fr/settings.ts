@@ -179,7 +179,7 @@ export default {
   "settings.wizard.hidden": "Données masquées avant le partage :",
   "settings.wizard.hiddenList": " {list}. Ils apparaissent ci-dessous sous la forme [user], [id hidden], etc.",
   "settings.wizard.nothingPrivate": "PeriHub n’a trouvé aucune donnée privée à masquer dans ce rapport.",
-  "settings.wizard.lead": "Choisissez la souris, le clavier ou le récepteur à tester. PeriHub lit le périphérique et affiche le contenu du rapport. Ensuite, « Envoyer sur GitHub » crée le ticket pour vous, ou le formulaire s’ouvre sur GitHub ; dans les deux cas, un compte GitHub gratuit est nécessaire. Rien n’est envoyé avant que vous cliquiez sur « Envoyer sur GitHub » ou sur Submit.",
+  "settings.wizard.lead": "Choisissez un appareil. PeriHub lit ses réglages et affiche le rapport. L’envoi nécessite un compte GitHub et votre confirmation.",
   "settings.wizard.looking": "Recherche de périphériques…",
   "settings.wizard.noDevice": "PeriHub n’a trouvé aucun périphérique. Si le vôtre est branché, connectez-le directement à l’ordinateur, sans concentrateur ni station d’accueil, et patientez quelques secondes.",
   "settings.wizard.devices": "Périphériques",

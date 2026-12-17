@@ -25,6 +25,7 @@ jobs:
   on-release:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
     steps:
@@ -35,6 +36,7 @@ jobs:
   deploy:
     if: github.event_name != 'release'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: write

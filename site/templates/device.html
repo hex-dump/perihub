@@ -7,29 +7,36 @@
 <body>
   <!--include header-->
 
-  <main id="main" tabindex="-1">
+  <main id="main" class="model-page" tabindex="-1">
     <section class="device-top">
       <div class="wrap">
 %%CRUMBS%%
-        <p class="eyebrow">%%KIND%% · %%BRAND%%</p>
-        <h1>%%FULL_NAME%%</h1>
-        <p class="level-line"><span class="led %%LED%%" aria-hidden="true"></span>%%LEVEL%%</p>
-        <p class="lead">%%LEAD%%</p>
+        <div class="model-layout">
+          <div>
+            <p class="eyebrow">%%KIND%% · %%BRAND%%</p>
+            <h1>%%FULL_NAME%%</h1>
+            <p class="level-line"><span class="led %%LED%%" aria-hidden="true"></span>%%LEVEL%%</p>
+%%VARIANT%%
+%%ACCESS%%
+            <p class="lead">%%LEAD%%</p>
+          </div>
+          <div>
+            <h2 id="connection">Connection details</h2>
+%%SPEC%%
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap capabilities">
+        <h2>Available features</h2>
+        <div>
+%%DOES%%
+        </div>
       </div>
     </section>
 %%HELP%%
-    <section class="section">
-      <div class="wrap device-cols">
-        <div>
-          <h2>What it can do in PeriHub</h2>
-%%DOES%%
-        </div>
-        <div>
-          <h2>How it connects</h2>
-%%SPEC%%
-        </div>
-      </div>
-    </section>
 %%MORE%%
 %%RELATED%%
   </main>

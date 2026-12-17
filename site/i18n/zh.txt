@@ -47,7 +47,7 @@ Logitech Gaming Software 没有了？PeriHub 可读取老款 G9、G500 和 G700�
 语言
 
 @note
-<b>提示：</b>PeriHub 应用及网站其余部分目前为英文。本页是<a href="%%EN%%">英文原版页面</a>的忠实翻译：事实相同，限制也相同。
+<a href="%%EN%%">英文原版页面</a>
 
 @copied
 已复制
@@ -79,7 +79,7 @@ PeriHub 与 {brands} 没有任何关联。{apps} 及各产品名称归其各自�
 @1e12a1dc
 <a href="%%ROOT%%#devices">设备</a>
 
-@50805a62
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">招募测试者</a>
 
 @f0ed56c1

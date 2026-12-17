@@ -296,6 +296,8 @@ fn main() {
                 let manager = window.state::<AppState>().manager.clone();
                 std::thread::spawn(move || {
                     if let Ok(mouse) = manager.mouse() {
+                        // A request in doubt ends first: the preview still goes back.
+                        mouse.settle(std::time::Duration::from_secs(5));
                         let _ = mouse.call(|m| m.revert_preview_if_any());
                     }
                 });
@@ -431,6 +433,7 @@ fn main() {
             save_test::save_test_end,
             save_test::save_test_note,
             save_test::save_test_drop,
+            save_test::save_test_restore,
             save_test::save_test_import,
             save_test::save_test_window_open,
             save_test::save_test_results,

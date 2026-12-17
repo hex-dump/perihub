@@ -8,6 +8,16 @@ pub enum Error {
     Hidpp(HidppErrorCode),
     #[error("the device did not respond in time")]
     Timeout,
+    /// A request that had started on the device when its caller stopped waiting: it may still change the device. Its
+    /// text keeps "did not respond in time", which the interface already explains.
+    #[error(
+        "the device did not respond in time, and the request may still finish on it: PeriHub reads the device again before anything else is sent"
+    )]
+    Unconfirmed,
+    /// Refused without being sent: a request that did not respond in time still runs on the device (see
+    /// [`Error::Unconfirmed`]).
+    #[error("the device is still finishing an earlier request that did not respond in time: try again in a moment")]
+    Busy,
     /// A mouse behind a LIGHTSPEED receiver, or on Bluetooth, that is turned off or asleep.
     #[error("the mouse is turned off or asleep")]
     Unreachable,

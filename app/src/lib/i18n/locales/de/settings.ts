@@ -177,7 +177,7 @@ export default {
   "settings.wizard.hidden": "Vor dem Teilen ausgeblendet:",
   "settings.wizard.hiddenList": " {list}. Unten erscheinen sie als [user], [id hidden] und so weiter.",
   "settings.wizard.nothingPrivate": "PeriHub hat in diesem Bericht nichts Privates zum Ausblenden gefunden.",
-  "settings.wizard.lead": "Wähle die Maus, Tastatur oder den Empfänger, die du testen möchtest. PeriHub liest das Gerät und zeigt dir, was der Bericht enthält. Dann eröffnet „An GitHub senden“ das Issue für dich, oder das Formular öffnet sich auf GitHub; in beiden Fällen brauchst du ein kostenloses GitHub-Konto. Es wird nichts gesendet, bevor du auf „An GitHub senden“ oder Submit drückst.",
+  "settings.wizard.lead": "Wähle ein Gerät. PeriHub liest es aus und zeigt dir den Bericht. Erst nach deiner Bestätigung wird er über dein GitHub-Konto gesendet.",
   "settings.wizard.looking": "Suche nach Geräten…",
   "settings.wizard.noDevice": "PeriHub hat kein Gerät gefunden. Wenn deins verbunden ist, steck es direkt an den Computer an (nicht über einen Hub oder eine Dockingstation) und warte ein paar Sekunden.",
   "settings.wizard.devices": "Geräte",

@@ -148,52 +148,8 @@
 </div>
 
 <style>
-  .device-head {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 18px;
-    align-items: flex-end;
-    flex-wrap: wrap;
-  }
-
   .tight {
     gap: 4px;
-  }
-
-  .telemetry {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 8px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    border: 1px solid var(--line);
-  }
-
-  .metric {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .metric-label {
-    font-size: 11px;
-    color: var(--faint);
-  }
-
-  .metric-val {
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
-    font-size: 14px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.15;
-    color: var(--text);
-  }
-
-  .metric-sep {
-    width: 1px;
-    height: 24px;
-    background: var(--line);
   }
 
   .deck-section {
