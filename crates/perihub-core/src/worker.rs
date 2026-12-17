@@ -29,9 +29,11 @@ impl<T> Clone for Worker<T> {
     }
 }
 
-/// What is left running on a device's thread, shared by every handle to it.
+/// What waits on a device's thread, shared by every handle to it.
 #[derive(Default)]
 struct Load {
+    /// Requests sent to the thread that it has not reached yet (those dropped when it reaches them included).
+    queued: AtomicUsize,
     /// Requests that had started on the device when their caller stopped waiting and have not ended yet: whether the
     /// device got them is not known, and a request sent meanwhile would come on top of one still changing it.
     in_doubt: AtomicUsize,
@@ -135,6 +137,12 @@ impl<T: DeviceTask> Worker<T> {
         self.is_alive() && self.load.in_doubt.load(Ordering::SeqCst) > 0
     }
 
+    /// How many requests wait for the device's thread (a measure: nothing is decided on it). 0 once the thread has
+    /// ended, whose queue is dropped unread.
+    pub fn queued(&self) -> usize {
+        if self.is_alive() { self.load.queued.load(Ordering::SeqCst) } else { 0 }
+    }
+
     /// Runs `f` on the device's thread and waits for its result.
     pub fn call<R: Send + 'static>(&self, f: impl FnOnce(&mut T) -> Result<R> + Send + 'static) -> Result<R> {
         self.call_within(CALL_TIMEOUT, f)
@@ -158,8 +166,10 @@ impl<T: DeviceTask> Worker<T> {
         let state = Arc::new(AtomicU8::new(WAITING));
         let ending = Ending { state: state.clone(), load: self.load.clone() };
         let load = self.load.clone();
+        load.queued.fetch_add(1, Ordering::SeqCst);
         self.tx
             .send(Box::new(move |task| {
+                ending.load.queued.fetch_sub(1, Ordering::SeqCst);
                 // A request whose caller stopped waiting is not sent late: the user was told it failed, may have
                 // tried again, and a save that ran after its timeout would come on top of the next one.
                 if ending.state.compare_exchange(WAITING, STARTED, Ordering::SeqCst, Ordering::SeqCst).is_err() {
@@ -170,7 +180,10 @@ impl<T: DeviceTask> Worker<T> {
                 let _ = reply_tx.send(f(task));
                 drop(ending);
             }))
-            .map_err(|_| Error::NotConnected)?;
+            .map_err(|_| {
+                load.queued.fetch_sub(1, Ordering::SeqCst);
+                Error::NotConnected
+            })?;
         match reply_rx.recv_timeout(timeout) {
             Ok(result) => result,
             Err(RecvTimeoutError::Timeout) => {
@@ -213,6 +226,8 @@ mod tests {
         /// The device went away: the next tick fails, as a tick does on a device that was unplugged.
         gone: bool,
         value: u32,
+        /// What ran, in order.
+        log: Vec<u32>,
     }
 
     impl DeviceTask for Fake {
@@ -428,6 +443,7 @@ mod tests {
         wait_until("the worker to be marked dead", || !worker.is_alive());
         // Dead: not in doubt, and every request says not connected rather than busy.
         assert!(!worker.in_doubt());
+        assert_eq!(worker.queued(), 0);
         assert!(matches!(worker.call(|t| Ok(t.value)), Err(Error::NotConnected)));
         // The device opened again gets a new thread, which owes nothing to the old one.
         let again = Worker::spawn("test-doubt-panic", Fake::default());
@@ -458,6 +474,89 @@ mod tests {
     }
 
     #[test]
+    fn requests_queued_before_one_was_left_in_doubt_keep_their_turn() {
+        let worker = Worker::spawn("test-doubt-queued", Fake::default());
+        let (started_tx, started) = mpsc::channel();
+        let (release, release_rx) = mpsc::channel();
+        let first = worker.clone();
+        // Long enough for the second request to be queued before its caller gives up.
+        let left = thread::spawn(move || first.call_within(Duration::from_millis(1000), held(started_tx, release_rx)));
+        started.recv_timeout(Duration::from_secs(3)).expect("the first request started");
+        // Queued while the first one still had its caller: it keeps its place and the usual timeout.
+        let second = worker.clone();
+        let queued = thread::spawn(move || {
+            second.call_within(Duration::from_secs(5), |t| {
+                t.log.push(2);
+                Ok(t.value)
+            })
+        });
+        wait_until("the second request to be queued", || worker.queued() == 1);
+        assert!(matches!(left.join().unwrap(), Err(Error::Unconfirmed)));
+        assert!(matches!(worker.call(|t| Ok(t.value)), Err(Error::Busy)), "sent after: refused");
+        release.send(Ok(1)).unwrap();
+        assert_eq!(queued.join().unwrap().unwrap(), 1, "it ran after the first one ended");
+        assert_eq!(worker.call(|t| Ok(t.log.clone())).unwrap(), [2]);
+    }
+
+    #[test]
+    fn reads_and_writes_from_many_threads_run_one_at_a_time_in_the_order_they_were_sent() {
+        let worker = Worker::spawn("test-many", Fake::default());
+        // Held first, so that the order in the queue is the order of sending, which the test sets one by one.
+        let (started_tx, started) = mpsc::channel();
+        let (release, release_rx) = mpsc::channel();
+        let first = worker.clone();
+        let holder = thread::spawn(move || first.call(held(started_tx, release_rx)));
+        started.recv_timeout(Duration::from_secs(3)).expect("the first request started");
+        let callers: Vec<_> = (0..16u32)
+            .map(|n| {
+                let other = worker.clone();
+                let caller = thread::spawn(move || {
+                    if n % 2 == 0 {
+                        other.call(move |t| {
+                            t.log.push(n);
+                            t.value += 1;
+                            Ok(t.value)
+                        })
+                    } else {
+                        other.call(move |t| {
+                            t.log.push(n);
+                            Ok(t.value)
+                        })
+                    }
+                });
+                wait_until("the request to be queued", || worker.queued() == n as usize + 1);
+                caller
+            })
+            .collect();
+        release.send(Ok(0)).unwrap();
+        assert_eq!(holder.join().unwrap().unwrap(), 0);
+        let answers: Vec<u32> = callers.into_iter().map(|c| c.join().unwrap().unwrap()).collect();
+        assert_eq!(worker.call(|t| Ok(t.log.clone())).unwrap(), (0..16).collect::<Vec<_>>(), "first in, first out");
+        // Each read saw the writes sent before it, and none after.
+        assert_eq!(answers, [2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9]);
+        assert_eq!(worker.queued(), 0);
+        // Free-running too, without any order set: no request is lost and nothing deadlocks.
+        let callers: Vec<_> = (0..8)
+            .map(|_| {
+                let other = worker.clone();
+                thread::spawn(move || {
+                    for _ in 0..25 {
+                        other
+                            .call(|t| {
+                                t.value += 1;
+                                Ok(())
+                            })
+                            .unwrap();
+                        other.call(|t| Ok(t.value)).unwrap();
+                    }
+                })
+            })
+            .collect();
+        callers.into_iter().for_each(|c| c.join().unwrap());
+        assert_eq!(worker.call(|t| Ok(t.value)).unwrap(), 9 + 200);
+    }
+
+    #[test]
     fn a_request_that_ends_just_as_its_caller_gives_up_leaves_nothing_in_doubt() {
         // The answer and the timeout race each other: whichever wins, the request is either answered or left in
         // doubt until it ends, and the count of requests in doubt never sticks.
@@ -475,7 +574,8 @@ mod tests {
                 Err(Error::Timeout) => seen[2] += 1,
                 Err(other) => panic!("{other:?}"),
             }
-            wait_until("the request to end", || !worker.in_doubt());
+            // A request given up in the queue stays there until the thread reaches it and drops it.
+            wait_until("the request to end", || !worker.in_doubt() && worker.queued() == 0);
         }
         assert!(worker.call(|t| Ok(t.value)).unwrap() as usize >= seen[0] + seen[1], "{seen:?}");
         assert!(!worker.in_doubt());
