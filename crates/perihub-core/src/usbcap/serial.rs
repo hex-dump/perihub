@@ -8,14 +8,18 @@
 use std::ops::Range;
 
 /// A serial number shorter than this, or made of one repeated character ("000000", which some
-/// devices have), tells no unit from another: hiding it would only damage the bytes around it.
+/// devices have), or with no digit at all (a name such as "Receiver" or the product's own, which some
+/// devices give as their serial number), tells no unit from another: hiding it would only damage the
+/// bytes around it, or the device's name.
 const MIN_LEN: usize = 6;
 
 /// Whether `serial` is one that tells units apart.
 pub fn tells_units_apart(serial: &str) -> bool {
     let serial = serial.trim();
     let first = serial.chars().next();
-    serial.chars().count() >= MIN_LEN && serial.chars().any(|c| Some(c) != first)
+    serial.chars().count() >= MIN_LEN
+        && serial.chars().any(|c| Some(c) != first)
+        && serial.chars().any(|c| c.is_ascii_digit())
 }
 
 /// The text of a string descriptor (`data`: its length byte, its type 3, then UTF-16LE), when it
