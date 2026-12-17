@@ -820,6 +820,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(backups);
     }
 
+    /// Opened while read-only mode is on, a change that was not kept waits with its mark; it is undone once the mode is
+    /// off, not only the next time the device is plugged in.
+    #[test]
+    fn a_change_left_pending_while_read_only_mode_is_on_is_undone_once_it_is_off() {
+        use crate::worker::DeviceTask as _;
+        let mouse = standard();
+        let backups = temp("pending-read-only");
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        drop(task);
+        assert_eq!(mouse.lock().unwrap().rate, 0);
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            let mut task =
+                start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, backups.clone()).unwrap();
+            assert!(task.info.pending_undo);
+            task.tick().unwrap();
+            assert_eq!(mouse.lock().unwrap().rate, 0, "read-only: nothing sent");
+            task
+        };
+        task.tick().unwrap();
+        assert_eq!(mouse.lock().unwrap().rate, 3, "back to 1000 Hz once read-only mode is off");
+        assert!(!task.info.pending_undo && !task.undo_pending());
+        let _ = std::fs::remove_dir_all(backups);
+    }
+
     #[test]
     fn two_level_layout_puts_the_rate_after_two_dpis() {
         let mouse = standard();

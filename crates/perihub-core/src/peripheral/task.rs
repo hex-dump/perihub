@@ -629,6 +629,13 @@ impl PeripheralTask {
 
 impl DeviceTask for PeripheralTask {
     fn tick(&mut self) -> Result<Duration> {
+        // A change found not kept when the device was opened in read-only mode waits with its mark (Opened::Waits):
+        // it is undone once the mode is off, not only the next time the device is plugged in. Tried once: an undo
+        // that fails keeps its mark for the next opening, as at the opening.
+        if self.info.pending_undo && self.io.granted() && !crate::writes::read_only() {
+            self.info.pending_undo = false;
+            self.finish_pending_undo();
+        }
         if self.undo.due() {
             log::warn!("a change to the {} was not kept: undoing it", self.info.model);
             if let Err(e) = self.undo_last_change() {
