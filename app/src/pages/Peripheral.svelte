@@ -77,6 +77,8 @@
   const opened = $derived(initial ? `${initial.key}-${initial.editable}` : "gone");
   $effect(() => {
     void opened;
+    awaitingRead = false;
+    readEpoch++;
     live = null;
     draft = null;
     confirmKeep = false;
@@ -84,11 +86,13 @@
     identifying = false;
   });
 
+  let readEpoch = 0;
   let awaitingRead = $state(false);
   const timer = setInterval(() => {
     if (!initial || (draft && !awaitingRead) || busy || confirmKeep || document.hidden) return;
+    const epoch = readEpoch;
     api.peripheralInfo(initial.key).then((i) => {
-      if (!busy && i.key === initial?.key) {
+      if (epoch === readEpoch && !busy && i.key === initial?.key) {
         live = i;
         awaitingRead = false;
       }
@@ -103,7 +107,7 @@
   let message = $state<string | null>(null);
 
   function edit(change: (s: PeripheralSettings) => void) {
-    if (!info) return;
+    if (!info || awaitingRead) return;
     if (!draft) draftProfile = info.active_profile;
     const next: PeripheralSettings = structuredClone($state.snapshot(draft ?? info.settings));
     change(next);
@@ -112,6 +116,7 @@
   }
 
   async function run(label: string, task: () => Promise<void>) {
+    const epoch = ++readEpoch;
     busy = label;
     error = message = null;
     try {
@@ -122,7 +127,9 @@
       if (needsReadback(e) && info) {
         awaitingRead = true;
         try {
-          live = await api.peripheralInfo(info.key);
+          const fresh = await api.peripheralInfo(info.key);
+          if (epoch !== readEpoch) return;
+          live = fresh;
           awaitingRead = false;
         } catch (readError) {
           error += " " + errorText(readError);
@@ -134,7 +141,7 @@
   }
 
   function send(save: boolean) {
-    if (!info || !shown) return;
+    if (!info || !shown || awaitingRead) return;
     const key = info.key;
     const settings = $state.snapshot(shown) as PeripheralSettings;
     return run(save ? t("devices.peripheral.saving") : t("devices.peripheral.sending"), async () => {
@@ -652,7 +659,7 @@
           {:else}
             <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
             {#if info.can_save}
-              <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+              <button disabled={awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
             {/if}
           {/if}
         </ActionBar>

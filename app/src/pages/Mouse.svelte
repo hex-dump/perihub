@@ -145,18 +145,7 @@
       adopt(restored.state);
       message = t("mouse.page.undone");
     } catch (e) {
-      error = errorText(e);
-      if (needsReadback(e)) {
-        const identity = loadedFor;
-        draft = null;
-        previewing = false;
-        try {
-          const state = await api.mouseState();
-          if (identity === loadedFor) adopt(state);
-        } catch (readError) {
-          error += " " + errorText(readError);
-        }
-      }
+      await reportFailure(e);
     } finally {
       busy = null;
     }
@@ -185,9 +174,24 @@
     try {
       return await task();
     } catch (e) {
-      error = errorText(e);
+      await reportFailure(e);
     } finally {
       busy = null;
+    }
+  }
+
+  async function reportFailure(e: unknown) {
+    error = errorText(e);
+    if (needsReadback(e)) {
+      const identity = loadedFor;
+      draft = null;
+      previewing = false;
+      try {
+        const state = await api.mouseState();
+        if (identity === loadedFor) adopt(state);
+      } catch (readError) {
+        error += " " + errorText(readError);
+      }
     }
   }
 
@@ -212,7 +216,7 @@
       // save that was not kept when it can.
       confirmKeep = false;
       pendingWrite = null;
-      run(t("mouse.page.readingProfiles"), api.mouseState).then((s) => s && adopt(s, false));
+      readProfiles();
     }
     if (!info) {
       loadedFor = null;
@@ -220,6 +224,12 @@
       draft = null;
     }
   });
+
+  async function readProfiles() {
+    const identity = loadedFor;
+    const state = await run(t("mouse.page.readingProfiles"), api.mouseState);
+    if (state && identity === loadedFor) adopt(state, false);
+  }
 
   async function revertPreview() {
     if (!previewing) return;
@@ -636,7 +646,9 @@
     {/await}
   {/if}
 {:else if info}
-  {#if error}<div class="notice error" role="alert">{error}</div>{:else}<p class="loading">{busy ?? t("mouse.page.loading")}</p>{/if}
+  {#if error}<div class="notice error" role="alert">{error}</div>
+    <button disabled={!!busy} onclick={readProfiles}>{t("settings.wizard.readAgain")}</button>
+  {:else}<p class="loading">{busy ?? t("mouse.page.loading")}</p>{/if}
 {/if}
 
 <style>

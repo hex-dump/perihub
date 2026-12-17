@@ -185,6 +185,20 @@ describe("pending previews", () => {
     expect(firstLevel().value).toBe("800");
   });
 
+  it("reads again without repeating a save that may still finish", async () => {
+    await open();
+    await changeFirstLevel(1000);
+    api.saveProfile.mockRejectedValueOnce("the request may still finish on it");
+    api.mouseState.mockRejectedValueOnce("still finishing an earlier request");
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(PREVIEW_WAIT);
+    expect(screen.queryByRole("button", { name: "Save to mouse" })).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    await wait(PREVIEW_WAIT);
+    expect(firstLevel().value).toBe("800");
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+  });
+
   it("are dropped by saving", async () => {
     await open();
     await changeFirstLevel(1000);
