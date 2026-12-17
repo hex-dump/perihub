@@ -3543,6 +3543,32 @@ mod tests {
         forget_test_files();
     }
 
+    /// Read-only mode goes on while the 20 seconds of an experimental save run out: nothing is sent, the undo is not
+    /// given up, and it goes through at the next tick after the mode is off.
+    #[test]
+    fn an_undo_that_falls_due_in_read_only_mode_waits_for_it_to_go_off() {
+        let (mut task, sim) = open_sim_through(g502_x(), G502_X_WIRELESS, true, true);
+        let before = sim.lock().unwrap().user.clone();
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        let saved = sim.lock().unwrap().user.clone();
+        assert_ne!(saved, before);
+
+        {
+            let _read_only = crate::writes::test::read_only_mode();
+            task.undo.expire();
+            let wait = task.tick().unwrap();
+            assert!(wait > Duration::ZERO, "the thread would spin on an undo that cannot be sent");
+            assert!(matches!(task.undo_last_write(), Err(Error::ReadOnly)));
+            assert_eq!(sim.lock().unwrap().user, saved, "nothing is sent in read-only mode");
+            assert!(task.undo.counting_down() && task.pending_undo_path().exists(), "the undo was given up");
+        }
+        task.tick().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before, "the save that was not kept stayed in the mouse");
+        assert!(!task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
     #[test]
     fn a_mouse_opens_in_read_only_mode_without_a_write() {
         let _read_only = crate::writes::test::read_only_mode();

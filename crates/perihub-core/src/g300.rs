@@ -846,6 +846,28 @@ mod tests {
         forget(&task.backups);
     }
 
+    /// Read-only mode goes on during the countdown of a save: the undo that falls due is not sent, and goes through
+    /// when the mode is off.
+    #[test]
+    fn an_undo_that_falls_due_in_read_only_mode_waits_for_it_to_go_off() {
+        let fake = Fake::new();
+        let mut task = editable(&fake, "undo-read-only");
+        let mut s = settings(3);
+        s.dpi_levels = vec![1000, 1250, 1500, 1750];
+        task.save(3, &s).unwrap();
+        {
+            let _read_only = crate::writes::test::read_only_mode();
+            task.undo.expire();
+            task.tick().unwrap();
+            assert_eq!(fake.state().sent.len(), 1, "an undo was sent in read-only mode");
+            assert!(task.undo.counting_down() && task.pending_undo_path().exists(), "the undo was given up");
+        }
+        task.tick().unwrap();
+        assert_eq!(fake.state().profiles[2], bytes(P3), "the save that was not kept stayed in the mouse");
+        assert!(!task.pending_undo_path().exists());
+        forget(&task.backups);
+    }
+
     #[test]
     fn a_write_the_mouse_does_not_keep_is_reported_and_nothing_else_is_sent() {
         let fake = Fake::new();
