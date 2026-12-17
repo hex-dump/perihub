@@ -3,6 +3,7 @@
 import type { CorsairInfo, KeyAction, PeripheralInfo, ReceiverReport, UnsupportedReceiverDevice } from "./api";
 import { detectSize, type DetectedSize } from "./keyboardFormFactor";
 import { keyActionLabel } from "./keys";
+import { FN_KEY } from "./keyboardGeometry";
 
 const SHORT: Record<string, string> = {
   "Caps Lock": "Caps",
@@ -30,9 +31,10 @@ export function capText(key: KeyAction | null | undefined): string {
   return label;
 }
 
-/** The HID usage a key table entry names: a key by its usage, a modifier by its bit (bit k is usage 0xe0 + k). */
+/** The HID usage a key table entry names (Fn: the number the drawing gives it): a key by its usage, a modifier by its bit (bit k is usage 0xe0 + k). */
 export function usageOfAction(action: KeyAction | null | undefined): number | null {
   if (!action) return null;
+  if (action.type === "fn") return FN_KEY;
   if (action.type === "key") return action.usage > 0 ? action.usage : null;
   if (action.type === "modifier") {
     const bit = Math.log2(action.bit);
