@@ -16,13 +16,13 @@
       ]
     },
     "Razer": {
-      "intro": "Razer support is written from facts in <a href=\"https://github.com/openrazer/openrazer\">OpenRazer</a>, with no code copied. Mice are handled on their USB cable: DPI, polling rate and the brightness of their lights, which the mouse stores by itself. Some keyboards can change their backlight, game mode and lighting effects; the others are read only.",
+      "intro": "Razer support is written from facts in <a href=\"https://github.com/openrazer/openrazer\">OpenRazer</a>, with no code copied. Mice are handled on their USB cable or, for listed models, their own dongle: DPI, polling rate and the brightness of their lights, which the mouse stores by itself. Some keyboards can change their backlight, game mode and lighting effects; the others are read only.",
       "articles": [
         "razer-synapse-alternative.html"
       ]
     },
     "Corsair": {
-      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back.",
+      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo.",
       "articles": [
         "corsair-icue-alternative.html"
       ]
@@ -68,7 +68,7 @@
       "articles": []
     },
     "Artery": {
-      "intro": "Keyboards on Artery's W669 platform, whose USB id is shared by boards such as the AULA WIN60 HE. Their key and side lighting can be changed as an experimental feature, on Windows only for now.",
+      "intro": "Keyboards on Artery's W669 platform, whose USB id is shared by boards such as the AULA WIN60 HE. Their key and side lighting can be changed on Windows only for now; brightness changes and undo were confirmed on a W669 keyboard (issue #301).",
       "articles": []
     }
   },
@@ -304,6 +304,74 @@
           "issue": 285,
           "where": "PeriHub 0.13.0 on Windows",
           "text": "Firmware v1.4. The tester confirmed the model, 1800 DPI, 500 Hz and the 100% brightness PeriHub read. In the guided save test the DPI went from 1800 to 1850, was read back and was put back, and the undo worked: 4 writes, none refused."
+        }
+      ]
+    },
+    "Logitech G502 X": {
+      "notes": [
+        {
+          "title": "Confirmed test and remaining limits",
+          "text": [
+            "Format 4 in 255-byte sectors is confirmed for cable saves. Receiver saves remain experimental."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 315,
+          "where": "PeriHub 0.13.0 on Windows, USB cable",
+          "text": "DPI changed from 800 to 850, remained after unplug/replug, and restoration and timed undo returned 800 DPI."
+        }
+      ]
+    },
+    "Logitech G502 X PLUS": {
+      "notes": [
+        {
+          "title": "Confirmed test and remaining limits",
+          "text": [
+            "Format 5 in 255-byte sectors is confirmed for cable saves. Writing through the LIGHTSPEED receiver remains experimental."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 149,
+          "where": "PeriHub 0.11.1 test build on Linux, USB cable",
+          "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
+        }
+      ]
+    },
+    "Logitech G604": {
+      "notes": [
+        {
+          "title": "Confirmed test and remaining limits",
+          "text": [
+            "Bluetooth saves have tester confirmation but retain the No warranty box, backup, read-back and timed undo. Bluetooth polling is limited to about 133 Hz."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 43,
+          "where": "PeriHub 0.13.0 on Windows, Bluetooth",
+          "text": "72 writes sent, none refused; the tester confirmed the settings took effect. Profile enable/disable was not tested."
+        }
+      ]
+    },
+    "Logitech G102/G103/G203": {
+      "notes": [
+        {
+          "title": "Confirmed test and remaining limits",
+          "text": [
+            "The report verifies the G203 LIGHTSYNC with USB ID 046d:c092, not every variant that shares this catalogue page."
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 326,
+          "where": "PeriHub 0.14.0 on Linux, USB cable (046d:c092)",
+          "text": "DPI changed from 1600 to 1650, persisted after reconnect, and restoration returned 1600 DPI. Timed undo was not tested."
         }
       ]
     }

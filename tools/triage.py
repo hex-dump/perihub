@@ -295,16 +295,29 @@ def test_build(text: str) -> str | None:
     return m.group(1) if m else None
 
 
+# USB vendor ids that usb.ids registers to the brand itself: an unknown id of these is still that brand's. The other
+# vendor ids of the catalogue are not in usb.ids, or belong to a chip maker (Microdia 0c45; Sino Wealth 258a, EVision
+# 320f, Compx 3554 and the like) whose chips many brands put in their devices: "SINO WEALTH Mouse" (258a:002f, #332)
+# is no Glorious. For those only an id the catalogue knows names the brand.
+BRAND_VENDORS = frozenset({"046d", "0b05", "1038", "1532", "1b1c", "1e7d", "2516"})
+
+
 def brand_labels(usb: str | None, devices: list[dict]) -> list[str]:
-    """"brand: X" for a vendor PeriHub knows, and "mouse" or "keyboard" for a device it knows."""
+    """"brand: X" for a device PeriHub knows, or for an unknown one of a vendor id that is the brand's own
+    (BRAND_VENDORS), and "mouse" or "keyboard" for a device it knows."""
     if not usb:
         return []
     labels = []
     vendor = usb.split(":")[0]
-    brands = sorted({d["brand"] for i, having in index(devices).items() if i.startswith(vendor + ":") for d, _ in having})
+    known = [d for d, _ in index(devices).get(usb, [])]
+    if known:
+        brands = sorted({d["brand"] for d in known})
+    elif vendor in BRAND_VENDORS:
+        brands = sorted({d["brand"] for i, having in index(devices).items() if i.startswith(vendor + ":") for d, _ in having})
+    else:
+        brands = []
     if len(brands) == 1:
         labels.append(f"brand: {brands[0]}")
-    known = [d for d, _ in index(devices).get(usb, [])]
     if known and known[0]["kind"] in ("mouse", "keyboard"):
         labels.append(known[0]["kind"])
     return labels
@@ -987,24 +1000,44 @@ def typed_differs(answers: dict[str, str], uid: str) -> bool:
     return bool(typed) and usb_id(typed) != uid
 
 
-def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict], block: dict | None = None) -> dict | None:
-    """A test report of a mouse or keyboard of another brand, a Corsair one, or a keyboard PeriHub drives itself
-    (DRIVEN_KEYBOARDS), nobody had confirmed. The tester's answers come from the block (Test my device), or from the
-    boxes of the old form."""
+def _reason(code: str, message: str, **extra) -> dict:
+    return {"code": code, "message": message, **extra}
+
+
+def diagnose_device(
+    lines: list[str], answers: dict[str, str], devices: list[dict], block: dict | None = None
+) -> tuple[dict | None, list[dict]]:
+    """Structured diagnosis for confirm_device: returns (confirmed_dict_or_None, reasons)."""
     found = DEVICE_LINE.match(lines[1]) if len(lines) > 1 else None
-    if not found or typed_differs(answers, found.group(3)):
-        return None
+    if not found:
+        return None, [_reason("unparseable_device_line", "Report line 2 does not match a PeriHub Device line.")]
     name, kind, uid = found.groups()
+    if typed_differs(answers, uid):
+        return None, [_reason("usb_id_mismatch", f"Form USB ID differs from report USB ID {uid}.", usb=uid)]
     known = [d for d in devices if uid in d["usb_ids"]]
     if len(known) != 1:
-        return None
+        return None, [_reason("unknown_device", f"USB ID {uid} does not match a unique catalogue device.", usb=uid)]
     d = known[0]
-    if d["level"] not in ("experimental", "read_only") or d["kind"] != kind or f"{d['brand']} {d['name']}" != name:
-        return None
+    if d["level"] == "supported":
+        return None, [_reason("already_supported", f"{d['brand']} {d['name']} ({uid}) is already supported.", usb=uid)]
+    if d["level"] not in ("experimental", "read_only"):
+        return None, [_reason("unsupported_family", f"{d['brand']} {d['name']} ({uid}) has level {d['level']!r}.", usb=uid)]
+    if d["kind"] != kind or f"{d['brand']} {d['name']}" != name:
+        return None, [
+            _reason(
+                "unparseable_device_line",
+                f"Report device {name!r} ({kind}) does not match catalogue {d['brand']} {d['name']} ({d['kind']}).",
+                usb=uid,
+            )
+        ]
+
+    reasons: list[dict] = []
     boxes = ticked(answers.get("What PeriHub shows correctly", ""))
     # Anything the block says went wrong confirms nothing, whichever way the rest is answered.
     if block and not block_clean(block, uid) and usb_id(str(block.get("usb", ""))) == uid:
-        return None
+        reasons.append(_reason("unclean_block", "Report block contains a negative answer or failed check.", usb=uid))
+
+    needed: set[str] = set()
     if d["family"].startswith("corsair-"):
         needed = set(SHOWS_CORSAIR) | (set(SHOWS_CORSAIR_MOUSE) if kind == "mouse" else set())
         lighting = "Experimental lighting: on" in lines
@@ -1015,26 +1048,57 @@ def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict
         if block_clean(block, uid, asked, ("write_roundtrip", "restored") if lighting else ()):
             needed = set()
         if "Could not read: nothing" not in lines:
-            return None
+            reasons.append(_reason("features_not_read", "Report does not state 'Could not read: nothing'.", usb=uid))
     elif d["family"] in OTHER_BRANDS:
         needed = set() if tried_clean(lines) or block_other_brand(block, uid) else {SHOWS_OTHER}
         if not any(line in CHANGES_OK for line in lines):
-            return None
+            reasons.append(_reason("trouble_in_report", "Report does not contain a clean 'Changes:' line.", usb=uid))
     elif d["family"] in DRIVEN_KEYBOARDS:
         # Changes on, at least one write sent and none refused, and the tester saw one take effect (the old form's box,
         # or the lighting test of Test my device, seen and put back: lighting_seen).
         sent = next((m for m in map(WRITES_SENT.match, lines) if m), None)
         if "Changes: available (experimental)" not in lines or not sent or int(sent.group(1)) == 0:
-            return None
+            reasons.append(
+                _reason(
+                    "missing_write_confirmation",
+                    "Report does not show experimental changes with writes sent and 0 refused.",
+                    usb=uid,
+                )
+            )
         saw = ticked(answers.get("Saving, if you tried it", "")) & set(CHANGE_TOOK_EFFECT)
         if not saw and not lighting_seen(block, uid):
-            return None
+            reasons.append(
+                _reason(
+                    "missing_lighting_seen",
+                    "Report does not confirm that the lighting change was seen by the tester.",
+                    usb=uid,
+                )
+            )
         needed = set()
     else:
-        return None
-    if not needed <= boxes or trouble_in(lines):
-        return None
-    return {"usb": uid}
+        reasons.append(_reason("unsupported_family", f"Device family {d['family']!r} is not supported for auto-confirmation.", usb=uid))
+
+    if not needed <= boxes:
+        reasons.append(
+            _reason(
+                "missing_checks",
+                "Required verification checkboxes or wizard answers are missing.",
+                usb=uid,
+                missing=sorted(needed - boxes),
+            )
+        )
+    if trouble_in(lines):
+        reasons.append(_reason("trouble_in_report", "Report contains an error or trouble indicator.", usb=uid))
+    if reasons:
+        return None, reasons
+    return {"usb": uid}, []
+
+
+def confirm_device(lines: list[str], answers: dict[str, str], devices: list[dict], block: dict | None = None) -> dict | None:
+    """A test report of a mouse or keyboard of another brand, a Corsair one, or a keyboard PeriHub drives itself
+    (DRIVEN_KEYBOARDS), nobody had confirmed. The tester's answers come from the block (Test my device), or from the
+    boxes of the old form."""
+    return diagnose_device(lines, answers, devices, block)[0]
 
 
 # The memory format, from the block: the profile and the DPI PeriHub read are right, and the save test's change was
@@ -1043,37 +1107,118 @@ MOUSE_ANSWERS = ("profile", "dpi")
 MOUSE_CHECKS = ("write_roundtrip", "kept_after_replug")
 
 
+def diagnose_mouse(
+    lines: list[str], answers: dict[str, str], devices: list[dict], tested: set[tuple[int, int]], block: dict | None = None
+) -> tuple[dict | None, list[dict]]:
+    """Structured diagnosis for confirm_mouse: returns (confirmed_dict_or_None, reasons)."""
+    fields_ = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines[1:] if ": " in line}
+    uid = fields_.get("USB ID", "")
+    if not uid:
+        return None, [_reason("unparseable_device_line", "Mouse report has no 'USB ID:' line.")]
+
+    reasons: list[dict] = []
+    if typed_differs(answers, uid):
+        reasons.append(_reason("usb_id_mismatch", f"Form USB ID differs from report USB ID {uid}.", usb=uid))
+    if fields_.get("Connection") != "USB cable":
+        reasons.append(
+            _reason(
+                "missing_connection_usb_cable",
+                f"Connection is {fields_.get('Connection')!r}, not 'USB cable'.",
+                usb=uid,
+            )
+        )
+    known = [d for d in devices if uid in d["usb_ids"]]
+    if len(known) != 1:
+        reasons.append(_reason("unknown_device", f"USB ID {uid} does not match a unique catalogue device.", usb=uid))
+    elif known[0]["level"] == "supported":
+        reasons.append(_reason("already_supported", f"{known[0]['brand']} {known[0]['name']} ({uid}) is already supported.", usb=uid))
+    elif known[0]["level"] != "by_memory_format" or known[0]["brand"] != "Logitech":
+        reasons.append(
+            _reason(
+                "unsupported_family",
+                f"{known[0]['brand']} {known[0]['name']} ({uid}) is not a Logitech by_memory_format mouse.",
+                usb=uid,
+            )
+        )
+
+    memory = next((m for m in map(MEMORY_LINE.fullmatch, lines) if m), None)
+    fmt: tuple[int, int] | None = None
+    if not memory:
+        reasons.append(_reason("missing_memory_line", "Mouse report has no valid 'Memory:' line.", usb=uid))
+    else:
+        fmt = (int(memory.group(1)), int(memory.group(2)))
+        if fmt in tested or fmt[0] not in WRITABLE_FORMATS or fmt[1] not in WRITABLE_SECTORS:
+            reasons.append(
+                _reason(
+                    "unwritable_or_tested_format",
+                    f"Memory format {fmt[0]} ({fmt[1]}-byte sectors) is already tested or not writable.",
+                    usb=uid,
+                )
+            )
+    # The app itself says PeriHub can write this memory and that nobody has saved to it.
+    if fields_.get("Support") != "experimental (memory format not tested yet)":
+        reasons.append(
+            _reason(
+                "unwritable_or_tested_format",
+                f"Support line is {fields_.get('Support')!r}, not 'experimental (memory format not tested yet)'.",
+                usb=uid,
+            )
+        )
+    if fields_.get("Profile list") != "saved in the mouse":
+        reasons.append(
+            _reason(
+                "missing_profile_list",
+                f"Profile list is {fields_.get('Profile list')!r}, not 'saved in the mouse'.",
+                usb=uid,
+            )
+        )
+    if not fields_.get("Firmware"):
+        reasons.append(_reason("missing_firmware", "Mouse report has no 'Firmware:' value.", usb=uid))
+    if fields_.get("Features", "not read") == "not read":
+        reasons.append(_reason("features_not_read", "Mouse report says 'Features' were not read.", usb=uid))
+    if trouble_in(lines):
+        reasons.append(_reason("trouble_in_report", "Mouse report contains an error or trouble indicator.", usb=uid))
+
+    if block and usb_id(str(block.get("usb", ""))) == uid:
+        if not block_clean(block, uid, MOUSE_ANSWERS, MOUSE_CHECKS):
+            reasons.append(
+                _reason(
+                    "unclean_block",
+                    "Report block is missing required mouse answers/checks or contains a failure.",
+                    usb=uid,
+                )
+            )
+    else:
+        missing_shows = sorted(set(SHOWS_MOUSE) - ticked(answers.get("What PeriHub shows correctly", "")))
+        if missing_shows:
+            reasons.append(
+                _reason(
+                    "missing_checks",
+                    "Required Logitech mouse 'What PeriHub shows correctly' checkboxes are not all ticked.",
+                    usb=uid,
+                    missing=missing_shows,
+                )
+            )
+        missing_saving = sorted(set(SAVING_MOUSE) - ticked(answers.get("Saving, if you tried it", "")))
+        if missing_saving:
+            reasons.append(
+                _reason(
+                    "missing_write_confirmation",
+                    "Required 'Saving, if you tried it' checkboxes are not all ticked.",
+                    usb=uid,
+                    missing=missing_saving,
+                )
+            )
+    if reasons or fmt is None:
+        return None, reasons
+    return {"memory_format": list(fmt)}, []
+
+
 def confirm_mouse(
     lines: list[str], answers: dict[str, str], devices: list[dict], tested: set[tuple[int, int]], block: dict | None = None
 ) -> dict | None:
     """A test report of a Logitech mouse with a memory format nobody had saved to, saved to over the cable."""
-    fields_ = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines[1:] if ": " in line}
-    uid = fields_.get("USB ID", "")
-    if not uid or typed_differs(answers, uid) or fields_.get("Connection") != "USB cable":
-        return None
-    known = [d for d in devices if uid in d["usb_ids"]]
-    if len(known) != 1 or known[0]["level"] != "by_memory_format" or known[0]["brand"] != "Logitech":
-        return None
-    memory = next((m for m in map(MEMORY_LINE.fullmatch, lines) if m), None)
-    if not memory:
-        return None
-    fmt = (int(memory.group(1)), int(memory.group(2)))
-    if fmt in tested or fmt[0] not in WRITABLE_FORMATS or fmt[1] not in WRITABLE_SECTORS:
-        return None
-    # The app itself says PeriHub can write this memory and that nobody has saved to it.
-    if fields_.get("Support") != "experimental (memory format not tested yet)":
-        return None
-    if fields_.get("Profile list") != "saved in the mouse" or not fields_.get("Firmware"):
-        return None
-    if fields_.get("Features", "not read") == "not read" or trouble_in(lines):
-        return None
-    if block and usb_id(str(block.get("usb", ""))) == uid:
-        return {"memory_format": list(fmt)} if block_clean(block, uid, MOUSE_ANSWERS, MOUSE_CHECKS) else None
-    if not set(SHOWS_MOUSE) <= ticked(answers.get("What PeriHub shows correctly", "")):
-        return None
-    if not set(SAVING_MOUSE) <= ticked(answers.get("Saving, if you tried it", "")):
-        return None
-    return {"memory_format": list(fmt)}
+    return diagnose_mouse(lines, answers, devices, tested, block)[0]
 
 
 def is_test_build(answers: dict[str, str]) -> bool:
@@ -1093,6 +1238,74 @@ def branch_for(usb: str, header: str | None, branches: dict[str, list[dict]]) ->
     return having[0] if len(having) == 1 else None
 
 
+def confirmation_diagnosis(
+    answers: dict[str, str],
+    latest: str,
+    devices: list[dict],
+    current: list[dict],
+    tested: set[tuple[int, int]],
+    branches: dict[str, list[dict]] | None = None,
+    block: dict | None = None,
+) -> dict:
+    """Diagnose whether a test report confirms a device or memory format, returning
+    {"confirmed": <dict or None>, "reasons": [{"code": ..., "message": ...}]}."""
+    lines = app_report(answers)
+    if lines is None or len(lines) < 2:
+        return {"confirmed": None, "reasons": [_reason("missing_report", "No PeriHub test report found in the issue.")]}
+    used, newest = version(lines[0]), version(latest)
+    if not used or not newest or (used < newest and not is_test_build(answers)):
+        return {
+            "confirmed": None,
+            "reasons": [
+                _reason(
+                    "outdated_version",
+                    f"Report is from PeriHub {'.'.join(map(str, used)) if used else 'unknown'}, older than latest {latest}.",
+                )
+            ],
+        }
+    if answers.get("Messages and errors") or answers.get("What is wrong or missing"):
+        return {
+            "confirmed": None,
+            "reasons": [_reason("reported_errors", "The tester reported errors or something wrong/missing.")],
+        }
+    if lines[1].startswith("Mouse: "):
+        confirmed, reasons = diagnose_mouse(lines, answers, devices, tested, block)
+        return {"confirmed": confirmed, "reasons": reasons}
+    found, reasons = diagnose_device(lines, answers, devices, block)
+    if found and any(d["level"] == "supported" for d in current if found["usb"] in d["usb_ids"]):
+        return {
+            "confirmed": None,
+            "reasons": [_reason("already_supported", f"Device {found['usb']} is already supported on main.", usb=found["usb"])],
+        }
+    if found or not branches:
+        return {"confirmed": found, "reasons": [] if found else reasons}
+    # In no release and not on main: only a test branch can have it.
+    reported = DEVICE_LINE.match(lines[1])
+    uid = usb_id(answers.get("USB ID (vendor:product)", "")) or (reported.group(3) if reported else None)
+    if not uid or any(uid in d["usb_ids"] for d in [*devices, *current]):
+        return {"confirmed": None, "reasons": reasons}
+    having = sorted(b for b, ds in branches.items() if any(uid in d["usb_ids"] for d in ds))
+    branch = branch_for(uid, test_build(lines[0]) or test_build(answers.get("PeriHub version", "")), branches)
+    if not branch:
+        if len(having) > 1:
+            return {
+                "confirmed": None,
+                "reasons": [
+                    _reason(
+                        "ambiguous_branch",
+                        f"USB ID {uid} exists on multiple test branches ({', '.join(having)}) and the report does not name one.",
+                        usb=uid,
+                        branches=having,
+                    )
+                ],
+            }
+        return {"confirmed": None, "reasons": reasons}
+    found, branch_reasons = diagnose_device(lines, answers, branches[branch], block)
+    if found:
+        return {"confirmed": {**found, "branch": branch}, "reasons": []}
+    return {"confirmed": None, "reasons": branch_reasons}
+
+
 def confirmation(
     answers: dict[str, str],
     latest: str,
@@ -1108,29 +1321,7 @@ def confirmation(
     waiting for a release is not made twice). A device that is in no release and not on main, only on a
     test/* branch (branches), is confirmed there: {"usb": ..., "branch": "test/x"}; the report is then
     from a test build, whose version is that of its branch and is not compared with the latest one."""
-    lines = app_report(answers)
-    if lines is None or len(lines) < 2:
-        return None
-    used, newest = version(lines[0]), version(latest)
-    if not used or not newest or (used < newest and not is_test_build(answers)):
-        return None
-    if answers.get("Messages and errors") or answers.get("What is wrong or missing"):
-        return None
-    if lines[1].startswith("Mouse: "):
-        return confirm_mouse(lines, answers, devices, tested, block)
-    found = confirm_device(lines, answers, devices, block)
-    if found and any(d["level"] == "supported" for d in current if found["usb"] in d["usb_ids"]):
-        return None
-    if found or not branches:
-        return found
-    # In no release and not on main: only a test branch can have it.
-    reported = DEVICE_LINE.match(lines[1])
-    uid = usb_id(answers.get("USB ID (vendor:product)", "")) or (reported.group(3) if reported else None)
-    if not uid or any(uid in d["usb_ids"] for d in [*devices, *current]):
-        return None
-    branch = branch_for(uid, test_build(lines[0]) or test_build(answers.get("PeriHub version", "")), branches)
-    found = confirm_device(lines, answers, branches[branch], block) if branch else None
-    return {**found, "branch": branch} if found else None
+    return confirmation_diagnosis(answers, latest, devices, current, tested, branches, block)["confirmed"]
 
 
 def report_missing(answers: dict[str, str]) -> bool:

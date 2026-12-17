@@ -950,6 +950,7 @@ async function run(
           }
         }
         const ok = checks.found_again === "passed" && checks.kept_after_replug === "passed";
+        if (ok) await note(before, to).catch(() => {});
         set("replug", ok ? "ok" : checks.found_again === "skipped" ? "skip" : "fail", details.kept_after_replug ?? details.found_again);
       }
     }
@@ -1078,10 +1079,15 @@ export type UnfinishedFailure = { why: "device"; message: string } | { why: "rea
 
 /** What became of an unfinished test: its old value put back, already back, left alone because the value was changed
  * since, not sent in read-only mode, or not put back (the note stays, and it is tried again). */
+export interface HeldTest {
+  reason: "otherUnit" | "unconfirmed" | "expired" | "profile";
+  value: number | null;
+}
+
 export type UnfinishedResult =
-  | { kind: "restored" | "already" | "changed"; test: UnfinishedTest; value: number }
+  | { kind: "restored" | "already" | "changed"; test: UnfinishedTest; value: number; own?: boolean }
   | { kind: "readOnly"; test: UnfinishedTest }
-  | { kind: "failed"; test: UnfinishedTest; error: UnfinishedFailure };
+  | { kind: "failed"; test: UnfinishedTest; error: UnfinishedFailure; held?: HeldTest };
 
 /** Where PeriHub 0.12 noted the unfinished tests, in the web view's storage. */
 export const OLD_UNFINISHED_KEY = "perihub.saveTestUnfinished";
@@ -1118,6 +1124,7 @@ export function unfinishedText(r: UnfinishedResult): string {
   };
   switch (r.kind) {
     case "restored":
+      if (r.own) return t("shell.saveTest.ownDpi", { ...params, value: valueText(plan, r.value) });
       return t("shell.saveTest.restored", { ...params, value: valueText(plan, r.value) });
     case "already":
       return t("shell.saveTest.already", { ...params, value: valueText(plan, r.value) });
@@ -1126,6 +1133,16 @@ export function unfinishedText(r: UnfinishedResult): string {
     case "readOnly":
       return t("shell.saveTest.readOnly", params);
     case "failed":
+      if (r.held) {
+        const reasons = {
+          otherUnit: t("shell.saveTest.otherUnit"),
+          unconfirmed: t("shell.saveTest.unconfirmed"),
+          expired: t("shell.saveTest.expired"),
+          profile: t("shell.saveTest.profile"),
+        };
+        const current = r.held.value === null ? "" : " " + t("shell.saveTest.current", { value: valueText(plan, r.held.value) });
+        return t("shell.saveTest.held", params) + " " + reasons[r.held.reason] + current;
+      }
       // Only the mouse page has Backups… to put the copy made before the save back.
       return r.test.change.family === "logitech-memory"
         ? t("shell.saveTest.failedBackups", { ...params, error: why(r.error) })

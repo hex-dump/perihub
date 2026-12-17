@@ -190,19 +190,15 @@
   .dpi-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
 
   .dpi-row {
     padding: 8px 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    border-top: 1px solid var(--line);
   }
 
   .dpi-row.current {
-    border-color: rgb(var(--accent-rgb) / 0.55);
-    background: var(--accent-soft);
+    background: var(--selection);
   }
 
   .level {
@@ -212,8 +208,13 @@
   }
 
   .level.current {
+    flex-wrap: wrap;
+    gap: 0 4px;
+    line-height: 1.15;
     color: var(--accent);
   }
+
+  .level.current .small { white-space: nowrap; font-size: 11px; }
 
   .dpi-row input[type="number"] {
     width: 100%;

@@ -69,6 +69,18 @@ pub fn names<'a>(devices: &'a [Device], selector: &str) -> Vec<&'a str> {
     names
 }
 
+/// The `(brand, name)` pairs of the devices a selector takes, each once.
+pub fn models<'a>(devices: &'a [Device], selector: &str) -> Vec<(&'a str, &'a str)> {
+    let mut models: Vec<(&str, &str)> = Vec::new();
+    for d in select(devices, selector) {
+        let pair = (d.brand, d.name.as_str());
+        if !models.contains(&pair) {
+            models.push(pair);
+        }
+    }
+    models
+}
+
 /// How many brands the devices a selector takes belong to.
 pub fn brands(devices: &[Device], selector: &str) -> usize {
     let mut brands: Vec<&str> = select(devices, selector).into_iter().map(|d| d.brand).collect();

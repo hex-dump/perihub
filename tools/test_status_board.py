@@ -117,6 +117,39 @@ class Waiting(unittest.TestCase):
         self.assertIn("### ⌛ Waiting on the maintainer (1)", text)
         self.assertIn("| #10 | Issue 10 | @bob | 2 |", text)
         self.assertNotIn("Waiting on the maintainer", status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], []))
+        self.assertNotIn("Waiting on tester / reporter", text)
+
+    def test_separates_tester_waits_from_maintainer_waits_and_counts_open_reports(self):
+        threads = [
+            thread(10, [comment("bob", "2026-11-18T00:00:00Z")], labels=["device request"]),
+            thread(12, [comment("hex-dump", "2026-11-10T00:00:00Z")], labels=["test report", "waiting for reporter"]),
+            thread(13, [comment("github-actions[bot]", "2026-11-15T00:00:00Z", kind="Bot")], labels=["device request", "waiting for reporter"]),
+            thread(14, [comment("alice", "2026-11-01T00:00:00Z")], labels=["test report", "waiting for reporter"], state="closed"),
+        ]
+        reports = [
+            {"number": 12, "title": "Test report: Razer Viper", "labels": [{"name": "test report"}, {"name": "waiting for reporter"}], "body": ""},
+            {"number": 15, "title": "Test report: G502", "labels": [{"name": "test report"}], "body": ""},
+        ]
+        self.assertEqual(
+            status_board.waiting_on_maintainer(threads, NOW),
+            [(10, "Issue 10", "bob", 2)],
+        )
+        self.assertEqual(
+            status_board.waiting_on_reporter(threads, NOW),
+            [(12, "Issue 12", "test report", 10), (13, "Issue 13", "device request", 5)],
+        )
+        text = status_board.board([request(1, "Razer Viper", "1532:0078")], RELEASED, MAIN, BRANCHES, NOW, {}, reports, threads)
+        self.assertIn("**1 open requests.** **2 open test reports** (tracked separately).", text)
+        sections = {s.split("\n", 1)[0]: s for s in text.split("### ")[1:]}
+        maintainer_sec = next(v for k, v in sections.items() if "Waiting on the maintainer" in k)
+        reporter_sec = next(v for k, v in sections.items() if "Waiting on tester / reporter" in k)
+        self.assertIn("#10", maintainer_sec)
+        self.assertNotIn("#12", maintainer_sec)
+        self.assertNotIn("#13", maintainer_sec)
+        self.assertIn("| #12 | Issue 12 | test report | 10 |", reporter_sec)
+        self.assertIn("| #13 | Issue 13 | device request | 5 |", reporter_sec)
+        self.assertNotIn("#10", reporter_sec)
+        self.assertNotIn("#14", reporter_sec)
 
 
 class SameDevice(unittest.TestCase):

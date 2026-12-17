@@ -21,6 +21,14 @@ if (query.has("settle")) {
 
 mount(App, { target: document.getElementById("app")! });
 
+// ?open=community: click the sidebar entry once the page is up, to show its panel in a screenshot.
+if (query.get("open") === "community") {
+  const timer = setInterval(() => {
+    const b = [...document.querySelectorAll("nav button")].find((x) => x.textContent?.trim() === "Community") as HTMLElement | undefined;
+    if (b) (b.click(), clearInterval(timer));
+  }, 100);
+}
+
 // The single screen has no tabs any more: the part of the hash after ":" (#mouse:buttons) scrolls to that
 // section, for the screenshots. keys: Caps Lock is selected, to show its remapping panel.
 // [heading to scroll to, or a function that finds the element; key to select]

@@ -5,9 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::Other;
+use std::ops::Range;
+
 use super::descriptors::{self, DeviceDescriptor, Inputs, Interface};
 use super::packet::{self, Kind, Transfer};
 use super::pcap::{Frame, Link};
+use super::serial;
 
 /// The device a recording is for, with what the system says of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -24,6 +27,9 @@ pub struct Target {
     /// The other devices the recording saw on the same bus: ids and packets per second only
     /// ([None] when the recorder did not count them).
     pub others: Option<Vec<Other>>,
+    /// Its serial number, when the system gives it (Linux's sysfs). Only to find it again in the reports
+    /// of the recording, where it is written as `xx`: it never goes into the text.
+    pub serial: Option<String>,
 }
 
 /// One step of the user's list: its name, and when it started (milliseconds since 1970).
@@ -77,6 +83,9 @@ struct Device {
     descriptor: Option<DeviceDescriptor>,
     interfaces: Vec<Interface>,
     inputs: BTreeMap<u8, Inputs>,
+    /// The unit's serial number, as the system or the recording's string descriptors give it: a device
+    /// may write it into a vendor-defined report too, where it has to be hidden.
+    serials: Vec<String>,
 }
 
 impl Device {
@@ -97,6 +106,18 @@ impl Device {
         }
         let system = target.usb_descriptors.as_deref();
         let descriptor = descriptor.or_else(|| system.and_then(descriptors::device_descriptor));
+        let mut serials: Vec<String> = target.serial.iter().filter(|s| serial::tells_units_apart(s)).cloned().collect();
+        if let Some(d) = descriptor.filter(|d| d.serial != 0) {
+            for t in transfers {
+                if let Some((DESCRIPTOR_STRING, index, _)) = descriptor_request(t)
+                    && index == d.serial
+                    && let Some(text) = serial::from_string_descriptor(&t.data)
+                    && !serials.contains(&text)
+                {
+                    serials.push(text);
+                }
+            }
+        }
         let mut interfaces = configuration.as_deref().map(descriptors::interfaces).unwrap_or_default();
         if interfaces.is_empty() {
             interfaces = system.map(descriptors::interfaces).unwrap_or_default();
@@ -105,7 +126,7 @@ impl Device {
             .iter()
             .map(|i| (i.number, descriptors::inputs(i, reports.get(&i.number).map(Vec::as_slice))))
             .collect();
-        Self { descriptor, interfaces, inputs }
+        Self { descriptor, interfaces, inputs, serials }
     }
 
     fn interface_of(&self, endpoint: u8) -> Option<&Interface> {
@@ -125,13 +146,21 @@ struct LeftOut {
     strings: usize,
     inputs: BTreeMap<String, usize>,
     isochronous: usize,
+    /// Transfers that held the serial number.
+    serial: usize,
 }
 
 /// "11ff001a04025a(00×13)": the bytes in hex, with a run of 4 or more zeros at the end shortened.
 pub fn hex_short(data: &[u8]) -> String {
-    let zeros = data.iter().rev().take_while(|&&b| b == 0).count();
+    hex_short_hiding(data, &[])
+}
+
+/// [`hex_short`], with the bytes in `hidden` written as `xx`.
+pub fn hex_short_hiding(data: &[u8], hidden: &[Range<usize>]) -> String {
+    let zeros =
+        data.iter().enumerate().rev().take_while(|(i, b)| **b == 0 && !hidden.iter().any(|r| r.contains(i))).count();
     let (kept, zeros) = if zeros >= 4 { (&data[..data.len() - zeros], zeros) } else { (data, 0) };
-    let mut s: String = kept.iter().map(|b| format!("{b:02x}")).collect();
+    let mut s = serial::hex_hiding(kept, hidden);
     if zeros > 0 {
         let _ = write!(s, "(00×{zeros})");
     }
@@ -214,7 +243,7 @@ fn line(t: &Transfer, device: &Device) -> String {
         s.push_str(" (failed)");
     }
     if !t.data.is_empty() {
-        let _ = write!(s, ": {}", hex_short(&t.data));
+        let _ = write!(s, ": {}", hex_short_hiding(&t.data, &serial::find_any(&t.data, &device.serials)));
     }
     if t.injected {
         s.push_str(" (USBPcap's copy, made as the capture started)");
@@ -370,6 +399,7 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
     let started = mine.iter().filter(|t| t.injected).map(|t| t.time_us).min();
     let mut left = LeftOut::default();
     let kept: Vec<&Transfer> = mine.into_iter().filter(|t| kept(t, &device, &mut left)).collect();
+    left.serial = kept.iter().filter(|t| !serial::find_any(&t.data, &device.serials).is_empty()).count();
 
     let at =
         addresses.iter().map(|(bus, address)| format!("bus {bus} address {address}")).collect::<Vec<_>>().join(", ");
@@ -401,6 +431,9 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
     }
     if left.isochronous > 0 {
         notes.push(format!("{} isochronous transfers (sound or video)", left.isochronous));
+    }
+    if left.serial > 0 {
+        notes.push(format!("the serial number inside {} transfers (written as xx)", left.serial));
     }
     if !notes.is_empty() {
         let _ = writeln!(text, "Left out for privacy: {}", notes.join(", "));

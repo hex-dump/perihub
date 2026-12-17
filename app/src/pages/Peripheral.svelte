@@ -4,7 +4,7 @@
   // without saving it to the device's memory, always under a warning; Save to memory asks for the
   // No warranty box the first time. Every change is undone unless kept.
   import { onDestroy } from "svelte";
-  import { api, errorText, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
+  import { api, errorText, needsReadback, type LedKey, type LedMap, type PeripheralInfo, type PeripheralSettings } from "../lib/api";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { peripheralTest } from "../lib/testReport";
   import DeviceHead from "../components/DeviceHead.svelte";
@@ -21,7 +21,8 @@
   import LedMapPicker from "../components/LedMapPicker.svelte";
   import LedMapEditor from "../components/LedMapEditor.svelte";
   import { advance, assignKey, flatKeys, ledKeyAction, ledKeyUsage, onlyLed, withKeys } from "../lib/ledMap";
-  import { isOff, ledByUsage, peripheralSize, usageOfAction } from "../lib/keyboardColors";
+  import { isOff, ledByUsage, peripheralSize, usageOfAction, usagesOf } from "../lib/keyboardColors";
+  import { FN_KEY, fnTakesWin } from "../lib/keyboardGeometry";
   import { keyActionLabel, type KeyCap } from "../lib/keys";
   import KeyRemap from "../components/KeyRemap.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
@@ -76,6 +77,8 @@
   const opened = $derived(initial ? `${initial.key}-${initial.editable}` : "gone");
   $effect(() => {
     void opened;
+    awaitingRead = false;
+    readEpoch++;
     live = null;
     draft = null;
     confirmKeep = false;
@@ -83,9 +86,17 @@
     identifying = false;
   });
 
+  let readEpoch = 0;
+  let awaitingRead = $state(false);
   const timer = setInterval(() => {
-    if (!initial || draft || busy || confirmKeep || document.hidden) return;
-    api.peripheralInfo(initial.key).then((i) => (live = i)).catch(() => {});
+    if (!initial || (draft && !awaitingRead) || busy || confirmKeep || document.hidden) return;
+    const epoch = readEpoch;
+    api.peripheralInfo(initial.key).then((i) => {
+      if (epoch === readEpoch && !busy && i.key === initial?.key) {
+        live = i;
+        awaitingRead = false;
+      }
+    }).catch(() => {});
   }, LIVE_MS);
   onDestroy(() => clearInterval(timer));
 
@@ -96,7 +107,7 @@
   let message = $state<string | null>(null);
 
   function edit(change: (s: PeripheralSettings) => void) {
-    if (!info) return;
+    if (!info || awaitingRead) return;
     if (!draft) draftProfile = info.active_profile;
     const next: PeripheralSettings = structuredClone($state.snapshot(draft ?? info.settings));
     change(next);
@@ -105,6 +116,7 @@
   }
 
   async function run(label: string, task: () => Promise<void>) {
+    const epoch = ++readEpoch;
     busy = label;
     error = message = null;
     try {
@@ -112,13 +124,24 @@
     } catch (e) {
       error = errorText(e);
       draft = null;
+      if (needsReadback(e) && info) {
+        awaitingRead = true;
+        try {
+          const fresh = await api.peripheralInfo(info.key);
+          if (epoch !== readEpoch) return;
+          live = fresh;
+          awaitingRead = false;
+        } catch (readError) {
+          error += " " + errorText(readError);
+        }
+      }
     } finally {
       busy = null;
     }
   }
 
   function send(save: boolean) {
-    if (!info || !shown) return;
+    if (!info || !shown || awaitingRead) return;
     const key = info.key;
     const settings = $state.snapshot(shown) as PeripheralSettings;
     return run(save ? t("devices.peripheral.saving") : t("devices.peripheral.sending"), async () => {
@@ -211,8 +234,9 @@
   /** The key clicked on the drawing goes under the LED picked in the editor. */
   function assignCap(cap: KeyCap) {
     if (!session) return;
-    const next = assignKey(flatKeys(session.map), session.led, cap.usage);
-    session = { map: withKeys(session.map, next), led: advance(next, session.led, cap.usage) };
+    const key: LedKey = cap.usage === FN_KEY ? "fn" : cap.usage;
+    const next = assignKey(flatKeys(session.map), session.led, key);
+    session = { map: withKeys(session.map, next), led: advance(next, session.led, key) };
   }
 
   /** Lights one LED, the others off: the same colours-per-key change as any other, behind the same warning and undo. */
@@ -244,6 +268,10 @@
   /** Colours per key can be changed from the drawing. */
   const paintable = $derived(!!info?.editable && !!info.limits.key_colors && keyColors.length > 0);
   let drawnCaps = $state<KeyCap[]>([]);
+  /** The map names an Fn key and no right Win key: Fn goes where the drawing has the right Win key. */
+  const fnForWin = $derived(
+    fnTakesWin(session ? flatKeys(session.map).flatMap((k) => ledKeyUsage(k) ?? []) : usagesOf(info?.limits.key_colors?.keys)),
+  );
   let pickedKey = $state<number | null>(null);
   let fillColor = $state("#ffffff");
   const pickedLed = $derived(pickedKey === null ? undefined : ledMap.get(pickedKey));
@@ -338,6 +366,7 @@
       deviceKey={info.key}
       device={info.layout}
       detected={peripheralSize(info)}
+      {fnForWin}
       bind:caps={drawnCaps}
       led={keyColors.length ? keyLed : undefined}
       note={session
@@ -624,13 +653,13 @@
           {/if}
           <span class="grow"></span>
           {#if changed}<span class="unsaved">{t("devices.peripheral.unsaved")}</span>{/if}
-          <button disabled={!changed || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
+          <button disabled={!changed || awaitingRead || !!busy || confirmKeep} onclick={() => (draft = null)}>{t("devices.peripheral.discard")}</button>
           {#if info.changes_stay}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
           {:else}
-            <button class="primary" disabled={!changed || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
+            <button class="primary" disabled={!changed || awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={() => send(false)}>{t("devices.peripheral.apply")}</button>
             {#if info.can_save}
-              <button disabled={!!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
+              <button disabled={awaitingRead || !!busy || confirmKeep || readOnly.on} onclick={saveToMemory}>{t("devices.peripheral.saveToMemoryButton")}</button>
             {/if}
           {/if}
         </ActionBar>

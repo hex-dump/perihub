@@ -10,14 +10,19 @@
     <section class="device-top">
       <div class="wrap">
         <p class="crumbs"><a href="%%ROOT%%#devices">All devices</a></p>
-        <h1>Wanted: testers</h1>
-        <p class="lead">PeriHub recognizes %%COUNT%% mice, keyboards and receivers that nobody has tried with it yet. If you own one, <b>one test report moves it up for everyone</b>. It takes a couple of minutes, and sending it only reads the device.</p>
-        <ol class="steps">
-          <li><b>Download</b> PeriHub below, install it and quit the maker's app (G HUB, GG, iCUE, Synapse…).</li>
-          <li>Connect your device and open <b>Test my device</b> in the sidebar. Pick the device and follow the steps.</li>
-          <li>Press <b>Open the form</b> and send the report. You need a free GitHub account.</li>
-        </ol>
-        <!--include get-->
+        <div class="test-intro">
+          <div>
+            <h1>Test your <em>device</em></h1>
+            <p class="lead">PeriHub recognizes %%COUNT%% mice, keyboards and receivers that nobody has tried with it yet. If you own one, <b>your report helps document which features work</b>. Review the readings before sharing them.</p>
+            <a class="lookup" href="#models">Find your model ↓</a>
+            <!--include get-->
+          </div>
+          <ol class="steps">
+            <li><b>Download</b> PeriHub, install it and quit the maker's app (G HUB, GG, iCUE, Synapse…).</li>
+            <li>Connect your device and open <b>Test my device</b> in the sidebar. Pick the device and follow the steps.</li>
+            <li>Review the report before sending it to GitHub. You can skip the optional save test. You need a free GitHub account.</li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -30,7 +35,8 @@
 
         <div class="finder" hidden>
           <label class="visually-hidden" for="device-search">Find your device</label>
-          <input type="search" id="device-search" class="finder-input" placeholder="Find your mouse or keyboard, e.g. G703 or DeathAdder" autocomplete="off" spellcheck="false">
+          <input type="search" id="device-search" class="finder-input" placeholder="Brand, model or hardware ID (VID:PID)" autocomplete="off" spellcheck="false">
+          <div class="finder-links" hidden></div>
           <p class="finder-status" role="status"></p>
         </div>
 

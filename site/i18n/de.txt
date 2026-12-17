@@ -47,7 +47,7 @@ Logitech Gaming Software weg? PeriHub liest alte G9, G500 und G700, ändert die 
 Sprache
 
 @note
-<b>Hinweis:</b> PeriHub, also die App, und der Rest der Website sind auf Englisch. Diese Seite ist die getreue Übersetzung der <a href="%%EN%%">englischen Originalseite</a>: dieselben Fakten, dieselben Grenzen.
+<a href="%%EN%%">Englische Originalseite</a>
 
 @copied
 Kopiert
@@ -79,7 +79,7 @@ Menü
 @1e12a1dc Devices
 <a href="%%ROOT%%#devices">Geräte</a>
 
-@50805a62 Wanted: testers
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">Tester gesucht</a>
 
 @f0ed56c1 Download
@@ -199,8 +199,8 @@ Was noch fehlt
 @ce10eac3 G HUB supports many more devices and fea
 G HUB unterstützt viel mehr Geräte und Funktionen. Lua-Skripte von G HUB gehören nicht zu PeriHub.
 
-@5e3b8bd9 Only three Logitech mice are tested. Sav
-Nur drei Logitech-Mäuse sind getestet. Das Speichern über einen LIGHTSPEED-Empfänger ist experimentell, und bisher hat es erst eine Maus ausprobiert.
+@0e707b5f Saving through a LIGHTSPEED receiver remai
+Das Speichern über einen LIGHTSPEED-Empfänger bleibt auch bei einem getesteten Speicherformat experimentell.
 
 @cd5631c1 PeriHub does not run on macOS.
 PeriHub läuft nicht unter macOS.
@@ -304,8 +304,8 @@ Nur lesend, unter Windows: Firmware, Layout, Helligkeit der Hintergrundbeleuchtu
 @3ab4d69c Safety net
 Sicherheitsnetz
 
-@b849d9bd Receivers and docks are left out, apart 
-Empfänger und Docks sind ausgenommen, abgesehen von den Dongles dieser beiden Mäuse, weil manche auch mit einer Tastatur geteilt werden können. Nutze das USB-Kabel.
+@47a7184a Only the model-specific dongles listed abo
+Nur die oben aufgeführten modellspezifischen Dongles werden unterstützt. Andere Empfänger und Docks bleiben außen vor, da manche eine Schnittstelle mit einer Tastatur teilen.
 
 @16410357 Viper V3 Pro
 <a href="%%ROOT%%devices/razer-viper-v3-pro-wired.html">Viper V3 Pro</a>
@@ -421,26 +421,29 @@ Die Apex 3 TKL speichert keine Farben, auch nicht mit GG. PeriHub wendet sie wie
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Ja, für die Apex 3 TKL. Reaktive Beleuchtung und Makrotasten brauchen eine optionale udev-Regel, deren Installation PeriHub anbietet, mit einem Hinweis darauf, was sie erlaubt.
 
-@fa6125fe PeriHub recognizes %%CORSAIR_MICE%% Cors
-PeriHub erkennt <b>%%CORSAIR_MICE%% Corsair-Mäuse, %%CORSAIR_KEYBOARDS%% Corsair-Tastaturen</b> und %%CORSAIR_RECEIVERS%% Empfänger. Eine Maus ist auf echter Hardware bestätigt, die <a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a>. Bei jedem Corsair-Gerät liest PeriHub, was es meldet, und kann eine Farbe erproben. Es ersetzt iCUE heute nicht.
+@15a6f575 PeriHub recognizes %%CORSAIR_MICE%% Corsai
+PeriHub erkennt <b>%%CORSAIR_MICE%% Corsair-Mäuse, %%CORSAIR_KEYBOARDS%% Corsair-Tastaturen</b> und %%CORSAIR_RECEIVERS%% Empfänger. SCIMITAR ELITE WIRELESS SE und SCIMITAR RGB sind auf echter Hardware bestätigt.
+
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub zeigt eine experimentelle Corsair M65 RGB ULTRA: was es gelesen hat, und die experimentelle Beleuchtung
 
 @52222886 The page of an experimental Corsair mous
 Die Seite einer experimentellen Corsair-Maus (Beispielwerte)
 
-@360b9bd7 On the confirmed mouse as on the others,
-Bei der bestätigten Maus wie bei den anderen liest PeriHub das Gerät und bietet eine Farbe für die Sitzung an, mehr nicht.
-@3251adec Corsair support is written from the prot
-Die Corsair-Unterstützung ist nach dem Protokoll geschrieben, das in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> und <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a> beschrieben ist, mit PeriHubs eigenen Worten und ohne kopierten Code. Bisher wurde ein Gerät auf echter Hardware geprüft: Ein Besitzer hat die SCIMITAR ELITE WIRELESS SE unter Windows getestet.
+@00249c6e SCIMITAR RGB passed onboard DPI write, res
+SCIMITAR RGB bestand unter Windows DPI-Schreiben im Gerätespeicher, Wiederherstellung und zeitgesteuertes Rückgängigmachen (Issue #320). Die Beständigkeit nach Wiederverbindung wurde nicht getestet.
+
+@4ba83c42 Corsair support is written from the protoc
+Die Corsair-Unterstützung ist nach dem Protokoll geschrieben, das in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> und <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a> beschrieben ist, mit PeriHubs eigenen Worten und ohne kopierten Code.
+
 @96fe6de7 What it does and does not do
 Was es tut und was nicht
 
 @852b438f Read
 Lesen
 
-@8d31e4e0 PeriHub reads Corsair devices: what they
-PeriHub liest Corsair-Geräte: was sie sind und was sie melden. Es sendet nur Leseanfragen für Eigenschaften, abgesehen von der unten beschriebenen Beleuchtung.
+@2345c7b9 PeriHub reads Corsair devices: what they a
+PeriHub liest Corsair-Geräte: was sie sind und was sie melden.
 
 @28799a60 Try one colour
 Eine Farbe ausprobieren
@@ -451,8 +454,8 @@ Auf der Geräteseite sendet <b>Try experimental lighting</b> auf eigenes Risiko 
 @da49fb3e Not offered
 Nicht angeboten
 
-@4cc4f799 DPI, polling rate, buttons and the devic
-DPI, Abfragerate, Tasten und der Speicher des Geräts. Die Beleuchtungsoption wird außerdem nicht angeboten, solange iCUE, OpenRGB, ckb-next oder OpenLinkHub läuft.
+@2e84c86b Most models do not offer DPI changes or on
+Die meisten Modelle bieten keine DPI-Änderungen oder Speichervorgänge im Gerät; SCIMITAR RGB ist bei DPI eine Ausnahme. Abtastrate und Tasten lassen sich nicht ändern. Andere Gerätesoftware zuerst schließen.
 
 @332f8269 With more than one device on the same re
 Bei mehr als einem Gerät am selben Empfänger wird nur das erste angezeigt.
@@ -475,11 +478,12 @@ Drücke <b>Open the form</b> und sende den Bericht. Er liest nur das Gerät, und
 @4c0c337e Can PeriHub replace iCUE today?
 Kann PeriHub iCUE heute ersetzen?
 
-@b5ccf619 No. For Corsair it reads the device and 
-Nein. Bei Corsair liest es das Gerät und kann für eine Sitzung eine Farbe erproben. DPI, Tasten und Onboard-Speicher werden nicht angeboten.
+@5d75f6e5 Not completely. Most Corsair models offer
+Nicht vollständig. Die meisten Corsair-Modelle bieten Lesezugriffe und Sitzungsbeleuchtung; SCIMITAR RGB unterstützt auch DPI-Änderungen im Gerätespeicher.
 
-@c5a9d07a PeriHub runs on Linux and recognizes the
-PeriHub läuft unter Linux und erkennt die Corsair-Modelle auf beiden Systemen. Das bisher einzige bestätigte Modell, die SCIMITAR ELITE WIRELESS SE, wurde unter Windows getestet; unter Linux hat noch niemand ein Corsair-Gerät ausprobiert.
+@c1bd3602 PeriHub runs on Linux and Windows. Both co
+PeriHub läuft unter Linux und Windows. Beide bestätigten Corsair-Mäuse wurden unter Windows getestet; Funktionen und Teststatus stehen auf der jeweiligen Geräteseite.
+
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Kann ich es neben iCUE, OpenRGB oder ckb-next betreiben?
 
@@ -594,8 +598,8 @@ Jedes Logitech-Modell hat eine eigene Seite, auf der steht, was PeriHub daran li
 @c9f6bcbb Tested on real hardware.
 Auf echter Hardware getestet.
 
-@4ff6634a Depends on the mouse 28
-<span class="led dep" aria-hidden="true"></span>Hängt von der Maus ab <span class="count">28</span>
+@d4dba9fe Depends on the mouse 29
+<span class="led dep" aria-hidden="true"></span>Hängt von der Maus ab <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Richtet sich nach dem Speicherformat, das jede Maus meldet.
@@ -756,8 +760,8 @@ Ratgeber
 @cbfb75c3 Logitech onboard memory
 <a href="%%ROOT%%logitech-onboard-memory.html">Onboard-Speicher von Logitech-Mäusen</a>
 
-@0eec8c59 PeriHub recognizes 76 Razer mice and 69
-PeriHub erkennt <b>76 Razer-Mäuse und 69 Razer-Tastaturen</b>. Zwei Mäuse sind auf echter Hardware bestätigt, die <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> und die <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; die anderen bleiben experimentell oder nur lesend, bis ein Testbericht sie bestätigt.
+@e181665b PeriHub recognizes %%RAZER_MICE%% Razer mi
+PeriHub erkennt <b>%%RAZER_MICE%% Razer-Mäuse und %%RAZER_KEYBOARDS%% Razer-Tastaturen</b>. Fünf Mauseinträge sind auf echter Hardware bestätigt; siehe die Liste unten.
 
 @3e7bd48f Confirmed by owners on real hardware.
 Von Besitzern auf echter Hardware bestätigt.
@@ -765,8 +769,12 @@ Von Besitzern auf echter Hardware bestätigt.
 @232f535a The Naga Trinity in issue #163: DPI and
 Die Naga Trinity in <a href="https://github.com/hex-dump/perihub/issues/163">Issue #163</a>: DPI und Abfragerate. Die DeathAdder Chroma in <a href="https://github.com/hex-dump/perihub/issues/285">Issue #285</a>: DPI, Abfragerate und die Helligkeit von Logo und Mausrad.
 
-@831ef3b5 Razer support comes from facts in OpenRa
-Die Razer-Unterstützung beruht auf Fakten aus <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, ohne kopierten Code, nicht auf Tests mit einem echten Gerät. Inzwischen haben Besitzer zwei Mäuse bestätigt, die Naga Trinity und die DeathAdder Chroma, und nur diese beiden gelten als unterstützt.
+@60b271e1 Razer support comes from facts in OpenRaze
+Die Razer-Unterstützung basiert auf Erkenntnissen von <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, ohne Code zu kopieren. Die oben unterstützten Modelle wurden inzwischen von Besitzern bestätigt.
 
-@f28b1bb4 Two mice so far: the Naga Trinity and th
-Bisher zwei Mäuse: die Naga Trinity und die DeathAdder Chroma, von ihren Besitzern bestätigt. Andere Razer-Geräte bleiben experimentell oder nur lesend, bis jemand mit einem solchen Gerät einen Testbericht schickt und es bestätigt ist.
+@3e929ac5 Five model entries are confirmed: Naga Tri
+Fünf Modelleinträge sind bestätigt: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) und DeathAdder V3 Pro (Kabel und kabellos). Andere Razer-Geräte bleiben experimentell oder schreibgeschützt.
+
+
+@886f2015 The DeathAdder Essential (2021) and both D
+DeathAdder Essential (2021) und beide Verbindungen der DeathAdder V3 Pro bestanden unter Windows DPI-Schreiben, Wiederherstellung und zeitgesteuertes Rückgängigmachen. Die Beständigkeit nach Wiederverbindung wurde nicht getestet.

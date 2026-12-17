@@ -718,4 +718,5 @@ export default {
   "devices.gkeys.presses.one": "{count} pulsación",
   "devices.gkeys.presses.many": "{count} de pulsaciones",
   "devices.gkeys.presses.other": "{count} pulsaciones",
+  "devices.logitech.noticeGkeys": "PeriHub reconoce el {name} por las funciones que informa. Puede usar sus teclas G, que nadie ha probado aún en un {kind} así; todo lo demás solo se lee. Tanto si funciona como si no, un informe de prueba en la página de GitHub de PeriHub ayuda.",
 } as const;

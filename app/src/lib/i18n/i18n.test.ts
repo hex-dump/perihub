@@ -104,9 +104,11 @@ describe("detectLanguage", () => {
     expect(detectLanguage(["pt-PT"])).toBe("pt-br");
     expect(detectLanguage(["pt_BR"])).toBe("pt-br");
     expect(detectLanguage(["it"])).toBe("it");
+    expect(detectLanguage(["zh-CN"])).toBe("zh");
+    expect(detectLanguage(["zh_TW", "en"])).toBe("zh");
   });
   it("is English otherwise", () => {
-    expect(detectLanguage(["ja", "zh-CN"])).toBe("en");
+    expect(detectLanguage(["ja", "ko"])).toBe("en");
     expect(detectLanguage([])).toBe("en");
   });
 });

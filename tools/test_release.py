@@ -2,6 +2,8 @@
 """Tests of the AppStream metadata checks of tools/release.py: python3 -I -m unittest discover -s tools -p "test_*.py"
 """
 
+import json
+import os
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release  # noqa: E402
+import sign_updater  # noqa: E402
+import test_sign_updater  # noqa: E402
 
 CHANGELOG = """# Changelog
 
@@ -151,6 +155,178 @@ class Repository(unittest.TestCase):
         text = release.METAINFO.read_text(encoding="utf-8")
         dated = {r.name: r.date for r in release.releases() if r.date}
         self.assertEqual(release.metainfo_problems(text, release.cargo_version(), dated), [])
+
+
+class Check(unittest.TestCase):
+    """Tests for release.check(), write_sums(), and verify_sums()."""
+
+    VERSION = "9.8.7"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        bundles = self.root / "bundles"
+        out = self.root / "updater"
+        self.release_dir = self.root / "release"
+        bundles.mkdir()
+        self.release_dir.mkdir()
+        for pattern, _ in sign_updater.UPDATER_FILES:
+            (bundles / pattern.format(v=self.VERSION)).write_bytes(pattern.encode() * 50)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "TAURI_SIGNING_PRIVATE_KEY": test_sign_updater.KEY,
+                "TAURI_SIGNING_PRIVATE_KEY_PASSWORD": test_sign_updater.PASSWORD,
+            },
+        ):
+            sign_updater.sign(str(bundles), self.VERSION, str(out), test_sign_updater.PUBLIC_KEY)
+        for folder in (bundles, out):
+            for p in folder.iterdir():
+                (self.release_dir / p.name).write_bytes(p.read_bytes())
+        (self.release_dir / f"PeriHub_{self.VERSION}_x86_64.flatpak").write_bytes(b"flatpak")
+        conf = self.root / "app/src-tauri/tauri.conf.json"
+        conf.parent.mkdir(parents=True)
+        conf.write_text(json.dumps({"plugins": {"updater": {"pubkey": test_sign_updater.PUBLIC_KEY}}}), encoding="utf-8")
+
+    def read_latest(self) -> dict:
+        return json.loads((self.release_dir / "latest.json").read_text(encoding="utf-8"))
+
+    def write_latest(self, data: dict) -> None:
+        (self.release_dir / "latest.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    def run_check(self, **kwargs):
+        with mock.patch.object(release, "ROOT", self.root):
+            release.check(str(self.release_dir), self.VERSION, **kwargs)
+
+    def test_valid_full_7_platform_release_passes(self):
+        self.run_check(write_sums=True)
+        self.assertTrue((self.release_dir / "SHA256SUMS.txt").is_file())
+        self.run_check(verify_sums=True)
+
+    def test_empty_platforms_fails(self):
+        latest = self.read_latest()
+        latest["platforms"] = {}
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "platforms mismatch"):
+            self.run_check(write_sums=True)
+
+    def test_missing_one_target_fails(self):
+        latest = self.read_latest()
+        del latest["platforms"]["windows-x86_64-msi"]
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "missing windows-x86_64-msi"):
+            self.run_check(write_sums=True)
+
+    def test_extra_unexpected_target_fails(self):
+        latest = self.read_latest()
+        latest["platforms"]["darwin-aarch64"] = latest["platforms"]["linux-x86_64"]
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "unexpected darwin-aarch64"):
+            self.run_check(write_sums=True)
+
+    def test_swapped_files_between_two_platforms_fails(self):
+        latest = self.read_latest()
+        latest["platforms"]["linux-x86_64-deb"], latest["platforms"]["linux-x86_64-rpm"] = (
+            latest["platforms"]["linux-x86_64-rpm"],
+            latest["platforms"]["linux-x86_64-deb"],
+        )
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "points to"):
+            self.run_check(write_sums=True)
+
+    def test_wrong_tag_url_fails(self):
+        latest = self.read_latest()
+        latest["platforms"]["linux-x86_64-deb"]["url"] = (
+            f"https://github.com/hex-dump/perihub/releases/download/v0.0.1/PeriHub_{self.VERSION}_amd64.deb"
+        )
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "points to"):
+            self.run_check(write_sums=True)
+
+    def test_wrong_repo_url_fails(self):
+        latest = self.read_latest()
+        latest["platforms"]["linux-x86_64-deb"]["url"] = (
+            f"https://github.com/attacker/perihub/releases/download/v{self.VERSION}/PeriHub_{self.VERSION}_amd64.deb"
+        )
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "points to"):
+            self.run_check(write_sums=True)
+
+    def test_tampered_signature_in_latest_json_fails(self):
+        latest = self.read_latest()
+        latest["platforms"]["linux-x86_64-deb"]["signature"] = "tampered"
+        self.write_latest(latest)
+        with self.assertRaisesRegex(SystemExit, "another signature"):
+            self.run_check(write_sums=True)
+
+    def test_tampered_sig_file_fails(self):
+        sig_path = self.release_dir / f"PeriHub_{self.VERSION}_amd64.deb.sig"
+        sig_path.write_text("not-a-valid-signature\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, f"PeriHub_{self.VERSION}_amd64.deb"):
+            self.run_check(write_sums=True)
+
+    def test_verify_sums_passes_on_valid_sums(self):
+        release.write_sums(str(self.release_dir))
+        release.verify_sums(str(self.release_dir))
+
+    def test_verify_sums_fails_on_missing_sums_file(self):
+        with self.assertRaisesRegex(SystemExit, "SHA256SUMS.txt: missing"):
+            release.verify_sums(str(self.release_dir))
+        with self.assertRaisesRegex(SystemExit, "SHA256SUMS.txt: missing"):
+            self.run_check(verify_sums=True)
+        self.assertFalse((self.release_dir / "SHA256SUMS.txt").exists())
+
+    def test_verify_sums_fails_on_tampered_hash(self):
+        release.write_sums(str(self.release_dir))
+        sums_path = self.release_dir / "SHA256SUMS.txt"
+        lines = sums_path.read_text(encoding="utf-8").splitlines()
+        bad_hash = "0" * 64
+        lines[0] = f"{bad_hash}  {lines[0].split('  ', 1)[1]}"
+        sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "sha256 mismatch"):
+            release.verify_sums(str(self.release_dir))
+
+    def test_verify_sums_fails_on_missing_file_in_sums(self):
+        release.write_sums(str(self.release_dir))
+        sums_path = self.release_dir / "SHA256SUMS.txt"
+        lines = sums_path.read_text(encoding="utf-8").splitlines()
+        sums_path.write_text("\n".join(lines[1:]) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "file list mismatch.*missing"):
+            release.verify_sums(str(self.release_dir))
+
+    def test_verify_sums_fails_on_extra_file_in_sums(self):
+        release.write_sums(str(self.release_dir))
+        sums_path = self.release_dir / "SHA256SUMS.txt"
+        text = sums_path.read_text(encoding="utf-8")
+        sums_path.write_text(text + ("a" * 64) + "  ghost.bin\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "file list mismatch.*unexpected ghost.bin"):
+            release.verify_sums(str(self.release_dir))
+
+    def test_check_default_does_not_overwrite_existing_tampered_sums(self):
+        release.write_sums(str(self.release_dir))
+        sums_path = self.release_dir / "SHA256SUMS.txt"
+        lines = sums_path.read_text(encoding="utf-8").splitlines()
+        lines[0] = ("0" * 64) + "  " + lines[0].split("  ", 1)[1]
+        tampered = "\n".join(lines) + "\n"
+        sums_path.write_text(tampered, encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "sha256 mismatch"):
+            self.run_check()
+        self.assertEqual(sums_path.read_text(encoding="utf-8"), tampered)
+
+    def test_cli_checksums_and_verify_sums_and_check_flags(self):
+        with mock.patch.object(sys, "argv", ["release.py", "checksums", str(self.release_dir)]):
+            release.main()
+        with mock.patch.object(sys, "argv", ["release.py", "verify-sums", str(self.release_dir)]):
+            release.main()
+        with mock.patch.object(release, "ROOT", self.root), mock.patch.object(
+            sys, "argv", ["release.py", "check", str(self.release_dir), self.VERSION, "--verify-sums"]
+        ):
+            release.main()
+        with mock.patch.object(release, "ROOT", self.root), mock.patch.object(
+            sys, "argv", ["release.py", "check", str(self.release_dir), self.VERSION, "--write-sums"]
+        ):
+            release.main()
 
 
 if __name__ == "__main__":
