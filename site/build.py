@@ -1211,7 +1211,7 @@ def with_social_tags(text: str, page: str) -> str:
         f'  <meta property="og:title" content="{title}">\n'
         f'  <meta property="og:description" content="{description}">\n'
         f'  <meta property="og:url" content="{url}">\n'
-        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=2">\n'
+        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=3">\n'
         '  <meta name="twitter:card" content="summary_large_image">\n'
     )
     return re.sub(r"(  <link rel=\"canonical\"[^\n]*\n)", lambda m: m.group(1) + tags, text, count=1)
