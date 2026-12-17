@@ -215,11 +215,7 @@
   {:else if phase === "failed"}
     <div class="notice error" role="alert">{t("settings.usb.failed", { error: error ?? "" })}</div>
     {#if info.windows}
-      <p class="small muted">
-        Nothing is sent anywhere. You can still send the request without a recording. To try again, install USBPcap
-        yourself (from desowin.org/usbpcap, or with Wireshark) and restart Windows: PeriHub then uses it and leaves it
-        installed. PeriHub's log (Settings, Open log folder) has the details.
-      </p>
+      <p class="small muted">{t("settings.usb.failedWindows")}</p>
     {/if}
   {/if}
 

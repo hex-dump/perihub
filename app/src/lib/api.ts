@@ -1678,11 +1678,49 @@ const KNOWN_ERRORS: [RegExp, MessageKey][] = [
   [/device busy/i, "shell.error.busy"],
 ];
 
+/** PeriHub's own messages from the backend that are shown to a person as they are, each with its
+ * translation. The patterns match the whole text (an optional full stop aside); the first capture
+ * group, when there is one, fills the placeholder named in the third entry ({manager}, {status}...).
+ * The raw text is not repeated: the backend sentence is already the message itself. */
+const BACKEND_MESSAGES: [RegExp, MessageKey, string?][] = [
+  [/^Choose a port between 1024 and 65535\.?$/i, "shell.error.gamePort"],
+  [/^Use up to 64 uppercase letters, digits, hyphens or underscores for the GameSense ID\.?$/i, "shell.error.gameId"],
+  [
+    /^SteelSeries GG or Engine is installed or running: close it, or uninstall it, before games that speak GameSense can talk to PeriHub\.?$/i,
+    "shell.error.gameGgRunning",
+  ],
+  [/^Enable game lighting and select this game before installing its configuration\.?$/i, "shell.error.gameEnableFirst"],
+  [/^PeriHub was installed with (.+): update it from there\.?$/i, "shell.error.managed", "manager"],
+  [/^on Linux, updates come from your packages\.?$/i, "shell.error.linuxPackages"],
+  [
+    /^PeriHub runs as a Flatpak, which cannot install system rules: run this in a terminal\.?$/i,
+    "shell.error.flatpakRules",
+  ],
+  [/^GitHub answered (\d+)$/i, "shell.error.githubStatus", "status"],
+  [
+    /^not authorized: the password window could not be shown \(is a polkit agent running\?\)$/i,
+    "shell.error.polkit",
+  ],
+  [/^the command failed \(exit code (.+)\)$/i, "shell.error.commandFailed", "code"],
+  [
+    /^it was turned off in Task Manager: turn PeriHub on again in Task Manager, Startup apps \(or Settings, Apps, Startup\)$/i,
+    "shell.error.autostartTaskManager",
+  ],
+  [/^a policy of this computer does not allow it$/i, "shell.error.autostartPolicyBlock"],
+  [/^a policy of this computer starts PeriHub at sign-in$/i, "shell.error.autostartPolicyOn"],
+  [/^the startup task could not be changed$/i, "shell.error.autostartFailed"],
+  [/^Windows left it off \(state (.+)\)$/i, "shell.error.autostartState", "state"],
+];
+
 /** An error from the backend as a sentence a person can act on. */
 export function errorText(error: unknown): string {
   const raw = rawErrorText(error);
   // PeriHub's own advice (the udev rule) says more than the general one.
   if (/udev rule/i.test(raw)) return raw;
+  for (const [pattern, key, param] of BACKEND_MESSAGES) {
+    const match = pattern.exec(raw.trim());
+    if (match) return t(key, param && match[1] !== undefined ? { [param]: match[1] } : undefined);
+  }
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(raw));
   if (!known) return raw;
   const text = t(known[1]);

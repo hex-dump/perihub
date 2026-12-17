@@ -448,4 +448,5 @@ export default {
   "settings.report.notCopied.b": ", o ",
   "settings.report.notCopied.c": " y adjunta el archivo a la solicitud.",
   "settings.page.noticeOnly": "En este tipo de instalación PeriHub no puede actualizarse solo: únicamente te avisa cuando sale una versión nueva y no instala nada.",
+  "settings.usb.failedWindows": "No se envía nada a ningún sitio. Aún puedes enviar la solicitud sin una grabación. Para intentarlo de nuevo, instala USBPcap tú mismo (desde desowin.org/usbpcap o con Wireshark) y reinicia Windows: entonces PeriHub lo usará y lo dejará instalado. El registro de PeriHub (Ajustes → Abrir la carpeta de registros) tiene los detalles.",
 } as Record<string, string>;

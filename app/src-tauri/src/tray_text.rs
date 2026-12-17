@@ -24,11 +24,12 @@ pub enum Language {
     Pl,
     PtBr,
     Tr,
+    Zh,
 }
 
 impl Language {
     #[cfg(test)]
-    pub const ALL: [Language; 8] = [
+    pub const ALL: [Language; 9] = [
         Language::En,
         Language::De,
         Language::Es,
@@ -37,6 +38,7 @@ impl Language {
         Language::Pl,
         Language::PtBr,
         Language::Tr,
+        Language::Zh,
     ];
 
     /// The language with this code, if PeriHub has it.
@@ -50,6 +52,7 @@ impl Language {
             "pl" => Language::Pl,
             "pt-br" => Language::PtBr,
             "tr" => Language::Tr,
+            "zh" => Language::Zh,
             _ => return None,
         })
     }
@@ -64,6 +67,7 @@ impl Language {
             Language::Pl => "pl",
             Language::PtBr => "pt-br",
             Language::Tr => "tr",
+            Language::Zh => "zh",
         }
     }
 }
@@ -316,6 +320,32 @@ const TR: Words = Words {
     save_report: "Raporu kaydet",
 };
 
+const ZH: Words = Words {
+    open: "打开 PeriHub",
+    update_to: "更新到 {version}…",
+    tooltip_update: "PeriHub：版本 {version} 已发布",
+    stop_macros: "停止软件宏",
+    experimental_off: "关闭实验性灯光",
+    read_only: "只读模式",
+    quit: "退出",
+    profile: "配置文件 {n}",
+    dpi_level: "DPI 档位 {n}：{dpi}",
+    charging: "充电中",
+    full: "已充满",
+    still_title: "PeriHub 仍在运行",
+    still_body: "它会从系统托盘继续维持你的灯光和设置。要退出：请在托盘菜单中选择“退出”，或在“设置 > 退出 PeriHub”中退出。",
+    low_title: "{name} 电量低",
+    low_body: "剩余 {percent}%。请尽快充电。",
+    full_title: "{name} 已充满电",
+    full_body: "可以拔下充电线了。",
+    update_title: "PeriHub {version} 已发布",
+    update_body: "打开 PeriHub 或其托盘菜单以安装。",
+    update_notice_body: "打开 PeriHub 获取下载链接。",
+    export_macro: "导出宏",
+    import_macro: "导入宏",
+    save_report: "保存报告",
+};
+
 /// The words of a language.
 pub fn words_of(language: Language) -> &'static Words {
     match language {
@@ -327,6 +357,7 @@ pub fn words_of(language: Language) -> &'static Words {
         Language::Pl => &PL,
         Language::PtBr => &PT_BR,
         Language::Tr => &TR,
+        Language::Zh => &ZH,
     }
 }
 

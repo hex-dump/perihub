@@ -76,7 +76,7 @@ others have the same keys. In the code use `t("area.key", { name })`; a message 
 variant per plural category of the language (`key.one`, `key.other`, and `few`/`many` where the language has them) and
 is asked with `{ count }`. Text that goes into a report for the maintainer stays English (`inEnglish`, or the
 `english` translator). `app/src/lib/i18n/i18n.test.ts` fails on a missing or unused key, a wrong plural variant or a
-lost placeholder. Not translated yet: the tray menu and the notifications, which are written in Rust.
+lost placeholder. The tray menu and the notifications are written in Rust: their texts are in `app/src-tauri/src/tray_text.rs`, one table per language.
 
 ## Architecture
 
