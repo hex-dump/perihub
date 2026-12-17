@@ -250,8 +250,38 @@ class Sibling(unittest.TestCase):
 
     def test_the_site_rows_of_the_real_page(self):
         rows = auto_add.site_rows(auto_add.ROOT)
-        self.assertIn("W60", rows)
-        self.assertIn("RGB keyboard 320f 505b", rows)
+        self.assertIn(("Wraith", "W60"), rows)
+        self.assertIn(("EVision", "RGB keyboard 320f 505b"), rows)
+        self.assertIn(("Logitech", "G502 Proteus Core"), rows)
+        self.assertNotIn(("Artery", "W60"), rows)
+
+    def test_site_rows_matches_composite_brand_and_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / "site"
+            site.mkdir()
+            (site / "index.html").write_text(
+                '<details class="brand-row" id="brand-a">\n'
+                '  <summary><span class="brand-name">Brand &amp; A</span></summary>\n'
+                '  <div class="brand-body">\n'
+                '    <table><tbody>\n'
+                '      <tr class="dev" data-models="SharedModel|OnlyA">\n'
+                '        <td><details class="models-list"><summary>2</summary></details></td>\n'
+                '      </tr>\n'
+                '    </tbody></table>\n'
+                '  </div>\n'
+                '</details>\n'
+                '<details class="brand-row">\n'
+                '  <summary><span class="brand-name">Brand B</span></summary>\n'
+                '  <div class="brand-body">\n'
+                '    <table><tbody>\n'
+                '      <tr class="dev" data-models="OnlyB"></tr>\n'
+                '    </tbody></table>\n'
+                '  </div>\n'
+                '</details>\n'
+            )
+            rows = auto_add.site_rows(Path(d))
+            self.assertEqual(rows, {("Brand & A", "SharedModel"), ("Brand & A", "OnlyA"), ("Brand B", "OnlyB")})
+            self.assertNotIn(("Brand B", "SharedModel"), rows)
 
 
 class DryRunCleanup(unittest.TestCase):
