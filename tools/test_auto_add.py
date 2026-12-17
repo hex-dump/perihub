@@ -1,11 +1,15 @@
 """Tests for tools/auto_add.py and the allow list of tools/openrazer_facts.py: python3 -I -m unittest discover -s tools -p 'test_*.py'"""
 
+import contextlib
+import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto_add  # noqa: E402
@@ -246,8 +250,239 @@ class Sibling(unittest.TestCase):
 
     def test_the_site_rows_of_the_real_page(self):
         rows = auto_add.site_rows(auto_add.ROOT)
-        self.assertIn("W60", rows)
-        self.assertIn("RGB keyboard 320f 505b", rows)
+        self.assertIn(("Wraith", "W60"), rows)
+        self.assertIn(("EVision", "RGB keyboard 320f 505b"), rows)
+        self.assertIn(("Logitech", "G502 Proteus Core"), rows)
+        self.assertNotIn(("Artery", "W60"), rows)
+
+    def test_site_rows_matches_composite_brand_and_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / "site"
+            site.mkdir()
+            (site / "index.html").write_text(
+                '<details class="brand-row" id="brand-a">\n'
+                '  <summary><span class="brand-name">Brand &amp; A</span></summary>\n'
+                '  <div class="brand-body">\n'
+                '    <table><tbody>\n'
+                '      <tr class="dev" data-models="SharedModel|OnlyA">\n'
+                '        <td><details class="models-list"><summary>2</summary></details></td>\n'
+                '      </tr>\n'
+                '    </tbody></table>\n'
+                '  </div>\n'
+                '</details>\n'
+                '<details class="brand-row">\n'
+                '  <summary><span class="brand-name">Brand B</span></summary>\n'
+                '  <div class="brand-body">\n'
+                '    <table><tbody>\n'
+                '      <tr class="dev" data-models="OnlyB"></tr>\n'
+                '    </tbody></table>\n'
+                '  </div>\n'
+                '</details>\n'
+            )
+            rows = auto_add.site_rows(Path(d))
+            self.assertEqual(rows, {("Brand & A", "SharedModel"), ("Brand & A", "OnlyA"), ("Brand B", "OnlyB")})
+            self.assertNotIn(("Brand B", "SharedModel"), rows)
+
+
+class DryRunCleanup(unittest.TestCase):
+    """Temporary worktree and branch ownership in --dry-run mode."""
+
+    def git(self, repo: Path, *args: str) -> str:
+        done = subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip()
+
+    def init_repo(self, d: str, devices: list[dict] = ()) -> tuple[Path, str]:
+        repo = Path(d)
+        self.git(repo, "init", "-q")
+        (repo / "site").mkdir()
+        (repo / "site/devices.json").write_text(json.dumps({"devices": list(devices)}))
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", "initial")
+        return repo, self.git(repo, "rev-parse", "HEAD")
+
+    def create_branch(self, repo: Path, name: str, filename: str = "preexisting.txt") -> str:
+        self.git(repo, "switch", "-q", "-c", name)
+        (repo / filename).write_text("keep me\n")
+        self.git(repo, "add", filename)
+        self.git(repo, "commit", "-q", "-m", f"commit on {name}")
+        sha = self.git(repo, "rev-parse", "HEAD")
+        self.git(repo, "switch", "-q", "-")
+        return sha
+
+    def branch_sha(self, repo: Path, name: str) -> str | None:
+        done = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{name}"],
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    def worktree_paths(self, repo: Path) -> list[Path]:
+        out = self.git(repo, "worktree", "list", "--porcelain")
+        return [Path(line.removeprefix("worktree ")) for line in out.splitlines() if line.startswith("worktree ")]
+
+    def fake_commit_build(self, usb, issue, src, repo, skip_checks=False, request=None, family=None, branch=None, created=None):
+        (repo / "added.txt").write_text(f"{usb} #{issue}\n")
+        return auto_add.commit(repo, usb, f"Add {usb}", "Test Device", branch=branch, created=created)
+
+    def test_skip_preserves_preexisting_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d, devices=[{"usb_ids": ["1532:00c1"]}])
+            pre_sha = self.create_branch(repo, "test/auto-1532-00c1")
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("nothing to do", err.getvalue())
+            self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), pre_sha)
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_fail_and_unexpected_exception_preserve_preexisting_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            pre_sha = self.create_branch(repo, "test/auto-1532-00c1")
+            err = io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                # Missing --src causes real build() to raise Fail before committing.
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), pre_sha)
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=RuntimeError("unexpected")),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(RuntimeError),
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), pre_sha)
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_preexisting_branch_with_same_name_is_not_deleted(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            same_name = "test/auto-1532-00c1"
+            pre_sha = self.create_branch(repo, same_name)
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "dry_run_branch", return_value=same_name),
+                mock.patch.object(auto_add, "build", side_effect=self.fake_commit_build),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(self.branch_sha(repo, same_name), pre_sha)
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_externally_advanced_branch_is_not_deleted(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            advanced = {}
+
+            def build_and_advance(usb, issue, src, work_repo, skip_checks=False, request=None, family=None, branch=None, created=None):
+                res = self.fake_commit_build(usb, issue, src, work_repo, skip_checks, request, family, branch=branch, created=created)
+                tree = self.git(repo, "rev-parse", f"{res['commit']}^{{tree}}")
+                new_sha = self.git(repo, "commit-tree", tree, "-p", res["commit"], "-m", "external advance")
+                self.git(repo, "update-ref", f"refs/heads/{res['branch']}", new_sha, res["commit"])
+                advanced["branch"] = res["branch"]
+                advanced["sha"] = new_sha
+                return res
+
+            out = io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=build_and_advance),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            self.assertEqual(self.branch_sha(repo, advanced["branch"]), advanced["sha"])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_successful_dry_run_cleans_up_worktree_and_temp_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            pre_sha = self.create_branch(repo, "test/auto-1532-00c1")
+            seen_work = {}
+
+            def record_and_build(usb, issue, src, work_repo, skip_checks=False, request=None, family=None, branch=None, created=None):
+                seen_work["dir"] = work_repo.parent
+                return self.fake_commit_build(usb, issue, src, work_repo, skip_checks, request, family, branch=branch, created=created)
+
+            out = io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=record_and_build),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run"])
+            result = json.loads(out.getvalue())
+            self.assertTrue(result["branch"].startswith("test/auto-dry-run-1532-00c1-"))
+            self.assertIsNone(self.branch_sha(repo, result["branch"]))
+            self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), pre_sha)
+            self.assertFalse(seen_work["dir"].exists())
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_dry_run_keep_preserves_worktree_and_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            seen_work = {}
+
+            def record_and_build(usb, issue, src, work_repo, skip_checks=False, request=None, family=None, branch=None, created=None):
+                seen_work["dir"] = work_repo.parent
+                seen_work["repo"] = work_repo
+                return self.fake_commit_build(usb, issue, src, work_repo, skip_checks, request, family, branch=branch, created=created)
+
+            out, err = io.StringIO(), io.StringIO()
+            try:
+                with (
+                    mock.patch.object(auto_add, "ROOT", repo),
+                    mock.patch.object(auto_add, "build", side_effect=record_and_build),
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    auto_add.main(["1532:00c1", "85", "--dry-run", "--keep"])
+                result = json.loads(out.getvalue())
+                self.assertIn(f"auto-add: kept the worktree {seen_work['repo']}", err.getvalue())
+                self.assertTrue(seen_work["repo"].exists())
+                self.assertEqual(self.branch_sha(repo, result["branch"]), result["commit"])
+                self.assertEqual(len(self.worktree_paths(repo)), 2)
+            finally:
+                if "repo" in seen_work:
+                    subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(seen_work["repo"])], capture_output=True)
+                if "dir" in seen_work:
+                    shutil.rmtree(seen_work["dir"], ignore_errors=True)
+
+    def test_non_dry_run_creates_deterministic_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            out = io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=self.fake_commit_build),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                auto_add.main(["1532:00c1", "85"])
+            result = json.loads(out.getvalue())
+            self.assertEqual(result["branch"], "test/auto-1532-00c1")
+            self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), result["commit"])
 
 
 if __name__ == "__main__":

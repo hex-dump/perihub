@@ -102,7 +102,12 @@
   const groups = document.querySelectorAll(".level-group");
   const empty = document.querySelector(".finder-empty");
   // "G 703", "g703" and "G-703" find the same mouse.
-  const norm = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const norm = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const [catalogue, labels] = JSON.parse(finder.dataset.index || "[{},{}]");
+  const links = finder.querySelector(".finder-links");
+  const index = new Map(Object.entries(catalogue).map(([name, [brand, page, levels, aliases]]) => [
+    name, { page, full: norm(brand + name), aliases: aliases.map(norm), ids: Object.entries(levels) },
+  ]));
   const devices = [...document.querySelectorAll(".dev")].map((el) => ({
     el,
     models: el.dataset.models ? el.dataset.models.split("|") : [],
@@ -113,9 +118,17 @@
 
   function update() {
     const query = norm(input.value);
+    const id = /^[a-f0-9]{8}$/.test(query) ? query.slice(0, 4) + ":" + query.slice(4) : /^[a-f0-9]{4}$/.test(query) ? query : "";
+    const hits = new Map();
     let shown = 0;
     for (const d of devices) {
-      const models = query ? d.models.filter((m) => norm(m).includes(query)) : [];
+      const models = query ? d.models.filter((name) => {
+        const entry = index.get(name);
+        const variant = id && entry?.ids.find(([key]) => key.toLowerCase() === id || key.toLowerCase().endsWith(":" + id));
+        if (!variant && !norm(name).includes(query) && !entry?.full.includes(query) && !entry?.aliases.some((alias) => alias.includes(query))) return false;
+        if (entry) hits.set(name, { page: entry.page, variant });
+        return true;
+      }) : [];
       const visible = !query || models.length > 0 || d.text.includes(query);
       d.el.hidden = !visible;
       // Name the models of a family that match, so "G703" shows up inside "26 more G mice".
@@ -126,6 +139,22 @@
         d.match.textContent = `Matches: ${list}${models.length > 6 ? ` and ${models.length - 6} more` : ""}`;
       }
       shown += visible;
+    }
+    links.replaceChildren();
+    // Exact IDs take precedence over a family row with a different support level.
+    const exact = [...hits.values()].some((hit) => hit.variant);
+    document.querySelector(".catalogue").hidden = exact;
+    const summary = document.querySelector(".catalogue-summary");
+    if (summary) summary.hidden = !!query;
+    status.classList.toggle("visually-hidden", exact);
+    links.hidden = !hits.size || (hits.size > 6 && !exact);
+    if (!links.hidden) {
+      for (const [name, { page, variant }] of hits) {
+        const link = document.createElement("a");
+        link.href = page;
+        link.textContent = variant ? name + " · " + variant[0] + " · " + labels[variant[1]] : name;
+        links.append(link);
+      }
     }
     let brands = 0;
     for (const row of rows) {
@@ -145,10 +174,11 @@
     // Said once the typing pauses, not at every key.
     clearTimeout(announce);
     announce = setTimeout(() => {
-      status.textContent = !query ? "" : shown === 0 ? "No matches" : `${shown} ${shown === 1 ? "entry" : "entries"} in ${brands} ${brands === 1 ? "brand" : "brands"}, opened below`;
+      status.textContent = exact ? [...links.children].map((link) => link.textContent).join(", ") : !query ? "" : shown === 0 ? "No matches" : `${shown} ${shown === 1 ? "entry" : "entries"} in ${brands} ${brands === 1 ? "brand" : "brands"}, opened below`;
     }, 400);
   }
   input.addEventListener("input", update);
+  if (input.value) update();
   // A row the visitor opens or closes is theirs: the search leaves it as it is.
   rows.forEach((row) => row.querySelector("summary").addEventListener("click", () => delete row.dataset.auto));
 
@@ -163,3 +193,45 @@
   addEventListener("hashchange", openTarget);
   openTarget();
 })();
+
+// Without scripts the five screenshots remain a captioned gallery.
+(function () {
+  const controls = document.querySelector(".tour-controls");
+  if (!controls) return;
+  const buttons = [...controls.querySelectorAll("button")];
+  const shots = [...document.querySelectorAll(".screens figure")];
+  if (buttons.length !== shots.length) return;
+  function show(index) {
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+    shots.forEach((shot, i) => { shot.hidden = i !== index; });
+  }
+  let selected = 0;
+  buttons.forEach((button, i) => button.addEventListener("click", async () => {
+    selected = i;
+    const image = shots[i].querySelector("img");
+    image.loading = "eager";
+    // Keep the previous frame until the selected picture is ready, even on quick clicks.
+    try {
+      await image.decode();
+    } catch {
+      // A failed request still has an alt text and a caption.
+    }
+    if (selected === i) show(i);
+  }));
+  show(0);
+  controls.hidden = false;
+})();
+
+// Let the language links work without JavaScript, including on local copies.
+const languages = document.querySelector(".lang-switch details");
+if (languages) {
+  document.addEventListener("click", (event) => {
+    if (!languages.contains(event.target)) languages.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && languages.open) {
+      languages.open = false;
+      languages.querySelector("summary").focus();
+    }
+  });
+}

@@ -212,9 +212,7 @@
     {:else if drivable}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
-      <b>{t("devices.peripheral.experimental")}</b> PeriHub knows the {name} by the features it reports. It can use its G
-      keys, which nobody has tried on such a {kind} yet; everything else is only read. Whether it works or not, a test
-      report on PeriHub's GitHub page helps.
+      <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
       {#if !open && device.read_errors.length}

@@ -1,0 +1,782 @@
+@slug g-hub-alternative.html
+g-hub-alternative.html
+
+@title g-hub-alternative.html
+适用于 Windows 和 Linux 的 G HUB 开源替代方案 | PeriHub
+
+@description g-hub-alternative.html
+适用于 Windows 和 Linux 的 G HUB 开源替代方案：可设置罗技 G 鼠标的 DPI、按键、灯光和宏并保存在鼠标中。无需账户。
+
+@slug razer-synapse-alternative.html
+razer-synapse-alternative.html
+
+@title razer-synapse-alternative.html
+适用于 Windows 和 Linux 的 Razer Synapse 开源替代方案 | PeriHub
+
+@description razer-synapse-alternative.html
+适用于 Windows 和 Linux 的 Razer Synapse 开源替代方案：已识别 {razer_mice} 款鼠标和 {razer_keyboards} 款键盘，多数为实验性或只读。
+
+@slug steelseries-gg-alternative.html
+steelseries-gg-alternative.html
+
+@title steelseries-gg-alternative.html
+适用于 Windows 和 Linux 的 SteelSeries GG 开源替代方案 | PeriHub
+
+@description steelseries-gg-alternative.html
+适用于 Windows 和 Linux 的 SteelSeries GG 开源替代方案：Apex 3 TKL 的灯光、按键重映射和宏，已测试。无需账户。
+
+@slug corsair-icue-alternative.html
+corsair-icue-alternative.html
+
+@title corsair-icue-alternative.html
+适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案 | PeriHub
+
+@description corsair-icue-alternative.html
+适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案：可读取 {corsair_mice} 款鼠标和 {corsair_keyboards} 款键盘，几乎都未测试，可试用单一颜色。
+
+@slug logitech-gaming-software-alternative.html
+logitech-gaming-software-alternative.html
+
+@title logitech-gaming-software-alternative.html
+适用于 G 鼠标的 Logitech Gaming Software 替代方案 | PeriHub
+
+@description logitech-gaming-software-alternative.html
+Logitech Gaming Software 没有了？PeriHub 可读取老款 G9、G500 和 G700，更改 G500s 和 G700s 的 DPI，也支持较新的 G 鼠标。免费，无需账户。
+
+@switch
+语言
+
+@note
+<a href="%%EN%%">英文原版页面</a>
+
+@copied
+已复制
+
+@selected
+已选中链接：请通过菜单复制
+
+@or
+或
+
+@and
+和
+
+@disclaimer-template
+PeriHub 与 {brands} 没有任何关联。{apps} 及各产品名称归其各自所有者所有，仅用于说明兼容性。
+
+@0a4470d6
+跳到内容
+
+@62bce942
+主导航
+
+@57f5f5ef
+菜单
+
+@50f68d77
+<a href="%%ROOT%%#features">功能</a>
+
+@1e12a1dc
+<a href="%%ROOT%%#devices">设备</a>
+
+@a15a31d9 Help test
+<a href="%%ROOT%%help-test.html">招募测试者</a>
+
+@f0ed56c1
+<a href="%%ROOT%%#download">下载</a>
+
+@d1162924
+<a href="%%ROOT%%#support">支持</a>
+
+@eb309e2b
+<span aria-hidden="true">★</span> 在 GitHub <span class="star-more">上点 Star</span>
+
+@435cd0fe
+<a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">所有设备</a>
+
+@ad7c10f0
+适用于 Windows 和 Linux 的免费开源 G&nbsp;HUB 替代方案
+
+@eb9d92ea
+PeriHub 可更改受支持的 <b>罗技 G 鼠标</b> 的 DPI、按键、灯光和宏，并将其保存在鼠标中，因此即使关闭 PeriHub 它们仍能继续生效。无需账户，也不收集遥测数据。
+
+@e03d007c
+下载 Windows 版
+
+@e6331731
+安装程序 · %%EXE_SIZE%%
+
+@f56d7798
+下载 Linux 版
+
+@8c04a590
+.deb、.rpm<!--if FLATPAK-->、Flatpak<!--end FLATPAK--> 或 AppImage
+
+@2d9dceb9
+Debian、Ubuntu
+
+@c8828ebc
+.deb · %%DEB_SIZE%%
+
+@c557df38
+Fedora、openSUSE
+
+@7d290f5c
+.rpm · %%RPM_SIZE%%
+
+@edce6684
+任意发行版
+
+@ac2e2c58
+AppImage · %%APPIMAGE_SIZE%%
+
+@55cd3216
+使用 Flatpak
+
+@7aa27455
+.flatpak · %%FLATPAK_SIZE%%
+
+@49fe2a0f
+.deb 和 .rpm 体积更小，并且会自动设置 USB 访问权限。在 Arch 和 CachyOS 上，请<a href="https://github.com/hex-dump/perihub#linux">从仓库构建软件包</a>。
+
+@01872d2c
+<b>PeriHub 可在 Windows 和 Linux PC 上运行。</b>请在你的电脑上打开此页面以下载：
+
+@2f84eea5
+复制链接
+
+@8a1a1806
+<b>PeriHub 没有 macOS 版本。</b>它运行在 Windows 和 Linux 上。
+
+@cd62736d
+版本 %%VERSION%% · <a href="%%ROOT%%#download">其他软件包和安装说明</a>
+
+@762edf09
+<b>Windows 安装程序尚未进行代码签名。</b>如果 SmartScreen 阻止了它，请选择<b>更多信息</b>，然后选择<b>仍要运行</b>。
+
+@ce580b41
+PeriHub 显示罗技 G502 HERO 的五个板载配置文件及其 DPI 档位
+
+@8778be8e
+G502 HERO：配置文件与 DPI 档位
+
+@9d239820
+PeriHub 中的罗技设备
+
+@2f1451d2
+每个罗技型号都有自己的页面，说明 PeriHub 会在其上读取和更改什么。
+
+@d5df096c
+<span class="led ok" aria-hidden="true"></span>已支持 <span class="count">4</span>
+
+@c9f6bcbb
+已在真实硬件上测试。
+
+@db33173a
+<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy 键盘</a>
+
+@739e465d
+G502 HERO 已在 Windows 和 Linux 上测试。用户已在 Windows 上用自己的鼠标确认了 G502 X Wireless（使用数据线时）和 G300；目前还没有人在 Linux 上向这两款鼠标保存过。
+
+@1f3b0d02
+一位用户在 Windows 上确认了 G213 Prodigy 键盘，见 <a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>。PeriHub 会向其发送灯光：整个键盘或五个区域各自的单一颜色、关闭、呼吸、循环变色和波浪，并可设置灯效的时长和亮度。键盘无法回报其灯光，PeriHub 也不会在其中存储任何内容：拔下键盘即可恢复它自己的灯光。PeriHub 在 Linux 上尚不会打开它。
+
+@d4dba9fe
+<span class="led dep" aria-hidden="true"></span>取决于鼠标 <span class="count">29</span>
+
+@91a2845a
+由每款鼠标上报的内存格式决定。
+
+@1adea279
+已在另一款鼠标上测试过的格式视为已支持，例如 G502 X PLUS 的格式 5。PeriHub 能够写入但尚无人尝试的格式为实验性，更新的格式保持只读。
+
+@9e7ee8a7
+<span class="led test" aria-hidden="true"></span>实验性 <span class="count">6</span>
+
+@cc223e7d
+已识别，但尚无人尝试。
+
+@a41bbe49
+使用 Logi Bolt 或 Unifying 接收器的设备（MX Master、MX Anywhere、MX Keys）会有一个显示电量和 DPI 的页面；只有没有板载内存的型号才能更改 DPI。
+
+@c7144b19
+<span class="led ro" aria-hidden="true"></span>只读 <span class="count">3</span>
+
+@0dbefd26
+仅显示，不做任何更改。
+
+@7a812e85
+对于实验性设备，更改需自行承担风险：屏幕上会持续显示警告，首次保存前会弹出<b>无担保</b>确认框。每次保存都会备份，并且除非你保留，否则会在 15 秒后撤销。<a href="%%ROOT%%#devices">所有品牌的全部型号</a>
+
+@3aac1405
+为什么放弃 G HUB
+
+@7132a4a4
+G HUB 支持众多罗技产品，因此仅仅为了更改一档 DPI、一个按键或一种灯光颜色，也要运行一个庞大的程序。它还会在启动时以及每次唤醒后夺取鼠标控制权，导致鼠标不再使用其内部存储的配置文件。而且 Linux 上没有 G HUB。
+
+@4792c226
+PeriHub 会把你的设置作为板载配置文件写入鼠标本身。关闭 PeriHub 后它们仍然生效，在本机或任何其他电脑上都是如此。Windows 安装程序为 %%EXE_SIZE%%，在一台真实的 Windows 11 PC 上，PeriHub 0.8.2 在托盘中等待时约占用了 4 MB 内存。它没有后台服务、广告或账户，采用 MIT 许可。
+
+@f7d17c6f
+G HUB 消失后鼠标会保留什么，以及 PeriHub 如何向其保存：<a href="%%ROOT%%logitech-onboard-memory.html">不依赖 G HUB 的罗技板载内存</a>。
+
+@2350aec6
+在 G502 HERO 上你可以更改什么
+
+@0fbaac52
+DPI 与回报率
+
+@ff934a85
+最多 5 个 DPI 档位，范围 100 到 25600，包括默认档位和狙击档位，可在鼠标上实时预览。回报率可选 125、250、500 或 1000 Hz。
+
+@1e7af5af
+按键与 G-Shift
+
+@8e55ad59
+11 个按键外加 G-Shift 层：点击、带修饰键的按键、媒体键、DPI 和配置文件功能。
+
+@6153deda
+灯光
+
+@d18436ca
+标志和 DPI 指示灯：关闭、固定颜色、呼吸或循环变色，支持实时预览。
+
+@899bd694
+宏
+
+@36632930
+录制到鼠标中，因此在任何 PC 上都能工作。软件宏还可以在 PeriHub 运行时重复、输入文本或打开程序或网站。
+
+@d385af94
+应用配置文件
+
+@980a26b9
+鼠标配置文件会跟随处于焦点的游戏，支持 Windows，以及使用 Hyprland、KDE Plasma 或 GNOME 的 Linux。
+
+@da0be2a3
+PeriHub 显示罗技 G502 HERO 的按键分配
+
+@0cc82415
+G502 HERO：按键与 G-Shift
+
+@9ff98a9d
+从 G HUB 迁移
+
+@968da13b
+在上方<b>下载</b> PeriHub 并安装。
+
+@62146be0
+<b>退出 G HUB</b>并关闭其自启动。G HUB 运行期间 PeriHub 会显示警告，G HUB 关闭后 PeriHub 会把配置文件交还给鼠标。
+
+@eab4872f
+打开 PeriHub：你的鼠标会出现在侧边栏中。选择一个配置文件，更改 DPI、按键或灯光，然后按<b>保存到鼠标</b>。
+
+@f7afa72d
+尚未支持的功能
+
+@ce10eac3
+G HUB 支持更多的设备和功能。G HUB Lua 脚本不在 PeriHub 的支持范围内。
+
+@0e707b5f
+即使内存格式已经过测试，通过 LIGHTSPEED 接收器保存仍属实验性功能。
+
+@cd5631c1
+PeriHub 不能在 macOS 上运行。
+
+@9a1fc173
+常见问题
+
+@a30bb0cc
+PeriHub 能完全取代 G HUB 吗？
+
+@f0d74aaf
+不能。G HUB 支持更多的设备和功能。PeriHub 覆盖的罗技型号较少，会列出哪些经过测试，并且不支持 G HUB Lua 脚本。
+
+@4763f6f5
+我可以让 G HUB 继续运行吗？
+
+@8e340351
+不可以。G HUB 会在启动时以及每次唤醒后夺取鼠标控制权，导致鼠标不再使用其板载配置文件。请退出它并关闭其自启动。
+
+@c2251c67
+它能在 Linux 上运行吗？
+
+@bc75b38a
+可以。提供 .deb、.rpm、Flatpak 和 AppImage 文件，以及从仓库构建的 Arch 软件包。.deb 和 .rpm 会自动设置 USB 访问权限；AppImage 和 Flatpak 需要手动安装一条 udev 规则。
+
+@7af96ba6
+对我的鼠标安全吗？
+
+@1638e5d3
+PeriHub 不会触碰固件，只写入官方应用同样会写入的设置。每次写入前都会备份鼠标，并读回每次写入的内容。实验性功能不提供任何担保。
+
+@e7d9b5c4
+一款适用于游戏鼠标和键盘的应用。免费开源，支持 Windows 和 Linux。
+
+@26c01e70
+页脚
+
+@7a46d768
+<a href="https://github.com/hex-dump/perihub/discussions">讨论区</a>
+
+@7878098b
+<a href="https://discord.gg/ZPCj57N6VP">Discord</a>
+
+@ce5198af
+<a href="https://github.com/hex-dump/perihub/issues">报告问题</a>
+
+@ce31d60e
+<a href="https://github.com/hex-dump/perihub/blob/main/CODE_SIGNING.md">代码签名政策</a>
+
+@ddae875f
+<a href="%%ROOT%%privacy.html">隐私政策</a>
+
+@d53be505
+<a href="%%ROOT%%press.html">媒体资料包</a>
+
+@3a4be715
+替代方案
+
+@74a94058
+<a href="%%ROOT%%g-hub-alternative.html">Logitech G HUB 替代方案</a>
+
+@401c83f8
+<a href="%%ROOT%%logitech-gaming-software-alternative.html">Logitech Gaming Software 替代方案</a>
+
+@520b2dc2
+<a href="%%ROOT%%logitech-mouse-linux.html">Linux 上的罗技鼠标</a>
+
+@bba64326
+<a href="%%ROOT%%razer-synapse-alternative.html">Razer Synapse 替代方案</a>
+
+@7370dc6a
+<a href="%%ROOT%%corsair-icue-alternative.html">Corsair iCUE 替代方案</a>
+
+@caa9ccb0
+<a href="%%ROOT%%steelseries-gg-alternative.html">SteelSeries GG 替代方案</a>
+
+@929a28d2
+指南
+
+@194ece7f
+<a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software 已谢幕</a>
+
+@cbfb75c3
+<a href="%%ROOT%%logitech-onboard-memory.html">罗技板载内存</a>
+
+@a567b448
+适用于 Windows 和 Linux 的免费开源 Razer Synapse 替代方案
+
+@e181665b
+PeriHub 可识别 <b>%%RAZER_MICE%% 款 Razer 鼠标和 %%RAZER_KEYBOARDS%% 款 Razer 键盘</b>。其中五款鼠标条目已在真实硬件上确认；见下方列表。
+
+@0f0fdf22
+PeriHub 显示一只实验性的 Razer DeathAdder V2：DPI、回报率、灯光亮度和单一颜色，并附有警告
+
+@670178b1
+实验性 Razer 鼠标的页面（示例数值）
+
+@cf520127
+PeriHub 中的 Razer 设备
+
+@be5e98b2
+部分型号。完整列表在<a href="%%ROOT%%#devices">设备页面</a>上，每个型号都有自己的页面。
+
+@315c1da3
+<span class="led ok" aria-hidden="true"></span>已支持
+
+@3e7bd48f
+已由拥有者在真实硬件上确认。
+
+@232f535a
+Naga Trinity 见 <a href="https://github.com/hex-dump/perihub/issues/163">issue #163</a>：DPI 和回报率。DeathAdder Chroma 见 <a href="https://github.com/hex-dump/perihub/issues/285">issue #285</a>：DPI、回报率以及标志和滚轮的亮度。
+
+@886f2015
+DeathAdder Essential (2021) 以及 DeathAdder V3 Pro 的两种连接方式在 Windows 上通过了 DPI 写入、恢复和定时撤销测试。尚未测试重新连接后的持久性。
+
+@37ef2a27
+<span class="led test" aria-hidden="true"></span>实验性
+
+@132c835f
+尚无人尝试过。
+
+@16410357
+<a href="%%ROOT%%devices/razer-viper-v3-pro-wired.html">Viper V3 Pro</a>
+
+@921ddbb7
+<a href="%%ROOT%%devices/razer-viper-v3-pro-wireless.html">Viper V3 Pro（接收器）</a>
+
+@3a1092e9
+<span class="led ro" aria-hidden="true"></span>只读
+
+@625eedd6
+键盘。
+
+@74aa0843
+在有人确认某个型号之前，其页面会注明这一点，并且每次更改都会经过类似上图所示的警告。
+
+@dd612063
+Razer 支持的来源
+
+@0564a316
+Razer、罗技、Corsair 和 SteelSeries 各自都要求为 DPI、回报率和灯光安装自己的程序。PeriHub 试图成为所有这些品牌通用的开源应用，而 Razer 是这项工作中最新加入的部分。
+
+@60b271e1
+Razer 支持源自 <a href="https://github.com/openrazer/openrazer">OpenRazer</a> 中的事实，未复制任何代码。上述受支持的型号此后已由拥有者确认。
+
+@f7a1be67
+哪些功能可用（风险自负）
+
+@0a43a62e
+鼠标（79）
+
+@486e345c
+可通过 USB 线读取，其中 31 款带电池的鼠标可读取电量。DPI、回报率（最高支持 8000 Hz 的型号可达此值）和灯光亮度可以保存到鼠标中。Viper V3 Pro 和 Pro SE、DeathAdder V3 Pro 以及 DeathAdder V3 HyperSpeed 也可以在其自带的接收器下工作。
+
+@34266f4d
+单一颜色
+
+@bd880616
+在 27 款鼠标上，可以在不保存的情况下发送一种颜色，但会附带无法检查或撤销的警告。灯效从不存储，因为鼠标无法回报它们。
+
+@7152a68a
+键盘（69）
+
+@e1e52abd
+在 Windows 上只读：固件、布局、背光亮度、游戏模式和电池。BlackWidow V3 和 V4 系列、Huntsman、Ornata V3 和 Cynosa V2 在 Windows 上为实验性（亮度、游戏模式、宏灯、灯效和单一颜色，来自 OpenRazer 的事实）；BlackWidow V4 Mini HyperSpeed 是目前唯一一款 PeriHub 在 Linux 上打开的 Razer 键盘。
+
+@3ab4d69c
+安全网
+
+@95c1b190
+保存前会要求你先勾选<b>无担保</b>确认框。每次保存都会备份、读回，并且除非你保留，否则会在 15 秒后撤销。
+
+@47a7184a
+仅支持上文列出的型号专用接收器。其他接收器和扩展坞不受支持，因为其中一些与键盘共用一个接口。
+
+@b5873e73
+帮助确认一款 Razer 型号
+
+@138cb702
+在上方<b>下载</b> PeriHub，安装并退出 Razer Synapse。
+
+@ee7fa1ab
+连接你的鼠标或键盘，并在侧边栏中打开<b>测试我的设备</b>。
+
+@a94cf869
+按<b>打开表单</b>并发送报告（需要一个免费的 GitHub 账户）。它只会读取设备。一份报告就能为所有拥有该型号的人提升支持级别：见<a href="%%ROOT%%help-test.html">招募测试者</a>。
+
+@dba0a479
+PeriHub 完全支持任何 Razer 设备吗？
+
+@3e929ac5
+五个型号条目已确认：Naga Trinity、DeathAdder Chroma、DeathAdder Essential (2021) 以及 DeathAdder V3 Pro（有线和无线）。其他 Razer 设备仍为实验性或只读。
+
+@ea0038e0
+我可以让 Razer Synapse 继续运行吗？
+
+@14ec0f78
+请退出它并关闭其自启动：两个程序同时与同一设备通信会互相干扰。
+
+@a9b1c38b
+它会更改我的灯效吗？
+
+@407b1a8f
+PeriHub 从不存储 Razer 灯效，因为它无法读回。在 27 款鼠标上，它可以在不保存的情况下显示一种颜色。
+
+@b36a2d5e
+我有一只 Razer 设备，如何提供帮助？
+
+@01a4c9ff
+安装 PeriHub，打开“测试我的设备”并发送报告。它只会读取你的设备，一份报告就能惠及所有拥有该型号的人。
+
+@1b2c6aa9
+适用于 Windows 和 Linux 的免费开源 SteelSeries GG 替代方案
+
+@835eb73e
+PeriHub 完全支持 <b>SteelSeries Apex 3 TKL</b>：灯光、亮度、按键重映射和宏，均已在真实硬件上测试。其他 SteelSeries 键盘和鼠标可被识别，但存在以下限制。
+
+@6d959f19
+PeriHub 显示 SteelSeries Apex 3 TKL 的灯光区域
+
+@50954d77
+Apex 3 TKL：灯光
+
+@6f245312
+PeriHub 中的 SteelSeries 设备
+
+@c2a66656
+每个型号都有自己的页面，说明 PeriHub 会在其上读取和更改什么。
+
+@d783618e
+<span class="led ok" aria-hidden="true"></span>已支持 <span class="count">3</span>
+
+@65216e8e
+Apex 3 TKL 已在 Windows 和 Linux 上测试；用户已在 Windows 上确认了 Apex Pro 以及 Rival 700 / Rival 710。
+
+@db8923b7
+Apex 7、7 TKL 和 5 可以更改亮度，还可以发送单一颜色和显示屏图片（不保存）。其余 32 款 SteelSeries 鼠标（Rival、Sensei、Aerox、Prime、Kana、Kinzu）无法回报其设置，因此 DPI、回报率和颜色只能逐次发送，从不保存。
+
+@daae3b97
+<span class="led ro" aria-hidden="true"></span>已识别
+
+@d661c8f3
+PeriHub 尚未向其发送任何内容。
+
+@c8210eab
+GG、Linux 与 Apex 3 TKL
+
+@ef3f124d
+要点亮键盘或更改按键，你得安装 SteelSeries GG。GG 和罗技的 G HUB 都没有 Linux 版本，而 PeriHub 最初正是为了用一块 Apex 3 TKL 和一只 G502 HERO 解决一张桌面的问题而开始的。
+
+@8d7ea916
+按键重映射保存在键盘中，因此无需 PeriHub 即可工作。Apex 3 TKL 的灯光即使在使用 GG 时也不会由键盘存储，因此 PeriHub 一检测到键盘就会重新应用，并在关闭窗口后继续驻留托盘。
+
+@8dbcd6ea
+在 Apex 3 TKL 上你可以更改什么
+
+@f19f5f60
+8 个区域：静态、渐变、呼吸、循环变色、波浪、响应式（按下的每个按键所在区域亮起）、内置彩虹或关闭。
+
+@b401a293
+按键重映射
+
+@1f90461b
+普通层以及按住 SteelSeries 键时启用的层上的任意按键，均按 PeriHub 检测到的布局显示：ANSI、ISO、JIS 或 ABNT2。
+
+@8d0e5bfc
+亮度与宏
+
+@146aa3c8
+亮度从 0 到 100%，共 17 档，与 SteelSeries + F11/F12 同步。诸如 SteelSeries + 1 的按键可以启动由 PeriHub 运行的软件宏。
+
+@80c82a9b
+PeriHub 显示 SteelSeries Apex 3 TKL 的按键重映射
+
+@228bc6ed
+Apex 3 TKL：按键重映射
+
+@7ce5d0b2
+在 Linux 上，响应式灯光和宏按键需要第二条 udev 规则。安装该规则后，以你的用户账户运行的所有程序都能读取你在此键盘上输入的内容，因此只有在你需要这些功能时才安装。
+
+@cb25ea12
+GameSense 尚不可用。SteelSeries Sonar 和 Moments 不在支持范围内。
+
+@a81c9843
+Apex Pro、7、7 TKL 和 5 的按键触发点（OmniPoint）、按键重映射、宏和板载配置文件尚无公开资料。
+
+@59f5de62
+没有 macOS 版本，且 Windows 安装程序尚未进行代码签名。
+
+@f68bc435
+哪些 SteelSeries 设备获得完全支持？
+
+@8961df48
+Apex 3 TKL 和 Apex Pro 键盘以及 Rival 700 / Rival 710 鼠标已在真实硬件上测试。Apex 7、7 TKL、5 以及其余 32 款鼠标为实验性，Apex 3 仅为已识别。
+
+@fe648a1d
+我可以让 SteelSeries GG 继续运行吗？
+
+@2c7c1450
+不可以。请退出它并关闭其自启动：两个程序同时与同一设备通信会互相干扰。
+
+@b59e02fa
+为什么关闭 PeriHub 后我的 Apex 3 TKL 会恢复彩虹灯效？
+
+@390bad68
+Apex 3 TKL 即使在使用 GG 时也不会存储颜色。PeriHub 一检测到键盘就会重新应用，并且在你关闭窗口后继续在托盘中运行。
+
+@93e54519
+对 Apex 3 TKL 来说可以。响应式灯光和宏按键需要一条可选的 udev 规则，PeriHub 会提供安装选项，并警告它会允许什么。
+
+@04417b99
+适用于 Windows 和 Linux 的免费开源 Corsair iCUE 替代方案
+
+@15a6f575
+PeriHub 可识别 <b>%%CORSAIR_MICE%% 款 Corsair 鼠标、%%CORSAIR_KEYBOARDS%% 款 Corsair 键盘</b>以及 %%CORSAIR_RECEIVERS%% 个接收器。SCIMITAR ELITE WIRELESS SE 和 SCIMITAR RGB 已在真实硬件上确认。
+
+@8a6b1574
+PeriHub 显示一只实验性的 Corsair M65 RGB ULTRA：读取到的内容以及实验性灯光
+
+@52222886
+实验性 Corsair 鼠标的页面（示例数值）
+
+@8f15aad4
+PeriHub 中的 Corsair 设备
+
+@c8672e10
+部分型号。全部 %%CORSAIR_MICE%% 款鼠标、%%CORSAIR_KEYBOARDS%% 款键盘和 %%CORSAIR_RECEIVERS%% 个接收器都在<a href="%%ROOT%%#devices">设备页面</a>上。
+
+@b9d123df
+已由拥有者在真实硬件上确认。
+
+@092cab14
+在 Windows 上通过其无线接收器测试，见 <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>：PeriHub 读取了固件、回报率、DPI、电池及其 4 个 LED，灯光接受单一颜色并在关闭后恢复为鼠标自身的灯光。还没有人在 Linux 上尝试过。
+
+@00249c6e
+SCIMITAR RGB 在 Windows 上通过了板载 DPI 写入、恢复和定时撤销测试（issue #320）。尚未测试重新连接后的持久性。
+
+@5bf6b78f
+Corsair 支持的来源
+
+@633d4dd3
+当 Corsair 设备与其他品牌设备并存时，你最终要为每个厂商装一个程序。PeriHub 用一个小应用覆盖多个品牌，而它的 Corsair 支持仍处于早期阶段。
+
+@4ba83c42
+Corsair 支持是根据 <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> 和 <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a> 中描述的协议编写的，用 PeriHub 自己的话表述，未复制任何代码。
+
+@96fe6de7
+它做什么，不做什么
+
+@852b438f
+读取
+
+@2345c7b9
+PeriHub 读取 Corsair 设备：它们是什么以及它们上报什么。
+
+@28799a60
+试用单一颜色
+
+@eae42f60
+在设备页面上，<b>试用实验性灯光</b>会为本次会话向每个 LED 或按键发送一种颜色，风险自负。除非你保留，否则设备会在 15 秒后恢复自身设置；退出 PeriHub 时以及任何一步失败时也会立即恢复。
+
+@da49fb3e
+不提供
+
+@2e84c86b
+大多数型号不提供 DPI 更改或板载保存；SCIMITAR RGB 是 DPI 方面的例外。不提供回报率和按键更改。请先关闭其他设备软件。
+
+@f1e1c6be
+帮助确认一款 Corsair 型号
+
+@f6ec3d72
+在上方<b>下载</b> PeriHub，安装并退出 iCUE。
+
+@19d5655a
+连接设备，并在侧边栏中打开<b>测试我的设备</b>。
+
+@3ca335b1
+按<b>打开表单</b>并发送报告。它只会读取设备，一份报告就能帮助所有拥有该型号的人：<a href="%%ROOT%%help-test.html">招募测试者</a>。
+
+@332f8269
+同一接收器上连接多个设备时，只显示第一个。
+
+@7698758c
+无法识别 Slipstream V2 接收器。
+
+@4c0c337e
+PeriHub 现在能取代 iCUE 吗？
+
+@5d75f6e5
+不能完全取代。大多数 Corsair 型号提供读取和会话灯光；SCIMITAR RGB 还支持板载 DPI 更改。
+
+@c1bd3602
+PeriHub 可在 Linux 和 Windows 上运行。两款已确认的 Corsair 鼠标均在 Windows 上测试；各型号的功能和测试状态请见其设备页面。
+
+@78df7c3e
+我可以把它与 iCUE、OpenRGB 或 ckb-next 一起运行吗？
+
+@2fdb2d5d
+当 iCUE、OpenRGB、ckb-next 或 OpenLinkHub 运行时，实验性灯光会关闭，这样两个程序就不会争夺同一设备。
+
+@d4334bf7
+如何确认我的 Corsair 型号？
+
+@31c77453
+在 PeriHub 的“测试我的设备”中发送测试报告。它只会读取设备。
+
+@b6fbe264
+适用于旧款 G 鼠标的 Logitech Gaming Software 替代方案
+
+@16dd735d
+PeriHub 可读取以前由 Logitech Gaming Software (LGS) 配置的较旧<b>罗技 G 鼠标</b>，无需账户，也不收集遥测数据。它可以更改其中两款鼠标正在使用的 DPI，并根据内存格式处理较新的 G 鼠标。
+
+@e23b4e4e
+老款 HID++ 1.0 鼠标
+
+@fccda1e7
+这六款型号只能通过有线连接工作。还没有人用 PeriHub 尝试过它们，因此没有一款算作已测试。
+
+@40950062
+可读取，并且可以更改正在使用的 DPI。
+
+@8a1ee495
+PeriHub 会读取当前使用的配置文件（DPI 档位、回报率、按键、名称）以及正在使用的 DPI。它可以更改正在使用的 DPI，并会读回，15 秒后可撤销。该更改不会被保存：根据 libratbag 的说法，鼠标拔下后会忘记它，这一点尚未得到确认。
+
+@5961709b
+<a href="%%ROOT%%devices/logitech-g9x-call-of-duty-mw3-edition.html">G9x Call of Duty MW3 Edition</a>
+
+@88c6806c
+各方资料对这些型号 DPI 的编码方式说法不一，因此 PeriHub 只读取它。
+
+@2a5e41dc
+LGS 何去何从
+
+@4830d2fd
+Logitech Gaming Software 曾是 G9、G500、G700 等鼠标的配套程序。罗技表示，自 2026 年 10 月 31 日起，所有 LGS 安装文件、下载链接和支持文档已<a href="https://support.logi.com/hc/en-us/articles/360025285453-Logitech-Gaming-Software">从官网永久移除</a>。罗技没有 Linux 版配置软件。
+
+@41f24ae6
+逐款鼠标来看，没有 LGS 时还有什么能用，以及 PeriHub 不碰什么：<a href="%%ROOT%%logitech-gaming-software-removed.html">Logitech Gaming Software 已谢幕</a>。
+
+@5f2ece82
+PeriHub 通过 USB 使用 HID++ 1.0 协议与鼠标通信，该协议依据 libratbag 中公开的协议文档编写。它会读取鼠标存储的内容，只更改本页列出的项目。Windows 安装程序为 %%EXE_SIZE%%。它没有后台服务、广告或账户，采用 MIT 许可。
+
+@ae248af7
+较新的 G 鼠标
+
+@c0e26191
+较新的 G 鼠标将设置保存在板载内存中，PeriHub 会读取每款鼠标上报的内存格式。已在另一款鼠标上测试过的格式视为已支持；PeriHub 能够写入但尚无人尝试的格式为实验性；更新的格式保持只读。你的鼠标页面会说明适用于哪种情况。
+
+@c91e3143
+<span class="led dep" aria-hidden="true"></span>取决于鼠标
+
+@411290b8
+按内存格式而定。
+
+@029fb73e
+“实验性”意味着更改需自行承担风险，屏幕上会显示警告，首次保存前会弹出<b>无担保</b>确认框。每次保存都会备份，并且除非你保留，否则会在 15 秒后撤销。其余型号见<a href="%%ROOT%%#devices">完整设备列表</a>。
+
+@c003bd92
+从 LGS 迁移
+
+@3cd329a4
+<b>退出 LGS</b>并关闭其自启动。LGS 运行期间 PeriHub 会显示警告，因为它会保留自己的一份鼠标配置文件副本，并可能将其写回。
+
+@55973f27
+用数据线插上鼠标并打开 PeriHub：它会出现在侧边栏中，并显示其存储的内容。
+
+@e1eeb4f4
+PeriHub 从不写入 G9、G9x、G500、G500s、G700 和 G700s 的内存：LGS 保存的配置文件和宏保持原样，你无法在这里编辑它们。
+
+@65dc4fb9
+G500s 和 G700s 上的 DPI 更改会持续到你拔下鼠标为止。G9、G9x、G500 和 G700 为只读。
+
+@3cdb707c
+不支持 G400s。
+
+@d2e7da3b
+这些老款鼠标都还没有人用 PeriHub 尝试过。一份来自拥有者的测试报告就能改变这一点。
+
+@bdd5f77f
+PeriHub 能把配置文件保存到我的 G500s 或 G700s 中吗？
+
+@f3795fcd
+不能。在 G500s 和 G700s 上，它可以更改鼠标 RAM 中正在使用的 DPI，根据 libratbag 的说法，鼠标拔下后会忘记该设置。PeriHub 从不写入这些老款鼠标中存储的配置文件或宏，因此 LGS 保存在那里的内容会保持原样。
+
+@57bee70b
+支持 G400s 吗？
+
+@4bbd45d8
+不支持。已知唯一的配置方式是一个 PeriHub 无法发送的原始 USB 请求，而且它无法读回任何内容。
+
+@08d10bef
+Logitech Gaming Software 去哪儿了？
+
+@31950dcf
+罗技宣布将于 2026 年 10 月 31 日从官网移除 LGS 安装程序、下载链接和文档。如果你还保留着安装程序，请在打开 PeriHub 之前退出 LGS：两个应用同时与同一只鼠标通信会互相干扰。
+
+@f749b121
+PeriHub 能在 Linux 上运行吗？
+
+@f045b203
+可以。提供 .deb、.rpm、Flatpak 和 AppImage 文件，以及从仓库构建的 Arch 软件包。LGS 从未有过 Linux 版本。

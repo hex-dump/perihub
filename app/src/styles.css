@@ -1,17 +1,19 @@
 :root {
   /* Surfaces, from the window background up. */
-  --bg: #0e0f13;
-  --panel: #16181f;
-  --panel-2: #1e212a;
-  --panel-3: #272b36;
-  --field: #111318;
-  --line: #2a2e39;
-  --line-strong: #3a3f4c;
-  --line-hover: #4a5060;
+  --bg: #0b0b0c;
+  --sidebar: #060607;
+  --selection: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  --panel: #121213;
+  --panel-2: #1b1b1c;
+  --panel-3: #272727;
+  --field: #060607;
+  --line: #2b2b2d;
+  --line-strong: #404042;
+  --line-hover: #646465;
   /* Text: muted is for descriptions and stays above 7:1 on every surface. */
-  --text: #eef0f5;
-  --muted: #a9b0c0;
-  --faint: #8a91a3;
+  --text: #faf8f4;
+  --muted: #bcbab8;
+  --faint: #a19f9d;
   /* Colors that need a transparency are written as "r g b", and the ones used as they are come from them.
      Status colors say the state of a device or of a change: ok (connected, saved, supported), warn (needs
      attention, low battery, not saved yet), bad (an error), read-only and experimental. They are the same
@@ -45,28 +47,28 @@
   /* The drawn keyboard (components/KeyboardView.svelte): its case, the plate between the keys, keycaps in two
      tones (letters lighter, modifiers darker, as on a real set) and their legends. --kb-tint is how much a lit
      key's colour tints its legend: none where the caps are pale and a tint would cost contrast. */
-  --kb-case: #1b1e26;
-  --kb-case-line: #2c303b;
+  --kb-case: #151515;
+  --kb-case-line: #343434;
   --kb-case-hi: rgb(255 255 255 / 0.05);
-  --kb-plate: #0a0b0f;
-  --kb-skirt: #14161c;
-  --kb-cap: #272b35;
-  --kb-cap-mod: #1e2129;
+  --kb-plate: #060606;
+  --kb-skirt: #141414;
+  --kb-cap: #292929;
+  --kb-cap-mod: #222;
   --kb-cap-hi: rgb(255 255 255 / 0.07);
   --kb-cap-hover: #313643;
   --kb-legend: #e6e9f0;
   --kb-legend-mod: #aeb5c4;
   --kb-led-off: #3a3f4c;
-  --kb-tint: 35%;
+  --kb-tint: 18%;
   /* What a remapped key types, on its keycap. */
   --kb-sub: var(--accent-2);
   --scrim: rgb(0 0 0 / 0.6);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-card: none;
   --shadow-bar: 0 -8px 24px rgba(0, 0, 0, 0.3);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.5);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a9b0c0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 8px;
+  --radius-sm: 6px;
   /* One spacing scale for gaps, paddings and margins: 4, 8, 12, 16, 20, 24, 32 px. */
   --space-1: 4px;
   --space-2: 8px;
@@ -88,6 +90,7 @@
    borders of controls 3:1 (tested in theme.test.ts). The theme is on <html data-theme>, set before the first
    paint by public/theme-init.js and then by prefs.svelte.ts. */
 :root[data-theme="light"] {
+  --sidebar: var(--panel);
   --bg: #f4f3ef;
   --panel: #ffffff;
   --panel-2: #f1efe9;
@@ -133,6 +136,7 @@
 
 /* OLED Pitch: true black surfaces for OLED displays, razor-thin lines. */
 :root[data-theme="oled"] {
+  --sidebar: var(--panel);
   --bg: #000000;
   --panel: #0a0b0e;
   --panel-2: #12141a;
@@ -158,6 +162,7 @@
 
 /* Nordic Slate: cool low-glare studio palette. */
 :root[data-theme="nordic"] {
+  --sidebar: var(--panel);
   --bg: #11161e;
   --panel: #161c26;
   --panel-2: #1c2430;
@@ -186,6 +191,7 @@
 
 /* Retro Bench: warm espresso hardware bench surfaces. */
 :root[data-theme="retro"] {
+  --sidebar: var(--panel);
   --bg: #13120f;
   --panel: #1a1814;
   --panel-2: #221f1a;
@@ -260,7 +266,7 @@ h1, h2, h3 {
 
 /* Type: the page title, a card's title, a small section label; text is 14 px, small text 13 px. */
 h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.025em; }
 h3 { font-size: 12px; font-weight: 600; color: var(--faint); }
 
 p { margin: 0; }
@@ -366,14 +372,50 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
   box-shadow: var(--shadow-card);
 }
 
-/* The top of every page: the title, a line under it, and on the right a chip or a live value. */
+/* Page titles and live readings share the page surface at every window width. */
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
 }
-.page-head h1 { margin: 0; }
+.page-head h1 {
+  margin: 0;
+  font-size: clamp(23px, 2vw, 29px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.device-head .telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+}
+.metric { display: flex; flex-direction: column; gap: 4px; }
+.metric-label, .shell > nav h3 {
+  font: 600 11px/1.5 ui-monospace, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.metric-label { color: var(--muted); }
+.metric-val {
+  font: 650 18px/1.15 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+.metric-val.live { color: var(--accent); }
+.metric-val.low, .metric.battery.low .metric-val { color: var(--warn); }
+.metric-sep { width: 1px; height: 32px; background: var(--line); }
+@media (max-width: 1150px), (max-height: 740px) {
+  .page-head { padding-bottom: 13px; margin-bottom: 15px; }
+  .device-head .telemetry { gap: 10px 14px; }
+  .metric-val { font-size: 15px; }
+}
 .page-head .sub { display: block; margin-top: var(--space-1); font-size: 13px; color: var(--muted); }
 
 /* What a page is for, under its title: text, not a box. */

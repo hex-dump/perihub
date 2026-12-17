@@ -34,6 +34,7 @@ jobs:
   # recognized by its first line and gets the label it lacks.
   triage:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       confirm: ${{ steps.answer.outputs.confirm }}
       branch: ${{ steps.answer.outputs.branch }}
@@ -110,10 +111,13 @@ jobs:
   confirm:
     needs: triage
     if: needs.triage.outputs.confirm == 'true'
+    # Everything confirm.yml's job asks for: a called workflow cannot get more than its caller gives, and one
+    # permission short makes the whole Triage run fail before it starts (startup_failure), for every new issue.
     permissions:
       contents: write
       pull-requests: write
       issues: write
+      actions: write # confirm.yml starts CI on the pushed branch
     uses: ./.github/workflows/confirm.yml
     with:
       issue: ${{ github.event.issue.number }}

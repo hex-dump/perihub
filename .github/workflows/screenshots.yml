@@ -25,6 +25,7 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     permissions:
       contents: write  # push the assets branch
       actions: write   # start the website workflow

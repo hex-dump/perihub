@@ -12,7 +12,7 @@
         "name": "Does PeriHub fully support any Razer device?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Two mice so far: the Naga Trinity and the DeathAdder Chroma, confirmed by their owners. Other Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed."
+          "text": "Five model entries are confirmed: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021), and DeathAdder V3 Pro (wired and wireless). Other Razer devices remain experimental or read-only."
         }
       },
       {
@@ -55,7 +55,7 @@
         <div class="hero-cols">
           <div class="alt-text">
             <h1>A free, open-source Razer Synapse alternative for Windows and Linux</h1>
-            <p class="lead">PeriHub recognizes <b>76 Razer mice and 69 Razer keyboards</b>. Two mice are confirmed on real hardware, the <a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a> and the <a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a>; the others stay experimental or read-only until a test report confirms them.</p>
+            <p class="lead">PeriHub recognizes <b>%%RAZER_MICE%% Razer mice and %%RAZER_KEYBOARDS%% Razer keyboards</b>. Five mouse entries are confirmed on real hardware; see the list below.</p>
             <!--include get-->
             <p class="win-note"><b>The Windows installer is not code-signed yet.</b> If SmartScreen stops it, choose <b>More info</b>, then <b>Run anyway</b>.</p>
           </div>
@@ -76,8 +76,12 @@
             <ul class="models">
               <li><a href="%%ROOT%%devices/razer-naga-trinity.html">Naga Trinity</a></li>
               <li><a href="%%ROOT%%devices/razer-deathadder-chroma.html">DeathAdder Chroma</a></li>
+              <li><a href="%%ROOT%%devices/razer-deathadder-essential-2021.html">DeathAdder Essential (2021)</a></li>
+              <li><a href="%%ROOT%%devices/razer-deathadder-v3-pro-wired.html">DeathAdder V3 Pro (Wired)</a></li>
+              <li><a href="%%ROOT%%devices/razer-deathadder-v3-pro-wireless.html">DeathAdder V3 Pro (Wireless)</a></li>
             </ul>
             <p class="level-note">The Naga Trinity in <a href="https://github.com/hex-dump/perihub/issues/163">issue #163</a>: DPI and polling rate. The DeathAdder Chroma in <a href="https://github.com/hex-dump/perihub/issues/285">issue #285</a>: DPI, polling rate and the brightness of the logo and scroll wheel.</p>
+            <p class="level-note">The DeathAdder Essential (2021) and both DeathAdder V3 Pro connections passed DPI write, restore and timed undo on Windows. Reconnect persistence was not tested.</p>
           </li>
           <li class="level lv-test">
             <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
@@ -109,7 +113,7 @@
           <h2>Where Razer support comes from</h2>
           <div class="why-text">
             <p>Razer, Logitech, Corsair and SteelSeries each want their own program for DPI, polling rate and lights. PeriHub tries to be one open-source app for all of them, and Razer is the youngest part of that effort.</p>
-            <p>Razer support comes from facts in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, with no code copied, not from tests on a real device. Owners have since confirmed two mice, the Naga Trinity and the DeathAdder Chroma, and only those two are labelled supported.</p>
+            <p>Razer support comes from facts in <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, with no code copied. The supported models above have since been confirmed by owners.</p>
           </div>
         </div>
       </div>
@@ -125,7 +129,7 @@
             <li><h3>Safety net</h3><p>Saving asks you to tick a <b>No warranty</b> box first. Each save is backed up, read back and undone after 15 seconds unless you keep it.</p></li>
           </ul>
         </div>
-        <p class="sec-after">Receivers and docks are left out, apart from the dongles of those two mice, because some can be shared with a keyboard. Use the USB cable.</p>
+        <p class="sec-after">Only the model-specific dongles listed above are handled. Other receivers and docks are left out because some share an interface with a keyboard.</p>
       </div>
     </section>
     <section class="alt-sec switch">
@@ -144,7 +148,7 @@
           <div class="faq-col">
             <h2>Questions</h2>
             <div class="faq">
-              <details><summary>Does PeriHub fully support any Razer device?</summary><p>Two mice so far: the Naga Trinity and the DeathAdder Chroma, confirmed by their owners. Other Razer devices are experimental or read-only until someone with one sends a test report and it is confirmed.</p></details>
+              <details><summary>Does PeriHub fully support any Razer device?</summary><p>Five model entries are confirmed: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021), and DeathAdder V3 Pro (wired and wireless). Other Razer devices remain experimental or read-only.</p></details>
               <details><summary>Can I keep Razer Synapse running?</summary><p>Quit it and turn off its autostart: two programs talking to the same device get in each other's way.</p></details>
               <details><summary>Will it change my lighting effect?</summary><p>PeriHub never stores a Razer lighting effect, since it cannot read one back. On 27 mice it can show one colour without saving it.</p></details>
               <details><summary>I own a Razer device. How do I help?</summary><p>Install PeriHub, open Test my device and send the report. It only reads your device, and one report counts for everyone with that model.</p></details>

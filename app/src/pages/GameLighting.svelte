@@ -239,7 +239,7 @@
   {/if}
 {/snippet}
 
-<header class="head">
+<header class="page-head head">
   <div class="head-text">
     <div class="row title">
       <h1>{t("gameLighting.title")}</h1>
