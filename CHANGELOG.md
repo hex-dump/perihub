@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **Test my device** uses the polling rate reported by the current Logitech mouse connection when available. On a G502 X PLUS, the questionnaire showed the profile’s 1000 Hz even though the receiver reported 500 Hz ([#358](https://github.com/hex-dump/perihub/issues/358)).
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.
