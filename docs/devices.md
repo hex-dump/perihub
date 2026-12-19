@@ -287,6 +287,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | Keyboard | USB ID | Opened on Linux | Level |
 |---|---|---|---|
 | PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
+| G316 X 75 | `046d:c36a` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 👁 Read-only |

@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech G316 X 75 keyboard, on its USB cable (read-only)** ([issue #355](https://github.com/hex-dump/perihub/issues/355)): PeriHub finds the keyboard (`046d:c36a`) by its dedicated HID++ collections of usage page `ff00` (`0001` and `0002`) on USB interface 2, which carries no typing, and gives it the read-only page of a device PeriHub knows by its features: name, firmware, the features it lists, layout, battery if present, and lighting. Only reads are sent; interface 0 (keyboard typing) is never opened.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

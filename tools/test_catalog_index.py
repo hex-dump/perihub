@@ -75,8 +75,8 @@ class CatalogIndexTest(unittest.TestCase):
         self.assertEqual(len(self.index["models"]), counts["models"])
 
         # Snapshot counts on current catalog
-        self.assertEqual(counts["models"], 354)
-        self.assertEqual(counts["usb_ids"], 433)
+        self.assertEqual(counts["models"], 355)
+        self.assertEqual(counts["usb_ids"], 434)
 
     def test_all_models_and_usb_ids_are_searchable(self) -> None:
         page_by_model: dict[tuple[str, str], str] = {}
@@ -86,8 +86,8 @@ class CatalogIndexTest(unittest.TestCase):
             for u in d["usb_ids"]:
                 pages_by_usb.setdefault(u.lower(), set()).add(d["page"])
 
-        self.assertEqual(len(page_by_model), 354)
-        self.assertEqual(len(pages_by_usb), 433)
+        self.assertEqual(len(page_by_model), 355)
+        self.assertEqual(len(pages_by_usb), 434)
 
         # Every model name and every "brand + name" matches its exact expected page.
         for (brand, name), expected_page in page_by_model.items():

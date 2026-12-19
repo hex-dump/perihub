@@ -50,6 +50,7 @@ describe("the size of keyboards of other brands", () => {
     const lighting = { keys: ids } as never;
     expect(logitechSize({ name: "G815", lighting })).toEqual({ size: "100", from: "keys" });
     expect(logitechSize({ name: "PRO X RAPID", lighting: null })).toEqual({ size: "tkl", from: "model" });
+    expect(logitechSize({ name: "G316 X 75", lighting: null })).toEqual({ size: "75", from: "model" });
   });
 
   it("keeps a Logitech keyboard's layout under its own id where it has one", () => {

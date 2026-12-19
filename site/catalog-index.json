@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 355,
+    "records": 386,
+    "usb_ids": 434,
     "brands": 15
   },
   "models": [
@@ -4871,6 +4871,45 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g316-x-75",
+      "brand": "Logitech",
+      "name": "G316 X 75",
+      "full_name": "Logitech G316 X 75",
+      "aliases": [
+        "G316X75"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g316-x-75.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c36a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c36a"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
