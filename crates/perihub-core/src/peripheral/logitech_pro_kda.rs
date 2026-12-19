@@ -1347,6 +1347,14 @@ impl Driver for ProKda {
         COMMANDS.to_vec()
     }
 
+    fn model_variant(&self) -> Option<&'static str> {
+        // Both models use c339. Only substitute the exact name seen in #365.
+        match self.probe.as_ref()?.name.as_deref() {
+            Some("PRO Gaming Keyboard") => Some("PRO Gaming Keyboard"),
+            _ => None,
+        }
+    }
+
     fn source(&self) -> &'static str {
         "Logitech's HID++ specifications, g810-led, OpenRGB and Solaar (facts only)"
     }

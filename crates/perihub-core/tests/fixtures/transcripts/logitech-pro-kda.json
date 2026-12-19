@@ -16,6 +16,7 @@
     "Zone 0's playing effect reads as effect 0 (off) because the keyboard answered 'ea' with no data at all."
   ],
   "expect": {
+    "model": "PRO K/DA",
     "firmware": "U1 13.04.0019, BOT 14.00.c4b1",
     "readable": true,
     "editable": true,
