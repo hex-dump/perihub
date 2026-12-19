@@ -1002,7 +1002,7 @@ async function run(
 
   // 4. The change once more, not kept: PeriHub must put the old value back by itself.
   if (undo) {
-    if (checks.restored !== "passed" || ctl.cancelled) {
+    if (!wrote || checks.restored !== "passed" || ctl.cancelled) {
       set("undo", "skip");
     } else {
       set("undo", "run");

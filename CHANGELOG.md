@@ -9,6 +9,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### Fixed
 - **Test my device** uses the polling rate reported by the current Logitech mouse connection when available. On a G502 X PLUS, the questionnaire showed the profile’s 1000 Hz even though the receiver reported 500 Hz ([#358](https://github.com/hex-dump/perihub/issues/358)).
 - **SteelSeries Apex keyboards** keep the reason brightness could not be read in device details and test reports after a refresh ([#364](https://github.com/hex-dump/perihub/issues/364)).
+- **Save test** skips the automatic undo test if the first change failed. It still checks and restores the original value without repeating a rejected change ([#363](https://github.com/hex-dump/perihub/issues/363)).
 
 ## 0.15.0 — 2026-12-17
 
