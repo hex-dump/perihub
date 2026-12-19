@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **Glorious Model O Eternal on Windows** ([#348](https://github.com/hex-dump/perihub/issues/348)) — PeriHub now checks for separate HID collections for commands and settings when it reads the firmware but cannot read the configuration. It pairs collections only when Windows identifies them as part of the same device.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

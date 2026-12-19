@@ -293,6 +293,74 @@ fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a
     })
 }
 
+// Two identical mice can both have an empty (or the same) serial number.
+// Only Windows splits the top-level collections across handles.
+#[cfg(any(windows, test))]
+fn same_container(first: Option<u128>, other: Option<u128>) -> bool {
+    first.is_some_and(|id| id != 0 && Some(id) == other)
+}
+
+#[cfg(windows)]
+fn container_id(device: &hidapi::HidDevice) -> Option<u128> {
+    let id = device.get_container_id().ok()?;
+    Some(
+        (u128::from(id.data1) << 96)
+            | (u128::from(id.data2) << 80)
+            | (u128::from(id.data3) << 64)
+            | u128::from(u64::from_be_bytes(id.data4)),
+    )
+}
+
+/// Main HID collection and optional second collection for a peripheral with split Windows collections.
+type HidPair = (Box<dyn peripheral::Hid>, Option<Box<dyn peripheral::Hid>>);
+
+/// Opens a SinoWealth mouse: on a single node (Linux) just that node; when the system splits its
+/// `0xFF00` collections into separate paths (Windows), opens them, reads each one's report
+/// descriptor to tell which holds the commands (report 5) and which holds the configuration block
+/// (report 4 or 6), and returns `(commands, Some(config))` when they differ.
+fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo) -> Result<HidPair> {
+    let first = device.open_device(api)?;
+    #[cfg(not(windows))]
+    {
+        let _ = devices;
+        Ok((Box::new(first), None))
+    }
+    #[cfg(windows)]
+    {
+        let container = container_id(&first);
+        let mut opened = vec![first];
+        for info in devices {
+            if info.vendor_id() != device.vendor_id()
+                || info.product_id() != device.product_id()
+                || info.usage_page() != device.usage_page()
+                || info.path() == device.path()
+                || info.interface_number() != device.interface_number()
+            {
+                continue;
+            }
+            if let Ok(dev) = info.open_device(api)
+                && same_container(container, container_id(&dev))
+            {
+                opened.push(dev);
+            }
+        }
+        let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
+        let roles: Vec<_> = opened
+            .iter()
+            .map(|dev| {
+                dev.get_report_descriptor(&mut buf)
+                    .ok()
+                    .map(|n| peripheral::sinowealth::collection_reports(&buf[..n.min(buf.len())]))
+                    .unwrap_or_default()
+            })
+            .collect();
+        let (cmd, cfg) = peripheral::sinowealth::pick_collections(&roles).ok_or(Error::NotConnected)?;
+        let main = opened.remove(cmd);
+        let second = cfg.map(|i| Box::new(opened.remove(if i > cmd { i - 1 } else { i })) as Box<dyn peripheral::Hid>);
+        Ok((Box::new(main), second))
+    }
+}
+
 /// HID++ collection of a receiver: usage 2 is the long one, 1 the short one. On Linux both are the
 /// same hidraw node.
 fn receiver_collection(d: &DeviceInfo, usage: u16) -> bool {
@@ -1963,27 +2031,32 @@ impl Manager {
             let changes = self.untested_saves;
             let is_qmk = matches!(model.protocol, Protocol::Qmk(_));
             let who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
-            let short = match model.protocol {
-                Protocol::LogitechHidpp10(_) => {
-                    hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
-                }
-                // Its colours per key go out as very long reports, on a collection of their own on Windows.
-                Protocol::LogitechProKda => {
-                    hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
-                }
-                // It answers on its first interface, not on the one it is asked on.
-                Protocol::CorsairLegacyMouse => {
-                    corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
-                }
-                _ => None,
-            };
-            let result = device.open_device(api).map_err(Error::from).and_then(|dev| {
-                let short = match short {
-                    Some(d) => Some(Box::new(d.open_device(api)?) as Box<dyn peripheral::Hid>),
-                    None => None,
+            let result = if matches!(model.protocol, Protocol::Sinowealth(_)) {
+                open_sinowealth(api, &devices, &device)
+                    .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
+            } else {
+                let short = match model.protocol {
+                    Protocol::LogitechHidpp10(_) => {
+                        hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
+                    }
+                    // Its colours per key go out as very long reports, on a collection of their own on Windows.
+                    Protocol::LogitechProKda => {
+                        hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
+                    }
+                    // It answers on its first interface, not on the one it is asked on.
+                    Protocol::CorsairLegacyMouse => {
+                        corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
+                    }
+                    _ => None,
                 };
-                PeripheralTask::open(Box::new(dev), short, model, who, changes)
-            });
+                device.open_device(api).map_err(Error::from).and_then(|dev| {
+                    let short = match short {
+                        Some(d) => Some(Box::new(d.open_device(api)?) as Box<dyn peripheral::Hid>),
+                        None => None,
+                    };
+                    PeripheralTask::open(Box::new(dev), short, model, who, changes)
+                })
+            };
             let mut slots = self.slots.lock_recover();
             let path = device.path().to_owned();
             match result {
@@ -2324,6 +2397,15 @@ mod tests {
 
     /// Issue #124: the detection pinged the slot of the open mouse every ten seconds, from its own connection,
     /// over whatever the mouse's thread was sending it. The slot of a device PeriHub has open is not pinged.
+    #[test]
+    fn split_mouse_collections_require_a_known_matching_container() {
+        assert!(same_container(Some(1), Some(1)));
+        assert!(!same_container(Some(1), Some(2)));
+        assert!(!same_container(None, None));
+        assert!(!same_container(Some(1), None));
+        assert!(!same_container(Some(0), Some(0)));
+    }
+
     #[test]
     fn the_detection_does_not_ping_the_slot_of_an_open_mouse() {
         let receiver = receiver_with_mouse();

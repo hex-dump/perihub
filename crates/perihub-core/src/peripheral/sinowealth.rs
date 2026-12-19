@@ -81,6 +81,54 @@ const POLLING: [(u8, u16); 4] = [(1, 125), (2, 250), (3, 500), (4, 1000)];
 const READ_BACK_TRIES: usize = 5;
 const READ_BACK_WAIT: Duration = Duration::from_millis(100);
 
+/// What a SinoWealth `0xFF00` collection declares in its report descriptor. On Windows each
+/// top-level collection has a device path of its own, so the short commands (report 5) and the
+/// configuration block (report 4 or 6) can live on separate handles (issue #348).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CollectionReports {
+    /// Declares feature report 5 (short commands).
+    pub commands: bool,
+    /// Declares feature report 4 or 6 (the configuration block).
+    pub config: bool,
+}
+
+/// Which SinoWealth feature reports a collection's report descriptor declares.
+pub fn collection_reports(descriptor: &[u8]) -> CollectionReports {
+    let Some(top) = crate::hid_descriptor::summarize(descriptor) else {
+        return CollectionReports::default();
+    };
+    let mut found = CollectionReports::default();
+    for report in top.iter().flat_map(|c| &c.reports) {
+        if report.feature == 0 {
+            continue;
+        }
+        if report.id == CMD_REPORT {
+            found.commands = true;
+        }
+        if report.id == CONFIG_SHORT || report.id == CONFIG_LONG {
+            found.config = true;
+        }
+    }
+    found
+}
+
+/// Picks the command collection (report 5) and, when it is a separate collection, the
+/// configuration-block collection (report 4 or 6) from the roles of a mouse's `0xFF00`
+/// collections. Returns `(main, second)` indices into `roles`, or `None` when `roles` is empty.
+pub fn pick_collections(roles: &[CollectionReports]) -> Option<(usize, Option<usize>)> {
+    if roles.is_empty() {
+        return None;
+    }
+    let commands = roles.iter().position(|r| r.commands);
+    let config = roles.iter().position(|r| r.config);
+    match (commands, config) {
+        (Some(cmd), Some(cfg)) if cmd != cfg => Some((cmd, Some(cfg))),
+        (Some(cmd), _) => Some((cmd, None)),
+        // Without positive identification of both roles, keep the original handle alone.
+        (None, _) => Some((0, None)),
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Params {
     /// The firmware libratbag documents for this mouse: with any other, only the firmware is read.
@@ -258,7 +306,7 @@ impl Sinowealth {
         for id in reports {
             io.send_numbered(&READ_CONFIG)?;
             let mut buf = vec![0u8; BLOCK];
-            match io.read_numbered(id, &mut buf) {
+            match io.read_numbered_second(id, &mut buf) {
                 Ok(n) if ((CONFIG_MIN..=CONFIG_MAX).contains(&n) || n == BLOCK) && buf[0] == id && buf[1] == CONFIG => {
                     self.report = Some(id);
                     buf.truncate(n);
@@ -297,6 +345,10 @@ impl Driver for Sinowealth {
     }
 
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
+        let _ = io.report_descriptor();
+        if io.has_second() {
+            let _ = io.report_descriptor_second();
+        }
         let firmware = match self.firmware(io) {
             Ok(firmware) => firmware,
             // A page with the test report rather than no page at all.
@@ -373,7 +425,7 @@ impl Driver for Sinowealth {
         let mut report = vec![0u8; BLOCK];
         report[..new.len()].copy_from_slice(&new);
         report[WRITE_LEN] = (new.len() - 8) as u8;
-        io.send_numbered(&report)?;
+        io.send_numbered_second(&report)?;
         for _ in 0..READ_BACK_TRIES {
             std::thread::sleep(READ_BACK_WAIT);
             let Ok(back) = self.block(io) else { continue };
@@ -764,6 +816,155 @@ mod tests {
         wanted.polling_hz = Some(1000);
         assert!(task.change(&wanted, false, None).is_err());
         assert!(replay.sent().iter().all(|(_, d)| d[0] == CMD_REPORT), "{:?}", replay.sent());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// A vendor-defined collection (`0xFF00`) declaring one feature report (`id`, `payload_len`
+    /// bytes after the report id).
+    fn feature_collection(id: u8, payload_len: u16) -> Vec<u8> {
+        let [lo, hi] = payload_len.to_le_bytes();
+        vec![0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, id, 0x75, 0x08, 0x96, lo, hi, 0x09, 0x01, 0xB1, 0x02, 0xC0]
+    }
+
+    #[test]
+    fn report_descriptors_tell_the_command_and_configuration_collections_apart() {
+        let cmd_desc = feature_collection(CMD_REPORT, 5);
+        let short_cfg_desc = feature_collection(CONFIG_SHORT, 519);
+        let long_cfg_desc = feature_collection(CONFIG_LONG, 519);
+        let other_desc = feature_collection(7, 16);
+        let both_desc = [cmd_desc.as_slice(), short_cfg_desc.as_slice()].concat();
+        // An input/output-only report 5 is not a feature report.
+        let io_only = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, CMD_REPORT, 0x75, 0x08, 0x95, 0x05, 0x09, 0x01, 0x81, 0x02,
+            0x09, 0x01, 0x91, 0x02, 0xC0,
+        ];
+
+        assert_eq!(collection_reports(&cmd_desc), CollectionReports { commands: true, config: false });
+        assert_eq!(collection_reports(&short_cfg_desc), CollectionReports { commands: false, config: true });
+        assert_eq!(collection_reports(&long_cfg_desc), CollectionReports { commands: false, config: true });
+        assert_eq!(collection_reports(&other_desc), CollectionReports { commands: false, config: false });
+        assert_eq!(collection_reports(&both_desc), CollectionReports { commands: true, config: true });
+        assert_eq!(collection_reports(&io_only), CollectionReports { commands: false, config: false });
+        assert_eq!(collection_reports(&[]), CollectionReports { commands: false, config: false });
+
+        let cmd = CollectionReports { commands: true, config: false };
+        let cfg = CollectionReports { commands: false, config: true };
+        let other = CollectionReports { commands: false, config: false };
+        let both = CollectionReports { commands: true, config: true };
+
+        assert_eq!(pick_collections(&[]), None);
+        assert_eq!(pick_collections(&[both]), Some((0, None)));
+        // Windows: three 0xFF00 collections in any order.
+        assert_eq!(pick_collections(&[cmd, cfg, other]), Some((0, Some(1))));
+        assert_eq!(pick_collections(&[other, cfg, cmd]), Some((2, Some(1))));
+        assert_eq!(pick_collections(&[cfg, cmd]), Some((1, Some(0))));
+        // Unreadable descriptors fall back to opening the first collection.
+        assert_eq!(pick_collections(&[other, other]), Some((0, None)));
+        assert_eq!(pick_collections(&[other, cfg]), Some((0, None)));
+    }
+
+    /// Two simulated HID handles that split one SinoWealth mouse as Windows does (issue #348):
+    /// the main collection accepts and returns report 5 only; the second collection accepts and
+    /// returns the mouse's configuration report (4 or 6) only.
+    fn split_fake(state: Shared) -> (FakeHid, FakeHid) {
+        let cmd = FakeHid::new(|_| Vec::new());
+        let (set_cmd, get_cmd) = (state.clone(), state.clone());
+        cmd.0.lock().unwrap().numbered = Some((
+            Box::new(move |data: &[u8]| {
+                if data[0] != CMD_REPORT {
+                    return false;
+                }
+                let mut m = set_cmd.lock().unwrap();
+                m.sent.push(data.to_vec());
+                m.asked = Some(data[1]);
+                true
+            }),
+            Box::new(move |id: u8| {
+                if id != CMD_REPORT {
+                    return None;
+                }
+                let m = get_cmd.lock().unwrap();
+                match m.asked {
+                    Some(FIRMWARE) => Some([CMD_REPORT, FIRMWARE].iter().chain(m.firmware.iter()).copied().collect()),
+                    _ => None,
+                }
+            }),
+        ));
+
+        let cfg = FakeHid::new(|_| Vec::new());
+        let (set_cfg, get_cfg) = (state.clone(), state);
+        cfg.0.lock().unwrap().numbered = Some((
+            Box::new(move |data: &[u8]| {
+                let mut m = set_cfg.lock().unwrap();
+                if data[0] != m.report || data[1] != CONFIG {
+                    return false;
+                }
+                assert_eq!(data.len(), BLOCK, "the whole block is sent");
+                let size = m.block.len();
+                assert_eq!(data[WRITE_LEN] as usize, size - 8, "byte 3: the length minus 8");
+                assert!(data[size..].iter().all(|&b| b == 0), "zeros after the block");
+                m.sent.push(data.to_vec());
+                if m.stores {
+                    m.block = data[..size].to_vec();
+                    m.block[WRITE_LEN] = 0;
+                }
+                true
+            }),
+            Box::new(move |id: u8| {
+                let m = get_cfg.lock().unwrap();
+                match (id, m.asked) {
+                    (id, Some(CONFIG)) if id == m.report => {
+                        let mut block = m.block.clone();
+                        if let Some(n) = m.answer_len {
+                            block.resize(n, 0);
+                        }
+                        Some(block)
+                    }
+                    _ => None,
+                }
+            }),
+        ));
+        (cmd, cfg)
+    }
+
+    #[test]
+    fn split_collections_on_windows_read_firmware_and_settings_and_write_on_the_config_collection() {
+        use super::super::task::start_for_replay;
+
+        // Model O Eternal (issue #348): report 5 on main, report 4 (520 bytes on Windows) on second.
+        let eternal = find(0x3794, 0xA000).unwrap();
+        let state = mouse(CONFIG_SHORT);
+        {
+            let mut m = state.lock().unwrap();
+            m.firmware = b"1009";
+            m.block[SENSOR] = 0x18;
+            m.block[RATE] = 0x01;
+            m.block[SLOTS] = 0x24;
+            m.block[SLOTS_OFF] = 0xF0;
+            m.block[DPIS..DPIS + 4].copy_from_slice(&[7, 15, 31, 63]);
+            m.answer_len = Some(BLOCK);
+        }
+        let (cmd, cfg) = split_fake(state.clone());
+        let task =
+            start_for_replay(Box::new(cmd), Some(Box::new(cfg)), eternal, 0xA000, temp("split-eternal")).unwrap();
+        assert_eq!(task.info.firmware.as_deref(), Some("1009"));
+        assert_eq!(task.info.settings.dpi_levels, [800, 1600, 3200, 6400]);
+        assert_eq!(task.info.active_dpi, Some(2));
+        assert_eq!(task.info.settings.polling_hz, Some(125));
+        assert!(!task.info.editable && task.info.problem.as_deref().unwrap().contains("520"));
+        assert!(reads_only(&state));
+
+        // Known-length split collections (e.g. a 131-byte answer): reads and writes route to their own handle.
+        let state = mouse(CONFIG_SHORT);
+        let (cmd, cfg) = split_fake(state.clone());
+        let mut task =
+            start_for_replay(Box::new(cmd), Some(Box::new(cfg)), model_o(), 0x0036, temp("split-write")).unwrap();
+        assert_eq!(task.info.problem, None);
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(500);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(writes(&state).len(), 1);
+        assert_eq!(state.lock().unwrap().block[RATE], 0x03);
         let _ = std::fs::remove_dir_all(task.backups());
     }
 }
