@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "Tuşlar klavyeden okunan renkleri gösterir.",
   "devices.kb.coloursSent": "Her tuş PeriHub'ın gönderdiği rengi gösterir.",
   "devices.kb.coloursShown": "Tuşlar PeriHub'ın klavyede gösterdiği görünümü gösterir.",
+  "devices.logitech.summaryClosed": "PeriHub yalnızca sistemden gelen bilgileri gösterir.",
+  "devices.logitech.sharedKeyboard": "Linux’ta denetimler ve yazdığınız tuşlar aynı aygıtı kullanır. PeriHub yazdıklarınızı korumak için bu aygıtı açmaz. İzinleri değiştirmek işe yaramaz.",
   "devices.kb.coloursUnknown": "PeriHub bu klavyenin renklerini okuyamaz; bu yüzden tuşlar ışıksız çizilir.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "{key} rengi",

@@ -7,6 +7,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### Fixed
+- **Logitech keyboards** on USB now query wired polling rates when extended rates are available. The PRO Gaming Keyboard and PRO K/DA show the reported interval alongside its frequency. On Linux, PeriHub explains why it leaves shared keyboard input and control interfaces closed even when the system lists only part of the interface.
 - **Logitech PRO Gaming Keyboard** now shows its own name when it shares USB ID `046d:c339` with the PRO K/DA ([#365](https://github.com/hex-dump/perihub/issues/365)).
 - **Test my device** uses the polling rate reported by the current Logitech mouse connection when available. On a G502 X PLUS, the questionnaire showed the profile’s 1000 Hz even though the receiver reported 500 Hz ([#358](https://github.com/hex-dump/perihub/issues/358)).
 - **SteelSeries Apex keyboards** keep the reason brightness could not be read in device details and test reports after a refresh ([#364](https://github.com/hex-dump/perihub/issues/364)).

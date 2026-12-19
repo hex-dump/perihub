@@ -1031,10 +1031,13 @@ impl ProKda {
             match soft(call(io, RATE, f(1), &[]))? {
                 Ok(r) => {
                     let ms = r[0];
-                    if !probe.rates_ms.contains(&ms) {
+                    if probe.rates_ms.contains(&ms) {
+                        let hz = 1000 / u16::from(ms);
+                        settings.polling_hz = Some(hz);
+                        details.push(("Polling interval (0x8060)".into(), format!("{ms} ms ({hz} Hz)")));
+                    } else {
                         problems.push(format!("the polling rate reads {ms} ms, which is not one the keyboard lists"));
                     }
-                    settings.polling_hz = Some(1000 / u16::from(ms.max(1)));
                     limits.polling_hz = probe.rates_ms.iter().map(|&ms| 1000 / u16::from(ms)).collect();
                 }
                 Err(why) => unread.push(format!("the polling rate: the keyboard answered {why}")),
