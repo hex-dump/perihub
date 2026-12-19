@@ -137,6 +137,25 @@ describe("a Logitech keyboard's lighting", () => {
     expect(card.querySelectorAll("button:not(.note-chip), input, select").length).toBe(0);
   });
 
+  it.each([[0xc33f, "G815"], [0xc339, "PRO K/DA"]] as const)("keeps mixed interface %i closed and shows only model-specific controls", async (product_id, name) => {
+    const usb = { ...keyboard, name, lighting: null, slot: 0xff, read_only: true,
+      read_errors: ["its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it"] };
+    await open({ device: usb, receiver: { ...receiver, product_id, direct: true, reachable: false, open_slots: [], unsupported: [usb] } });
+    expect(screen.getByText(/only shows information from the system/)).toBeTruthy();
+    expect(screen.getByText(/protect what you type/)).toBeTruthy();
+    expect(api.logitechLive).not.toHaveBeenCalled();
+    const board = screen.getByRole("img", { name: /Logitech/ });
+    expect(board.querySelectorAll(".g815 [data-usage], .g815 button")).toHaveLength(0);
+    if (product_id === 0xc33f) {
+      expect(board.getAttribute("aria-label")).toContain("volume wheel");
+      expect(board.querySelector(".g815")?.textContent?.replace(/\s/g, "")).toBe("G1G2G3G4G5M1M2M3MR");
+      expect(board.querySelectorAll(".g815 svg")).toHaveLength(6);
+      expect(board.querySelector(".roller")).toBeTruthy();
+    } else {
+      expect(board.querySelector(".g815")).toBeNull();
+    }
+  });
+
   // Issue #40: features that would let PeriHub drive the lights and change the DPI, on a device it only reads.
   it("offers nothing to change on a keyboard on its own USB connection", async () => {
     const ids = [0x8071, 0x8101, 0x2201];

@@ -374,8 +374,10 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         listed.sort();
         listed.dedup();
         let typing = |o: &DeviceInfo| {
-            same.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6)
-                || (model.typing && o.usage_page() == 0)
+            model.carries_typing(
+                cfg!(target_os = "linux"),
+                devices.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6),
+            )
         };
         let hidpp: Vec<&DeviceInfo> = same
             .iter()

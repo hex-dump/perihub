@@ -202,7 +202,7 @@
 {#if device && receiver && found}
   <ExperimentalNotice
     lead={experimental ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
-    summary={experimental ? t("devices.peripheral.summaryEditable") : t("devices.logitech.summaryReads")}
+    summary={experimental ? t("devices.peripheral.summaryEditable") : t(closed ? "devices.logitech.summaryClosed" : "devices.logitech.summaryReads")}
   >
     {#snippet actions()}
       <DeviceTestReport compact fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
@@ -213,6 +213,8 @@
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
+    {:else if closed && device.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing"))}
+      {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
       {#if !open && device.read_errors.length}
@@ -228,6 +230,7 @@
       name={`Logitech ${name}`}
       deviceKey={logitechLayoutKey(receiver, device)}
       device={device.layout}
+      g815={receiver.direct && receiver.product_id === 0xc33f}
       detected={logitechSize(device)}
       led={shownLook ? keyLed : undefined}
       note={shownLook ? t("devices.kb.coloursShown") : t("devices.kb.coloursUnknown")}
