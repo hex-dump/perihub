@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **GitHub reports and device requests** — PeriHub prevents overlapping submissions of the same report, even if you reopen the panel. After a successful send, you can open the issue or send the report again after two seconds.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

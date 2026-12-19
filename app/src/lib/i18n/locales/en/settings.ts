@@ -403,6 +403,8 @@ export default {
   "settings.wizard.save.none": "There is no save test for {name}: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "Send to GitHub",
+  "settings.github.resend": "Send again",
+  "settings.github.uncertain": "GitHub may already have received this report. Check the issues on GitHub before sending it again.",
   "settings.github.sending": "Sending…",
   "settings.github.formInstead": "Open the form instead",
   "settings.github.intro": "PeriHub opens the issue on GitHub in your name, with exactly the text below. Issues are public. The first time, you sign in to GitHub with a short code; PeriHub can then only open issues on its own repository, and never sees your password.",

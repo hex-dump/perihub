@@ -437,7 +437,7 @@ struct Session {
 pub struct Github {
     client_id: String,
     endpoints: Endpoints,
-    client: reqwest::Client,
+    client: Option<reqwest::Client>,
     vault: Arc<dyn Vault>,
     session: Mutex<Session>,
     pending: Mutex<Option<Pending>>,
@@ -459,11 +459,14 @@ impl Github {
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
         let client = reqwest::Client::builder()
+            // Creating an issue is not idempotent. Never replay a POST, even on a 307/308.
+            .retry(reqwest::retry::never())
+            .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("PeriHub/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(60))
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+            .ok();
         Github {
             client_id: client_id.to_string(),
             endpoints,
@@ -556,6 +559,8 @@ impl Github {
         let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(fields).finish();
         let request = self
             .client
+            .as_ref()
+            .ok_or_else(|| GithubError::network("HTTP client unavailable"))?
             .post(&url)
             .header("Accept", "application/json")
             .header("Content-Type", "application/x-www-form-urlencoded")
@@ -717,6 +722,8 @@ impl Github {
         let payload = serde_json::json!({ "title": title, "body": body });
         let request = self
             .client
+            .as_ref()
+            .ok_or_else(|| GithubError::network("HTTP client unavailable"))?
             .post(&url)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", API_VERSION)

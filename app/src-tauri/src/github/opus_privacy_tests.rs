@@ -330,7 +330,7 @@ fn every_request_goes_to_the_sign_in_endpoints_or_the_one_repository() {
 }
 
 #[test]
-fn the_token_is_not_sent_on_when_the_server_redirects_elsewhere() {
+fn an_issue_post_is_never_replayed_on_redirect() {
     let (elsewhere, other) = serve(answers(&[(201, MADE)]));
     let redirect = format!("Location: {elsewhere}/stolen\r\n");
     let (address, first) = serve(vec![(307, redirect, String::new())]);
@@ -338,9 +338,7 @@ fn the_token_is_not_sent_on_when_the_server_redirects_elsewhere() {
     signed_in_with(&vault);
     let _ = run(github(&address, vault).create_issue("t", "b"));
     assert_eq!(first.lock().unwrap()[0].header("authorization"), Some(format!("Bearer {TOKEN}").as_str()));
-    for request in other.lock().unwrap().iter() {
-        assert_eq!(request.header("authorization"), None, "the token followed a redirect to another server");
-    }
+    assert!(other.lock().unwrap().is_empty(), "the report followed a redirect to another server");
 }
 
 #[test]
