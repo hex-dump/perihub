@@ -1465,9 +1465,25 @@ impl MouseTask {
         self.read_active_profile()
     }
 
+    fn trace_g502_link(&self) -> bool {
+        self.info.receiver
+            && self.info.product_id == 0xC08D
+            && self.info.link.as_ref().is_some_and(|l| l.receiver_id == 0xC53A && l.wireless_id == 0x407F)
+    }
+
     /// Every request to the mouse gets a line in the log for `duration` (see [`HidppDevice::trace_requests_for`]).
     pub fn trace_requests_for(&mut self, duration: Duration) {
         self.dev.trace_requests_for(duration);
+        if self.trace_g502_link() {
+            // Drain old notifications before the switch, so they are not attributed to it.
+            self.poll_g502_link();
+        }
+    }
+
+    fn poll_g502_link(&mut self) {
+        if let Err(e) = self.dev.poll_link_notifications() {
+            log::debug!("mouse: receiver notification read failed: {e}");
+        }
     }
 
     #[cfg(test)]
@@ -1524,6 +1540,10 @@ impl MouseTask {
 
     pub fn set_active_profile(&mut self, number: u8) -> Result<()> {
         self.check_controllable()?;
+        if self.trace_g502_link() {
+            log::info!("mouse: manual profile selection requested ({number})");
+            self.trace_requests_for(Duration::from_secs(12));
+        }
         self.check_number(number)?;
         if number > self.selectable_profiles() {
             return Err(Error::Invalid(format!(
@@ -1625,6 +1645,10 @@ impl DeviceTask for MouseTask {
                 log::warn!("undo failed: {e}");
             }
         }
+        let tracing = self.trace_g502_link() && self.dev.tracing_requests();
+        if tracing {
+            self.poll_g502_link();
+        }
         // tick also runs after every request: the mode is read only every MODE_CHECK.
         if self.last_mode_check.elapsed() >= MODE_CHECK {
             match self.check_mode() {
@@ -1657,7 +1681,9 @@ impl DeviceTask for MouseTask {
                 Err(e) => log::debug!("mouse battery: {e}"),
             }
         }
-        Ok(self.undo.wait(MODE_CHECK.saturating_sub(self.last_mode_check.elapsed())))
+        let wait = self.undo.wait(MODE_CHECK.saturating_sub(self.last_mode_check.elapsed()));
+        // Wake only for queued notifications. Never advance the presence check or delay undo.
+        Ok(if tracing { wait.min(Duration::from_millis(250)) } else { wait })
     }
 }
 
@@ -2460,6 +2486,18 @@ mod tests {
         let before = sent();
         task.state().unwrap();
         assert_eq!(sent() - before, whole, "a change sent: everything is read again");
+    }
+
+    #[test]
+    fn g502_link_polling_is_limited_to_the_trace_window_and_the_reported_receiver() {
+        let (mut task, _) = open_sim_through(Sim::g502(), 0xC08D, false, true);
+        let poll = Duration::from_millis(250);
+        task.trace_requests_for(Duration::from_secs(12));
+        assert!(task.tick().unwrap() > poll);
+        task.info.link = Some(ReceiverLink { receiver_id: 0xC53A, wireless_id: 0x407F, slot: 1 });
+        assert_eq!(task.tick().unwrap(), poll);
+        task.trace_requests_for(Duration::ZERO);
+        assert!(task.tick().unwrap() > poll);
     }
 
     /// A mode check whose write Windows leaves pending opens the mouse again instead of ending its thread

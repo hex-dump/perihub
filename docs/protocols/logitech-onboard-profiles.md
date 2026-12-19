@@ -556,3 +556,15 @@ the HID++ collection: Logitech devices that speak HID++ over Bluetooth Low Energ
   the session with them, and says `Support: experimental (saves over Bluetooth)`. The replay test
   `logitech-g604-bluetooth.json` is the transcript of the 0.9.7 report of #43 (only reads), opened as
   the interface opens it now.
+
+## G502 LIGHTSPEED link diagnostics (#124)
+
+The [December 18 log](https://github.com/hex-dump/perihub/issues/124#issuecomment-7856196377)
+shows a successful profile selection followed by a queued receiver notification
+(`10 slot 41 0c 62 7f 40`, link flag `0x40` set in byte 4). The v4 build read it
+at the next presence check. That timestamp does not establish when the link went down
+or why. The v5 test build checks the c53a receiver's existing short-report queue
+for the 407f mouse before switching and at 250 ms intervals during the 12-second
+request trace. It records only the direction of the link change, not the packet.
+This neither enables notifications nor issues additional presence checks. A busy
+worker may read a notification later. Missing notifications do not prove the link stayed up.

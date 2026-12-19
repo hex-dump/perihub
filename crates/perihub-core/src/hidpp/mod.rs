@@ -1150,9 +1150,47 @@ impl HidppDevice {
         }
     }
 
+    /// #124: the c53a receiver reports link changes on the short HID++ collection.
+    /// Windows exposes it separately. On a shared HID++ node keep unrelated events.
+    /// Bound the drain even when another device is generating a stream of events.
+    pub(crate) fn poll_link_notifications(&mut self) -> Result<()> {
+        if !self.is_behind_receiver() || !self.tracing_requests() {
+            return Ok(());
+        }
+        let mut buf = [0; 64];
+        for _ in 0..MAX_EVENTS {
+            let channel = self.short.as_deref().unwrap_or(&*self.dev);
+            let n = channel.read_timeout(&mut buf, 0)?;
+            if n == 0 {
+                break;
+            }
+            self.keep_event(&buf[..n]);
+        }
+        Ok(())
+    }
+
+    fn link_up(&self, report: &[u8]) -> Option<bool> {
+        match report {
+            [REPORT_SHORT, slot, 0x41, 0x0c, flags, _, _, ..]
+                if self.is_behind_receiver() && *slot == self.device_index =>
+            {
+                Some(flags & 0x40 == 0)
+            }
+            _ => None,
+        }
+    }
+
     /// Keeps `report` if it is an event of this device (software id 0, a feature index, not an
     /// error): it is no reply to anything PeriHub asked.
     fn keep_event(&mut self, report: &[u8]) -> bool {
+        if self.tracing_requests()
+            && let Some(up) = self.link_up(report)
+        {
+            // This is the time we read the notification, not a timestamp from the radio.
+            let state = if up { "up" } else { "down" };
+            log::info!("{}: received radio link {state} notification (0x41)", self.label);
+            return true;
+        }
         let event = report.len() >= 7
             && (report[0] == REPORT_SHORT || report[0] == REPORT_LONG)
             && self.is_ours(report[1])
@@ -2464,6 +2502,36 @@ pub(crate) mod tests {
         let reply = dev.call(feature::RGB_EFFECTS, 5, &[0]).unwrap();
         assert_eq!(reply[0], 0, "the reply, not a notification");
         assert!(dev.events(0).unwrap().is_empty(), "software id f is no event");
+    }
+
+    #[test]
+    fn g502_link_trace_reads_the_right_slot_without_sending_or_losing_events() {
+        for split in [true, false] {
+            let long = FakeDevice::new(|r| vec![reply(r, &[4, 2, r[6]])]);
+            let short = FakeDevice::new(|_| panic!("no short requests"));
+            let pending = if split { short.pending.clone() } else { long.pending.clone() };
+            let written = long.written.clone();
+            let mut dev =
+                HidppDevice::behind_receiver(long, split.then(|| Box::new(short) as Box<dyn Transport>), 1, true)
+                    .unwrap();
+            let initial = written.lock().unwrap().len();
+            // The link-down notification in the December 18 log of issue #124.
+            let mut report = vec![REPORT_SHORT, 1, 0x41, 0x0c, 0x62, 0x7f, 0x40];
+            assert_eq!(dev.link_up(&report), Some(false));
+            assert_eq!(dev.link_up(&report[..6]), None);
+            pending.lock().unwrap().extend([report.clone(), event_report(2, 0, &[1])]);
+            report[4] = 0x22;
+            assert_eq!(dev.link_up(&report), Some(true));
+            report[1] = 2;
+            assert_eq!(dev.link_up(&report), None);
+            dev.poll_link_notifications().unwrap();
+            assert_eq!(pending.lock().unwrap().len(), 2);
+            dev.trace_requests_for(Duration::from_secs(12));
+            dev.poll_link_notifications().unwrap();
+            assert!(pending.lock().unwrap().is_empty());
+            assert_eq!(dev.events.len(), 1);
+            assert_eq!(written.lock().unwrap().len(), initial);
+        }
     }
 
     #[test]

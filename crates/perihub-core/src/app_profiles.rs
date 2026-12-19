@@ -450,6 +450,14 @@ impl AppProfileEngine {
             }
             let active = m.active_profile()?;
             *seen_by_mouse.lock().unwrap() = Some(active);
+            if over_receiver {
+                let profile = |n: Option<u8>| n.map_or_else(|| "none".to_owned(), |id| id.to_string());
+                log::info!(
+                    "app profiles: active {active}, rule {}, return profile {}",
+                    profile(target),
+                    profile(before)
+                );
+            }
             // Back to the profile in use before the first rule, if it is still enabled.
             let go_back = |m: &mut crate::mouse::MouseTask| -> Result<Option<(u8, u8)>> {
                 if let Some(prev) = before.filter(|&prev| prev != active) {
@@ -1180,6 +1188,38 @@ mod tests {
         assert!(engine.focus_changed(Some("a.exe".into())));
         std::thread::sleep(debounce + Duration::from_millis(200));
         assert_eq!(selected(), [[0, 2]], "the flip reached the mouse");
+    }
+
+    /// #124: focus left the game 1.81 s into a 2 s reconnect gap. The next update
+    /// must return to profile 1 even though no rule has been applied since reconnect.
+    #[test]
+    fn leaving_the_game_inside_the_reconnect_gap_returns_to_the_base_profile_once() {
+        let (task, sim) = sim_mouse_on_receiver(&[true, true, true, true, false]);
+        let manager = Manager::with_mouse_for_test(task);
+        let status = manager.status();
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            two_rules(),
+            Vec::new(),
+            Duration::ZERO,
+            MOUSE_SWITCH_GAP,
+            MOUSE_PAUSE,
+        );
+        engine.devices_changed(&status);
+        engine.state.lock().unwrap().mouse_asked = None;
+        assert!(engine.focus_changed(Some("b.exe".into())));
+        let mut gone = status.clone();
+        gone.mouse = None;
+        engine.devices_changed(&gone);
+        engine.devices_changed(&status);
+        assert!(engine.focus_changed(None));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3]]);
+        assert!(engine.debouncer.pending.lock().unwrap().deadline.is_some());
+        engine.state.lock().unwrap().mouse_asked = Some(Instant::now() - MOUSE_SWITCH_GAP);
+        engine.update();
+        engine.update();
+        assert_eq!(sim.lock().unwrap().selected, [[0, 3], [0, 1]]);
+        assert!(engine.state.lock().unwrap().mouse_before.is_none());
     }
 
     /// The mouse sleeps (or drops off its receiver) while an app with a rule has the focus, and wakes on the profile

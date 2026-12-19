@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Changed
+- **G502 LIGHTSPEED diagnostics** ([#124](https://github.com/hex-dump/perihub/issues/124)) — for 12 seconds around a profile switch on the c53a receiver, PeriHub checks for queued radio link notifications every 250 ms without sending extra commands. The log shows when it received the notification and which profile it should restore.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.
