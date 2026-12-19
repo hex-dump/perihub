@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "Klawisze pokazują kolory odczytane z klawiatury.",
   "devices.kb.coloursSent": "Każdy klawisz pokazuje kolor wysyłany przez PeriHub.",
   "devices.kb.coloursShown": "Klawisze pokazują to, co PeriHub wyświetla na klawiaturze.",
+  "devices.logitech.summaryClosed": "PeriHub pokazuje tylko informacje z systemu.",
+  "devices.logitech.sharedKeyboard": "W systemie Linux sterowanie i wpisywanie tekstu korzystają z tego samego urządzenia. PeriHub go nie otwiera, aby chronić wpisywany tekst. Zmiana uprawnień nie pomoże.",
   "devices.kb.coloursUnknown": "PeriHub nie może odczytać kolorów tej klawiatury, więc klawisze są narysowane jako niepodświetlone.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Kolor klawisza {key}",

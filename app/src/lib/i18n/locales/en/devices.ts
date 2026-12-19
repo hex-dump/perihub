@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "The keys show their colours as read from the keyboard.",
   "devices.kb.coloursSent": "Every key shows the colour PeriHub sends.",
   "devices.kb.coloursShown": "The keys show the look PeriHub shows on the keyboard.",
+  "devices.logitech.summaryClosed": "PeriHub only shows information from the system.",
+  "devices.logitech.sharedKeyboard": "On Linux, keyboard controls and typing share one device. PeriHub leaves it closed to protect what you type. Changing permissions won't help.",
   "devices.kb.coloursUnknown": "PeriHub cannot read this keyboard's colours, so the keys are drawn unlit.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Colour of {key}",
