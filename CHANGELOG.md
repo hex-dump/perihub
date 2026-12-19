@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech G304 X LIGHTSPEED, read-only** ([#353](https://github.com/hex-dump/perihub/issues/353)): a tester's report showed the G304 X LIGHTSPEED (wireless id `40bc` behind a `c547` receiver, cable id `c0a7` from its device info `0x0003`) as an unknown device, so PeriHub listed its features but could not read its active DPI, polling rate or profiles. It is now a known model, read-only like the PRO mice: PeriHub reads the DPI range (100 to 25600 in steps of 50 on both axes, no lift-off distance) and active DPI through `0x2202`, the polling rates (125 to 1000 Hz) and active rate through `0x8061`, the battery (`0x1004`), and its five profiles of memory format 7 (6 buttons, 16 sectors of 255 bytes). Saving stays off because format 7 is not a tested writable format, and PeriHub never switches its onboard mode. The report is kept as the replay test `logitech-g304-x-lightspeed-receiver.json`.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

@@ -345,6 +345,11 @@
           "level": "by_memory_format"
         },
         {
+          "name": "G304 X LIGHTSPEED",
+          "kind": "mouse",
+          "level": "by_memory_format"
+        },
+        {
           "name": "G305",
           "kind": "mouse",
           "level": "by_memory_format"

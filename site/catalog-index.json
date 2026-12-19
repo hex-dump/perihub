@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 355,
+    "records": 386,
+    "usb_ids": 434,
     "brands": 15
   },
   "models": [
@@ -4817,6 +4817,48 @@
             "046d:c097"
           ],
           "wireless_id": "409e",
+          "transports": [
+            "lightspeed_receiver",
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g304-x-lightspeed",
+      "brand": "Logitech",
+      "name": "G304 X LIGHTSPEED",
+      "full_name": "Logitech G304 X LIGHTSPEED",
+      "aliases": [
+        "G304XLIGHTSPEED"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-g304-x-lightspeed.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40bc",
+        "046d:c0a7",
+        "40bc"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c0a7"
+          ],
+          "wireless_id": "40bc",
           "transports": [
             "lightspeed_receiver",
             "usb"
