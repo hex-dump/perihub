@@ -1,0 +1,41 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1038",
+    "product_id": "1618",
+    "name": "SteelSeries Apex 7 TKL"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.15.0 on windows x86_64",
+  "source": "issue #364",
+  "expect": {
+    "firmware": "4.16.6",
+    "problem": null,
+    "details": [
+      [
+        "Protocol",
+        "first generation (colours in feature report 3a)"
+      ],
+      [
+        "LED controller firmware",
+        "4.16.6"
+      ],
+      [
+        "Brightness",
+        "not read: no answer"
+      ]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 c0 ff 09 01 a1 01 06 c1 ff 09 f0 15 00 26 ff 00 75 08 95 40 81 02 09 f1 15 00 26 ff 00 75 08 95 40 91 02 09 f2 15 00 26 ff 00 75 08 96 82 02 b1 02 c0"},
+    {"op":"write","data":"00 90","len":65},
+    {"op":"read","data":"34 2e 31 36 2e 36","len":64},
+    {"op":"write","data":"00 90 01","len":65},
+    {"op":"read","data":"34 2e 31 36 2e 36","len":64},
+    {"op":"write","data":"00 a3","len":65},
+    {"op":"mark","text":"latest reading"},
+    {"op":"descriptor","data":"06 c0 ff 09 01 a1 01 06 c1 ff 09 f0 15 00 26 ff 00 75 08 95 40 81 02 09 f1 15 00 26 ff 00 75 08 95 40 91 02 09 f2 15 00 26 ff 00 75 08 96 82 02 b1 02 c0"}
+  ]
+}
