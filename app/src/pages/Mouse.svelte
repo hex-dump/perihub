@@ -595,7 +595,8 @@
       <fieldset disabled={!editable}>
         {#key previewEpoch}
           <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
-            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null} />
+            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null}
+            savedRateMs={mouse.profiles.find((p) => p.number === selected)?.settings.report_rate_ms ?? null} />
         {/key}
         {#if hasLights}
           <div class="sub-pane">

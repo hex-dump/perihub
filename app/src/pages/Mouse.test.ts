@@ -993,3 +993,25 @@ describe("a read-only mouse without lights (G502 X)", () => {
     localStorage.clear();
   });
 });
+
+describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #363)", () => {
+  it("keeps the profile's 1000 Hz rate shown and selectable alongside the 125 Hz rate from 0x8060", async () => {
+    await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, report_rates_ms: [8] });
+    const rate1000 = screen.getByRole("button", { name: "1000 Hz" });
+    const rate125 = screen.getByRole("button", { name: "125 Hz" });
+    expect(rate1000.classList.contains("active")).toBe(true);
+    expect(rate125.classList.contains("active")).toBe(false);
+    expect(screen.queryByRole("button", { name: "500 Hz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "250 Hz" })).toBeNull();
+
+    // Switching to 125 Hz and back to 1000 Hz stays possible, and saving preserves 1 ms.
+    await fireEvent.click(rate125);
+    expect(rate125.classList.contains("active")).toBe(true);
+    await fireEvent.click(rate1000);
+    expect(rate1000.classList.contains("active")).toBe(true);
+    await changeFirstLevel(850);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ report_rate_ms: 1, dpi_levels: [850, 1600] }));
+  });
+});

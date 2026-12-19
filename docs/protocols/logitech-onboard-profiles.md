@@ -556,3 +556,22 @@ the HID++ collection: Logitech devices that speak HID++ over Bluetooth Low Energ
   the session with them, and says `Support: experimental (saves over Bluetooth)`. The replay test
   `logitech-g604-bluetooth.json` is the transcript of the 0.9.7 report of #43 (only reads), opened as
   the interface opens it now.
+
+## The G305 and 0x8060 polling rate (issue #363)
+
+The test report of a G305 (`046d:c53f`, slot 1, wireless id `4074`, firmware BOT 69.01.0014 / RQM 68.01.0014,
+PeriHub 0.15.0 on Windows, [issue #363](https://github.com/hex-dump/perihub/issues/363)) showed:
+
+- Memory model 1, profile format 3, macro format 1, 1 profile (and 1 factory profile), 6 buttons, 6 sectors
+  of 255 bytes, with a valid profile list in sector 0 (`00 01 01 00 ff ff 00 00`, CRC `58 7c`).
+- `0x8060` function 0 answered `80` (bit 7 only: 8 ms / 125 Hz), whereas onboard profile 1 held `1` (1 ms /
+  1000 Hz) in byte 0. These are the advertised choices and the stored value. The active rate was not measured.
+- PeriHub 0.15.0 rejected an unrelated DPI change during local validation. Only on this receiver model,
+  when 8 ms is the only advertised choice, PeriHub can keep 1 ms if the destination profile still has
+  a valid checksum and already contains 1 ms. The editor offers that stored value alongside 8 ms.
+- The follow-up on build `fed7901` showed HID++ error `0x02`, zero logged writes and 800 DPI still in place.
+  The connection transcript ends before the save. It cannot identify which request failed. The save now
+  distinguishes destination, macro and backup reads, with the sector number for a failed backup.
+  A simulation rejects sector 5 to check that no writes occur. This is a test case, not an observed sector failure.
+
+The read-only transcript is in `crates/perihub-core/tests/fixtures/transcripts/logitech-g305-receiver.json`.
