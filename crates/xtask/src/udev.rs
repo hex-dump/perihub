@@ -27,9 +27,10 @@ reports): the whole mouse. Their HID++ collection shares an interface with the m
 keys assigned to its buttons, so that interface is readable too; keyboards stay closed."#
         }
         "logitech-direct" => {
-            r#"Logitech keyboards with HID++ on their own USB connection, without a receiver (read only or
-experimental, untested): only the interface with their HID++ collections (usage page ff43). A keyboard whose
-HID++ collections share an interface with what is typed on it is left out: one hidraw node holds both."#
+            r#"Logitech devices with HID++ on their own connection, without a receiver (read only or
+experimental, untested): only the interface with their HID++ collections (usage page ff43), or the
+Bluetooth node of a mouse that carries no typing. A device whose HID++ collections share a node with what
+is typed on it is left out: one hidraw node holds both."#
         }
         "lightspeed" => {
             r#"LIGHTSPEED receivers, for wireless Logitech mice (read-only until they are tested): only the

@@ -346,6 +346,13 @@ const DIRECT_RETRY: Duration = Duration::from_secs(30);
 /// How often a device that answered before, and whose thread ended, is opened again.
 const DIRECT_REOPEN: Duration = Duration::from_secs(10);
 
+/// Whether this collection or node can be tried as the HID++ channel of `model`.
+/// Over Bluetooth on Linux (`one_node`), a mouse without typing has one hidraw node for the whole device.
+fn direct_hidpp_node(model: &DirectModel, interface: i32, usage_page: u16, one_node: bool) -> bool {
+    interface == model.interface
+        && (direct::hidpp_collection(usage_page) || (model.bluetooth && !model.typing && one_node))
+}
+
 fn collection_text(d: &DeviceInfo) -> String {
     format!("interface {}, usage page {:04x}, usage {:04x}", d.interface_number(), d.usage_page(), d.usage())
 }
@@ -377,10 +384,11 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
             same.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6)
                 || (model.typing && o.usage_page() == 0)
         };
+        let one_node = cfg!(target_os = "linux");
         let hidpp: Vec<&DeviceInfo> = same
             .iter()
             .copied()
-            .filter(|o| o.interface_number() == model.interface && direct::hidpp_collection(o.usage_page()))
+            .filter(|o| direct_hidpp_node(model, o.interface_number(), o.usage_page(), one_node))
             .collect();
         let mut collections: Vec<DeviceInfo> = Vec::new();
         for o in hidpp.iter().filter(|o| !typing(o)) {
@@ -391,9 +399,11 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         collections.sort_by_key(|c| direct::try_order(c.usage_page(), c.usage()));
         let closed = if !collections.is_empty() {
             None
-        } else if hidpp.is_empty() && model.bluetooth {
+        } else if hidpp.is_empty() && model.bluetooth && model.typing {
             // Over Bluetooth Linux has one node for the whole keyboard, which hidapi names after its first collection.
             Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which PeriHub does not open".into())
+        } else if hidpp.is_empty() && model.bluetooth {
+            Some("no HID++ collection (usage page ff43 or ff00)".into())
         } else if hidpp.is_empty() {
             Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         } else {
@@ -2396,6 +2406,20 @@ mod tests {
         // An id that is not a known Bluetooth mouse, or a wireless id, is never taken.
         assert!(bluetooth_mouse(0xB999, 0xFF43, 0x0202, true).is_none());
         assert!(bluetooth_mouse(0x4085, 0xFF43, 0x0202, true).is_none());
+    }
+
+    #[test]
+    fn a_direct_bluetooth_mouse_opens_on_windows_hidpp_and_linux_single_node_while_bluetooth_keyboards_stay_closed_on_linux()
+     {
+        let m650l = direct::find(0xB02A).unwrap();
+        assert!(direct_hidpp_node(m650l, -1, 0xFF43, false));
+        assert!(!direct_hidpp_node(m650l, -1, 0x0001, false));
+        assert!(direct_hidpp_node(m650l, -1, 0x0001, true));
+
+        let mx_keys_mini = direct::find(0xB369).unwrap();
+        assert!(direct_hidpp_node(mx_keys_mini, -1, 0xFF43, false));
+        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, false));
+        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, true));
     }
 
     #[test]

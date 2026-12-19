@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 355,
+    "records": 386,
+    "usb_ids": 434,
     "brands": 15
   },
   "models": [
@@ -6556,6 +6556,44 @@
             "kind": "interface",
             "interface": 2,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-signature-m650-l",
+      "brand": "Logitech",
+      "name": "Signature M650 L",
+      "full_name": "Logitech Signature M650 L",
+      "aliases": [
+        "SignatureM650L"
+      ],
+      "kind": "mouse",
+      "family": "logitech-direct",
+      "page": "devices/logitech-signature-m650-l.html",
+      "level": "read_only",
+      "ids": [
+        "046d:b02a",
+        "b02a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [],
+          "bluetooth_id": "046d:b02a",
+          "transports": [
+            "bluetooth"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

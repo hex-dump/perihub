@@ -22,6 +22,7 @@ pub const USAGE_PAGE_HIDPP_OLD: u16 = 0xFF00;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectKind {
     Keyboard,
+    Mouse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +107,20 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
+    // Issue #360 (Windows): Logitech Signature M650 L over Bluetooth (advertised as Logi_M650_L; no
+    // interface number). Its collections are the mouse (0001/0002) and HID++ (ff43/0202, report id 11,
+    // 20 bytes in and out), with no keyboard collection. On Linux one hidraw node holds both (no typing, so
+    // it can be opened there too). Read-only until a test report arrives.
+    DirectModel {
+        product_id: 0xB02A,
+        name: "Signature M650 L",
+        kind: DirectKind::Mouse,
+        interface: -1,
+        connection: "Bluetooth connection",
+        typing: false,
+        bluetooth: true,
+        drive: false,
+    },
 ];
 
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
@@ -166,6 +181,7 @@ impl DirectModel {
     pub fn hidpp_kind(&self) -> Option<u8> {
         match self.kind {
             DirectKind::Keyboard => Some(0),
+            DirectKind::Mouse => Some(3),
         }
     }
 }
@@ -581,7 +597,12 @@ mod tests {
             !hidpp_collection(0x0001) && !hidpp_collection(0x000C),
             "the keyboard and consumer collections stay shut"
         );
-        assert!(DIRECT.iter().filter(|m| m.bluetooth).all(|m| m.interface == -1 && m.typing));
+        assert!(
+            DIRECT
+                .iter()
+                .filter(|m| m.bluetooth)
+                .all(|m| m.interface == -1 && m.typing == (m.kind == DirectKind::Keyboard))
+        );
 
         let fake = bluetooth_keyboard();
         let written = fake.written.clone();
@@ -641,5 +662,85 @@ mod tests {
         assert_eq!((device.name.as_deref(), device.kind, device.slot), (Some("PRO X RAPID"), Some(0), 0xFF));
         assert!(device.read_only);
         assert_eq!(device.read_errors, ["no HID++ answer yet"]);
+
+        let m650l = not_read(find(0xB02A).unwrap(), "no HID++ answer yet".into());
+        assert_eq!((m650l.name.as_deref(), m650l.kind, m650l.slot), (Some("Signature M650 L"), Some(3), 0xFF));
+        assert!(m650l.read_only);
+    }
+
+    #[test]
+    fn a_mouse_over_bluetooth_is_read_with_reads_only() {
+        const FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::UNIFIED_BATTERY,
+            feature::ADJUSTABLE_DPI,
+        ];
+        let model = find(0xB02A).unwrap();
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("Signature M650 L", DirectKind::Mouse, -1, false, true, false)
+        );
+        assert_eq!(model.hidpp_kind(), Some(3));
+
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x10, 0xB0, 0x2A],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'R', b'B', b'M', 0x31, 0x00, 0x00, 0x14],
+                (Some(feature::DEVICE_NAME), 0) => vec![16],
+                (Some(feature::DEVICE_NAME), 1) => b"Signature M650 L".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                (Some(feature::UNIFIED_BATTERY), 1) => vec![90, 0x08, 0x00],
+                // DPI range: 400 to 4000 in steps of 50 (0x0190 .. 0x0FA0, 0xe032 = step 50).
+                (Some(feature::ADJUSTABLE_DPI), 1) => vec![0, 0x01, 0x90, 0xE0, 0x32, 0x0F, 0xA0],
+                _ => {
+                    let mut error = vec![REPORT_LONG, request[1], 0xFF, request[2], request[3], 0x07];
+                    error.resize(20, 0);
+                    return vec![error];
+                }
+            };
+            let mut report = reply(request, &payload);
+            report[1] = 0x00;
+            vec![report]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0202", true, &mut answers).unwrap();
+        assert_eq!((index, dev.is_over_bluetooth()), (0xFF, true));
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = !model.drive;
+        assert_eq!(device.name.as_deref(), Some("Signature M650 L"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(3), "4.5"));
+        assert_eq!(device.firmware, ["RBM 31.00.0014"]);
+        assert_eq!(device.battery.map(|b| b.percent), Some(90));
+        let dpi = device.dpi.as_ref().unwrap();
+        assert_eq!((dpi.min, dpi.max, dpi.step), (400, 4000, 50));
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            if index > 0 {
+                assert!(is_read_call(FEATURES[index], function, &request[4..]), "{:04x} {function}", FEATURES[index]);
+            }
+        }
+        assert!(dev.set_sensor_dpi(0, 1600).is_err());
     }
 }

@@ -25,7 +25,10 @@ fn udev_rule_matches_mouse_list() {
         .chain([format!("{:04x}", perihub_core::g300::PRODUCT_ID)])
         // Devices with HID++ on their own USB connection, except where that interface carries typing.
         .chain(
-            perihub_core::hidpp::direct::DIRECT.iter().filter(|m| !m.typing).map(|m| format!("{:04x}", m.product_id)),
+            perihub_core::hidpp::direct::DIRECT
+                .iter()
+                .filter(|m| !m.typing && !m.bluetooth)
+                .map(|m| format!("{:04x}", m.product_id)),
         )
         // The G600 and the HID++ 1.0 mice, from the other brands' tables (checked there).
         .chain(perihub_core::peripheral::logitech_g600::MODELS.iter().map(|m| format!("{:04x}", m.product_ids[0])))
@@ -46,7 +49,12 @@ fn udev_rule_opens_a_mouse_over_bluetooth_by_the_hid_device_the_kernel_names_for
         );
     }
     let in_rule = lines.iter().map(|line| line.split("0005:046D:").nth(1).unwrap()[..4].to_lowercase()).collect();
-    let in_list = MODELS.iter().filter_map(|m| m.bluetooth_id).map(|id| format!("{id:04x}")).collect();
+    let in_list: Vec<String> = MODELS
+        .iter()
+        .filter_map(|m| m.bluetooth_id)
+        .chain(perihub_core::hidpp::direct::DIRECT.iter().filter(|m| m.bluetooth && !m.typing).map(|m| m.product_id))
+        .map(|id| format!("{id:04x}"))
+        .collect();
     assert_eq!(sorted(in_rule), sorted(in_list));
 }
 
@@ -172,16 +180,23 @@ fn udev_rule_matches_the_other_brands_tables() {
 #[test]
 fn udev_rule_opens_only_the_hidpp_interface_of_the_logitech_usb_devices() {
     for m in perihub_core::hidpp::direct::DIRECT {
-        let tag = format!(r#"ATTRS{{idProduct}}=="{:04x}""#, m.product_id);
-        let lines: Vec<&str> = RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&tag)).collect();
-        if m.typing {
-            assert!(lines.is_empty(), "{lines:?}");
+        let usb_tag = format!(r#"ATTRS{{idProduct}}=="{:04x}""#, m.product_id);
+        let usb_lines: Vec<&str> =
+            RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&usb_tag)).collect();
+        if m.bluetooth {
+            assert!(usb_lines.is_empty(), "{usb_lines:?}");
+            let bt_tag = format!(r#"KERNELS=="0005:046D:{:04X}.*""#, m.product_id);
+            let bt_lines: Vec<&str> =
+                RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&bt_tag)).collect();
+            assert_eq!(bt_lines.len(), usize::from(!m.typing), "{bt_lines:?}");
+        } else if m.typing {
+            assert!(usb_lines.is_empty(), "{usb_lines:?}");
         } else {
-            assert_eq!(lines.len(), 1);
+            assert_eq!(usb_lines.len(), 1);
             assert!(
-                lines[0].contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{:02}""#, m.interface)),
+                usb_lines[0].contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{:02}""#, m.interface)),
                 "{}",
-                lines[0]
+                usb_lines[0]
             );
         }
     }

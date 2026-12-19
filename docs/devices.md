@@ -21,7 +21,7 @@ the same format.
 - [SteelSeries](#steelseries)
 - [Logitech mice with onboard profiles](#logitech-mice-with-onboard-profiles)
 - [Logitech G300](#logitech-g300)
-- [Logitech keyboards on their own connection](#logitech-keyboards-on-their-own-connection)
+- [Logitech devices on their own connection](#logitech-devices-on-their-own-connection)
 - [Corsair](#corsair)
 - [ASUS](#asus)
 - [SteelSeries mice](#steelseries-mice)
@@ -255,7 +255,7 @@ they were still there after the mouse was unplugged and plugged back in, and a s
 kept was undone. No G300 has been tried on Linux yet. Something does not work on yours? Send a
 [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml).
 
-## Logitech keyboards on their own connection
+## Logitech devices on their own connection
 
 👁 Read-only (🧪 experimental for the G815, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
@@ -282,14 +282,20 @@ offered, and the connection refuses anything but reads. The test report has ever
   three, so it is left closed. PeriHub reads its name, firmware, features, battery, layout, backlight and
   Easy-Switch hosts; changing the backlight, switching the computer and assigning the Fn keys are not offered until a
   test report shows what the keyboard answers ([docs/protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md)).
+- **Signature M650 L** mouse (`Logi_M650_L`, [issue #360](https://github.com/hex-dump/perihub/issues/360)): 👁 read-only
+  over Bluetooth (`046d:b02a`). Its HID++ collection (`ff43/0202`, 20-byte report `11`) has a path of its own on
+  Windows, next to the mouse collection (`0001/0002`); on Linux one hidraw node holds both, with no keyboard typing,
+  so the udev rule opens it (`KERNELS=="0005:046D:B02A.*"`). PeriHub reads its name, firmware, features, battery and
+  DPI range without changing anything until a test report shows what it answers.
 
 <!-- generated: table logitech-direct -->
-| Keyboard | USB ID | Opened on Linux | Level |
+| Device | USB ID | Opened on Linux | Level |
 |---|---|---|---|
 | PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 👁 Read-only |
+| Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair

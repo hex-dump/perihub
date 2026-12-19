@@ -281,8 +281,10 @@ def misplaced_supported(index_html: str, all_models: list) -> list:
 def connection(m: dict) -> str:
     if m["kind"] == "receiver":
         return "A USB receiver: wireless devices connect through it."
-    if not m["usb_ids"] and m["bluetooth_ids"]:
+    if not m["usb_ids"] and m["bluetooth_ids"] and m["wireless_ids"]:
         return "Through a LIGHTSPEED receiver, or over Bluetooth (saving there is experimental)."
+    if not m["usb_ids"] and m["bluetooth_ids"]:
+        return "Over Bluetooth."
     if not m["usb_ids"]:
         return "Through a LIGHTSPEED receiver only."
     if m["wireless_ids"]:
@@ -302,6 +304,8 @@ def opened(m: dict) -> str:
             text = "The receiver's own HID++ interface."
         elif m["usb_ids"]:
             text = "Not opened yet: PeriHub's USB rule on Linux leaves it alone."
+        elif m["bluetooth_ids"] and not m["wireless_ids"]:
+            text = "Its Bluetooth node (whole mouse)."
         else:
             text = "Through a receiver."
         if text not in out:
