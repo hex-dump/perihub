@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 355,
+    "records": 386,
+    "usb_ids": 434,
     "brands": 15
   },
   "models": [
@@ -12540,6 +12540,46 @@
             "restore": "unknown"
           },
           "note": "DPI up to 8200, polling rate"
+        }
+      ]
+    },
+    {
+      "id": "razer-tartarus-v2",
+      "brand": "Razer",
+      "name": "Tartarus V2",
+      "full_name": "Razer Tartarus V2",
+      "aliases": [
+        "TartarusV2"
+      ],
+      "kind": "keyboard",
+      "family": "razer-keyboard",
+      "page": "devices/razer-tartarus-v2.html",
+      "level": "experimental",
+      "ids": [
+        "1532:022b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:022b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light and one colour, not saved"
         }
       ]
     },

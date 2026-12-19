@@ -626,11 +626,11 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->35<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), the Tartarus V2 one-handed keypad ([issue #347](https://github.com/hex-dump/perihub/issues/347)) and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
 👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
-OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tartarus, Orbweaver, Nostromo) are left out.
+OpenRazer's tables by `tools/openrazer_facts.py` (Razer laptops and the other keypads are left out; the Tartarus V2 is kept by hand alongside it).
 
 - PeriHub reads the firmware and the layout, and where OpenRazer reads them on that keyboard, the backlight
   brightness, the game mode, and on the wireless ones the battery and whether it is charging.
@@ -638,7 +638,7 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
   [protocols/razer-keyboards.md](protocols/razer-keyboards.md)): **Save to memory** changes the backlight brightness, the game mode and the macro light, after the No warranty box the
   first time. OpenRazer sends them with "variable storage", so PeriHub treats every change as one that stays: it saves
   the settings first, reads them back, and puts them back after 15 seconds unless you keep the change.
-  **Lighting effects**: **Send** puts one of the keyboard's own effects (off, static, breathing, spectrum, wave,
+  **Lighting effects** (except on the Tartarus V2, where stored effects are disabled because they cannot be read back): **Send** puts one of the keyboard's own effects (off, static, breathing, spectrum, wave,
   reactive, starlight, with their colours, directions and speeds) into its memory, the way OpenRazer does. The keyboard
   cannot report which effect it shows, so PeriHub cannot check it: it remembers what it sent itself, and **Put back**
   sends the effect before the last one again. The effect the keyboard had before the first change (set by Razer
@@ -657,9 +657,9 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
   while it runs, so no fixed command is known for them.
 - Left out: **the ripple effect** (OpenRazer draws it from the key presses it reads, and PeriHub never reads what is
   typed), colours for single keys, macros, key remapping, the Hypershift layer and profiles.
-- **On Linux only the BlackWidow V4 Mini HyperSpeed for now; the other keyboards are changed on Windows.** On most Razer keyboards the interface OpenRazer sends
+- **On Linux only the BlackWidow V4 Mini HyperSpeed and the Tartarus V2 for now; the other keyboards are changed on Windows.** On most Razer keyboards the interface OpenRazer sends
   to also carries what is typed, and the udev rule would let any program read it, so the rule opens only interface 3
-  of the V4 Mini, which a tester showed holds only the media keys. The others are read on Windows, where the system
+  of the V4 Mini (which a tester showed holds only the media keys, [issue #24](https://github.com/hex-dump/perihub/issues/24)) and interface 2 of the Tartarus V2 (mouse/scroll-wheel collection and 90-byte feature report, no typed keys, [issue #347](https://github.com/hex-dump/perihub/issues/347)). The others are read on Windows, where the system
   keeps typed keys from programs. On Linux, **Send a report** lists such a keyboard with its interfaces, which is what
   is needed to open it there safely. PeriHub also reads the report descriptor of a keyboard's node first: a node that
   declares typed keys is never opened, whatever rule gave access to it.
@@ -736,6 +736,7 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow V4 Tenkeyless HyperSpeed (Wired) | `1532:02d7` | — | 🧪 Experimental | backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V3 HE Magnetic Tenkeyless 8KHz | `1532:02ea` | — | 👁 Read-only | — |
 | BlackWidow V3 TK | `1532:0a24` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| Tartarus V2 | `1532:022b` | interface 2 | 🧪 Experimental | backlight brightness, game mode, macro light and one colour, not saved |
 <!-- end generated -->
 
 ## Glorious mice

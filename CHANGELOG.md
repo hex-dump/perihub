@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Razer Tartarus V2** ([#347](https://github.com/hex-dump/perihub/issues/347)) — experimental brightness, temporary colour, game mode and macro indicator based on OpenRazer. PeriHub uses interface 2 only. Key assignments and profiles are unavailable.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

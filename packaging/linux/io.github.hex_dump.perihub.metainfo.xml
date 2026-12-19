@@ -339,6 +339,7 @@
     <modalias>usb:v1532p00D6d*</modalias>
     <modalias>usb:v1532p00DEd*</modalias>
     <modalias>usb:v1532p00DFd*</modalias>
+    <modalias>usb:v1532p022Bd*</modalias>
     <modalias>usb:v1532p02B9d*</modalias>
     <modalias>usb:v1532p02BAd*</modalias>
     <modalias>usb:v1B1Cp1B1Ed*</modalias>

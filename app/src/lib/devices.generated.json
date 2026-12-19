@@ -1548,6 +1548,11 @@
           "name": "BlackWidow V3 TK",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "Tartarus V2",
+          "kind": "keyboard",
+          "level": "experimental"
         }
       ]
     },

@@ -127,6 +127,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(steelseries_apex::MODELS)
         .chain(razer_models::MODELS)
         .chain(razer_keyboard_models::MODELS)
+        .chain(razer_keyboard::KEYPADS)
         .chain(sinowealth::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
