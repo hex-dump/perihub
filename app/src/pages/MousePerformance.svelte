@@ -11,11 +11,19 @@
     onpreview: () => void;
     /** Level the mouse is using now, if this profile is the active one. */
     activeLevel?: number | null;
+    /** Polling interval already saved in this profile, kept selectable even if 0x8060 omits it (issue #363). */
+    savedRateMs?: number | null;
   }
 
-  let { info, settings = $bindable(), onpreview, activeLevel = null }: Props = $props();
+  let { info, settings = $bindable(), onpreview, activeLevel = null, savedRateMs = null }: Props = $props();
 
   const caps = $derived(info.dpi);
+  const rateOptions = $derived.by(() => {
+    if (!info.report_rates_ms.length) return [];
+    const rates = new Set(info.report_rates_ms);
+    if (savedRateMs && savedRateMs > 0 && savedRateMs <= 8) rates.add(savedRateMs);
+    return [...rates].sort((a, b) => a - b);
+  });
   const MAX_LEVELS = 5;
 
   const snap = (value: number) => {
@@ -117,9 +125,9 @@
     {#if typeof info.bluetooth === "number"}
       <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
     {/if}
-    {#if info.report_rates_ms.length > 0}
+    {#if rateOptions.length > 0}
       <div class="segmented mono">
-        {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}
+        {#each rateOptions as ms (ms)}
           <button class:active={settings.report_rate_ms === ms} onclick={() => (settings.report_rate_ms = ms)}>
             {reportRateLabel(ms)}
           </button>

@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **Logitech G305: saving a profile no longer fails when `0x8060` reports 8 ms only** ([#363](https://github.com/hex-dump/perihub/issues/363)): on a G305 whose `0x8060` polling-rate query answered `0x80` (8 ms / 125 Hz only) while onboard profile 1 held 1 ms (1000 Hz), saving any change (including the DPI save test) failed with `invalid value: polling interval 1 ms`. PeriHub now allows keeping the polling interval a profile already holds even when `0x8060` does not list it, and shows that saved rate alongside the `0x8060` options on the mouse page, while still refusing unlisted rates. The report's transcript is now a replay test.
+
 ## 0.15.0 — 2026-12-17
 
 PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.

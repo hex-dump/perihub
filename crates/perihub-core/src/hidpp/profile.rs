@@ -319,9 +319,21 @@ impl ProfileSettings {
         })
     }
 
-    /// Checks that the values are acceptable for the mouse.
-    pub fn validate(&self, button_count: usize, dpi_min: u16, dpi_max: u16, rates_ms: &[u8]) -> Result<()> {
-        if !rates_ms.contains(&self.report_rate_ms) {
+    /// Checks that the values are acceptable for the mouse. `kept_rate_ms`, if given, is the
+    /// polling interval the profile already holds: keeping it stays allowed even when `0x8060`
+    /// does not list it right now (a G305 in issue #363 answers `0x8060` with `0x80` — 8 ms only —
+    /// while its onboard profile holds 1 ms / 1000 Hz).
+    pub fn validate(
+        &self,
+        button_count: usize,
+        dpi_min: u16,
+        dpi_max: u16,
+        rates_ms: &[u8],
+        kept_rate_ms: Option<u8>,
+    ) -> Result<()> {
+        let rate_ok = (1..=8).contains(&self.report_rate_ms)
+            && (rates_ms.contains(&self.report_rate_ms) || kept_rate_ms == Some(self.report_rate_ms));
+        if !rate_ok {
             return Err(Error::Invalid(format!("polling interval {} ms", self.report_rate_ms)));
         }
         if self.dpi_levels.is_empty() || self.dpi_levels.len() > DPI_SLOTS {
@@ -797,5 +809,31 @@ mod tests {
         // A blank or zeroed sector.
         assert_eq!(parse_factory_directory(&[0xFF; 255], 5, 5), None);
         assert_eq!(parse_factory_directory(&[0x00; 255], 5, 5), None);
+    }
+
+    /// Issue #363: a G305 whose 0x8060 lists 8 ms only while profile 1 holds 1 ms (1000 Hz) can
+    /// keep 1 ms or switch to 8 ms, while unlisted intervals (2 ms, 4 ms, 0 ms) stay refused.
+    #[test]
+    fn keeping_the_profiles_existing_polling_interval_is_allowed_when_8060_lists_only_8ms() {
+        let sector = blank_sector();
+        let mut settings = ProfileSettings::parse(&sector, 6).unwrap();
+        assert_eq!(settings.report_rate_ms, 1);
+
+        assert!(settings.validate(6, 200, 12000, &[8], Some(1)).is_ok());
+        assert!(settings.validate(6, 200, 12000, &[8], None).is_err());
+
+        settings.report_rate_ms = 8;
+        assert!(settings.validate(6, 200, 12000, &[8], Some(1)).is_ok());
+
+        for bad in [0, 2, 4] {
+            settings.report_rate_ms = bad;
+            let err = settings.validate(6, 200, 12000, &[8], Some(1)).unwrap_err().to_string();
+            assert!(err.contains(&format!("polling interval {bad} ms")), "{err}");
+        }
+        // A malformed byte cannot authorize itself as an interval.
+        for invalid in [0, 9, 255] {
+            settings.report_rate_ms = invalid;
+            assert!(settings.validate(6, 200, 12000, &[8], Some(invalid)).is_err());
+        }
     }
 }

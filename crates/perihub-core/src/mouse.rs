@@ -1209,18 +1209,25 @@ impl MouseTask {
     pub fn save_profile(&mut self, number: u8, settings: &ProfileSettings) -> Result<MouseState> {
         self.check_writable()?;
         self.check_number(number)?;
-        let caps = &self.info.dpi;
-        settings.validate(self.info.onboard.button_count as usize, caps.min, caps.max, &self.info.report_rates_ms)?;
-        if caps.step > 0 && settings.dpi_levels.iter().any(|d| !(d - caps.min).is_multiple_of(caps.step)) {
-            return Err(Error::Invalid(format!("DPI values must be multiples of {}", caps.step)));
-        }
         // A mouse nothing was ever saved to has no profile list: the save creates it, with the
         // factory copy of every other profile, so the mouse goes on as before except for this one.
         let listed = self.read_directory()?.is_some();
         self.check_list_for_saving()?;
         let mut sector = self.read_profile_sector(number)?;
+        let caps = &self.info.dpi;
+        let current = ProfileSettings::parse(&sector, self.info.onboard.button_count as usize)?;
+        settings.validate(
+            self.info.onboard.button_count as usize,
+            caps.min,
+            caps.max,
+            &self.info.report_rates_ms,
+            Some(current.report_rate_ms),
+        )?;
+        if caps.step > 0 && settings.dpi_levels.iter().any(|d| !(d - caps.min).is_multiple_of(caps.step)) {
+            return Err(Error::Invalid(format!("DPI values must be multiples of {}", caps.step)));
+        }
         if !self.model.verified {
-            self.check_led_slots(&sector, settings)?;
+            self.check_led_slots(&current, settings)?;
         }
         let mut settings = settings.clone();
         let macro_sectors = self.place_macros(&mut settings)?;
@@ -1362,10 +1369,9 @@ impl MouseTask {
 
     /// On a model not tested as a whole, LED slots that are not the slot of one of the mouse's zones keep
     /// their bytes: PeriHub only knows what they mean on the G502 HERO.
-    fn check_led_slots(&self, sector: &[u8], settings: &ProfileSettings) -> Result<()> {
-        let current = ProfileSettings::parse(sector, self.info.onboard.button_count as usize)?;
+    fn check_led_slots(&self, current: &ProfileSettings, settings: &ProfileSettings) -> Result<()> {
         let zones: Vec<u8> = self.info.led_zones.iter().filter_map(|z| z.slot).collect();
-        if unknown_led_slots_changed(&current, settings, &zones) {
+        if unknown_led_slots_changed(current, settings, &zones) {
             return Err(Error::Invalid("this mouse has no such LED zone".into()));
         }
         Ok(())
@@ -2025,6 +2031,8 @@ mod tests {
         dpi_list: Vec<u8>,
         /// 0x2202 function 5.
         dpi_now: Vec<u8>,
+        /// The 0x8060 polling rate bitmask (0x8B = 1, 2, 4 and 8 ms).
+        report_rate_mask: u8,
         /// The 0x8061 polling rate index in use, on the cable and through the receiver.
         rate_in_use: [u8; 2],
         /// 0x2201 function 2: the DPI now and the default one.
@@ -2103,6 +2111,7 @@ mod tests {
                 // 100 to 25600 DPI in steps of 50.
                 dpi_list: vec![0x00, 0x64, 0xE0, 0x32, 0x64, 0x00],
                 dpi_now: vec![0, 0x04, 0xB0, 0x03, 0x20, 0x04, 0xB0, 0x03, 0x20, 2],
+                report_rate_mask: 0x8B,
                 rate_in_use: [3, 4],
                 dpi_sensor: [800, 800],
                 battery: Vec::new(),
@@ -2229,8 +2238,8 @@ mod tests {
                 (feature::LED_SW_CONTROL, 1) => self.sw_led_info.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::LED_SW_CONTROL, 4) => self.sw_led_state.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::ADJUSTABLE_DPI, 3) => vec![],
-                // 1, 2, 4 and 8 ms.
-                (feature::REPORT_RATE, 0) => vec![0x8B],
+                // 0x8060 supported polling rate bitmask (default 0x8B = 1, 2, 4 and 8 ms).
+                (feature::REPORT_RATE, 0) => vec![self.report_rate_mask],
                 (feature::ONBOARD_PROFILES, 0) => {
                     let [hi, lo] = info.sector_size.to_be_bytes();
                     let mut answer = vec![
@@ -4181,5 +4190,105 @@ mod tests {
         assert!(task.set_active_profile(2).is_err());
         assert!(task.dev.set_onboard_mode(ONBOARD_MODE).is_err());
         assert!(sim.lock().unwrap().written.is_empty());
+    }
+
+    /// Issue #363: a G305 behind its LIGHTSPEED receiver (1 profile, 6 buttons, format 3, 6x255B
+    /// sectors) answered `0x8060` with `0x80` (8 ms only) while profile 1 held 1 ms (1000 Hz) and
+    /// 400 / 800 / 1600 / 3200 DPI. Saving a DPI change (800 -> 850) and undoing it must succeed
+    /// while keeping 1 ms, switching to the listed 8 ms must succeed, and unlisted rates (2 ms, 4 ms)
+    /// must still be refused.
+    #[test]
+    fn a_g305_that_lists_only_8ms_on_8060_can_save_and_undo_a_profile_at_1ms() {
+        const G305: u16 = 0x4074;
+        let onboard = OnboardInfo {
+            memory_model: 1,
+            profile_format: 3,
+            macro_format: 1,
+            profile_count: 1,
+            rom_profile_count: 1,
+            button_count: 6,
+            sector_count: 6,
+            sector_size: 255,
+            has_gshift: true,
+            has_dpi_shift: true,
+        };
+        let mut user = vec![vec![0xFF; 255]; 6];
+        user[0] = profile::build_directory(&[true], 255);
+        let mut p1 = vec![0xFF; 255];
+        p1[0] = 1; // 1 ms (1000 Hz)
+        p1[1] = 1; // default level 2 (800 DPI)
+        p1[2] = 0; // shift level 1 (400 DPI)
+        for (i, dpi) in [400u16, 800, 1600, 3200, 0].into_iter().enumerate() {
+            p1[3 + 2 * i..5 + 2 * i].copy_from_slice(&dpi.to_le_bytes());
+        }
+        p1[208..230].fill(0);
+        profile::write_crc(&mut p1);
+        user[1] = p1;
+
+        let mut sim = Sim::new(user, onboard);
+        sim.name = "G305 Lightspeed Wireless Gaming Mouse";
+        sim.report_rate_mask = 0x80; // 8 ms only
+        sim.dpi_list = vec![0x00, 0xC8, 0xE0, 0x32, 0x2E, 0xE0]; // 200-12000 step 50
+        sim.dpi_sensor = [800, 800];
+        sim.battery = vec![0x5A, 0x32, 0x00]; // 90 %
+
+        let (mut task, sim) = open_sim_through(sim, G305, true, true);
+        assert_eq!(task.info.report_rates_ms, [8]);
+        assert!(task.info.writable && task.info.experimental && task.info.receiver);
+
+        let state = task.state().unwrap();
+        let original = state.profiles[0].settings.clone();
+        assert_eq!(original.report_rate_ms, 1);
+        assert_eq!(original.dpi_levels, [400, 800, 1600, 3200]);
+
+        // Save test change: 800 -> 850 DPI, keeping 1 ms.
+        let mut changed = original.clone();
+        changed.dpi_levels[1] = 850;
+        let saved = task.save_profile(1, &changed).unwrap();
+        assert_eq!(saved.profiles[0].settings.dpi_levels[1], 850);
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 1);
+        assert_eq!(sim.lock().unwrap().written, [1]);
+
+        // Undo puts 800 DPI and 1 ms back.
+        let undone = task.undo_last_write().unwrap();
+        assert_eq!(undone.state.profiles[0].settings.dpi_levels[1], 800);
+        assert_eq!(undone.state.profiles[0].settings.report_rate_ms, 1);
+
+        // Unlisted rates (not in 0x8060 and not already in the profile) are still refused.
+        for bad in [2, 4] {
+            let mut wrong = original.clone();
+            wrong.report_rate_ms = bad;
+            let err = task.save_profile(1, &wrong).unwrap_err().to_string();
+            assert!(err.contains(&format!("polling interval {bad} ms")), "{err}");
+        }
+
+        // A custom macro must pass the same rate check. This simulates the profile
+        // layout, not the separate firmware rejection reported in the issue comments.
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let key = Macro {
+            kind: MacroKind::Once,
+            press: vec![MacroStep::KeyDown { modifiers: 0, key: 4 }, MacroStep::KeyUp { modifiers: 0, key: 4 }],
+            release: Vec::new(),
+        };
+        let mut bound = original.clone();
+        bound.buttons[5] = ButtonAction::Macro { sector: 0, offset: 0, content: Some(key.clone()) };
+        let saved = task.save_profile(1, &bound).unwrap();
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 1);
+        assert!(
+            matches!(&saved.profiles[0].settings.buttons[5], ButtonAction::Macro { content: Some(m), .. } if m == &key)
+        );
+        task.undo_last_write().unwrap();
+
+        // Switching to the rate 0x8060 does list (8 ms) is accepted.
+        let mut endurance = original.clone();
+        endurance.report_rate_ms = 8;
+        let saved = task.save_profile(1, &endurance).unwrap();
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 8);
+        task.keep_changes();
+        // An older draft no longer authorizes 1 ms after the mouse has saved 8 ms.
+        let writes = sim.lock().unwrap().written.clone();
+        assert!(task.save_profile(1, &original).unwrap_err().to_string().contains("polling interval 1 ms"));
+        assert_eq!(sim.lock().unwrap().written, writes);
+        forget_test_files();
     }
 }

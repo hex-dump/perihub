@@ -556,3 +556,21 @@ the HID++ collection: Logitech devices that speak HID++ over Bluetooth Low Energ
   the session with them, and says `Support: experimental (saves over Bluetooth)`. The replay test
   `logitech-g604-bluetooth.json` is the transcript of the 0.9.7 report of #43 (only reads), opened as
   the interface opens it now.
+
+## The G305 and 0x8060 polling rate (issue #363)
+
+The test report of a G305 (`046d:c53f`, slot 1, wireless id `4074`, firmware BOT 69.01.0014 / RQM 68.01.0014,
+PeriHub 0.15.0 on Windows, [issue #363](https://github.com/hex-dump/perihub/issues/363)) showed:
+
+- Memory model 1, profile format 3, macro format 1, 1 profile (and 1 factory profile), 6 buttons, 6 sectors
+  of 255 bytes, with a valid profile list in sector 0 (`00 01 01 00 ff ff 00 00`, CRC `58 7c`).
+- `0x8060` function 0 answered `80` (bit 7 only: 8 ms / 125 Hz), whereas onboard profile 1 held `1` (1 ms /
+  1000 Hz) in byte 0. On the G305, `0x8090` (mode status) switches between Performance (HI) and Endurance (LO,
+  locked to 125 Hz / 8 ms) modes.
+- Before this fix, `ProfileSettings::validate` checked `report_rate_ms` only against the list from `0x8060`,
+  so saving any change to profile 1 (such as 800 -> 850 DPI in the save test) failed before writing with
+  `invalid value: polling interval 1 ms`.
+- PeriHub now allows keeping the polling interval a profile already holds in its sector even when `0x8060`
+  does not list it, and shows that saved rate alongside the `0x8060` list on the mouse's Performance tab.
+  Rates that are neither in `0x8060` nor already in the profile stay refused. The report's transcript is in
+  `crates/perihub-core/tests/fixtures/transcripts/logitech-g305-receiver.json`.
