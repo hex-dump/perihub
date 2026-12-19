@@ -54,7 +54,7 @@ class CatalogIndexTest(unittest.TestCase):
         proc = subprocess.run(
             ["cargo", "xtask", "index", "-"],
             cwd=ROOT,
-            capture_output=True,
+            stdout=subprocess.PIPE,
             text=True,
             check=True,
         )
