@@ -407,6 +407,8 @@ export default {
   "settings.wizard.save.none": "Dla {name} nie ma testu zapisu: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "Wyślij na GitHub",
+  "settings.github.resend": "Wyślij ponownie",
+  "settings.github.uncertain": "Raport mógł już dotrzeć do GitHuba. Przed ponownym wysłaniem sprawdź zgłoszenia na GitHubie.",
   "settings.github.sending": "Wysyłanie…",
   "settings.github.formInstead": "Zamiast tego otwórz formularz",
   "settings.github.intro": "PeriHub tworzy zgłoszenie (issue) na GitHubie w Twoim imieniu, z dokładnie tym tekstem poniżej. Zgłoszenia są publiczne. Za pierwszym razem logujesz się do GitHuba krótkim kodem; potem PeriHub może tylko tworzyć zgłoszenia we własnym repozytorium i nigdy nie widzi Twojego hasła.",

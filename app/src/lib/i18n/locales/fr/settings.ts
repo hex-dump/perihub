@@ -405,6 +405,8 @@ export default {
   "settings.wizard.save.none": "Il n'y a pas de test d'enregistrement pour {name} : {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "Envoyer sur GitHub",
+  "settings.github.resend": "Renvoyer",
+  "settings.github.uncertain": "GitHub a peut-être déjà reçu ce rapport. Vérifiez les tickets sur GitHub avant de le renvoyer.",
   "settings.github.sending": "Envoi…",
   "settings.github.formInstead": "Ouvrir plutôt le formulaire",
   "settings.github.intro": "PeriHub crée l'issue sur GitHub en ton nom, avec exactement le texte ci-dessous. Les issues sont publiques. La première fois, tu te connectes à GitHub avec un code court ; PeriHub ne peut ensuite qu'ouvrir des issues dans son propre dépôt et ne voit jamais ton mot de passe.",

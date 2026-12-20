@@ -597,7 +597,7 @@ describe("Navigation", () => {
     expect(side).toContain("Logitech PRO K/DA");
     expect(side).toContain("Not opened (typing)");
     expect(side).not.toContain("Not answering");
-    expect(screen.getByRole("main").textContent).toContain("Why it is closed: " + why);
+    expect(screen.getByRole("main").textContent).toContain("PeriHub leaves it closed to protect what you type.");
     expect(screen.getByRole("main").textContent).not.toContain("not answering");
   });
 

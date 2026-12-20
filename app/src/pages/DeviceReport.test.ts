@@ -168,9 +168,17 @@ describe("Send a report for your device", () => {
     expect(body).toBe(shown);
     expect(api.openTestForm).not.toHaveBeenCalled();
     await waitFor(() => expect(document.body.textContent).toContain("issue #400 is on GitHub"));
+    await fireEvent.click(request());
+    await fireEvent.click(request());
+    const resend = await screen.findByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    expect(resend.disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Open the form instead" }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(resend);
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the form instead when asked", async () => {
+  it("opens the form instead when asked for a different device", async () => {
+    api.devicesForReport.mockResolvedValue([{ ...keyboard, product_id: 0x8007 }]);
     render(DeviceReport, { props: { alone: false, shown: [] } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(request());

@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 357,
+    "records": 388,
+    "usb_ids": 436,
     "brands": 15
   },
   "models": [
@@ -4876,6 +4876,48 @@
       ]
     },
     {
+      "id": "logitech-g309-lightspeed",
+      "brand": "Logitech",
+      "name": "G309 LIGHTSPEED",
+      "full_name": "Logitech G309 LIGHTSPEED",
+      "aliases": [
+        "G309LIGHTSPEED"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-g309-lightspeed.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40b1",
+        "046d:b03c",
+        "40b1",
+        "b03c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [],
+          "wireless_id": "40b1",
+          "bluetooth_id": "046d:b03c",
+          "transports": [
+            "bluetooth",
+            "lightspeed_receiver"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-g402",
       "brand": "Logitech",
       "name": "G402",
@@ -5965,6 +6007,81 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g910",
+      "brand": "Logitech",
+      "name": "G910",
+      "full_name": "Logitech G910",
+      "aliases": [],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g910.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c335"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c335"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915-x",
+      "brand": "Logitech",
+      "name": "G915 X",
+      "full_name": "Logitech G915 X",
+      "aliases": [
+        "G915X"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915-x.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c359"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c359"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]

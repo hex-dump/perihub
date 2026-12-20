@@ -1031,10 +1031,13 @@ impl ProKda {
             match soft(call(io, RATE, f(1), &[]))? {
                 Ok(r) => {
                     let ms = r[0];
-                    if !probe.rates_ms.contains(&ms) {
+                    if probe.rates_ms.contains(&ms) {
+                        let hz = 1000 / u16::from(ms);
+                        settings.polling_hz = Some(hz);
+                        details.push(("Polling interval (0x8060)".into(), format!("{ms} ms ({hz} Hz)")));
+                    } else {
                         problems.push(format!("the polling rate reads {ms} ms, which is not one the keyboard lists"));
                     }
-                    settings.polling_hz = Some(1000 / u16::from(ms.max(1)));
                     limits.polling_hz = probe.rates_ms.iter().map(|&ms| 1000 / u16::from(ms)).collect();
                 }
                 Err(why) => unread.push(format!("the polling rate: the keyboard answered {why}")),
@@ -1345,6 +1348,14 @@ fn key_action(key: &KeyLed) -> Option<KeyAction> {
 impl Driver for ProKda {
     fn commands(&self) -> Vec<Command> {
         COMMANDS.to_vec()
+    }
+
+    fn model_variant(&self) -> Option<&'static str> {
+        // Both models use c339. Only substitute the exact name seen in #365.
+        match self.probe.as_ref()?.name.as_deref() {
+            Some("PRO Gaming Keyboard") => Some("PRO Gaming Keyboard"),
+            _ => None,
+        }
     }
 
     fn source(&self) -> &'static str {

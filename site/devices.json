@@ -491,6 +491,22 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "G309 LIGHTSPEED",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-g309-lightspeed.html",
+      "usb_ids": [
+        "046d:b03c"
+      ],
+      "wireless_id": "40b1",
+      "bluetooth_id": "b03c",
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G305",
       "kind": "mouse",
       "level": "by_memory_format",
@@ -582,6 +598,35 @@
       "page": "devices/logitech-g515-ls-tkl.html",
       "usb_ids": [
         "046d:c355"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G915 X",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g915-x.html",
+      "usb_ids": [
+        "046d:c359"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G910",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g910.html",
+      "usb_ids": [
+        "046d:c335"
       ],
       "linux": {
         "kind": "closed"

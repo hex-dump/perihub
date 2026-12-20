@@ -378,7 +378,7 @@ The G903 HERO lists `0x8071` (RGB effects) and not `0x8070` (colour LED effects)
   in block *n*: right on the G502 HERO Wireless (#28), not checked on the others (`profile_led_slot` in
   crates/perihub-core/src/hidpp/mod.rs).
 
-## Format 7 and the extended DPI and polling rate features
+## Format 7 (and 6) and the extended DPI and polling rate features
 
 The PRO 2 LIGHTSPEED (`046d:c09a`, through a receiver `40a8`) and the PRO X 2 DEX (`c0a0`, `40b8`)
 of issues [#33](https://github.com/hex-dump/perihub/issues/33) and
@@ -437,6 +437,16 @@ numbered 0 to 6: 125, 250, 500, 1000, 2000, 4000 and 8000 Hz.
 | 208 | 2 × 11 | lights: two zones of 11 bytes, in the usual form |
 | 230 | 2 × 11 | the lights of the second layer |
 | 253 | 2 | CRC-CCITT of the sector, as in the other formats |
+
+### Format 6
+
+The G309 LIGHTSPEED (wireless id `40b1`, [#338](https://github.com/hex-dump/perihub/issues/338)) reports memory
+model 1, **profile format 6**, macro format 1, 5 profiles (1 factory), 6 buttons and 10 sectors of 255 bytes, with
+`0x2202` (DPI list 100 to 12800 in steps of 50, then to 25600 in steps of 100; its axes answer is `00 05 08`: no Y
+axis, no lift-off distance) and `0x8061` (125 to 1000 Hz). The report was a receiver probe and holds no profile
+sector. PeriHub reads format 6 with the layout of format 7, minus the bunny-hop byte (libratbag's issue #1572 says
+the Superlight 2's older firmware has that layout), and does not write it. The report's lines for format 6 profiles
+say that the layout is not checked: a tester compares them with the official software.
 
 ### What PeriHub does with it
 
@@ -556,3 +566,27 @@ the HID++ collection: Logitech devices that speak HID++ over Bluetooth Low Energ
   the session with them, and says `Support: experimental (saves over Bluetooth)`. The replay test
   `logitech-g604-bluetooth.json` is the transcript of the 0.9.7 report of #43 (only reads), opened as
   the interface opens it now.
+
+## The G305 and 0x8060 polling rate (issue #363)
+
+The test report of a G305 (`046d:c53f`, slot 1, wireless id `4074`, firmware BOT 69.01.0014 / RQM 68.01.0014,
+PeriHub 0.15.0 on Windows, [issue #363](https://github.com/hex-dump/perihub/issues/363)) showed:
+
+- Memory model 1, profile format 3, macro format 1, 1 profile (and 1 factory profile), 6 buttons, 6 sectors
+  of 255 bytes, with a valid profile list in sector 0 (`00 01 01 00 ff ff 00 00`, CRC `58 7c`).
+- `0x8060` function 0 answered `80` (bit 7 only: 8 ms / 125 Hz), whereas onboard profile 1 held `1` (1 ms /
+  1000 Hz) in byte 0. These are the advertised choices and the stored value. The active rate was not measured.
+- PeriHub 0.15.0 rejected an unrelated DPI change during local validation. Only on this receiver model,
+  when 8 ms is the only advertised choice, PeriHub can keep 1 ms if the destination profile still has
+  a valid checksum and already contains 1 ms. The editor offers that stored value alongside 8 ms.
+- The follow-up on build `fed7901` showed HID++ error `0x02`, zero logged writes and 800 DPI still in place.
+  Build `c42a27f` identified the failing read: `backing up sector 2: invalid argument (0x02)`.
+  Sectors 0 (profile list) and 1 (profile 1) read normally, while unwritten macro sector 2 answered
+  `invalid argument (0x02)` just as an unwritten profile list does on the G305.
+- During backup and restore, if every valid-CRC profile parses cleanly and an unreferenced macro sector
+  (not the directory, not a profile sector, and not referenced by any profile's macros) answers `0x02`,
+  PeriHub records it as blank (`0xFF`), which `restore_order` already skips instead of writing back.
+  Directory sectors, profile sectors, referenced macro sectors, and any other error code still abort
+  before anything is written.
+
+The read-only transcript is in `crates/perihub-core/tests/fixtures/transcripts/logitech-g305-receiver.json`.

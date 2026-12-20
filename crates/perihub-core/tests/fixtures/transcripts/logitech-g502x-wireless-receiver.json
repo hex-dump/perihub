@@ -1,0 +1,811 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "046d",
+    "product_id": "c098",
+    "name": "Logitech G502 X Wireless"
+  },
+  "family": "hidpp-mouse",
+  "access": "read-only",
+  "slot": 1,
+  "recorded_by": "PeriHub 0.15.0 on windows x86_64",
+  "source": "issue #385: the test report of a G502 X Wireless through a LIGHTSPEED receiver (PeriHub 0.15.0 on windows x86_64)",
+  "notes": [
+    "Real G502 X Wireless behind a LIGHTSPEED receiver (046d:c547, slot 1, wireless id 409f), firmware BL1 48.00.0014 and MPM 30.00.0014, memory model 1, profile format 3, macro format 1, 5 profiles, 11 buttons, 16 sectors of 255 bytes, 2 factory profiles.",
+    "The tester confirmed all six read values and passed all five save test checks (2400 -> 2450 DPI, kept after replug, restored and undone)."
+  ],
+  "expect": {
+    "model": "G502 X Wireless",
+    "name": "G502 X LIGHTSPEED",
+    "receiver": true,
+    "verified": true,
+    "writable": true,
+    "writable_format": true,
+    "experimental": true,
+    "firmware": [
+      {
+        "kind": 1,
+        "name": "BL1",
+        "version": "48.00.0014"
+      },
+      {
+        "kind": 0,
+        "name": "MPM",
+        "version": "30.00.0014"
+      }
+    ],
+    "onboard": {
+      "button_count": 11,
+      "has_dpi_shift": true,
+      "has_gshift": true,
+      "macro_format": 1,
+      "memory_model": 1,
+      "profile_count": 5,
+      "profile_format": 3,
+      "rom_profile_count": 2,
+      "sector_count": 16,
+      "sector_size": 255
+    },
+    "profile_list": "own",
+    "enabled_profiles": [
+      true,
+      true,
+      false,
+      false,
+      false
+    ],
+    "dpi": {
+      "max": 25600,
+      "min": 100,
+      "step": 50
+    },
+    "report_rates_ms": [
+      1,
+      2,
+      4,
+      8
+    ]
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "11 01 00 1b 00 00 5a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 1b 04 02 5a",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 81",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 09",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 0b 01 03 01 05 02 0b 10 00 ff 0a 04 00 00 00 00 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 0b 11",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 47 35 30 32 20 58 20 4c 49 47 48 54 53 50 45 45"
+    },
+    {
+      "op": "write",
+      "data": "11 01 03 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 03 1b 44",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 02 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 0b 0c xx xx xx xx 00 0c 40 9f c0 98 00 00 01 01 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 01 42 4c 31 48 00 00 14 00 ab 12 ba 70 8a d1 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 00 4d 50 4d 30 00 00 14 01 40 9f ba 70 8a d1 00"
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 07",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 09",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 0a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 02 1b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 02 1b 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 22 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 07 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 07 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 07 1b 00 00 64 e0 32 64",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 60",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 0b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 0b 0b 8b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 70",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 00 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 0b 1c",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 01",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 03 00 04",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 03",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 05",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 04",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1d 4b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 05",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 00 20",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 06",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 10 04 00 03",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 07",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 22 01 00 02",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 08",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 21 21",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 09",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 81",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 81 10",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 80 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 15",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0d",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 02 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0e",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 03 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 0f",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 06 70 08",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 11 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 11",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 05 60",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 12",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 30 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 13",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 75 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 14",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 61 70 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 15",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 90 68 07",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 16",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 a1 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 17",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 01 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 18",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 00 40",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 19",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e 22 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1a",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 1e b0 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 b1 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 01 1b 1c",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 01 1b 18 c0 70",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b 00 01 01 ff 00 02 01 ff 00 03 00 ff 00 04 00 ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 10",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b 00 05 00 ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 20",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 30",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 40",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 50",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 60",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 70",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 80",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 90",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 a0",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 b0",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 c0",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 d0",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 e0",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 5b 00 00 00 ef",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 5b ff ff ff ff ff ff ff ff ff ff ff ff ff ff 82 32"
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 22 02",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 00 0b 80 61",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 00 0b",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 2b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 2b 01",
+      "len": 20
+    },
+    {
+      "op": "write",
+      "data": "11 01 09 4b",
+      "len": 20
+    },
+    {
+      "op": "read",
+      "data": "11 01 09 4b 00 01",
+      "len": 20
+    }
+  ]
+}

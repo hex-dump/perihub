@@ -239,7 +239,9 @@
         "  interface 1, usage page 000c, usage 0001",
         "  interface 1, usage page ff1c, usage 0092"
       ],
-      "upstream": [],
+      "upstream": [
+        "OpenRGB"
+      ],
       "verdict": "ask",
       "triage": {
         "label": "ready to add",

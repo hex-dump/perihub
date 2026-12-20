@@ -455,7 +455,7 @@ export function questions(p: Probed): Question[] {
         ask("profile", () => t("settings.wizard.q.profile", { profile: profile.number, count: s.profiles.length }));
         const levels = profile.settings.dpi_levels.join(" / ");
         ask("dpi", () => t("settings.wizard.q.dpiLevels", { dpi: s.current_dpi, levels, name }));
-        const hz = hzOf(profile.settings);
+        const hz = m.extended?.rate_now_hz ?? hzOf(profile.settings);
         if (hz) ask("polling", () => t("settings.wizard.q.polling", { hz, name }));
       } else if (p.mouseLive) {
         const dpi = p.mouseLive.current_dpi;

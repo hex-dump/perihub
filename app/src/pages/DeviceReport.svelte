@@ -250,8 +250,8 @@
       {/if}
       {#if githubReady && sending === usbId(device) && version}
         <div class="card col send-panel">
-          {#snippet byForm(primary: boolean)}
-            <button type="button" class:primary onclick={() => request(device)}>
+          {#snippet byForm(primary: boolean, busy: boolean)}
+            <button type="button" class:primary disabled={busy} onclick={() => request(device)}>
               {primary ? t("settings.wizard.openForm") : t("settings.github.formInstead")}
             </button>
           {/snippet}

@@ -1,8 +1,9 @@
 # SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5 (the first-generation protocol)
 
 Four SteelSeries keyboards that share one command set on their vendor HID collection: the **Apex Pro** (`1038:1610`,
-issue #111), the **Apex 7** (`1038:1612`), the **Apex 7 TKL** (`1038:1618`) and the **Apex 5** (`1038:161c`). **Nobody has
-tried them with PeriHub.** What PeriHub reads, and what it changes as an experimental feature, is listed under "What
+issue #111), the **Apex 7** (`1038:1612`), the **Apex 7 TKL** (`1038:1618`) and the **Apex 5** (`1038:161c`). The Windows transcript
+in [#364](https://github.com/hex-dump/perihub/issues/364) shows the Apex 7 TKL answering both firmware requests
+with `4.16.6` without an echo. The brightness request (`a3`) received no answer. What PeriHub reads, and what it changes as an experimental feature, is listed under "What
 PeriHub does". The Apex 3 and Apex 3 TKL are other keyboards with another protocol (the 8-zone one,
 `crates/perihub-core/src/apex`), and are not described here.
 
