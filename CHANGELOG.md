@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.16.0 — 2026-12-20
+
+PeriHub 0.16.0 adds read-only support for the Logitech G309 LIGHTSPEED, G915 X and G910, reads the alternate key table of EVision 320f:505b keyboards, and fixes G305 profile saving and undo with 1 ms intervals and unwritten macro sectors. It also prevents duplicate GitHub report submissions, distinguishes the Logitech PRO Gaming Keyboard from the PRO K/DA, uses the active connection polling rate in Test my device, and keeps SteelSeries Apex brightness diagnostics across refreshes.
 
 ### New devices
 - **Logitech G915 X keyboard on USB (`046d:c359`), read-only** ([#377](https://github.com/hex-dump/perihub/issues/377)): added from the owner's Linux HID descriptor. Interface 2 carries only HID++ (`ff00/0001` and `ff00/0002`) with no typing, so PeriHub opens interface 2 on both Linux and Windows (with a matching udev rule) to read its firmware, features and lighting without sending writes.
