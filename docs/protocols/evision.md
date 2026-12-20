@@ -125,6 +125,16 @@ before any write, and names each entry by what it held then), so a key cannot be
 is changed. Two more copies of the table (at `2c0` and `4c0`) have an unknown purpose. An entry of any other shape is not
 described by any source: the test report prints the bytes of those, grouped, to tell what they are.
 
+**A second form of the key table**, described by no source, seen on two `320f:505b` (issues #220 and #341): `20` where
+the documented form has `02`, with the modifier bits in the middle byte and the usage in the last (`20 00 29` Esc,
+`20 02 00` left Shift), `30 lo hi` for a media usage, `a0 01 00` where the documented table has its Fn entry, `20 00 00`
+empty, and the same `d0 a2 NN` entries. That reading comes from the keyboards' own answers only: entry by entry, the
+table of #341 is the table of the Glorious GMMK TKL of issue #218 (documented form) with those bytes swapped, except
+entry 93 (the Application key `20 00 65`, where the GMMK has `02 02 11`) and entry 104 (mute `30 e2 00`, where the GMMK has
+Print Screen); the one of #220 differs in the international keys, which are `20 00 00` there. Whether
+`20 <bit> <usage>` with both set is a key with a modifier is not known (no entry has both). PeriHub counts such a table by
+kinds in the test report, and never writes it.
+
 How OpenEVision changes the table: one write of 3 bytes per changed entry, command `06` at `c0 + 3 × entry`, all of
 them between one begin and one end, in the order of the entries; entries that do not change are not sent. "Writing
 an entry remaps that key; remaps are stored in flash and survive unplugging." What it lets an entry be set to: a key
@@ -228,6 +238,18 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   preview), offsets `0f` and `11`, any other offset, and anything on the other ids.
 
 ## Seen on a keyboard
+
+Two `320f:505b` that do not answer as the keyboard OpenEVision tried, on Windows (issue #220, PeriHub 0.10.0; issue #341,
+PeriHub 0.14.1; read only, the answers are in `crates/perihub-core/tests/fixtures/transcripts/evision-505b-341.json`).
+Both have the key table in the second form (see above), and the colours per key (command `10` at 0) come back with status
+`ff`. Their lighting header at 0 is `00 03 02 02 00 00 80 00` (#220) and `00 01 04 00 00 01 ff 72` (#341). Read as layout 1
+that is mode **0**, which no source names (both of OpenRGB's controllers and OpenEVision number the modes from 1), then
+brightness, speed, direction, random colour and the colour (#341: brightness 1, speed 4, #01ff72). Read as layout 2 (a
+profile number at 0, then the profile's header, as OpenRGB's newer controller has it) the same bytes are profile 0, then
+mode 3 (colour wheel) and mode 1 (wave, short): OpenRGB issue #6128 captured that arrangement on another `505b`. Which of the
+two it is has not been answered by any keyboard yet: PeriHub now sends, once, the capabilities read (`03`) that
+OpenRGB's newer controller uses, and when it answers `aa 55` also the profile in use and its header, and lists every
+answer in the test report. Until then these keyboards are only read.
 
 A Redragon K580 RGB, `320f:5000`, on Windows with PeriHub 0.9.7 (issue #117, read only): it answers the reads as
 documented. Header `14 04 00 00 00 …`: mode 20 (custom, per key), brightness 4, colour 0 (so the page shows #000000).

@@ -580,8 +580,13 @@ PeriHub 0.15.0 on Windows, [issue #363](https://github.com/hex-dump/perihub/issu
   when 8 ms is the only advertised choice, PeriHub can keep 1 ms if the destination profile still has
   a valid checksum and already contains 1 ms. The editor offers that stored value alongside 8 ms.
 - The follow-up on build `fed7901` showed HID++ error `0x02`, zero logged writes and 800 DPI still in place.
-  The connection transcript ends before the save. It cannot identify which request failed. The save now
-  distinguishes destination, macro and backup reads, with the sector number for a failed backup.
-  A simulation rejects sector 5 to check that no writes occur. This is a test case, not an observed sector failure.
+  Build `c42a27f` identified the failing read: `backing up sector 2: invalid argument (0x02)`.
+  Sectors 0 (profile list) and 1 (profile 1) read normally, while unwritten macro sector 2 answered
+  `invalid argument (0x02)` just as an unwritten profile list does on the G305.
+- During backup and restore, if every valid-CRC profile parses cleanly and an unreferenced macro sector
+  (not the directory, not a profile sector, and not referenced by any profile's macros) answers `0x02`,
+  PeriHub records it as blank (`0xFF`), which `restore_order` already skips instead of writing back.
+  Directory sectors, profile sectors, referenced macro sectors, and any other error code still abort
+  before anything is written.
 
 The read-only transcript is in `crates/perihub-core/tests/fixtures/transcripts/logitech-g305-receiver.json`.

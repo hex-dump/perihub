@@ -1,0 +1,72 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1be3",
+    "name": "Corsair SCIMITAR RGB ELITE"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.15.0 on windows x86_64",
+  "source": "issue #375: the test report of a Corsair SCIMITAR RGB ELITE on USB (PeriHub 0.15.0 on windows x86_64)",
+  "notes": [
+    "Real Corsair SCIMITAR RGB ELITE (1b1c:1be3, 128-byte Bragi packets) on USB cable, firmware 1.2.21, hardware mode 1, 1000 Hz, 9000 DPI, 5 LEDs, no read errors."
+  ],
+  "expect": {
+    "dpi": 9000,
+    "firmware": "1.2.21",
+    "kind": "mouse",
+    "layout": null,
+    "leds": 5,
+    "lighting": null,
+    "mode": 1,
+    "model": "SCIMITAR RGB ELITE",
+    "polling_hz": 1000,
+    "product_id": 7139,
+    "read_errors": [],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01 02 15",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 04",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 21",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 28 23",
+      "len": 128
+    }
+  ]
+}

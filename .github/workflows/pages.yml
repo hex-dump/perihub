@@ -64,7 +64,7 @@ jobs:
           PERIHUB_REQUIRE_WEBP=1 python3 site/build.py "$RUNNER_TEMP/release.json" _site
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
       # deploy-pages sometimes does not find the artifact uploaded seconds before ("No artifacts named
       # github-pages were found", after #116, #137 and #139), and the next run works: wait, then try once more.
       - id: deployment
