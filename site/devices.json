@@ -491,6 +491,22 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "G309 LIGHTSPEED",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-g309-lightspeed.html",
+      "usb_ids": [
+        "046d:b03c"
+      ],
+      "wireless_id": "40b1",
+      "bluetooth_id": "b03c",
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G305",
       "kind": "mouse",
       "level": "by_memory_format",

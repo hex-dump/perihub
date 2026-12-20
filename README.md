@@ -43,7 +43,7 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->347<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->348<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -80,7 +80,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->347<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->238<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->348<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->238<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->63<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -143,7 +143,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 
 | Devices | Level and what PeriHub can do |
 |---|---|
-| <!-- generated: count logitech-onboard:by-memory-format -->29<!-- end generated --> more **Logitech G mice** (G Pro, G403, G703, G903, G305…) | Depends on the memory format each mouse reports: ✅ supported if that format was tested on another mouse, 🧪 experimental if PeriHub can write it but nobody has tried yet, 👁 read-only otherwise ([how it works](#logitech-mice-supported-by-memory-format)) |
+| <!-- generated: count logitech-onboard:by-memory-format -->30<!-- end generated --> more **Logitech G mice** (G Pro, G403, G703, G903, G305…) | Depends on the memory format each mouse reports: ✅ supported if that format was tested on another mouse, 🧪 experimental if PeriHub can write it but nobody has tried yet, 👁 read-only otherwise ([how it works](#logitech-mice-supported-by-memory-format)) |
 | Logitech devices on a **Logi Bolt** or **Unifying** receiver (MX Master, MX Anywhere, MX Keys…) | 🧪 Recognized by the features they report; the DPI of those without onboard memory can be changed, everything else is read |
 | **Logitech PRO K/DA** keyboard (Windows) | 🧪 Effects and colours of the keys and the logo, colours per key, polling rate, Fn inversion and startup effect, read back with an undo; the lighting can be saved in the keyboard at your own risk; the keys game mode turns off are only sent |
 | **Logitech G600** | 🧪 Read; DPI, polling rate and lighting of the profile in use can be saved at your own risk |
