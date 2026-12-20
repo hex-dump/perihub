@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Every call the test does not set up stays pending, so the pages just wait.
@@ -471,7 +471,12 @@ describe("Test report prompt", () => {
     await wait();
     (screen.getByRole("button", { name: "Test my device" }) as HTMLButtonElement).click();
     await wait();
-    expect(document.body.textContent).toContain("Pick the mouse, keyboard or receiver you want to test");
+    const choices = screen.getAllByRole("radio");
+    expect(choices.every((el) => el.getAttribute("aria-checked") === "false")).toBe(true);
+    choices[0].focus();
+    await fireEvent.keyDown(choices[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(choices[1]);
+    expect(choices[1].getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -505,7 +510,7 @@ describe("Problems at start-up", () => {
     await wait();
     (screen.getByRole("button", { name: "Turn off" }) as HTMLButtonElement).click();
     await wait();
-    expect(screen.getByText(/Could not turn read-only mode off: file error: disk full/)).toBeTruthy();
+    expect(screen.getByText(/Could not turn read-only mode off: Could not access a local file/)).toBeTruthy();
   });
 });
 
@@ -592,7 +597,7 @@ describe("Navigation", () => {
     expect(side).toContain("Logitech PRO K/DA");
     expect(side).toContain("Not opened (typing)");
     expect(side).not.toContain("Not answering");
-    expect(screen.getByRole("main").textContent).toContain("Why it is closed: " + why);
+    expect(screen.getByRole("main").textContent).toContain("PeriHub leaves it closed to protect what you type.");
     expect(screen.getByRole("main").textContent).not.toContain("not answering");
   });
 
@@ -616,6 +621,30 @@ describe("Navigation", () => {
 
 describe("A save test that did not finish", () => {
   const test = { device: "Logitech G300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750, at: 1 };
+
+  it.each(["otherUnit", "expired", "profile", "unconfirmed"])("requires a decision for %s", async (reason) => {
+    calls.readOnly = vi.fn(async () => false);
+    calls.status = vi.fn(async () => empty());
+    calls.saveTestWindowOpen = vi.fn(async () => [{
+      kind: "failed", test, error: { why: "device", message: "held" }, held: { reason, value: 750 },
+    }]);
+    calls.saveTestRestore = vi.fn(async () => ({ kind: "restored", test, value: 500, own: true }));
+    calls.saveTestDrop = vi.fn(async () => {});
+    render(App);
+    await wait();
+    expect(calls.saveTestRestore).not.toHaveBeenCalled();
+    const restore = screen.queryByText("Restore 500 DPI");
+    if (reason === "otherUnit") {
+      expect(restore).toBeNull();
+      await fireEvent.click(screen.getByText("Discard recovery note"));
+      expect(calls.saveTestDrop).toHaveBeenCalledWith(test.change);
+    } else {
+      await fireEvent.click(restore!);
+      await wait();
+      expect(calls.saveTestRestore).toHaveBeenCalledExactlyOnceWith(test.change);
+      expect(screen.getByText(/now reports its own DPI value of 500 DPI/)).toBeTruthy();
+    }
+  });
 
   it("hands the old notes to PeriHub, then says what PeriHub did while there was no window", async () => {
     localStorage.setItem("perihub.saveTestUnfinished", JSON.stringify([{ ...test, family: "g300" }]));

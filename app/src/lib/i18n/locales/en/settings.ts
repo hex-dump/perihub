@@ -177,7 +177,7 @@ export default {
   "settings.wizard.hidden": "Hidden before sharing:",
   "settings.wizard.hiddenList": " {list}. They show as [user], [id hidden] and so on below.",
   "settings.wizard.nothingPrivate": "PeriHub found nothing private in this report to hide.",
-  "settings.wizard.lead": "Pick the mouse, keyboard or receiver you want to test. PeriHub reads it and shows you what the report holds. Then Send to GitHub opens the issue for you, or the form opens on GitHub; either way a free GitHub account is needed. Nothing is sent before you press Send to GitHub or Submit.",
+  "settings.wizard.lead": "Choose a device. PeriHub reads its settings and shows you the report. Sending it requires a GitHub account and your confirmation.",
   "settings.wizard.looking": "Looking for devices…",
   "settings.wizard.noDevice": "PeriHub found no device. If yours is connected, plug it straight into the computer (not through a hub or a dock) and wait a few seconds.",
   "settings.wizard.devices": "Devices",
@@ -446,4 +446,5 @@ export default {
   "settings.report.notCopied.b": ", or ",
   "settings.report.notCopied.c": " and attach the file to the request.",
   "settings.page.noticeOnly": "On this kind of install PeriHub cannot update itself: it only tells you when a new version is out, and installs nothing.",
+  "settings.usb.failedWindows": "Nothing is sent anywhere. You can still send the request without a recording. To try again, install USBPcap yourself (from desowin.org/usbpcap, or with Wireshark) and restart Windows: PeriHub then uses it and leaves it installed. PeriHub's log (Settings, Open log folder) has the details.",
 } as const;

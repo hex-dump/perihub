@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "I tasti mostrano i colori letti dalla tastiera.",
   "devices.kb.coloursSent": "Ogni tasto mostra il colore che PeriHub invia.",
   "devices.kb.coloursShown": "I tasti mostrano l'aspetto che PeriHub imposta sulla tastiera.",
+  "devices.logitech.summaryClosed": "PeriHub mostra solo le informazioni fornite dal sistema.",
+  "devices.logitech.sharedKeyboard": "Su Linux i comandi e la digitazione condividono lo stesso dispositivo. Per proteggere ciò che scrivi, PeriHub lo lascia chiuso. Cambiare i permessi non serve.",
   "devices.kb.coloursUnknown": "PeriHub non può leggere i colori di questa tastiera, quindi i tasti sono disegnati spenti.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Colore di {key}",
@@ -718,4 +720,5 @@ export default {
   "devices.gkeys.presses.one": "{count} pressione",
   "devices.gkeys.presses.many": "{count} di pressioni",
   "devices.gkeys.presses.other": "{count} pressioni",
+  "devices.logitech.noticeGkeys": "PeriHub riconosce il {name} dalle funzioni che segnala. Può usare i suoi tasti G, che nessuno ha ancora provato su questo tipo di {kind}; tutto il resto viene solo letto. Che funzioni o no, un rapporto di test sulla pagina GitHub di PeriHub aiuta.",
 } as Record<string, string>;

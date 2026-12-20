@@ -5,7 +5,10 @@
   release.py metainfo              adds the missing <release> entries (newer versions of CHANGELOG.md) to the AppStream metadata
   release.py bump VERSION [DATE]   new version everywhere; "## Unreleased" becomes "## VERSION — DATE"
   release.py notes VERSION         the release notes on GitHub, from that version's CHANGELOG section
-  release.py check DIR VERSION     signatures, latest.json and SHA256SUMS.txt of the files in DIR
+  release.py check DIR VERSION [--write-sums | --verify-sums]
+                                   signatures, latest.json and SHA256SUMS.txt of the files in DIR
+  release.py checksums DIR         write SHA256SUMS.txt for the release files in DIR
+  release.py verify-sums DIR       verify SHA256SUMS.txt against the release files in DIR
   release.py aur VERSION DEB DIR   PKGBUILD and .SRCINFO in DIR (a checkout of the aur branch) for that version, from its .deb
 
 A version's section in CHANGELOG.md starts with a summary paragraph, then has some of these
@@ -24,6 +27,11 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+TOOLS_DIR = str(Path(__file__).resolve().parent)
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+import sign_updater  # noqa: E402
+
 REPO = "hex-dump/perihub"
 CHANGELOG = ROOT / "CHANGELOG.md"
 METAINFO = ROOT / "packaging/linux/io.github.hex_dump.perihub.metainfo.xml"
@@ -364,44 +372,134 @@ def minisign_verify(public_key_b64: str, data: bytes, signature_b64: str) -> Non
                 raise ValueError(f"the {name} signature does not match")
 
 
-def check(directory: str, version: str) -> None:
+def release_files(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.iterdir() if p.is_file() and p.name not in ("SHA256SUMS.txt", "SHA256SUMS"))
+
+
+def _write_sums(folder: Path) -> None:
+    files = release_files(folder)
+    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
+    (folder / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
+    print(f"SHA256SUMS.txt: {len(files)} files")
+
+
+def _verify_sums(folder: Path) -> None:
+    sums_path = folder / "SHA256SUMS.txt"
+    if not sums_path.is_file():
+        fail("SHA256SUMS.txt: missing")
+    entries: dict[str, str] = {}
+    for lineno, line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), 1):
+        m = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
+        if not m:
+            fail(f"SHA256SUMS.txt: line {lineno}: invalid entry")
+        digest, name = m.groups()
+        if name in entries:
+            fail(f"SHA256SUMS.txt: duplicate entry for {name}")
+        entries[name] = digest
+    files = release_files(folder)
+    actual_names = {p.name for p in files}
+    listed_names = set(entries)
+    missing = sorted(actual_names - listed_names)
+    extra = sorted(listed_names - actual_names)
+    if missing or extra:
+        parts = []
+        if missing:
+            parts.append(f"missing {', '.join(missing)}")
+        if extra:
+            parts.append(f"unexpected {', '.join(extra)}")
+        fail(f"SHA256SUMS.txt: file list mismatch ({'; '.join(parts)})")
+    for p in files:
+        actual = hashlib.sha256(p.read_bytes()).hexdigest()
+        if actual != entries[p.name]:
+            fail(f"SHA256SUMS.txt: {p.name}: sha256 mismatch")
+    print(f"SHA256SUMS.txt ok: {len(files)} files")
+
+
+def write_sums(directory: str) -> None:
+    _write_sums(Path(directory))
+
+
+def verify_sums(directory: str) -> None:
+    _verify_sums(Path(directory))
+
+
+def check(directory: str, version: str, *, write_sums: bool | None = None, verify_sums: bool = False) -> None:
+    if write_sums and verify_sums:
+        fail("cannot combine --write-sums and --verify-sums")
     check_version(version)
     folder = Path(directory)
-    files = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in ("SHA256SUMS.txt", "SHA256SUMS"))
+    files = release_files(folder)
     names = [p.name for p in files]
-    expected = [
-        f"PeriHub_{version}_x64-setup.exe", f"PeriHub_{version}_x64_en-US.msi", f"PeriHub_{version}_amd64.AppImage",
-        f"PeriHub_{version}_amd64.deb", f"PeriHub-{version}-1.x86_64.rpm", f"PeriHub_{version}_x86_64.flatpak", "latest.json",
-    ]
+    expected_platforms = {
+        platform: pattern.format(v=version)
+        for pattern, keys in sign_updater.UPDATER_FILES
+        for platform in keys
+    }
+    updater_names = [pattern.format(v=version) for pattern, _ in sign_updater.UPDATER_FILES]
+    expected = [*updater_names, f"PeriHub_{version}_x86_64.flatpak", "latest.json"]
     missing = [n for n in expected if n not in names]
     if missing:
         fail(f"missing: {', '.join(missing)}")
 
-    public_key = json.loads((ROOT / "app/src-tauri/tauri.conf.json").read_text())["plugins"]["updater"]["pubkey"]
+    missing_sigs = [n + ".sig" for n in updater_names if not (folder / (n + ".sig")).is_file()]
+    if missing_sigs:
+        fail(f"missing signatures: {', '.join(missing_sigs)}")
+
+    public_key = json.loads((ROOT / "app/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["plugins"]["updater"]["pubkey"]
     signed = [p for p in files if (folder / (p.name + ".sig")).exists()]
-    if len(signed) < 5:
+    if len(signed) < len(updater_names):
         fail(f"only {len(signed)} signed files")
     for p in signed:
         try:
-            minisign_verify(public_key, p.read_bytes(), (folder / (p.name + ".sig")).read_text().strip())
+            minisign_verify(public_key, p.read_bytes(), (folder / (p.name + ".sig")).read_text(encoding="utf-8").strip())
         except (ValueError, IndexError) as e:
             fail(f"{p.name}: {e}")
         print(f"signature ok: {p.name}")
 
-    latest = json.loads((folder / "latest.json").read_text())
+    try:
+        latest = json.loads((folder / "latest.json").read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        fail(f"latest.json: {e}")
+    if not isinstance(latest, dict):
+        fail("latest.json: root must be an object")
     if latest.get("version") != version:
         fail(f"latest.json says {latest.get('version')}, not {version}")
-    for platform, entry_ in latest["platforms"].items():
-        name = entry_["url"].rsplit("/", 1)[-1]
-        if f"/releases/download/v{version}/" not in entry_["url"] or name not in names:
-            fail(f"latest.json: {platform} points to {entry_['url']}")
-        if entry_["signature"].strip() != (folder / (name + ".sig")).read_text().strip():
-            fail(f"latest.json: {platform} has another signature than {name}.sig")
-    print(f"latest.json ok: {version}, {len(latest['platforms'])} platforms")
+    platforms = latest.get("platforms")
+    if not isinstance(platforms, dict):
+        fail("latest.json: 'platforms' must be an object")
+    actual_keys = set(platforms)
+    expected_keys = set(expected_platforms)
+    missing_platforms = sorted(expected_keys - actual_keys)
+    extra_platforms = sorted(actual_keys - expected_keys)
+    if missing_platforms or extra_platforms:
+        parts = []
+        if missing_platforms:
+            parts.append(f"missing {', '.join(missing_platforms)}")
+        if extra_platforms:
+            parts.append(f"unexpected {', '.join(extra_platforms)}")
+        fail(f"latest.json: platforms mismatch ({'; '.join(parts)})")
+    for platform, expected_name in sorted(expected_platforms.items()):
+        entry_ = platforms[platform]
+        if not isinstance(entry_, dict):
+            fail(f"latest.json: {platform} entry must be an object")
+        expected_url = f"https://github.com/{REPO}/releases/download/v{version}/{expected_name}"
+        url = entry_.get("url")
+        if url != expected_url:
+            fail(f"latest.json: {platform} points to {url!r}, expected {expected_url!r}")
+        sig = entry_.get("signature")
+        expected_sig = (folder / (expected_name + ".sig")).read_text(encoding="utf-8").strip()
+        if not isinstance(sig, str) or sig.strip() != expected_sig:
+            fail(f"latest.json: {platform} has another signature than {expected_name}.sig")
+    print(f"latest.json ok: {version}, {len(platforms)} platforms")
 
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
-    (folder / "SHA256SUMS.txt").write_text(sums)
-    print(f"SHA256SUMS.txt: {len(files)} files")
+    if verify_sums or write_sums is False:
+        _verify_sums(folder)
+    elif write_sums:
+        _write_sums(folder)
+    elif (folder / "SHA256SUMS.txt").exists():
+        _verify_sums(folder)
+    else:
+        _write_sums(folder)
 
 
 def aur(version: str, deb: str, folder: str) -> None:
@@ -446,6 +544,14 @@ def main() -> None:
         sys.stdout.write(notes(args[1]))
     elif len(args) == 3 and args[0] == "check":
         check(args[1], args[2])
+    elif len(args) == 4 and args[0] == "check" and args[3] == "--write-sums":
+        check(args[1], args[2], write_sums=True)
+    elif len(args) == 4 and args[0] == "check" and args[3] == "--verify-sums":
+        check(args[1], args[2], verify_sums=True)
+    elif len(args) == 2 and args[0] == "checksums":
+        write_sums(args[1])
+    elif len(args) == 2 and args[0] == "verify-sums":
+        verify_sums(args[1])
     elif len(args) == 4 and args[0] == "aur":
         aur(args[1], args[2], args[3])
     else:

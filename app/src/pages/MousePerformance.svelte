@@ -11,11 +11,19 @@
     onpreview: () => void;
     /** Level the mouse is using now, if this profile is the active one. */
     activeLevel?: number | null;
+    /** Polling interval already saved in this profile, kept selectable even if 0x8060 omits it (issue #363). */
+    savedRateMs?: number | null;
   }
 
-  let { info, settings = $bindable(), onpreview, activeLevel = null }: Props = $props();
+  let { info, settings = $bindable(), onpreview, activeLevel = null, savedRateMs = null }: Props = $props();
 
   const caps = $derived(info.dpi);
+  const rateOptions = $derived.by(() => {
+    if (!info.report_rates_ms.length) return [];
+    const rates = new Set(info.report_rates_ms);
+    if (info.receiver && info.product_id === 0x4074 && rates.size === 1 && rates.has(8) && savedRateMs === 1) rates.add(1);
+    return [...rates].sort((a, b) => a - b);
+  });
   const MAX_LEVELS = 5;
 
   const snap = (value: number) => {
@@ -117,9 +125,9 @@
     {#if typeof info.bluetooth === "number"}
       <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
     {/if}
-    {#if info.report_rates_ms.length > 0}
+    {#if rateOptions.length > 0}
       <div class="segmented mono">
-        {#each [...info.report_rates_ms].sort((a, b) => a - b) as ms (ms)}
+        {#each rateOptions as ms (ms)}
           <button class:active={settings.report_rate_ms === ms} onclick={() => (settings.report_rate_ms = ms)}>
             {reportRateLabel(ms)}
           </button>
@@ -190,19 +198,15 @@
   .dpi-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
 
   .dpi-row {
     padding: 8px 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    border-top: 1px solid var(--line);
   }
 
   .dpi-row.current {
-    border-color: rgb(var(--accent-rgb) / 0.55);
-    background: var(--accent-soft);
+    background: var(--selection);
   }
 
   .level {
@@ -212,8 +216,13 @@
   }
 
   .level.current {
+    flex-wrap: wrap;
+    gap: 0 4px;
+    line-height: 1.15;
     color: var(--accent);
   }
+
+  .level.current .small { white-space: nowrap; font-size: 11px; }
 
   .dpi-row input[type="number"] {
     width: 100%;

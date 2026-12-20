@@ -1,9 +1,11 @@
 <script lang="ts">
+  import ActionBar from "../components/ActionBar.svelte";
   import { onDestroy } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
   import {
     api,
     errorText,
+    needsReadback,
     type Battery,
     type MouseInfo,
     type MouseState,
@@ -143,7 +145,7 @@
       adopt(restored.state);
       message = t("mouse.page.undone");
     } catch (e) {
-      error = errorText(e);
+      await reportFailure(e);
     } finally {
       busy = null;
     }
@@ -172,9 +174,24 @@
     try {
       return await task();
     } catch (e) {
-      error = errorText(e);
+      await reportFailure(e);
     } finally {
       busy = null;
+    }
+  }
+
+  async function reportFailure(e: unknown) {
+    error = errorText(e);
+    if (needsReadback(e)) {
+      const identity = loadedFor;
+      draft = null;
+      previewing = false;
+      try {
+        const state = await api.mouseState();
+        if (identity === loadedFor) adopt(state);
+      } catch (readError) {
+        error += " " + errorText(readError);
+      }
     }
   }
 
@@ -199,7 +216,7 @@
       // save that was not kept when it can.
       confirmKeep = false;
       pendingWrite = null;
-      run(t("mouse.page.readingProfiles"), api.mouseState).then((s) => s && adopt(s, false));
+      readProfiles();
     }
     if (!info) {
       loadedFor = null;
@@ -207,6 +224,12 @@
       draft = null;
     }
   });
+
+  async function readProfiles() {
+    const identity = loadedFor;
+    const state = await run(t("mouse.page.readingProfiles"), api.mouseState);
+    if (state && identity === loadedFor) adopt(state, false);
+  }
 
   async function revertPreview() {
     if (!previewing) return;
@@ -508,7 +531,7 @@
       {@const active = profile.number === mouse.active_profile}
       {@const customName = profileName(deviceKey, profile.number)}
       <div class="profile" class:selected={profile.number === selected} class:disabled={!profile.enabled}>
-        <button class="pick" onclick={() => selectProfile(profile.number)} disabled={!!busy}
+        <button class="pick" aria-pressed={profile.number === selected} onclick={() => selectProfile(profile.number)} disabled={!!busy}
           title={profile.number === selected ? t("mouse.page.shownBelow") : t("mouse.page.showEdit")}>
           <span class="title">
             <strong>{t("mouse.page.profileN", { n: profile.number })}</strong>
@@ -572,7 +595,8 @@
       <fieldset disabled={!editable}>
         {#key previewEpoch}
           <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
-            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null} />
+            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null}
+            savedRateMs={mouse.profiles.find((p) => p.number === selected)?.settings.report_rate_ms ?? null} />
         {/key}
         {#if hasLights}
           <div class="sub-pane">
@@ -591,7 +615,7 @@
     </div>
   </div>
 
-  <footer class="row">
+  <ActionBar>
     <ConfirmButton class="danger" disabled={!!busy || !writable} onconfirm={factory} confirmLabel={t("mouse.page.resetConfirm")}>
       {t("mouse.page.factorySettings")}
     </ConfirmButton>
@@ -611,7 +635,7 @@
       title={t("mouse.page.saveTitle")}>
       {t("mouse.page.saveToMouse")}
     </button>
-  </footer>
+  </ActionBar>
 
   {#if confirmKeep}
     <KeepChangesDialog model={info.model} onkeep={keep} onundo={undo} />
@@ -623,7 +647,9 @@
     {/await}
   {/if}
 {:else if info}
-  {#if error}<div class="notice error" role="alert">{error}</div>{:else}<p class="loading">{busy ?? t("mouse.page.loading")}</p>{/if}
+  {#if error}<div class="notice error" role="alert">{error}</div>
+    <button disabled={!!busy} onclick={readProfiles}>{t("settings.wizard.readAgain")}</button>
+  {:else}<p class="loading">{busy ?? t("mouse.page.loading")}</p>{/if}
 {/if}
 
 <style>
@@ -635,79 +661,44 @@
     gap: 4px;
   }
 
-  .device-head {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 18px;
-    flex-wrap: wrap;
-  }
-
-  .telemetry {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 8px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    border: 1px solid var(--line);
-  }
-
-  .metric {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .metric-label {
-    font-size: 11px;
-    color: var(--faint);
-  }
-
-  .metric-val {
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
-    font-size: 15px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.15;
-    color: var(--text);
-  }
-
-  .metric-val.live {
-    color: var(--accent);
-  }
-
-  .metric.battery.low .metric-val {
-    color: var(--warn);
-  }
-
-  .metric-sep {
-    width: 1px;
-    height: 24px;
-    background: var(--line);
-  }
-
   .profiles {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
   }
 
   .profile {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 10px;
-    padding: 12px;
-    border-radius: var(--radius);
+    gap: 12px;
+    padding: 13px 15px;
     background: var(--panel);
-    border: 1px solid var(--line);
+  }
+
+  @supports (grid-template-rows: subgrid) {
+    .profile {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+    }
+    .pick { align-self: start; }
+    .actions { align-self: start; }
   }
 
   .profile.selected {
-    border-color: var(--accent);
-    background: var(--panel-2);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--selection);
+    box-shadow: inset 0 2px var(--accent);
+  }
+
+  .profile.selected strong {
+    color: var(--accent-2);
   }
 
   .profile.disabled .pick {
@@ -740,7 +731,8 @@
   }
 
   .title strong {
-    font-size: 14px;
+    font-size: 16px;
+    letter-spacing: -.025em;
   }
 
   .custom-name {
@@ -753,6 +745,7 @@
   }
 
   .specs {
+    text-wrap: balance;
     font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
     font-variant-numeric: tabular-nums;
     font-size: 12px;
@@ -765,8 +758,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
+    padding-top: 4px;
+  }
+
+  .enabled { min-height: 27px; }
+
+  .actions button {
+    background: transparent;
+    padding: 4px 7px;
+    font-size: 12px;
   }
 
   .profile-label-bar {
@@ -774,14 +774,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 14px;
-    padding: 8px 12px;
-    margin-bottom: 18px;
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    border: 1px solid var(--line);
+    padding: 12px 0;
+    margin-bottom: 8px;
   }
 
   .profile-label-field {
+    max-width: 100%;
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -791,7 +790,7 @@
   }
 
   .profile-label-field input {
-    width: 220px;
+    width: min(160px, 100%);
     padding: 5px 10px;
     font-size: 13px;
   }
@@ -850,17 +849,6 @@
     padding: 0;
   }
 
-  footer {
-    position: sticky;
-    bottom: 0;
-    margin-top: auto;
-    padding: 12px 16px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-bar);
-  }
-
   .warn {
     color: var(--warn);
   }
@@ -882,5 +870,13 @@
     margin-top: 10px;
     gap: 10px;
     flex-wrap: wrap;
+  }
+
+  @media (max-height: 760px), (max-width: 1200px) {
+    .profiles { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); }
+    .profile { padding: 8px; gap: 6px; }
+    .actions { padding-top: 6px; }
+    .title strong { font-size: 14px; }
+    .profile-label-bar { margin-bottom: 0; }
   }
 </style>

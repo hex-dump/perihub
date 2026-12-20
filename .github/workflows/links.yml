@@ -14,6 +14,7 @@ permissions:
 jobs:
   links:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -39,7 +40,7 @@ jobs:
             --no-progress --max-concurrency 8 --accept 200..=299,403,429
             --exclude '/issues/new' --exclude '/discussions/new' --exclude '/security/advisories/new'
             --exclude 'buymeacoffee\.com' --exclude 'localhost'
-            README.md CONTRIBUTING.md SUPPORT.md SECURITY.md 'docs/**/*.md' '_site/*.html'
+            README.md CONTRIBUTING.md SUPPORT.md SECURITY.md 'docs/**/*.md' '_site/**/*.html'
 
       - name: Open, update or close the issue
         env:

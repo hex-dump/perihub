@@ -115,7 +115,19 @@ function keypad(top: number, physical: Physical): KeyCap[] {
 }
 
 /** Every key of a standard board of this size and shape. */
-export function standardCaps(size: FormFactor, physical: Physical): KeyCap[] {
+export function standardCaps(size: FormFactor, physical: Physical, fnForWin = false): KeyCap[] {
+  const caps = standardBoard(size, physical);
+  // Many boards have Fn where the right Win key would be: draw it there, so it can be coloured and named.
+  return fnForWin ? caps.map((c) => (c.usage === R_WIN ? { ...c, usage: FN_KEY } : c)) : caps;
+}
+
+/** True when a keyboard's keys (usages, with `FN_KEY` for Fn) name an Fn key but no right Win key: its Fn takes the
+ * place the drawing gives the right Win key. */
+export function fnTakesWin(usages: readonly number[]): boolean {
+  return usages.includes(FN_KEY) && !usages.includes(R_WIN);
+}
+
+function standardBoard(size: FormFactor, physical: Physical): KeyCap[] {
   switch (size) {
     case "60":
       return typingBlock(physical, 0, { compact: false, escFirst: true, bottomWidth: 15, fnRow: false });
@@ -151,9 +163,9 @@ export function standardCaps(size: FormFactor, physical: Physical): KeyCap[] {
 }
 
 /** The keys to draw for a keyboard: its own drawing where PeriHub has one, else the standard board. */
-export function keyboardCaps(size: FormFactor, physical: Physical, variant?: Variant): KeyCap[] {
+export function keyboardCaps(size: FormFactor, physical: Physical, variant?: Variant, fnForWin = false): KeyCap[] {
   if (variant === "apex3tkl" && size === "tkl") return layoutCaps(physical);
-  return standardCaps(size, physical);
+  return standardCaps(size, physical, fnForWin);
 }
 
 /** The board's width and height in key units, from its keys (the Enter's lip included). */

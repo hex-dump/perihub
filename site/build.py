@@ -209,11 +209,12 @@ def models(devices: list) -> list:
     several ids) share a page, and their USB ids are put together."""
     pages: dict = {}
     for d in devices:
-        m = pages.setdefault(d["page"], {**d, "usb_ids": [], "linux": [], "wireless_ids": [], "bluetooth_ids": []})
+        m = pages.setdefault(d["page"], {**d, "usb_ids": [], "linux": [], "wireless_ids": [], "bluetooth_ids": [], "levels": {}})
         # The Bluetooth id is the last of the entry's usb_ids (the requests and test reports give it as a USB id), but it
         # is not one: the page names it apart.
         bluetooth = d.get("bluetooth_id")
         usb = [i for i in d["usb_ids"] if i.split(":")[1] != bluetooth]
+        m["levels"].update(dict.fromkeys(d["usb_ids"], d["level"]))
         m["usb_ids"] += [i for i in usb if i not in m["usb_ids"]]
         if bluetooth and bluetooth not in m["bluetooth_ids"]:
             m["bluetooth_ids"].append(bluetooth)
@@ -311,7 +312,11 @@ def opened(m: dict) -> str:
 def spec(m: dict) -> str:
     rows = [("Type", KINDS[m["kind"]]), ("How it connects", connection(m))]
     if m["usb_ids"]:
-        ids = ", ".join(f"<code>{i}</code>" for i in m["usb_ids"])
+        mixed = len(set(m["levels"].values())) > 1
+        ids = ", ".join(
+            f"<code>{i}</code>" + (f" ({LEVELS[m['levels'][i]][0]})" if mixed else "")
+            for i in m["usb_ids"]
+        )
         rows.append(("USB id" if len(m["usb_ids"]) == 1 else "USB ids", ids))
     if m["wireless_ids"]:
         ids = ", ".join(f"<code>{i}</code>" for i in m["wireless_ids"])
@@ -763,7 +768,7 @@ def brand_values(brand: str, models: list, info: dict, rows: dict, others: list)
         "CRUMBS": trail,
         "JSON_LD": json_ld({"@context": "https://schema.org", **ld}),
         "EYEBROW": esc(plural(len(models), "model", "models")),
-        "H1": esc(f"{brand} {kinds} in PeriHub"),
+        "H1": esc(f"{brand} {kinds}"),
         "LEAD": info["intro"],
         "TALLY": f'        <ul class="tally" role="list" aria-label="Models by level">{tally}</ul>',
         "LEVEL_SECTIONS": "\n".join(sections),
@@ -985,7 +990,7 @@ def check_lgs_guide(all_models: list) -> None:
 # The five pages written for a search (the alternatives to the makers' apps) exist in these languages, as site/<code>/<slug>.html.
 # The English page is the one source of facts: a translation is a file of site/i18n (<code>.txt) that gives, for each text of
 # the English page, the text in the language, so a fact changed in English fails the build until its translation follows.
-# The app and the rest of the site stay in English, and every translated page says so.
+# Translated pages link back to the original English page.
 LANGS = {
     "it": "Italiano",
     "de": "Deutsch",
@@ -994,6 +999,7 @@ LANGS = {
     "fr": "Français",
     "pl": "Polski",
     "tr": "Türkçe",
+    "zh": "简体中文",
 }
 TRANSLATED = [
     "g-hub-alternative.html",
@@ -1105,7 +1111,7 @@ def language_switch(current: str, page: str, slugs: dict, label: str) -> str:
             items.append(f'<li><span aria-current="page">{names[code]}</span></li>')
         else:
             items.append(f'<li><a href="{posixpath.relpath(path, here)}" hreflang="{code}" lang="{code}">{names[code]}</a></li>')
-    return f'        <nav class="lang-switch" aria-label="{esc(label)}"><ul>{"".join(items)}</ul></nav>\n'
+    return f'        <nav class="lang-switch" aria-label="{esc(label)}"><details><summary>{names[current]}</summary><ul>{"".join(items)}</ul></details></nav>\n'
 
 
 def translate_json_ld(text: str, tr: dict, missing: list, used: set) -> str:
@@ -1124,7 +1130,7 @@ def translate_json_ld(text: str, tr: dict, missing: list, used: set) -> str:
 
 
 def add_languages(text: str, code: str, page: str, slugs: dict, switch_label: str, tr: dict | None = None) -> str:
-    """The language of the page, its hreflang alternates, the language switcher and, on a translation, the note that the app is in English."""
+    """The language of the page, its hreflang alternates, the language switcher and, on a translation, a link to the original page."""
     if tr:
         text = text.replace('<html lang="en">', f'<html lang="{code}">', 1)
         text = text.replace('class="copy" data-copy=', f'class="copy" data-copied="{esc(tr["copied"])}" data-selected="{esc(tr["selected"])}" data-copy=')
@@ -1134,7 +1140,7 @@ def add_languages(text: str, code: str, page: str, slugs: dict, switch_label: st
     if tr:
         english = posixpath.relpath(page, f"{code.lower()}")
         note = tr["note"].replace("%%EN%%", english)
-        text = re.sub(r'(<p class="lead">.*?</p>\n)', lambda m: m.group(1) + f'        <div class="note lang-note"><p>{note}</p></div>\n', text, count=1, flags=re.S)
+        text = re.sub(r'(<p class="lead">.*?</p>\n)', lambda m: m.group(1) + f'        <div class="lang-note"><p>{note}</p></div>\n', text, count=1, flags=re.S)
     return text
 
 
@@ -1210,7 +1216,7 @@ def with_social_tags(text: str, page: str) -> str:
         f'  <meta property="og:title" content="{title}">\n'
         f'  <meta property="og:description" content="{description}">\n'
         f'  <meta property="og:url" content="{url}">\n'
-        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=2">\n'
+        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=3">\n'
         '  <meta name="twitter:card" content="summary_large_image">\n'
     )
     return re.sub(r"(  <link rel=\"canonical\"[^\n]*\n)", lambda m: m.group(1) + tags, text, count=1)
@@ -1446,6 +1452,19 @@ def main() -> None:
     device_pages = load_device_pages(all_models)
     software = software_application(index_html, values["VERSION"])
     index_html = link_brands(index_html, all_models)
+    # Share the model pages with the local finder, including each revision's own level.
+    search = json.loads((SITE / "catalog-index.json").read_text())["models"]
+    assert {m["page"] for m in search} == {m["page"] for m in all_models}, "run cargo xtask gen"
+    catalogue = {}
+    for model in search:
+        levels = {}
+        for variant in model["variants"]:
+            for key in [*variant["usb_ids"], variant.get("wireless_id"), variant.get("bluetooth_id")]:
+                if key:
+                    levels[key] = variant["level"]
+        catalogue[model["name"]] = [model["brand"], model["page"], levels, model["aliases"]]
+    assert len(catalogue) == len(all_models), "ambiguous data-models name in the finder"
+    index = json.dumps([catalogue, {key: value[0] for key, value in LEVELS.items()}], separators=(",", ":"))
 
     if out.exists():
         shutil.rmtree(out)
@@ -1483,6 +1502,8 @@ def main() -> None:
         elif page.name in ("index.html", "privacy.html"):
             root = ""  # these two write their own links
         source = index_html if page.name == "index.html" else page.read_text()
+        if page.name in ("index.html", "help-test.html"):
+            source = source.replace('class="finder" hidden', f'class="finder" hidden data-index="{html.escape(index)}"')
         text = render(source, page_values(page.name, root, **extra), missing, root)
         if page.name in TRANSLATED:
             text = add_languages(text, "en", page.name, slugs, "Language")
@@ -1496,6 +1517,16 @@ def main() -> None:
         assert row, f"{full}: no row of the device list on the main page says what PeriHub does with it"
         body = template
         for key, chunk in {
+            "%%ACCESS%%": (
+                '<p class="access-note"><b>Linux access</b> · PeriHub ships no udev rule for these IDs. '
+                'Your user account may lack permission to open this device.</p>'
+                if m["usb_ids"] and all(item["kind"] == "closed" for item in m["linux"]) else ""
+            ),
+            "%%VARIANT%%": (
+                '<p class="access-note">Support varies by revision. Check your USB ID under '
+                '<a href="#connection">Connection details</a> before changing settings.</p>'
+                if len(set(m["levels"].values())) > 1 else ""
+            ),
             "%%HELP%%": help_box(m, full),
             "%%DOES%%": does(m, row),
             "%%SPEC%%": spec(m),
@@ -1577,7 +1608,7 @@ def main() -> None:
     if snippets:
         sys.exit("Titles and descriptions too long for search results:\n  " + "\n  ".join(snippets))
 
-    for name in ("style.css", "main.js", "devices.json"):
+    for name in ("style.css", "main.js", "devices.json", "catalog-index.json", "desk.webp"):
         shutil.copy(SITE / name, out / name)
     for shot in (ROOT / "docs" / "screenshots").glob("*.png"):
         shutil.copy(shot, out / "screenshots" / shot.name)

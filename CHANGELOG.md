@@ -9,6 +9,33 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### New devices
 - **Logitech G309 LIGHTSPEED, read only** ([#338](https://github.com/hex-dump/perihub/issues/338)): a tester's report showed the G309 (wireless id `40b1`, behind a `c53a` receiver) as an unknown device, so PeriHub listed what it has but could not show its DPI now, its polling rate or its profiles. It is now a known model, read like the PRO mice: the DPI range (100 to 25600, 383 values), the DPI in use through `0x2202`, the polling rates (125 to 1000 Hz) and the one in use through `0x8061`, the battery, and its five profiles of memory format 6 in 10 sectors of 255 bytes, shown on the mouse page and in the test report. Format 6 is read with the layout of format 7 without its bunny-hop byte, which libratbag's issue reports for the PRO X Superlight 2 and nobody has checked on a G309 yet: the test report marks those lines. Nothing is written, since no tool has saved to format 6 yet, and PeriHub never switches the onboard mode. The mouse also lists a Bluetooth id (`046d:b03c`) in its device info: PeriHub reads it over Bluetooth like the G604 (a udev rule opens its node on Linux), untried. The report is kept as the replay test `logitech-g309-receiver.json`.
 
+### Fixed
+- **Logitech keyboards** on USB now query wired polling rates when extended rates are available. The PRO Gaming Keyboard and PRO K/DA show the reported interval alongside its frequency. On Linux, PeriHub explains why it leaves shared keyboard input and control interfaces closed even when the system lists only part of the interface.
+- **Logitech PRO Gaming Keyboard** now shows its own name when it shares USB ID `046d:c339` with the PRO K/DA ([#365](https://github.com/hex-dump/perihub/issues/365)).
+- **Test my device** uses the polling rate reported by the current Logitech mouse connection when available. On a G502 X PLUS, the questionnaire showed the profile’s 1000 Hz even though the receiver reported 500 Hz ([#358](https://github.com/hex-dump/perihub/issues/358)).
+- **SteelSeries Apex keyboards** keep the reason brightness could not be read in device details and test reports after a refresh ([#364](https://github.com/hex-dump/perihub/issues/364)).
+- **Save test** skips the automatic undo test if the first change failed. It still checks and restores the original value without repeating a rejected change ([#363](https://github.com/hex-dump/perihub/issues/363)).
+- **G305** can keep a 1 ms interval already stored in the destination profile when the receiver lists only 8 ms. If the mouse rejects a backup read, the error now identifies the sector and saving stops.
+
+## 0.15.0 — 2026-12-17
+
+PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.
+
+### Added
+- Search by hardware ID in Settings and on the website. Results distinguish revisions of the same model and include standalone receivers.
+- **A Community entry in the sidebar**, replacing "Support me": one entry at the bottom opens a small panel with two groups. "Community" has the link to the PeriHub Discord server and one to GitHub issues for reporting a bug or requesting a device; "Support PeriHub" keeps Buy me a coffee and Star on GitHub. Links open only on a click, and the texts are in every language.
+- **Simplified Chinese**: the interface, the tray menu and the notifications are translated into Simplified Chinese (`zh`), and the five alternative pages of the website have a Chinese translation (`site/i18n/zh.txt`). The texts that were still fixed in the interface (the QMK entry in the sidebar, the note after a failed USB recording on Windows, the G-key notice on Logitech devices) and fifteen messages from the backend that were shown as they came now go through the translation table; every language has the new keys.
+
+### Changed
+- The desktop interface uses simpler page headings, grouped mouse profiles and a darker default palette. Switching pages returns to the top. Existing theme, accent and corner preferences are preserved.
+- Compact mouse profiles on smaller windows, shortcuts to Settings sections and arrow-key navigation in the device test.
+
+### Fixed
+- After a timeout, PeriHub checks the device again before sending another change. If an interrupted test may belong to another device or profile, PeriHub holds the recovery note for review.
+- File access and rollback failures now have distinct messages. GitHub sign-in errors and logs omit sensitive response details.
+- Keyboard focus stays above the save bar. The website matches brand and model together, and download options wrap on narrow screens.
+- **The Fn key is drawn, and can be coloured, on a keyboard that has it where the right Win key would be** ([#218](https://github.com/hex-dump/perihub/issues/218)): when the LED map names an Fn key and no right Win key (as the Glorious GMMK TKL RGB's does), the keyboard drawn at the top of the page now shows Fn in that place instead of a right Win key that does not exist, so Fn can be clicked, coloured and named in the LED map editor from the drawing.
+
 ## 0.14.1 — 2026-12-16
 
 PeriHub now tells about a new version with a system notification, once per version, instead of only in the tray menu and the window. The Corsair SCIMITAR RGB, the Razer DeathAdder Essential (2021) and the Razer DeathAdder V3 Pro over its wireless dongle are confirmed by testers and are now supported; the SCIMITAR RGB names its sniper DPI, says its DPI are the ones in the mouse's own memory, and no longer fails a reading over one lost answer.

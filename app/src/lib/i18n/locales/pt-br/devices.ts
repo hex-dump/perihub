@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "As teclas mostram as cores lidas do teclado.",
   "devices.kb.coloursSent": "Cada tecla mostra a cor que o PeriHub envia.",
   "devices.kb.coloursShown": "As teclas mostram o que o PeriHub exibe no teclado.",
+  "devices.logitech.summaryClosed": "O PeriHub mostra apenas informações do sistema.",
+  "devices.logitech.sharedKeyboard": "No Linux, os controles e a digitação usam o mesmo dispositivo. O PeriHub o mantém fechado para proteger o que você digita. Alterar permissões não resolve.",
   "devices.kb.coloursUnknown": "O PeriHub não consegue ler as cores deste teclado, então as teclas aparecem apagadas.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Cor de {key}",
@@ -718,4 +720,5 @@ export default {
   "devices.gkeys.presses.one": "{count} pressionamento",
   "devices.gkeys.presses.many": "{count} de pressionamentos",
   "devices.gkeys.presses.other": "{count} pressionamentos",
+  "devices.logitech.noticeGkeys": "O PeriHub reconhece o {name} pelos recursos que ele informa. Ele pode usar as teclas G, que ninguém testou em um {kind} assim ainda; todo o resto é apenas lido. Funcione ou não, um relatório de teste na página do PeriHub no GitHub ajuda.",
 } as const;

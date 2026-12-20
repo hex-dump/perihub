@@ -67,6 +67,21 @@ def waiting_on_maintainer(threads: list[tuple[dict, list[dict]]], now: datetime)
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
+def waiting_on_reporter(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
+    """Open issues labelled "waiting for reporter" (tester/reporter waits, kept separate from maintainer waits):
+    (number, title, kind, days), longest wait first."""
+    out = []
+    for issue, comments in threads:
+        labels = {label["name"] for label in issue["labels"]}
+        if "pull_request" in issue or issue["state"] != "open" or WAITING_LABEL not in labels:
+            continue
+        kind = "test report" if "test report" in labels else ("device request" if "device request" in labels else "issue")
+        ts = comments[-1]["created_at"] if comments else (issue.get("updated_at") or issue.get("created_at"))
+        days = (now - when(ts)).days if ts else 0
+        out.append((issue["number"], issue["title"].replace("|", "/").strip(), kind, days))
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
 def same_device(issues: list[dict], receivers: frozenset[str] = frozenset()) -> dict[str, list[int]]:
     """The USB ids that more than one of the issues is about (primary_id: the id, never the title; a receiver's id is no
     device, so issues behind one receiver are not grouped), with their numbers."""
@@ -178,12 +193,22 @@ def board(
         notes = [n for n in (note, "⏳ waiting for an answer" if "waiting for reporter" in labels else "", also) if n]
         rows[group].append(f"| #{issue['number']} | {name_of(issue)} | `{usb}` | {' · '.join(notes)} |")
     total = sum(len(r) for r in rows.values())
+    open_reports = sum(
+        1
+        for r in (reports or [])
+        if "pull_request" not in r and "wontfix" not in {l["name"] for l in r.get("labels", [])}
+    )
+    reports_note = (
+        f" **{open_reports} open test {'report' if open_reports == 1 else 'reports'}** (tracked separately)."
+        if open_reports
+        else ""
+    )
     out = [
         "Every open device request and where it stands, updated automatically when an issue or a release changes. "
         "To ask for a device, open **Send a report** in PeriHub (or the [device request form]"
         "(https://github.com/hex-dump/perihub/issues/new?template=device_request.yml)).",
         "",
-        f"**{total} open requests.** A new device ships as **experimental** as soon as it is written; a clean "
+        f"**{total} open requests.**{reports_note} A new device ships as **experimental** as soon as it is written; a clean "
         "report from **Test my device** makes it **supported**.",
     ]
     for key, heading, meaning in GROUPS:
@@ -202,6 +227,12 @@ def board(
                 "Issues waiting for their reporter are not here.", "",
                 "| Issue | Title | Last comment by | Days |", "|---|---|---|---|",
                 *(f"| #{n} | {title} | @{who} | {days} |" for n, title, who, days in waiting)]
+    reporter_waiting = waiting_on_reporter(threads or [], now)
+    if reporter_waiting:
+        out += ["", f"### ⏳ Waiting on tester / reporter ({len(reporter_waiting)})", "",
+                "Open issues labelled `waiting for reporter`, separated from maintainer waits, longest wait first.", "",
+                "| Issue | Title | Type | Days |", "|---|---|---|---|",
+                *(f"| #{n} | {title} | {kind} | {days} |" for n, title, kind, days in reporter_waiting)]
     out += ["", f"<sub>Updated {now:%Y-%m-%d %H:%M} UTC by the Status board workflow.</sub>", MARK]
     return "\n".join(out)
 

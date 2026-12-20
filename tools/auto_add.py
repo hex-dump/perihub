@@ -38,6 +38,7 @@ import argparse
 import html
 import json
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -83,6 +84,10 @@ def valid_usb(usb: str) -> bool:
 
 def branch_name(usb: str) -> str:
     return "test/auto-" + usb.replace(":", "-")
+
+
+def dry_run_branch(usb: str) -> str:
+    return f"test/auto-dry-run-{usb.replace(':', '-')}-{secrets.token_hex(6)}"
 
 
 def pinned_commit(table: str) -> str | None:
@@ -304,6 +309,8 @@ def build(
     skip_checks: bool = False,
     request: Path | None = None,
     family: str | None = None,
+    branch: str | None = None,
+    created: dict[str, str] | None = None,
 ) -> dict:
     if not valid_usb(usb) or not re.fullmatch(r"[0-9]{1,6}", issue):
         raise Fail("the USB id is not vvvv:pppp, or the issue is not a number")
@@ -317,21 +324,49 @@ def build(
     if found:
         if src is None:
             raise Fail("--src is needed for an id a generator writes")
-        return build_generated(usb, issue, src, repo, skip_checks, *found[0])
+        return build_generated(usb, issue, src, repo, skip_checks, *found[0], branch=branch, created=created)
     if request is None:
         raise Fail(f"no generator writes a table for vendor {vendor}, and no --request to recognize its family from")
-    return build_sibling(usb, issue, request, repo, skip_checks, family, devices)
+    return build_sibling(usb, issue, request, repo, skip_checks, family, devices, branch=branch, created=created)
 
 
-def site_rows(repo: Path) -> set[str]:
-    """The model names the rows of site/index.html's device list hold (data-models, which cargo xtask gen fills from
+def site_rows(repo: Path) -> set[tuple[str, str]]:
+    """The `(brand, name)` pairs the rows of site/index.html's device list hold (each `<details class="brand-row">`
+    block's `<span class="brand-name">` paired with every model in its `data-models`, which cargo xtask gen fills from
     each row's data-catalog): site/build.py stops the website, and CI, when a model has no row."""
     text = (repo / "site/index.html").read_text()
-    return {html.unescape(n) for m in re.findall(r'data-models="([^"]*)"', text) for n in m.split("|") if n}
+    rows: set[tuple[str, str]] = set()
+    open_row = re.compile(r'<details class="brand-row"(?:>|\s)')
+    tag = re.compile(r"<details(?:>|\s)|</details>")
+    pos = 0
+    while m := open_row.search(text, pos):
+        start, depth, scan = m.start(), 1, m.end()
+        while depth and (t := tag.search(text, scan)):
+            depth += -1 if t.group(0) == "</details>" else 1
+            scan = t.end()
+        block = text[start:scan]
+        pos = scan
+        brand_match = re.search(r'<span class="brand-name">([^<]+)</span>', block)
+        if not brand_match:
+            continue
+        brand = html.unescape(brand_match.group(1))
+        for models in re.findall(r'data-models="([^"]*)"', block):
+            for n in models.split("|"):
+                if n:
+                    rows.add((brand, html.unescape(n)))
+    return rows
 
 
 def build_sibling(
-    usb: str, issue: str, request: Path, repo: Path, skip_checks: bool, family: str | None, devices: list[dict]
+    usb: str,
+    issue: str,
+    request: Path,
+    repo: Path,
+    skip_checks: bool,
+    family: str | None,
+    devices: list[dict],
+    branch: str | None = None,
+    created: dict[str, str] | None = None,
 ) -> dict:
     """The id written into the table of the family the request's descriptors show (tools/platforms.py), read only."""
     asked, model, saw = request_of(request)
@@ -366,7 +401,7 @@ def build_sibling(
     if len(named) != 1 or named[0]["family"] != platform.key or named[0]["level"] != "read_only":
         raise Fail(f"{DEVICES} does not have {usb} once, read only, in {platform.key}, after cargo xtask gen")
     brand, name = named[0]["brand"], named[0]["name"]
-    if name not in site_rows(repo):
+    if (brand, name) not in site_rows(repo):
         raise Fail(f"no row of site/index.html takes {brand} {name} (a row with data-catalog for {brand} is needed)")
     log = repo / CHANGELOG
     log.write_text(with_changelog_line(log.read_text(), sibling_line(brand, name, usb, issue, platform)))
@@ -376,19 +411,43 @@ def build_sibling(
             raise Fail(f"the change would touch {path}")
     if not skip_checks:
         checks(repo)
-    return commit(repo, usb, sibling_message(brand, name, usb, issue, platform), f"{brand} {name}")
+    return commit(
+        repo, usb, sibling_message(brand, name, usb, issue, platform), f"{brand} {name}", branch=branch, created=created
+    )
 
 
-def commit(repo: Path, usb: str, message: str, name: str) -> dict:
-    branch = branch_name(usb)
+def commit(
+    repo: Path,
+    usb: str,
+    message: str,
+    name: str,
+    branch: str | None = None,
+    created: dict[str, str] | None = None,
+) -> dict:
+    branch = branch or branch_name(usb)
     run(["git", "switch", "-q", "-c", branch], repo)
+    if created is not None:
+        created["branch"] = branch
+        created["commit"] = run(["git", "rev-parse", "HEAD"], repo, stdout=subprocess.PIPE).stdout.strip()
     run(["git", "add", "-A"], repo)
     run(["git", "-c", f"user.name={BOT[0]}", "-c", f"user.email={BOT[1]}", "commit", "-q", "-m", message], repo)
     sha = run(["git", "rev-parse", "HEAD"], repo, stdout=subprocess.PIPE).stdout.strip()
+    if created is not None:
+        created["commit"] = sha
     return {"branch": branch, "name": name, "usb": usb, "commit": sha}
 
 
-def build_generated(usb: str, issue: str, src: Path, repo: Path, skip_checks: bool, key: tuple, gen: dict) -> dict:
+def build_generated(
+    usb: str,
+    issue: str,
+    src: Path,
+    repo: Path,
+    skip_checks: bool,
+    key: tuple,
+    gen: dict,
+    branch: str | None = None,
+    created: dict[str, str] | None = None,
+) -> dict:
     """The id written by the generator of its table (OpenRazer's mice), from the source at the pinned commit."""
     project = key[0]
     table = repo / gen["table"]
@@ -420,10 +479,26 @@ def build_generated(usb: str, issue: str, src: Path, repo: Path, skip_checks: bo
             raise Fail(f"the change would touch {path}")
     if not skip_checks:
         checks(repo)
-    return commit(repo, usb, commit_message(name, usb, issue, project, commit), name)
+    return commit(repo, usb, commit_message(name, usb, issue, project, commit), name, branch=branch, created=created)
 
 
-def main() -> None:
+def cleanup_dry_run(
+    root: Path,
+    work_dir: Path | None,
+    work: Path | None,
+    worktree_created: bool,
+    created_branch: str | None,
+    created_commit: str | None,
+) -> None:
+    if worktree_created and work is not None:
+        subprocess.run(["git", "worktree", "remove", "--force", str(work)], cwd=root, capture_output=True)
+    if created_branch and created_commit:
+        subprocess.run(["git", "update-ref", "-d", f"refs/heads/{created_branch}", created_commit], cwd=root, capture_output=True)
+    if work_dir is not None:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("usb")
     p.add_argument("issue")
@@ -433,13 +508,20 @@ def main() -> None:
     p.add_argument("--skip-checks", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--keep", action="store_true")
-    args = p.parse_args()
-    repo, work = ROOT, None
+    args = p.parse_args(argv)
+    repo, work_dir, work = ROOT, None, None
+    worktree_created = False
+    created: dict[str, str] = {}
     try:
+        branch = None
         if args.dry_run:
-            work = Path(tempfile.mkdtemp(prefix="auto-add-")) / "repo"
+            work_dir = Path(tempfile.mkdtemp(prefix="auto-add-"))
+            work = work_dir / "repo"
             run(["git", "worktree", "add", "-q", "--detach", str(work), "HEAD"], ROOT)
+            worktree_created = True
             repo = work
+            if valid_usb(args.usb):
+                branch = dry_run_branch(args.usb)
         result = build(
             args.usb,
             args.issue,
@@ -448,6 +530,8 @@ def main() -> None:
             args.skip_checks,
             args.request.resolve() if args.request else None,
             args.family,
+            branch=branch,
+            created=created if args.dry_run else None,
         )
         if args.dry_run:
             stat = run(["git", "show", "--stat", "--format=%s%n%n%b", "HEAD"], repo, stdout=subprocess.PIPE).stdout
@@ -459,12 +543,12 @@ def main() -> None:
         print(f"auto-add: {e}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if work and not args.keep:
-            subprocess.run(["git", "worktree", "remove", "--force", str(work)], cwd=ROOT, capture_output=True)
-            subprocess.run(["git", "branch", "-D", branch_name(args.usb)], cwd=ROOT, capture_output=True)
-            shutil.rmtree(work.parent, ignore_errors=True)
-        elif work:
+        if work_dir is not None and not args.keep:
+            cleanup_dry_run(ROOT, work_dir, work, worktree_created, created.get("branch"), created.get("commit"))
+        elif worktree_created and work is not None:
             print(f"auto-add: kept the worktree {work}", file=sys.stderr)
+        elif work_dir is not None:
+            shutil.rmtree(work_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

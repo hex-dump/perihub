@@ -19,7 +19,7 @@ export interface ThemeMeta {
 
 export const THEMES: ThemeMeta[] = [
   { id: "system", get label() { return t("settings.theme.system"); }, get description() { return t("settings.theme.systemDesc"); }, preview: ["#111214", "#15171b", "#f5f4f0", "#373d48", "#f0f1f4"] },
-  { id: "dark", get label() { return t("settings.theme.dark"); }, get description() { return t("settings.theme.darkDesc"); }, preview: ["#111214", "#15171b", "#181b20", "#272b33", "#f0f1f4"] },
+  { id: "dark", get label() { return t("settings.theme.dark"); }, get description() { return t("settings.theme.darkDesc"); }, preview: ["#0b0b0c", "#060607", "#121213", "#2b2b2d", "#faf8f4"] },
   { id: "light", get label() { return t("settings.theme.light"); }, get description() { return t("settings.theme.lightDesc"); }, preview: ["#f4f3ef", "#ebe9e2", "#ffffff", "#dcd9d0", "#171614"] },
   { id: "oled", get label() { return t("settings.theme.oled"); }, get description() { return t("settings.theme.oledDesc"); }, preview: ["#000000", "#07080a", "#0d0f12", "#22262e", "#f5f6f8"] },
   { id: "nordic", get label() { return t("settings.theme.nordic"); }, get description() { return t("settings.theme.nordicDesc"); }, preview: ["#131820", "#171e28", "#1d2532", "#2b3748", "#edf2f7"] },

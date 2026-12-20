@@ -26,6 +26,8 @@
     describe?: (cap: KeyCap) => string;
     disabled?: boolean;
     onselect?: (cap: KeyCap) => void;
+    /** The keyboard's Fn key takes the place of the right Win key on the drawing. */
+    fnForWin?: boolean;
     /** The keys drawn, for the page. */
     caps?: KeyCap[];
     children?: Snippet;
@@ -43,13 +45,14 @@
     describe,
     disabled = false,
     onselect,
+    fnForWin = false,
     caps = $bindable([]),
     children,
   }: Props = $props();
 
   const layout = $derived(keyboardLayout(deviceKey, device));
   const size = $derived(keyboardSize(deviceKey, detected));
-  const drawn = $derived(keyboardCaps(size.size, layout.physical));
+  const drawn = $derived(keyboardCaps(size.size, layout.physical, undefined, fnForWin));
   $effect.pre(() => {
     caps = drawn;
   });

@@ -475,3 +475,33 @@ fn a_capture_that_started_late_says_so() {
     let (link, frames) = g502();
     assert!(frames.iter().filter_map(|f| packet::parse(link, f)).all(|p| !p.injected));
 }
+
+#[test]
+fn a_serial_number_is_found_as_text_or_as_utf16_and_merged() {
+    use super::serial;
+    let utf16: Vec<u8> = "AB12CD34".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let data = [b"xx".as_slice(), b"ab12cd34", b"yy", &utf16, b"ab12cd34ab12cd34"].concat();
+    // As characters in either case and as UTF-16; copies side by side are one stretch of bytes.
+    assert_eq!(serial::find(&data, "AB12CD34"), [2..10, 12..44]);
+    let one_byte = 1..2;
+    assert_eq!(serial::hex_hiding(&[0x41, 0x42, 0x43], std::slice::from_ref(&one_byte)), "41xx43");
+    // One that tells no unit apart is never looked for.
+    assert!(serial::find(b"000000 000000", "000000").is_empty());
+    assert!(serial::find(b"abc abc", "abc").is_empty());
+    assert!(serial::find(b"", "AB12CD34").is_empty());
+}
+
+#[test]
+fn a_string_descriptor_gives_its_text_only_when_it_is_a_serial_number_worth_hiding() {
+    use super::serial;
+    let descriptor = |text: &str| {
+        let body: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        [vec![2 + body.len() as u8, 3], body].concat()
+    };
+    assert_eq!(serial::from_string_descriptor(&descriptor("AB12CD34")).as_deref(), Some("AB12CD34"));
+    assert_eq!(serial::from_string_descriptor(&descriptor("0000000000")), None);
+    assert_eq!(serial::from_string_descriptor(&descriptor("A1")), None);
+    // Not a string descriptor, or cut short.
+    assert_eq!(serial::from_string_descriptor(&[4, 2, 0x41, 0]), None);
+    assert_eq!(serial::from_string_descriptor(&[2, 3]), None);
+}

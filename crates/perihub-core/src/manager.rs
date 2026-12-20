@@ -35,6 +35,10 @@ use crate::softmacro::KeyboardTriggers;
 use crate::sync::LockExt;
 use crate::worker::Worker;
 
+/// How long giving the lights back waits for a request in doubt to end (see [`Worker::settle`]): requests used to
+/// wait up to 30 s in the queue for it; quitting should not.
+const RELEASE_SETTLE: Duration = Duration::from_secs(5);
+
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// How long a mouse that did not answer in time while it was opened waits before it is opened again.
 const MOUSE_RETRY: Duration = Duration::from_secs(10);
@@ -184,6 +188,27 @@ fn pick_collections<T: Copy>(devices: &[DeviceInfo], known: impl Fn(&DeviceInfo)
         }
     }
     found
+}
+
+/// What tells one unit of a model from another of the same model: its serial number, hashed with the model's USB ids so
+/// that it is never kept, logged or shown as it is (the notes of unfinished save tests keep it, see the app's
+/// save_test.rs). `None` when the device gives no serial number that tells units apart: none, shorter than 4
+/// characters, one character over and over (cheap devices give "000000" or "1111" to every unit), or with no digit at
+/// all (a name such as "Receiver" or the product's own, given to every unit).
+pub fn unit_serial(vendor_id: u16, product_id: u16, serial: Option<&str>) -> Option<String> {
+    let serial = serial?.trim();
+    let first = serial.chars().next()?;
+    if serial.chars().count() < 4 || serial.chars().all(|c| c == first) || !serial.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let digest = sha256(format!("perihub-unit:{vendor_id:04x}:{product_id:04x}:{serial}").as_bytes());
+    Some(digest.iter().take(8).map(|b| format!("{b:02x}")).collect())
+}
+
+/// SHA-256, for [`unit_serial`].
+fn sha256(data: &[u8]) -> [u8; 32] {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(data).into()
 }
 
 /// The configuration collection of each device of another brand PeriHub knows, one per device: the
@@ -349,8 +374,10 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         listed.sort();
         listed.dedup();
         let typing = |o: &DeviceInfo| {
-            same.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6)
-                || (model.typing && o.usage_page() == 0)
+            model.carries_typing(
+                cfg!(target_os = "linux"),
+                devices.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6),
+            )
         };
         let hidpp: Vec<&DeviceInfo> = same
             .iter()
@@ -366,13 +393,10 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         collections.sort_by_key(|c| direct::try_order(c.usage_page(), c.usage()));
         let closed = if !collections.is_empty() {
             None
-        } else if hidpp.is_empty() && model.bluetooth {
-            // Over Bluetooth Linux has one node for the whole keyboard, which hidapi names after its first collection.
-            Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which PeriHub does not open".into())
-        } else if hidpp.is_empty() {
-            Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
-        } else {
+        } else if model.carries_typing(cfg!(target_os = "linux"), false) || !hidpp.is_empty() {
             Some("its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it".into())
+        } else {
+            Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         };
         let key = collections.first().map_or_else(|| d.path().to_owned(), |c| c.path().to_owned());
         let descriptors = interface_descriptors(&same);
@@ -651,6 +675,9 @@ struct Slots {
     /// pass: a rule may have been installed since).
     qmk: Vec<QmkKeyboard>,
     qmk_denied: HashSet<CString>,
+    /// The hashed serial number (see [`unit_serial`]) of each open mouse, G300 and device of another brand that gave
+    /// one, by the id of its thread ([`Worker::id`]).
+    serials: HashMap<u64, String>,
     /// Set by the mouse's thread while another program controls the mouse.
     mouse_host_mode: Option<Arc<AtomicBool>>,
     reported_host_mode: bool,
@@ -704,6 +731,22 @@ struct Slots {
 }
 
 impl Slots {
+    /// Keeps the hashed serial number of a device just opened on `worker`, and forgets those of the devices closed
+    /// since. The ids are never given twice, so a stale one could not name another device; this only keeps the map small.
+    fn keep_serial(&mut self, worker: u64, serial: Option<String>) {
+        let open: HashSet<u64> = self
+            .mouse
+            .iter()
+            .map(|(w, _)| w.id())
+            .chain(self.g300.iter().map(|(_, w, _)| w.id()))
+            .chain(self.peripherals.iter().map(|(_, w, _)| w.id()))
+            .collect();
+        self.serials.retain(|id, _| open.contains(id));
+        if let Some(serial) = serial {
+            self.serials.insert(worker, serial);
+        }
+    }
+
     /// The mouse that did not answer while it was opened, while it still waits to be asked again.
     fn waiting_mouse(&self) -> Option<CString> {
         self.mouse_waiting.as_ref().filter(|(_, at)| at.elapsed() < MOUSE_RETRY).map(|(path, _)| path.clone())
@@ -979,7 +1022,10 @@ impl Manager {
                         }
                     })
                     .and_then(|dev| MouseTask::open(dev, model, self.untested_saves));
-                changed |= self.install_mouse(result, info.path(), model, bluetooth.then(|| BLUETOOTH.to_string()));
+                // The serial number of a mouse on its cable or over Bluetooth is its own.
+                let serial = unit_serial(info.vendor_id(), info.product_id(), info.serial_number());
+                changed |=
+                    self.install_mouse(result, info.path(), model, bluetooth.then(|| BLUETOOTH.to_string()), serial);
             }
             // No mouse with a cable: look behind the receivers.
             Some(None) => {
@@ -1042,14 +1088,15 @@ impl Manager {
         changed
     }
 
-    /// Keeps the mouse that `result` opened, or its error. `via` describes the receiver for the log.
-    /// Returns `true` if the status changed.
+    /// Keeps the mouse that `result` opened, or its error. `via` describes the receiver for the log, `serial` is
+    /// the mouse's hashed serial number (see [`unit_serial`]). Returns `true` if the status changed.
     fn install_mouse(
         &self,
         result: Result<MouseTask>,
         path: &CStr,
         model: &'static MouseModel,
         via: Option<String>,
+        serial: Option<String>,
     ) -> bool {
         let mut slots = self.slots.lock_recover();
         let error = match result {
@@ -1075,7 +1122,10 @@ impl Manager {
                 }
                 slots.receiver_note = None;
                 slots.mouse_waiting = None;
-                slots.mouse = Some((Worker::spawn("perihub-mouse", task), mouse));
+                let worker = Worker::spawn("perihub-mouse", task);
+                let id = worker.id();
+                slots.mouse = Some((worker, mouse));
+                slots.keep_serial(id, serial);
                 slots.mouse_path = Some(path.to_owned());
                 None
             }
@@ -1242,7 +1292,8 @@ impl Manager {
                         task
                     });
                 let via = format!("{receiver}, slot {slot}, wireless id {wireless_id:04x}");
-                return self.install_mouse(result, &path, model, Some(via));
+                // The serial number here is the receiver's, not the mouse's: none.
+                return self.install_mouse(result, &path, model, Some(via), None);
             }
         }
         let mut slots = self.slots.lock_recover();
@@ -1372,7 +1423,8 @@ impl Manager {
             slots.direct.retain(|key, _| {
                 let there = direct.iter().any(|d| d.key == *key);
                 if !there {
-                    log::info!("Logitech device on its own USB connection gone ({})", key.to_string_lossy());
+                    // Not its path: on Windows the path of a Bluetooth LE device ends with the device's address.
+                    log::info!("Logitech device on its own USB connection gone");
                 }
                 there
             });
@@ -1623,6 +1675,8 @@ impl Manager {
             }
         }
         for worker in workers {
+            // A request that did not respond in time ends first: giving the lights back is not refused because of it.
+            worker.settle(RELEASE_SETTLE);
             let _ = if forget {
                 worker.call(|d| d.give_back_lights().map(|_| ()))
             } else {
@@ -1636,6 +1690,7 @@ impl Manager {
     pub fn release_logitech_for_read_only(&self) {
         let workers: Vec<_> = self.slots.lock_recover().logitech.values().map(|(w, _)| w.clone()).collect();
         for worker in workers {
+            worker.settle(RELEASE_SETTLE);
             let _ = worker.call(|d| d.give_back_for_read_only());
         }
     }
@@ -1740,7 +1795,10 @@ impl Manager {
         match result {
             Ok(task) => {
                 let info = task.info.clone();
-                slots.g300 = Some((device.path().to_owned(), Worker::spawn("perihub-g300", task), info));
+                let worker = Worker::spawn("perihub-g300", task);
+                let id = worker.id();
+                slots.g300 = Some((device.path().to_owned(), worker, info));
+                slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
                 slots.g300_error = None;
                 true
             }
@@ -1769,6 +1827,19 @@ impl Manager {
             .find(|(_, _, info)| info.key == key)
             .map(|(_, w, _)| w.clone())
             .ok_or(Error::NotConnected)
+    }
+
+    /// Every open device of another brand with this key, in the order of [`Manager::peripheral`] (which gives the first):
+    /// two units of one model have the same key.
+    pub fn peripherals_with_key(&self, key: &str) -> Vec<Worker<PeripheralTask>> {
+        let slots = self.slots.lock_recover();
+        slots.peripherals.iter().filter(|(_, _, info)| info.key == key).map(|(_, w, _)| w.clone()).collect()
+    }
+
+    /// The hashed serial number (see [`unit_serial`]) of the device open on the thread `connection`
+    /// ([`Worker::id`]), if it gave one. Never the serial number itself.
+    pub fn serial_of(&self, connection: u64) -> Option<String> {
+        self.slots.lock_recover().serials.get(&connection).cloned()
     }
 
     /// Keeps the status in step with what a device of another brand shows after a change.
@@ -1917,7 +1988,10 @@ impl Manager {
             match result {
                 Ok(task) => {
                     let info = task.info.clone();
-                    slots.peripherals.push((path.clone(), Worker::spawn("perihub-peripheral", task), info));
+                    let worker = Worker::spawn("perihub-peripheral", task);
+                    let id = worker.id();
+                    slots.peripherals.push((path.clone(), worker, info));
+                    slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
                     slots.peripheral_waiting.remove(&path);
                     slots.qmk_denied.remove(&path);
                     slots.peripheral_error = None;
@@ -2130,6 +2204,7 @@ impl Manager {
     pub fn release_corsair(&self) {
         let workers: Vec<_> = self.slots.lock_recover().corsair.iter().map(|(_, w, _)| w.clone()).collect();
         for worker in workers {
+            worker.settle(RELEASE_SETTLE);
             if let Ok(info) = worker.call(|m| m.turn_off_lighting()) {
                 self.corsair_changed(&info);
             }
@@ -2386,6 +2461,44 @@ mod tests {
         // The panicked device's node is still there: nothing keeps it from being opened on the next pass.
         assert!(!open.iter().any(|(p, _, _)| p.as_c_str() == c"/dev/hidraw2"));
         assert!(forget_closed(&mut open, present).is_empty(), "nothing else to forget");
+    }
+
+    #[test]
+    fn a_serial_number_is_kept_hashed_and_only_when_it_tells_units_apart() {
+        let a = unit_serial(0x1532, 0x0084, Some("PM2023A1B2C3"));
+        // The first 16 hex digits of the SHA-256 of "perihub-unit:1532:0084:PM2023A1B2C3", never the serial itself.
+        assert_eq!(a.as_deref(), Some("7aae022555524a4b"));
+        assert_eq!(unit_serial(0x1532, 0x0084, Some(" PM2023A1B2C3 ")), a);
+        assert_ne!(unit_serial(0x1532, 0x0084, Some("PM2023A1B2C4")), a, "another unit");
+        assert_ne!(unit_serial(0x1532, 0x0085, Some("PM2023A1B2C3")), a, "the same serial on another model");
+        for none in [None, Some(""), Some("   "), Some("A1B"), Some("000000000000"), Some("1111"), Some(" FFFF ")] {
+            assert_eq!(unit_serial(0x1532, 0x0084, none), None, "{none:?}");
+        }
+    }
+
+    #[test]
+    fn sha256_gives_the_digests_of_its_standard() {
+        let hex = |d: [u8; 32]| d.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        assert_eq!(hex(sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        assert_eq!(hex(sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        // Two blocks, and a length that leaves no room for the padding in the first.
+        assert_eq!(
+            hex(sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+        assert_eq!(hex(sha256(&[b'a'; 1000])), "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+    }
+
+    #[test]
+    fn the_serial_numbers_of_closed_devices_are_forgotten() {
+        let mut slots = Slots::default();
+        let open = Worker::spawn("test-serial-open", Idle);
+        slots.keep_serial(open.id(), Some("aaaa".into()));
+        // Not held in a slot: forgotten at the next device opened.
+        slots.keep_serial(open.id() + 1000, None);
+        assert!(slots.serials.is_empty());
+        slots.keep_serial(open.id(), Some("aaaa".into()));
+        assert_eq!(slots.serials.get(&open.id()).map(String::as_str), Some("aaaa"));
     }
 
     #[test]
