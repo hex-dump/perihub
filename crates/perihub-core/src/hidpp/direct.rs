@@ -112,6 +112,31 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
+    // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
+    // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it.
+    DirectModel {
+        product_id: 0xC359,
+        name: "G915 X",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections
+    // (ff43/0602 id 11, ff43/0604 id 12), the same layout as the G815 and PRO K/DA. Kept closed on Linux
+    // (`typing: true`) until a Linux descriptor confirms whether interface 1 carries keyboard input.
+    DirectModel {
+        product_id: 0xC335,
+        name: "G910",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
 ];
 
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
@@ -407,6 +432,12 @@ mod tests {
         // Issue #253: the G515 LS TKL on its cable (the id is OpenRGB's): read only, on the G815's layout.
         let g515 = find(0xC355).unwrap();
         assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, false));
+        // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
+        let g915x = find(0xC359).unwrap();
+        assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, false));
+        // Issue #374: Windows report shows G910 HID++ (ff43) on interface 1; kept closed on Linux.
+        let g910 = find(0xC335).unwrap();
+        assert_eq!((g910.interface, g910.typing, g910.drive), (1, true, false));
     }
 
     #[test]

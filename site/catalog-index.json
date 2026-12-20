@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 355,
-    "records": 386,
-    "usb_ids": 434,
+    "models": 357,
+    "records": 388,
+    "usb_ids": 436,
     "brands": 15
   },
   "models": [
@@ -6007,6 +6007,81 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g910",
+      "brand": "Logitech",
+      "name": "G910",
+      "full_name": "Logitech G910",
+      "aliases": [],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g910.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c335"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c335"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915-x",
+      "brand": "Logitech",
+      "name": "G915 X",
+      "full_name": "Logitech G915 X",
+      "aliases": [
+        "G915X"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915-x.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c359"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c359"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]

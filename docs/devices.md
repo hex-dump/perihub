@@ -298,6 +298,8 @@ offered, and the connection refuses anything but reads. The test report has ever
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 👁 Read-only |
+| G915 X | `046d:c359` | interface 2 | 👁 Read-only |
+| G910 | `046d:c335` | — | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair
