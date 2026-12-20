@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### Changed
+- **EVision `320f:505b` keyboards with another firmware are only read, and their key table is read** ([#341](https://github.com/hex-dump/perihub/issues/341), [#220](https://github.com/hex-dump/perihub/issues/220)): two testers' 505b show lighting mode 0 (no source names a mode 0), a key table in a form no source describes (`20 00 29` where the documented form has `02 02 29`) and status ff for the colours per key. The test report counted all 128 keys as "not described"; compared entry by entry with the table of the Glorious GMMK TKL, it holds the same keys with other bytes (`20` for keys and modifiers, `30` for media, `a0` for Fn), so it now counts them ("105 keys, 2 empty, 7 modifiers, 5 media, 1 Fn …"). Such a table is never written, and a keyboard that has one is only read even when its mode is one the sources name. Mode 0 is shown as a mode no source names, and the colours per key say what came back ("answered a read … with status ff") instead of "unexpected response". On such a 505b PeriHub also tries, once, the capabilities read that OpenRGB's newer controller uses (and, if it answers, the profile in use and its header), and lists the answers: the same bytes would be a valid header of that controller's layout, and the next report tells which it is. Only reads are sent.
+
 ### Fixed
 - **Logitech keyboards** on USB now query wired polling rates when extended rates are available. The PRO Gaming Keyboard and PRO K/DA show the reported interval alongside its frequency. On Linux, PeriHub explains why it leaves shared keyboard input and control interfaces closed even when the system lists only part of the interface.
 - **Logitech PRO Gaming Keyboard** now shows its own name when it shares USB ID `046d:c339` with the PRO K/DA ([#365](https://github.com/hex-dump/perihub/issues/365)).
