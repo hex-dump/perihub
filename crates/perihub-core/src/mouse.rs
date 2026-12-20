@@ -1114,16 +1114,125 @@ impl MouseTask {
         Ok(sector)
     }
 
-    /// Saves every sector to a backup and returns its id and the sectors.
-    fn backup_all(&mut self, label: &str) -> Result<(String, Vec<Vec<u8>>)> {
-        let mut files = Vec::new();
-        for sector in 0..self.info.onboard.sector_count as u16 {
+    /// Reads every sector of the mouse's memory (`0..sector_count`) for backing up or comparing before
+    /// a restore.
+    ///
+    /// On some mice — observed on a G305 in issue #363 (`sector_count = 6`, 1 profile) — an unwritten
+    /// macro sector answers a read with HID++ `invalid argument (0x02)`, the same way the G305 answers
+    /// an unwritten profile list. A macro sector that is not the directory, not a profile sector, and
+    /// not referenced by any profile's macros may safely be recorded as blank (`0xFF`), which
+    /// [`restore_order`] already skips instead of writing back. Every directory, profile, and
+    /// referenced macro sector — and any other error on any sector — still fails the read.
+    fn read_memory_sectors(&mut self, action: &str) -> Result<Vec<Vec<u8>>> {
+        let count = self.info.onboard.sector_count as usize;
+        let size = self.sector_size();
+        let profile_count = self.profile_count() as usize;
+        let buttons = self.info.onboard.button_count as usize;
+
+        let mut sectors: Vec<Option<Vec<u8>>> = vec![None; count];
+        let strict_end = (profile_count + 1).min(count);
+        for (idx, slot) in sectors.iter_mut().enumerate().take(strict_end) {
+            let sector = idx as u16;
             let data = self
                 .dev
-                .read_sector(sector, self.sector_size())
-                .map_err(|e| save_read_error(e, &format!("backing up sector {sector}")))?;
-            files.push((format!("sector_{sector:04x}.bin"), data));
+                .read_sector(sector, size)
+                .map_err(|e| save_read_error(e, &format!("{action} sector {sector}")))?;
+            *slot = Some(data);
         }
+
+        let mut required: HashSet<u16> = (0..strict_end as u16).collect();
+        if let Some(dir) = sectors.first().and_then(|s| s.as_deref())
+            && profile::crc_is_valid(dir)
+        {
+            for addr in profile::directory_sectors(dir, profile_count) {
+                if (addr as usize) < count {
+                    required.insert(addr);
+                }
+            }
+        }
+        for &sector in &required {
+            let slot = &mut sectors[sector as usize];
+            if slot.is_none() {
+                let data = self
+                    .dev
+                    .read_sector(sector, size)
+                    .map_err(|e| save_read_error(e, &format!("{action} sector {sector}")))?;
+                *slot = Some(data);
+            }
+        }
+
+        // Only treat unreferenced macro sectors answering 0x02 as blank if every valid-CRC profile
+        // parsed cleanly, so a profile we could not parse never hides a macro reference.
+        let mut all_profiles_parsed = true;
+        let mut cache: HashMap<u16, Vec<u8>> = HashMap::new();
+        for (idx, data) in sectors.iter().enumerate() {
+            let sector = idx as u16;
+            if sector == 0 || !required.contains(&sector) {
+                continue;
+            }
+            let Some(raw) = data.as_deref() else { continue };
+            if !profile::crc_is_valid(raw) {
+                continue;
+            }
+            match ProfileSettings::parse(raw, buttons) {
+                Ok(settings) => {
+                    for (macro_sector, offset) in settings.macro_addresses() {
+                        required.insert(macro_sector as u16);
+                        let mut failed_sector = macro_sector as u16;
+                        match macros::sectors_used(
+                            |id| {
+                                required.insert(id);
+                                failed_sector = id;
+                                self.read_cached(&mut cache, id)
+                            },
+                            macro_sector,
+                            offset,
+                        ) {
+                            Ok(used) => {
+                                for s in used {
+                                    required.insert(s as u16);
+                                }
+                            }
+                            Err(e @ (Error::Hidpp(_) | Error::Hid(_) | Error::Timeout | Error::Unreachable)) => {
+                                return Err(save_read_error(e, &format!("{action} sector {failed_sector}")));
+                            }
+                            Err(_) => {}
+                        }
+                    }
+                }
+                Err(_) => all_profiles_parsed = false,
+            }
+        }
+
+        let mut out = Vec::with_capacity(count);
+        for (idx, existing) in sectors.into_iter().enumerate() {
+            let sector = idx as u16;
+            let data = if let Some(data) = existing {
+                data
+            } else if let Some(cached) = cache.remove(&sector) {
+                cached
+            } else {
+                match self.dev.read_sector(sector, size) {
+                    Ok(data) => data,
+                    Err(Error::Hidpp(HidppErrorCode(0x02))) if all_profiles_parsed && !required.contains(&sector) => {
+                        log::info!(
+                            "{action}: unreferenced macro sector {sector} answered invalid argument (0x02); treating as blank"
+                        );
+                        vec![0xFF; size as usize]
+                    }
+                    Err(e) => return Err(save_read_error(e, &format!("{action} sector {sector}"))),
+                }
+            };
+            out.push(data);
+        }
+        Ok(out)
+    }
+
+    /// Saves every sector to a backup and returns its id and the sectors.
+    fn backup_all(&mut self, label: &str) -> Result<(String, Vec<Vec<u8>>)> {
+        let sectors = self.read_memory_sectors("backing up")?;
+        let files: Vec<(String, Vec<u8>)> =
+            sectors.into_iter().enumerate().map(|(sector, data)| (format!("sector_{sector:04x}.bin"), data)).collect();
         let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
         let dir = write_backup(&self.model.backup_dir(), label, &refs)?;
         // The folder name only: the full path would put the user's name in the log file.
@@ -1433,9 +1542,7 @@ impl MouseTask {
             .map(|sector| config::read_backup_file(&device, id, &format!("sector_{sector:04x}.bin")))
             .collect::<Result<Vec<_>>>()?;
         check_backup(&backup, &onboard)?;
-        let current = (0..onboard.sector_count as u16)
-            .map(|sector| self.dev.read_sector(sector, onboard.sector_size))
-            .collect::<Result<Vec<_>>>()?;
+        let current = self.read_memory_sectors("reading current memory")?;
         let order = restore_order(&current, &backup, onboard.profile_count as usize);
         if order.contains(&0) {
             self.check_tested()?;
@@ -2049,6 +2156,9 @@ mod tests {
         refuses_switches: bool,
         /// Answers "invalid argument" to the start of every memory write.
         refuses_writes: bool,
+        /// Per-sector read error codes returned by `0x8100` function 5 (e.g. `0x02` for unwritten
+        /// sectors on a G305, or `0x04` for a hardware error). Cleared when the sector is written.
+        refused_sector_reads: HashMap<u16, u8>,
         /// Profile switches answered with an error.
         refused_switches: Vec<[u8; 2]>,
         /// The type and version of each feature in the feature table, from index 1 (0 0 if not given).
@@ -2134,6 +2244,7 @@ mod tests {
                 refuses_disabled_profiles: false,
                 refuses_switches: false,
                 refuses_writes: false,
+                refused_sector_reads: HashMap::new(),
                 refused_switches: Vec::new(),
                 table: Vec::new(),
                 name: "Test",
@@ -2312,6 +2423,9 @@ mod tests {
                 (feature::ONBOARD_PROFILES, 5) => {
                     let (sector, offset) =
                         (u16::from_be_bytes([p[0], p[1]]), u16::from_be_bytes([p[2], p[3]]) as usize);
+                    if let Some(&code) = self.refused_sector_reads.get(&sector) {
+                        return Err(code);
+                    }
                     let data = match self.user.get(sector as usize) {
                         Some(data) => data,
                         None => self.rom.get(&sector).ok_or(INVALID_ARGUMENT)?,
@@ -2340,6 +2454,7 @@ mod tests {
                     let data = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
                     if !self.forgets_writes {
                         self.user[sector as usize] = data;
+                        self.refused_sector_reads.remove(&sector);
                     }
                     self.written.push(sector);
                     if self.asleep_after_writes == Some(self.written.len()) {
@@ -4279,22 +4394,31 @@ mod tests {
         assert!(task.save_profile(1, &changed).unwrap_err().to_string().contains("polling interval 1 ms"));
         assert!(sim.lock().unwrap().written.is_empty());
         sim.lock().unwrap().user[1][10] ^= 1;
-        // Model a refusal while backing up the last advertised sector. Never skip it.
-        let last = sim.lock().unwrap().user.pop().unwrap();
-        let err = task.save_profile(1, &changed).unwrap_err().to_string();
-        assert!(err.contains("backing up sector 5: invalid argument (0x02)"), "{err}");
-        assert!(sim.lock().unwrap().written.is_empty());
-        assert!(!task.pending_undo_path().exists());
-        sim.lock().unwrap().user.push(last);
+        // #363 follow-up (build c42a27f): on the real G305, reading unwritten macro sectors 2..=5
+        // answers invalid argument (0x02). Unreferenced macro sectors answering 0x02 are recorded
+        // as blank in the backup so both saving and undoing succeed without touching sectors 2..=5.
+        for s in 2..6 {
+            sim.lock().unwrap().refused_sector_reads.insert(s, 0x02);
+        }
         let saved = task.save_profile(1, &changed).unwrap();
         assert_eq!(saved.profiles[0].settings.dpi_levels[1], 850);
         assert_eq!(saved.profiles[0].settings.report_rate_ms, 1);
         assert_eq!(sim.lock().unwrap().written, [1]);
 
-        // Undo puts 800 DPI and 1 ms back.
+        // Undo puts 800 DPI and 1 ms back even while sectors 2..=5 still answer 0x02.
         let undone = task.undo_last_write().unwrap();
         assert_eq!(undone.state.profiles[0].settings.dpi_levels[1], 800);
         assert_eq!(undone.state.profiles[0].settings.report_rate_ms, 1);
+        assert_eq!(sim.lock().unwrap().written, [1, 1]);
+
+        // Any error other than 0x02 on an unreferenced sector must still fail without writing.
+        sim.lock().unwrap().written.clear();
+        sim.lock().unwrap().refused_sector_reads.insert(5, 0x04);
+        let err = task.save_profile(1, &changed).unwrap_err().to_string();
+        assert!(err.contains("backing up sector 5: hardware error (0x04)"), "{err}");
+        assert!(sim.lock().unwrap().written.is_empty());
+        assert!(!task.pending_undo_path().exists());
+        sim.lock().unwrap().refused_sector_reads.insert(5, 0x02);
 
         // Unlisted rates (not in 0x8060 and not already in the profile) are still refused.
         for bad in [2, 4] {
@@ -4304,8 +4428,8 @@ mod tests {
             assert!(err.contains(&format!("polling interval {bad} ms")), "{err}");
         }
 
-        // A custom macro must pass the same rate check. This simulates the profile
-        // layout, not the separate firmware rejection reported in the issue comments.
+        // A custom macro can be saved when macro sectors were previously unwritten, and once a
+        // profile references sector 2, a 0x02 error reading sector 2 must fail the next backup.
         use crate::hidpp::macros::{MacroKind, MacroStep};
         let key = Macro {
             kind: MacroKind::Once,
@@ -4319,6 +4443,13 @@ mod tests {
         assert!(
             matches!(&saved.profiles[0].settings.buttons[5], ButtonAction::Macro { content: Some(m), .. } if m == &key)
         );
+        // Now profile 1 references sector 2: if sector 2 answers 0x02 during backup, refuse to save.
+        sim.lock().unwrap().written.clear();
+        sim.lock().unwrap().refused_sector_reads.insert(2, 0x02);
+        let err = task.save_profile(1, &changed).unwrap_err().to_string();
+        assert!(err.contains("backing up sector 2: invalid argument (0x02)"), "{err}");
+        assert!(sim.lock().unwrap().written.is_empty());
+        sim.lock().unwrap().refused_sector_reads.remove(&2);
         task.undo_last_write().unwrap();
 
         // Switching to the rate 0x8060 does list (8 ms) is accepted.
