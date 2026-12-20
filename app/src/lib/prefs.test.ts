@@ -47,11 +47,14 @@ beforeEach(() => {
   setTheme.mockClear();
   handlers.clear();
   delete window.__PERIHUB_SYSTEM_THEME__;
+  // jsdom 31.3+ provides matchMedia defaulting to prefers-color-scheme: light; start without one.
+  // @ts-expect-error cleared for tests that check the fallback without matchMedia
+  delete window.matchMedia;
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  // @ts-expect-error jsdom has none
+  // @ts-expect-error cleared for tests that check the fallback without matchMedia
   delete window.matchMedia;
 });
 
