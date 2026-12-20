@@ -11,9 +11,10 @@ anything to a device it does not recognize.
 | ✅ **Supported** | Tested on real hardware; see the report for the connection and features confirmed. |
 | 🧪 **Experimental** | Recognized, not tested yet. PeriHub reads it, and you can make experimental changes at your own risk (see each section). |
 | 👁 **Read-only** | Recognized, not tested yet. PeriHub reads it and changes nothing. |
+| **Depends on the memory format** | PeriHub checks the format reported by the mouse to determine its support level. |
+| **Recognized** | PeriHub identifies the device without sending commands. |
 
-A device moves up a level when its owner sends a test report: **Open test form** on its page in
-PeriHub opens the report on GitHub already filled in. For Logitech mice with onboard profiles the
+Use **Test my device** in the sidebar to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
 level follows the memory format the mouse reports, so one report moves up every mouse that uses
 the same format.
 
@@ -487,7 +488,8 @@ rivalcfg's own tests expect (616 reports compared).
 ## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
 
 The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
-the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental until someone tries one. The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
+the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental. On Windows the Apex 7 TKL returned firmware 4.16.6
+for both controllers but did not answer the brightness query ([issue #364](https://github.com/hex-dump/perihub/issues/364)). The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
 facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
 [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.

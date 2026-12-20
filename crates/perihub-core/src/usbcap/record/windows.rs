@@ -315,6 +315,7 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
                     usb_descriptors: None,
                     report_descriptors: request.report_descriptors,
                     others: Some(outcome.others),
+                    serial: None,
                 },
                 source: "USBPcap",
                 cut: outcome.cut,

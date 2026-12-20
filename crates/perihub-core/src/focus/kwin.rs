@@ -155,7 +155,8 @@ fn write_script() -> Result<PathBuf, &'static str> {
     };
     let path = dir.join("kwin-focus.js");
     fs::create_dir_all(&dir).and_then(|()| fs::write(&path, script())).map_err(|error| {
-        log::warn!("app profiles: KWin script not written to {}: {error}", dir.display());
+        // Not the folder: it is under /run/user/<uid>.
+        log::warn!("app profiles: KWin script not written: {error}");
         NO_FILE
     })?;
     Ok(path)

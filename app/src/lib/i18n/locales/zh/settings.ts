@@ -175,7 +175,7 @@ export default {
   "settings.wizard.hidden": "分享前隐藏：",
   "settings.wizard.hiddenList": " {list}。它们在下方显示为 [user]、[id hidden] 等。",
   "settings.wizard.nothingPrivate": "PeriHub 在此报告中未发现需要隐藏的私密内容。",
-  "settings.wizard.lead": "选择要测试的鼠标、键盘或接收器。PeriHub 会读取它并显示报告中包含的内容。然后“发送到 GitHub”会为你打开 issue，或者表单会在 GitHub 上打开；两者都需要一个免费的 GitHub 账户。在你按下“发送到 GitHub”或“提交”之前，不会发送任何内容。",
+  "settings.wizard.lead": "选择设备。PeriHub 会读取设置并显示报告。发送报告需要 GitHub 账号和你的确认。",
   "settings.wizard.looking": "正在查找设备…",
   "settings.wizard.noDevice": "PeriHub 未找到设备。如果你的设备已连接，请将其直接插到电脑上（不要通过集线器或扩展坞），并等待几秒钟。",
   "settings.wizard.devices": "设备",

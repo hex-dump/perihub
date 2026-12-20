@@ -10,6 +10,10 @@ The second (2026-11-30), after the tester tried every change, showed two effects
 expected, starlight and the colours per key (see "Starlight on the K/DA" and "0x8080 per-key lighting");
 `logitech-pro-kda-effects.json` replays its readings.
 
+The Windows transcript from [#365](https://github.com/hex-dump/perihub/issues/365) has the same USB ID and firmware
+as #40, but feature `0x0005` returns `PRO Gaming Keyboard`. PeriHub uses that exact name for this variant.
+The report rate read returned 1 ms (1000 Hz). The tester disputed the rate, so the actual rate remains unconfirmed.
+
 ## Sources
 
 - **The keyboard itself** ([issue #40](https://github.com/hex-dump/perihub/issues/40), PeriHub test builds on Windows,

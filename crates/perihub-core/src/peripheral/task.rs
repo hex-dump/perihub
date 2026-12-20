@@ -82,6 +82,10 @@ pub trait Driver: Send {
     /// Tells the driver which USB ids it drives, before the first read: for a driver that keeps a choice of the user
     /// per keyboard (such as the LED map of an EVision keyboard).
     fn identify(&mut self, _vendor_id: u16, _product_id: u16) {}
+    /// A known variant sharing a USB ID, identified by the first read.
+    fn model_variant(&self) -> Option<&'static str> {
+        None
+    }
     /// Where the protocol is documented, for the page and the test report.
     fn source(&self) -> &'static str;
     fn profiles(&self) -> u8;
@@ -222,12 +226,18 @@ impl PeripheralTask {
             driver.recall_first_reading(&first);
         }
         let reading = driver.read(&mut io)?;
+        let name = if let Some(variant) = driver.model_variant() {
+            io = io.with_device(format!("{} {variant}", who.brand));
+            variant.to_string()
+        } else {
+            who.name
+        };
         let info = PeripheralInfo {
             key: format!("{:04x}:{:04x}", who.vendor_id, who.product_id),
             vendor_id: who.vendor_id,
             product_id: who.product_id,
             brand: who.brand,
-            model: who.name,
+            model: name,
             kind: model.kind,
             source: driver.source(),
             tested: crate::confirmed::model_confirmed(who.vendor_id, model.product_ids),
@@ -467,6 +477,7 @@ impl PeripheralTask {
     /// if the device switched profile since, nothing is changed.
     pub fn change(&mut self, wanted: &Settings, save: bool, profile: Option<u8>) -> Result<PeripheralInfo> {
         crate::writes::refuse_if_read_only()?;
+        self.finish_waiting_undo();
         if !self.info.editable {
             return Err(Error::Invalid(match &self.info.problem {
                 Some(problem) => format!("nothing is changed on this device: {problem}"),
@@ -609,6 +620,20 @@ impl PeripheralTask {
         Ok(self.info.clone())
     }
 
+    /// A change found not kept when the device was opened in read-only mode waits with its mark (Opened::Waits): it is
+    /// undone once the mode is off, not only the next time the device is plugged in. Before the next change too, which
+    /// would write its own mark over this one, and then undo itself at once in its place. Tried once: an undo that
+    /// fails keeps its mark for the next opening, as at the opening.
+    fn finish_waiting_undo(&mut self) {
+        if self.info.pending_undo && self.io.granted() && !crate::writes::read_only() {
+            self.info.pending_undo = false;
+            self.finish_pending_undo();
+            // What the undo left: the memory now, as after the opening.
+            self.in_memory.clear();
+            self.note_memory();
+        }
+    }
+
     /// When the device is opened: a change that was neither kept nor undone is undone now.
     fn finish_pending_undo(&mut self) {
         let who = format!("{} {}", self.info.brand, self.info.model);
@@ -629,6 +654,7 @@ impl PeripheralTask {
 
 impl DeviceTask for PeripheralTask {
     fn tick(&mut self) -> Result<Duration> {
+        self.finish_waiting_undo();
         if self.undo.due() {
             log::warn!("a change to the {} was not kept: undoing it", self.info.model);
             if let Err(e) = self.undo_last_change() {

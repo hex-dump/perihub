@@ -66,7 +66,11 @@ for branch in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/orig
   merge_main_into "$branch" test || rc=$?
   case $rc in
     0) ;;
-    1) conflicts+=("$branch: $merge_why"); continue ;;
+    1)
+      base_date=$(git show -s --format=%cs "origin/$branch" 2>/dev/null || echo unknown)
+      conflicts+=("$branch (base $base_date): $merge_why")
+      continue
+      ;;
     3) skipped+=("$branch: $merge_why"); continue ;;
     *) failed+=("$branch: $merge_why"); continue ;;
   esac
@@ -84,4 +88,5 @@ for s in "${refreshed[@]}"; do echo "refreshed: $s"; done
 for s in "${skipped[@]}"; do echo "left as it is: $s"; done
 for s in "${conflicts[@]}"; do echo "NEEDS A PERSON: $s"; done
 for s in "${failed[@]}"; do echo "FAILED: $s"; done
+echo "summary: refreshed=${#refreshed[@]} skipped=${#skipped[@]} conflicts=${#conflicts[@]} failed=${#failed[@]}"
 [ ${#failed[@]} -eq 0 ]

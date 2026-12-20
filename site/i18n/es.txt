@@ -47,7 +47,7 @@ Alternativa a Logitech Gaming Software para ratones G | PeriHub
 Idioma
 
 @note
-<b>Nota:</b> PeriHub, es decir la aplicación, y el resto del sitio están en inglés. Esta página es la traducción fiel de la <a href="%%EN%%">página original en inglés</a>: los mismos datos, los mismos límites.
+<a href="%%EN%%">Página original en inglés</a>
 
 @copied
 Copiado
@@ -79,7 +79,7 @@ Menú
 @1e12a1dc Devices
 <a href="%%ROOT%%#devices">Dispositivos</a>
 
-@50805a62 Wanted: testers
+@a15a31d9 Help test
 <a href="%%ROOT%%help-test.html">Se buscan probadores</a>
 
 @f0ed56c1 Download

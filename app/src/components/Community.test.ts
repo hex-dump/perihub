@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ openSupportLink: vi.fn() }));
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import("../lib/api")>()), api }));
 
-import Support from "./Support.svelte";
+import Community from "./Community.svelte";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -12,16 +12,29 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Support", () => {
+describe("Community", () => {
   it("shows nothing but the entry until it is clicked", () => {
-    render(Support);
+    render(Community);
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByRole("button", { name: "Support me" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("button", { name: "Community" }).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("offers both links and opens them through the app", async () => {
-    render(Support);
-    await fireEvent.click(screen.getByRole("button", { name: "Support me" }));
+    render(Community);
+    await fireEvent.click(screen.getByRole("button", { name: "Community" }));
+    const discord = screen.getByRole("link", { name: /Join the Discord server/ });
+    const issues = screen.getByRole("link", { name: /Report a bug or request a device/ });
+    expect(discord.getAttribute("href")).toBe("https://discord.gg/ZPCj57N6VP");
+    expect(issues.getAttribute("href")).toBe("https://github.com/hex-dump/perihub/issues");
+    await fireEvent.click(discord);
+    expect(api.openSupportLink).toHaveBeenCalledWith("https://discord.gg/ZPCj57N6VP");
+    await fireEvent.click(issues);
+    expect(api.openSupportLink).toHaveBeenCalledWith("https://github.com/hex-dump/perihub/issues");
+  });
+
+  it("also offers the two ways to support the project", async () => {
+    render(Community);
+    await fireEvent.click(screen.getByRole("button", { name: "Community" }));
     const coffee = screen.getByRole("link", { name: /Buy me a coffee/ });
     const star = screen.getByRole("link", { name: /Star on GitHub/ });
     expect(coffee.getAttribute("href")).toBe("https://buymeacoffee.com/hexdump1");
@@ -33,8 +46,8 @@ describe("Support", () => {
   });
 
   it("closes with Escape", async () => {
-    render(Support);
-    await fireEvent.click(screen.getByRole("button", { name: "Support me" }));
+    render(Community);
+    await fireEvent.click(screen.getByRole("button", { name: "Community" }));
     await fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("link")).toBeNull();
   });
