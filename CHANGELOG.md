@@ -6,6 +6,10 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- **Logitech G915 X keyboard on USB (`046d:c359`), read-only** ([#377](https://github.com/hex-dump/perihub/issues/377)): added from the owner's Linux HID descriptor. Interface 2 carries only HID++ (`ff00/0001` and `ff00/0002`) with no typing, so PeriHub opens interface 2 on both Linux and Windows (with a matching udev rule) to read its firmware, features and lighting without sending writes.
+- **Logitech G910 keyboard on USB (`046d:c335`), read-only** ([#374](https://github.com/hex-dump/perihub/issues/374)): added from the owner's Windows HID descriptor (and libratbag's device list). PeriHub reads its HID++ collection (`ff43/0602` on interface 1) on Windows without sending writes, and keeps interface 1 closed on Linux until a Linux descriptor confirms whether keyboard typing shares that interface.
+
 ### Fixed
 - **Logitech keyboards** on USB now query wired polling rates when extended rates are available. The PRO Gaming Keyboard and PRO K/DA show the reported interval alongside its frequency. On Linux, PeriHub explains why it leaves shared keyboard input and control interfaces closed even when the system lists only part of the interface.
 - **Logitech PRO Gaming Keyboard** now shows its own name when it shares USB ID `046d:c339` with the PRO K/DA ([#365](https://github.com/hex-dump/perihub/issues/365)).

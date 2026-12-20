@@ -380,6 +380,16 @@
           "level": "read_only"
         },
         {
+          "name": "G915 X",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G910",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "G300",
           "kind": "mouse",
           "level": "supported"

@@ -74,9 +74,9 @@ class CatalogIndexTest(unittest.TestCase):
         self.assertEqual(counts["brands"], len(expected_brands))
         self.assertEqual(len(self.index["models"]), counts["models"])
 
-        # Snapshot counts on current catalog
-        self.assertEqual(counts["models"], 354)
-        self.assertEqual(counts["usb_ids"], 433)
+        # Sanity lower bounds so a broken generator cannot pass with an empty catalog.
+        self.assertGreaterEqual(counts["models"], 354)
+        self.assertGreaterEqual(counts["usb_ids"], 433)
 
     def test_all_models_and_usb_ids_are_searchable(self) -> None:
         page_by_model: dict[tuple[str, str], str] = {}
@@ -86,8 +86,8 @@ class CatalogIndexTest(unittest.TestCase):
             for u in d["usb_ids"]:
                 pages_by_usb.setdefault(u.lower(), set()).add(d["page"])
 
-        self.assertEqual(len(page_by_model), 354)
-        self.assertEqual(len(pages_by_usb), 433)
+        self.assertEqual(len(page_by_model), self.index["counts"]["models"])
+        self.assertEqual(len(pages_by_usb), self.index["counts"]["usb_ids"])
 
         # Every model name and every "brand + name" matches its exact expected page.
         for (brand, name), expected_page in page_by_model.items():

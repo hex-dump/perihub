@@ -33,6 +33,10 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
 | G815 keyboard, on its cable (#212) | `046d:c33f` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0006` (keyboard), `0001/0002` (mouse), `000c/0001`, `ff43/0602`, `ff43/0604` |
+| G915 X keyboard, on its cable (#377, Linux) | `046d:c359` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
+| | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
+| G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); Linux typing status unconfirmed, so kept closed on Linux |
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
 
 On Windows each collection has a path of its own, and a write to a collection whose descriptor has no
