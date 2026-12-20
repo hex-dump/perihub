@@ -72,6 +72,9 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08e", TAG+="uacc
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09a", TAG+="uaccess"
 # Logitech PRO X 2 DEX
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uaccess"
+# Logitech G309 LIGHTSPEED
+# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
+KERNEL=="hidraw*", KERNELS=="0005:046D:B03C.*", TAG+="uaccess"
 # Logitech G604
 # Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
 KERNEL=="hidraw*", KERNELS=="0005:046D:B024.*", TAG+="uaccess"

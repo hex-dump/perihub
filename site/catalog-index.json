@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 354,
-    "records": 385,
-    "usb_ids": 433,
+    "models": 355,
+    "records": 386,
+    "usb_ids": 434,
     "brands": 15
   },
   "models": [
@@ -4858,6 +4858,48 @@
           "usb_ids": [],
           "wireless_id": "4074",
           "transports": [
+            "lightspeed_receiver"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g309-lightspeed",
+      "brand": "Logitech",
+      "name": "G309 LIGHTSPEED",
+      "full_name": "Logitech G309 LIGHTSPEED",
+      "aliases": [
+        "G309LIGHTSPEED"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-g309-lightspeed.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40b1",
+        "046d:b03c",
+        "40b1",
+        "b03c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [],
+          "wireless_id": "40b1",
+          "bluetooth_id": "046d:b03c",
+          "transports": [
+            "bluetooth",
             "lightspeed_receiver"
           ],
           "linux": {

@@ -626,11 +626,12 @@ impl MouseTask {
     /// is written.
     fn read_extended(&mut self) -> Result<()> {
         let mut reads = ExtendedReads::read(&mut self.dev)?;
-        if ExtendedProfile::is_format(self.info.onboard.profile_format) {
+        let (buttons, format) = (self.info.onboard.button_count as usize, self.info.onboard.profile_format);
+        if ExtendedProfile::is_format(format) {
             for number in 1..=self.profile_count() {
                 let line = self
                     .read_profile_sector(number)
-                    .and_then(|sector| ExtendedProfile::parse(&sector, self.info.onboard.button_count as usize))
+                    .and_then(|sector| ExtendedProfile::parse(&sector, buttons, format))
                     .map(|profile| profile.summary(number));
                 match line {
                     Ok(line) => reads.profiles.push(line),
@@ -665,7 +666,8 @@ impl MouseTask {
     fn parse_profile(&self, sector: &[u8]) -> Result<ProfileSettings> {
         let buttons = self.info.onboard.button_count as usize;
         if ExtendedProfile::is_format(self.info.onboard.profile_format) {
-            Ok(ExtendedProfile::parse(sector, buttons)?.settings(self.info.over_radio()))
+            Ok(ExtendedProfile::parse(sector, buttons, self.info.onboard.profile_format)?
+                .settings(self.info.over_radio()))
         } else {
             ProfileSettings::parse(sector, buttons)
         }
@@ -2172,6 +2174,10 @@ mod tests {
         dpi_list: Vec<u8>,
         /// 0x2202 function 5.
         dpi_now: Vec<u8>,
+        /// 0x2202 function 1: the sensor, then what it has (bit 0 a Y axis, bit 1 a lift-off distance).
+        dpi_axes: Vec<u8>,
+        /// 0x8061 function 0: the bytes of the rate mask on the cable and through the receiver.
+        rate_masks: [u8; 2],
         /// The 0x8060 polling rate bitmask (0x8B = 1, 2, 4 and 8 ms).
         report_rate_mask: u8,
         /// The 0x8061 polling rate index in use, on the cable and through the receiver.
@@ -2253,6 +2259,8 @@ mod tests {
                 // 100 to 25600 DPI in steps of 50.
                 dpi_list: vec![0x00, 0x64, 0xE0, 0x32, 0x64, 0x00],
                 dpi_now: vec![0, 0x04, 0xB0, 0x03, 0x20, 0x04, 0xB0, 0x03, 0x20, 2],
+                dpi_axes: vec![0, 0, 3],
+                rate_masks: [0x0F, 0x7F],
                 report_rate_mask: 0x8B,
                 rate_in_use: [3, 4],
                 dpi_sensor: [800, 800],
@@ -2330,7 +2338,7 @@ mod tests {
                     vec![(id >> 8) as u8, id as u8, kind, version]
                 }
                 // Sensor 0 has an X and a Y axis and a lift-off distance.
-                (feature::EXTENDED_DPI, 1) => vec![0, 0, 3],
+                (feature::EXTENDED_DPI, 1) => self.dpi_axes.clone(),
                 // The same list on both axes, 13 bytes in each page.
                 (feature::EXTENDED_DPI, 2) => {
                     let mut page = vec![p[0], p[1], p[2]];
@@ -2340,7 +2348,7 @@ mod tests {
                 }
                 (feature::EXTENDED_DPI, 5) => self.dpi_now.clone(),
                 // On the cable up to 1000 Hz (bits 0 to 3), through the receiver up to 8000 Hz.
-                (feature::EXTENDED_REPORT_RATE, 0) => vec![0, if p[0] == 0 { 0x0F } else { 0x7F }],
+                (feature::EXTENDED_REPORT_RATE, 0) => vec![0, self.rate_masks[(p[0] != 0) as usize]],
                 (feature::EXTENDED_REPORT_RATE, 2) => vec![self.rate_in_use[(p[0] != 0) as usize]],
                 (feature::DEVICE_NAME, 0) => vec![self.name.len() as u8],
                 (feature::DEVICE_NAME, 1) => {
@@ -3468,6 +3476,179 @@ mod tests {
         let recorded = crate::replay::Transcript::from_json(text).unwrap();
         assert_eq!(recorded.access, crate::replay::Access::ReadOnly);
         crate::replay::tests::recorded_fixture("logitech-pro-x-2-dex.json", &recorded);
+    }
+
+    const G309: u16 = 0x40B1;
+
+    /// The feature table of the G309 in issue #338 (the factory and test features included).
+    const G309_FEATURES: &[u16] = &[
+        feature::ROOT,
+        0x0001,
+        0x0003,
+        0x0005,
+        0x1D4B,
+        0x0020,
+        0x0007,
+        0x0011,
+        0x1004,
+        0x2202,
+        0x8090,
+        0x8061,
+        0x8100,
+        0x8110,
+        0x1500,
+        0x00C3,
+        0x1802,
+        0x1803,
+        0x1807,
+        0x1817,
+        0x1805,
+        0x1830,
+        0x1875,
+        0x1890,
+        0x1891,
+        0x18A1,
+        0x1E00,
+        0x1E02,
+        0x1E22,
+        0x1602,
+        0x1EB0,
+        0x18B1,
+    ];
+    const G309_TABLE: &[(u8, u8)] = &[
+        (0x00, 2),
+        (0x00, 4),
+        (0x00, 3),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 5),
+        (0x00, 0),
+        (0x00, 2),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x70, 0),
+        (0x70, 1),
+        (0x70, 3),
+        (0x70, 0),
+        (0x60, 0),
+        (0x70, 0),
+        (0x70, 0),
+        (0x68, 9),
+        (0x68, 9),
+        (0x70, 0),
+        (0x40, 0),
+        (0x60, 0),
+        (0x70, 1),
+        (0x00, 0),
+        (0x70, 0),
+        (0x70, 0),
+    ];
+
+    /// A format 6 profile as the report of issue #338 describes the mouse: not in the report (no
+    /// sector was read), so made up from the layout of format 7, without the bunny-hop byte: 400,
+    /// 800, 1600 and 3200 DPI, 1000 Hz on both connections, six buttons.
+    fn g309_sector(name: &str) -> Vec<u8> {
+        let levels: Vec<(u16, u16, u8)> = [400, 800, 1600, 3200].iter().map(|&d| (d, d, 0)).collect();
+        let mut s = format7_sector(name, &levels, 3, 3);
+        s[37] = 0xFF; // no bunny-hop in format 6: whatever is there is not read
+        profile::write_crc(&mut s);
+        s
+    }
+
+    /// The G309 of issue #338 through its receiver. From its report: the features, the firmware, the
+    /// DPI list (100 to 12800 in steps of 50, then to 25600 in steps of 100: 383 values), no Y axis
+    /// and no lift-off distance, polling rates up to 1000 Hz, the memory (format 6, 5 profiles, 6
+    /// buttons, 10 sectors of 255 bytes). Made up: the unit id, the DPI now and the profiles.
+    fn g309() -> Sim {
+        let (memory, onboard) = g502_memory();
+        let onboard = OnboardInfo {
+            profile_count: 5,
+            rom_profile_count: 1,
+            button_count: 6,
+            sector_count: 10,
+            has_gshift: true,
+            has_dpi_shift: true,
+            ..onboard
+        };
+        let mut sim = Sim::new(memory, onboard).resized(255, 6);
+        sim.user.truncate(10);
+        sim.user[1..=5].fill(g309_sector(""));
+        sim.rom.insert(ROM_SECTOR_BASE + 1, sim.user[1].clone());
+        sim.features = G309_FEATURES;
+        sim.table = G309_TABLE.to_vec();
+        sim.name = "G309 LIGHTSPEED";
+        sim.device_info = vec![0x03, 0x12, 0x34, 0x56, 0x78, 0x00, 0x06, 0xB0, 0x3C, 0x40, 0xB1, 0, 0, 0, 0x01, 0];
+        sim.firmware = vec![
+            vec![1, b'B', b'L', b'2', 0x15, 0x00, 0x00, 0x09],
+            vec![5, 0, 0, 0, 0, 0, 0x01, 0x26],
+            vec![0, b'M', b'P', b'M', 0x34, 0x01, 0x00, 0x10],
+        ];
+        sim.dpi_axes = vec![0, 5, 8];
+        sim.dpi_list = vec![0x00, 0x64, 0xE0, 0x32, 0x32, 0x00, 0xE0, 0x64, 0x64, 0x00, 0x00, 0x00];
+        sim.dpi_now = vec![0, 0x06, 0x40, 0x03, 0x20];
+        sim.rate_masks = [0x0F, 0x0F];
+        sim.rate_in_use = [3, 3];
+        sim
+    }
+
+    #[test]
+    fn a_g309_is_read_through_its_extended_features_in_profile_format_6_and_nothing_is_changed() {
+        let (mut task, sim) = open_sim_through(g309(), G309, true, true);
+        assert_eq!(task.info.model, "G309 LIGHTSPEED");
+        // Format 6 is not one PeriHub writes: nothing is tested, nothing is writable, even asked to.
+        assert!(!task.info.verified && !task.info.writable && !task.info.writable_format && !task.info.experimental);
+        assert_eq!((task.info.dpi.min, task.info.dpi.max, task.info.dpi.list.len()), (100, 25600, 383));
+        let extended = task.info.extended.clone().unwrap();
+        // One axis and no lift-off distance: the DPI now is the X axis only.
+        let now = extended.dpi_now.unwrap();
+        assert_eq!((now.x, now.default_x, now.y, now.lod), (1600, 800, None, None));
+        assert_eq!(extended.dpi_y, None);
+        assert_eq!(extended.rates_wireless_hz, [125, 250, 500, 1000]);
+        assert_eq!(extended.rate_now_hz, Some(1000));
+        assert!(extended.errors.is_empty(), "{:?}", extended.errors);
+        // Format 6 has no bunny-hop: the line leaves it out, and says the layout is not checked yet.
+        assert_eq!(extended.profiles.len(), 5);
+        assert_eq!(
+            extended.profiles[0],
+            "Profile 1: DPI 400 800 1600 3200 (level 2 default, 1 shift; lift-off 0 0 0 0), polling 1000 Hz wireless / \
+             1000 Hz cable, timeouts 120 / 900 [format 6 layout, not checked against a mouse yet]"
+        );
+
+        let state = task.state().unwrap();
+        assert_eq!(state.current_dpi, 1600, "the DPI now, from 0x2202");
+        let settings = &state.profiles[0].settings;
+        assert_eq!(settings.dpi_levels, [400, 800, 1600, 3200]);
+        assert_eq!((settings.report_rate_hz, settings.report_rate_ms), (Some(1000), 1));
+        assert_eq!((settings.buttons.len(), settings.gshift_buttons.len()), (6, 6));
+        assert!(task.live().unwrap().current_dpi == 1600);
+
+        // Reads only: no change reaches the mouse, not even a profile switch or a DPI preview.
+        assert!(task.save_profile(1, settings).is_err());
+        assert!(task.set_active_profile(2).is_err());
+        assert!(task.preview_dpi(800).is_err());
+        let mouse = sim.lock().unwrap();
+        assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+        forget_test_files();
+    }
+
+    /// The replay test of the G309 (`tests/fixtures/transcripts`) holds what PeriHub records when it
+    /// opens a mouse that answers like the one of issue #338: run with PERIHUB_WRITE_TRANSCRIPTS=1
+    /// to write it again.
+    #[test]
+    fn the_replay_of_the_g309_is_what_perihub_records_of_it() {
+        let (task, _) = open_sim_through(g309(), G309, true, true);
+        assert_eq!(task.info.name, "G309 LIGHTSPEED");
+        let text = &task.info.transcript;
+        assert!(!text.contains("12 34 56 78"), "the unit id stays out of the transcript");
+        let recorded = crate::replay::Transcript::from_json(text).unwrap();
+        assert_eq!(recorded.access, crate::replay::Access::ReadOnly);
+        crate::replay::tests::recorded_fixture("logitech-g309.json", &recorded);
+        forget_test_files();
     }
 
     #[test]

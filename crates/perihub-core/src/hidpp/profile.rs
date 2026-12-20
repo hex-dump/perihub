@@ -401,10 +401,14 @@ fn put_button(slot: &mut [u8], action: &ButtonAction) -> Result<()> {
     Ok(())
 }
 
-/// Profile format 7 (PRO X 2 and PRO 2 mice), which PeriHub only reads. Offsets in bytes, from the
+/// Profile format 7 (PRO X 2 and PRO 2 mice) and format 6 (the G309), which PeriHub only reads. Offsets in bytes, from the
 /// layout libratbag's pull request #1676 (MIT) describes; see `docs/protocols/logitech-onboard-profiles.md`.
+/// Format 6 has the same layout without the bunny-hop byte (libratbag's issue #1572); nobody has checked that on a mouse
+/// that reports it yet, so its profiles are shown as read and marked as such in the test report.
 mod format7 {
     pub const FORMAT: u8 = 7;
+    /// The older format that has no bunny-hop byte.
+    pub const FORMAT_WITHOUT_BHOP: u8 = 6;
     pub const RATE_WIRELESS: usize = 0;
     pub const RATE_WIRED: usize = 1;
     pub const DEFAULT_DPI: usize = 2;
@@ -440,8 +444,10 @@ pub struct ExtendedProfile {
     pub default_dpi_index: u8,
     pub shift_dpi_index: u8,
     pub dpi: Vec<DpiLevel>,
-    /// The BHOP field: 0 when off; libratbag reads 10 to 100 as 100 ms to 1000 ms.
-    pub bhop: u8,
+    /// The BHOP field: 0 when off; libratbag reads 10 to 100 as 100 ms to 1000 ms. `None` in format 6, which has none.
+    pub bhop: Option<u8>,
+    /// The memory format the layout was read as (6 or 7).
+    pub format: u8,
     pub power_save: u16,
     pub power_off: u16,
     pub name: String,
@@ -460,12 +466,12 @@ fn rate_text(index: u8) -> String {
 }
 
 impl ExtendedProfile {
-    /// Whether this is the memory format that goes with this layout.
+    /// Whether this is a memory format that goes with this layout (7, or 6 without the bunny-hop byte).
     pub fn is_format(profile_format: u8) -> bool {
-        profile_format == format7::FORMAT
+        profile_format == format7::FORMAT || profile_format == format7::FORMAT_WITHOUT_BHOP
     }
 
-    pub fn parse(sector: &[u8], button_count: usize) -> Result<Self> {
+    pub fn parse(sector: &[u8], button_count: usize, profile_format: u8) -> Result<Self> {
         use format7 as f;
         check_layout(sector, button_count, f::LEDS + LED_LEN * LED_SLOTS + 2)?;
         let byte = |at: usize| sector[at];
@@ -492,7 +498,8 @@ impl ExtendedProfile {
             default_dpi_index: byte(f::DEFAULT_DPI),
             shift_dpi_index: byte(f::SHIFT_DPI),
             dpi,
-            bhop: byte(f::BHOP),
+            bhop: (profile_format != f::FORMAT_WITHOUT_BHOP).then(|| byte(f::BHOP)),
+            format: profile_format,
             power_save: word(f::POWER_SAVE),
             power_off: word(f::POWER_OFF),
             name: String::from_utf16_lossy(&name_units),
@@ -524,16 +531,18 @@ impl ExtendedProfile {
             self.dpi.iter().map(|l| if l.x == l.y { l.x.to_string() } else { format!("{}x{}", l.x, l.y) }).collect();
         let lods: Vec<String> = self.dpi.iter().map(|l| l.lod.to_string()).collect();
         let name = if self.name.is_empty() { String::new() } else { format!(" \"{}\"", self.name) };
+        let bhop = self.bhop.map_or_else(String::new, |bhop| format!("BHOP {bhop}, "));
+        // Format 6 is read with the layout of format 7: said, so that a report is compared with the official software.
+        let unchecked = if self.bhop.is_none() { " [format 6 layout, not checked against a mouse yet]" } else { "" };
         format!(
             "Profile {number}{name}: DPI {} (level {} default, {} shift; lift-off {}), polling {} wireless / {} cable, \
-             BHOP {}, timeouts {} / {}",
+             {bhop}timeouts {} / {}{unchecked}",
             levels.join(" "),
             self.default_dpi_index as u16 + 1,
             self.shift_dpi_index as u16 + 1,
             lods.join(" "),
             rate_text(self.rate_wireless),
             rate_text(self.rate_wired),
-            self.bhop,
             self.power_save,
             self.power_off,
         )
