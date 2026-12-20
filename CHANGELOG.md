@@ -8,6 +8,12 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### Fixed
 - **GitHub reports and device requests** — PeriHub prevents overlapping submissions of the same report, even if you reopen the panel. After a successful send, you can open the issue or send the report again after two seconds.
+- **Logitech keyboards** on USB now query wired polling rates when extended rates are available. The PRO Gaming Keyboard and PRO K/DA show the reported interval alongside its frequency. On Linux, PeriHub explains why it leaves shared keyboard input and control interfaces closed even when the system lists only part of the interface.
+- **Logitech PRO Gaming Keyboard** now shows its own name when it shares USB ID `046d:c339` with the PRO K/DA ([#365](https://github.com/hex-dump/perihub/issues/365)).
+- **Test my device** uses the polling rate reported by the current Logitech mouse connection when available. On a G502 X PLUS, the questionnaire showed the profile’s 1000 Hz even though the receiver reported 500 Hz ([#358](https://github.com/hex-dump/perihub/issues/358)).
+- **SteelSeries Apex keyboards** keep the reason brightness could not be read in device details and test reports after a refresh ([#364](https://github.com/hex-dump/perihub/issues/364)).
+- **Save test** skips the automatic undo test if the first change failed. It still checks and restores the original value without repeating a rejected change ([#363](https://github.com/hex-dump/perihub/issues/363)).
+- **G305** can keep a 1 ms interval already stored in the destination profile when the receiver lists only 8 ms. If the mouse rejects a backup read, the error now identifies the sector and saving stops.
 
 ## 0.15.0 — 2026-12-17
 

@@ -305,6 +305,7 @@ fn everything_is_read_as_documented_with_reads_only() {
     let details = &info.details;
     let detail = |label: &str| details.iter().find(|(l, _)| l == label).map(|(_, v)| v.clone()).unwrap();
     assert_eq!(detail("Name"), "PRO K/DA");
+    assert_eq!(detail("Polling interval (0x8060)"), "1 ms (1000 Hz)");
     assert!(detail("Saved in the keyboard").contains("Keys: Fixed colour, #ff0000"), "{details:?}");
     assert!(detail("Game mode").contains("up to 16 keys"));
     assert!(detail("Layout").starts_with("code 1"));
@@ -440,6 +441,18 @@ fn colours_per_key_go_out_as_very_long_reports_then_the_logo_effect() {
 }
 
 #[test]
+fn an_invalid_interval_does_not_turn_into_a_polling_rate() {
+    let s = state();
+    s.lock().unwrap().rate = 0;
+    let task = start(&s, "bad-rate", true);
+    assert!(task.info.problem.as_deref().unwrap().contains("0 ms"));
+    assert!(!task.info.editable);
+    assert_eq!(task.info.settings.polling_hz, None);
+    assert!(!task.info.details.iter().any(|(label, _)| label.starts_with("Polling interval")));
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
 fn polling_rate_and_fn_inversion_are_changed_and_read_back() {
     let s = state();
     let mut task = start(&s, "rate", true);
@@ -449,6 +462,7 @@ fn polling_rate_and_fn_inversion_are_changed_and_read_back() {
     let from = sent_count(&s);
     let info = task.change(&wanted, false, None).unwrap();
     assert_eq!((info.settings.polling_hz, info.settings.options[FN_SWAP_ID]), (Some(250), 1));
+    assert!(info.details.contains(&("Polling interval (0x8060)".into(), "4 ms (250 Hz)".into())));
     let changes: Vec<Vec<u8>> = changes_sent(&s, from).iter().map(|c| c[2..5].to_vec()).collect();
     assert_eq!(changes, [vec![RATE, f(2), 4], vec![FN_SWAP, f(1), 1]]);
     // A rate the keyboard does not list is refused before anything is sent.

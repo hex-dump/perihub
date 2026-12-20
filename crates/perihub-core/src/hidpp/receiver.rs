@@ -193,7 +193,7 @@ pub struct UnsupportedDevice {
     pub dpi_extended: Option<DpiCapabilities>,
     /// The polling rates it offers, in milliseconds (0x8060), if it has that feature.
     pub report_rates_ms: Vec<u8>,
-    /// The polling rates it offers through the receiver, in Hz (0x8061), if it has that feature.
+    /// The polling rates it offers on this connection, in Hz (0x8061), if it has that feature.
     pub report_rates_hz: Vec<u16>,
     /// Its onboard profile memory (0x8100), if it has one.
     pub onboard: Option<OnboardInfo>,
@@ -323,7 +323,8 @@ impl UnsupportedDevice {
             }
         }
         if rates_extended {
-            match dev.extended_report_rates(true) {
+            let wireless = dev.is_behind_receiver() || dev.is_over_bluetooth();
+            match dev.extended_report_rates(wireless) {
                 Ok((rates, _)) => device.report_rates_hz = rates,
                 Err(error) => failed("polling rates (0x8061)", error)?,
             }

@@ -137,6 +137,21 @@ describe("a Logitech keyboard's lighting", () => {
     expect(card.querySelectorAll("button:not(.note-chip), input, select").length).toBe(0);
   });
 
+  it.each([[0xc33f, "G815"], [0xc339, "PRO K/DA"]] as const)("keeps mixed interface %i closed even with a partial listing", async (product_id, name) => {
+    const usb = { ...keyboard, name, lighting: null, slot: 0xff, read_only: true,
+      read_errors: ["its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it"] };
+    await open({ device: usb, receiver: { ...receiver, product_id, direct: true, reachable: false, open_slots: [], unsupported: [usb] } });
+    expect(screen.getByText(/only shows information from the system/)).toBeTruthy();
+    expect(screen.getByText(/protect what you type/)).toBeTruthy();
+    expect(api.logitechLive).not.toHaveBeenCalled();
+  });
+
+  it("shows extended rates for a read-only USB keyboard (#146)", async () => {
+    const usb = { ...keyboard, name: "PRO X RAPID", slot: 0xff, lighting: null, read_only: true, report_rates_hz: [125, 1000, 2000] };
+    await open({ device: usb, receiver: { ...receiver, product_id: 0xc35b, direct: true, unsupported: [usb] } });
+    expect(screen.getByText("125 Hz, 1000 Hz, 2000 Hz")).toBeTruthy();
+  });
+
   // Issue #40: features that would let PeriHub drive the lights and change the DPI, on a device it only reads.
   it("offers nothing to change on a keyboard on its own USB connection", async () => {
     const ids = [0x8071, 0x8101, 0x2201];

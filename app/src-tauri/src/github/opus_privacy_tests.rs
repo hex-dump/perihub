@@ -52,7 +52,7 @@ fn logged() -> Vec<String> {
 
 fn no_secret_in(what: &str, text: &str) {
     for secret in SECRETS {
-        assert!(!text.contains(secret), "{secret} is in {what}: {text}");
+        assert!(!text.contains(secret), "GitHub credential found in {what}");
     }
 }
 
@@ -297,7 +297,7 @@ fn the_log_of_a_whole_session_has_no_secret() {
     let down = github(&format!("http://127.0.0.1:{port}"), Arc::new(Vault::default()));
     let _ = run(down.sign_in_start());
     let lines = logged();
-    assert!(lines.iter().any(|l| l.contains("GitHub: issue #42 created")), "the session logged nothing: {lines:?}");
+    assert!(lines.iter().any(|l| l.contains("GitHub: issue #42 created")), "missing issue creation log entry");
     for line in lines {
         no_secret_in("a log line", &line);
     }
@@ -323,7 +323,7 @@ fn every_request_goes_to_the_sign_in_endpoints_or_the_one_repository() {
     let issue = &seen[2];
     assert_eq!(issue.header("host").unwrap(), address.trim_start_matches("http://"));
     let sent: serde_json::Value = serde_json::from_str(&issue.body).unwrap();
-    assert_eq!(sent.as_object().unwrap().len(), 2, "only a title and a body: {sent}");
+    assert_eq!(sent.as_object().unwrap().len(), 2, "expected only a title and a body");
     // The token is asked for that one repository.
     let form: HashMap<String, String> = url::form_urlencoded::parse(seen[1].body.as_bytes()).into_owned().collect();
     assert_eq!(form["repository_id"], REPOSITORY_ID.to_string());
@@ -337,7 +337,11 @@ fn an_issue_post_is_never_replayed_on_redirect() {
     let vault = Arc::new(Vault::default());
     signed_in_with(&vault);
     let _ = run(github(&address, vault).create_issue("t", "b"));
-    assert_eq!(first.lock().unwrap()[0].header("authorization"), Some(format!("Bearer {TOKEN}").as_str()));
+    let expected = format!("Bearer {TOKEN}");
+    assert!(
+        first.lock().unwrap()[0].header("authorization") == Some(expected.as_str()),
+        "missing or incorrect authorization on the initial request"
+    );
     assert!(other.lock().unwrap().is_empty(), "the report followed a redirect to another server");
 }
 

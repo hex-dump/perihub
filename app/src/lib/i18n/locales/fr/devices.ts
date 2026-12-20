@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "Les touches montrent les couleurs lues sur le clavier.",
   "devices.kb.coloursSent": "Chaque touche montre la couleur envoyée par PeriHub.",
   "devices.kb.coloursShown": "Les touches montrent ce que PeriHub affiche sur le clavier.",
+  "devices.logitech.summaryClosed": "PeriHub affiche uniquement les informations du système.",
+  "devices.logitech.sharedKeyboard": "Sous Linux, les commandes et la saisie partagent un périphérique. PeriHub le laisse fermé pour protéger votre saisie. Modifier les permissions ne changera rien.",
   "devices.kb.coloursUnknown": "PeriHub ne peut pas lire les couleurs de ce clavier : les touches sont dessinées éteintes.",
   "devices.kb.drawing": "{name} : {size}, {layout}",
   "devices.kb.keyColour": "Couleur de {key}",

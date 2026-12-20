@@ -47,6 +47,14 @@ pub struct DirectModel {
     pub drive: bool,
 }
 
+impl DirectModel {
+    /// Linux shares a node across the interface. An incomplete list from hidapi
+    /// cannot override a known keyboard collection in its report descriptor.
+    pub(crate) fn carries_typing(&self, linux: bool, keyboard_on_path: bool) -> bool {
+        keyboard_on_path || (linux && self.typing)
+    }
+}
+
 /// The devices PeriHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
 ///
@@ -78,10 +86,8 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: true,
         drive: false,
     },
-    // Issue #212: the G815 on its cable. Its HID++ collections are 0xFF43 usages 0602 (20-byte reports) and 0604
-    // (64-byte) on interface 1 (OpenRGB's detection; g810-led claims interface 1 as well). A Linux log of a G815 (Manjaro
-    // forum) shows a keyboard input on interface 1, so it carries typing: closed on Linux (on Windows the HID++
-    // collection has a path of its own).
+    // Issue #212: the Linux descriptor confirms keyboard, mouse, consumer and both
+    // HID++ collections (ff43/0602 and ff43/0604) on interface 1.
     DirectModel {
         product_id: 0xC33F,
         name: "G815",
@@ -312,6 +318,7 @@ mod tests {
         feature::DEVICE_NAME,
         0x1B04,
         feature::COLOR_LED_EFFECTS,
+        feature::EXTENDED_REPORT_RATE,
     ];
 
     /// A keyboard on its cable that answers HID++ 2.0 at index 0xFF only, with long reports.
@@ -340,6 +347,8 @@ mod tests {
                 (Some(feature::DEVICE_NAME), 0) => vec![8],
                 (Some(feature::DEVICE_NAME), 1) => b"PRO K/DA".to_vec(),
                 (Some(feature::DEVICE_NAME), 2) => vec![0],
+                // Distinct masks make a receiver query on the USB cable visible.
+                (Some(feature::EXTENDED_REPORT_RATE), 0) => vec![0, if param == 0 { 0x0f } else { 0x03 }],
                 // Two zones: the keys (location 1) with off, fixed colour and colour cycle; the logo
                 // (location 2) with off and fixed colour.
                 (Some(feature::COLOR_LED_EFFECTS), 0) => vec![2],
@@ -392,12 +401,41 @@ mod tests {
             let model = crate::peripheral::find(LOGITECH, m.product_id).expect("has a driver");
             assert!(!crate::peripheral::opened_on_linux(model), "{}", m.name);
         }
-        // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
+        // Issue #212: the G815's HID++ collections are on interface 1; its Linux descriptor confirms typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
         // Issue #253: the G515 LS TKL on its cable (the id is OpenRGB's): read only, on the G815's layout.
         let g515 = find(0xC355).unwrap();
         assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, false));
+    }
+
+    #[test]
+    fn mixed_keyboard_interfaces_stay_closed_even_with_a_partial_listing() {
+        // Interface 1 descriptors from the Linux reports in #212 and #40.
+        for (model, hex, collections) in [
+            (
+                find(0xC33F).unwrap(),
+                "05010906a1010507190029e7150026e7007508951485018100c005010902a10185020901a10005091901291015002501951075018102050116018026ff7f751095020930093181061581257f7508950109388106050c0a380295018106c0c0050c0901a1018503150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
+                "0001/0006 (keyboard), 0001/0002, 000c/0001, ff43/0602, ff43/0604",
+            ),
+            (
+                CLOSED_ON_LINUX.iter().find(|m| m.product_id == 0xC339).unwrap(),
+                "05010906a1010507190029e7150026e7007508951485018100c0050c0901a1018502150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
+                "0001/0006 (keyboard), 000c/0001, ff43/0602, ff43/0604",
+            ),
+        ] {
+            let bytes = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+            assert!(
+                descriptor_lines(&[(model.interface, bytes)])[0].starts_with(&format!("interface 1: {collections};"))
+            );
+            assert!(model.carries_typing(true, false));
+            assert!(model.carries_typing(true, true));
+            assert!(model.carries_typing(false, true));
+            assert!(!model.carries_typing(false, false));
+        }
+        let rapid = find(0xC35B).unwrap();
+        assert!(!rapid.carries_typing(true, false));
+        assert!(rapid.carries_typing(true, true));
     }
 
     #[test]
@@ -494,7 +532,8 @@ mod tests {
         assert_eq!(device.device_info.as_deref(), Some("02 xx xx xx xx 00 08 c3 39 00 00 00 00 00 00 00"));
         assert_eq!(device.wireless_id, None, "no receiver transport");
         let ids: Vec<u16> = device.features.iter().map(|f| f.id).collect();
-        assert_eq!(ids, [0x0001, 0x0003, 0x0005, 0x1B04, 0x8070]);
+        assert_eq!(ids, [0x0001, 0x0003, 0x0005, 0x1B04, 0x8070, 0x8061]);
+        assert_eq!(device.report_rates_hz, [125, 250, 500, 1000]);
         let zones: Vec<(u16, Vec<u16>)> = device.led_zones.iter().map(|z| (z.location, z.effects.clone())).collect();
         assert_eq!(zones, [(1, vec![0x00, 0x01, 0x03]), (2, vec![0x00, 0x01])]);
         assert_eq!((device.battery, device.battery_reply.as_deref()), (None, None), "no battery on a cable");

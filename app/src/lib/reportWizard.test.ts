@@ -362,6 +362,23 @@ describe("questions", () => {
     expect(texts[4]).toContain("1000 Hz");
   });
 
+  it("uses the connection rate ahead of the stored profile rate on the G502 X PLUS (#358)", () => {
+    const polling = (rate_now_hz: number | null) => {
+      const plus: MouseInfo = {
+        ...mouse, model: "G502 X PLUS", receiver: true,
+        link: { receiver_id: 0xc547, slot: 1, wireless_id: 0x4099 },
+        extended: {
+          dpi_y: null, dpi_now: null, rates_wired_hz: [], rates_wireless_hz: [125, 250, 500, 1000],
+          rate_now_hz, raw: [], profiles: [], errors: [],
+        },
+      };
+      const p = probed(first({ mouse: plus }), { mouseState: state });
+      return questions(p).filter((q) => q.id === "polling").map((q) => q.text());
+    };
+    expect(polling(500)).toEqual([expect.stringContaining("500 Hz")]);
+    expect(polling(null)).toEqual([expect.stringContaining("1000 Hz")]);
+  });
+
   it("asks only about what it really has", () => {
     // Without the profiles, only the DPI in use and the battery.
     const live = { active_profile: 1, active_dpi_index: 0, current_dpi: 800, battery: { percent: 55, estimated: false, state: "discharging" } } as const;
