@@ -202,7 +202,7 @@
 {#if device && receiver && found}
   <ExperimentalNotice
     lead={experimental ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
-    summary={experimental ? t("devices.peripheral.summaryEditable") : t("devices.logitech.summaryReads")}
+    summary={experimental ? t("devices.peripheral.summaryEditable") : t(closed ? "devices.logitech.summaryClosed" : "devices.logitech.summaryReads")}
   >
     {#snippet actions()}
       <DeviceTestReport compact fields={(version, system) => receiverTest(receiver!, device!, version, system, live)} />
@@ -213,6 +213,8 @@
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
+    {:else if closed && device.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing"))}
+      {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
       {#if !open && device.read_errors.length}
@@ -356,7 +358,9 @@
           <dt>{t("devices.common.firmware")}</dt><dd>{device.firmware.join(", ") || t("devices.common.notRead")}</dd>
           <dt>HID++</dt><dd>{device.protocol}</dd>
           {#if device.dpi}<dt>{t("devices.logitech.dpiAccepts")}</dt><dd>{dpiText(device.dpi)}</dd>{/if}
-          {#if device.report_rates_ms.length}
+          {#if device.report_rates_hz?.length}
+            <dt>{t("devices.logitech.pollingRates")}</dt><dd>{device.report_rates_hz.map((hz) => `${hz} Hz`).join(", ")}</dd>
+          {:else if device.report_rates_ms.length}
             <dt>{t("devices.logitech.pollingRates")}</dt><dd>{device.report_rates_ms.map(reportRateLabel).join(", ")}</dd>
           {/if}
           {#if device.easy_switch}

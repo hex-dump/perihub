@@ -1,7 +1,7 @@
 //! SteelSeries Apex Pro (1038:1610), Apex 7 (1612), Apex 7 TKL (1618) and Apex 5 (161c): the first-generation
 //! protocol of the vendor collection on USB interface 1 (usage page ffc0). The protocol is in
 //! `docs/protocols/steelseries-apex.md`, from facts found in OpenRGB (GPL: no code copied) and, for the OLED
-//! display, apex-tux (Unlicense). Nobody has tried one with PeriHub.
+//! display, apex-tux (Unlicense). Windows reports: Apex Pro (#111) and Apex 7 TKL (#364).
 //!
 //! What it reads: the two firmware versions and the brightness. What it changes, as an experimental feature:
 //! the brightness (read back, backed up and undone like every other change), and, for the session only, the
@@ -198,18 +198,24 @@ fn request(bytes: &[u8]) -> [u8; OUTPUT_LEN] {
     report
 }
 
+enum BrightnessAccess {
+    Unknown,
+    Readable,
+    Unavailable(&'static str),
+}
+
 pub struct Apex {
     /// The firmware, read once: the keyboard and the LED controller.
     versions: Option<(String, Option<String>)>,
-    /// The keyboard answered the brightness read when it connected.
-    has_brightness: bool,
+    /// Keep the reason across refreshes without repeating an unanswered request.
+    brightness: BrightnessAccess,
     /// The colour of each group as it was sent: the keyboard cannot be asked what it shows. A group never sent is dark.
     groups: [Rgb; GROUPS.len()],
 }
 
 impl Apex {
     pub fn new(_: Params) -> Self {
-        Self { versions: None, has_brightness: false, groups: [Rgb::BLACK; GROUPS.len()] }
+        Self { versions: None, brightness: BrightnessAccess::Unknown, groups: [Rgb::BLACK; GROUPS.len()] }
     }
 
     fn ask(io: &mut Io, bytes: &[u8], answers: impl Fn(&[u8]) -> bool) -> Result<[u8; OUTPUT_LEN]> {
@@ -360,11 +366,12 @@ impl Driver for Apex {
         }
         let mut reading = Reading { firmware: Some(firmware), ..Default::default() };
         // The brightness is asked every time (the keys of the keyboard change it), once it answered.
-        if first || self.has_brightness {
+        let readable = matches!(self.brightness, BrightnessAccess::Readable);
+        if first || readable {
             match Self::ask(io, &[READ_BRIGHTNESS], |r| r[0] == READ_BRIGHTNESS) {
                 Ok(reply) => match brightness(&reply) {
                     Brightness::Level(level) => {
-                        self.has_brightness = true;
+                        self.brightness = BrightnessAccess::Readable;
                         reading.settings.leds =
                             vec![Led { mode: 0, brightness: Some(level * 10), color: Rgb::default() }];
                         reading.limits = Limits {
@@ -378,7 +385,7 @@ impl Driver for Apex {
                         };
                     }
                     Brightness::Unsupported => {
-                        details.push(("Brightness".into(), "not read: the keyboard says it has none".into()))
+                        self.brightness = BrightnessAccess::Unavailable("not read: the keyboard says it has none");
                     }
                     Brightness::Odd => {
                         reading.problem = Some(format!(
@@ -388,10 +395,13 @@ impl Driver for Apex {
                     }
                 },
                 // A keyboard that answered before and stops is gone: the manager opens it again when it is back.
-                Err(Error::Timeout) if self.has_brightness => return Err(Error::Timeout),
-                Err(Error::Timeout) => details.push(("Brightness".into(), "not read: no answer".into())),
+                Err(Error::Timeout) if readable => return Err(Error::Timeout),
+                Err(Error::Timeout) => self.brightness = BrightnessAccess::Unavailable("not read: no answer"),
                 Err(e) => return Err(e),
             }
+        }
+        if let BrightnessAccess::Unavailable(reason) = self.brightness {
+            details.push(("Brightness".into(), reason.into()));
         }
         reading.details = details;
         Ok(reading)
@@ -440,6 +450,7 @@ mod tests {
         led: &'static str,
         /// Does not answer at all.
         silent: bool,
+        ignore_brightness: bool,
         /// Ignores the brightness it is given.
         deaf: bool,
     }
@@ -454,6 +465,7 @@ mod tests {
             firmware: "1.2.3",
             led: "4.5.6",
             silent: false,
+            ignore_brightness: false,
             deaf: false,
         }))
     }
@@ -464,7 +476,7 @@ mod tests {
         FakeHid::new(move |req: &[u8]| {
             let mut s = state.lock().unwrap();
             assert_eq!(req.len(), OUTPUT_LEN, "{req:02x?}");
-            if s.silent {
+            if s.silent || (req[0] == READ_BRIGHTNESS && s.ignore_brightness) {
                 return Vec::new();
             }
             let mut answer = vec![0u8; OUTPUT_LEN];
@@ -635,6 +647,19 @@ mod tests {
     }
 
     #[test]
+    fn an_unanswered_brightness_read_stays_in_the_report_after_refresh() {
+        let s = state();
+        s.lock().unwrap().ignore_brightness = true;
+        let (mut task, hid) = open(&s, "brightness-timeout", true);
+        let before = hid.sent().len();
+        let refreshed = task.info().unwrap();
+        assert!(refreshed.details.contains(&("Brightness".into(), "not read: no answer".into())));
+        assert!(refreshed.settings.leds.is_empty() && refreshed.limits.leds.is_empty());
+        assert_eq!(hid.sent().len(), before);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
     fn a_keyboard_without_a_brightness_is_shown_without_one_and_keeps_its_colours() {
         let s = state();
         s.lock().unwrap().status = UNSUPPORTED;
@@ -645,7 +670,8 @@ mod tests {
         assert!(task.info.editable);
         // Read again by the refresh: no new request for the brightness.
         let before = hid.sent().len();
-        task.info().unwrap();
+        let details = task.info.details.clone();
+        assert_eq!(task.info().unwrap().details, details);
         assert_eq!(hid.sent().len(), before);
         task.set_blind(ALL_ID, &BlindValue::Color(RED)).unwrap();
         let _ = std::fs::remove_dir_all(task.backups());

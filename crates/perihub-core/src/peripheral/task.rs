@@ -82,6 +82,10 @@ pub trait Driver: Send {
     /// Tells the driver which USB ids it drives, before the first read: for a driver that keeps a choice of the user
     /// per keyboard (such as the LED map of an EVision keyboard).
     fn identify(&mut self, _vendor_id: u16, _product_id: u16) {}
+    /// A known variant sharing a USB ID, identified by the first read.
+    fn model_variant(&self) -> Option<&'static str> {
+        None
+    }
     /// Where the protocol is documented, for the page and the test report.
     fn source(&self) -> &'static str;
     fn profiles(&self) -> u8;
@@ -222,12 +226,18 @@ impl PeripheralTask {
             driver.recall_first_reading(&first);
         }
         let reading = driver.read(&mut io)?;
+        let name = if let Some(variant) = driver.model_variant() {
+            io = io.with_device(format!("{} {variant}", who.brand));
+            variant.to_string()
+        } else {
+            who.name
+        };
         let info = PeripheralInfo {
             key: format!("{:04x}:{:04x}", who.vendor_id, who.product_id),
             vendor_id: who.vendor_id,
             product_id: who.product_id,
             brand: who.brand,
-            model: who.name,
+            model: name,
             kind: model.kind,
             source: driver.source(),
             tested: crate::confirmed::model_confirmed(who.vendor_id, model.product_ids),

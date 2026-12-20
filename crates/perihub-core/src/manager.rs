@@ -442,8 +442,10 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         listed.sort();
         listed.dedup();
         let typing = |o: &DeviceInfo| {
-            same.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6)
-                || (model.typing && o.usage_page() == 0)
+            model.carries_typing(
+                cfg!(target_os = "linux"),
+                devices.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6),
+            )
         };
         let hidpp: Vec<&DeviceInfo> = same
             .iter()
@@ -459,13 +461,10 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
         collections.sort_by_key(|c| direct::try_order(c.usage_page(), c.usage()));
         let closed = if !collections.is_empty() {
             None
-        } else if hidpp.is_empty() && model.bluetooth {
-            // Over Bluetooth Linux has one node for the whole keyboard, which hidapi names after its first collection.
-            Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which PeriHub does not open".into())
-        } else if hidpp.is_empty() {
-            Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
-        } else {
+        } else if model.carries_typing(cfg!(target_os = "linux"), false) || !hidpp.is_empty() {
             Some("its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it".into())
+        } else {
+            Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         };
         let key = collections.first().map_or_else(|| d.path().to_owned(), |c| c.path().to_owned());
         let descriptors = interface_descriptors(&same);

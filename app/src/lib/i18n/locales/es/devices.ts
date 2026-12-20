@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "Las teclas muestran los colores leídos del teclado.",
   "devices.kb.coloursSent": "Cada tecla muestra el color que envía PeriHub.",
   "devices.kb.coloursShown": "Las teclas muestran lo que PeriHub muestra en el teclado.",
+  "devices.logitech.summaryClosed": "PeriHub solo muestra información del sistema.",
+  "devices.logitech.sharedKeyboard": "En Linux, los controles y la escritura comparten un dispositivo. PeriHub lo deja cerrado para proteger lo que escribes. Cambiar los permisos no sirve de ayuda.",
   "devices.kb.coloursUnknown": "PeriHub no puede leer los colores de este teclado, así que las teclas se dibujan apagadas.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Color de {key}",

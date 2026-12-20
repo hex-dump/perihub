@@ -405,6 +405,8 @@ export default {
   "settings.wizard.save.none": "Não há teste de salvamento para {name}: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "Enviar ao GitHub",
+  "settings.github.resend": "Enviar novamente",
+  "settings.github.uncertain": "O GitHub pode já ter recebido o relatório. Confira as issues no GitHub antes de enviá-lo novamente.",
   "settings.github.sending": "Enviando…",
   "settings.github.formInstead": "Abrir o formulário em vez disso",
   "settings.github.intro": "O PeriHub cria a issue no GitHub em seu nome, com exatamente o texto abaixo. Issues são públicas. Na primeira vez, você entra no GitHub com um código curto; depois disso o PeriHub só pode abrir issues no próprio repositório e nunca vê sua senha.",

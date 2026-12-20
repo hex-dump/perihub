@@ -691,9 +691,9 @@
     {/if}
   {/if}
   {@render preview()}
-  {#snippet byForm(primary: boolean)}
+  {#snippet byForm(primary: boolean, busy: boolean)}
     <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
-    <button type="button" class:primary disabled={!form} onclick={openForm}>
+    <button type="button" class:primary disabled={!form || busy} onclick={openForm}>
       {primary ? (paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")) : t("settings.github.formInstead")}
     </button>
   {/snippet}

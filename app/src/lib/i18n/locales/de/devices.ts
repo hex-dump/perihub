@@ -92,6 +92,8 @@ export default {
   "devices.kb.coloursRead": "Die Tasten zeigen die von der Tastatur gelesenen Farben.",
   "devices.kb.coloursSent": "Jede Taste zeigt die Farbe, die PeriHub sendet.",
   "devices.kb.coloursShown": "Die Tasten zeigen, was PeriHub auf der Tastatur anzeigt.",
+  "devices.logitech.summaryClosed": "PeriHub zeigt nur Angaben des Systems an.",
+  "devices.logitech.sharedKeyboard": "Unter Linux teilen sich Steuerung und Tastatureingaben ein Gerät. Zum Schutz deiner Eingaben öffnet PeriHub es nicht. Andere Berechtigungen helfen nicht.",
   "devices.kb.coloursUnknown": "PeriHub kann die Farben dieser Tastatur nicht lesen, daher sind die Tasten unbeleuchtet gezeichnet.",
   "devices.kb.drawing": "{name}: {size}, {layout}",
   "devices.kb.keyColour": "Farbe von {key}",

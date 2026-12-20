@@ -31,7 +31,12 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | PRO X RAPID keyboard, on its cable | `046d:c35b` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
-| G815 keyboard, on its cable (issue #212, not seen by PeriHub yet) | `046d:c33f` | 1 | `ff43/0602` (20-byte reports) and `ff43/0604` (64-byte) from OpenRGB's detection; g810-led claims the same interface 1 to send its `11` reports. **A keyboard too**: a Linux log of a G815 (Manjaro forum, "Message about keyboard constantly pops up in journalctl") shows `hid-generic 0003:046D:C33F.10B3: input,hiddev98,hidraw6: USB HID v1.11 Keyboard` on `usb-…-6/input1`, with the input devices "Logitech G815 RGB MECHANICAL GAMING KEYBOARD Keyboard" and "… Mouse" on `1-6:1.1`: interface 1 has a keyboard collection and one hidraw node (so, on Linux, the typing) |
+| G815 keyboard, on its cable (#212) | `046d:c33f` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0006` (keyboard), `0001/0002` (mouse), `000c/0001`, `ff43/0602`, `ff43/0604` |
+| G915 X keyboard, on its cable (#377, Linux) | `046d:c359` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
+| | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
+| G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); Linux typing status unconfirmed, so kept closed on Linux |
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
 
 On Windows each collection has a path of its own, and a write to a collection whose descriptor has no
@@ -43,12 +48,13 @@ of the interface in turn, those known to carry the long report first (`ff43/0602
 `ff43` before `ff00`, the higher usage first, and keeps the first where the device answers. Solaar does something similar on Windows: it asks each collection for an input report `10` of
 7 bytes and `11` of 20 bytes, and takes those that have them as short and long HID++ collections.
 
-On Linux one hidraw node holds every collection of an interface, so the HID++ collections of interface 1
-of the PRO K/DA come with what is typed on that keyboard. PeriHub never opens a node that carries a
-keyboard's typing: a collection whose path is shared with a keyboard collection (`0001/0006`) is
-skipped, and on a model marked as such in the table a collection whose usage hidapi could not read
-(usage page 0) is skipped too. The udev rule leaves that keyboard closed. On Windows the HID++
-collection is opened on its own, and the keyboard's collections are never opened.
+The Linux reports for the [G815](https://github.com/hex-dump/perihub/issues/212#issuecomment-7854805901)
+and [PRO K/DA](https://github.com/hex-dump/perihub/issues/40#issuecomment-7852145371) confirm that
+interface 1 carries keyboard input alongside HID++. PeriHub can read descriptors from sysfs without opening
+the device. Linux [hidraw reads](https://docs.kernel.org/hid/hidraw.html) deliver input reports for the node.
+Changing udev permissions or discarding keyboard reports after reading would still expose typing to the app.
+A safe control path would need to isolate HID++ before delivery to userspace. PeriHub skips known mixed
+interfaces even when hidapi omits the keyboard collection, and always rejects a shared keyboard path.
 
 Over Bluetooth Low Energy there is no USB interface number: the system lists each collection with a path of its own
 on Windows, and the HID++ one (`ff43/0202`, only the long report) is opened like a Bluetooth mouse's
@@ -86,6 +92,7 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 | `1004`, `1000`, `1001` | 1, 0, 0 | the battery, whichever the device has, with its reply as it came |
 | `8070` colour LED effects | 0 zone count, 1 zone info, 2 effect info | the zones, their location and the effects each offers |
 | `8040`, `8071`, `8081`, `4540` | the reads of [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md) | brightness, zones and effects, startup effect, light timers, who drives the lights, per-key bitmap, layout |
+| `8061` extended report rate | 0 | rates for this connection, selector 0 on USB and 1 on wireless, only if advertised |
 | `2201`, `8060`, `8100` | 1; 0; 0 | DPI range, polling rates, onboard memory description, if listed |
 | `1814`, `1982` | 0; 0 and 2 | the hosts and the backlight, see [logitech-keyboard-state.md](logitech-keyboard-state.md) |
 

@@ -20,7 +20,7 @@ const draft = { form: "test" as const, title: "Test report: ASUS ROG Keris", bod
 const fallback = createRawSnippet((primary: () => boolean) => ({
   render: () => `<button type="button">${primary() ? "Open the form" : "Open the form instead"}</button>`,
 }));
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const settle = () => vi.advanceTimersByTimeAsync(0);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 /** A promise the test resolves or rejects when it wants. */
@@ -32,6 +32,7 @@ function later<T>() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.clearAllMocks();
   api.githubStatus.mockResolvedValue({ configured: true, signed_in: false, remembered: false });
   api.githubSignInStart.mockResolvedValue({ user_code: "WDJB-MJHT", verification_uri: "https://github.com/login/device", expires_in: 900 });
@@ -41,7 +42,11 @@ beforeEach(() => {
   api.copyText.mockResolvedValue(undefined);
   api.githubCreateIssue.mockResolvedValue({ number: 312, url: "https://github.com/hex-dump/perihub/issues/312" });
 });
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+});
 
 describe("Send to GitHub", () => {
   it("shows exactly what is sent, then the code to type, then the issue made", async () => {
@@ -67,6 +72,75 @@ describe("Send to GitHub", () => {
     expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
     await click("Open issue #312");
     expect(api.githubOpenIssue).toHaveBeenCalledWith(312);
+  });
+
+  it("blocks back-to-back clicks but allows an intentional resend after two seconds", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    render(GithubSend, { props: { draft, fallback } });
+    await settle();
+    const button = screen.getByRole("button", { name: "Send to GitHub" });
+    button.click();
+    button.click();
+    await settle();
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
+    const resend = screen.getByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    expect(resend.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(1999);
+    resend.click();
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resend.disabled).toBe(false);
+    api.githubCreateIssue.mockResolvedValueOnce({ number: 313, url: "https://github.com/hex-dump/perihub/issues/313" });
+    await click("Send again");
+    await settle();
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Open issue #313" })).toBeTruthy();
+  });
+
+  it("shares a pending POST across panels and keeps its result after the guard expires", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    const post = later<{ number: number; url: string }>();
+    api.githubCreateIssue.mockReturnValueOnce(post.promise);
+    const view = render(GithubSend, { props: { draft, fallback } });
+    await settle();
+    await click("Send to GitHub");
+    await settle();
+    view.unmount();
+    render(GithubSend, { props: { draft: { ...draft }, fallback } });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((screen.getByRole("button", { name: "Sending…" }) as HTMLButtonElement).disabled).toBe(true);
+    await click("Sending…");
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
+    post.resolve({ number: 314, url: "https://github.com/hex-dump/perihub/issues/314" });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(screen.getByRole("button", { name: "Open issue #314" })).toBeTruthy();
+  });
+
+  it("does not automatically retry a lost response and warns before another send", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    api.githubCreateIssue.mockRejectedValueOnce({ code: "network", detail: "timeout" });
+    render(GithubSend, { props: { draft, fallback } });
+    await settle();
+    await click("Send to GitHub");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toContain("may already have received");
+    await click("Send to GitHub");
+    await settle();
+    expect(api.githubCreateIssue).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a successful sign-in arriving after cancellation", async () => {
+    const wait = later<void>();
+    api.githubSignInWait.mockReturnValue(wait.promise);
+    render(GithubSend, { props: { draft, fallback } });
+    await settle();
+    await click("Send to GitHub");
+    await settle();
+    await click("Cancel");
+    wait.resolve();
+    await settle();
+    expect(api.githubCreateIssue).not.toHaveBeenCalled();
   });
 
   it("asks for a new code when GitHub no longer takes the sign-in (revoked token)", async () => {

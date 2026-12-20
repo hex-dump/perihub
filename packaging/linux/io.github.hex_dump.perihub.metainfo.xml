@@ -139,6 +139,7 @@
     <modalias>usb:v046DpC24Ad*</modalias>
     <modalias>usb:v046DpC24Ed*</modalias>
     <modalias>usb:v046DpC332d*</modalias>
+    <modalias>usb:v046DpC359d*</modalias>
     <modalias>usb:v046DpC35Bd*</modalias>
     <modalias>usb:v046DpC539d*</modalias>
     <modalias>usb:v046DpC53Ad*</modalias>
@@ -444,6 +445,11 @@
   </provides>
 
   <releases>
+    <release version="0.16.0" date="2026-12-20">
+      <description>
+        <p>PeriHub 0.16.0 adds read-only support for the Logitech G309 LIGHTSPEED, G915 X and G910, reads the alternate key table of EVision 320f:505b keyboards, and fixes G305 profile saving and undo with 1 ms intervals and unwritten macro sectors. It also prevents duplicate GitHub report submissions, distinguishes the Logitech PRO Gaming Keyboard from the PRO K/DA, uses the active connection polling rate in Test my device, and keeps SteelSeries Apex brightness diagnostics across refreshes.</p>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-12-17">
       <description>
         <p>PeriHub 0.15.0 introduces a redesigned desktop interface, Simplified Chinese and a shared device search for the app and website. You can check the support level of a specific hardware revision and review interrupted tests before restoring settings.</p>
