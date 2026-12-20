@@ -1,3 +1,27 @@
+<script module lang="ts">
+  import { SvelteMap } from "svelte/reactivity";
+  import type { SendState } from "../lib/githubSend";
+
+  // Closing a panel cannot cancel a POST already on the wire. Share its progress
+  // with any panel reopened for the same payload. Never persist report contents.
+  const RESEND_DELAY = 2000;
+  class Submission {
+    state = $state<SendState | null>(null);
+    error = $state<string | null>(null);
+    cancelled = false;
+    readonly key: string;
+
+    constructor(key: string) {
+      this.key = key;
+    }
+
+    release() {
+      if (pending.get(this.key) === this) pending.delete(this.key);
+    }
+  }
+  const pending = new SvelteMap<string, Submission>();
+</script>
+
 <script lang="ts">
   // "Send to GitHub": the issue goes to PeriHub's repository in the user's name, after a sign-in with a code typed on
   // github.com (the first time, or when GitHub no longer takes the old one). The page's own way, the form in the
@@ -7,13 +31,13 @@
   import { api, type GithubIssue } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import { copyText } from "../lib/clipboard";
-  import { errorCode, fitsIssue, githubErrorText, sendToGithub, type IssueDraft, type SendState } from "../lib/githubSend";
+  import { errorCode, fitsIssue, githubErrorText, sendToGithub, type IssueDraft } from "../lib/githubSend";
 
   interface Props {
     /** The issue exactly as it is sent; null while it is not ready. */
     draft: IssueDraft | null;
     /** The page's way through the form. `primary`: it is the only way here, so it is the main button. */
-    fallback: Snippet<[primary: boolean]>;
+    fallback: Snippet<[primary: boolean, busy: boolean]>;
     /** The text of the issue shown open from the start (a page with no other preview of it). */
     previewOpen?: boolean;
     /** Whether sending from the app is possible here, for the page's own notices. */
@@ -25,13 +49,22 @@
 
   let { draft, fallback, previewOpen = false, available = $bindable(false), onsent }: Props = $props();
   let configured = $state<boolean | null>(null);
-  let sendState = $state<SendState | null>(null);
+  const key = $derived(draft ? JSON.stringify([draft.title, draft.body]) : "");
+  let last = $state.raw<Submission | null>(null);
+  const active = $derived(pending.get(key));
+  const submission = $derived(active ?? (last?.key === key ? last : null));
+  const sendState = $derived(submission?.state);
+  // Keep the result visible here after the shared double-click guard expires.
+  $effect(() => {
+    if (active) last = active;
+  });
+  let own: Submission | undefined;
   let error = $state<string | null>(null);
   let copied = $state(false);
   let alive = true;
 
   const fits = $derived(draft ? fitsIssue(draft) : false);
-  const busy = $derived(sendState !== null && sendState.kind !== "sent");
+  const busy = $derived(active !== undefined);
   const sent = $derived(sendState?.kind === "sent" ? sendState.issue : null);
   $effect(() => {
     available = configured === true && fits;
@@ -46,29 +79,43 @@
       );
   });
 
-  // Leaving the page ends a sign-in that waits for the code.
   onDestroy(() => {
     alive = false;
-    if (sendState?.kind === "code") api.githubSignInCancel().catch(() => {});
+    if (own?.state?.kind === "code" || own?.state?.kind === "checking") cancel(own);
   });
 
   async function send() {
-    if (!draft) return;
+    if (!draft || pending.has(key)) return;
+    const attempt = new Submission(key);
+    own = attempt;
+    pending.set(key, attempt);
     error = null;
+    let issue: GithubIssue;
     try {
-      const issue = await sendToGithub($state.snapshot(draft), api, (s) => alive && (sendState = s));
-      onsent?.(issue);
+      issue = await sendToGithub($state.snapshot(draft), api, (state) => {
+        // A cancelled sign-in can still resolve while the next attempt is starting.
+        if (attempt.cancelled || (!alive && state.kind === "code")) throw { code: "cancelled" };
+        attempt.state = state;
+      });
     } catch (e) {
-      if (!alive) return;
-      sendState = null;
-      // Cancelled here: nothing to say.
-      if (errorCode(e) !== "cancelled") error = githubErrorText(e);
+      if (attempt.cancelled) return;
+      const code = errorCode(e);
+      const uncertain = attempt.state?.kind === "sending" && (code === "network" || code === "github");
+      attempt.state = null;
+      if (code !== "cancelled") attempt.error = uncertain ? t("settings.github.uncertain") : githubErrorText(e);
+      if (uncertain) setTimeout(() => attempt.release(), RESEND_DELAY);
+      else attempt.release();
+      return;
     }
+    setTimeout(() => attempt.release(), RESEND_DELAY);
+    if (alive) onsent?.(issue);
   }
 
-  function cancel() {
-    api.githubSignInCancel().catch(() => {});
-    sendState = null;
+  function cancel(attempt: Submission) {
+    attempt.cancelled = true;
+    if (attempt.state?.kind === "code") api.githubSignInCancel().catch(() => {});
+    attempt.state = null;
+    attempt.release();
   }
 
   async function copyCode(code: string) {
@@ -88,7 +135,7 @@
 {#if configured === null}
   <!-- Asked at once; nothing to show for that moment. -->
 {:else if !configured || !draft}
-  {@render fallback(true)}
+  {@render fallback(true, false)}
 {:else}
   <div class="col send">
     <div class="notice info">{t("settings.github.intro")}</div>
@@ -102,7 +149,7 @@
     </details>
     {#if !fits}
       <div class="notice warn">{t("settings.github.error.tooLong")}</div>
-      {@render fallback(true)}
+      {@render fallback(true, false)}
     {:else}
       {#if sendState?.kind === "code"}
         <div class="card col code-card" role="status">
@@ -113,12 +160,12 @@
               {copied ? t("settings.testReport.copied") : t("settings.github.code.copy")}
             </button>
             <button type="button" onclick={openDevicePage}>{t("settings.github.code.open")}</button>
-            <button type="button" onclick={cancel}>{t("settings.github.cancel")}</button>
+            <button type="button" onclick={() => active && cancel(active)}>{t("settings.github.cancel")}</button>
           </div>
           <span class="small muted">{t("settings.github.code.waiting")}</span>
         </div>
       {/if}
-      {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+      {#if error || submission?.error}<div class="notice error" role="alert">{error ?? submission?.error}</div>{/if}
       {#if sent}
         <div class="notice ok row wrap" role="status">
           <span class="grow">{t("settings.github.sent", { number: sent.number })}</span>
@@ -126,12 +173,16 @@
         </div>
       {/if}
       <div class="row wrap actions">
-        {#if !sent}
-          <button type="button" class="primary" disabled={busy} onclick={send}>
-            {sendState?.kind === "sending" || sendState?.kind === "checking" ? t("settings.github.sending") : t("settings.github.send")}
-          </button>
-        {/if}
-        {@render fallback(false)}
+        <button
+          type="button"
+          class="primary"
+          disabled={busy}
+          onclick={send}
+          onkeydown={(e) => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+        >
+          {sent ? t("settings.github.resend") : busy ? t("settings.github.sending") : t("settings.github.send")}
+        </button>
+        {@render fallback(false, busy)}
       </div>
     {/if}
   </div>

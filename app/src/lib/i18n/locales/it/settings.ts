@@ -405,6 +405,8 @@ export default {
   "settings.wizard.save.none": "Per {name} non c'è una prova di salvataggio: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "Invia a GitHub",
+  "settings.github.resend": "Reinvia",
+  "settings.github.uncertain": "GitHub potrebbe aver già ricevuto il report. Controlla le issue su GitHub prima di reinviarlo.",
   "settings.github.sending": "Invio…",
   "settings.github.formInstead": "Apri invece il modulo",
   "settings.github.intro": "PeriHub apre la issue su GitHub a tuo nome, con esattamente il testo qui sotto. Le issue sono pubbliche. La prima volta accedi a GitHub con un codice breve; da quel momento PeriHub può solo aprire issue nel proprio repository e non vede mai la tua password.",

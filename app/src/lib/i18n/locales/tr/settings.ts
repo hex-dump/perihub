@@ -403,6 +403,8 @@ export default {
   "settings.wizard.save.none": "{name} için kaydetme testi yok: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "GitHub'a gönder",
+  "settings.github.resend": "Yeniden gönder",
+  "settings.github.uncertain": "GitHub bu raporu zaten almış olabilir. Yeniden göndermeden önce GitHub üzerindeki sorunları kontrol edin.",
   "settings.github.sending": "Gönderiliyor…",
   "settings.github.formInstead": "Bunun yerine formu aç",
   "settings.github.intro": "PeriHub, aşağıdaki metnin tam aynısıyla GitHub'da senin adına bir issue açar. Issue'lar herkese açıktır. İlk seferde kısa bir kodla GitHub'a giriş yaparsın; sonrasında PeriHub yalnızca kendi deposunda issue açabilir ve parolanı asla görmez.",
