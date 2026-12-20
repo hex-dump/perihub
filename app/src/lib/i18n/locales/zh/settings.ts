@@ -401,6 +401,8 @@ export default {
   "settings.wizard.save.none": "{name} 没有保存测试：{why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "发送到 GitHub",
+  "settings.github.resend": "重新发送",
+  "settings.github.uncertain": "GitHub 可能已收到此报告。重新发送前，请先查看 GitHub 上的 issue。",
   "settings.github.sending": "正在发送…",
   "settings.github.formInstead": "改为打开表单",
   "settings.github.intro": "PeriHub 会以你的名义在 GitHub 上打开 issue，内容与下方文本完全一致。Issue 是公开的。首次使用时，你用一个短代码登录 GitHub；之后 PeriHub 只能在其自己的仓库中打开 issue，并且绝不会看到你的密码。",

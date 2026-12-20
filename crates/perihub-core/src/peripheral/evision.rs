@@ -1,7 +1,9 @@
 //! EVision keyboards (320f and 0c45 ids), reached through their vendor collection (usage page `ff1c`).
 //! The protocol is in `docs/protocols/evision.md`, from facts found in OpenRGB (GPL-2.0) and OpenEVision
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
-//! has answered the reads with PeriHub 0.9.7 as documented.
+//! has answered the reads with PeriHub 0.9.7 as documented. A `320f:505b` with other firmware (issues #220 and #341: a
+//! mode no source names, the key table in a second form) is only read, its key table is counted by what its entries
+//! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
 //! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
@@ -124,12 +126,16 @@ pub struct Params {
     /// Starlight (slow) and Surmount may be set too: OpenEVision sets every mode on this id, OpenRGB's older
     /// controller leaves those two out.
     pub all_modes: bool,
+    /// An id that keyboards with another firmware share (`320f:505b`: OpenRGB issue #6128, PeriHub issues #220 and
+    /// #341): when the keyboard does not answer as documented (a mode no source names, the key table in the second
+    /// form), the capabilities read of OpenRGB's newer controller is tried once, for the test report.
+    pub shared: bool,
 }
 
-const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false };
-const EDIT: Params = Params { layout: Layout::One, edit: true, all_modes: false };
-const OPENEVISION: Params = Params { layout: Layout::One, edit: true, all_modes: true };
-const PROFILED: Params = Params { layout: Layout::Two, edit: false, all_modes: false };
+const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false, shared: false };
+const EDIT: Params = Params { layout: Layout::One, edit: true, all_modes: false, shared: false };
+const OPENEVISION: Params = Params { layout: Layout::One, edit: true, all_modes: true, shared: true };
+const PROFILED: Params = Params { layout: Layout::Two, edit: false, all_modes: false, shared: false };
 
 const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static str, params: Params) -> Model {
     Model {
@@ -235,7 +241,7 @@ fn read_memory(io: &mut Io, command: u8, offset: u16, len: usize) -> Result<Vec<
         let answer = exchange(io, &request(command, at, want as u8, &[]))?;
         if answer.status != 0 {
             return Err(Error::Protocol(format!(
-                "the keyboard refused a read at {at:#06x} (status {:02x})",
+                "the keyboard answered a read at {at:#06x} with status {:02x}",
                 answer.status
             )));
         }
@@ -249,6 +255,28 @@ fn read_memory(io: &mut Io, command: u8, offset: u16, len: usize) -> Result<Vec<
 
 fn read_config(io: &mut Io, offset: u16, len: usize) -> Result<Vec<u8>> {
     read_memory(io, READ_CONFIG, offset, len)
+}
+
+/// What a request got back, in words, for the page and the test report.
+fn outcome(answer: &Result<Answer>) -> String {
+    match answer {
+        Ok(a) if a.data.iter().all(|&b| b == 0) => format!("status {:02x}, no data", a.status),
+        Ok(a) => format!("status {:02x}: {}", a.status, super::hex(&a.data)),
+        Err(Error::Timeout) => "no answer".into(),
+        Err(e) => e.to_string(),
+    }
+}
+
+/// One read that only gets listed in the test report: kept in `tried` with its outcome, the answer when it came back
+/// with status 0. A keyboard that does not answer it is not an error.
+fn ask(io: &mut Io, tried: &mut Vec<(String, String)>, what: String, req: &[u8; REPORT]) -> Result<Option<Answer>> {
+    let answer = exchange(io, req);
+    tried.push((format!("Read tried: {what}"), outcome(&answer)));
+    match answer {
+        Ok(a) if a.status == 0 => Ok(Some(a)),
+        Ok(_) | Err(Error::Timeout | Error::Protocol(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// What the header says, and what in it is out of range.
@@ -281,7 +309,7 @@ fn known(value: u8, max: u8) -> bool {
 fn mode_name(mode: u8) -> String {
     match MODES.iter().find(|(m, _)| *m == mode) {
         Some((_, name)) => format!("{name} ({mode})"),
-        None => format!("{mode}"),
+        None => format!("{mode} (no source names this mode)"),
     }
 }
 
@@ -362,18 +390,30 @@ fn factory_keys(first: &[u8], now: &[u8]) -> std::result::Result<Vec<Option<KeyA
 /// Most kinds of not-described entry the summary spells out: a keyboard has a handful of them.
 const OTHER_SHOWN: usize = 8;
 
+/// The key table is in the second form, seen on the `320f:505b` of issues #220 and #341 and described by no source:
+/// its entries start with `20` (keys and modifiers), `30` (media) or `a0` (Fn) where the documented form has `02`,
+/// `03` and `05` (see the protocol page). Such a table is only read.
+fn second_form(table: &[u8]) -> bool {
+    table.as_chunks::<ENTRY>().0.iter().any(|e| matches!(e[0], 0x20 | 0x30 | 0xA0))
+}
+
 /// How many entries of the key table are of each kind: key, disabled key, modifier, media, Fn, other.
 /// The other entries are no source's to name, so the test report gets their bytes, to tell what they are.
+/// A table in the second form is counted by what its entries are where the `320f:5064` of issue #218, in the
+/// documented form, has the same entry: `20 00 <usage>` a key, `20 <bit> 00` a modifier, `30 <lo> <hi>` a media
+/// usage, `a0 …` the Fn key, and `20 00 00` empty.
 fn key_table_summary(table: &[u8]) -> String {
     let (mut keys, mut disabled, mut modifiers, mut media, mut fn_keys, mut other) = (0, 0, 0, 0, 0, 0);
     let mut unknown: BTreeMap<[u8; 3], usize> = BTreeMap::new();
+    let second = second_form(table);
     for e in table.as_chunks::<3>().0 {
-        match (e[0], e[1], e[2]) {
-            (0x02, 0x02, 0x00) => disabled += 1,
-            (0x02, 0x02, _) => keys += 1,
-            (0x02, 0x01, _) => modifiers += 1,
-            (0x03, _, _) => media += 1,
-            (0x05, _, _) => fn_keys += 1,
+        match (second, e[0], e[1], e[2]) {
+            (false, 0x02, 0x02, 0x00) | (true, 0x20, 0x00, 0x00) => disabled += 1,
+            (false, 0x02, 0x02, _) | (true, 0x20, 0x00, _) => keys += 1,
+            (false, 0x02, 0x01, _) => modifiers += 1,
+            (true, 0x20, bit, 0x00) if bit.is_power_of_two() => modifiers += 1,
+            (false, 0x03, _, _) | (true, 0x30, _, _) => media += 1,
+            (false, 0x05, _, _) | (true, 0xA0, _, _) => fn_keys += 1,
             _ => {
                 other += 1;
                 *unknown.entry(*e).or_default() += 1;
@@ -389,14 +429,15 @@ fn key_table_summary(table: &[u8]) -> String {
         seen.push(format!("{} more kinds", unknown.len() - OTHER_SHOWN));
     }
     let other_text = format!("not described: {}", seen.join(", "));
+    let (disabled_text, form) = if second { ("empty", " in the second form (20 …)") } else { ("disabled", "") };
     let parts: Vec<String> =
-        [(keys, "keys"), (disabled, "disabled"), (modifiers, "modifiers"), (media, "media"), (fn_keys, "Fn")]
+        [(keys, "keys"), (disabled, disabled_text), (modifiers, "modifiers"), (media, "media"), (fn_keys, "Fn")]
             .into_iter()
             .filter(|(n, _)| *n > 0)
             .map(|(n, what)| format!("{n} {what}"))
             .chain((other > 0).then(|| format!("{other} {other_text}")))
             .collect();
-    format!("{} entries: {}", table.len() / 3, parts.join(", "))
+    format!("{} entries{form}: {}", table.len() / 3, parts.join(", "))
 }
 
 /// Entries that differ from the table PeriHub first read, for the test report: index, then and now.
@@ -433,6 +474,11 @@ pub struct Evision {
     sent: Vec<String>,
     /// "vvvv:pppp": the LED map the user picked is kept under it (see [`ledmap`]).
     device: String,
+    /// The key table last read is in the second form (see `second_form`).
+    second_form: bool,
+    /// `Params::shared`: what the capabilities read answered, once the keyboard did not answer as documented. Sent
+    /// once per connection.
+    caps_tried: Option<Vec<(String, String)>>,
 }
 
 impl Evision {
@@ -446,6 +492,8 @@ impl Evision {
             colors_failed: None,
             sent: Vec::new(),
             device: String::new(),
+            second_form: false,
+            caps_tried: None,
         }
     }
 
@@ -519,7 +567,7 @@ impl Evision {
             reading.active_profile = Some(profile + 1);
         }
         let header: [u8; HEADER] = read_config(io, at, HEADER)?.try_into().expect("8 bytes");
-        let (mut settings, problems) = decode(&header);
+        let (mut settings, mut problems) = decode(&header);
         // Direction and random colour are changed where they read as the sources write them, or as the keyboard's
         // own shortcuts leave them (255).
         let direction = (self.full() && known(header[3], MAX_DIRECTION)).then_some(header[3]);
@@ -541,6 +589,7 @@ impl Evision {
             match read_config(io, KEY_TABLE, KEY_ENTRIES * ENTRY) {
                 Ok(t) => {
                     self.keys = Some(key_table_summary(&t));
+                    self.second_form = second_form(&t);
                     table = Some(t);
                 }
                 Err(Error::Timeout | Error::Protocol(_)) => {}
@@ -552,7 +601,15 @@ impl Evision {
         }
 
         let mut key_limits = None;
-        if let (true, Some(table)) = (self.full(), &table) {
+        if self.p.edit && self.second_form {
+            // No source describes this form, so nothing on this keyboard is changed: not its keys, and not its
+            // lighting either, as its firmware is not the one the sources tried the writes on.
+            problems.push("key table in the second form (20 …)".into());
+            details.push((
+                "Key remapping".into(),
+                "not offered: the key table is in a form no source describes, so it is only read".into(),
+            ));
+        } else if let (true, Some(table)) = (self.full(), &table) {
             let first = self.first_table.get_or_insert_with(|| table.clone());
             settings.keys = table.as_chunks::<ENTRY>().0.iter().map(key_action).collect();
             match factory_keys(first, table) {
@@ -580,8 +637,11 @@ impl Evision {
                         color_limits = Some(self.led_map(&mut details));
                     }
                     Err(e @ (Error::Timeout | Error::Protocol(_))) => {
+                        // Not asked again while the keyboard stays connected: the page says so, and the rest of the
+                        // keyboard is read as usual (the `320f:505b` of issues #220 and #341 answers status ff).
                         let why = match e {
                             Error::Timeout => "no answer".to_string(),
+                            Error::Protocol(why) => why,
                             other => other.to_string(),
                         };
                         details.push(("Colours per key".into(), format!("not read: {why}")));
@@ -590,6 +650,19 @@ impl Evision {
                     Err(e) => return Err(e),
                 },
             }
+        }
+
+        // A mode no source names, or the key table in the second form: another firmware than OpenEVision's.
+        let unknown_mode = !MODES.iter().any(|(m, _)| *m == header[0]);
+        if self.p.shared && (unknown_mode || self.second_form) {
+            if self.caps_tried.is_none() {
+                self.caps_tried = Some(Self::capabilities(io)?);
+            }
+            details.push((
+                "Firmware variant".into(),
+                "not the one OpenEVision describes for this id, so PeriHub only reads it; the capabilities read of OpenRGB's newer controller was tried once (below)".into(),
+            ));
+            details.extend(self.caps_tried.iter().flatten().cloned());
         }
 
         reading.details = details;
@@ -638,6 +711,26 @@ impl Evision {
         }
         reading.settings = settings;
         Ok(reading)
+    }
+
+    /// The reads of OpenRGB's newer controller (layout 2), which PeriHub sends to a keyboard of that layout too: the
+    /// capabilities (`03`, 7 bytes) and, when they start with `aa 55`, the profile in use and its lighting header.
+    /// Each answer is kept for the page, whatever it was. Only reads, once per connection.
+    fn capabilities(io: &mut Io) -> Result<Vec<(String, String)>> {
+        let mut tried = Vec::new();
+        let caps = ask(io, &mut tried, "capabilities (03), 7 bytes".into(), &request(CAPABILITIES, 0, 7, &[]))?;
+        if !caps.is_some_and(|a| a.data.len() >= 7 && a.data[..2] == [0xAA, 0x55]) {
+            return Ok(tried);
+        }
+        let what = "profile in use (05), 1 byte at 0x0000 (layout 2)".to_string();
+        let profile =
+            ask(io, &mut tried, what, &request(READ_CONFIG, 0, 1, &[]))?.and_then(|a| a.data.first().copied());
+        if let Some(profile) = profile.filter(|p| *p < PROFILES) {
+            let at = PROFILE_FIRST + u16::from(profile) * PROFILE_SIZE;
+            let what = format!("lighting of profile {} (05), {HEADER} bytes at {at:#06x} (layout 2)", profile + 1);
+            ask(io, &mut tried, what, &request(READ_CONFIG, at, HEADER as u8, &[]))?;
+        }
+        Ok(tried)
     }
 
     /// The requests that turn `from` into `to`: the colours per key that differ (whole packets), the key
@@ -756,7 +849,7 @@ impl Evision {
 impl Driver for Evision {
     fn commands(&self) -> Vec<Command> {
         let mut commands = vec![command(&[READ_CONFIG], Effect::Read, "read the configuration")];
-        if self.p.layout == Layout::Two {
+        if self.p.layout == Layout::Two || self.p.shared {
             commands.push(command(&[CAPABILITIES], Effect::Read, "read the capabilities"));
         }
         if self.p.edit {
@@ -1865,6 +1958,161 @@ mod tests {
             assert_eq!(key_entry(&key_action(&e)), None, "{e:02x?}");
             assert!(!key_action(&e).changeable());
         }
+    }
+
+    /// A transcript's answers, and no answer to one command, which the version that recorded it did not send: the
+    /// request is taken and dropped, nothing comes back for it.
+    struct NoAnswerTo(crate::replay::ReplayHid, u8);
+
+    impl super::super::Hid for NoAnswerTo {
+        fn write(&self, data: &[u8]) -> Result<usize> {
+            if data.get(3) == Some(&self.1) { Ok(data.len()) } else { super::super::Hid::write(&self.0, data) }
+        }
+        fn read_timeout(&self, buf: &mut [u8], ms: i32) -> Result<usize> {
+            super::super::Hid::read_timeout(&self.0, buf, ms)
+        }
+        fn send_feature(&self, data: &[u8]) -> Result<()> {
+            self.0.send_feature(data)
+        }
+        fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
+            self.0.get_feature(buf)
+        }
+        fn report_descriptor(&self, buf: &mut [u8]) -> Result<usize> {
+            self.0.report_descriptor(buf)
+        }
+    }
+
+    /// The `320f:505b` of issue #341, answering from the transcript of its report (PeriHub 0.14.1): a mode no source
+    /// names (0), the key table in the second form and status ff to the colours per key. It is only read: nothing is
+    /// offered, the key table is counted in its own form, and the capabilities read, which 0.14.1 did not send (no
+    /// answer here), is tried once. The next reading asks the header and the key table again, nothing else.
+    #[test]
+    fn the_505b_of_issue_341_has_another_firmware_and_is_only_read() {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-505b-341.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let commands = Evision::new(OPENEVISION).commands();
+        let replay = Replay::new(&t, Classifier::Commands(commands.clone())).unwrap();
+        let hid = NoAnswerTo(replay.collection(MAIN), CAPABILITIES);
+        let mut task = start_for_test(Box::new(hid), model(0x320F, 0x505B), 0x505B, true, temp("505b-341")).unwrap();
+        let info = task.info.clone();
+        assert_eq!(
+            info.problem.as_deref(),
+            Some("unexpected answer: lighting mode 0, key table in the second form (20 …)")
+        );
+        assert!(!info.editable && info.limits == Limits::default());
+        assert_eq!(
+            info.settings.leds,
+            [Led { mode: 0, brightness: Some(25), color: Rgb { r: 0x01, g: 0xff, b: 0x72 } }]
+        );
+        assert_eq!(info.settings.options.get(SPEED), Some(&4));
+        assert!(info.settings.keys.is_empty() && info.settings.key_colors.is_empty());
+        for line in [
+            ("Lighting mode", "0 (no source names this mode)"),
+            (
+                "Key table",
+                "128 entries in the second form (20 …): 105 keys, 2 empty, 7 modifiers, 5 media, 1 Fn, 8 not described: d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05, d0 a2 06, d0 a2 07, d0 a2 08",
+            ),
+            ("Key remapping", "not offered: the key table is in a form no source describes, so it is only read"),
+            ("Colours per key", "not read: the keyboard answered a read at 0x0000 with status ff"),
+            ("Read tried: capabilities (03), 7 bytes", "no answer"),
+        ] {
+            assert!(info.details.contains(&(line.0.into(), line.1.into())), "{line:?} in {:#?}", info.details);
+        }
+        // Only reads, each on the driver's list: the header, the key table, the colours per key, the capabilities.
+        let sent = replay.sent();
+        assert_eq!(sent.len(), 1 + 7 + 1);
+        assert!(sent.iter().all(|(_, r)| crate::replay::command_effect(&commands, r) == Some(Effect::Read)));
+        // Nothing can be changed, even below the page.
+        let mut wanted = info.settings.clone();
+        wanted.leds[0].mode = 6;
+        assert!(task.change(&wanted, false, None).is_err());
+        // The next reading: the header and the key table, not the colours nor the capabilities again.
+        let again = task.info().unwrap();
+        assert_eq!(replay.sent().len(), 2 * (1 + 7) + 1);
+        assert_eq!(again.details, info.details);
+        assert!(!replay.sent().iter().any(|(_, r)| [BEGIN, END, WRITE_CONFIG, WRITE_COLORS].contains(&r[3])));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// The key table of the 505b of issue #341 holds, entry by entry, what the table of the Glorious GMMK TKL (issue
+    /// #218, documented form) holds, so the second form is read as keys, modifiers, media and Fn: only the entries
+    /// where a keyboard has another key (93 and 104) differ, and the GMMK's two empty entries are `20 00 00` here.
+    #[test]
+    fn the_second_key_table_form_holds_the_keys_of_the_documented_one() {
+        let entries = |name: &str| -> Vec<[u8; ENTRY]> {
+            use crate::replay::{Classifier, MAIN, Replay, Transcript};
+            let path = format!("{}/tests/fixtures/transcripts/{name}", env!("CARGO_MANIFEST_DIR"));
+            let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let replay = Replay::new(&t, Classifier::Commands(Evision::new(READ).commands())).unwrap();
+            let mut io = Io::new(Box::new(replay.collection(MAIN)), Evision::new(READ).commands(), false);
+            let table = read_config(&mut io, KEY_TABLE, KEY_ENTRIES * ENTRY).unwrap();
+            table.as_chunks::<ENTRY>().0.to_vec()
+        };
+        let (documented, second) = (entries("evision-gmmk-tkl.json"), entries("evision-505b-341.json"));
+        assert!(!second_form(&documented.concat()) && second_form(&second.concat()));
+        let mut differ = Vec::new();
+        for (i, (d, s)) in documented.iter().zip(&second).enumerate() {
+            let same = match (*d, *s) {
+                ([0x02, 0x02, u], [0x20, 0x00, v]) => u == v || v == 0,
+                ([0x02, 0x01, bit], [0x20, b, 0x00]) => bit == b,
+                ([0x03, a, b], [0x30, c, d]) => [a, b] == [c, d],
+                ([0x05, ..], [0xA0, ..]) => true,
+                ([0x02, 0x00, 0x00], [0x20, 0x00, 0x00]) => true,
+                (d, s) => d == s,
+            };
+            if !same {
+                differ.push(i);
+            }
+        }
+        assert_eq!(differ, [93, 104]);
+        assert_eq!((documented[93], second[93]), ([0x02, 0x02, 0x11], [0x20, 0x00, 0x65]));
+        assert_eq!((documented[104], second[104]), ([0x02, 0x02, 0x46], [0x30, 0xE2, 0x00]));
+    }
+
+    /// A key table in the second form makes a keyboard that may be changed read only, even with a mode the sources
+    /// name; on `320f:505b` the capabilities read is tried once (here it answers `aa 55`, so the profile in use is
+    /// read too; its byte is 6, no profile, so no lighting after it), on `320f:5000` nothing else is sent.
+    #[test]
+    fn a_key_table_in_the_second_form_is_only_read() {
+        let second = || {
+            let state = keyboard_505b();
+            {
+                let mut k = state.lock().unwrap();
+                let at = KEY_TABLE as usize;
+                for e in k.memory[at..at + KEY_ENTRIES * ENTRY].as_chunks_mut::<ENTRY>().0 {
+                    *e = match *e {
+                        [0x02, 0x02, u] => [0x20, 0x00, u],
+                        [0x02, 0x01, bit] => [0x20, bit, 0x00],
+                        [0x03, lo, hi] => [0x30, lo, hi],
+                        _ => [0xA0, 0x01, 0x00],
+                    };
+                }
+            }
+            state
+        };
+        let state = second();
+        let task =
+            start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x505B), 0x505B, true, temp("second")).unwrap();
+        assert_eq!(task.info.problem.as_deref(), Some("unexpected answer: key table in the second form (20 …)"));
+        assert!(!task.info.editable && task.info.limits == Limits::default());
+        assert!(task.info.settings.keys.is_empty());
+        let keys = task.info.details.iter().find(|(l, _)| l == "Key table").unwrap();
+        assert_eq!(keys.1, "128 entries in the second form (20 …): 100 keys, 7 empty, 10 modifiers, 10 media, 1 Fn");
+        assert!(
+            task.info
+                .details
+                .contains(&("Read tried: capabilities (03), 7 bytes".into(), "status 00: aa 55 00 00 00 00 00".into()))
+        );
+        let sent = commands_sent(&state);
+        assert_eq!(sent[sent.len() - 2..], [CAPABILITIES, READ_CONFIG], "{sent:02x?}");
+        assert!(!sent.iter().any(|c| [BEGIN, END, WRITE_CONFIG, WRITE_COLORS].contains(c)));
+        let state = second();
+        let task = start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x5000), 0x5000, true, temp("second2"))
+            .unwrap();
+        assert!(!task.info.editable && task.info.problem.is_some());
+        assert!(!commands_sent(&state).contains(&CAPABILITIES));
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 
     /// The K580 of issue #117, answering from its transcript (the report of PeriHub 0.9.8, brightness 5, with the

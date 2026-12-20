@@ -403,6 +403,8 @@ export default {
   "settings.wizard.save.none": "Für {name} gibt es keinen Speichertest: {why}",
   "settings.github.title": "GitHub",
   "settings.github.send": "An GitHub senden",
+  "settings.github.resend": "Erneut senden",
+  "settings.github.uncertain": "GitHub hat diesen Bericht möglicherweise bereits erhalten. Prüfe vor dem erneuten Senden die Issues auf GitHub.",
   "settings.github.sending": "Wird gesendet…",
   "settings.github.formInstead": "Stattdessen das Formular öffnen",
   "settings.github.intro": "PeriHub erstellt das Issue auf GitHub in deinem Namen, mit genau dem Text unten. Issues sind öffentlich. Beim ersten Mal meldest du dich mit einem kurzen Code bei GitHub an; PeriHub kann danach nur Issues im eigenen Repository erstellen und sieht nie dein Passwort.",
