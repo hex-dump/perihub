@@ -99,7 +99,7 @@ TESTED_ON = {
 ARTICLES = {
     "g-hub-alternative.html": (
         "G HUB Alternative for Windows and Linux | PeriHub",
-        "Open-source G HUB alternative for Windows and Linux: DPI, buttons, lighting and macros on Logitech G mice, saved in the mouse. No account.",
+        "Set DPI and remap buttons on a Logitech G502 HERO without G HUB. PeriHub saves the profile on the mouse. Free and open source for Windows and Linux.",
     ),
     "logitech-gaming-software-alternative.html": (
         "Logitech Gaming Software Alternative for Old G Mice | PeriHub",
@@ -115,11 +115,11 @@ ARTICLES = {
     ),
     "corsair-icue-alternative.html": (
         "Corsair iCUE Alternative for Windows and Linux | PeriHub",
-        "Open-source Corsair iCUE alternative for Windows and Linux: {corsair_mice} mice and {corsair_keyboards} keyboards read, most of them untested, one colour to try. No account.",
+        "Looking for an iCUE alternative? PeriHub can change onboard DPI on the Corsair SCIMITAR RGB on Windows. Check which settings your model supports.",
     ),
     "steelseries-gg-alternative.html": (
         "SteelSeries GG Alternative for Windows and Linux | PeriHub",
-        "Open-source SteelSeries GG alternative for Windows and Linux: Apex 3 TKL lighting, key remapping and macros, tested. No account, no telemetry.",
+        "Remap keys and set lighting on a SteelSeries Apex 3 TKL without GG. Key mappings stay on the keyboard. PeriHub reapplies colours when you reconnect.",
     ),
     # The guides: one question each, in English only, with TechArticle data and no FAQ.
     "logitech-gaming-software-removed.html": (
