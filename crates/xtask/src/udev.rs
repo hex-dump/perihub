@@ -61,9 +61,10 @@ interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "scimitar-rgb" => {
-            r#"Corsair mice of the older protocol (experimental, untested; a USB recording of iCUE, facts from ckb-next and OpenRGB): the
-SCIMITAR RGB, the whole mouse. It is asked on its control interface (1, usage page ffc2) and answers on its first
-interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a keyboard."#
+            r#"Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
+from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
+on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a
+keyboard."#
         }
         "corsair-receiver" => r#"Corsair wireless receivers (experimental, untested): only the control interface."#,
         "asus" => {

@@ -95,7 +95,7 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::Wraith(_) => "wraith",
         Protocol::Sinowealth(_) => "glorious",
         Protocol::CorsairLegacy => "k55-rgb",
-        Protocol::CorsairLegacyMouse => "scimitar-rgb",
+        Protocol::CorsairLegacyMouse(_) => "scimitar-rgb",
         Protocol::LogitechG213 => "g213",
         Protocol::LogitechProKda => "logitech-pro-kda",
         Protocol::LogitechG600 => "g600",
@@ -317,7 +317,7 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
         // (perihub-core/src/peripheral/mod.rs).
         let access = if !peripheral::opened_on_linux(m) {
             Access::Closed
-        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse) {
+        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse(_)) {
             // Asked on interface 1 and answering on interface 0, which carries only the mouse's movements and clicks.
             Access::Whole
         } else {

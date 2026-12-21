@@ -504,8 +504,8 @@ export function questions(p: Probed): Question[] {
         const level = Math.min(Math.max((info.active_dpi ?? 1) - 1, 0), set.dpi_levels.length - 1);
         const dpi = set.dpi_levels[level];
         const levels = set.dpi_levels.join(" / ");
-        // The Corsair SCIMITAR RGB's DPI are the mouse's own memory, which iCUE does not have to show (issue #318).
-        const onboard = info.vendor_id === 0x1b1c && info.product_id === 0x1b1e;
+        // Legacy Corsair mice (SCIMITAR RGB, HARPOON RGB) read DPI from the mouse's own memory, which iCUE does not have to show (issue #318).
+        const onboard = info.vendor_id === 0x1b1c && (info.product_id === 0x1b1e || info.product_id === 0x1b3c);
         ask("dpi", () =>
           onboard ? t("settings.wizard.q.dpiOnboard", { dpi, levels, name }) : t("settings.wizard.q.dpiLevels", { dpi, levels, name }),
         );

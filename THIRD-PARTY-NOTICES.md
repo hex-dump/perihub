@@ -658,9 +658,11 @@ was copied.
   (see `docs/protocols/corsair-legacy.md`). From OpenRGB (GPL-2.0-or-later): the K55 RGB's interface and usage page, the
   same lighting packet and the feature report fallback of the identification (same page). From the same notes, for the
   Corsair SCIMITAR RGB: the DPI settings and their read, the colour packet's shape, the lighting switch for mice and
-  the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch (see
-  `docs/protocols/corsair-legacy-mouse.md`; the packets themselves are checked against a USB recording of iCUE that a
-  tester published in issue #298).
+  the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
+  the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification
+  and from OpenRGB (`CorsairPeripheralControllerDetect.cpp`) its interface (`1`), usage page (`0xFFC2`) and legacy
+  peripheral controller detection (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets themselves are
+  checked against a USB recording of iCUE that a tester published in issue #298).
 - [QMK](https://github.com/qmk/qmk_firmware) (GPL-2.0-or-later), [vial-qmk](https://github.com/vial-kb/vial-qmk)
   (GPL-2.0) and [vial-gui](https://github.com/vial-kb/vial-gui) (GPL-2.0): the VIA and Vial commands, the
   lighting values and VialRGB's effect ids, the raw HID collection and interface of QMK keyboards, and the
