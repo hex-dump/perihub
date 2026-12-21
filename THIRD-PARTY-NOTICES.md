@@ -643,7 +643,7 @@ was copied.
   by `tools/openrazer_facts.py` (see `docs/protocols/razer-mice.md`); per keyboard its USB interface, waits
   and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and
   for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman,
-  the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro
+  the Ornata V3, the Cynosa V2 and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
   light, those that set its lighting effects (with their values, speeds, storage and each keyboard's transaction ids
   and effects) and draw a custom frame, and the size of its matrix (see `docs/protocols/razer-keyboards.md`); the keyboard layout read and its region codes (see
   `docs/protocols/keyboard-layouts.md`).

@@ -5165,6 +5165,22 @@
       "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
+      "family": "razer-keyboard",
+      "brand": "Razer",
+      "name": "Tartarus V2",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/razer-tartarus-v2.html",
+      "usb_ids": [
+        "1532:022b"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      },
+      "note": "backlight brightness, game mode, macro light and one colour, not saved"
+    },
+    {
       "family": "glorious",
       "brand": "Glorious",
       "name": "Model O/O-",
