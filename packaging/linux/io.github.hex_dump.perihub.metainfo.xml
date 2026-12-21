@@ -450,6 +450,11 @@
   </provides>
 
   <releases>
+    <release version="0.17.0" date="2026-12-21">
+      <description>
+        <p>PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-20">
       <description>
         <p>PeriHub 0.16.0 adds read-only support for the Logitech G309 LIGHTSPEED, G915 X and G910, reads the alternate key table of EVision 320f:505b keyboards, and fixes G305 profile saving and undo with 1 ms intervals and unwritten macro sectors. It also prevents duplicate GitHub report submissions, distinguishes the Logitech PRO Gaming Keyboard from the PRO K/DA, uses the active connection polling rate in Test my device, and keeps SteelSeries Apex brightness diagnostics across refreshes.</p>
