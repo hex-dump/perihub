@@ -1623,7 +1623,8 @@ def check(
         rel = page.relative_to(out).as_posix()
         text = page.read_text()
         if "%%" in text:
-            problems.append(f"{rel}: a placeholder is left: {re.search(r'%%\w*%%?', text).group(0)}")
+            left = re.search(r"%%\w*%%?", text).group(0)  # outside the f-string: Python 3.10 allows no backslash there
+            problems.append(f"{rel}: a placeholder is left: {left}")
         scan = Scan()
         scan.feed(text)
         scan.close()
