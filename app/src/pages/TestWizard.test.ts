@@ -61,6 +61,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.9.0" }));
 
 import type { DeviceStatus, PeripheralInfo } from "../lib/api";
+import { resetGithubSendForTest } from "../components/GithubSend.svelte";
 import TestWizard from "./TestWizard.svelte";
 
 const peripheral = {
@@ -81,6 +82,7 @@ const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  resetGithubSendForTest();
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   readings.devicesForReport.mockResolvedValue([]);
   readings.appSettings.mockResolvedValue({
@@ -290,6 +292,10 @@ describe("the test wizard", () => {
     // Exactly what was sent was on screen.
     expect(document.body.textContent).toContain(body.split("\n")[0]);
     expect(document.body.textContent).toContain("issue #77 is on GitHub");
+    expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open issue #77" }).classList.contains("primary")).toBe(true);
     for (const [name, fn] of Object.entries(writes)) expect(fn, name).not.toHaveBeenCalled();
     expect(readings.openTestForm).not.toHaveBeenCalled();
     await click("Open issue #77");

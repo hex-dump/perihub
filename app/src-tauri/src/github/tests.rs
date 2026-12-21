@@ -433,6 +433,127 @@ fn signing_out_forgets_the_token() {
     assert_eq!(*vault.secret.lock().unwrap(), None);
 }
 
+#[test]
+fn issue_digest_separates_title_and_body() {
+    assert_eq!(issue_digest("same", "body"), issue_digest("same", "body"));
+    assert_ne!(issue_digest("a", "bc"), issue_digest("ab", "c"));
+    assert_ne!(issue_digest("a\0b", "c"), issue_digest("a", "b\0c"));
+}
+
+fn signed_in_vault() -> Arc<MemoryVault> {
+    let vault = Arc::new(MemoryVault::default());
+    let kept = Token { access: "ghu_one".into(), expires_at: None, refresh: None, refresh_expires_at: None };
+    *vault.secret.lock().unwrap() = Some(serde_json::to_string(&kept).unwrap());
+    vault
+}
+
+#[test]
+fn repeated_identical_issue_returns_existing_without_second_post() {
+    let made_other = r#"{"number":43,"html_url":"https://github.com/hex-dump/perihub/issues/43"}"#;
+    let (endpoints, seen) = server(vec![(201, MADE), (201, made_other)]);
+    let gh = github(endpoints, signed_in_vault());
+    let (first, second) = tauri::async_runtime::block_on(async {
+        let first = gh.create_issue("Test report: Keris", "body").await.unwrap();
+        let second = gh.create_issue("Test report: Keris", "body").await.unwrap();
+        (first, second)
+    });
+    assert_eq!(first.number, 42);
+    assert_eq!(second, first);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn concurrent_identical_issues_send_one_post_and_share_the_result() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let count = Arc::new(AtomicU64::new(0));
+    let seen_count = count.clone();
+    thread::spawn(move || {
+        while let Ok((stream, _)) = listener.accept() {
+            let n = seen_count.fetch_add(1, Ordering::SeqCst) + 1;
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let mut length = 0usize;
+            loop {
+                let mut h = String::new();
+                reader.read_line(&mut h).unwrap();
+                let h = h.trim_end();
+                if h.is_empty() {
+                    break;
+                }
+                if let Some((name, val)) = h.split_once(':')
+                    && name.trim().eq_ignore_ascii_case("content-length")
+                {
+                    length = val.trim().parse().unwrap_or(0);
+                }
+            }
+            let mut bytes = vec![0; length];
+            reader.read_exact(&mut bytes).unwrap();
+            if n == 1 {
+                let _ = entered_tx.send(());
+                let _ = release_rx.recv();
+            }
+            let body = if n == 1 { MADE } else { r#"{"number":99}"# };
+            let mut stream = stream;
+            let _ = write!(
+                stream,
+                "HTTP/1.1 201 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    let gh = Arc::new(github(Endpoints { login: address.clone(), api: address }, signed_in_vault()));
+    let (first, second) = tauri::async_runtime::block_on(async {
+        let gh1 = gh.clone();
+        let h1 = tauri::async_runtime::spawn(async move { gh1.create_issue("Test report", "same body").await });
+        entered_rx.recv().unwrap();
+        let gh2 = gh.clone();
+        let h2 = tauri::async_runtime::spawn(async move { gh2.create_issue("Test report", "same body").await });
+        // Give the second task a moment to attach to the in-flight watch channel before releasing the HTTP answer.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        release_tx.send(()).unwrap();
+        (h1.await.unwrap().unwrap(), h2.await.unwrap().unwrap())
+    });
+    assert_eq!(first.number, 42);
+    assert_eq!(second, first);
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn failed_issue_attempt_clears_in_flight_so_retry_succeeds() {
+    let (endpoints, seen) = server(vec![(503, ""), (201, MADE)]);
+    let gh = github(endpoints, signed_in_vault());
+    tauri::async_runtime::block_on(async {
+        let err = gh.create_issue("t", "b").await.unwrap_err();
+        assert_eq!(err.code, "github");
+        let made = gh.create_issue("t", "b").await.unwrap();
+        assert_eq!(made.number, 42);
+        // Once created, a third call returns the existing issue without another POST.
+        let cached = gh.create_issue("t", "b").await.unwrap();
+        assert_eq!(cached, made);
+    });
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn different_title_or_body_creates_a_new_issue() {
+    let made_43 = r#"{"number":43,"html_url":"https://github.com/hex-dump/perihub/issues/43"}"#;
+    let made_44 = r#"{"number":44,"html_url":"https://github.com/hex-dump/perihub/issues/44"}"#;
+    let (endpoints, seen) = server(vec![(201, MADE), (201, made_43), (201, made_44)]);
+    let gh = github(endpoints, signed_in_vault());
+    let (a, b, c) = tauri::async_runtime::block_on(async {
+        let a = gh.create_issue("Title A", "Body 1").await.unwrap();
+        let b = gh.create_issue("Title B", "Body 1").await.unwrap();
+        let c = gh.create_issue("Title A", "Body 2").await.unwrap();
+        (a, b, c)
+    });
+    assert_eq!((a.number, b.number, c.number), (42, 43, 44));
+    assert_eq!(seen.lock().unwrap().len(), 3);
+}
+
 /// The real github.com, over TLS: an id no app has is told apart from a network failure. Run by hand
 /// (`cargo test -p perihub-app -- --ignored real_github`); it only asks for a device code GitHub refuses.
 #[test]

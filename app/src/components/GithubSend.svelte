@@ -1,13 +1,16 @@
 <script module lang="ts">
   import { SvelteMap } from "svelte/reactivity";
+  import type { GithubIssue } from "../lib/api";
   import type { SendState } from "../lib/githubSend";
 
   // Closing a panel cannot cancel a POST already on the wire. Share its progress
-  // with any panel reopened for the same payload. Never persist report contents.
+  // and remember issues already sent in this session across reopened panels for
+  // the same payload. Never persist report contents.
   const RESEND_DELAY = 2000;
   class Submission {
     state = $state<SendState | null>(null);
     error = $state<string | null>(null);
+    uncertain = $state(false);
     cancelled = false;
     readonly key: string;
 
@@ -20,6 +23,12 @@
     }
   }
   const pending = new SvelteMap<string, Submission>();
+  const sentIssues = new SvelteMap<string, GithubIssue>();
+
+  export function resetGithubSendForTest() {
+    pending.clear();
+    sentIssues.clear();
+  }
 </script>
 
 <script lang="ts">
@@ -28,7 +37,7 @@
   // browser, stays next to it, and is all there is when this build cannot send (no GitHub App) or the report is too
   // long for one issue.
   import { onDestroy, onMount, type Snippet } from "svelte";
-  import { api, type GithubIssue } from "../lib/api";
+  import { api } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import { copyText } from "../lib/clipboard";
   import { errorCode, fitsIssue, githubErrorText, sendToGithub, type IssueDraft } from "../lib/githubSend";
@@ -65,7 +74,7 @@
 
   const fits = $derived(draft ? fitsIssue(draft) : false);
   const busy = $derived(active !== undefined);
-  const sent = $derived(sendState?.kind === "sent" ? sendState.issue : null);
+  const sent = $derived(sendState?.kind === "sent" ? sendState.issue : (key ? (sentIssues.get(key) ?? null) : null));
   $effect(() => {
     available = configured === true && fits;
   });
@@ -85,7 +94,7 @@
   });
 
   async function send() {
-    if (!draft || pending.has(key)) return;
+    if (!draft || pending.has(key) || sentIssues.has(key)) return;
     const attempt = new Submission(key);
     own = attempt;
     pending.set(key, attempt);
@@ -102,12 +111,14 @@
       const code = errorCode(e);
       const uncertain = attempt.state?.kind === "sending" && (code === "network" || code === "github");
       attempt.state = null;
+      attempt.uncertain = uncertain;
       if (code !== "cancelled") attempt.error = uncertain ? t("settings.github.uncertain") : githubErrorText(e);
       if (uncertain) setTimeout(() => attempt.release(), RESEND_DELAY);
       else attempt.release();
       return;
     }
-    setTimeout(() => attempt.release(), RESEND_DELAY);
+    sentIssues.set(key, issue);
+    attempt.release();
     if (alive) onsent?.(issue);
   }
 
@@ -167,23 +178,26 @@
       {/if}
       {#if error || submission?.error}<div class="notice error" role="alert">{error ?? submission?.error}</div>{/if}
       {#if sent}
-        <div class="notice ok row wrap" role="status">
-          <span class="grow">{t("settings.github.sent", { number: sent.number })}</span>
-          <button type="button" class="tiny" onclick={() => openIssue(sent)}>{t("settings.github.openIssue", { number: sent.number })}</button>
+        <div class="notice ok" role="status">{t("settings.github.sent", { number: sent.number })}</div>
+        <div class="row wrap actions">
+          <button type="button" class="primary" onclick={() => openIssue(sent)}>
+            {t("settings.github.openIssue", { number: sent.number })}
+          </button>
+        </div>
+      {:else}
+        <div class="row wrap actions">
+          <button
+            type="button"
+            class="primary"
+            disabled={busy}
+            onclick={send}
+            onkeydown={(e) => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+          >
+            {busy ? t("settings.github.sending") : submission?.uncertain ? t("settings.github.resend") : t("settings.github.send")}
+          </button>
+          {@render fallback(false, busy)}
         </div>
       {/if}
-      <div class="row wrap actions">
-        <button
-          type="button"
-          class="primary"
-          disabled={busy}
-          onclick={send}
-          onkeydown={(e) => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
-        >
-          {sent ? t("settings.github.resend") : busy ? t("settings.github.sending") : t("settings.github.send")}
-        </button>
-        {@render fallback(false, busy)}
-      </div>
     {/if}
   </div>
 {/if}
