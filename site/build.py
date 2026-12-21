@@ -111,7 +111,7 @@ ARTICLES = {
     ),
     "razer-synapse-alternative.html": (
         "Razer Synapse Alternative for Windows and Linux | PeriHub",
-        "Open-source Razer Synapse alternative for Windows and Linux: {razer_mice} mice and {razer_keyboards} keyboards recognized, most of them experimental or read-only. No account.",
+        "Change and restore DeathAdder V3 Pro DPI without Razer Synapse on Windows, wired or wireless. Whether DPI survives a reconnect is unverified.",
     ),
     "corsair-icue-alternative.html": (
         "Corsair iCUE Alternative for Windows and Linux | PeriHub",
@@ -425,6 +425,17 @@ def model_title(m: dict) -> str:
 TESTED_SHORT = {
     "devices/steelseries-rival-700-rival-710.html": "a user's report read it on Windows; no DPI or polling rate change is confirmed yet",
 }
+# Hand-written summaries for supported models whose settings have different storage rules.
+MODEL_DESCRIPTIONS = {
+    "devices/logitech-g502-hero.html": (
+        "Set DPI and remap buttons on the Logitech G502 HERO without G HUB. "
+        "Save up to five profiles on the mouse with PeriHub for Windows and Linux."
+    ),
+    "devices/steelseries-apex-3-tkl.html": (
+        "Remap SteelSeries Apex 3 TKL keys and set RGB lighting on Windows and Linux. "
+        "The keyboard saves key mappings. PeriHub restores colours when you reconnect."
+    ),
+}
 # Search engines cut a description at about 160 characters: the build stops if one is longer.
 DESCRIPTION_MAX = 160
 # The words that open a sentence about one model's own data: a sentence cut short keeps them.
@@ -457,6 +468,8 @@ def description(m: dict, row: dict | None) -> str:
     the others, all in their order. The closing words come last, if they fit."""
     level = m["level"]
     if level == "supported":
+        if m["page"] in MODEL_DESCRIPTIONS:
+            return MODEL_DESCRIPTIONS[m["page"]]
         where = TESTED_ON.get(m["page"])
         if m["page"] in TESTED_SHORT:
             state = f"supported, {TESTED_SHORT[m['page']]}."
