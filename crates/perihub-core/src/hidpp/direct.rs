@@ -22,6 +22,7 @@ pub const USAGE_PAGE_HIDPP_OLD: u16 = 0xFF00;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectKind {
     Keyboard,
+    Mouse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +67,18 @@ pub const DIRECT: &[DirectModel] = &[
     DirectModel {
         product_id: 0xC35B,
         name: "PRO X RAPID",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #355: interface 0 keyboard (0001/0006); interface 1 mouse (0001/0002) and consumer (000c/0001);
+    // interface 2 only HID++ (FF00, usages 0001 id 10 and 0002 id 11), so no typing shares it.
+    DirectModel {
+        product_id: 0xC36A,
+        name: "G316 X 75",
         kind: DirectKind::Keyboard,
         interface: 2,
         connection: "USB cable",
@@ -137,6 +150,20 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
+    // Issue #360 (Windows): Logitech Signature M650 L over Bluetooth (advertised as Logi_M650_L; no
+    // interface number). Its collections are the mouse (0001/0002) and HID++ (ff43/0202, report id 11,
+    // 20 bytes in and out), with no keyboard collection. On Linux one hidraw node holds both (no typing, so
+    // it can be opened there too). Read-only until a test report arrives.
+    DirectModel {
+        product_id: 0xB02A,
+        name: "Signature M650 L",
+        kind: DirectKind::Mouse,
+        interface: -1,
+        connection: "Bluetooth connection",
+        typing: false,
+        bluetooth: true,
+        drive: false,
+    },
 ];
 
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
@@ -197,6 +224,7 @@ impl DirectModel {
     pub fn hidpp_kind(&self) -> Option<u8> {
         match self.kind {
             DirectKind::Keyboard => Some(0),
+            DirectKind::Mouse => Some(3),
         }
     }
 }
@@ -417,6 +445,9 @@ mod tests {
         // Issue #146: its HID++ collections (ff00) are alone on interface 2, with no typing.
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
+        // Issue #355: G316 X 75 keeps its HID++ collections (ff00) alone on interface 2, with no typing.
+        let g316 = find(0xC36A).unwrap();
+        assert_eq!((g316.interface, g316.typing, g316.drive), (2, false, false));
         // Issue #40: the PRO K/DA has a driver of its own now, on the same collections; on Linux, where that driver
         // does not open it, it is listed as a closed device.
         assert_eq!(find(0xC339).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
@@ -651,7 +682,12 @@ mod tests {
             !hidpp_collection(0x0001) && !hidpp_collection(0x000C),
             "the keyboard and consumer collections stay shut"
         );
-        assert!(DIRECT.iter().filter(|m| m.bluetooth).all(|m| m.interface == -1 && m.typing));
+        assert!(
+            DIRECT
+                .iter()
+                .filter(|m| m.bluetooth)
+                .all(|m| m.interface == -1 && m.typing == (m.kind == DirectKind::Keyboard))
+        );
 
         let fake = bluetooth_keyboard();
         let written = fake.written.clone();
@@ -711,5 +747,203 @@ mod tests {
         assert_eq!((device.name.as_deref(), device.kind, device.slot), (Some("PRO X RAPID"), Some(0), 0xFF));
         assert!(device.read_only);
         assert_eq!(device.read_errors, ["no HID++ answer yet"]);
+
+        let m650l = not_read(find(0xB02A).unwrap(), "no HID++ answer yet".into());
+        assert_eq!((m650l.name.as_deref(), m650l.kind, m650l.slot), (Some("Signature M650 L"), Some(3), 0xFF));
+        assert!(m650l.read_only);
+    }
+
+    #[test]
+    fn a_mouse_over_bluetooth_is_read_with_reads_only() {
+        const FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::UNIFIED_BATTERY,
+            feature::ADJUSTABLE_DPI,
+        ];
+        let model = find(0xB02A).unwrap();
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("Signature M650 L", DirectKind::Mouse, -1, false, true, false)
+        );
+        assert_eq!(model.hidpp_kind(), Some(3));
+
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x10, 0xB0, 0x2A],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'R', b'B', b'M', 0x31, 0x00, 0x00, 0x14],
+                (Some(feature::DEVICE_NAME), 0) => vec![16],
+                (Some(feature::DEVICE_NAME), 1) => b"Signature M650 L".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                (Some(feature::UNIFIED_BATTERY), 1) => vec![90, 0x08, 0x00],
+                // DPI range: 400 to 4000 in steps of 50 (0x0190 .. 0x0FA0, 0xe032 = step 50).
+                (Some(feature::ADJUSTABLE_DPI), 1) => vec![0, 0x01, 0x90, 0xE0, 0x32, 0x0F, 0xA0],
+                _ => {
+                    let mut error = vec![REPORT_LONG, request[1], 0xFF, request[2], request[3], 0x07];
+                    error.resize(20, 0);
+                    return vec![error];
+                }
+            };
+            let mut report = reply(request, &payload);
+            report[1] = 0x00;
+            vec![report]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0202", true, &mut answers).unwrap();
+        assert_eq!((index, dev.is_over_bluetooth()), (0xFF, true));
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = !model.drive;
+        assert_eq!(device.name.as_deref(), Some("Signature M650 L"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(3), "4.5"));
+        assert_eq!(device.firmware, ["RBM 31.00.0014"]);
+        assert_eq!(device.battery.map(|b| b.percent), Some(90));
+        let dpi = device.dpi.as_ref().unwrap();
+        assert_eq!((dpi.min, dpi.max, dpi.step), (400, 4000, 50));
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            if index > 0 {
+                assert!(is_read_call(FEATURES[index], function, &request[4..]), "{:04x} {function}", FEATURES[index]);
+            }
+        }
+        assert!(dev.set_sensor_dpi(0, 1600).is_err());
+    }
+
+    #[test]
+    fn g316_x_75_opens_interface_2_read_only_and_parses() {
+        let model = find(0xC36A).expect("G316 X 75 is registered");
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("G316 X 75", DirectKind::Keyboard, 2, false, false, false)
+        );
+
+        // Issue #355 collections: interface 0 (keyboard), interface 1 (mouse + consumer), interface 2 (ff00 HID++).
+        // Only interface 2's HID++ collections may be opened, with ff00/0002 (long report) first.
+        let reported = [
+            (0, 0x0001u16, 0x0006u16),
+            (1, 0x0001, 0x0002),
+            (1, 0x000C, 0x0001),
+            (2, 0xFF00, 0x0001),
+            (2, 0xFF00, 0x0002),
+        ];
+        let mut selected: Vec<(i32, u16, u16)> = reported
+            .into_iter()
+            .filter(|&(iface, page, _)| iface == model.interface && hidpp_collection(page))
+            .collect();
+        selected.sort_by_key(|&(_, page, usage)| try_order(page, usage));
+        assert_eq!(selected, [(2, 0xFF00, 0x0002), (2, 0xFF00, 0x0001)]);
+
+        // Issue #355 report descriptors: interface 0 carries keyboard typing; interface 2 carries only ff00/0001 and ff00/0002.
+        let desc_if0 = [
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01,
+            0x95, 0x08, 0x81, 0x02, 0x19, 0x04, 0x29, 0x73, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x70, 0x81, 0x02,
+            0x19, 0x87, 0x29, 0x8B, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x81, 0x02, 0x19, 0x90, 0x29, 0x92,
+            0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x81, 0x02, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00,
+            0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x91, 0x02, 0x75, 0x03, 0x95, 0x01, 0x91, 0x03, 0xC0,
+        ];
+        let desc_if2 = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x10, 0x09, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+            0x95, 0x06, 0x81, 0x00, 0x09, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x06, 0x91, 0x00, 0xC0,
+            0x06, 0x00, 0xFF, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x11, 0x09, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+            0x95, 0x13, 0x81, 0x00, 0x09, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x13, 0x91, 0x00, 0xC0,
+        ];
+        let lines = descriptor_lines(&[(0, desc_if0.to_vec()), (2, desc_if2.to_vec())]);
+        assert!(lines[0].starts_with("interface 0: 0001/0006 (keyboard); hex "), "{lines:?}");
+        assert!(lines[1].starts_with("interface 2: ff00/0001, ff00/0002; hex "), "{lines:?}");
+
+        const G316_FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::KEYBOARD_LAYOUT,
+            feature::COLOR_LED_EFFECTS,
+        ];
+        let fake = FakeDevice::new(|request| {
+            if request[0] != REPORT_LONG || request[1] != WIRED_INDEX {
+                return Vec::new();
+            }
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (G316_FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 2, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![G316_FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![G316_FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = G316_FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x08, 0xC3, 0x6A],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'K', b'B', b'D', 0x02, 0x00, 0x00, 0x01],
+                (Some(feature::DEVICE_NAME), 0) => vec![9],
+                (Some(feature::DEVICE_NAME), 1) => b"G316 X 75".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![0],
+                (Some(feature::KEYBOARD_LAYOUT), 0) => vec![13],
+                (Some(feature::COLOR_LED_EFFECTS), 0) => vec![1],
+                (Some(feature::COLOR_LED_EFFECTS), 1) => vec![param, 0x00, 1, 2],
+                (Some(feature::COLOR_LED_EFFECTS), 2) => {
+                    vec![param, request[5], 0x00, [0x00, 0x01][request[5] as usize]]
+                }
+                _ => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x07][..], &[0; 14]].concat(),
+                    ];
+                }
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff00, usage 0002", false, &mut answers).unwrap();
+        assert_eq!(index, 0xFF);
+        assert_eq!(answers, ["usage page ff00, usage 0002, index ff: HID++ 4.2"]);
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = true;
+        assert_eq!(device.name.as_deref(), Some("G316 X 75"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(0), "4.2"));
+        assert_eq!(device.firmware, ["KBD 02.00.0001"]);
+        assert_eq!(device.device_info.as_deref(), Some("01 xx xx xx xx 00 08 c3 6a 00 00 00 00 00 00 00"));
+        assert!(device.layout.as_ref().is_some_and(|l| l.read == "Logitech HID++ 0x4540 = 0d"));
+        assert_eq!(device.led_zones.len(), 1);
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::lights_drivable(&device) && !crate::logitech::dpi_changeable(&device));
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (idx, function) = (request[2] as usize, request[3] >> 4);
+            if idx > 0 {
+                assert!(
+                    is_read_call(G316_FEATURES[idx], function, &request[4..]),
+                    "{:04x} {function}",
+                    G316_FEATURES[idx]
+                );
+            }
+        }
+        assert!(dev.preview_led_effect(&device.led_zones[0], &super::super::profile::LedEffect::Off).is_err());
     }
 }

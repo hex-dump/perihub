@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 359,
-    "records": 390,
-    "usb_ids": 438,
+    "models": 362,
+    "records": 393,
+    "usb_ids": 441,
     "brands": 15
   },
   "models": [
@@ -4837,6 +4837,48 @@
       ]
     },
     {
+      "id": "logitech-g304-x-lightspeed",
+      "brand": "Logitech",
+      "name": "G304 X LIGHTSPEED",
+      "full_name": "Logitech G304 X LIGHTSPEED",
+      "aliases": [
+        "G304XLIGHTSPEED"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-g304-x-lightspeed.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40bc",
+        "046d:c0a7",
+        "40bc"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c0a7"
+          ],
+          "wireless_id": "40bc",
+          "transports": [
+            "lightspeed_receiver",
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-g305",
       "brand": "Logitech",
       "name": "G305",
@@ -4913,6 +4955,45 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g316-x-75",
+      "brand": "Logitech",
+      "name": "G316 X 75",
+      "full_name": "Logitech G316 X 75",
+      "aliases": [
+        "G316X75"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g316-x-75.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c36a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c36a"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -6673,6 +6754,44 @@
             "kind": "interface",
             "interface": 2,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-signature-m650-l",
+      "brand": "Logitech",
+      "name": "Signature M650 L",
+      "full_name": "Logitech Signature M650 L",
+      "aliases": [
+        "SignatureM650L"
+      ],
+      "kind": "mouse",
+      "family": "logitech-direct",
+      "page": "devices/logitech-signature-m650-l.html",
+      "level": "read_only",
+      "ids": [
+        "046d:b02a",
+        "b02a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [],
+          "bluetooth_id": "046d:b02a",
+          "transports": [
+            "bluetooth"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {
