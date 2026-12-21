@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script src="%%ROOT%%keyboard-tester.js" defer></script>
+%%JSON_LD%%
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="tool-page" tabindex="-1">
+    <section class="device-top tool-head">
+      <div class="wrap">
+%%CRUMBS%%
+        <h1>Keyboard tester</h1>
+        <p class="lead">Inspect currently pressed keys, left and right modifiers, repeat and keyup events. Physical key code and printed character are shown separately.</p>
+        <p class="small tool-lang-note">Available in English. No typed sequence, history, storage or network data is recorded.</p>
+      </div>
+    </section>
+
+    <section class="section tool-section" id="keyboard-tester" aria-labelledby="keyboard-tester-heading">
+      <div class="wrap">
+        <h2 id="keyboard-tester-heading" class="visually-hidden">Interactive keyboard test area</h2>
+        <div class="tool-toolbar">
+          <button type="button" class="btn primary" id="keyboard-test-start" aria-pressed="false">Start keyboard test</button>
+          <button type="button" class="btn tool-reset" id="keyboard-test-reset">Reset counters</button>
+          <span class="small tool-notice" id="keyboard-test-status" role="status" aria-live="polite">Inactive. Press Start keyboard test, then press keys. Press Escape or move focus away to exit.</span>
+        </div>
+
+        <div id="keyboard-test-zone" class="test-pad kb-pad" tabindex="0" data-active="false" aria-label="Keyboard test area. Activate with Start keyboard test, exit with Escape or Tab.">
+          <p class="pad-title">Press Start keyboard test, then test keys here</p>
+          <p class="small">Tab and browser/system shortcuts stay active. No typed text is kept.</p>
+          <div class="kb-held" id="keyboard-held-keys" aria-label="Currently pressed keys">
+            <span class="tester-empty">Inactive</span>
+          </div>
+        </div>
+
+        <noscript>
+          <div class="note warn">
+            <p><b>JavaScript is disabled.</b> Interactive key inspection needs JavaScript. You can still browse supported keyboards or download PeriHub below.</p>
+          </div>
+        </noscript>
+
+        <dl class="metric-row" id="kb-metrics">
+          <div><dt>Active combination</dt><dd id="keyboard-combo">None</dd></div>
+          <div><dt>Last physical code</dt><dd id="keyboard-last-code">None</dd></div>
+          <div><dt>Last character / key</dt><dd id="keyboard-last-key">None</dd></div>
+          <div><dt>Key location</dt><dd id="keyboard-last-location">None</dd></div>
+          <div><dt>Repeat event</dt><dd id="keyboard-last-repeat">None</dd></div>
+          <div><dt>Fresh presses</dt><dd id="keyboard-fresh-count">0</dd></div>
+          <div><dt>Repeats</dt><dd id="keyboard-repeat-count">0</dd></div>
+          <div><dt>Releases (keyup)</dt><dd id="keyboard-release-count">0</dd></div>
+          <div><dt>Unmapped keys</dt><dd id="keyboard-unidentified-count">0</dd></div>
+        </dl>
+
+        <div class="mod-grid" id="keyboard-modifiers" aria-label="Modifier key states">
+          <div class="mod-tile" data-code="ShiftLeft" data-pressed="false"><span>Left Shift</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="ShiftRight" data-pressed="false"><span>Right Shift</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="ControlLeft" data-pressed="false"><span>Left Ctrl</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="ControlRight" data-pressed="false"><span>Right Ctrl</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="AltLeft" data-pressed="false"><span>Left Alt</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="AltRight" data-pressed="false"><span>Right Alt / AltGr</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="MetaLeft" data-pressed="false"><span>Left Meta</span><span class="state-badge" data-role="state">Released</span></div>
+          <div class="mod-tile" data-code="MetaRight" data-pressed="false"><span>Right Meta</span><span class="state-badge" data-role="state">Released</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="limits">
+      <div class="wrap tool-info-grid">
+        <div>
+          <h2>Physical layout and browser limits</h2>
+          <ul class="limit-list">
+            <li>This page does not detect your physical keyboard layout (ANSI, ISO, JIS or ABNT2).</li>
+            <li><b>Physical code</b> (such as <code>KeyQ</code> or <code>BracketLeft</code>) reflects the key position reported by the browser. <b>Character / key</b> reflects your active OS keyboard layout.</li>
+            <li><b>Fn</b> and vendor layer keys (such as the SteelSeries key) are handled inside the keyboard firmware and rarely emit browser events.</li>
+            <li>System and browser shortcuts (such as Alt+Tab, Ctrl+W or Ctrl+L) keep working and are not blocked. Leaving the tab or window clears pressed keys automatically.</li>
+            <li>This tool intentionally does not store or display typed history.</li>
+          </ul>
+          <!-- Editorial slot (Codex): Apex 3 TKL keys guide insert point -->
+        </div>
+        <div>
+          <h2>Related links</h2>
+          <ul class="tool-link-list">
+            <li><a href="%%ROOT%%devices/steelseries-apex-3-tkl.html">SteelSeries Apex 3 TKL key remapping</a></li>
+            <li><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></li>
+            <li><a href="%%ROOT%%#devices">Browse supported keyboards</a></li>
+          </ul>
+          <div class="tool-back-links">
+            <a href="%%ROOT%%tools.html">All browser tools</a> · <a href="%%ROOT%%#download">Download PeriHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

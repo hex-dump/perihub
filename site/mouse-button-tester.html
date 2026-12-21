@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script src="%%ROOT%%mouse-button-tester.js" defer></script>
+%%JSON_LD%%
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="tool-page" tabindex="-1">
+    <section class="device-top tool-head">
+      <div class="wrap">
+%%CRUMBS%%
+        <h1>Mouse button tester</h1>
+        <p class="lead">Verify left, middle, right, back and forward clicks plus scroll wheel events separately. All events stay in your browser.</p>
+        <p class="small tool-lang-note">Available in English. Nothing is stored or sent.</p>
+      </div>
+    </section>
+
+    <section class="section tool-section" id="mouse-tester" aria-labelledby="mouse-tester-heading">
+      <div class="wrap">
+        <h2 id="mouse-tester-heading" class="visually-hidden">Interactive mouse button test area</h2>
+        <div class="tool-toolbar">
+          <button type="button" class="btn tool-reset" id="mouse-test-reset">Reset counters</button>
+          <span class="small tool-notice" id="mouse-test-status" role="status" aria-live="polite">Click or scroll inside the test pad below.</span>
+        </div>
+
+        <div id="mouse-test-pad" class="test-pad mouse-pad" tabindex="0" aria-label="Mouse button and scroll test area">
+          <p class="pad-title">Click or scroll inside this area</p>
+          <p class="small">Context menu blocking applies only inside this pad. Navigation links outside remain unaffected.</p>
+        </div>
+
+        <noscript>
+          <div class="note warn">
+            <p><b>JavaScript is disabled.</b> Interactive button and wheel tracking needs JavaScript. Browse <a href="%%ROOT%%#devices">compatible mice</a> or <a href="%%ROOT%%#download">download PeriHub</a>.</p>
+          </div>
+        </noscript>
+
+        <div class="button-grid" id="mouse-buttons">
+          <div class="tester-button-card btn-tile" data-mouse-button="0" data-pressed="false">
+            <div class="btn-tile-head"><strong class="tester-button-name">Left</strong><span class="state-badge tester-button-state">Released</span></div>
+            <div class="btn-tile-counts tester-button-counts">Down: 0 / Up: 0</div>
+          </div>
+          <div class="tester-button-card btn-tile" data-mouse-button="1" data-pressed="false">
+            <div class="btn-tile-head"><strong class="tester-button-name">Middle</strong><span class="state-badge tester-button-state">Released</span></div>
+            <div class="btn-tile-counts tester-button-counts">Down: 0 / Up: 0</div>
+          </div>
+          <div class="tester-button-card btn-tile" data-mouse-button="2" data-pressed="false">
+            <div class="btn-tile-head"><strong class="tester-button-name">Right</strong><span class="state-badge tester-button-state">Released</span></div>
+            <div class="btn-tile-counts tester-button-counts">Down: 0 / Up: 0</div>
+          </div>
+          <div class="tester-button-card btn-tile" data-mouse-button="3" data-pressed="false">
+            <div class="btn-tile-head"><strong class="tester-button-name">Back (4)</strong><span class="state-badge tester-button-state">Released</span></div>
+            <div class="btn-tile-counts tester-button-counts">Down: 0 / Up: 0</div>
+          </div>
+          <div class="tester-button-card btn-tile" data-mouse-button="4" data-pressed="false">
+            <div class="btn-tile-head"><strong class="tester-button-name">Forward (5)</strong><span class="state-badge tester-button-state">Released</span></div>
+            <div class="btn-tile-counts tester-button-counts">Down: 0 / Up: 0</div>
+          </div>
+        </div>
+
+        <dl class="metric-row" id="mouse-wheel-readout">
+          <div><dt>Wheel up</dt><dd id="mouse-wheel-up">0</dd></div>
+          <div><dt>Wheel down</dt><dd id="mouse-wheel-down">0</dd></div>
+          <div><dt>Wheel left</dt><dd id="mouse-wheel-left">0</dd></div>
+          <div><dt>Wheel right</dt><dd id="mouse-wheel-right">0</dd></div>
+          <div><dt>Wheel events</dt><dd id="mouse-wheel-events">0</dd></div>
+          <div><dt>Last wheel delta</dt><dd id="mouse-wheel-delta">X: 0 / Y: 0</dd></div>
+          <div><dt>Cancelled / cleared</dt><dd id="mouse-cancelled-count">0</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="limits">
+      <div class="wrap tool-info-grid">
+        <div>
+          <h2>Browser and system limits</h2>
+          <ul class="limit-list">
+            <li>Scroll wheel events are counted separately from the middle button click.</li>
+            <li>Some browsers or window managers intercept Back and Forward buttons before the page receives them, so a missing click here does not prove a broken switch.</li>
+            <li>Extra buttons above button 5 (such as DPI shift or G-Shift) are usually mapped in mouse hardware or vendor software and may not reach the browser unless bound to a standard button or key.</li>
+            <li>Releasing outside the pad, cancelling a pointer, or switching tabs clears pressed states so counters do not stay stuck.</li>
+          </ul>
+          <!-- Editorial slot (Codex): side buttons guide insert point -->
+        </div>
+        <div>
+          <h2>Related links</h2>
+          <ul class="tool-link-list">
+            <li><a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO buttons and G-Shift</a></li>
+            <li><a href="%%ROOT%%logitech-onboard-memory.html">Logitech onboard memory without G HUB</a></li>
+            <li><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></li>
+            <!--if TOOL_POLLING--><li><a href="%%ROOT%%mouse-polling-rate-tester.html">Mouse polling rate tester</a></li><!--end TOOL_POLLING-->
+            <li><a href="%%ROOT%%#devices">Browse supported mice</a></li>
+          </ul>
+          <div class="tool-back-links">
+            <a href="%%ROOT%%tools.html">All browser tools</a> · <a href="%%ROOT%%#download">Download PeriHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>
