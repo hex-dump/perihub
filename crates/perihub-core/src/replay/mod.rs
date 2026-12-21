@@ -537,6 +537,7 @@ impl Replay {
     pub fn has_collection(&self, name: &str) -> bool {
         let s = self.0.lock().unwrap();
         s.exchanges.iter().any(|e| e.collection == name || e.answers.iter().any(|(c, _)| c == name))
+            || s.features.iter().any(|f| f.collection == name)
             || s.descriptors.contains_key(name)
     }
 

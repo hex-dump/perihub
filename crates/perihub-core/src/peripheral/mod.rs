@@ -518,9 +518,10 @@ const NUMBERED_SHOWN: usize = 170;
 /// before it is sent.
 pub struct Io {
     hid: Box<dyn Hid>,
-    /// A second collection of the same interface, where Windows gives it a path of its own: the
-    /// short HID++ collection of a Logitech HID++ 1.0 mouse, or the very long one (report 0x12) of
-    /// the Logitech PRO K/DA.
+    /// A second collection of the same device, where Windows gives it a path of its own: the
+    /// short HID++ collection of a Logitech HID++ 1.0 mouse, the very long one (report 0x12) of
+    /// the Logitech PRO K/DA, the answer interface of a Corsair mouse of the older protocol, or
+    /// the configuration-block collection of a SinoWealth mouse.
     short: Option<Box<dyn Hid>>,
     commands: Vec<Command>,
     /// Commands that change something may be sent.
@@ -680,11 +681,23 @@ impl Io {
     /// Sends `report` as a feature report whose first byte is its report number, not 0 (SinoWealth
     /// mice). It is checked against the list like every other command, report number included.
     pub fn send_numbered(&mut self, report: &[u8]) -> Result<()> {
+        self.send_numbered_to(false, report)
+    }
+
+    /// [`Io::send_numbered`] through the second collection when the connection has one (Windows,
+    /// where a SinoWealth mouse's configuration block can live on a collection of its own), else
+    /// through the main one.
+    pub fn send_numbered_second(&mut self, report: &[u8]) -> Result<()> {
+        self.send_numbered_to(true, report)
+    }
+
+    fn send_numbered_to(&mut self, second: bool, report: &[u8]) -> Result<()> {
         if report.first().is_none_or(|&id| id == 0) {
             return Err(Error::Invalid("a numbered feature report needs its number".into()));
         }
         let command = self.command(report)?;
-        self.logged(&command, report, self.hid.send_feature(report))?;
+        let target = if second { self.short.as_deref().unwrap_or(&*self.hid) } else { &*self.hid };
+        self.logged(&command, report, target.send_feature(report))?;
         self.note(format!("feature {}", hex(&report[..report.len().min(NUMBERED_SHOWN)])));
         Ok(())
     }
@@ -693,9 +706,21 @@ impl Io {
     /// feature report sends only its number and changes nothing on the device. Returns how many bytes
     /// came, the report number included.
     pub fn read_numbered(&mut self, id: u8, buf: &mut [u8]) -> Result<usize> {
+        self.read_numbered_from(false, id, buf)
+    }
+
+    /// [`Io::read_numbered`] from the second collection when the connection has one (Windows,
+    /// where a SinoWealth mouse's configuration block can live on a collection of its own), else
+    /// from the main one.
+    pub fn read_numbered_second(&mut self, id: u8, buf: &mut [u8]) -> Result<usize> {
+        self.read_numbered_from(true, id, buf)
+    }
+
+    fn read_numbered_from(&mut self, second: bool, id: u8, buf: &mut [u8]) -> Result<usize> {
         buf.fill(0);
         buf[0] = id;
-        let n = self.hid.get_feature(buf)?;
+        let target = if second { self.short.as_deref().unwrap_or(&*self.hid) } else { &*self.hid };
+        let n = target.get_feature(buf)?;
         let shown = n.min(buf.len()).min(NUMBERED_SHOWN);
         self.note(format!("  ← feature {id}, {n} bytes: {}", hex(&buf[..shown])));
         Ok(n)
@@ -819,6 +844,19 @@ impl Io {
         let n = self.hid.report_descriptor(&mut buf)?;
         buf.truncate(n.min(4096));
         self.note(format!("report descriptor, {n} bytes: {}", hex(&buf)));
+        Ok(buf)
+    }
+
+    /// The report descriptor of the second collection, when the connection has one, kept for the
+    /// test report.
+    pub fn report_descriptor_second(&mut self) -> Result<Vec<u8>> {
+        let Some(short) = &self.short else {
+            return Err(Error::Invalid("no second collection".into()));
+        };
+        let mut buf = vec![0u8; 4096];
+        let n = short.report_descriptor(&mut buf)?;
+        buf.truncate(n.min(4096));
+        self.note(format!("second report descriptor, {n} bytes: {}", hex(&buf)));
         Ok(buf)
     }
 
@@ -1228,6 +1266,7 @@ mod tests {
         refused(io.send(&[0x51, 0x31, 0], true));
         refused(io.feature_query(&[0x51, 0x31, 0], wait, |_| true).map(|_: [u8; 3]| ()));
         refused(io.send_numbered(&[0x05, 0x01, 0x02]));
+        refused(io.send_numbered_second(&[0x05, 0x01, 0x02]));
         refused(io.numbered_output_exchange(&[0x05, 0x01, 0x02], &mut reply, wait, |_| true));
         refused(io.hidpp_exchange(&[0x11, 0x00, 0x82, 0x63, 0, 0, 0], wait, false, |_| true).map(|_| ()));
         assert!(hid.sent().is_empty(), "nothing reached the device: {:?}", hid.sent());
@@ -1235,7 +1274,7 @@ mod tests {
         io.output_query(&[0x12, 0x04, 0], &mut reply, wait).unwrap();
         assert_eq!(hid.sent(), [vec![0x12, 0x04, 0]]);
         let log = crate::writes::test::entries_of(device);
-        assert_eq!(log.len(), 8);
+        assert_eq!(log.len(), 9);
         assert!(log.iter().all(|e| e.result == crate::writes::REFUSED));
         assert_eq!((log[0].kind.as_str(), log[0].data.as_str()), ("change", "51 31 00"));
 
@@ -1245,7 +1284,7 @@ mod tests {
         assert_eq!(hid.sent().len(), 2);
         let log = crate::writes::test::entries_of(device);
         assert_eq!(log.last().map(|e| e.result.as_str()), Some("ok"));
-        assert_eq!(log.len(), 9, "reads are not kept in the write log");
+        assert_eq!(log.len(), 10, "reads are not kept in the write log");
     }
 
     #[test]
