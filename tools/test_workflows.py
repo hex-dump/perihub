@@ -632,7 +632,7 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
         self.assertEqual(unpinned, [], "Unpinned actions found:\n" + "\n".join(unpinned))
 
     def test_every_non_caller_job_has_timeout_and_callers_do_not(self) -> None:
-        self.assertEqual(len(self.workflows), 25)
+        self.assertEqual(len(self.workflows), 26)
         missing: list[str] = []
         invalid_on_caller: list[str] = []
         for wf in self.workflows.values():
@@ -682,6 +682,29 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
         links_text = self.workflows["links.yml"].text
         self.assertIn("'_site/**/*.html'", links_text)
         self.assertNotIn("'_site/*.html'", links_text)
+
+    def test_moderate_workflow_safety_and_permissions(self) -> None:
+        wf = self.workflows["moderate.yml"]
+        self.assertEqual(
+            wf.permissions,
+            {
+                "issues": "write",
+                "pull-requests": "write",
+                "contents": "read",
+            },
+        )
+        self.assertEqual(set(wf.triggers.keys()), {"issue_comment", "issues"})
+        # Never interpolate untrusted event text into shell commands.
+        for forbidden in (
+            "github.event.comment.body",
+            "github.event.issue.body",
+            "github.event.issue.title",
+        ):
+            self.assertNotIn(forbidden, wf.text)
+        # Must skip bots and trusted roles on both triggers.
+        for expected in ("OWNER", "MEMBER", "COLLABORATOR", "'Bot'", "[bot]"):
+            self.assertIn(expected, wf.text)
+        self.assertIn('python3 tools/moderate.py "$GITHUB_EVENT_PATH" --apply', wf.text)
 
 
 if __name__ == "__main__":
