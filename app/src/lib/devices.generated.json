@@ -198,6 +198,11 @@
           "name": "Apex 5",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "Apex 9 TKL",
+          "kind": "keyboard",
+          "level": "experimental"
         }
       ]
     },

@@ -25,7 +25,7 @@ the same format.
 - [Corsair](#corsair)
 - [ASUS](#asus)
 - [SteelSeries mice](#steelseries-mice)
-- [SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5](#steelseries-apex-pro-apex-7-apex-7-tkl-and-apex-5)
+- [SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL](#steelseries-apex-pro-apex-7-apex-7-tkl-apex-5-and-apex-9-tkl)
 - [Razer mice](#razer-mice)
 - [Razer keyboards](#razer-keyboards)
 - [Glorious mice](#glorious-mice)
@@ -495,28 +495,28 @@ rivalcfg's own tests expect (616 reports compared).
 | Prime Wireless (through its receiver) | `1038:1840`, `1038:1848` | interface 3 | 🧪 Experimental | 6, battery |
 <!-- end generated -->
 
-## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
+## SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL
 
 The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
-the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental. On Windows the Apex 7 TKL returned firmware 4.16.6
+the Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL (`1038:1634`, [issue #376](https://github.com/hex-dump/perihub/issues/376)) stay 🧪 experimental. On Windows the Apex 7 TKL returned firmware 4.16.6
 for both controllers but did not answer the brightness query ([issue #364](https://github.com/hex-dump/perihub/issues/364)). The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
-facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
-[apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
+facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the OLED display of the first-generation models,
+[apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). All five keyboards use the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.
 
-- PeriHub reads the keyboard's and the LED controller's firmware and the **brightness**. An answer that does not look as documented
+- PeriHub reads the keyboard's firmware (and, on the first-generation models, the LED controller's firmware) and the **brightness**. An answer that does not look as documented
   leaves the keyboard read-only, with the reason.
-- **Brightness** (tens of percent) can be changed as an experimental feature, with a backup, a read-back and the 15-second undo.
+- **Brightness** (tens of percent) can be changed as an experimental feature (when brightness read-back succeeded), with a backup, a read-back and the 15-second undo.
   Nothing is saved to the keyboard.
 - **Colours**: one colour for the whole keyboard, or one for each group of keys (letters, number row, F1 to F12, navigation keys and
-  arrows, number pad, modifiers, the other keys), sent as one frame of the 112 keys OpenRGB lists, and **back to the keyboard's own
-  lighting**. The keyboard cannot report what it shows, so these are sent one at a time under a warning, cannot be read back or
+  arrows, number pad, modifiers, the other keys), sent as one frame of the 112 keys OpenRGB lists (`3a` in 642 bytes on the first-generation models; `40` in 512 bytes on the Apex 9 TKL, preceded by `4b` on firmware `1.19.7` and newer), and **back to the keyboard's own
+  lighting** (`3b`, or `41` on Apex 9 TKL firmware `1.19.7` and newer). The keyboard cannot report what it shows, so these are sent one at a time under a warning, cannot be read back or
   undone, and last until the keyboard is told to go back or is unplugged.
-- **The display** (OLED): clear it, light every pixel, or a test pattern.
-- Left out, waiting for a recording of SteelSeries GG made by a tester (docs/captures.md): per-key actuation points (OmniPoint),
+- **The display** (OLED, first-generation models only; the Apex 9 TKL has no display): clear it, light every pixel, or a test pattern.
+- Left out, waiting for a recording of SteelSeries GG made by a tester (docs/captures.md): per-key actuation points (OmniPoint / OptiPoint),
   key remapping, macros, onboard profiles and the lighting effects of the keyboard's own profiles, which no public source documents,
   and a picture of your own on the display.
-- The Apex Pro TKL (`1614`), the Apex Pro 3 (`1640`), the Apex 9 and the 2023 and Gen 3 models are not added: OpenRGB gives them
+- The Apex Pro TKL (`1614`), the Apex Pro 3 (`1640`), the Apex 9 Mini and the 2023 and Gen 3 models are not added: OpenRGB gives them
   other commands, or commands that depend on the firmware (see the protocol page).
 
 <!-- generated: table steelseries-apex -->
@@ -526,6 +526,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 | Apex 7 | `1038:1612` | interface 1 | 🧪 Experimental |
 | Apex 7 TKL | `1038:1618` | interface 1 | 🧪 Experimental |
 | Apex 5 | `1038:161c` | interface 1 | 🧪 Experimental |
+| Apex 9 TKL | `1038:1634` | interface 1 | 🧪 Experimental |
 <!-- end generated -->
 
 ## Razer mice

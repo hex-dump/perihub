@@ -24,6 +24,7 @@ const NOT_FULL: Record<string, FormFactor> = {
   Joro: "75",
   "Apex 3 TKL": "tkl",
   "Apex 7 TKL": "tkl",
+  "Apex 9 TKL": "tkl",
   "PRO X RAPID": "tkl",
   "PRO K/DA": "tkl",
   "G515 LS TKL": "tkl",

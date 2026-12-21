@@ -77,9 +77,10 @@ to. On the mice where that is interface 0 it also carries the mouse's movements 
 the Logitech mice above. The 2.4 GHz receivers listed are the mice's own, not shared ones."#
         }
         "steelseries-apex" => {
-            r#"SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5 (experimental, untested; facts from OpenRGB and apex-tux): only
-interface 1, the vendor collection (usage page ffc0) of their lighting, brightness and display. The interfaces
-that carry the keyboard, the mouse and the media keys, and the second vendor collection (interface 4), stay closed."#
+            r#"SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL (experimental, except the Apex Pro; facts from
+OpenRGB and, for the OLED display of the first-generation models, apex-tux): only interface 1, the vendor
+collection (usage page ffc0) of their lighting, brightness and (on Gen 1) display. The interfaces that carry the
+keyboard, the mouse and the media keys, and the second vendor collection (interface 4), stay closed."#
         }
         "razer" => {
             r#"Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3

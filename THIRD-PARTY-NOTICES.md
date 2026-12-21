@@ -588,9 +588,10 @@ was copied.
   (`Controllers/EVGAUSBController`): the EVGA X12 and X20 USB ids, interfaces and lighting reports (see
   `docs/protocols/evga-mice.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its SteelSeries Apex controller
-  (`Controllers/SteelSeriesController`, commit 6b681e3c): the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL and
-  Apex 5, the report sizes, the firmware, brightness, colour and "back to the keyboard's own lighting" commands, their
-  answers, and the keys of the colour frame (see `docs/protocols/steelseries-apex.md`). No code was copied.
+  (`Controllers/SteelSeriesController`, commits 6b681e3c and e4ed1f93): the USB ids and interface of the Apex Pro,
+  Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation
+  and "back to the keyboard's own lighting" commands, the firmware threshold, their answers, and the keys of the
+  colour frame (see `docs/protocols/steelseries-apex.md`). No code was copied.
 - [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense), commit d0911fe: the picture the display of
   these keyboards takes (128 x 40 pixels, one bit each) and the feature report it is sent in (see
   `docs/protocols/steelseries-apex.md`). Public domain, credited although nothing requires it. No code was copied.

@@ -2832,6 +2832,21 @@
       }
     },
     {
+      "family": "steelseries-apex",
+      "brand": "SteelSeries",
+      "name": "Apex 9 TKL",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/steelseries-apex-9-tkl.html",
+      "usb_ids": [
+        "1038:1634"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "razer",
       "brand": "Razer",
       "name": "Orochi 2011",
