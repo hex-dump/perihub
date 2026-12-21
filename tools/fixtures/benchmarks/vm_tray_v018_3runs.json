@@ -1,0 +1,63 @@
+{
+  "synthetic": true,
+  "provenance": "synthetic-fixture",
+  "runs": [
+    {
+      "run_id": "fixture-vm-tray-v018-01",
+      "version": "0.18.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 90.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.3,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-vm-tray-v018-02",
+      "version": "0.18.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 96.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.5,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-vm-tray-v018-03",
+      "version": "0.18.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 91.8,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.4,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    }
+  ]
+}

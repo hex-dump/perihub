@@ -1,0 +1,63 @@
+{
+  "synthetic": true,
+  "provenance": "synthetic-fixture",
+  "runs": [
+    {
+      "run_id": "fixture-vm-window-01",
+      "version": "0.17.0",
+      "scenario": "window_open",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 140.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 1.1,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-vm-window-02",
+      "version": "0.17.0",
+      "scenario": "window_open",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 150.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 1.5,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-vm-window-03",
+      "version": "0.17.0",
+      "scenario": "window_open",
+      "duration_s": 120,
+      "environment": "vm",
+      "os": "Synthetic Windows Server 2025 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic vCPU, 4 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 144.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 1.2,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": false,
+      "synthetic": true
+    }
+  ]
+}
