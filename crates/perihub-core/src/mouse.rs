@@ -963,7 +963,8 @@ impl MouseTask {
             let mut settings = self.parse_profile(&sector)?;
             self.read_macros(&mut settings, &mut macro_sectors)?;
             for (s, o) in settings.macro_addresses() {
-                used.extend(self.macro_sectors(&mut macro_sectors, s, o)?);
+                // Only for the space shown: a save that needs room for a macro is stricter (see `place_macros`).
+                used.extend(self.macro_sectors(&mut macro_sectors, s, o)?.unwrap_or_else(|| vec![s]));
             }
             profiles.push(MouseProfile { number, enabled: enabled[number as usize - 1], settings });
         }
@@ -1010,7 +1011,7 @@ impl MouseTask {
     fn read_macro(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Option<Macro>> {
         match macros::parse(|id| self.read_cached(cache, id), sector, offset) {
             Ok(content) => Ok(Some(content)),
-            Err(e @ (Error::Hid(_) | Error::Timeout)) => Err(e),
+            Err(e) if e.is_no_answer() => Err(e),
             Err(e) => {
                 log::warn!("macro at sector {sector:#04x} offset {offset:#06x}: {e}");
                 Ok(None)
@@ -1018,13 +1019,13 @@ impl MouseTask {
         }
     }
 
-    /// Sectors used by the macro at `sector`/`offset`. If its commands cannot be followed, at
-    /// least the sector it starts in.
-    fn macro_sectors(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Vec<u8>> {
+    /// Sectors used by the macro at `sector`/`offset`. `None` if its commands cannot be followed to the end, so
+    /// that it may use others than the one it starts in; errors talking to the mouse are returned.
+    fn macro_sectors(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Option<Vec<u8>>> {
         match macros::sectors_used(|id| self.read_cached(cache, id), sector, offset) {
-            Ok(sectors) => Ok(sectors),
-            Err(e @ (Error::Hid(_) | Error::Timeout)) => Err(e),
-            Err(_) => Ok(vec![sector]),
+            Ok(sectors) => Ok(Some(sectors)),
+            Err(e) if e.is_no_answer() => Err(e),
+            Err(_) => Ok(None),
         }
     }
 
@@ -1043,7 +1044,8 @@ impl MouseTask {
     /// that no profile uses, returned to be written before the profile. Sectors in use, including
     /// those of the macros this save replaces, are never overwritten: if writing stops halfway,
     /// every profile still points to intact macros. Replaced macros free their sectors for the
-    /// next save.
+    /// next save. While a macro in the mouse cannot be followed to its end, no sector is known to be
+    /// free and new macros are refused.
     fn place_macros(&mut self, settings: &mut ProfileSettings) -> Result<Vec<(u8, Vec<u8>)>> {
         let buttons = self.info.onboard.button_count as usize;
         let mut cache = HashMap::new();
@@ -1051,10 +1053,15 @@ impl MouseTask {
         let mut used = self.reserved_sectors(directory.as_deref());
         // Macros in the mouse now.
         let mut existing = Vec::new();
+        // The profile of a macro whose sectors are not all known.
+        let mut unknown = None;
         for n in 1..=self.profile_count() {
             let sector = self.read_profile_sector(n)?;
             for (s, o) in ProfileSettings::parse(&sector, buttons)?.macro_addresses() {
-                used.extend(self.macro_sectors(&mut cache, s, o)?);
+                match self.macro_sectors(&mut cache, s, o)? {
+                    Some(sectors) => used.extend(sectors),
+                    None => unknown = Some(n),
+                }
                 if !existing.iter().any(|(address, _)| *address == (s, o)) {
                     let content = self.read_macro(&mut cache, s, o)?;
                     existing.push(((s, o), content));
@@ -1085,6 +1092,11 @@ impl MouseTask {
         }
         if new.is_empty() {
             return Ok(Vec::new());
+        }
+        if let Some(n) = unknown {
+            return Err(Error::Invalid(format!(
+                "profile {n} has a macro that PeriHub cannot read to its end, so it cannot tell which memory is free for a new macro. Nothing was saved. Give the button with that macro another function and save, then add the new macro"
+            )));
         }
         let free = (self.profile_count() + 1..self.info.onboard.sector_count).filter(|s| !used.contains(s));
         let mut packer = Packer::new(free, self.sector_size());
@@ -1195,7 +1207,7 @@ impl MouseTask {
                                     required.insert(s as u16);
                                 }
                             }
-                            Err(e @ (Error::Hidpp(_) | Error::Hid(_) | Error::Timeout | Error::Unreachable)) => {
+                            Err(e) if matches!(e, Error::Hidpp(_)) || e.is_no_answer() => {
                                 return Err(save_read_error(e, &format!("{action} sector {failed_sector}")));
                             }
                             Err(_) => {}
@@ -2432,6 +2444,9 @@ mod tests {
                     let (sector, offset) =
                         (u16::from_be_bytes([p[0], p[1]]), u16::from_be_bytes([p[2], p[3]]) as usize);
                     if let Some(&code) = self.refused_sector_reads.get(&sector) {
+                        if code == ASLEEP {
+                            self.refused_sector_reads.remove(&sector);
+                        }
                         return Err(code);
                     }
                     let data = match self.user.get(sector as usize) {
@@ -2478,6 +2493,9 @@ mod tests {
         }
     }
 
+    /// In `Sim::refused_sector_reads`: the receiver answers once that the mouse is asleep, and it is back right after.
+    const ASLEEP: u8 = 0xEE;
+
     fn model_of(product_id: u16) -> &'static MouseModel {
         models::MODELS.iter().find(|m| m.product_id == product_id).unwrap()
     }
@@ -2517,6 +2535,7 @@ mod tests {
                 assert!(!panic_now, "the connection went wrong in the middle of a save");
                 match answer {
                     Ok(payload) => vec![reply(request, &payload)],
+                    Err(ASLEEP) => vec![crate::hidpp::tests::receiver_error(request, 0x04)],
                     Err(code) => {
                         let mut error = reply(request, &[]);
                         error[2..6].copy_from_slice(&[0xFF, request[2], request[3], code]);
@@ -4091,6 +4110,86 @@ mod tests {
         }
         drop(mouse);
         task.keep_changes();
+        forget_test_files();
+    }
+
+    /// A macro of `count` keys, each pressed and released.
+    fn typing(count: u8) -> Macro {
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let press = (0..count)
+            .flat_map(|i| {
+                let key = 0x04 + i % 26;
+                [MacroStep::KeyDown { modifiers: 0, key }, MacroStep::KeyUp { modifiers: 0, key }]
+            })
+            .collect();
+        Macro { kind: MacroKind::Once, press, release: Vec::new() }
+    }
+
+    fn with_macro(state: &MouseState, profile: u8, content: Macro) -> ProfileSettings {
+        let mut settings = state.profiles[profile as usize - 1].settings.clone();
+        settings.buttons[5] = ButtonAction::Macro { sector: 0, offset: 0, content: Some(content) };
+        settings
+    }
+
+    /// A mouse with a macro over two sectors in profile 2, and the second of them.
+    fn with_a_long_macro() -> (MouseTask, Arc<Mutex<Sim>>, u16) {
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        task.save_profile(2, &with_macro(&state, 2, typing(80))).unwrap();
+        let mut mouse = sim.lock().unwrap();
+        assert_eq!(mouse.written.len(), 3, "two macro sectors and the profile: {:?}", mouse.written);
+        let second = mouse.written[..2].iter().copied().max().unwrap();
+        mouse.written.clear();
+        drop(mouse);
+        (task, sim, second)
+    }
+
+    /// The mouse falls asleep for one request while a save looks for the sectors the macros in it use: the rest of a
+    /// macro must not look free, or the new macro is written over it.
+    #[test]
+    fn a_macro_is_not_written_over_another_one_when_the_mouse_does_not_answer_for_a_moment() {
+        let (mut task, sim, second) = with_a_long_macro();
+        let state = task.state().unwrap();
+        let before = sim.lock().unwrap().user.clone();
+        sim.lock().unwrap().refused_sector_reads.insert(second, ASLEEP);
+        let result = task.save_profile(1, &with_macro(&state, 1, typing(3)));
+        assert!(matches!(result, Err(Error::Unreachable)), "{result:?}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // The mouse is back: the same save goes to sectors nothing uses.
+        task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap();
+        let mouse = sim.lock().unwrap();
+        assert!(!mouse.written.contains(&second));
+        assert_eq!(mouse.user[2], before[2]);
+        assert_eq!(mouse.user[second as usize], before[second as usize], "the macro of profile 2 was written over");
+        drop(mouse);
+        forget_test_files();
+    }
+
+    /// A macro PeriHub cannot follow to its end (another program's) may go on in any sector: the page still opens and
+    /// the profiles can be saved, but there is no room known to be free for a new macro.
+    #[test]
+    fn no_macro_is_added_while_the_sectors_of_another_one_are_not_known() {
+        let (mut task, sim, second) = with_a_long_macro();
+        {
+            let mut mouse = sim.lock().unwrap();
+            let sector = &mut mouse.user[second as usize];
+            sector[0] = 0x90; // no such command
+            profile::write_crc(sector);
+        }
+        task.memory = None;
+        let state = task.state().unwrap();
+        assert!(matches!(state.profiles[1].settings.buttons[5], ButtonAction::Macro { content: None, .. }));
+        let error = task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap_err().to_string();
+        assert!(error.contains("profile 2 has a macro that PeriHub cannot read to its end"), "{error}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // A save without a new macro needs no room, and one that takes that macro off its button makes some.
+        task.save_profile(1, &edited(&state, 1)).unwrap();
+        let mut without = state.profiles[1].settings.clone();
+        without.buttons[5] = without.buttons[4].clone();
+        task.save_profile(2, &without).unwrap();
+        task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap();
         forget_test_files();
     }
 
