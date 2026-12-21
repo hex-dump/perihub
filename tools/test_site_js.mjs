@@ -377,6 +377,89 @@ test("mouse tester keeps wheel strictly separate from middle click, ignores touc
   }
 });
 
+// The smallest page the testers can start on: elements that keep their listeners, so a test can fire events.
+function fakePage(ids) {
+  const target = () => {
+    const listeners = {};
+    return {
+      listeners,
+      addEventListener(type, fn) {
+        (listeners[type] ||= []).push(fn);
+      },
+      fire(type, init = {}) {
+        const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+        for (const fn of listeners[type] || []) fn(event);
+        return event;
+      },
+    };
+  };
+  const element = () => ({
+    ...target(),
+    dataset: {},
+    textContent: "",
+    classList: { toggle() {} },
+    setAttribute() {},
+    append() {},
+    replaceChildren() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    contains(other) { return other === this; },
+    focusCalls: [],
+    focus(options) { this.focusCalls.push(options); },
+    scrollCalls: [],
+    scrollIntoView(options) { this.scrollCalls.push(options); },
+  });
+  const byId = Object.fromEntries(ids.map((id) => [id, element()]));
+  const win = target();
+  const doc = { ...target(), defaultView: win, getElementById: (id) => byId[id] || null, createElement: element };
+  return { byId, win, doc };
+}
+
+test("mouse tester counts a button pressed while another is held, and leaves out touch", () => {
+  const { byId, win, doc } = fakePage(["mouse-tester", "mouse-test-pad"]);
+  const { state } = mouseTester.init(doc);
+  const pad = byId["mouse-test-pad"];
+
+  // Right held, then left clicked: browsers send one pointerdown (right) but a mousedown for each button.
+  win.fire("pointerdown", { button: 2, pointerType: "mouse" });
+  pad.fire("mousedown", { button: 2 });
+  pad.fire("mousedown", { button: 0 });
+  assert.deepEqual(state.snapshot().pressedIds, [0, 2]);
+  win.fire("mouseup", { button: 0, target: pad });
+  win.fire("mouseup", { button: 2, target: pad });
+  assert.equal(state.snapshot().buttons[0].upCount, 1);
+  assert.equal(state.snapshot().buttons[2].upCount, 1);
+
+  win.fire("pointerdown", { button: 0, pointerType: "touch" });
+  pad.fire("mousedown", { button: 0 });
+  assert.equal(state.snapshot().buttons[0].downCount, 1);
+});
+
+test("mouse tester keeps the page open when a side button is pressed in the pad", () => {
+  const { byId, win, doc } = fakePage(["mouse-tester", "mouse-test-pad"]);
+  const { state } = mouseTester.init(doc);
+  const pad = byId["mouse-test-pad"];
+  for (const button of [3, 4]) {
+    assert.equal(pad.fire("mousedown", { button }).defaultPrevented, true);
+    assert.equal(win.fire("mouseup", { button, target: pad }).defaultPrevented, true);
+    assert.equal(state.snapshot().buttons[button].downCount, 1);
+    // Released outside after a press inside: still ours. A later press elsewhere on the page is not.
+    pad.fire("mousedown", { button });
+    assert.equal(win.fire("mouseup", { button, target: {} }).defaultPrevented, true);
+    assert.equal(win.fire("mouseup", { button, target: {} }).defaultPrevented, false);
+  }
+  assert.equal(pad.fire("mousedown", { button: 0 }).defaultPrevented, false);
+});
+
+test("keyboard tester does not scroll smoothly when Escape gives the focus back", () => {
+  const { byId, doc } = fakePage(["keyboard-tester", "keyboard-test-start", "keyboard-test-reset", "keyboard-test-zone"]);
+  keyboardTester.init(doc);
+  byId["keyboard-test-start"].fire("click");
+  byId["keyboard-test-zone"].fire("keydown", { code: "Escape", key: "Escape" });
+  assert.deepEqual(byId["keyboard-test-start"].focusCalls, [{ preventScroll: true }]);
+  assert.deepEqual(byId["keyboard-test-start"].scrollCalls, [{ block: "nearest", behavior: "instant" }]);
+});
+
 // ---------------------------------------------------------------------------
 // Block C: Keyboard tester
 // ---------------------------------------------------------------------------

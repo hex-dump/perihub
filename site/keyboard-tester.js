@@ -322,7 +322,12 @@
       const res = state.keyDown(event);
       if (res.exit) {
         render(true);
-        startBtn.focus();
+        // The page scrolls smoothly (style.css): a plain focus() would keep moving Reset counters under the
+        // pointer for a moment, and a quick click would miss it. Jump to the button instead.
+        startBtn.focus({ preventScroll: true });
+        if (typeof startBtn.scrollIntoView === "function") {
+          startBtn.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
         return;
       }
       if (res.handled) render(false);

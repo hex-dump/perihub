@@ -240,7 +240,6 @@
 
     const state = createMouseTesterState();
     const cardRefs = ensureButtonCards(doc, buttonsWrap);
-    const hasPointer = typeof PointerEvent !== "undefined";
 
     function render(announceStatus) {
       const snap = state.snapshot();
@@ -264,20 +263,32 @@
       }
     }
 
+    // Buttons are read from mouse events: a pointerdown only fires for the first button of a combination, so
+    // holding right and clicking left would lose the left click. The pointer events only say what kind of
+    // pointer it is, to leave out the mouse events a touch or a pen makes.
+    let pointerType = "mouse";
+    // Chromium goes back or forward on the mouseup of a side button, unless the page cancels that event.
+    let sideButtonHeld = false;
+
+    function isSideButton(button) {
+      return button === 3 || button === 4;
+    }
+
     function onDown(event) {
-      if (event.button === 1 || event.button === 3 || event.button === 4) {
-        event.preventDefault();
-      }
-      const res = state.press(event.button, event.pointerType);
+      // No autoscroll or back/forward navigation for presses that start in the pad.
+      if (event.button === 1 || isSideButton(event.button)) event.preventDefault();
+      if (isSideButton(event.button)) sideButtonHeld = true;
+      const res = state.press(event.button, pointerType);
       if (res.handled) render(false);
     }
 
     function onUp(event) {
       const outside = !pad.contains(event.target);
-      const res = state.release(event.button, {
-        pointerType: event.pointerType,
-        outside,
-      });
+      if (isSideButton(event.button)) {
+        if (sideButtonHeld || !outside) event.preventDefault();
+        sideButtonHeld = false;
+      }
+      const res = state.release(event.button, { pointerType, outside });
       if (res.handled) render(outside);
     }
 
@@ -292,29 +303,21 @@
       if (res.handled) render(false);
     }
 
-    // Prevent browser context menu and back/forward navigation strictly inside the test pad.
     pad.addEventListener("contextmenu", (event) => {
       event.preventDefault();
     });
     pad.addEventListener("auxclick", (event) => {
-      if (event.button === 1 || event.button === 3 || event.button === 4) {
-        event.preventDefault();
-      }
-    });
-    pad.addEventListener("mousedown", (event) => {
-      if (event.button === 1 || event.button === 3 || event.button === 4) {
-        event.preventDefault();
-      }
+      if (event.button === 1 || isSideButton(event.button)) event.preventDefault();
     });
 
     const win = doc.defaultView || (typeof window !== "undefined" ? window : null);
-    if (hasPointer) {
-      pad.addEventListener("pointerdown", onDown);
-      if (win) win.addEventListener("pointerup", onUp);
-      pad.addEventListener("pointercancel", onCancel);
-    } else {
-      pad.addEventListener("mousedown", onDown);
-      if (win) win.addEventListener("mouseup", onUp);
+    pad.addEventListener("mousedown", onDown);
+    pad.addEventListener("pointercancel", onCancel);
+    if (win) {
+      win.addEventListener("mouseup", onUp);
+      win.addEventListener("pointerdown", (event) => {
+        pointerType = event.pointerType || "mouse";
+      }, true);
     }
     pad.addEventListener("wheel", onWheel, { passive: false });
 
