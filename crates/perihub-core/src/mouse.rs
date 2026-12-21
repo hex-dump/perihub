@@ -529,7 +529,12 @@ impl MouseTask {
         dev.grant(support.access());
         dev.set_label(model.name.to_string());
         let name = dev.device_name()?;
-        let firmware = dev.firmware()?;
+        let device_info = dev.device_info()?;
+        let firmware = dev.firmware_of(&device_info)?;
+        // Hashed like a serial number, under the model's own id: the same on every connection.
+        let unit = crate::hidpp::unit_id_from_device_info(&device_info)
+            .map(|unit| unit.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        let unit = crate::manager::unit_serial(LOGITECH_VENDOR, model.product_id, unit.as_deref());
         let dpi = dev.any_dpi_capabilities()?;
         let report_rates_ms = missing_as_empty(dev.report_rates())?;
         let color_led_zones = match dev.led_zones() {
@@ -587,7 +592,7 @@ impl MouseTask {
             no_battery: false,
             last_profile: 1,
             previewing: false,
-            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
+            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir()), unit),
             list: ProfileList::Own,
             memory: None,
             list_checked: None,
@@ -1415,7 +1420,14 @@ impl MouseTask {
             }
         })();
         self.after_writing(written)?;
-        self.state()
+        self.saved_state()
+    }
+
+    /// The state to answer a save with: the time to keep it starts now.
+    fn saved_state(&mut self) -> Result<MouseState> {
+        let state = self.state()?;
+        self.undo.written();
+        Ok(state)
     }
 
     pub fn restore_factory_profile(&mut self, number: u8) -> Result<MouseState> {
@@ -1435,7 +1447,7 @@ impl MouseTask {
             self.reload_after_writing(reload)
         })();
         self.after_writing(written)?;
-        self.state()
+        self.saved_state()
     }
 
     /// Backs up the memory before a save. On an experimental mouse the backup must be one PeriHub can
@@ -1501,9 +1513,10 @@ impl MouseTask {
         self.undo.mark_path()
     }
 
-    /// The user checked the mouse after an experimental save and keeps the changes.
-    pub fn keep_changes(&mut self) {
-        self.undo.keep();
+    /// The user checked the mouse after an experimental save and keeps the changes. `false`: too late, the save was
+    /// undone already (see [`Undo::keep`]).
+    pub fn keep_changes(&mut self) -> bool {
+        self.undo.keep()
     }
 
     /// When the mouse is opened: a save that was neither kept nor undone (PeriHub closed, mouse
@@ -2214,6 +2227,8 @@ mod tests {
         gone: Arc<AtomicBool>,
         /// Goes away once this many sectors were written, before the sector is read back.
         asleep_after_writes: Option<usize>,
+        /// How long the mouse takes to store a sector.
+        write_takes: Duration,
         /// Sector writes are accepted and not stored: the read-back differs.
         forgets_writes: bool,
         /// The transport panics once this many sectors were written (see `panic_now`).
@@ -2287,6 +2302,7 @@ mod tests {
                 onboard_extra: Vec::new(),
                 gone: Arc::default(),
                 asleep_after_writes: None,
+                write_takes: Duration::ZERO,
                 forgets_writes: false,
                 panic_after_writes: None,
                 panic_now: false,
@@ -2480,6 +2496,7 @@ mod tests {
                         self.refused_sector_reads.remove(&sector);
                     }
                     self.written.push(sector);
+                    std::thread::sleep(self.write_takes);
                     if self.asleep_after_writes == Some(self.written.len()) {
                         self.gone.store(true, Ordering::SeqCst);
                     }
@@ -3886,14 +3903,67 @@ mod tests {
         task.undo_last_write().unwrap();
         assert_eq!(sim.lock().unwrap().user, before);
         assert!(!task.pending_undo_path().exists());
+        assert!(!task.keep_changes(), "too late to keep it");
 
         // The profile list stays as it is on an experimental mouse.
         assert!(task.set_profile_enabled(2, false).is_err());
 
         task.save_profile(2, &edited(&state, 2)).unwrap();
-        task.keep_changes();
+        assert!(task.keep_changes());
         assert!(!task.pending_undo_path().exists());
         assert_eq!(parsed(&sim.lock().unwrap().user[2]).dpi_levels[0], 3250);
+        forget_test_files();
+    }
+
+    #[test]
+    fn the_time_to_keep_a_save_starts_when_it_is_made() {
+        let (mut task, sim) = open_sim(untested_memory(), G502_X_PLUS, true);
+        let state = task.state().unwrap();
+        sim.lock().unwrap().write_takes = Duration::from_millis(600);
+        let left = || crate::undo::UNDO_AFTER - Duration::from_millis(300);
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        assert!(task.undo.left().unwrap() > left(), "after a save");
+        task.restore_factory_profile(2).unwrap();
+        assert!(task.undo.left().unwrap() > left(), "after a factory reset");
+        forget_test_files();
+    }
+
+    /// Two mice of one model share the folder of their backups. The first was unplugged, or PeriHub closed, before its save
+    /// was kept: the second one is left as it is, also when it is saved to, and the first gets its backup back when it is
+    /// opened again, on another connection too: its unit id is the same on all of them.
+    #[test]
+    fn a_save_left_pending_on_one_mouse_is_not_undone_on_another_one() {
+        let unit = |id: [u8; 4]| {
+            let mut sim = g502_x();
+            sim.device_info = [&[1][..], &id].concat();
+            Arc::new(Mutex::new(sim))
+        };
+        let (a, b) = (unit([0x11, 0x22, 0x33, 0x44]), unit([0x55, 0x66, 0x77, 0x88]));
+        {
+            let mut mouse = b.lock().unwrap();
+            mouse.user[2] = mouse.user[3].clone();
+        }
+        let before = (a.lock().unwrap().user.clone(), b.lock().unwrap().user.clone());
+        let receiver = |sim: &Arc<Mutex<Sim>>| {
+            let dev = HidppDevice::behind_receiver(sim_connection(sim, None), None, 1, true).unwrap();
+            MouseTask::open(dev, model_of(G502_X_WIRELESS), true).unwrap()
+        };
+        let mut task = receiver(&a);
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        drop(task);
+
+        let mut task = receiver(&b);
+        assert_eq!(b.lock().unwrap().user, before.1, "the first mouse's backup went onto the second one");
+        let state = task.state().unwrap();
+        task.save_profile(1, &edited(&state, 1)).unwrap();
+        assert!(task.keep_changes());
+        drop(task);
+
+        assert_ne!(a.lock().unwrap().user, before.0);
+        let dev = HidppDevice::new(sim_connection(&a, None), models::WIRED_INDEX, true).unwrap();
+        drop(MouseTask::open(dev, model_of(G502_X_WIRELESS), true).unwrap());
+        assert_eq!(a.lock().unwrap().user, before.0, "the first mouse did not get its backup back");
         forget_test_files();
     }
 
