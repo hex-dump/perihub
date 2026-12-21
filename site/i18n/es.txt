@@ -778,3 +778,24 @@ Cinco entradas de modelo están confirmadas: Naga Trinity, DeathAdder Chroma, De
 
 @886f2015 The DeathAdder Essential (2021) and both D
 DeathAdder Essential (2021) y ambas conexiones de DeathAdder V3 Pro superaron la escritura de DPI, la restauración y la reversión temporizada en Windows. No se probó la persistencia tras reconectar.
+
+@3f620227 Tools
+<a href="%%ROOT%%tools.html">Herramientas</a>
+
+@4fa8cc86 Tools
+Herramientas
+
+@b33072bb All tools
+<a href="%%ROOT%%tools.html">Todas las herramientas</a>
+
+@3125d180 USB ID lookup
+<a href="%%ROOT%%usb-id-lookup.html">Buscador ID USB (EN)</a>
+
+@1aa5d08a Mouse button tester
+<a href="%%ROOT%%mouse-button-tester.html">Test botones ratón (EN)</a>
+
+@7fcf4525 Keyboard tester
+<a href="%%ROOT%%keyboard-tester.html">Test teclado (EN)</a>
+
+@9c4051d3 Mouse polling rate tester
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Test tasa polling (EN)</a>

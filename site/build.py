@@ -21,6 +21,7 @@ import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -160,6 +161,238 @@ MEMORY_SEEN = {
 # The press kit (press.html): its numbers come from the same tables as the device list, and its logo files from the app.
 PRESS_FILES = {"press/perihub-logo.svg": "app/icon.svg", "press/perihub-logo.png": "app/src-tauri/icons/icon.png"}
 
+# Browser-based tools (Blocks A to D). Add a filename to DISABLED_TOOLS (for example
+# "mouse-polling-rate-tester.html") to isolate it cleanly from the index, footer, sitemap and checks.
+TOOLS = [
+    {
+        "page": "tools.html",
+        "name": "Tools",
+        "title": "Browser Tools for Mice and Keyboards | PeriHub",
+        "description": (
+            "Free browser tools for gaming mice and keyboards: USB ID lookup, button tester, keyboard tester "
+            "and browser event rate estimate. Local only."
+        ),
+        "scripts": [],
+        "is_index": True,
+    },
+    {
+        "page": "usb-id-lookup.html",
+        "name": "USB ID lookup",
+        "cta": "Open USB ID lookup",
+        "title": "USB ID Lookup: Check Mouse & Keyboard Support | PeriHub",
+        "description": (
+            "Paste a VID:PID, 8-digit hex ID or Windows hardware ID to check PeriHub support, connection type "
+            "and known caveats. Runs locally with no data sent."
+        ),
+        "summary": "Paste a VID:PID or Windows Hardware ID string to check support level, connection type and shared receiver caveats.",
+        "meta": "Uses the generated catalog index. No serials or raw strings stored.",
+        "scripts": ["usb-id.js", "usb-id-lookup.js"],
+    },
+    {
+        "page": "mouse-button-tester.html",
+        "name": "Mouse button tester",
+        "cta": "Open mouse button tester",
+        "title": "Mouse Button Tester: Left, Middle, Right, Side | PeriHub",
+        "description": (
+            "Test left, middle, right, back and forward mouse buttons plus scroll wheel events separately in your browser. "
+            "Nothing is stored or sent."
+        ),
+        "summary": "Check simultaneous presses, releases and counters for left, middle, right, back and forward buttons plus wheel events.",
+        "meta": "Context menu blocking stays inside the test pad.",
+        "scripts": ["mouse-button-tester.js"],
+    },
+    {
+        "page": "keyboard-tester.html",
+        "name": "Keyboard tester",
+        "cta": "Open keyboard tester",
+        "title": "Keyboard Tester: Keys, Modifiers & Repeat | PeriHub",
+        "description": (
+            "Test pressed keys, left and right modifiers, repeat and keyup events locally in your browser. "
+            "Distinguishes physical key code from character."
+        ),
+        "summary": "Inspect currently pressed keys, left/right modifiers, repeat and keyup events. Separates physical code from printed character.",
+        "meta": "Explicit start/stop, Escape exits, no typed history kept.",
+        "scripts": ["keyboard-tester.js"],
+    },
+    {
+        "page": "mouse-polling-rate-tester.html",
+        "name": "Mouse polling rate tester",
+        "cta": "Open polling rate tester",
+        "title": "Mouse Polling Rate Tester (Browser Estimate) | PeriHub",
+        "description": (
+            "Measure browser mouse event rate with duration, variability and caveats. Estimates browser events only, "
+            "not raw USB hardware polling rate."
+        ),
+        "summary": "Timed estimate of mouse events received by the browser, with variability, pause exclusion and method caveats.",
+        "meta": "Browser events only, not raw USB polling rate. Hold for review before promoting.",
+        "scripts": ["polling-rate-tester.js"],
+        "flag": "TOOL_POLLING",
+    },
+]
+DISABLED_TOOLS: set[str] = set()
+TOOL_PAGES = {t["page"]: t for t in TOOLS}
+SITE_SCRIPTS = (
+    "main.js",
+    "usb-id.js",
+    "usb-id-lookup.js",
+    "mouse-button-tester.js",
+    "keyboard-tester.js",
+    "polling-rate-tester.js",
+)
+
+
+def enabled_tools() -> list[dict]:
+    return [t for t in TOOLS if t["page"] not in DISABLED_TOOLS]
+
+
+def tool_cards() -> str:
+    cards = []
+    for t in enabled_tools():
+        if t.get("is_index"):
+            continue
+        cards.append(
+            '          <article class="tool-card">\n'
+            f'            <h2>{esc(t["name"])}</h2>\n'
+            f'            <p>{esc(t["summary"])}</p>\n'
+            f'            <p class="tool-meta">{esc(t["meta"])}</p>\n'
+            f'            <a class="btn primary" href="%%ROOT%%{t["page"]}"><span class="btn-text"><span class="btn-title">{esc(t.get("cta", "Open " + t["name"]))}</span></span></a>\n'
+            "          </article>"
+        )
+    return "\n".join(cards)
+
+
+def lookup_data(search_models: list[dict]) -> str:
+    """Compact projection of site/catalog-index.json for usb-id-lookup.html (single generated source)."""
+    payload = [
+        {
+            "n": m["name"],
+            "b": m["brand"],
+            "f": m["full_name"],
+            "k": m["kind"],
+            "p": m["page"],
+            "l": m["level"],
+            "a": m["aliases"],
+            "v": [
+                {
+                    "u": v.get("usb_ids", []),
+                    "w": v.get("wireless_id"),
+                    "bt": v.get("bluetooth_id"),
+                    "t": v.get("transports", []),
+                    "l": v["level"],
+                    "lx": v.get("linux"),
+                    "c": v.get("confirmed_by"),
+                    "nt": v.get("note"),
+                }
+                for v in m["variants"]
+            ],
+        }
+        for m in search_models
+    ]
+    labels = {key: value[0] for key, value in LEVELS.items()}
+    return json.dumps({"models": payload, "labels": labels}, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+
+def device_tools(m: dict) -> str:
+    """Contextual links from a device page to the relevant browser tool(s)."""
+    links = []
+    if (m["usb_ids"] or m["wireless_ids"] or m["bluetooth_ids"]) and "usb-id-lookup.html" not in DISABLED_TOOLS:
+        label = "Verify receiver ID" if m["kind"] == "receiver" else "Look up this USB ID"
+        links.append(f'<a href="%%ROOT%%usb-id-lookup.html">{label}</a>')
+    if m["kind"] == "mouse":
+        if "mouse-button-tester.html" not in DISABLED_TOOLS:
+            links.append('<a href="%%ROOT%%mouse-button-tester.html">Mouse button tester</a>')
+        if "mouse-polling-rate-tester.html" not in DISABLED_TOOLS:
+            links.append('<a href="%%ROOT%%mouse-polling-rate-tester.html">Mouse polling rate tester</a>')
+    elif m["kind"] == "keyboard":
+        if "keyboard-tester.html" not in DISABLED_TOOLS:
+            links.append('<a href="%%ROOT%%keyboard-tester.html">Keyboard tester</a>')
+    if not links:
+        return ""
+    return f'          <p class="device-tools"><b>Browser checks:</b> {" · ".join(links)}.</p>'
+
+
+EVIDENCE_LABELS = {
+    "confirmed": "Confirmed",
+    "supported_by_driver": "Driver code only (untested)",
+    "not_applicable": "Not applicable",
+    "unknown": "Not documented in a report",
+}
+TRANSPORT_LABELS = {
+    "usb": "USB cable",
+    "lightspeed_receiver": "LIGHTSPEED receiver",
+    "bluetooth": "Bluetooth",
+}
+
+
+def evidence_section(m: dict, catalog_entry: dict | None, more: dict | None) -> str:
+    """Documented per-variant confirmation and feature evidence from site/catalog-index.json.
+    Skips duplicate prose already shown in device-pages.json reports."""
+    if not catalog_entry:
+        return ""
+    variants = catalog_entry.get("variants", [])
+    interesting = [v for v in variants if v.get("confirmed_by") or any(val == "confirmed" for val in (v.get("feature_evidence") or {}).values())]
+    if not interesting:
+        return ""
+    listed_issues = {r["issue"] for r in (more or {}).get("reports", []) if "issue" in r}
+    rows = []
+    for v in interesting:
+        ids = [*v.get("usb_ids", [])]
+        if v.get("wireless_id"):
+            ids.append(f"wireless {v['wireless_id']}")
+        if v.get("bluetooth_id"):
+            ids.append(f"Bluetooth {v['bluetooth_id']}")
+        id_html = ", ".join(f"<code>{esc(i)}</code>" for i in ids) if ids else "Unknown"
+        transports = ", ".join(TRANSPORT_LABELS.get(t, esc(t)) for t in v.get("transports", [])) or "Not listed"
+        level_label = LEVELS.get(v["level"], (v["level"], "ro", ""))[0]
+        by = v.get("confirmed_by")
+        if by:
+            if by.get("maintainer"):
+                ref = "Maintainer hardware check"
+            else:
+                issue = by["issue"]
+                login = by["login"]
+                assert re.fullmatch(r"[A-Za-z0-9-]{1,39}", login), f"{m['name']}: {login!r} is not a GitHub login"
+                suffix = " (details below)" if issue in listed_issues else ""
+                ref = f'<a href="https://github.com/hex-dump/perihub/issues/{issue}">Issue #{issue}</a> by {esc(login)}{suffix}'
+        else:
+            ref = "No public report recorded"
+        ev = v.get("feature_evidence") or {}
+        ev_bits = [
+            f"Read: {EVIDENCE_LABELS.get(ev.get('read', 'unknown'), 'Not documented')}",
+            f"Write: {EVIDENCE_LABELS.get(ev.get('write_observed', 'unknown'), 'Not documented')}",
+            f"Read-back: {EVIDENCE_LABELS.get(ev.get('readback', 'unknown'), 'Not documented')}",
+            f"Persistence: {EVIDENCE_LABELS.get(ev.get('persistence_after_replug', 'unknown'), 'Not documented')}",
+            f"Restore: {EVIDENCE_LABELS.get(ev.get('restore', 'unknown'), 'Not documented')}",
+        ]
+        rows.append(
+            f"<tr><td>{id_html}</td><td>{esc(transports)}</td><td>{esc(level_label)}</td>"
+            f"<td>{ref}</td><td>{esc(' · '.join(ev_bits))}</td></tr>"
+        )
+    return (
+        '    <section class="section" id="evidence">\n'
+        '      <div class="wrap">\n'
+        '        <h2>Documented test evidence</h2>\n'
+        '        <p class="small">Each entry reflects only the recorded ID and connection from the source catalog. '
+        'A single report does not verify untested variants or firmware revisions.</p>\n'
+        '        <div class="evidence-table-wrap">\n'
+        '          <table class="evidence-table">\n'
+        '            <thead><tr><th scope="col">ID</th><th scope="col">Connection</th><th scope="col">Status</th><th scope="col">Reference</th><th scope="col">Recorded checks</th></tr></thead>\n'
+        f'            <tbody>{"".join(rows)}</tbody>\n'
+        '          </table>\n'
+        '        </div>\n'
+        '      </div>\n'
+        '    </section>'
+    )
+
+
+def device_request_url(m: dict) -> str:
+    """Prefill only public fields supported by .github/ISSUE_TEMPLATE/device_request.yml."""
+    params = {"template": "device_request.yml", "model": full_name(m), "device-type": KINDS[m["kind"]]}
+    first_id = (m["usb_ids"] or m["bluetooth_ids"] or [None])[0]
+    if first_id:
+        params["usb-id"] = first_id
+    return "https://github.com/hex-dump/perihub/issues/new?" + urlencode(params)
+
 
 def size(n: int) -> str:
     return f"{n / 1_000_000:.1f} MB"
@@ -190,10 +423,13 @@ def render(text: str, values: dict, missing: set, root: str, transform=None) -> 
         flags=re.S,
     )
     text = re.sub(r"%%(\w+)%%", lambda m: values[m.group(1)], text)
-    # A fingerprint of the file in the link: after a change, browsers fetch the new stylesheet and
-    # script instead of mixing the new page with the old ones from their cache.
-    for name in ("style.css", "main.js"):
-        stamp = hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:10]
+    # A fingerprint of each stylesheet and script in the link: after a change, browsers fetch the new files
+    # instead of mixing the new page with old ones from their cache.
+    for name in ("style.css", *SITE_SCRIPTS):
+        asset = SITE / name
+        if not asset.is_file():
+            continue
+        stamp = hashlib.sha256(asset.read_bytes()).hexdigest()[:10]
         text = text.replace(f'"{root}{name}"', f'"{root}{name}?v={stamp}"')
     return text
 
@@ -556,7 +792,7 @@ def help_box(m: dict, full: str) -> str:
             "          <h2>Not supported yet</h2>\n"
             f"          <p>PeriHub sends nothing to the {esc(full)} yet, so a test report cannot confirm it. If you own one, "
             "tell us what it does and which software it uses: a device request is how support starts.</p>\n"
-            f'          <a class="btn primary" href="{DEVICE_REQUEST}"><span class="btn-text"><span class="btn-title">Request support</span></span></a>\n'
+            f'          <a class="btn primary" href="{esc(device_request_url(m))}"><span class="btn-text"><span class="btn-title">Request support</span></span></a>\n'
             "        </div>\n      </div>\n    </section>"
         )
     return (
@@ -1308,32 +1544,59 @@ def translated_disclaimer(tr: dict, disclaimer: str) -> str:
 
 
 class Scan(HTMLParser):
-    """Collects ids and links, and finds tags that are not closed or closed in the wrong order."""
+    """Collects ids, links, assets and embedded JSON blocks, and finds unclosed/misordered tags."""
 
     VOID = {"meta", "link", "img", "input", "br", "hr", "source", "area", "base", "col", "wbr"}
 
     def __init__(self) -> None:
         super().__init__()
-        self.ids, self.links, self.errors, self.stack = set(), [], [], []
+        self.ids, self.links, self.assets, self.downloads, self.scripts = set(), [], [], [], []
+        self.errors, self.stack, self.json_blocks = [], [], []
+        self._in_json, self._buf = False, []
 
-    def _attrs(self, attrs) -> None:
+    def _attrs(self, tag, attrs) -> None:
+        amap = dict(attrs)
+        if amap.get("id"):
+            self.ids.add(amap["id"])
         for k, v in attrs:
-            if k == "id":
-                self.ids.add(v)
-            elif k in ("href", "src") and v:
+            if k in ("href", "src") and v:
                 self.links.append(v)
+            if tag == "script" and k == "src" and v:
+                self.scripts.append(v)
+            if tag in ("img", "script") and k == "src" and v:
+                self.assets.append(v)
+            if tag == "link" and amap.get("rel") in ("stylesheet", "icon") and k == "href" and v:
+                self.assets.append(v)
+            if tag == "source" and k == "srcset" and v:
+                for entry in v.split(","):
+                    url = entry.strip().split()[0]
+                    if url:
+                        self.assets.append(url)
+        if tag == "a" and "download" in amap and amap.get("href"):
+            self.downloads.append(amap["href"])
 
     def handle_starttag(self, tag, attrs):
-        self._attrs(attrs)
+        self._attrs(tag, attrs)
+        if tag == "script" and dict(attrs).get("type") in ("application/ld+json", "application/json"):
+            self._in_json = True
+            self._buf = []
         if tag not in self.VOID:
             self.stack.append(tag)
 
     def handle_startendtag(self, tag, attrs):
-        self._attrs(attrs)
+        self._attrs(tag, attrs)
+
+    def handle_data(self, data):
+        if self._in_json:
+            self._buf.append(data)
 
     def handle_endtag(self, tag):
         if tag in self.VOID:
             return
+        if tag == "script" and self._in_json:
+            self.json_blocks.append("".join(self._buf))
+            self._in_json = False
+            self._buf = []
         if not self.stack or self.stack[-1] != tag:
             self.errors.append(f"</{tag}> closes <{self.stack[-1] if self.stack else 'nothing'}> (line {self.getpos()[0]})")
             if tag in self.stack:
@@ -1343,9 +1606,19 @@ class Scan(HTMLParser):
         self.stack.pop()
 
 
-def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: list, brand_of: dict) -> None:
+def check(
+    out: Path,
+    device_pages: list,
+    wanted_pages: list,
+    translated_pages: list,
+    brand_of: dict,
+    release: dict | None = None,
+    active_tools: list[dict] | None = None,
+) -> None:
     problems = []
     scans = {}
+    titles: dict[str, list[str]] = {}
+    descriptions: dict[str, list[str]] = {}
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
         text = page.read_text()
@@ -1357,7 +1630,28 @@ def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: l
         problems += [f"{rel}: {e}" for e in scan.errors]
         if scan.stack:
             problems.append(f"{rel}: never closed: {scan.stack}")
+        for idx, raw_json in enumerate(scan.json_blocks):
+            try:
+                json.loads(raw_json)
+            except json.JSONDecodeError as exc:
+                problems.append(f"{rel}: invalid embedded JSON block #{idx + 1}: {exc}")
+        m_title = re.search(r"<title>(.*?)</title>", text, re.S)
+        m_desc = re.search(r'<meta name="description" content="([^"]*)">', text)
+        if m_title:
+            titles.setdefault(squash(html.unescape(m_title.group(1))), []).append(rel)
+        else:
+            problems.append(f"{rel}: missing <title>")
+        if m_desc:
+            descriptions.setdefault(squash(html.unescape(m_desc.group(1))), []).append(rel)
+        else:
+            problems.append(f"{rel}: missing <meta name=\"description\">")
         scans[rel] = scan
+    for title, pages_with in titles.items():
+        if len(pages_with) > 1:
+            problems.append(f"duplicate <title> {title!r} on {pages_with}")
+    for desc, pages_with in descriptions.items():
+        if len(pages_with) > 1:
+            problems.append(f"duplicate <meta name=\"description\"> on {pages_with}")
     for rel, scan in scans.items():
         for link in scan.links:
             if re.match(r"[a-z][a-z0-9+.-]*:", link):
@@ -1371,7 +1665,68 @@ def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: l
                 problems.append(f"{rel}: {link} does not exist")
             elif fragment and fragment not in scans.get(target, Scan()).ids:
                 problems.append(f"{rel}: {link} has no such id")
+        for asset in [*scan.assets, *scan.downloads]:
+            if re.match(r"[a-z][a-z0-9+.-]*:", asset):
+                continue
+            path = asset.partition("#")[0].partition("?")[0]
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), path))
+            if not (out / target).is_file():
+                problems.append(f"{rel}: local asset/download {asset} was not copied")
     main_page = (out / "index.html").read_text()
+    if 'name="google-site-verification"' not in main_page:
+        problems.append("index.html is missing google-site-verification meta tag")
+    if release:
+        asset_by_url = {a["url"]: a for a in release.get("assets", [])}
+        for key, suffixes in ASSETS.items():
+            suffixes = suffixes if isinstance(suffixes, tuple) else (suffixes,)
+            found = next((f for f in ([a for a in release["assets"] if a["name"].endswith(s)] for s in suffixes) if f), [])
+            if len(found) == 1:
+                url = found[0]["url"]
+                if key in ("EXE", "DEB", "RPM", "APPIMAGE") and url not in main_page:
+                    problems.append(f"index.html does not link to release asset {found[0]['name']}")
+                if key == "EXE" and size(found[0]["size"]) not in main_page:
+                    problems.append(f"index.html does not show expected EXE size {size(found[0]['size'])}")
+        for link in scans["index.html"].links:
+            if link.startswith("https://github.com/hex-dump/perihub/releases/download/") and link not in asset_by_url:
+                problems.append(f"index.html download link {link} is not in release.json")
+    for name in PRESS_FILES:
+        if not (out / name).is_file():
+            problems.append(f"press kit file {name} was not copied")
+    # Tool pages: index -> each tool -> catalog (#devices) -> download (#download), and strict per-page scripts.
+    if active_tools is not None:
+        tools_index = (out / "tools.html").read_text() if "tools.html" in scans else ""
+        if "tools.html" not in scans:
+            problems.append("tools.html was not written")
+        for t in active_tools:
+            page = t["page"]
+            if page not in scans:
+                problems.append(f"tool page {page} was not written")
+                continue
+            page_text = (out / page).read_text()
+            if not t.get("is_index"):
+                if f'href="./{page}"' not in tools_index and f'href="{page}"' not in tools_index:
+                    problems.append(f"tools.html does not link to {page}")
+                if 'href="./tools.html"' not in page_text and 'href="tools.html"' not in page_text:
+                    problems.append(f"{page} does not link back to tools.html")
+            if "#devices" not in page_text:
+                problems.append(f"{page} does not link to the device catalog (#devices)")
+            if "#download" not in page_text:
+                problems.append(f"{page} does not link to download (#download)")
+            loaded_scripts = {posixpath.basename(s.partition("?")[0]) for s in scans[page].scripts}
+            expected_scripts = {"main.js", *t["scripts"]}
+            if loaded_scripts != expected_scripts:
+                problems.append(f"{page}: scripts {sorted(loaded_scripts)} != expected {sorted(expected_scripts)}")
+        for page in ("index.html", "help-test.html"):
+            if page in scans:
+                loaded_scripts = {posixpath.basename(s.partition("?")[0]) for s in scans[page].scripts}
+                if loaded_scripts != {"main.js", "usb-id.js"}:
+                    problems.append(f"{page}: scripts {sorted(loaded_scripts)} != ['main.js', 'usb-id.js']")
+        for rel, scan in scans.items():
+            if rel in TOOL_PAGES or rel in ("index.html", "help-test.html"):
+                continue
+            loaded_scripts = {posixpath.basename(s.partition("?")[0]) for s in scan.scripts}
+            if loaded_scripts != {"main.js"}:
+                problems.append(f"{rel}: unexpected extra scripts {sorted(loaded_scripts)}")
     for page in device_pages:
         if page not in scans:
             problems.append(f"{page} was not written")
@@ -1415,6 +1770,9 @@ def check(out: Path, device_pages: list, wanted_pages: list, translated_pages: l
                 problems.append(f"{rel}: hreflang {code} points to {url}, which the sitemap does not list")
             elif code != "x-default" and own not in alternates_of.get(target, {}).values():
                 problems.append(f"{target} does not list {rel} back")
+    for rel in TOOL_PAGES:
+        if rel in alternates_of:
+            problems.append(f"{rel}: English-only tool page must not emit hreflang alternates")
     for rel in translated_pages:
         text = (out / rel).read_text()
         lang = re.search(r'<html lang="([^"]+)"', text).group(1)
@@ -1435,6 +1793,9 @@ def main() -> None:
 
     values = {"VERSION": release["tagName"].removeprefix("v")}
     missing = set()
+    for t in TOOLS:
+        if t.get("flag") and t["page"] in DISABLED_TOOLS:
+            missing.add(t["flag"])
     for key, suffixes in ASSETS.items():
         suffixes = suffixes if isinstance(suffixes, tuple) else (suffixes,)
         found = next(
@@ -1493,6 +1854,7 @@ def main() -> None:
     # Share the model pages with the local finder, including each revision's own level.
     search = json.loads((SITE / "catalog-index.json").read_text())["models"]
     assert {m["page"] for m in search} == {m["page"] for m in all_models}, "run cargo xtask gen"
+    search_by_page = {m["page"]: m for m in search}
     catalogue = {}
     for model in search:
         levels = {}
@@ -1516,10 +1878,46 @@ def main() -> None:
     languages = {code: load_language(code) for code in LANGS}
     slugs = {code: {page: tr[f"slug {page}"] for page in TRANSLATED} for code, tr in languages.items()}
     wanted_models = [m for m in all_models if m["level"] not in ("supported", "recognized")]
+    active_tools = enabled_tools()
     for page in SITE.glob("*.html"):
+        if page.name in TOOL_PAGES and page.name in DISABLED_TOOLS:
+            continue
         extra = {}
         root = "./"
-        if page.name == "help-test.html":
+        if page.name in TOOL_PAGES:
+            spec_tool = TOOL_PAGES[page.name]
+            snippets += check_snippet(page.name, spec_tool["title"], spec_tool["description"])
+            trail_items = [("PeriHub", ""), ("Tools", "tools.html")]
+            if not spec_tool.get("is_index"):
+                trail_items.append((spec_tool["name"], page.name))
+            trail, trail_ld = crumbs(trail_items)
+            ld_nodes = [trail_ld]
+            if not spec_tool.get("is_index"):
+                ld_nodes.append(
+                    {
+                        "@type": "WebApplication",
+                        "name": f"PeriHub {spec_tool['name']}",
+                        "description": spec_tool["description"],
+                        "url": BASE_URL + page.name,
+                        "applicationCategory": "UtilitiesApplication",
+                        "operatingSystem": "Any (modern browser)",
+                        "inLanguage": "en",
+                        "isAccessibleForFree": True,
+                        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+                    }
+                )
+            extra = {
+                "TITLE": esc(spec_tool["title"]),
+                "DESCRIPTION": esc(spec_tool["description"]),
+            }
+            source = page.read_text().replace("%%CRUMBS%%", trail).replace(
+                "%%JSON_LD%%", json_ld({"@context": "https://schema.org", "@graph": ld_nodes})
+            )
+            if spec_tool.get("is_index"):
+                source = source.replace("%%TOOL_CARDS%%", tool_cards())
+            if page.name == "usb-id-lookup.html":
+                source = source.replace("%%LOOKUP_DATA%%", lookup_data(search))
+        elif page.name == "help-test.html":
             extra = {
                 "TITLE": "Wanted: testers for gaming mice and keyboards | PeriHub",
                 "DESCRIPTION": (
@@ -1539,7 +1937,8 @@ def main() -> None:
             extra = press(all_models, index_html)
         elif page.name in ("index.html", "privacy.html"):
             root = ""  # these two write their own links
-        source = index_html if page.name == "index.html" else page.read_text()
+        if page.name not in TOOL_PAGES:
+            source = index_html if page.name == "index.html" else page.read_text()
         if page.name in ("index.html", "help-test.html"):
             source = source.replace('class="finder" hidden', f'class="finder" hidden data-index="{html.escape(index)}"')
         text = render(source, page_values(page.name, root, **extra), missing, root)
@@ -1568,6 +1967,8 @@ def main() -> None:
             "%%HELP%%": help_box(m, full),
             "%%GUIDE%%": setup_guide(m, device_pages["models"].get(full, {})),
             "%%DOES%%": does(m, row),
+            "%%TOOLS%%": device_tools(m),
+            "%%EVIDENCE%%": evidence_section(m, search_by_page.get(m["page"]), device_pages["models"].get(full)),
             "%%SPEC%%": spec(m),
             "%%RELATED%%": related(m, all_models),
         }.items():
@@ -1647,7 +2048,8 @@ def main() -> None:
     if snippets:
         sys.exit("Titles and descriptions too long for search results:\n  " + "\n  ".join(snippets))
 
-    for name in ("style.css", "main.js", "devices.json", "catalog-index.json", "desk.webp"):
+    needed_scripts = {"main.js", "usb-id.js"} | {s for t in active_tools for s in t["scripts"]}
+    for name in ("style.css", "devices.json", "catalog-index.json", "desk.webp", *sorted(needed_scripts)):
         shutil.copy(SITE / name, out / name)
     for shot in (ROOT / "docs" / "screenshots").glob("*.png"):
         shutil.copy(shot, out / "screenshots" / shot.name)
@@ -1687,6 +2089,8 @@ def main() -> None:
                 found.append(git_date(f"site/i18n/{code.lower()}.txt"))
             if english in ("index.html", "help-test.html", "press.html"):
                 found.append(data_date)  # their lists and counts come from the device tables
+            if english == "usb-id-lookup.html":
+                found.append(git_date("site/catalog-index.json"))
             if shows_release(english):
                 found.append(published)
         date = max(filter(None, found), default=None)
@@ -1706,7 +2110,15 @@ def main() -> None:
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
         f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{urls}</urlset>\n'
     )
-    check(out, [m["page"] for m in all_models], [m["page"] for m in wanted_models], translated_pages, {m["page"]: brand_page(m["brand"]) for m in all_models})
+    check(
+        out,
+        [m["page"] for m in all_models],
+        [m["page"] for m in wanted_models],
+        translated_pages,
+        {m["page"]: brand_page(m["brand"]) for m in all_models},
+        release=release,
+        active_tools=active_tools,
+    )
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 
 
