@@ -183,8 +183,15 @@
           "text": [
             "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, as an experimental feature that stops below 15% battery; with any other format it only reads.",
             "libratbag found that a G305 refuses to read its profile list until something was saved to it. PeriHub reads that refusal as a mouse that was never saved to and shows its factory profiles. If the format is not a tested one, PeriHub does not create that list: save a profile once with G HUB or Logitech's Onboard Memory Manager first.",
-            "Nobody has sent a G305 test report yet, so its memory format is not known."
+            "PeriHub 0.16.0 fixes two issues when saving profiles on the G305. It can keep a 1 ms interval already in the profile and handle empty macro sectors during backup."
           ]
+        }
+      ],
+      "reports": [
+        {
+          "issue": 363,
+          "where": "PeriHub 0.15.0 on Windows, LIGHTSPEED receiver",
+          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0."
         }
       ]
     },
