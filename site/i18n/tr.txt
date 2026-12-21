@@ -799,3 +799,9 @@ Araçlar
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Fare polling testi (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-id-lookup.html">Donanım kimliğini sorgulayın (İngilizce)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Bir tuşun ışığı yanmasa da tuş çalışabilir. Profili değiştirmeden önce <a href="%%ROOT%%keyboard-tester.html">tuşu tarayıcıda deneyin (İngilizce)</a>.

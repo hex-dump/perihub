@@ -13,8 +13,8 @@
       <div class="wrap">
 %%CRUMBS%%
         <h1>Keyboard tester</h1>
-        <p class="lead">Inspect currently pressed keys, left and right modifiers, repeat and keyup events. Physical key code and printed character are shown separately.</p>
-        <p class="small tool-lang-note">Available in English. No typed sequence, history, storage or network data is recorded.</p>
+        <p class="lead">See which keys register together and compare each key’s position with the character it types.</p>
+        <p class="small tool-lang-note">The last key stays visible until you reset the counters. Never type a password here.</p>
       </div>
     </section>
 
@@ -28,8 +28,8 @@
         </div>
 
         <div id="keyboard-test-zone" class="test-pad kb-pad" tabindex="0" data-active="false" aria-label="Keyboard test area. Activate with Start keyboard test, exit with Escape or Tab.">
-          <p class="pad-title">Press Start keyboard test, then test keys here</p>
-          <p class="small">Tab and browser/system shortcuts stay active. No typed text is kept.</p>
+          <p class="pad-title">Keyboard test area</p>
+          <p class="small">Use Escape to finish. Reset counters clears the last key.</p>
           <div class="kb-held" id="keyboard-held-keys" aria-label="Currently pressed keys">
             <span class="tester-empty">Inactive</span>
           </div>
@@ -77,7 +77,9 @@
             <li>System and browser shortcuts (such as Alt+Tab, Ctrl+W or Ctrl+L) keep working and are not blocked. Leaving the tab or window clears pressed keys automatically.</li>
             <li>This tool intentionally does not store or display typed history.</li>
           </ul>
-          <!-- Editorial slot (Codex): Apex 3 TKL keys guide insert point -->
+          <h3>The key responds but types the wrong character</h3>
+          <p>Press the key once, release it and try a neighbouring key. If both respond, check the layout selected in Windows. The same physical key can type Y on a US layout and Z on a German one.</p>
+          <p>If only a combination fails, try each key separately. On the <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a>, check both layers. The keyboard can keep a remap after you quit PeriHub.</p>
         </div>
         <div>
           <h2>Related links</h2>

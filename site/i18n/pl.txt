@@ -799,3 +799,9 @@ Narzędzia
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Test polling rate (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows wyświetla tylko ogólną nazwę myszy? <a href="%%ROOT%%usb-id-lookup.html">Sprawdź identyfikator sprzętu (po angielsku)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Klawisz może działać bez podświetlenia. <a href="%%ROOT%%keyboard-tester.html">Sprawdź go w przeglądarce (po angielsku)</a>, zanim zmienisz profil.

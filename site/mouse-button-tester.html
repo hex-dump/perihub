@@ -13,8 +13,8 @@
       <div class="wrap">
 %%CRUMBS%%
         <h1>Mouse button tester</h1>
-        <p class="lead">Verify left, middle, right, back and forward clicks plus scroll wheel events separately. All events stay in your browser.</p>
-        <p class="small tool-lang-note">Available in English. Nothing is stored or sent.</p>
+        <p class="lead">Click inside the test area to check each button. Scroll to test the wheel.</p>
+        <p class="small tool-lang-note">Your clicks stay in this tab. The browser may intercept some side buttons.</p>
       </div>
     </section>
 
@@ -28,7 +28,7 @@
 
         <div id="mouse-test-pad" class="test-pad mouse-pad" tabindex="0" aria-label="Mouse button and scroll test area">
           <p class="pad-title">Click or scroll inside this area</p>
-          <p class="small">Context menu blocking applies only inside this pad. Navigation links outside remain unaffected.</p>
+          <p class="small">Right-click here to test the button without opening a menu.</p>
         </div>
 
         <noscript>
@@ -82,7 +82,9 @@
             <li>Extra buttons above button 5 (such as DPI shift or G-Shift) are usually mapped in mouse hardware or vendor software and may not reach the browser unless bound to a standard button or key.</li>
             <li>Releasing outside the pad, cancelling a pointer, or switching tabs clears pressed states so counters do not stay stuck.</li>
           </ul>
-          <!-- Editorial slot (Codex): side buttons guide insert point -->
+          <h3>Why does a thumb button only work in a game?</h3>
+          <p>Start with a left click inside the test area. Press and release each thumb button separately. Watch for Back or Forward. Some profiles send a keyboard shortcut instead of a mouse button.</p>
+          <p>Compare the desktop and game profiles before remapping anything. If a button sends a harmless letter, try it in the <a href="%%ROOT%%keyboard-tester.html">keyboard tester</a>. A missing browser event alone cannot tell you whether the switch is broken.</p>
         </div>
         <div>
           <h2>Related links</h2>

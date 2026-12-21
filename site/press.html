@@ -136,6 +136,18 @@
       </div>
     </section>
 
+    <section class="section" id="field-reports">
+      <div class="wrap capabilities">
+        <h2>What two mouse owners found</h2>
+        <div>
+          <h3>A G604 without its receiver</h3>
+          <p>A Windows user <a href="https://github.com/hex-dump/perihub/issues/43">tested a G604 over Bluetooth</a>. The mouse accepted all 72 writes in that test. Saving remains experimental. The <a href="devices/logitech-g604.html#setup">Bluetooth connection</a> tops out at about 133 Hz even if the profile says 1000 Hz.</p>
+          <h3>Why a G305 profile could fail to save</h3>
+          <p>A <a href="https://github.com/hex-dump/perihub/issues/363">G305 report</a> exposed a mismatch. The receiver listed an 8 ms interval while the profile already stored 1 ms. <a href="https://github.com/hex-dump/perihub/releases/tag/v0.16.0">PeriHub 0.16.0</a> added handling for that mismatch and unused macro storage. The owner has not retested the released version yet, and wireless saves remain experimental.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="pictures">
       <div class="wrap">
         <h2>Pictures</h2>
@@ -174,7 +186,6 @@
             <figcaption><span>Logo</span> <span class="press-files"><a href="press/perihub-logo.svg" download>SVG</a> · <a href="press/perihub-logo.png" download>PNG, 512 × 512</a></span></figcaption>
           </figure>
         </div>
-        <!-- Real-case & verified benchmark insertion slot (Codex): add a section here ONLY when backed by >= 3 homogeneous real runs with provenance (RAM-only for public site docs per project guardrails; keep VM and physical PC separated). -->
       </div>
     </section>
 

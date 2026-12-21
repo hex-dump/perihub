@@ -14,8 +14,8 @@
       <div class="wrap">
 %%CRUMBS%%
         <h1>USB ID lookup</h1>
-        <p class="lead">Paste a <code>VID:PID</code>, 8-digit hex ID, or Windows Hardware ID string to check PeriHub's generated catalog. Serials and instance IDs are never stored or echoed.</p>
-        <p class="small tool-lang-note">Available in English. Runs locally against the generated PeriHub catalog.</p>
+        <p class="lead">Enter an ID such as <code>046d:c08b</code> to find a device and check what you can change.</p>
+        <p class="small tool-lang-note">The lookup runs in your browser. Leave out serial numbers.</p>
       </div>
     </section>
 
@@ -59,7 +59,9 @@
             <li><b>Linux:</b> Run <code>lsusb</code> in a terminal and copy the four-digit pair before and after the colon, such as <code>046d:c08b</code>.</li>
             <li><b>Wireless receivers:</b> A receiver ID only identifies the dongle, not which mouse or keyboard is paired to it.</li>
           </ul>
-          <!-- Editorial slot (Codex): Windows USB ID guide insert point -->
+          <h3>Windows only shows “HID-compliant mouse”</h3>
+          <p>Look under <b>Mice and other pointing devices</b> or <b>Human Interface Devices</b>. In <code>HID\VID_046D&amp;PID_C08B&amp;MI_00</code>, the four characters after VID identify the vendor and the four after PID identify the product. Enter <b>046d:c08b</b> to find the wired G502 HERO.</p>
+          <p>Leave out serial numbers and the rest of the device path. If several models appear, compare the name on the underside with the results. Bluetooth can use a different ID.</p>
         </div>
         <div>
           <h2>Related links</h2>

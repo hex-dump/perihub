@@ -169,8 +169,8 @@ TOOLS = [
         "name": "Tools",
         "title": "Browser Tools for Mice and Keyboards | PeriHub",
         "description": (
-            "Free browser tools for gaming mice and keyboards: USB ID lookup, button tester, keyboard tester "
-            "and browser event rate estimate. Local only."
+            "Look up a USB hardware ID, test mouse buttons and try keyboard combinations "
+            "in your browser before configuring a device with PeriHub."
         ),
         "scripts": [],
         "is_index": True,
@@ -184,8 +184,8 @@ TOOLS = [
             "Paste a VID:PID, 8-digit hex ID or Windows hardware ID to check PeriHub support, connection type "
             "and known caveats. Runs locally with no data sent."
         ),
-        "summary": "Paste a VID:PID or Windows Hardware ID string to check support level, connection type and shared receiver caveats.",
-        "meta": "Uses the generated catalog index. No serials or raw strings stored.",
+        "summary": "Find the model, connection and available controls for a mouse, keyboard or receiver.",
+        "meta": "Try a model ID or paste a Windows hardware ID.",
         "scripts": ["usb-id.js", "usb-id-lookup.js"],
     },
     {
@@ -197,8 +197,8 @@ TOOLS = [
             "Test left, middle, right, back and forward mouse buttons plus scroll wheel events separately in your browser. "
             "Nothing is stored or sent."
         ),
-        "summary": "Check simultaneous presses, releases and counters for left, middle, right, back and forward buttons plus wheel events.",
-        "meta": "Context menu blocking stays inside the test pad.",
+        "summary": "See which clicks reach the browser and whether each button releases.",
+        "meta": "Check left, right, wheel and side buttons.",
         "scripts": ["mouse-button-tester.js"],
     },
     {
@@ -210,8 +210,8 @@ TOOLS = [
             "Test pressed keys, left and right modifiers, repeat and keyup events locally in your browser. "
             "Distinguishes physical key code from character."
         ),
-        "summary": "Inspect currently pressed keys, left/right modifiers, repeat and keyup events. Separates physical code from printed character.",
-        "meta": "Explicit start/stop, Escape exits, no typed history kept.",
+        "summary": "Try a key combination or check why a key types a different character.",
+        "meta": "Press Escape to finish. Reset counters clears the last key.",
         "scripts": ["keyboard-tester.js"],
     },
     {
@@ -224,12 +224,12 @@ TOOLS = [
             "not raw USB hardware polling rate."
         ),
         "summary": "Timed estimate of mouse events received by the browser, with variability, pause exclusion and method caveats.",
-        "meta": "Browser events only, not raw USB polling rate. Hold for review before promoting.",
+        "meta": "Use a mouse and keep the pointer moving throughout the test.",
         "scripts": ["polling-rate-tester.js"],
         "flag": "TOOL_POLLING",
     },
 ]
-DISABLED_TOOLS: set[str] = set()
+DISABLED_TOOLS: set[str] = {"mouse-polling-rate-tester.html"}
 TOOL_PAGES = {t["page"]: t for t in TOOLS}
 SITE_SCRIPTS = (
     "main.js",

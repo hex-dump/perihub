@@ -799,3 +799,9 @@ Herramientas
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Test tasa polling (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+¿Windows solo muestra un nombre genérico para el ratón? <a href="%%ROOT%%usb-id-lookup.html">Busca el identificador de hardware (en inglés)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Una tecla puede funcionar con la luz apagada. <a href="%%ROOT%%keyboard-tester.html">Pruébala en el navegador (en inglés)</a> antes de cambiar el perfil.
