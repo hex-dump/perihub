@@ -809,9 +809,9 @@ def main_keyboards(root, commit):
         brightness = "None"
         if b and b[1] == "VARSTORE,BACKLIGHT_LED":
             if b[0] == "razer_chroma_extended_matrix_get_brightness":
-                brightness = f"Some(Brightness {{ standard: false, tid: 0x{b[2]:02X} }})"
+                brightness = f"Some(Brightness {{ standard: false, led: 0x05, tid: 0x{b[2]:02X} }})"
             elif b[0] == "razer_chroma_standard_get_led_brightness":
-                brightness = f"Some(Brightness {{ standard: true, tid: 0x{b[2]:02X} }})"
+                brightness = f"Some(Brightness {{ standard: true, led: 0x05, tid: 0x{b[2]:02X} }})"
         g = game.get(define, game.get("default"))
         game_tid = "None"
         if g and g[0] == "razer_chroma_standard_get_led_state" and g[1] == "VARSTORE,GAME_LED" and "get_game_mode" in methods:

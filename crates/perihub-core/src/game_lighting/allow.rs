@@ -173,6 +173,13 @@ fn sink_of(protocol: &Protocol) -> Option<Sink> {
         Protocol::Razer(_) => {
             Some(sink(razer::COLOR, WayBack::Resend { ids: &[razer::COLOR], saved: None }, PERIPHERAL_INTERVAL, true))
         }
+        // A keypad without verifiable stored effects can only restore a temporary frame.
+        Protocol::RazerKeyboard(p) if p.change.is_some_and(|c| c.effects.offered == 0) => Some(sink(
+            razer_kb::COLOR,
+            WayBack::Resend { ids: &[razer_kb::COLOR], saved: None },
+            RAZER_KEYBOARD_INTERVAL,
+            true,
+        )),
         // The same frame; the keyboard's own effect (stored with storage 01) is what PeriHub remembers.
         Protocol::RazerKeyboard(_) => Some(sink(
             razer_kb::COLOR,

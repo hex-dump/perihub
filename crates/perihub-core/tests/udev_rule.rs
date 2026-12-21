@@ -258,8 +258,8 @@ fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
             let tag = format!(r#"ATTRS{{idVendor}}=="1532", ATTRS{{idProduct}}=="{id:04x}""#);
             let opened = RULE.lines().any(|l| !l.trim_start().starts_with('#') && l.contains(&tag));
             assert_eq!(opened, opened_on_linux(model), "{} {id:04x}", model.name);
-            // Only the BlackWidow V4 Mini HyperSpeed, whose interface 3 a tester showed (issue #24).
-            assert_eq!(opened, matches!(id, 0x02B9 | 0x02BA), "{} {id:04x}", model.name);
+            // Only the BlackWidow V4 Mini HyperSpeed (interface 3, issue #24) and Tartarus V2 (interface 2, issue #347).
+            assert_eq!(opened, matches!(id, 0x02B9 | 0x02BA | 0x022B), "{} {id:04x}", model.name);
         }
     }
 }

@@ -52,7 +52,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -69,7 +69,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -137,7 +137,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -154,7 +154,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -171,7 +171,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -188,7 +188,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -205,7 +205,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -222,7 +222,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -239,7 +239,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -256,7 +256,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -273,7 +273,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -290,7 +290,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -307,7 +307,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -324,7 +324,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -341,7 +341,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 9, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -358,7 +358,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -375,7 +375,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -392,7 +392,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -409,7 +409,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -426,7 +426,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -443,7 +443,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -460,7 +460,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -477,7 +477,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -494,7 +494,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -511,7 +511,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -528,7 +528,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 5, columns: 15, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -545,7 +545,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 5, columns: 16, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -562,7 +562,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x3F),
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -579,7 +579,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x9F), game_unstored: None }),
@@ -596,7 +596,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -613,7 +613,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: None }),
@@ -630,7 +630,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 8, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x1FF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: None }),
@@ -647,7 +647,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 5, columns: 15, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
@@ -664,7 +664,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: None,
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: Some(0x1F) }),
@@ -681,7 +681,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: None,
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: Some(0x1F) }),
@@ -698,7 +698,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 5, columns: 16, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x9F), game_unstored: None }),
@@ -715,7 +715,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 5, columns: 15, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x1FF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: None }),
@@ -732,7 +732,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 8, columns: 23, answers: false }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -749,7 +749,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 8, columns: 23, answers: false }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -766,7 +766,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 1, columns: 10, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x0FF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -783,7 +783,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -800,7 +800,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -817,7 +817,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[(0x01, 0x3F), (0x05, 0x3F)], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -834,7 +834,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 1, columns: 1, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x03B, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -851,7 +851,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -868,7 +868,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -885,7 +885,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -902,7 +902,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 1, columns: 10, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x0FF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -919,7 +919,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 1, columns: 1, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x03B, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -936,7 +936,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 1, columns: 8, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0x1FF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -953,7 +953,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 16, answers: false }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -970,7 +970,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: None }),
@@ -1004,7 +1004,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 5, columns: 15, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x1F), game_unstored: None }),
@@ -1021,7 +1021,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: true,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 5, columns: 14, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
@@ -1038,7 +1038,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: true,
             change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 5, columns: 14, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x9F), game_unstored: None }),
@@ -1055,7 +1055,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -1072,7 +1072,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -1089,7 +1089,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: None, brightness: Some(0x9F), game_unstored: None }),
@@ -1106,7 +1106,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: None, brightness: Some(0x1F), game_unstored: None }),
@@ -1123,7 +1123,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 4900,
             battery: Some(0x9F),
-            brightness: Some(Brightness { standard: false, tid: 0x9F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: None, brightness: Some(0x9F), game_unstored: None }),
@@ -1140,7 +1140,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: Some(0x1F),
-            brightness: Some(Brightness { standard: false, tid: 0x1F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: None, brightness: Some(0x1F), game_unstored: None }),
@@ -1157,7 +1157,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: true, tid: 0xFF }),
+            brightness: Some(Brightness { standard: true, led: 0x05, tid: 0xFF }),
             game: Some(0xFF),
             linux: false,
             change: None,
@@ -1174,7 +1174,7 @@ pub const MODELS: &[Model] = &[
         protocol: Protocol::RazerKeyboard(Params {
             wait_us: 600,
             battery: None,
-            brightness: Some(Brightness { standard: false, tid: 0x3F }),
+            brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
             change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x3F, rows: 6, columns: 18, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
