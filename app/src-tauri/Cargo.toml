@@ -29,8 +29,10 @@ tauri-plugin-notification = "~2.8"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 url = "2"
-# The wait between two questions to GitHub while the user signs in (tokio is Tauri's runtime).
-tokio = { version = "1", default-features = false, features = ["time"] }
+# The wait between two questions to GitHub while the user signs in, and in-flight deduplication (tokio is Tauri's runtime).
+tokio = { version = "1", default-features = false, features = ["time", "sync"] }
+# In-memory digest of submitted reports so duplicate sends are deduplicated without keeping report contents (github.rs; already in the build).
+sha2 = "0.11"
 # The GitHub sign-in is kept in the system's credential store, never in a file (github.rs).
 keyring-core = "1"
 
