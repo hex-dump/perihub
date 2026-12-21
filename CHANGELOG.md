@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.17.0 — 2026-12-21
+
+PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.
 
 ### New devices
 - **Corsair HARPOON RGB mouse (`1b1c:1b3c`), read-only** ([#412](https://github.com/hex-dump/perihub/issues/412)): added from the owner's Windows HID descriptor in #412 and facts in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later) and [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only), with no code copied, described in `docs/protocols/corsair-legacy-mouse.md`. It shares the legacy Corsair protocol and HID layout of the SCIMITAR RGB (requests on interface 1 `ffc2/0004`, answers on interface 0 report `0e`; the Linux udev rule opens the whole mouse, which carries no typing). Because no USB capture of iCUE exists for this model yet, PeriHub keeps it strictly read-only: only the nine `0e` read commands (identification, DPI stage in use, enabled stage mask, and the six onboard DPI settings) are allowed, and zero `07` writes or blind lighting settings are sent.
