@@ -198,6 +198,11 @@
           "name": "Apex 5",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "Apex 9 TKL",
+          "kind": "keyboard",
+          "level": "experimental"
         }
       ]
     },
@@ -345,6 +350,11 @@
           "level": "by_memory_format"
         },
         {
+          "name": "G304 X LIGHTSPEED",
+          "kind": "mouse",
+          "level": "by_memory_format"
+        },
+        {
           "name": "G309 LIGHTSPEED",
           "kind": "mouse",
           "level": "by_memory_format"
@@ -366,6 +376,11 @@
         },
         {
           "name": "PRO X RAPID",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G316 X 75",
           "kind": "keyboard",
           "level": "read_only"
         },
@@ -392,6 +407,11 @@
         {
           "name": "G910",
           "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "Signature M650 L",
+          "kind": "mouse",
           "level": "read_only"
         },
         {
@@ -708,6 +728,11 @@
           "name": "SCIMITAR RGB",
           "kind": "mouse",
           "level": "supported"
+        },
+        {
+          "name": "HARPOON RGB",
+          "kind": "mouse",
+          "level": "read_only"
         }
       ]
     },
@@ -1561,6 +1586,11 @@
         },
         {
           "name": "BlackWidow V3 TK",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
+          "name": "Tartarus V2",
           "kind": "keyboard",
           "level": "experimental"
         }

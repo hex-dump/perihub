@@ -1,13 +1,14 @@
-//! SteelSeries Apex Pro (1038:1610), Apex 7 (1612), Apex 7 TKL (1618) and Apex 5 (161c): the first-generation
-//! protocol of the vendor collection on USB interface 1 (usage page ffc0). The protocol is in
-//! `docs/protocols/steelseries-apex.md`, from facts found in OpenRGB (GPL: no code copied) and, for the OLED
-//! display, apex-tux (Unlicense). Windows reports: Apex Pro (#111) and Apex 7 TKL (#364).
+//! SteelSeries Apex Pro (1038:1610), Apex 7 (1612), Apex 7 TKL (1618), Apex 5 (161c) and Apex 9 TKL (1634):
+//! the vendor collection on USB interface 1 (usage page ffc0). The protocol is in `docs/protocols/steelseries-apex.md`,
+//! from facts found in OpenRGB (GPL: no code copied) and, for the OLED display of the first-generation models,
+//! apex-tux (Unlicense). Reports: Apex Pro (#111), Apex 7 TKL (#364), Apex 9 TKL (#376).
 //!
-//! What it reads: the two firmware versions and the brightness. What it changes, as an experimental feature:
-//! the brightness (read back, backed up and undone like every other change), and, for the session only, the
-//! colours of the keys, the display and the way back to the keyboard's own lighting. Those cannot be read, so
-//! they are sent one at a time under a warning. Nothing is stored in the keyboard: no command that stores
-//! anything is listed. The commands of the later generations, and the serial number, are never sent.
+//! What it reads: the keyboard firmware (and, on first-generation models only, the LED controller firmware) and the
+//! brightness. What it changes, as an experimental feature: the brightness (read back, backed up and undone like every
+//! other change), and, for the session only, the colours of the keys, the way back to the keyboard's own lighting, and
+//! (on first-generation models only) the OLED display. Those cannot be read, so they are sent one at a time under a
+//! warning. Nothing is stored in the keyboard: no command that stores anything is listed. Profile select (`89`), region
+//! (`f5`) and the serial number (`ff`) are never sent.
 //!
 //! Only interface 1 is opened: the others carry what is typed.
 
@@ -25,9 +26,10 @@ const STEELSERIES: u16 = 0x1038;
 const INTERFACE: i32 = 1;
 const USAGE_PAGE: u16 = 0xFFC0;
 
-/// An output report is 64 bytes after the report number, and a feature report 642.
+/// An output report is 64 bytes after the report number; feature reports are 642 bytes on Gen 1 and 512 on Apex 9 TKL.
 const OUTPUT_LEN: usize = 64;
-const FEATURE_LEN: usize = 642;
+const FEATURE_LEN_GEN1: usize = 642;
+const FEATURE_LEN_APEX9: usize = 512;
 /// OpenRGB waits 2 ms for the firmware and 100 ms for the brightness.
 const TIMEOUT: Duration = Duration::from_millis(300);
 /// The keyboard needs a moment before the brightness it was given can be read.
@@ -36,29 +38,57 @@ const SETTLE: Duration = Duration::from_millis(100);
 const READ_VERSION: u8 = 0x90;
 const READ_BRIGHTNESS: u8 = 0xA3;
 const SET_BRIGHTNESS: u8 = 0x23;
-const DIRECT: u8 = 0x3A;
-const ONBOARD: u8 = 0x3B;
+const DIRECT_GEN1: u8 = 0x3A;
+const DIRECT_GEN2: u8 = 0x40;
+const ONBOARD_GEN1: u8 = 0x3B;
+const ONBOARD_GEN3: u8 = 0x41;
+const INIT_GEN3: u8 = 0x4B;
 const DISPLAY: u8 = 0x61;
+/// Firmware version from which Apex 9 TKL uses Gen 3 direct lighting (`4b` init, `40` colours, `41` onboard).
+const GEN3_MIN_VERSION: (u32, u32, u32) = (1, 19, 7);
 /// The brightness goes from 0 to 10, and the page shows tens of percent.
 const MAX_BRIGHTNESS: u8 = 10;
 /// What the answer of a keyboard without the brightness has in its second byte.
 const UNSUPPORTED: u8 = 0xFF;
 
-/// Everything PeriHub may send: three reads, and the changes of the module's documentation.
+/// Everything PeriHub may send to first-generation models (Apex Pro, Apex 7, Apex 7 TKL, Apex 5).
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[READ_VERSION, 0x00], at: 0, effect: Effect::Read, name: "read keyboard firmware" },
     Command { prefix: &[READ_VERSION, 0x01], at: 0, effect: Effect::Read, name: "read LED firmware" },
     Command { prefix: &[READ_BRIGHTNESS], at: 0, effect: Effect::Read, name: "read brightness" },
     Command { prefix: &[SET_BRIGHTNESS], at: 0, effect: Effect::Change, name: "brightness" },
-    Command { prefix: &[DIRECT], at: 0, effect: Effect::Change, name: "colours of the keys" },
-    Command { prefix: &[ONBOARD], at: 0, effect: Effect::Change, name: "back to the keyboard's own lighting" },
+    Command { prefix: &[DIRECT_GEN1], at: 0, effect: Effect::Change, name: "colours of the keys" },
+    Command { prefix: &[ONBOARD_GEN1], at: 0, effect: Effect::Change, name: "back to the keyboard's own lighting" },
     Command { prefix: &[DISPLAY], at: 0, effect: Effect::Change, name: "picture on the display" },
 ];
 
-#[derive(Debug, Clone, Copy)]
-pub struct Params;
+/// Everything PeriHub may send to the Apex 9 TKL (`1038:1634`). Never includes `90 01` (LED firmware), `3a` (Gen 1
+/// direct lighting), `61` (OLED display), `89` (select profile), `f5` (region), `ff` (serial) or any save command.
+pub const APEX9_COMMANDS: &[Command] = &[
+    Command { prefix: &[READ_VERSION, 0x00], at: 0, effect: Effect::Read, name: "read keyboard firmware" },
+    Command { prefix: &[READ_BRIGHTNESS], at: 0, effect: Effect::Read, name: "read brightness" },
+    Command { prefix: &[SET_BRIGHTNESS], at: 0, effect: Effect::Change, name: "brightness" },
+    Command { prefix: &[DIRECT_GEN2], at: 0, effect: Effect::Change, name: "colours of the keys" },
+    Command { prefix: &[ONBOARD_GEN1], at: 0, effect: Effect::Change, name: "back to the keyboard's own lighting" },
+    Command { prefix: &[INIT_GEN3], at: 0, effect: Effect::Change, name: "initialise direct lighting" },
+    Command { prefix: &[ONBOARD_GEN3], at: 0, effect: Effect::Change, name: "back to the keyboard's own lighting" },
+];
 
-const fn apex(product_ids: &'static [u16], name: &'static str) -> Model {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    Gen1,
+    Apex9,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Params {
+    pub family: Family,
+}
+
+const GEN1: Params = Params { family: Family::Gen1 };
+const APEX9: Params = Params { family: Family::Apex9 };
+
+const fn apex(product_ids: &'static [u16], name: &'static str, params: Params) -> Model {
     Model {
         vendor_id: STEELSERIES,
         product_ids,
@@ -67,14 +97,18 @@ const fn apex(product_ids: &'static [u16], name: &'static str) -> Model {
         kind: Kind::Keyboard,
         interface: Some(INTERFACE),
         usage_page: Some(USAGE_PAGE),
-        protocol: Protocol::SteelSeriesApex(Params),
+        protocol: Protocol::SteelSeriesApex(params),
     }
 }
 
-/// The models OpenRGB gives this protocol and that are not told apart by their firmware: the Apex Pro TKL is, and the
-/// Apex Pro 3 has another picture for its display.
-pub const MODELS: &[Model] =
-    &[apex(&[0x1610], "Apex Pro"), apex(&[0x1612], "Apex 7"), apex(&[0x1618], "Apex 7 TKL"), apex(&[0x161C], "Apex 5")];
+/// The models PeriHub drives on this vendor collection: the four first-generation keyboards and the Apex 9 TKL.
+pub const MODELS: &[Model] = &[
+    apex(&[0x1610], "Apex Pro", GEN1),
+    apex(&[0x1612], "Apex 7", GEN1),
+    apex(&[0x1618], "Apex 7 TKL", GEN1),
+    apex(&[0x161C], "Apex 5", GEN1),
+    apex(&[0x1634], "Apex 9 TKL", APEX9),
+];
 
 /// The keys of a colour frame, as OpenRGB sends them: HID usages, 112 of them. The keyboard picks the ones it has.
 #[rustfmt::skip]
@@ -124,9 +158,9 @@ pub fn group_of(usage: u8) -> usize {
 }
 
 /// The feature report that gives every key the colour of its group.
-fn colour_frame(groups: &[Rgb; GROUPS.len()]) -> Vec<u8> {
-    let mut frame = vec![0u8; FEATURE_LEN];
-    frame[0] = DIRECT;
+fn colour_frame(groups: &[Rgb; GROUPS.len()], cmd: u8, feature_len: usize) -> Vec<u8> {
+    let mut frame = vec![0u8; feature_len];
+    frame[0] = cmd;
     frame[1] = KEYS.len() as u8;
     for (i, &key) in KEYS.iter().enumerate() {
         let at = 2 + 4 * i;
@@ -136,13 +170,20 @@ fn colour_frame(groups: &[Rgb; GROUPS.len()]) -> Vec<u8> {
     frame
 }
 
+/// The Gen 3 direct-lighting initialisation feature report (`4b`), padded to the keyboard's feature report size.
+fn init_frame(feature_len: usize) -> Vec<u8> {
+    let mut frame = vec![0u8; feature_len];
+    frame[0] = INIT_GEN3;
+    frame
+}
+
 const WIDTH: usize = 128;
 const HEIGHT: usize = 40;
 
 /// The feature report with a picture of the display: 128 x 40 pixels, one bit each, row by row from the top, the
 /// leftmost pixel in the highest bit of a byte, after the command and before a last zero.
 fn picture(lit: impl Fn(usize, usize) -> bool) -> Vec<u8> {
-    let mut report = vec![0u8; FEATURE_LEN];
+    let mut report = vec![0u8; FEATURE_LEN_GEN1];
     report[0] = DISPLAY;
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
@@ -172,6 +213,18 @@ fn version(reply: &[u8]) -> Option<String> {
     let printable = text.iter().all(|b| (0x20..0x7F).contains(b));
     (printable && text.len() <= 32 && text.iter().filter(|&&b| b == b'.').count() >= 2)
         .then(|| String::from_utf8_lossy(text).into_owned())
+}
+
+/// Parses `major.minor.patch` from a firmware version string (such as `"1.19.7"`).
+fn parse_version(text: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = text.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.parse().ok()?;
+    if !parts.all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+        return None;
+    }
+    Some((major, minor, patch))
 }
 
 /// What the brightness read answered.
@@ -204,9 +257,21 @@ enum BrightnessAccess {
     Unavailable(&'static str),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Generation {
+    Gen1,
+    Gen2,
+    Gen3,
+}
+
 pub struct Apex {
-    /// The firmware, read once: the keyboard and the LED controller.
+    params: Params,
+    /// The firmware, read once: the keyboard and (on Gen 1) the LED controller.
     versions: Option<(String, Option<String>)>,
+    /// The resolved protocol generation (fixed to Gen 1 on Gen 1 models; selected from firmware on Apex 9 TKL).
+    generation: Option<Generation>,
+    /// On Gen 3 firmware, whether the `4b` init feature report has been sent since opening or returning to onboard.
+    direct_ready: bool,
     /// Keep the reason across refreshes without repeating an unanswered request.
     brightness: BrightnessAccess,
     /// The colour of each group as it was sent: the keyboard cannot be asked what it shows. A group never sent is dark.
@@ -214,8 +279,37 @@ pub struct Apex {
 }
 
 impl Apex {
-    pub fn new(_: Params) -> Self {
-        Self { versions: None, brightness: BrightnessAccess::Unknown, groups: [Rgb::BLACK; GROUPS.len()] }
+    pub fn new(params: Params) -> Self {
+        let generation = match params.family {
+            Family::Gen1 => Some(Generation::Gen1),
+            Family::Apex9 => None,
+        };
+        Self {
+            params,
+            versions: None,
+            generation,
+            direct_ready: false,
+            brightness: BrightnessAccess::Unknown,
+            groups: [Rgb::BLACK; GROUPS.len()],
+        }
+    }
+
+    fn feature_len(&self) -> usize {
+        match self.params.family {
+            Family::Gen1 => FEATURE_LEN_GEN1,
+            Family::Apex9 => FEATURE_LEN_APEX9,
+        }
+    }
+
+    fn has_display(&self) -> bool {
+        self.params.family == Family::Gen1
+    }
+
+    fn direct_cmd(&self) -> u8 {
+        match self.params.family {
+            Family::Gen1 => DIRECT_GEN1,
+            Family::Apex9 => DIRECT_GEN2,
+        }
     }
 
     fn ask(io: &mut Io, bytes: &[u8], answers: impl Fn(&[u8]) -> bool) -> Result<[u8; OUTPUT_LEN]> {
@@ -224,8 +318,9 @@ impl Apex {
         Ok(reply)
     }
 
-    /// The firmware, asked twice if the first request got no answer. The LED controller's version is a bonus.
-    fn read_versions(io: &mut Io) -> Result<Option<(String, Option<String>)>> {
+    /// The firmware, asked twice if the first request got no answer. The LED controller's version is asked only on
+    /// first-generation models (Gen 2+ models report only keyboard firmware and ignore `90 01`).
+    fn read_versions(&self, io: &mut Io) -> Result<Option<(String, Option<String>)>> {
         let is_version = |r: &[u8]| r[0] == READ_VERSION || r[0].is_ascii_digit();
         let mut keyboard = None;
         for _ in 0..2 {
@@ -245,10 +340,16 @@ impl Apex {
                 super::hex(&keyboard[..16])
             )));
         };
-        let led = match Self::ask(io, &[READ_VERSION, 0x01], is_version) {
-            Ok(reply) => version(&reply),
-            Err(Error::Timeout) => None,
-            Err(e) => return Err(e),
+        if self.params.family == Family::Apex9 && parse_version(&text).is_none() {
+            return Err(Error::Protocol(format!("the firmware version {text} cannot be parsed as major.minor.patch")));
+        }
+        let led = match self.params.family {
+            Family::Gen1 => match Self::ask(io, &[READ_VERSION, 0x01], is_version) {
+                Ok(reply) => version(&reply),
+                Err(Error::Timeout) => None,
+                Err(e) => return Err(e),
+            },
+            Family::Apex9 => None,
         };
         Ok(Some((text, led)))
     }
@@ -257,12 +358,39 @@ impl Apex {
         io.send(&request(bytes), false)
     }
 
-    fn send_blind_choice(&self, io: &mut Io, id: &str, name: &str) -> Result<()> {
+    fn send_direct(&mut self, io: &mut Io, groups: [Rgb; GROUPS.len()]) -> Result<()> {
+        let Some(generation) = self.generation else {
+            return Err(Error::Invalid("the keyboard's firmware has not been read yet".into()));
+        };
+        if generation == Generation::Gen3 && !self.direct_ready {
+            io.send(&init_frame(self.feature_len()), true)?;
+            self.direct_ready = true;
+        }
+        io.send(&colour_frame(&groups, self.direct_cmd(), self.feature_len()), true)?;
+        self.groups = groups;
+        Ok(())
+    }
+
+    fn send_blind_choice(&mut self, io: &mut Io, id: &str, name: &str) -> Result<()> {
         match (id, name) {
-            (ONBOARD_ID, ONBOARD_NAME) => Self::send_output(io, &[ONBOARD]),
-            (DISPLAY_ID, DISPLAY_CLEAR) => io.send(&picture(|_, _| false), true),
-            (DISPLAY_ID, DISPLAY_FILL) => io.send(&picture(|_, _| true), true),
-            (DISPLAY_ID, DISPLAY_TEST) => io.send(&picture(test_pattern), true),
+            (ONBOARD_ID, ONBOARD_NAME) => {
+                let Some(generation) = self.generation else {
+                    return Err(Error::Invalid("the keyboard's firmware has not been read yet".into()));
+                };
+                let cmd = match generation {
+                    Generation::Gen1 | Generation::Gen2 => ONBOARD_GEN1,
+                    Generation::Gen3 => ONBOARD_GEN3,
+                };
+                Self::send_output(io, &[cmd])?;
+                // The keyboard's own lighting is back: the colours sent before are gone with it, and Gen 3 firmware
+                // needs `4b` again before the next direct-lighting frame.
+                self.groups = [Rgb::BLACK; GROUPS.len()];
+                self.direct_ready = false;
+                Ok(())
+            }
+            (DISPLAY_ID, DISPLAY_CLEAR) if self.has_display() => io.send(&picture(|_, _| false), true),
+            (DISPLAY_ID, DISPLAY_FILL) if self.has_display() => io.send(&picture(|_, _| true), true),
+            (DISPLAY_ID, DISPLAY_TEST) if self.has_display() => io.send(&picture(test_pattern), true),
             _ => Err(Error::Invalid(format!("{name} is not a value of {id} on this keyboard"))),
         }
     }
@@ -270,11 +398,17 @@ impl Apex {
 
 impl Driver for Apex {
     fn commands(&self) -> Vec<Command> {
-        COMMANDS.to_vec()
+        match self.params.family {
+            Family::Gen1 => COMMANDS.to_vec(),
+            Family::Apex9 => APEX9_COMMANDS.to_vec(),
+        }
     }
 
     fn source(&self) -> &'static str {
-        "OpenRGB (facts only) and apex-tux"
+        match self.params.family {
+            Family::Gen1 => "OpenRGB (facts only) and apex-tux",
+            Family::Apex9 => "OpenRGB (facts only)",
+        }
     }
 
     fn profiles(&self) -> u8 {
@@ -294,13 +428,15 @@ impl Driver for Apex {
             "Lighting",
             BlindKind::Choice { values: vec![ONBOARD_NAME.to_string()] },
         ));
-        settings.push(BlindSetting::new(
-            DISPLAY_ID,
-            "Display",
-            BlindKind::Choice {
-                values: vec![DISPLAY_CLEAR.to_string(), DISPLAY_FILL.to_string(), DISPLAY_TEST.to_string()],
-            },
-        ));
+        if self.has_display() {
+            settings.push(BlindSetting::new(
+                DISPLAY_ID,
+                "Display",
+                BlindKind::Choice {
+                    values: vec![DISPLAY_CLEAR.to_string(), DISPLAY_FILL.to_string(), DISPLAY_TEST.to_string()],
+                },
+            ));
+        }
         settings
     }
 
@@ -308,23 +444,16 @@ impl Driver for Apex {
         log::info!("SteelSeries Apex: {id} ← {value:?}");
         match (id, value) {
             (ALL_ID, BlindValue::Color(color)) => {
-                let groups = [*color; GROUPS.len()];
-                io.send(&colour_frame(&groups), true)?;
-                self.groups = groups;
+                self.send_direct(io, [*color; GROUPS.len()])?;
             }
             (group, BlindValue::Color(color)) if GROUPS.iter().any(|(g, _)| *g == group) => {
                 let index = GROUPS.iter().position(|(g, _)| *g == group).expect("found above");
                 let mut groups = self.groups;
                 groups[index] = *color;
-                io.send(&colour_frame(&groups), true)?;
-                self.groups = groups;
+                self.send_direct(io, groups)?;
             }
             (id, BlindValue::Choice(name)) => {
                 self.send_blind_choice(io, id, name)?;
-                // The keyboard's own lighting is back: the colours sent before are gone with it.
-                if id == ONBOARD_ID {
-                    self.groups = [Rgb::BLACK; GROUPS.len()];
-                }
             }
             (id, _) => {
                 return Err(Error::Invalid(format!("{id} is not a setting of this keyboard, or not of this kind")));
@@ -338,8 +467,15 @@ impl Driver for Apex {
         let _ = io.report_descriptor();
         let first = self.versions.is_none();
         if first {
-            match Self::read_versions(io) {
-                Ok(Some(versions)) => self.versions = Some(versions),
+            match self.read_versions(io) {
+                Ok(Some(versions)) => {
+                    if self.params.family == Family::Apex9 {
+                        let parsed = parse_version(&versions.0).expect("checked in read_versions");
+                        self.generation =
+                            Some(if parsed >= GEN3_MIN_VERSION { Generation::Gen3 } else { Generation::Gen2 });
+                    }
+                    self.versions = Some(versions);
+                }
                 // Off, or busy with another program: the page and its test report show it, and it is read again every few
                 // seconds.
                 Ok(None) => {
@@ -360,7 +496,12 @@ impl Driver for Apex {
             }
         }
         let (firmware, led) = self.versions.clone().expect("read above");
-        let mut details = vec![("Protocol".to_string(), "first generation (colours in feature report 3a)".to_string())];
+        let protocol_note = match self.generation.expect("set when versions read") {
+            Generation::Gen1 => "first generation (colours in feature report 3a)",
+            Generation::Gen2 => "second generation (colours in feature report 40, back to onboard 3b)",
+            Generation::Gen3 => "third generation (init 4b, colours in feature report 40, back to onboard 41)",
+        };
+        let mut details = vec![("Protocol".to_string(), protocol_note.to_string())];
         if let Some(led) = led {
             details.push(("LED controller firmware".into(), led));
         }
@@ -470,10 +611,10 @@ mod tests {
         }))
     }
 
-    /// An Apex Pro as OpenRGB describes it: every request is an output report of 64 bytes, every answer an input report
-    /// of 64 bytes.
-    fn keyboard(state: Shared) -> FakeHid {
-        FakeHid::new(move |req: &[u8]| {
+    /// A SteelSeries Apex keyboard as OpenRGB describes it: every output request is 64 bytes, every answer is 64 bytes,
+    /// and every feature report must match `expected_feature_len`.
+    fn keyboard_for(state: Shared, allow_led_version: bool, expected_feature_len: usize) -> FakeHid {
+        let hid = FakeHid::new(move |req: &[u8]| {
             let mut s = state.lock().unwrap();
             assert_eq!(req.len(), OUTPUT_LEN, "{req:02x?}");
             if s.silent || (req[0] == READ_BRIGHTNESS && s.ignore_brightness) {
@@ -489,7 +630,7 @@ mod tests {
             };
             match (req[0], req[1]) {
                 (READ_VERSION, 0) => text(&mut answer, s.firmware),
-                (READ_VERSION, 1) => text(&mut answer, s.led),
+                (READ_VERSION, 1) if allow_led_version => text(&mut answer, s.led),
                 (READ_BRIGHTNESS, _) => answer[..3].copy_from_slice(&[READ_BRIGHTNESS, s.status, s.level]),
                 (SET_BRIGHTNESS, level) => {
                     if !s.deaf {
@@ -497,11 +638,21 @@ mod tests {
                     }
                     return Vec::new();
                 }
-                (ONBOARD, _) => return Vec::new(),
-                other => panic!("unexpected request {other:02x?}"),
+                (ONBOARD_GEN1, _) => return Vec::new(),
+                (ONBOARD_GEN3, _) if !allow_led_version => return Vec::new(),
+                other => panic!("unexpected output request {other:02x?}"),
             }
             vec![answer]
-        })
+        });
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |report: &[u8]| {
+            assert_eq!(report.len(), expected_feature_len, "feature report size mismatch");
+            Vec::new()
+        }));
+        hid
+    }
+
+    fn keyboard(state: Shared) -> FakeHid {
+        keyboard_for(state, true, FEATURE_LEN_GEN1)
     }
 
     fn temp(name: &str) -> std::path::PathBuf {
@@ -517,44 +668,82 @@ mod tests {
         (task, hid)
     }
 
+    fn open_apex9(state: &Shared, name: &str, changes: bool) -> (super::super::task::PeripheralTask, FakeHid) {
+        let hid = keyboard_for(state.clone(), false, FEATURE_LEN_APEX9);
+        let model = find(STEELSERIES, 0x1634).unwrap();
+        let task = start_for_test(Box::new(hid.clone()), model, 0x1634, changes, temp(name)).unwrap();
+        (task, hid)
+    }
+
     /// The reports sent that change something: feature reports, and the output reports that are not reads.
-    fn changes(hid: &FakeHid) -> Vec<Vec<u8>> {
+    fn changes_of(hid: &FakeHid, commands: &[Command]) -> Vec<Vec<u8>> {
         hid.sent()
             .into_iter()
-            .filter(|r| COMMANDS.iter().any(|c| r.starts_with(c.prefix) && c.effect != Effect::Read))
+            .filter(|r| commands.iter().any(|c| r.starts_with(c.prefix) && c.effect != Effect::Read))
             .collect()
+    }
+
+    fn changes(hid: &FakeHid) -> Vec<Vec<u8>> {
+        changes_of(hid, COMMANDS)
+    }
+
+    fn apex9_changes(hid: &FakeHid) -> Vec<Vec<u8>> {
+        changes_of(hid, APEX9_COMMANDS)
     }
 
     const RED: Rgb = Rgb { r: 0xff, g: 0, b: 0 };
     const BLUE: Rgb = Rgb { r: 0, g: 0, b: 0xff };
 
     #[test]
-    fn the_four_models_are_keyboards_on_interface_1_and_the_others_of_the_family_are_left_out() {
-        for (id, name) in [(0x1610, "Apex Pro"), (0x1612, "Apex 7"), (0x1618, "Apex 7 TKL"), (0x161C, "Apex 5")] {
+    fn the_five_models_are_keyboards_on_interface_1_and_the_others_of_the_family_are_left_out() {
+        for (id, name) in [
+            (0x1610, "Apex Pro"),
+            (0x1612, "Apex 7"),
+            (0x1618, "Apex 7 TKL"),
+            (0x161C, "Apex 5"),
+            (0x1634, "Apex 9 TKL"),
+        ] {
             let m = find(STEELSERIES, id).unwrap();
             assert_eq!((m.name, m.kind, m.interface, m.usage_page), (name, Kind::Keyboard, Some(1), Some(0xFFC0)));
             assert!(matches!(m.protocol, Protocol::SteelSeriesApex(_)));
             assert!(opened_on_linux(m), "{name}: only interface 1 is opened, it carries no typing");
         }
         // The Apex Pro TKL changes protocol with its firmware, the Apex Pro 3 has another display, the Apex 3 TKL
-        // has its own driver.
-        for id in [0x1614, 0x1640, 0x1622, 0x161A, 0x1628, 0x1630, 0x1634] {
+        // has its own driver, and the other models are not added yet.
+        for id in [0x1614, 0x1640, 0x1622, 0x161A, 0x1628, 0x1630] {
             assert!(find(STEELSERIES, id).is_none(), "{id:04x}");
         }
     }
 
     #[test]
     fn the_list_of_commands_holds_the_documented_ones_and_nothing_of_the_other_generations() {
-        let firsts: Vec<u8> = COMMANDS.iter().map(|c| c.prefix[0]).collect();
+        let gen1 = Apex::new(GEN1).commands();
+        let gen1_firsts: Vec<u8> = gen1.iter().map(|c| c.prefix[0]).collect();
         for sent in [0x90, 0xA3, 0x23, 0x3A, 0x3B, 0x61] {
-            assert!(firsts.contains(&sent), "{sent:02x}");
+            assert!(gen1_firsts.contains(&sent), "{sent:02x}");
         }
         // Gen 2 and 3 (colours, back to the profile, initialisation), the region, the serial number and the profile select.
+        let gen1_io = Io::new(Box::new(keyboard(state())), gen1.clone(), true);
         for never in [0x40, 0x41, 0x4B, 0xF5, 0xFF, 0x89] {
-            assert!(!firsts.contains(&never), "{never:02x}");
+            assert!(!gen1_firsts.contains(&never), "{never:02x}");
+            assert!(gen1_io.check(&[never]).is_err(), "Gen 1 must refuse {never:02x}");
         }
-        assert_eq!(COMMANDS.iter().filter(|c| c.effect == Effect::Read).count(), 3);
-        assert!(COMMANDS.iter().all(|c| c.effect != Effect::Save), "nothing is stored in the keyboard");
+        assert_eq!(gen1.iter().filter(|c| c.effect == Effect::Read).count(), 3);
+        assert!(gen1.iter().all(|c| c.effect != Effect::Save), "nothing is stored in the keyboard");
+
+        let apex9 = Apex::new(APEX9).commands();
+        let apex9_firsts: Vec<u8> = apex9.iter().map(|c| c.prefix[0]).collect();
+        for sent in [0x90, 0xA3, 0x23, 0x40, 0x3B, 0x4B, 0x41] {
+            assert!(apex9_firsts.contains(&sent), "{sent:02x}");
+        }
+        let apex9_io = Io::new(Box::new(keyboard_for(state(), false, FEATURE_LEN_APEX9)), apex9.clone(), true);
+        for never in [0x3A, 0x61, 0xF5, 0xFF, 0x89] {
+            assert!(!apex9_firsts.contains(&never), "{never:02x}");
+            assert!(apex9_io.check(&[never]).is_err(), "Apex 9 TKL must refuse {never:02x}");
+        }
+        assert!(apex9_io.check(&[READ_VERSION, 0x01]).is_err(), "Apex 9 TKL must never send LED firmware query 90 01");
+        assert_eq!(apex9.iter().filter(|c| c.effect == Effect::Read).count(), 2);
+        assert!(apex9.iter().all(|c| c.effect != Effect::Save), "nothing is stored in the keyboard");
     }
 
     #[test]
@@ -757,7 +946,7 @@ mod tests {
         let frames = changes(&hid);
         assert_eq!(frames.len(), 2);
         for frame in &frames {
-            assert_eq!((frame.len(), frame[0], frame[1]), (FEATURE_LEN, DIRECT, 112));
+            assert_eq!((frame.len(), frame[0], frame[1]), (FEATURE_LEN_GEN1, DIRECT_GEN1, 112));
             assert!(frame[2 + 4 * 112..].iter().all(|&b| b == 0), "zeros after the keys");
         }
         let colour_of = |frame: &Vec<u8>, key: u8| {
@@ -774,7 +963,7 @@ mod tests {
         task.set_blind(ONBOARD_ID, &BlindValue::Choice(ONBOARD_NAME.into())).unwrap();
         task.set_blind(GROUPS[2].0, &BlindValue::Color(BLUE)).unwrap();
         let sent = changes(&hid);
-        assert_eq!((sent[2].len(), sent[2][0]), (OUTPUT_LEN, ONBOARD));
+        assert_eq!((sent[2].len(), sent[2][0]), (OUTPUT_LEN, ONBOARD_GEN1));
         assert!(sent[2][1..].iter().all(|&b| b == 0));
         assert_eq!(colour_of(&sent[3], 0x3A), BLUE, "F1");
         assert_eq!(colour_of(&sent[3], 0x04), Rgb::BLACK, "a group never sent is dark");
@@ -792,7 +981,7 @@ mod tests {
         let pictures = changes(&hid);
         assert_eq!(pictures.len(), 3);
         for p in &pictures {
-            assert_eq!((p.len(), p[0], p[641]), (FEATURE_LEN, DISPLAY, 0));
+            assert_eq!((p.len(), p[0], p[641]), (FEATURE_LEN_GEN1, DISPLAY, 0));
         }
         assert!(pictures[0][1..].iter().all(|&b| b == 0));
         assert!(pictures[1][1..641].iter().all(|&b| b == 0xFF));
@@ -817,6 +1006,210 @@ mod tests {
         assert!(task.set_blind(ALL_ID, &BlindValue::Number(3)).is_err());
         assert!(task.set_blind("nothing", &BlindValue::Color(RED)).is_err());
         assert!(changes(&hid).is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn apex_9_tkl_reads_firmware_without_led_query_and_handles_brightness() {
+        for echo in [true, false] {
+            let s = state();
+            {
+                let mut g = s.lock().unwrap();
+                g.echo = echo;
+                g.firmware = "1.19.7";
+            }
+            let (mut task, hid) = open_apex9(&s, &format!("a9-read-{echo}"), true);
+            let info = &task.info;
+            assert_eq!(info.firmware.as_deref(), Some("1.19.7"), "echo {echo}");
+            assert_eq!(info.source, "OpenRGB (facts only)");
+            assert!(!info.details.iter().any(|(k, _)| k == "LED controller firmware"), "{:?}", info.details);
+            assert!(info.details.iter().any(|(k, v)| k == "Protocol" && v.contains("third generation")));
+            assert!(!info.blind.iter().any(|b| b.id == DISPLAY_ID), "Apex 9 TKL has no OLED display");
+            assert_eq!(info.settings.leds, [Led { mode: 0, brightness: Some(80), color: Rgb::default() }]);
+            assert_eq!(info.problem, None);
+            assert!(info.editable && info.readable && !info.can_save && !info.changes_stay);
+            assert!(apex9_changes(&hid).is_empty());
+            for req in hid.sent() {
+                assert!(
+                    APEX9_COMMANDS.iter().any(|c| c.effect == Effect::Read && req.starts_with(c.prefix)),
+                    "{req:02x?}"
+                );
+                assert_ne!(&req[..2], &[READ_VERSION, 0x01], "must not query LED firmware");
+            }
+            // Brightness change: read back and undone unless kept.
+            let mut wanted = task.info.settings.clone();
+            wanted.leds[0].brightness = Some(40);
+            task.change(&wanted, false, None).unwrap();
+            assert_eq!(s.lock().unwrap().level, 4);
+            task.expire_undo();
+            crate::worker::DeviceTask::tick(&mut task).unwrap();
+            assert_eq!(s.lock().unwrap().level, 8);
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+
+        // Unsupported brightness (`a3 ff`): omitted from settings/limits, direct lighting still works.
+        let s = state();
+        {
+            let mut g = s.lock().unwrap();
+            g.firmware = "1.18.9";
+            g.status = UNSUPPORTED;
+        }
+        let (mut task, hid) = open_apex9(&s, "a9-nobrightness", true);
+        assert!(task.info.settings.leds.is_empty() && task.info.limits.leds.is_empty());
+        assert!(task.info.details.iter().any(|(k, _)| k == "Brightness"));
+        assert!(task.info.editable && task.info.problem.is_none());
+        let before = hid.sent().len();
+        let _ = task.info().unwrap();
+        assert_eq!(hid.sent().len(), before, "refresh does not repeat unsupported brightness read");
+        task.set_blind(ALL_ID, &BlindValue::Color(RED)).unwrap();
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn apex_9_tkl_gen2_uses_512_byte_40_without_4b_and_returns_with_3b() {
+        for fw in ["1.18.9", "1.19.6"] {
+            let s = state();
+            s.lock().unwrap().firmware = fw;
+            let (mut task, hid) = open_apex9(&s, &format!("a9-gen2-{fw}"), true);
+            assert!(task.info.details.iter().any(|(k, v)| k == "Protocol" && v.contains("second generation")));
+            task.set_blind(ALL_ID, &BlindValue::Color(RED)).unwrap();
+            task.set_blind(GROUPS[0].0, &BlindValue::Color(BLUE)).unwrap();
+            task.set_blind(ONBOARD_ID, &BlindValue::Choice(ONBOARD_NAME.into())).unwrap();
+            task.set_blind(GROUPS[2].0, &BlindValue::Color(BLUE)).unwrap();
+
+            let sent = apex9_changes(&hid);
+            assert_eq!(sent.len(), 4, "no 4b init on Gen 2 firmware {fw}");
+            assert!(sent.iter().all(|r| r[0] != INIT_GEN3));
+            for idx in [0, 1, 3] {
+                assert_eq!((sent[idx].len(), sent[idx][0], sent[idx][1]), (FEATURE_LEN_APEX9, DIRECT_GEN2, 112));
+                assert!(sent[idx][2 + 4 * 112..].iter().all(|&b| b == 0), "trailing zeros in 512-byte report");
+            }
+            let colour_of = |frame: &Vec<u8>, key: u8| {
+                let i = KEYS.iter().position(|&k| k == key).unwrap();
+                assert_eq!(frame[2 + 4 * i], key);
+                Rgb::from_bytes(&frame[3 + 4 * i..6 + 4 * i])
+            };
+            assert!(KEYS.iter().all(|&k| colour_of(&sent[0], k) == RED));
+            assert_eq!(colour_of(&sent[1], 0x04), BLUE);
+            assert_eq!(colour_of(&sent[1], 0x1E), RED);
+            assert_eq!((sent[2].len(), sent[2][0]), (OUTPUT_LEN, ONBOARD_GEN1));
+            assert!(sent[2][1..].iter().all(|&b| b == 0));
+            assert_eq!(colour_of(&sent[3], 0x3A), BLUE);
+            assert_eq!(colour_of(&sent[3], 0x04), Rgb::BLACK);
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+    }
+
+    #[test]
+    fn apex_9_tkl_gen3_sends_4b_once_before_40_and_reinits_after_41() {
+        for fw in ["1.19.7", "2.0.0"] {
+            let s = state();
+            s.lock().unwrap().firmware = fw;
+            let (mut task, hid) = open_apex9(&s, &format!("a9-gen3-{fw}"), true);
+            assert!(task.info.details.iter().any(|(k, v)| k == "Protocol" && v.contains("third generation")));
+            assert!(apex9_changes(&hid).is_empty(), "read must not send 4b");
+
+            // First direct frame: sends 4b (512 bytes) then 40 (512 bytes).
+            task.set_blind(ALL_ID, &BlindValue::Color(RED)).unwrap();
+            // Second direct frame: 4b is NOT resent.
+            task.set_blind(GROUPS[0].0, &BlindValue::Color(BLUE)).unwrap();
+            // Back to onboard: 41 (64-byte output report).
+            task.set_blind(ONBOARD_ID, &BlindValue::Choice(ONBOARD_NAME.into())).unwrap();
+            // Entering direct lighting again after 41: 4b IS resent before 40.
+            task.set_blind(GROUPS[2].0, &BlindValue::Color(BLUE)).unwrap();
+
+            let sent = apex9_changes(&hid);
+            assert_eq!(sent.len(), 6, "expected [4b, 40, 40, 41, 4b, 40] for firmware {fw}");
+            for idx in [0, 4] {
+                assert_eq!((sent[idx].len(), sent[idx][0]), (FEATURE_LEN_APEX9, INIT_GEN3));
+                assert!(sent[idx][1..].iter().all(|&b| b == 0), "4b init report padded with zeros to 512 bytes");
+            }
+            for idx in [1, 2, 5] {
+                assert_eq!((sent[idx].len(), sent[idx][0], sent[idx][1]), (FEATURE_LEN_APEX9, DIRECT_GEN2, 112));
+                assert!(sent[idx][2 + 4 * 112..].iter().all(|&b| b == 0));
+            }
+            assert_eq!((sent[3].len(), sent[3][0]), (OUTPUT_LEN, ONBOARD_GEN3));
+            assert!(sent[3][1..].iter().all(|&b| b == 0));
+            let colour_of = |frame: &Vec<u8>, key: u8| {
+                let i = KEYS.iter().position(|&k| k == key).unwrap();
+                Rgb::from_bytes(&frame[3 + 4 * i..6 + 4 * i])
+            };
+            assert!(KEYS.iter().all(|&k| colour_of(&sent[1], k) == RED));
+            assert_eq!(colour_of(&sent[2], 0x04), BLUE);
+            assert_eq!(colour_of(&sent[2], 0x1E), RED);
+            assert_eq!(colour_of(&sent[5], 0x3A), BLUE);
+            assert_eq!(colour_of(&sent[5], 0x04), Rgb::BLACK);
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+    }
+
+    #[test]
+    fn apex_9_tkl_read_only_stays_read_only_and_display_is_refused() {
+        let s = state();
+        s.lock().unwrap().firmware = "1.19.7";
+        let (mut task, hid) = open_apex9(&s, "a9-readonly", false);
+        assert!(!task.info.editable);
+        assert!(!task.info.blind.iter().any(|b| b.id == DISPLAY_ID));
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(30);
+        assert!(task.change(&wanted, false, None).is_err());
+        for (id, value) in [
+            (ALL_ID, BlindValue::Color(RED)),
+            (GROUPS[0].0, BlindValue::Color(RED)),
+            (ONBOARD_ID, BlindValue::Choice(ONBOARD_NAME.into())),
+            (DISPLAY_ID, BlindValue::Choice(DISPLAY_CLEAR.into())),
+        ] {
+            assert!(task.set_blind(id, &value).is_err(), "{id}");
+        }
+        assert!(apex9_changes(&hid).is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        // Even when editable, the display setting is not offered and is refused without sending anything.
+        let s = state();
+        s.lock().unwrap().firmware = "1.19.7";
+        let (mut task, hid) = open_apex9(&s, "a9-nodisplay", true);
+        assert!(!task.info.blind.iter().any(|b| b.id == DISPLAY_ID));
+        for choice in [DISPLAY_CLEAR, DISPLAY_FILL, DISPLAY_TEST] {
+            assert!(task.set_blind(DISPLAY_ID, &BlindValue::Choice(choice.into())).is_err());
+        }
+        assert!(apex9_changes(&hid).is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn apex_9_tkl_bad_answers_leave_keyboard_read_only() {
+        let s = state();
+        s.lock().unwrap().firmware = "hello";
+        let (task, _) = open_apex9(&s, "a9-oddversion", true);
+        assert!(task.info.problem.as_deref().unwrap().contains("does not look like a version"));
+        assert!(!task.info.editable && task.info.firmware.is_none());
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        // Has two dots, but cannot be parsed as major.minor.patch to tell Gen 2 from Gen 3.
+        let s = state();
+        s.lock().unwrap().firmware = "a.b.c";
+        let (task, _) = open_apex9(&s, "a9-nonnumeric", true);
+        assert!(task.info.problem.as_deref().unwrap().contains("major.minor.patch"));
+        assert!(!task.info.editable && task.info.firmware.is_none());
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        let s = state();
+        {
+            let mut g = s.lock().unwrap();
+            g.firmware = "1.19.7";
+            g.level = 11;
+        }
+        let (task, _) = open_apex9(&s, "a9-oddlevel", true);
+        assert!(task.info.problem.as_deref().unwrap().contains("a3 00"));
+        assert!(!task.info.editable);
+        let _ = std::fs::remove_dir_all(task.backups());
+
+        let s = state();
+        s.lock().unwrap().silent = true;
+        let (task, hid) = open_apex9(&s, "a9-silent", true);
+        assert!(task.info.details[0].1.starts_with("no answer yet"));
+        assert!(!task.info.editable);
+        assert!(apex9_changes(&hid).is_empty());
         let _ = std::fs::remove_dir_all(task.backups());
     }
 }

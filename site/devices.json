@@ -491,6 +491,21 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "G304 X LIGHTSPEED",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-g304-x-lightspeed.html",
+      "usb_ids": [
+        "046d:c0a7"
+      ],
+      "wireless_id": "40bc",
+      "linux": {
+        "kind": "whole"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G309 LIGHTSPEED",
       "kind": "mouse",
       "level": "by_memory_format",
@@ -564,6 +579,21 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G316 X 75",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g316-x-75.html",
+      "usb_ids": [
+        "046d:c36a"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "MX Keys Mini",
       "kind": "keyboard",
       "level": "read_only",
@@ -628,6 +658,21 @@
       "usb_ids": [
         "046d:c335"
       ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "Signature M650 L",
+      "kind": "mouse",
+      "level": "read_only",
+      "page": "devices/logitech-signature-m650-l.html",
+      "usb_ids": [
+        "046d:b02a"
+      ],
+      "bluetooth_id": "b02a",
       "linux": {
         "kind": "closed"
       }
@@ -2825,6 +2870,21 @@
       "page": "devices/steelseries-apex-5.html",
       "usb_ids": [
         "1038:161c"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "steelseries-apex",
+      "brand": "SteelSeries",
+      "name": "Apex 9 TKL",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/steelseries-apex-9-tkl.html",
+      "usb_ids": [
+        "1038:1634"
       ],
       "linux": {
         "kind": "interface",
@@ -5150,6 +5210,22 @@
       "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
+      "family": "razer-keyboard",
+      "brand": "Razer",
+      "name": "Tartarus V2",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/razer-tartarus-v2.html",
+      "usb_ids": [
+        "1532:022b"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      },
+      "note": "backlight brightness, game mode, macro light and one colour, not saved"
+    },
+    {
       "family": "glorious",
       "brand": "Glorious",
       "name": "Model O/O-",
@@ -5585,6 +5661,20 @@
       "confirmed_by": {
         "login": "scott-force",
         "issue": 320
+      }
+    },
+    {
+      "family": "scimitar-rgb",
+      "brand": "Corsair",
+      "name": "HARPOON RGB",
+      "kind": "mouse",
+      "level": "read_only",
+      "page": "devices/corsair-harpoon-rgb.html",
+      "usb_ids": [
+        "1b1c:1b3c"
+      ],
+      "linux": {
+        "kind": "whole"
       }
     },
     {

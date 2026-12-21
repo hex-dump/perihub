@@ -32,15 +32,16 @@ use std::time::Duration;
 use super::razer::{exchange, percent, raw, request};
 use super::task::Driver;
 use super::{
-    BlindKind, BlindSetting, BlindValue, Choice, Command, Effect, EffectSpec, EffectValue, Io, Led, LedLimits, Limits,
-    Reading, Settings, hex,
+    BlindKind, BlindSetting, BlindValue, Choice, Command, Effect, EffectSpec, EffectValue, Io, Kind, Led, LedLimits,
+    Limits, Model, Protocol, Reading, Settings, hex,
 };
 use crate::color::Rgb;
 use crate::error::{Error, Result};
 
 const NOSTORE: u8 = 0x00;
 const VARSTORE: u8 = 0x01;
-/// The LED id of the keyboard's backlight, of the macro light and of the game mode light.
+/// The LED ids: `00` (used by the Tartarus V2 for brightness), backlight, macro light and game mode light.
+const ZERO_LED: u8 = 0x00;
 const BACKLIGHT_LED: u8 = 0x05;
 const MACRO_LED: u8 = 0x07;
 const GAME_LED: u8 = 0x08;
@@ -111,8 +112,20 @@ pub const COMMANDS: &[Command] = &[
 /// LED: the brightness, the game mode, the macro light and the lighting effects of the keyboard's own memory
 /// only with "variable storage", as OpenRazer sends them, and the custom frame only without it. The device
 /// mode and the rest are left out.
+const BRIGHTNESS_READ_ZERO: Command = Command {
+    prefix: &[0x0F, 0x84, VARSTORE, ZERO_LED],
+    at: 6,
+    effect: Effect::Read,
+    name: "read backlight brightness",
+};
 const BRIGHTNESS_SET: Command = Command {
     prefix: &[0x0F, 0x04, VARSTORE, BACKLIGHT_LED],
+    at: 6,
+    effect: Effect::Save,
+    name: "set backlight brightness (stored)",
+};
+const BRIGHTNESS_SET_ZERO: Command = Command {
+    prefix: &[0x0F, 0x04, VARSTORE, ZERO_LED],
     at: 6,
     effect: Effect::Save,
     name: "set backlight brightness (stored)",
@@ -318,10 +331,11 @@ pub struct Params {
 }
 
 /// How a keyboard reads its backlight brightness: with the extended command (`0f 84`) or the
-/// standard one (`03 83`), and its transaction id.
+/// standard one (`03 83`), the LED id (`05` on keyboards, `00` on the Tartarus V2) and its transaction id.
 #[derive(Debug, Clone, Copy)]
 pub struct Brightness {
     pub standard: bool,
+    pub led: u8,
     pub tid: u8,
 }
 
@@ -407,6 +421,33 @@ fn frame_row_args(frame: Frame, row: u8, color: Rgb) -> Vec<u8> {
     args
 }
 
+/// Hand-maintained Razer keypads excluded from `tools/openrazer_facts.py --keyboards` (`NOT_KEYBOARDS`),
+/// built from the facts documented in `docs/protocols/razer-keyboards.md`.
+pub const KEYPADS: &[Model] = &[Model {
+    vendor_id: 0x1532,
+    product_ids: &[0x022B],
+    brand: "Razer",
+    name: "Tartarus V2",
+    kind: Kind::Keyboard,
+    interface: Some(2),
+    usage_page: None,
+    protocol: Protocol::RazerKeyboard(Params {
+        wait_us: 600,
+        battery: None,
+        brightness: Some(Brightness { standard: false, led: ZERO_LED, tid: 0x1F }),
+        game: Some(0xFF),
+        linux: true,
+        change: Some(Change {
+            frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 4, columns: 6, answers: true },
+            // The keypad cannot report the stored effect for backup or verification.
+            effects: Effects { tid: 0x1F, other_tids: &[], offered: 0, wave: [1, 2] },
+            macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }),
+            brightness: Some(0x1F),
+            game_unstored: None,
+        }),
+    }),
+}];
+
 /// What PeriHub changes on a keyboard, for the device list: `None` on a keyboard that is only read.
 pub fn changes(p: &Params) -> Option<Vec<String>> {
     let change = p.change?;
@@ -420,7 +461,9 @@ pub fn changes(p: &Params) -> Option<Vec<String>> {
     if change.macro_light.is_some() {
         changes.push("macro light".into());
     }
-    changes.push("lighting effects (saved in the keyboard)".into());
+    if change.effects.offered != 0 {
+        changes.push("lighting effects (saved in the keyboard)".into());
+    }
     changes.push("one colour, not saved".into());
     Some(changes)
 }
@@ -597,10 +640,17 @@ impl RazerKeyboard {
 
 impl Driver for RazerKeyboard {
     fn commands(&self) -> Vec<Command> {
+        let zero_led = self.p.brightness.is_some_and(|b| b.led == ZERO_LED);
         let mut commands = COMMANDS.to_vec();
+        if zero_led {
+            commands.retain(|c| {
+                c.prefix != [0x0F, 0x84, VARSTORE, BACKLIGHT_LED] && c.prefix != [0x03, 0x83, VARSTORE, BACKLIGHT_LED]
+            });
+            commands.push(BRIGHTNESS_READ_ZERO);
+        }
         if let Some(change) = self.p.change {
             if self.changes_brightness().is_some() {
-                commands.push(BRIGHTNESS_SET);
+                commands.push(if zero_led { BRIGHTNESS_SET_ZERO } else { BRIGHTNESS_SET });
             }
             match self.game_mode() {
                 Some((_, VARSTORE)) => commands.push(GAME_SET),
@@ -609,7 +659,9 @@ impl Driver for RazerKeyboard {
             }
             commands.extend(FRAME_ROWS.iter().take((change.frame.rows as usize).min(MAX_ROWS)));
             commands.push(FRAME_SHOW);
-            commands.extend(EFFECT_COMMANDS);
+            if change.effects.offered != 0 {
+                commands.extend(EFFECT_COMMANDS);
+            }
             if let Some(macro_light) = change.macro_light {
                 commands.extend(MACRO_READS);
                 commands.push(MACRO_SET);
@@ -625,17 +677,21 @@ impl Driver for RazerKeyboard {
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
         let Some(change) = self.p.change else { return Vec::new() };
-        let effects = EFFECTS
+        let effects: Vec<_> = EFFECTS
             .iter()
             .enumerate()
             .filter(|(i, _)| change.effects.offers(*i))
             .map(|(_, d)| EffectSpec { name: d.name, colors: d.colors, speeds: d.speeds.to_vec() })
             .collect();
-        let mut settings = vec![
-            BlindSetting::new(COLOR, "One colour, not saved", BlindKind::Color),
+        let mut settings = vec![BlindSetting::new(COLOR, "One colour, not saved", BlindKind::Color)];
+        if !effects.is_empty() {
             // The keyboard keeps it, and nothing reads it: PeriHub remembers what it sent.
-            BlindSetting::remembered(EFFECT, "Lighting effect, saved in the keyboard", BlindKind::Effect { effects }),
-        ];
+            settings.push(BlindSetting::remembered(
+                EFFECT,
+                "Lighting effect, saved in the keyboard",
+                BlindKind::Effect { effects },
+            ));
+        }
         // Where OpenRazer does not store the macro light's effect, it cannot be read back or undone either.
         if matches!(change.macro_light, Some(MacroLight { effect: MacroEffect::Unstored(_) }))
             && self.macro_light != Some(false)
@@ -753,8 +809,8 @@ impl Driver for RazerKeyboard {
         // A keyboard that does not take one of the light reads is shown without it.
         if let Some(b) = p.brightness {
             let command = if b.standard { GET_STANDARD_BRIGHTNESS } else { GET_BRIGHTNESS };
-            match self.query(io, b.tid, command, 0x03, &[VARSTORE, BACKLIGHT_LED]) {
-                Ok(a) if a[1] == BACKLIGHT_LED && self.changes_brightness().is_some() => {
+            match self.query(io, b.tid, command, 0x03, &[VARSTORE, b.led]) {
+                Ok(a) if a[1] == b.led && self.changes_brightness().is_some() => {
                     settings.leds.push(Led { mode: 0, brightness: Some(percent(a[2])), color: Rgb::BLACK });
                     limits.leds.push(LedLimits {
                         name: "Backlight".into(),
@@ -764,9 +820,7 @@ impl Driver for RazerKeyboard {
                     });
                     self.first_brightness.get_or_insert(a[2]);
                 }
-                Ok(a) if a[1] == BACKLIGHT_LED => {
-                    details.push(("Backlight brightness".into(), format!("{} %", percent(a[2]))))
-                }
+                Ok(a) if a[1] == b.led => details.push(("Backlight brightness".into(), format!("{} %", percent(a[2])))),
                 Ok(a) => problems.push(format!("brightness answered for LED {:02x}", a[1])),
                 Err(Error::Invalid(_)) => {
                     details.push(("Backlight brightness".into(), "not read: not supported".into()))
@@ -858,6 +912,7 @@ impl Driver for RazerKeyboard {
         }
         if to.leds != from.leds {
             let tid = self.changes_brightness().ok_or_else(|| Error::Invalid("lighting".into()))?;
+            let led = self.p.brightness.ok_or_else(|| Error::Invalid("lighting".into()))?.led;
             let ([new], [old]) = (&to.leds[..], &from.leds[..]) else {
                 return Err(Error::Invalid("this keyboard has one light".into()));
             };
@@ -870,7 +925,7 @@ impl Driver for RazerKeyboard {
                 Some(first) if percent(first) == wanted => first,
                 _ => raw(wanted),
             };
-            self.send_change(io, "backlight brightness", tid, SET_BRIGHTNESS, 0x03, &[VARSTORE, BACKLIGHT_LED, value])?;
+            self.send_change(io, "backlight brightness", tid, SET_BRIGHTNESS, 0x03, &[VARSTORE, led, value])?;
         }
         Ok(())
     }
@@ -982,11 +1037,11 @@ mod tests {
         hid
     }
 
-    /// The keyboards PeriHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2 and the V4 Mini.
-    const CHANGED: [u16; 34] = [
-        0x02B9, 0x02BA, 0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271, 0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2, 0x02D4,
-        0x02D5, 0x02D7, 0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
-        0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+    /// The keyboards PeriHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2, the V4 Mini and Tartarus V2.
+    const CHANGED: [u16; 35] = [
+        0x02B9, 0x02BA, 0x022B, 0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271, 0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2,
+        0x02D4, 0x02D5, 0x02D7, 0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7,
+        0x02B0, 0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
     ];
 
     fn params(id: u16) -> Params {
@@ -1028,8 +1083,8 @@ mod tests {
             // No mouse, receiver or other device of the tables has the same id.
             assert!(std::ptr::eq(find(0x1532, m.product_ids[0]).unwrap(), m), "{}", m.name);
             // Linux: only where the interface was seen to carry no typed keys.
-            let v4_mini = matches!(m.product_ids[0], 0x02B9 | 0x02BA);
-            assert_eq!(opened_on_linux(m), v4_mini, "{}", m.name);
+            let linux_opened = matches!(m.product_ids[0], 0x02B9 | 0x02BA | 0x022B);
+            assert_eq!(opened_on_linux(m), linux_opened, "{}", m.name);
             // Changes: the keyboards of the families OpenRazer documents in full, and only commands the driver names.
             let Protocol::RazerKeyboard(p) = m.protocol else { unreachable!() };
             let changed = CHANGED.contains(&m.product_ids[0]);
@@ -1048,15 +1103,18 @@ mod tests {
         // BlackWidow V3: interface 3, extended brightness with 3f, no battery.
         let p = params(0x024E);
         assert_eq!(find(0x1532, 0x024E).unwrap().interface, Some(3));
-        assert!(matches!(p.brightness, Some(Brightness { standard: false, tid: 0x3F })));
+        assert!(matches!(p.brightness, Some(Brightness { standard: false, led: BACKLIGHT_LED, tid: 0x3F })));
         assert_eq!((p.battery, p.game, p.wait_us), (None, Some(0xFF), 600));
         // BlackWidow V4 X: what the real report of issue #170 shows (brightness read with 1f, game mode with ff).
         let v4_x = params(0x0293);
-        assert!(matches!(v4_x.brightness, Some(Brightness { standard: false, tid: 0x1F })));
+        assert!(matches!(v4_x.brightness, Some(Brightness { standard: false, led: BACKLIGHT_LED, tid: 0x1F })));
         assert_eq!((find(0x1532, 0x0293).unwrap().interface, v4_x.game, v4_x.wait_us), (Some(2), Some(0xFF), 600));
         // BlackWidow Chroma: interface 1, the standard brightness read.
         assert_eq!(find(0x1532, 0x0203).unwrap().interface, Some(1));
-        assert!(matches!(params(0x0203).brightness, Some(Brightness { standard: true, tid: 0xFF })));
+        assert!(matches!(
+            params(0x0203).brightness,
+            Some(Brightness { standard: true, led: BACKLIGHT_LED, tid: 0xFF })
+        ));
         // Huntsman V2: its game mode is read from another storage, which PeriHub does not send.
         assert_eq!(params(0x026C).game, None);
         // DeathStalker V2 Pro through its receiver: interface 2, 4.9 ms, battery with 9f.
@@ -1069,7 +1127,9 @@ mod tests {
         assert_eq!((wired.battery, wired.wait_us, wired.linux), (Some(0x1F), 600, true));
         assert_eq!((wireless.battery, wireless.wait_us, wireless.linux), (Some(0x9F), 4900, true));
         for (p, tid) in [(wired, 0x1F), (wireless, 0x9F)] {
-            assert!(matches!(p.brightness, Some(Brightness { standard: false, tid: t }) if t == tid));
+            assert!(
+                matches!(p.brightness, Some(Brightness { standard: false, led: BACKLIGHT_LED, tid: t }) if t == tid)
+            );
             let change = p.change.unwrap();
             let frame = change.frame;
             assert_eq!((frame.tid, frame.rows, frame.columns), (tid, 5, 14));
@@ -2048,8 +2108,11 @@ mod tests {
             }
             // The page: the colour, the effects the keyboard has, and the lights it reads.
             let ids: Vec<_> = task.info.blind.iter().map(|b| b.id).collect();
-            assert!(ids.contains(&COLOR) && ids.contains(&EFFECT), "{name}: {ids:?}");
-            assert_eq!(effect_names(&task).len(), change.effects.offered.count_ones() as usize, "{name}");
+            assert!(ids.contains(&COLOR), "{name}: {ids:?}");
+            assert_eq!(ids.contains(&EFFECT), change.effects.offered != 0);
+            if change.effects.offered != 0 {
+                assert_eq!(effect_names(&task).len(), change.effects.offered.count_ones() as usize, "{name}");
+            }
             assert_eq!(!task.info.settings.leds.is_empty(), change.brightness.is_some(), "{name}: brightness");
             assert_eq!(
                 task.info.settings.options.contains_key(GAME_MODE),
@@ -2385,5 +2448,144 @@ mod tests {
         assert!(changes(&params(0x026C)).unwrap().contains(&"game mode".to_owned()));
         // The keyboards that are only read list nothing.
         assert!(changes(&params(0x0228)).is_none() && changes(&params(0x02CF)).is_none());
+    }
+
+    /// Strict simulated Tartarus V2: accepts only the exact LED ids and transaction ids documented in
+    /// `docs/protocols/razer-keyboards.md`, and optionally returns a wrong brightness LED or unsupported layout.
+    fn tartarus_fake(state: Sims, brightness_answer_led: u8, layout_supported: bool) -> FakeHid {
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |req: &[u8]| {
+            let mut st = state.lock().unwrap();
+            st.sent.push(req.to_vec());
+            let mut a = req.to_vec();
+            a[0] = 0x02;
+            match ([req[6], req[7]], req[1]) {
+                (GET_FIRMWARE, 0xFF) => a[8..10].copy_from_slice(&[2, 0]),
+                (GET_BRIGHTNESS, 0x1F) if req[8] == VARSTORE && req[9] == ZERO_LED => {
+                    a[9] = brightness_answer_led;
+                    a[10] = st.brightness;
+                }
+                (SET_BRIGHTNESS, 0x1F) if req[8] == VARSTORE && req[9] == ZERO_LED => st.brightness = req[10],
+                (GET_LED_STATE, 0xFF) if req[8] == VARSTORE && req[9] == GAME_LED => a[10] = st.game,
+                (SET_LED_STATE, 0xFF) if req[8] == VARSTORE && req[9] == GAME_LED => st.game = req[10],
+                (GET_LED_STATE, 0xFF) if req[8] == VARSTORE && req[9] == MACRO_LED => a[10] = st.macro_light,
+                (SET_LED_STATE, 0xFF) if req[8] == VARSTORE && req[9] == MACRO_LED => st.macro_light = req[10],
+                (SET_LED_EFFECT, 0x1F) if req[8] == NOSTORE && req[9] == MACRO_LED => {}
+                (SET_FRAME, 0x1F) => {}
+                (SET_EFFECT, 0x1F) if req[8] == NOSTORE && req[9] == 0x00 && req[10] == CUSTOM_EFFECT => {}
+                (GET_LAYOUT, 0xFF) if layout_supported => a[8] = 0x01,
+                (GET_LAYOUT, 0xFF) => a[0] = 0x05,
+                _ => a[0] = 0x03,
+            }
+            a
+        }));
+        hid
+    }
+
+    #[test]
+    fn the_tartarus_v2_uses_interface_2_zero_led_brightness_4x6_frame_and_no_stored_effects() {
+        let model = find(0x1532, 0x022B).expect("Tartarus V2");
+        assert_eq!(
+            (model.brand, model.name, model.kind, model.interface),
+            ("Razer", "Tartarus V2", Kind::Keyboard, Some(2))
+        );
+        assert!(opened_on_linux(model));
+        // Real HID report descriptors from issue #347: interface 2 carries no typing; interfaces 0 and 1 do.
+        let iface0 = [
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01,
+            0x95, 0x08, 0x81, 0x02, 0xC0,
+        ];
+        let iface2 = [
+            0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01, 0xA1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00,
+            0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x81, 0x02, 0x75, 0x03, 0x95, 0x01, 0x81, 0x03, 0x06, 0x00, 0xFF, 0x09,
+            0x40, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0x05, 0x01, 0x09, 0x38, 0x15, 0x81, 0x25,
+            0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0x09, 0x30, 0x09, 0x31, 0x16, 0x00, 0x80, 0x26, 0xFF, 0x7F, 0x75,
+            0x10, 0x95, 0x02, 0x81, 0x06, 0xC0, 0x75, 0x08, 0x95, 0x5A, 0xB1, 0x03, 0xC0,
+        ];
+        assert!(super::super::descriptor_carries_typing(&iface0));
+        assert!(!super::super::descriptor_carries_typing(&iface2));
+
+        // Command allowlist: ZERO_LED brightness allowed, BACKLIGHT_LED brightness and device mode refused.
+        let commands = RazerKeyboard::new(params(0x022B)).commands();
+        let io_check = Io::new(Box::new(FakeHid::new(|_| Vec::new())), commands, true);
+        assert!(io_check.check(&request(0x1F, GET_BRIGHTNESS, 3, &[VARSTORE, ZERO_LED])).is_ok());
+        assert!(io_check.check(&request(0x1F, SET_BRIGHTNESS, 3, &[VARSTORE, ZERO_LED, 0x40])).is_ok());
+        assert!(io_check.check(&request(0x1F, GET_BRIGHTNESS, 3, &[VARSTORE, BACKLIGHT_LED])).is_err());
+        assert!(io_check.check(&request(0x1F, SET_BRIGHTNESS, 3, &[VARSTORE, BACKLIGHT_LED, 0x40])).is_err());
+        assert!(io_check.check(&request(0xFF, [0x00, 0x04], 2, &[0x03, 0x00])).is_err());
+
+        // Read-only connection stays strictly read-only, handles unsupported layout (status 05), and sends only reads.
+        let ro_state = sim(false);
+        let mut ro_task = start_for_test(
+            Box::new(tartarus_fake(ro_state.clone(), ZERO_LED, false)),
+            model,
+            0x022B,
+            false,
+            temp("tartarus-ro"),
+        )
+        .unwrap();
+        assert_eq!(ro_task.info.firmware.as_deref(), Some("v2.0"));
+        assert!(ro_task.info.layout.is_none(), "status 05 on layout leaves it out");
+        assert!(!ro_task.info.editable);
+        assert_eq!(ro_task.info.problem, None);
+        assert!(ro_task.set_blind(COLOR, &BlindValue::Color(RED)).is_err());
+        let mut ro_wanted = ro_task.info.settings.clone();
+        ro_wanted.leds[0].brightness = Some(25);
+        assert!(ro_task.change(&ro_wanted, false, None).is_err());
+        assert!(ro_state.lock().unwrap().sent.iter().all(|r| r[7] & 0x80 != 0), "reads only");
+        let _ = std::fs::remove_dir_all(ro_task.backups());
+
+        // Wrong LED id in brightness answer leaves the keypad read-only with a problem.
+        let bad_state = sim(false);
+        let bad_task = start_for_test(
+            Box::new(tartarus_fake(bad_state.clone(), BACKLIGHT_LED, false)),
+            model,
+            0x022B,
+            true,
+            temp("tartarus-bad-led"),
+        )
+        .unwrap();
+        assert!(!bad_task.info.editable);
+        assert!(bad_task.info.problem.as_deref().is_some_and(|p| p.contains("LED 05")), "{:?}", bad_task.info.problem);
+        let _ = std::fs::remove_dir_all(bad_task.backups());
+
+        // Editable connection: brightness on ZERO_LED, 4x6 frame and temporary macro effect.
+        let state = sim(false);
+        let mut task = start_for_test(
+            Box::new(tartarus_fake(state.clone(), ZERO_LED, false)),
+            model,
+            0x022B,
+            true,
+            temp("tartarus-edit"),
+        )
+        .unwrap();
+        assert!(task.info.editable && task.info.problem.is_none());
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].brightness = Some(25);
+        let from = sent_count(&state);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(writes(&state, from), [(0x1F, SET_BRIGHTNESS, 3, vec![VARSTORE, ZERO_LED, raw(25)])]);
+        assert_eq!(task.info.settings.leds[0].brightness, Some(25));
+
+        let from = sent_count(&state);
+        task.set_blind(COLOR, &BlindValue::Color(GREEN)).unwrap();
+        let sent = requests(&state, from);
+        assert_eq!(sent.len(), 5, "4 rows + show");
+        for row in 0..4u8 {
+            assert_eq!(sent[row as usize].0, 0x1F);
+            assert_eq!(sent[row as usize].1, SET_FRAME);
+            assert_eq!(sent[row as usize].3[..5], [0, 0, row, 0, 5]);
+        }
+        assert_eq!(sent[4], (0x1F, SET_EFFECT, 0x0C, show_args()));
+
+        let from = sent_count(&state);
+        assert!(task.set_blind(EFFECT, &effect("Static, one colour", &[RED], None)).is_err());
+        assert_eq!(sent_count(&state), from);
+        assert!(
+            io_check.check(&request(0x1F, SET_EFFECT, 9, &[VARSTORE, BACKLIGHT_LED, 1, 0, 0, 1, 255, 0, 0])).is_err()
+        );
+        task.set_blind(MACRO_EFFECT_UNSAVED, &BlindValue::Choice("Blinking".into())).unwrap();
+        assert_eq!(requests(&state, from), [(0x1F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 1])]);
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 }

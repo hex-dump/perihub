@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 357,
-    "records": 388,
-    "usb_ids": 436,
+    "models": 363,
+    "records": 394,
+    "usb_ids": 442,
     "brands": 15
   },
   "models": [
@@ -1225,6 +1225,44 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corsair-harpoon-rgb",
+      "brand": "Corsair",
+      "name": "HARPOON RGB",
+      "full_name": "Corsair HARPOON RGB",
+      "aliases": [
+        "HARPOONRGB"
+      ],
+      "kind": "mouse",
+      "family": "scimitar-rgb",
+      "page": "devices/corsair-harpoon-rgb.html",
+      "level": "read_only",
+      "ids": [
+        "1b1c:1b3c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1b1c:1b3c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -4837,6 +4875,48 @@
       ]
     },
     {
+      "id": "logitech-g304-x-lightspeed",
+      "brand": "Logitech",
+      "name": "G304 X LIGHTSPEED",
+      "full_name": "Logitech G304 X LIGHTSPEED",
+      "aliases": [
+        "G304XLIGHTSPEED"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-g304-x-lightspeed.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40bc",
+        "046d:c0a7",
+        "40bc"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c0a7"
+          ],
+          "wireless_id": "40bc",
+          "transports": [
+            "lightspeed_receiver",
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-g305",
       "brand": "Logitech",
       "name": "G305",
@@ -4913,6 +4993,45 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g316-x-75",
+      "brand": "Logitech",
+      "name": "G316 X 75",
+      "full_name": "Logitech G316 X 75",
+      "aliases": [
+        "G316X75"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g316-x-75.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c36a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c36a"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -6673,6 +6792,44 @@
             "kind": "interface",
             "interface": 2,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-signature-m650-l",
+      "brand": "Logitech",
+      "name": "Signature M650 L",
+      "full_name": "Logitech Signature M650 L",
+      "aliases": [
+        "SignatureM650L"
+      ],
+      "kind": "mouse",
+      "family": "logitech-direct",
+      "page": "devices/logitech-signature-m650-l.html",
+      "level": "read_only",
+      "ids": [
+        "046d:b02a",
+        "b02a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [],
+          "bluetooth_id": "046d:b02a",
+          "transports": [
+            "bluetooth"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {
@@ -12661,6 +12818,46 @@
       ]
     },
     {
+      "id": "razer-tartarus-v2",
+      "brand": "Razer",
+      "name": "Tartarus V2",
+      "full_name": "Razer Tartarus V2",
+      "aliases": [
+        "TartarusV2"
+      ],
+      "kind": "keyboard",
+      "family": "razer-keyboard",
+      "page": "devices/razer-tartarus-v2.html",
+      "level": "experimental",
+      "ids": [
+        "1532:022b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:022b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light and one colour, not saved"
+        }
+      ]
+    },
+    {
       "id": "razer-viper",
       "brand": "Razer",
       "name": "Viper",
@@ -13705,6 +13902,45 @@
         {
           "usb_ids": [
             "1038:1618"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "steelseries-apex-9-tkl",
+      "brand": "SteelSeries",
+      "name": "Apex 9 TKL",
+      "full_name": "SteelSeries Apex 9 TKL",
+      "aliases": [
+        "Apex9TKL"
+      ],
+      "kind": "keyboard",
+      "family": "steelseries-apex",
+      "page": "devices/steelseries-apex-9-tkl.html",
+      "level": "experimental",
+      "ids": [
+        "1038:1634"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1038:1634"
           ],
           "transports": [
             "usb"

@@ -21,11 +21,11 @@ the same format.
 - [SteelSeries](#steelseries)
 - [Logitech mice with onboard profiles](#logitech-mice-with-onboard-profiles)
 - [Logitech G300](#logitech-g300)
-- [Logitech keyboards on their own connection](#logitech-keyboards-on-their-own-connection)
+- [Logitech devices on their own connection](#logitech-devices-on-their-own-connection)
 - [Corsair](#corsair)
 - [ASUS](#asus)
 - [SteelSeries mice](#steelseries-mice)
-- [SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5](#steelseries-apex-pro-apex-7-apex-7-tkl-and-apex-5)
+- [SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL](#steelseries-apex-pro-apex-7-apex-7-tkl-apex-5-and-apex-9-tkl)
 - [Razer mice](#razer-mice)
 - [Razer keyboards](#razer-keyboards)
 - [Glorious mice](#glorious-mice)
@@ -113,6 +113,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
   receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
   profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
+- **G304 X LIGHTSPEED** (profile format 7, [issue #353](https://github.com/hex-dump/perihub/issues/353)) is recognized with a cable (`046d:c0a7`) and through its LIGHTSPEED receiver (`c547`; wireless id `40bc`), and only read like the PRO mice above: `0x2202` DPI (100 to 25600 in steps of 50 on both axes, no lift-off distance), `0x8061` polling rates (125 to 1000 Hz), the battery (`0x1004`), and five profiles of 6 buttons in 16 sectors of 255 bytes; no `0x8070` lights. Nothing is written (format 7 is read-only, and PeriHub never switches its onboard mode).
 - **G309 LIGHTSPEED** (profile format 6, [issue #338](https://github.com/hex-dump/perihub/issues/338)) is recognized through its LIGHTSPEED
   receiver (`c53a`; wireless id `40b1`) and read like the PRO mice above: `0x2202` DPI (100 to 25600, 383 values, one axis, no lift-off
   distance), `0x8061` polling rates (125 to 1000 Hz), the battery (`0x1004`) and five profiles in 10 sectors of 255 bytes, read with the
@@ -213,6 +214,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
 | PRO X 2 | wireless only | through a receiver | depends on its memory format | `40a9` |
+| G304 X LIGHTSPEED | `046d:c0a7` | whole mouse | depends on its memory format | `40bc` |
 | G309 LIGHTSPEED | wireless only, Bluetooth `046d:b03c` | through a receiver, or its Bluetooth node (whole mouse) | depends on its memory format | `40b1` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
 | G603 | wireless only | through a receiver | depends on its memory format | `406c` |
@@ -234,6 +236,7 @@ the format a mouse reports in PeriHub's test report is what counts.
 | PRO 2 LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #33](https://github.com/hex-dump/perihub/issues/33)) |
 | PRO X 2 DEX | 7 | 255 bytes | PeriHub ([issue #32](https://github.com/hex-dump/perihub/issues/32)) |
 | PRO X 2 | 7 | 255 bytes | PeriHub ([issue #207](https://github.com/hex-dump/perihub/issues/207)) |
+| G304 X LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #353](https://github.com/hex-dump/perihub/issues/353)) |
 | G309 LIGHTSPEED | 6 | 255 bytes | PeriHub ([issue #338](https://github.com/hex-dump/perihub/issues/338)) |
 | G Pro X Superlight 2 (not recognized yet) | 6, then 7 after a firmware update | | libratbag ([issue #1572](https://github.com/libratbag/libratbag/issues/1572)) |
 
@@ -263,7 +266,7 @@ they were still there after the mouse was unplugged and plugged back in, and a s
 kept was undone. No G300 has been tried on Linux yet. Something does not work on yours? Send a
 [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml).
 
-## Logitech keyboards on their own connection
+## Logitech devices on their own connection
 
 👁 Read-only (🧪 experimental for the G815, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
@@ -290,16 +293,23 @@ offered, and the connection refuses anything but reads. The test report has ever
   three, so it is left closed. PeriHub reads its name, firmware, features, battery, layout, backlight and
   Easy-Switch hosts; changing the backlight, switching the computer and assigning the Fn keys are not offered until a
   test report shows what the keyboard answers ([docs/protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md)).
+- **Signature M650 L** mouse (`Logi_M650_L`, [issue #360](https://github.com/hex-dump/perihub/issues/360)): 👁 read-only
+  over Bluetooth (`046d:b02a`). Its HID++ collection (`ff43/0202`, 20-byte report `11`) has a path of its own on
+  Windows, next to the mouse collection (`0001/0002`); on Linux one hidraw node holds both, with no keyboard typing,
+  so the udev rule opens it (`KERNELS=="0005:046D:B02A.*"`). PeriHub reads its name, firmware, features, battery and
+  DPI range without changing anything until a test report shows what it answers.
 
 <!-- generated: table logitech-direct -->
-| Keyboard | USB ID | Opened on Linux | Level |
+| Device | USB ID | Opened on Linux | Level |
 |---|---|---|---|
 | PRO X RAPID | `046d:c35b` | interface 2 | 👁 Read-only |
+| G316 X 75 | `046d:c36a` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 👁 Read-only |
 | G915 X | `046d:c359` | interface 2 | 👁 Read-only |
 | G910 | `046d:c335` | — | 👁 Read-only |
+| Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair
@@ -337,7 +347,7 @@ K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
 Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized, except the K55 RGB and the SCIMITAR RGB below.
+protocol and are not recognized, except the K55 RGB, the SCIMITAR RGB and the HARPOON RGB below.
 
 ### Corsair K55 RGB (older protocol)
 
@@ -365,32 +375,36 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | K55 RGB | `1b1c:1b3d` | interface 1 |
 <!-- end generated -->
 
-### Corsair SCIMITAR RGB (older protocol)
+### Corsair SCIMITAR RGB and HARPOON RGB (older protocol)
 
-✅ Supported: onboard DPI write/read-back, restoration and timed undo confirmed on Windows ([issue #320](https://github.com/hex-dump/perihub/issues/320)). Reconnect persistence and lighting writes were not covered by this test.
-The SCIMITAR RGB (`1b1c:1b1e`) speaks the same older protocol as the K55 RGB, with its own requests, described in
-[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE that a tester
-published, and from facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
+- **SCIMITAR RGB (`1b1c:1b1e`)**, ✅ Supported: onboard DPI write/read-back, restoration and timed undo confirmed on Windows ([issue #320](https://github.com/hex-dump/perihub/issues/320)). Reconnect persistence and lighting writes were not covered by this test.
+- **HARPOON RGB (`1b1c:1b3c`)**, 👁 Read-only: added from the HID descriptor in [issue #412](https://github.com/hex-dump/perihub/issues/412) and facts in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and [ckb-next](https://github.com/ckb-next/ckb-next) (GPL: no code was copied). Because no USB capture of iCUE exists for it yet, PeriHub sends only `0e` read commands and never writes DPI or lighting settings.
+
+Both mice speak the same older protocol as the K55 RGB, with their own requests, described in
+[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE for the SCIMITAR RGB,
+the HID descriptor of #412, and facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
 [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied).
 
 - PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
   profile (X and Y, the colour of the DPI light, which are on) and the stage in use, and keeps the page read-only,
   with the reason, if any of it does not look as documented.
-- **The DPI of stages 1 to 5** can be changed with a read-back and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
-- **The lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
+- **SCIMITAR RGB only: the DPI of stages 1 to 5** can be changed with a read-back and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
+- **SCIMITAR RGB only: the lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
   them; which light is which is not documented) or for the whole mouse, and who controls the lighting (PeriHub, or the
   mouse itself). The mouse cannot report its lighting, so PeriHub cannot show it, check a change or undo one.
 - **Left out**: the choice of the stage in use and of the stages that are on, the DPI setting 0 (the sniper button's, by
   Corsair's usual use), the lift-off distance, button remapping, the polling rate and the hardware lighting
-  colours. The sources give no change for them that a recording confirms; the reasons are in the protocol page.
+  colours (and all writes on the HARPOON RGB until an iCUE capture is available). The sources give no change for them
+  that a recording confirms; the reasons are in the protocol page.
 - PeriHub asks on interface 1 (usage page `ffc2`) and listens on interface 0 (report `0e`), where this firmware
   answers. That interface carries the mouse's movements and clicks, never what is typed; on Linux the udev rule opens
   the whole mouse.
 
 <!-- generated: table scimitar-rgb -->
-| Mouse | USB ID | Opened on Linux |
-|---|---|---|
-| SCIMITAR RGB | `1b1c:1b1e` | whole mouse |
+| Mouse | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| SCIMITAR RGB | `1b1c:1b1e` | whole mouse | ✅ Supported |
+| HARPOON RGB | `1b1c:1b3c` | whole mouse | 👁 Read-only |
 <!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
@@ -495,28 +509,28 @@ rivalcfg's own tests expect (616 reports compared).
 | Prime Wireless (through its receiver) | `1038:1840`, `1038:1848` | interface 3 | 🧪 Experimental | 6, battery |
 <!-- end generated -->
 
-## SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5
+## SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL
 
 The Apex Pro (`1038:1610`) is ✅ supported since 0.9.9, confirmed on Windows in [issue #111](https://github.com/hex-dump/perihub/issues/111);
-the Apex 7, Apex 7 TKL and Apex 5 stay 🧪 experimental. On Windows the Apex 7 TKL returned firmware 4.16.6
+the Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL (`1038:1634`, [issue #376](https://github.com/hex-dump/perihub/issues/376)) stay 🧪 experimental. On Windows the Apex 7 TKL returned firmware 4.16.6
 for both controllers but did not answer the brightness query ([issue #364](https://github.com/hex-dump/perihub/issues/364)). The protocol is described in [protocols/steelseries-apex.md](protocols/steelseries-apex.md) from
-facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the display,
-[apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). The four keyboards share one command set on the vendor collection of USB
+facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later; no code was copied) and, for the OLED display of the first-generation models,
+[apex-tux](https://github.com/not-jan/apex-tux) (Unlicense). All five keyboards use the vendor collection of USB
 interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others carry what is typed.
 
-- PeriHub reads the keyboard's and the LED controller's firmware and the **brightness**. An answer that does not look as documented
+- PeriHub reads the keyboard's firmware (and, on the first-generation models, the LED controller's firmware) and the **brightness**. An answer that does not look as documented
   leaves the keyboard read-only, with the reason.
-- **Brightness** (tens of percent) can be changed as an experimental feature, with a backup, a read-back and the 15-second undo.
+- **Brightness** (tens of percent) can be changed as an experimental feature (when brightness read-back succeeded), with a backup, a read-back and the 15-second undo.
   Nothing is saved to the keyboard.
 - **Colours**: one colour for the whole keyboard, or one for each group of keys (letters, number row, F1 to F12, navigation keys and
-  arrows, number pad, modifiers, the other keys), sent as one frame of the 112 keys OpenRGB lists, and **back to the keyboard's own
-  lighting**. The keyboard cannot report what it shows, so these are sent one at a time under a warning, cannot be read back or
+  arrows, number pad, modifiers, the other keys), sent as one frame of the 112 keys OpenRGB lists (`3a` in 642 bytes on the first-generation models; `40` in 512 bytes on the Apex 9 TKL, preceded by `4b` on firmware `1.19.7` and newer), and **back to the keyboard's own
+  lighting** (`3b`, or `41` on Apex 9 TKL firmware `1.19.7` and newer). The keyboard cannot report what it shows, so these are sent one at a time under a warning, cannot be read back or
   undone, and last until the keyboard is told to go back or is unplugged.
-- **The display** (OLED): clear it, light every pixel, or a test pattern.
-- Left out, waiting for a recording of SteelSeries GG made by a tester (docs/captures.md): per-key actuation points (OmniPoint),
+- **The display** (OLED, first-generation models only; the Apex 9 TKL has no display): clear it, light every pixel, or a test pattern.
+- Left out, waiting for a recording of SteelSeries GG made by a tester (docs/captures.md): per-key actuation points (OmniPoint / OptiPoint),
   key remapping, macros, onboard profiles and the lighting effects of the keyboard's own profiles, which no public source documents,
   and a picture of your own on the display.
-- The Apex Pro TKL (`1614`), the Apex Pro 3 (`1640`), the Apex 9 and the 2023 and Gen 3 models are not added: OpenRGB gives them
+- The Apex Pro TKL (`1614`), the Apex Pro 3 (`1640`), the Apex 9 Mini and the 2023 and Gen 3 models are not added: OpenRGB gives them
   other commands, or commands that depend on the firmware (see the protocol page).
 
 <!-- generated: table steelseries-apex -->
@@ -526,6 +540,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 | Apex 7 | `1038:1612` | interface 1 | 🧪 Experimental |
 | Apex 7 TKL | `1038:1618` | interface 1 | 🧪 Experimental |
 | Apex 5 | `1038:161c` | interface 1 | 🧪 Experimental |
+| Apex 9 TKL | `1038:1634` | interface 1 | 🧪 Experimental |
 <!-- end generated -->
 
 ## Razer mice
@@ -637,7 +652,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->35<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
 👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
@@ -747,6 +762,7 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow V4 Tenkeyless HyperSpeed (Wired) | `1532:02d7` | — | 🧪 Experimental | backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V3 HE Magnetic Tenkeyless 8KHz | `1532:02ea` | — | 👁 Read-only | — |
 | BlackWidow V3 TK | `1532:0a24` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| Tartarus V2 | `1532:022b` | interface 2 | 🧪 Experimental | backlight brightness, game mode, macro light and one colour, not saved |
 <!-- end generated -->
 
 ## Glorious mice
@@ -1037,8 +1053,9 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0): no code was copied.
 
 - PeriHub first reads the report descriptor of the configuration collection, which asks the system and sends nothing to
-  the mouse, and sends its reads only when the descriptor has no report numbers, the format the two MIT sources tried
-  on real mice. Any other mouse is left alone and shown read-only, with the descriptor in its test report.
+  the mouse, and sends its reads in the format it declares: no report numbers (the format claws-mouse-linux tried on
+  a real mouse) or report number `f0` alone (EWEADN-GS02-Pro-Control, [issue #325](https://github.com/hex-dump/perihub/issues/325)
+  has a mouse with that descriptor). Any other mouse is left alone and shown read-only, with the descriptor in its test report.
 - It reads the model name, the DPI levels and the one in use, the polling rate, the lighting mode and lift-off
   distance (as numbers) and the battery. A mouse that is off or away from its receiver does not answer: PeriHub asks
   again later.

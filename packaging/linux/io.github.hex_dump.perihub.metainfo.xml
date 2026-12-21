@@ -134,6 +134,7 @@
     <modalias>usb:v046DpC09Ad*</modalias>
     <modalias>usb:v046DpC09Dd*</modalias>
     <modalias>usb:v046DpC0A0d*</modalias>
+    <modalias>usb:v046DpC0A7d*</modalias>
     <modalias>usb:v046DpC246d*</modalias>
     <modalias>usb:v046DpC249d*</modalias>
     <modalias>usb:v046DpC24Ad*</modalias>
@@ -141,6 +142,7 @@
     <modalias>usb:v046DpC332d*</modalias>
     <modalias>usb:v046DpC359d*</modalias>
     <modalias>usb:v046DpC35Bd*</modalias>
+    <modalias>usb:v046DpC36Ad*</modalias>
     <modalias>usb:v046DpC539d*</modalias>
     <modalias>usb:v046DpC53Ad*</modalias>
     <modalias>usb:v046DpC53Dd*</modalias>
@@ -195,6 +197,7 @@
     <modalias>usb:v1038p1618d*</modalias>
     <modalias>usb:v1038p161Cd*</modalias>
     <modalias>usb:v1038p1622d*</modalias>
+    <modalias>usb:v1038p1634d*</modalias>
     <modalias>usb:v1038p1700d*</modalias>
     <modalias>usb:v1038p1702d*</modalias>
     <modalias>usb:v1038p1704d*</modalias>
@@ -340,9 +343,11 @@
     <modalias>usb:v1532p00D6d*</modalias>
     <modalias>usb:v1532p00DEd*</modalias>
     <modalias>usb:v1532p00DFd*</modalias>
+    <modalias>usb:v1532p022Bd*</modalias>
     <modalias>usb:v1532p02B9d*</modalias>
     <modalias>usb:v1532p02BAd*</modalias>
     <modalias>usb:v1B1Cp1B1Ed*</modalias>
+    <modalias>usb:v1B1Cp1B3Cd*</modalias>
     <modalias>usb:v1B1Cp1B3Dd*</modalias>
     <modalias>usb:v1B1Cp1B4Cd*</modalias>
     <modalias>usb:v1B1Cp1B5Ed*</modalias>
@@ -445,6 +450,11 @@
   </provides>
 
   <releases>
+    <release version="0.17.0" date="2026-12-21">
+      <description>
+        <p>PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-20">
       <description>
         <p>PeriHub 0.16.0 adds read-only support for the Logitech G309 LIGHTSPEED, G915 X and G910, reads the alternate key table of EVision 320f:505b keyboards, and fixes G305 profile saving and undo with 1 ms intervals and unwritten macro sectors. It also prevents duplicate GitHub report submissions, distinguishes the Logitech PRO Gaming Keyboard from the PRO K/DA, uses the active connection polling rate in Test my device, and keeps SteelSeries Apex brightness diagnostics across refreshes.</p>

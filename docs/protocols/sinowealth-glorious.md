@@ -47,8 +47,13 @@ A mouse whose firmware is not the one in the table is read for its firmware only
   answers, 4 or 6 for the configuration. The answer's byte 1 repeats the command.
 - **On Windows**, where each HID collection is a device of its own, OpenRGB expects three `0xFF00` collections on
   the Model O and Model D, and finds the command report (5) and the configuration report (4) on collections that
-  may differ. It reads report 4 with a 520-byte buffer. PeriHub opens one collection for now, so on Windows the
-  page may show only what that collection answers.
+  may differ. Real Windows reports confirm the split in both orders: issue #348 on the Model O Eternal opened the
+  command collection first (report 5 read firmware `1009`, while report 4 failed there with
+  `ERROR_INVALID_FUNCTION`), whereas issue #396 on the Model O/O- (`258a:0036`) opened a non-command collection first
+  (report 5 failed right on the firmware read with `ERROR_INVALID_FUNCTION`). PeriHub opens the `0xFF00` collections
+  of the same USB interface and nonzero Windows device container, reads each one's report descriptor to tell which
+  declares feature report 5 and which declares feature report 4 or 6, and sends commands and configuration block
+  reads/writes to their own collections when they differ. It reads report 4 or 6 with a 520-byte buffer.
 - **Right after a write**, OpenRGB found that reading the block back returns zeros from byte `0x2C` onwards; it
   waits 50 ms before the next reading.
 

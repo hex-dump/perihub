@@ -91,7 +91,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/mimuruu/EWEADN-GS02-Pro-Control",
         license: "MIT license",
         copyright: ["Copyright (c) 2026 yudhis"],
-        notes: ["(commit f31692d) That some mice of the YJX platform number their reports, and the battery command (docs/protocols/yjx-mice.md)."],
+        notes: ["(commit f31692d) That some mice of the YJX platform number their reports (f0), the bytes of the reads sent with it, and the battery command (docs/protocols/yjx-mice.md)."],
       },
       {
         name: "AulaControl",
@@ -176,7 +176,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md), and that the Logitech G815's HID++ collections are on interface 1, usage page ff43, usages 0602 (20-byte reports) and 0604 (64-byte reports) (docs/protocols/logitech-usb-hidpp.md), and the Corsair K55 RGB's interface and usage page, its zone lighting packet and the feature report fallback of its identification (docs/protocols/corsair-legacy.md), and the Corsair SCIMITAR RGB's interface and usage page and its lighting switch (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
+          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md), and that the Logitech G815's HID++ collections are on interface 1, usage page ff43, usages 0602 (20-byte reports) and 0604 (64-byte reports) (docs/protocols/logitech-usb-hidpp.md), and the Corsair K55 RGB's interface and usage page, its zone lighting packet and the feature report fallback of its identification (docs/protocols/corsair-legacy.md), and the Corsair SCIMITAR RGB's and HARPOON RGB's interface, usage page and legacy controller detection, and the SCIMITAR RGB's lighting switch (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
         ],
       },
       {
@@ -218,7 +218,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "Commit 6b681e3c: the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL and Apex 5, the report sizes, the firmware, brightness, colour and back-to-the-keyboard's-own-lighting commands, their answers, and the keys of the colour frame (docs/protocols/steelseries-apex.md). " + NO_CODE,
+          "Commits 6b681e3c and e4ed1f93: the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation and back-to-the-keyboard's-own-lighting commands, the firmware threshold, their answers, and the keys of the colour frame (docs/protocols/steelseries-apex.md). " + NO_CODE,
         ],
       },
       {
@@ -298,7 +298,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/openrazer/openrazer",
         license: "GPL-2.0",
         notes: [
-          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds, storage, transaction ids and the effects each keyboard has) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
+          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3, the Cynosa V2 and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds, storage, transaction ids and the effects each keyboard has) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
         ],
       },
       {
@@ -314,7 +314,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/ckb-next/ckb-next",
         license: "GPL-2.0-only",
         notes: [
-          "Corsair's protocol, and the keyboards' physical layout property (docs/protocols/keyboard-layouts.md). With its corsair-protocol notes (CC BY-SA 4.0, facts only): the older protocol of the Corsair K55 RGB, its identification, switches and zone colours (docs/protocols/corsair-legacy.md), and of the Corsair SCIMITAR RGB, its DPI settings and colour packet (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
+          "Corsair's protocol, and the keyboards' physical layout property (docs/protocols/keyboard-layouts.md). With its corsair-protocol notes (CC BY-SA 4.0, facts only): the older protocol of the Corsair K55 RGB, its identification, switches and zone colours (docs/protocols/corsair-legacy.md), and of the Corsair SCIMITAR RGB and HARPOON RGB, their legacy mouse classification, DPI settings and colour packet (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
         ],
       },
       {

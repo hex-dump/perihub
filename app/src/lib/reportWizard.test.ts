@@ -400,6 +400,8 @@ describe("questions", () => {
     const text = list.find((q) => q.id === "dpi")!.text();
     expect(text).toContain("PeriHub reads 100 DPI in use, with the levels 100 / 800 / 100 / 3000 / 100, from the mouse's own memory.");
     expect(text).toContain("The official software can keep other DPI on the computer");
+    const harpoon = { ...scimitar, key: "1b1c:1b3c", product_id: 0x1b3c, model: "HARPOON RGB" } as unknown as PeripheralInfo;
+    expect(questions(probed(first({ peripherals: [harpoon] }))).find((q) => q.id === "dpi")!.text()).toContain("own memory");
     // Every other mouse keeps the plain question.
     const plain = questions(probed(first({ peripherals: [peripheral] }))).find((q) => q.id === "dpi")!.text();
     expect(plain).not.toContain("own memory");

@@ -95,7 +95,7 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::Wraith(_) => "wraith",
         Protocol::Sinowealth(_) => "glorious",
         Protocol::CorsairLegacy => "k55-rgb",
-        Protocol::CorsairLegacyMouse => "scimitar-rgb",
+        Protocol::CorsairLegacyMouse(_) => "scimitar-rgb",
         Protocol::LogitechG213 => "g213",
         Protocol::LogitechProKda => "logitech-pro-kda",
         Protocol::LogitechG600 => "g600",
@@ -217,20 +217,28 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
     for m in direct::DIRECT {
         let kind = match m.kind {
             direct::DirectKind::Keyboard => Kind::Keyboard,
+            direct::DirectKind::Mouse => Kind::Mouse,
         };
         // A HID++ interface that also carries typing stays closed on Linux (see `DirectModel::typing`).
-        let access = if m.typing { Access::Closed } else { Access::Interface(m.interface) };
+        // A Bluetooth mouse without typing has no USB interface and gets a Bluetooth udev rule instead.
+        let (ids, access, bluetooth_id) = if m.bluetooth && !m.typing {
+            (vec![], Access::Closed, Some(m.product_id))
+        } else {
+            let access = if m.typing { Access::Closed } else { Access::Interface(m.interface) };
+            (vec![m.product_id], access, None)
+        };
         list.push(device(
             "logitech-direct",
             "Logitech",
             m.name,
             kind,
             LOGITECH,
-            vec![m.product_id],
+            ids,
             if m.drive { Level::Experimental } else { Level::ReadOnly },
             access,
             Source::Logitech,
         ));
+        list.last_mut().unwrap().bluetooth_id = bluetooth_id;
     }
     for &id in receiver::RECEIVERS {
         let (family, name, access) = if id == receiver::BOLT {
@@ -309,7 +317,7 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
         // (perihub-core/src/peripheral/mod.rs).
         let access = if !peripheral::opened_on_linux(m) {
             Access::Closed
-        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse) {
+        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse(_)) {
             // Asked on interface 1 and answering on interface 0, which carries only the mouse's movements and clicks.
             Access::Whole
         } else {

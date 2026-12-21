@@ -1,28 +1,37 @@
-# Corsair legacy protocol, mice (SCIMITAR RGB): what PeriHub relies on
+# Corsair legacy protocol, mice (SCIMITAR RGB, HARPOON RGB): what PeriHub relies on
 
-This page describes, in our own words, how the Corsair **SCIMITAR RGB** (`1b1c:1b1e`) talks, as far as PeriHub uses it. It goes with
-[corsair-legacy.md](corsair-legacy.md), which has the common part (packet size, the `07`/`0e` commands, the
-identification) for the K55 RGB. PeriHub's code (`crates/perihub-core/src/peripheral/corsair_legacy_mouse.rs`) is
-written from these two pages only. No code from other projects was copied or translated.
+This page describes, in our own words, how the Corsair **SCIMITAR RGB** (`1b1c:1b1e`) and **HARPOON RGB** (`1b1c:1b3c`)
+talk, as far as PeriHub uses them. It goes with [corsair-legacy.md](corsair-legacy.md), which has the common part
+(packet size, the `07`/`0e` commands, the identification) for the K55 RGB. PeriHub's code
+(`crates/perihub-core/src/peripheral/corsair_legacy_mouse.rs`) is written from these two pages only. No code from other
+projects was copied or translated.
 
 Sources (read only, for the protocol facts; none of them was run):
 
 - **A USB recording of iCUE** on Windows, published by a tester in the device request
   [#298](https://github.com/hex-dump/perihub/issues/298), of a SCIMITAR RGB with release number `0x0304` (USBPcap, made by
   PeriHub's own recorder). It is the only source that shows this firmware: what is marked **(recording)** below is in it.
+- **Device request [#412](https://github.com/hex-dump/perihub/issues/412)** (Windows x86_64, PeriHub 0.16.0): a Corsair
+  HARPOON RGB (`1b1c:1b3c`, USB product string `Corsair Gaming HARPOON RGB Mouse`, release number `0x0308`) with the exact
+  same HID interfaces and collections as the SCIMITAR RGB below.
 - [corsair-protocol](https://github.com/ckb-next/corsair-protocol) by the ckb-next project (CC BY-SA 4.0, a protocol
   description, not code): the commands and fields, and a sniff of a `1b1e` with firmware 2.04. Facts only; nothing of its
-  text is reproduced here. Marked **(notes)**.
-- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its Corsair peripheral driver: the detection
-  of the SCIMITAR RGB (interface 1, usage page `ffc2`), the lighting switch for mice. Marked **(OpenRGB)**.
+  text is reproduced here. Marked **(notes)**. Also [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only,
+  `usb.h`, facts only, no code copied): lists `0x1b3c` (`P_HARPOON`) as a legacy (non-Bragi) Corsair mouse.
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its Corsair peripheral driver
+  (`CorsairPeripheralControllerDetect.cpp`, facts only, no code copied): detects both the SCIMITAR RGB (`1b1c:1b1e`) and
+  the HARPOON RGB (`1b1c:1b3c`) on interface 1, usage page `0xFFC2`, with the same legacy Corsair peripheral controller,
+  and documents the lighting switch for mice. Marked **(OpenRGB)**.
 
-The first test report ([#318](https://github.com/hex-dump/perihub/issues/318), PeriHub 0.14.0, Windows, firmware 3.04) read as documented
-(identification, firmware, polling, the answers of the six settings at the same offsets as the recording); what it does and does not
-settle is in the section "What #318 showed" below.
+The first test report of the SCIMITAR RGB ([#318](https://github.com/hex-dump/perihub/issues/318), PeriHub 0.14.0, Windows,
+firmware 3.04) read as documented (identification, firmware, polling, the answers of the six settings at the same offsets
+as the recording); what it does and does not settle is in the section "What #318 showed" below. No USB recording of iCUE
+exists for the HARPOON RGB (`1b1c:1b3c`) yet, so PeriHub keeps it strictly **read-only**.
 
 ## The mouse's interfaces
 
-From the request, the SCIMITAR RGB (firmware 3.04) has two HID interfaces and two endpoints that matter:
+From the requests (#298 for SCIMITAR RGB firmware 3.04, #412 for HARPOON RGB release `0x0308`), both mice have the exact
+same two HID interfaces and collections:
 
 | Interface | Collections | What it is |
 |---|---|---|
@@ -59,12 +68,13 @@ The same layout as the keyboard's (corsair-legacy.md), with the mouse's own kind
 | 8, 9 | firmware, little endian: `04 03` is **3.04**, which is also the USB release number `0x0304` |
 | 10, 11 | bootloader (`02 00`, version 2) |
 | 12, 13 | vendor, little endian (`1c 1b`) |
-| 14, 15 | product, little endian (`1e 1b`: `1b1e`; the recording settles the byte order that the K55's page leaves open) |
+| 14, 15 | product, little endian (`1e 1b` for SCIMITAR RGB `1b1e`, `3c 1b` for HARPOON RGB `1b3c`; the recording settles the byte order that the K55's page leaves open) |
 | 16 | polling interval in milliseconds (1) |
 | 20 | kind: `c1`, a mouse |
 | 24 | `5e`: **(notes)** call such a byte a bitmask of the lighting zones; PeriHub shows the answer's first bytes in the test report and does not use it (it does not match the five zones iCUE sends) |
 
-PeriHub keeps the page read-only, with the reason, if the vendor is not Corsair, the product is not `1b1e` or the kind is not a mouse.
+PeriHub keeps the page read-only, with the reason, if the vendor is not Corsair (`1b1c`), the product does not match the
+opened model (`1b1e` for SCIMITAR RGB, `1b3c` for HARPOON RGB), or the kind is not a mouse (`c1`).
 
 ### The six DPI settings (`0e 13 dN 01`, N from 0 to 5)
 
@@ -119,10 +129,13 @@ there are the ones it had read). The task reads the mouse again afterwards, and 
 
 ## What PeriHub sends
 
-The list `COMMANDS` of the module is everything the driver may send, and the connection refuses any other packet:
-the identification, the reads above, the writes of stages 1 to 5, the two lighting switches and the zone colours.
-Changes go through the same task as every experimental change: the No warranty box, a backup, the read-back and the
-15-second undo.
+- **SCIMITAR RGB (`1b1c:1b1e`)**: the list `COMMANDS` of the module is everything the driver may send, and the connection
+  refuses any other packet: the identification, the reads above, the writes of stages 1 to 5, the two lighting switches
+  and the zone colours. Changes go through the same task as every experimental change: the No warranty box, a backup, the
+  read-back and the 15-second undo.
+- **HARPOON RGB (`1b1c:1b3c`), read-only**: no iCUE USB capture exists for `1b1c:1b3c` yet, so the driver uses
+  `READ_ONLY_COMMANDS` (only the nine `0e` reads: `0e 01`, `0e 13 02 01`, `0e 13 05 01`, `0e 13 d0..d5 01`), exposes no
+  writable DPI limits and no blind lighting settings, calls `io.forbid_changes()`, and refuses every `07` write command.
 
 ## What #318 showed
 

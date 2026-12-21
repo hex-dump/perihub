@@ -111,7 +111,7 @@ ARTICLES = {
     ),
     "razer-synapse-alternative.html": (
         "Razer Synapse Alternative for Windows and Linux | PeriHub",
-        "Open-source Razer Synapse alternative for Windows and Linux: {razer_mice} mice and {razer_keyboards} keyboards recognized, most of them experimental or read-only. No account.",
+        "Change and restore DeathAdder V3 Pro DPI without Razer Synapse on Windows, wired or wireless. Whether DPI survives a reconnect is unverified.",
     ),
     "corsair-icue-alternative.html": (
         "Corsair iCUE Alternative for Windows and Linux | PeriHub",
@@ -281,8 +281,10 @@ def misplaced_supported(index_html: str, all_models: list) -> list:
 def connection(m: dict) -> str:
     if m["kind"] == "receiver":
         return "A USB receiver: wireless devices connect through it."
-    if not m["usb_ids"] and m["bluetooth_ids"]:
+    if not m["usb_ids"] and m["bluetooth_ids"] and m["wireless_ids"]:
         return "Through a LIGHTSPEED receiver, or over Bluetooth (saving there is experimental)."
+    if not m["usb_ids"] and m["bluetooth_ids"]:
+        return "Over Bluetooth."
     if not m["usb_ids"]:
         return "Through a LIGHTSPEED receiver only."
     if m["wireless_ids"]:
@@ -302,6 +304,8 @@ def opened(m: dict) -> str:
             text = "The receiver's own HID++ interface."
         elif m["usb_ids"]:
             text = "Not opened yet: PeriHub's USB rule on Linux leaves it alone."
+        elif m["bluetooth_ids"] and not m["wireless_ids"]:
+            text = "Its Bluetooth node (whole mouse)."
         else:
             text = "Through a receiver."
         if text not in out:
@@ -388,6 +392,9 @@ def lead_text(m: dict) -> str:
             return f"PeriHub supports the {full}: it was tested on real hardware {where}."
         return f"PeriHub supports the {full}: it was tested on real hardware."
     if m["level"] == "by_memory_format":
+        if m["page"] == "devices/logitech-g604.html":
+            return ("Lost your LIGHTSPEED receiver? A Windows tester saved settings over Bluetooth. "
+                    "Saving is experimental and depends on your mouse’s memory format.")
         return (
             f"PeriHub recognizes the {full}, a Logitech G mouse with onboard memory. Whether it is supported, experimental or "
             "read-only depends on the memory format it reports."
@@ -412,6 +419,8 @@ def vendor_app(m: dict) -> str | None:
 def model_title(m: dict) -> str:
     """What an owner searches: the model, and the software they want to do without. Around 60 characters: the
     ending "for Windows & Linux" goes first when the title is long, the model and the brand never."""
+    if m["page"] == "devices/logitech-g604.html" and m["level"] == "by_memory_format":
+        return "Logitech G604 without a receiver: remap over Bluetooth | PeriHub"
     full, app = full_name(m), vendor_app(m)
     without = f"Software Without {app}" if app else f"Software Without the {m['brand']} App"
     for ending in (" for Windows & Linux", ""):
@@ -424,6 +433,17 @@ def model_title(m: dict) -> str:
 # The state of a supported model in a description: what its page says it was tested on.
 TESTED_SHORT = {
     "devices/steelseries-rival-700-rival-710.html": "a user's report read it on Windows; no DPI or polling rate change is confirmed yet",
+}
+# Hand-written summaries for supported models whose settings have different storage rules.
+MODEL_DESCRIPTIONS = {
+    "devices/logitech-g502-hero.html": (
+        "Set DPI and remap buttons on the Logitech G502 HERO without G HUB. "
+        "Save up to five profiles on the mouse with PeriHub for Windows and Linux."
+    ),
+    "devices/steelseries-apex-3-tkl.html": (
+        "Remap SteelSeries Apex 3 TKL keys and set RGB lighting on Windows and Linux. "
+        "The keyboard saves key mappings. PeriHub restores colours when you reconnect."
+    ),
 }
 # Search engines cut a description at about 160 characters: the build stops if one is longer.
 DESCRIPTION_MAX = 160
@@ -456,7 +476,12 @@ def description(m: dict, row: dict | None) -> str:
     does, comes whole or cut at a comma; then, when there is room, the sentences that limit what the model can do, then
     the others, all in their order. The closing words come last, if they fit."""
     level = m["level"]
+    if level == "by_memory_format" and m["page"] == "devices/logitech-g604.html":
+        return ("Lost your G604 receiver? Remap side buttons over Bluetooth on Windows with PeriHub. "
+                "Saving is experimental. Bluetooth polling tops out at about 133 Hz.")
     if level == "supported":
+        if m["page"] in MODEL_DESCRIPTIONS:
+            return MODEL_DESCRIPTIONS[m["page"]]
         where = TESTED_ON.get(m["page"])
         if m["page"] in TESTED_SHORT:
             state = f"supported, {TESTED_SHORT[m['page']]}."
@@ -503,6 +528,20 @@ def description(m: dict, row: dict | None) -> str:
     return text
 
 
+def setup_guide(m: dict, more: dict) -> str:
+    guide = more.get("guide")
+    if not guide or m["level"] not in ("supported", "by_memory_format"):
+        return ""
+    items = "".join(f"<li>{esc(step)}</li>" for step in guide["steps"])
+    return (
+        '    <section class="section" id="setup"><div class="wrap capabilities">\n'
+        f'      <h2>{esc(guide["title"])}</h2>\n'
+        f'      <div><ol class="steps">{items}</ol>\n'
+        '      <a href="#get">Get PeriHub</a> · <a href="%%ROOT%%#devices">Check another device</a></div>\n'
+        '    </div></section>'
+    )
+
+
 def help_box(m: dict, full: str) -> str:
     if m["level"] == "supported":
         return (
@@ -520,16 +559,11 @@ def help_box(m: dict, full: str) -> str:
             f'          <a class="btn primary" href="{DEVICE_REQUEST}"><span class="btn-text"><span class="btn-title">Request support</span></span></a>\n'
             "        </div>\n      </div>\n    </section>"
         )
-    one = (
-        "One report confirms the memory format, and that moves every mouse that uses it."
-        if m["level"] == "by_memory_format"
-        else "One report moves the model up for everyone."
-    )
     return (
         '    <section class="section" id="help-test">\n      <div class="wrap">\n        <div class="help">\n'
         "          <h2>Own one? Help confirm it</h2>\n"
-        f"          <p>Nobody has confirmed the {esc(full)} with PeriHub on real hardware yet. A test report takes a couple of minutes "
-        f"and only reads the device. {one}</p>\n"
+        f"          <p>A report from your {esc(full)} helps check support for your hardware and firmware. "
+        "You can skip optional changes and report just what PeriHub reads.</p>\n"
         '          <ol class="steps">\n'
         "            <li><b>Install PeriHub</b>, quit the maker's app (G HUB, GG, iCUE, Synapse…) and connect the device.</li>\n"
         "            <li>Open <b>Test my device</b> in the sidebar, pick the device and follow the steps.</li>\n"
@@ -596,7 +630,11 @@ def load_device_pages(all_models: list) -> dict:
         if name not in names:
             problems.append(f"model {name!r} is not in devices.json (the name is the brand and the model, as on its page)")
             continue
-        unknown = set(more) - {"settings", "notes", "reports"}
+        unknown = set(more) - {"settings", "notes", "reports", "guide"}
+        if "guide" in more:
+            guide = more["guide"]
+            if not guide.get("title") or not guide.get("steps") or not all(guide["steps"]):
+                problems.append(f"{name}: a guide needs a title and steps")
         if unknown:
             problems.append(f"{name}: unknown blocks {sorted(unknown)}")
         for row in more.get("settings", {}).get("rows", []):
@@ -1528,6 +1566,7 @@ def main() -> None:
                 if len(set(m["levels"].values())) > 1 else ""
             ),
             "%%HELP%%": help_box(m, full),
+            "%%GUIDE%%": setup_guide(m, device_pages["models"].get(full, {})),
             "%%DOES%%": does(m, row),
             "%%SPEC%%": spec(m),
             "%%RELATED%%": related(m, all_models),

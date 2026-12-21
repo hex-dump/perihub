@@ -1,9 +1,9 @@
 # Razer keyboards
 
 How PeriHub talks to a Razer keyboard. **Only reads of one keyboard (a BlackWidow V4 X) have been tried with PeriHub.**
-PeriHub reads every keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed and, from OpenRazer's facts alone,
+PeriHub reads every keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed, the Tartarus V2 keypad and, from OpenRazer's facts alone,
 the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, as an experimental feature (see
-"Changes" and "The other keyboards PeriHub changes"). The
+"Changes", "The other keyboards PeriHub changes" and "Tartarus V2"). The
 transport is the one of the Razer mice (`razer-mice.md`): one 90-byte feature report, number 0, read back after a
 wait, with the status, transaction id, command class and id, arguments and an XOR checksum. The facts below were
 found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0, commit cd5c424) and are written here in
@@ -13,7 +13,8 @@ The facts of each keyboard are written into `crates/perihub-core/src/peripheral/
 `tools/openrazer_facts.py --keyboards`, which reads OpenRazer's keyboard driver, the commands it builds and its daemon
 as text. It leaves out
 Razer laptops and keypads (Tartarus, Orbweaver, Nostromo), and any product id another OpenRazer driver also
-claims, such as a receiver shared with a mouse.
+claims, such as a receiver shared with a mouse. The Tartarus V2 keypad is kept by hand in `razer_keyboard::KEYPADS`
+alongside the generated table from the facts below.
 
 ## Per keyboard
 
@@ -51,7 +52,8 @@ keyboard's commands.
 ## Linux
 
 On Linux the udev rule opens a keyboard's interface only where a tester showed that it carries no typed keys:
-for now only the BlackWidow V4 Mini HyperSpeed's interface 3. On most Razer keyboards the interface OpenRazer
+the BlackWidow V4 Mini HyperSpeed's interface 3 ([issue #24](https://github.com/hex-dump/perihub/issues/24)) and
+the Tartarus V2's interface 2 ([issue #347](https://github.com/hex-dump/perihub/issues/347)). On most Razer keyboards the interface OpenRazer
 sends to also carries what is typed: OpenRazer's daemon reads the key presses of these keyboards from interface 0
 and 1. A rule that opened such an interface would let any program running as the user read the typing, so
 PeriHub does not open the other keyboards on Linux, and **Send a report** lists them with their interfaces. On
@@ -214,6 +216,40 @@ Huntsman V3 Pro TKL has its state but OpenRazer's driver names no effect for it.
 **What a tester has confirmed:** only reads of a BlackWidow V4 X (firmware, brightness with `1f`, game mode with `ff`,
 layout with `ff`), in [issue #170](https://github.com/hex-dump/perihub/issues/170). No change has been tried on any of
 these keyboards; they are experimental until a report says what happened.
+
+## Tartarus V2
+
+The Razer Tartarus V2 (`1532:022b`) is a wired one-handed gaming keypad requested in
+[issue #347](https://github.com/hex-dump/perihub/issues/347). It uses the same 90-byte feature report transport and
+commands as the keyboards above, with a few differences documented in OpenRazer (`cd5c424`, facts only; no code copied)
+and in the report descriptors of issue #347:
+
+| | Value |
+|---|---|
+| USB id | `1532:022b` |
+| USB interface of the reports | `2` (the only interface declaring the 90-byte feature report) |
+| Wait before reading the answer | 600 µs |
+| Battery | none (wired) |
+| Backlight brightness read and write | extended (`0f 84` / `0f 04`), size `03`, stored (`01`), **LED `00`** (not LED `05`), transaction id `1f` |
+| Game mode read and write | `03 80` / `03 00`, size `03`, stored (`01`), LED `08`, transaction id `ff` |
+| Macro light state read and write | `03 80` / `03 00`, size `03`, stored (`01`), LED `07`, transaction id `ff` |
+| Macro light effect write | `03 02`, size `03`, not stored (`00`), LED `07`, transaction id `1f` |
+| Custom frame rows and show | `0f 03` (size `47`) and `0f 02` (size `0c`, `00 00 08`), transaction id `1f`, answers read; **4 rows of 6 columns** |
+| Lighting effects (stored, LED `05`) | disabled in PeriHub because the previous effect cannot be read back. OpenRazer documents (off, static, breathing, spectrum, wave `1`/`2`, reactive, starlight); transaction id `1f`, except **breathing (`02`) which uses `3f`** |
+| Firmware and layout reads | `00 81` and `00 86`, transaction id `ff` (if the keypad declines layout with status `05`, PeriHub leaves it out) |
+
+**Interface and Linux access:** The report descriptors captured on Windows in issue #347 show three HID interfaces:
+interface 0 (`0001/0006`, boot keyboard, no feature report), interface 1 (`0001/0000`, `0001/0006`, `0001/0080`,
+`000c/0001`, no feature report) and interface 2 (`0001/0002`, mouse/scroll wheel and vendor `ff00/0040`, with an 8-byte
+input report and the **90-byte feature report**). OpenRazer binds its control attributes to the mouse interface
+(interface 2) and uses index `01` by default for raw USB control transfers; over HID, only interface 2 declares the
+90-byte feature report and it carries no keyboard or keypad usages, so PeriHub opens interface 2 alone on both Windows
+and Linux (`70-perihub.rules`), while still checking the report descriptor for typed keys on Linux.
+
+**Left out for now on the Tartarus V2:** the three profile indicator LEDs (red `0c`, green `0d`, blue `0e`, read and
+written stored with `03 80` / `03 00` and transaction id `ff` in OpenRazer), key remapping, thumb D-pad and scroll
+wheel assignments, onboard profiles, macros, Hypershift and the ripple effect (which needs key presses). Nobody has
+tried PeriHub on a Tartarus V2 yet, so it ships as experimental.
 
 ## Left out for now
 

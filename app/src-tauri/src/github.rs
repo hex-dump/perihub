@@ -434,6 +434,64 @@ struct Session {
     remembered: bool,
 }
 
+type IssueDigest = [u8; 32];
+type IssueResult = Result<CreatedIssue, GithubError>;
+
+/// In-memory digest of an issue's title and body, used to deduplicate repeated or overlapping sends
+/// in this session without keeping report contents in memory.
+fn issue_digest(title: &str, body: &str) -> IssueDigest {
+    use sha2::Digest as _;
+    let mut hasher = sha2::Sha256::new();
+    hasher.update((title.len() as u64).to_le_bytes());
+    hasher.update(title.as_bytes());
+    hasher.update((body.len() as u64).to_le_bytes());
+    hasher.update(body.as_bytes());
+    hasher.finalize().into()
+}
+
+enum Submission {
+    InFlight(tokio::sync::watch::Receiver<Option<IssueResult>>),
+    Created(CreatedIssue),
+}
+
+/// Removes an in-flight entry if the future is cancelled before `finish` runs, before dropping `tx`
+/// so waiting callers see a clean map when they wake up.
+struct InFlightGuard<'a> {
+    submissions: &'a Mutex<HashMap<IssueDigest, Submission>>,
+    digest: IssueDigest,
+    tx: Option<tokio::sync::watch::Sender<Option<IssueResult>>>,
+}
+
+impl InFlightGuard<'_> {
+    fn finish(mut self, outcome: &IssueResult) {
+        {
+            let mut map = self.submissions.lock().unwrap_or_else(|e| e.into_inner());
+            match outcome {
+                Ok(issue) => {
+                    map.insert(self.digest, Submission::Created(issue.clone()));
+                }
+                Err(_) => {
+                    map.remove(&self.digest);
+                }
+            }
+        }
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(Some(outcome.clone()));
+        }
+    }
+}
+
+impl Drop for InFlightGuard<'_> {
+    fn drop(&mut self) {
+        if self.tx.is_some() {
+            let mut map = self.submissions.lock().unwrap_or_else(|e| e.into_inner());
+            if matches!(map.get(&self.digest), Some(Submission::InFlight(_))) {
+                map.remove(&self.digest);
+            }
+        }
+    }
+}
+
 pub struct Github {
     client_id: String,
     endpoints: Endpoints,
@@ -441,6 +499,8 @@ pub struct Github {
     vault: Arc<dyn Vault>,
     session: Mutex<Session>,
     pending: Mutex<Option<Pending>>,
+    /// In-memory only: SHA-256 digests of issues currently being sent or already created in this session.
+    submissions: Mutex<HashMap<IssueDigest, Submission>>,
     /// Bumped by each new sign-in, a cancel and a sign-out: an older wait then ends.
     sign_ins: AtomicU64,
 }
@@ -474,6 +534,7 @@ impl Github {
             vault,
             session: Mutex::new(Session::default()),
             pending: Mutex::new(None),
+            submissions: Mutex::new(HashMap::new()),
             sign_ins: AtomicU64::new(0),
         }
     }
@@ -705,7 +766,8 @@ impl Github {
         }
     }
 
-    /// Opens the issue as the signed-in user.
+    /// Opens the issue as the signed-in user. Identical `(title, body)` calls in the same session share an
+    /// in-flight request or return the issue already created, without sending a duplicate POST to GitHub.
     pub async fn create_issue(&self, title: &str, body: &str) -> Result<CreatedIssue, GithubError> {
         if !self.configured() {
             return Err(GithubError::not_configured("no client id in this build"));
@@ -717,6 +779,44 @@ impl Github {
         if title.trim().is_empty() {
             return Err(GithubError::new("rejected", "the issue has no title"));
         }
+        let digest = issue_digest(title, body);
+        let guard = loop {
+            let waiter = {
+                let mut submissions = self.submissions.lock().unwrap_or_else(|e| e.into_inner());
+                match submissions.get(&digest) {
+                    Some(Submission::Created(issue)) => {
+                        log::info!("GitHub: issue #{} already created in this session", issue.number);
+                        return Ok(issue.clone());
+                    }
+                    Some(Submission::InFlight(rx)) => Some(rx.clone()),
+                    None => {
+                        let (tx, rx) = tokio::sync::watch::channel(None);
+                        submissions.insert(digest, Submission::InFlight(rx));
+                        break InFlightGuard { submissions: &self.submissions, digest, tx: Some(tx) };
+                    }
+                }
+            };
+            if let Some(mut rx) = waiter {
+                loop {
+                    if let Some(result) = rx.borrow().clone() {
+                        return result;
+                    }
+                    let closed = rx.changed().await.is_err();
+                    if let Some(result) = rx.borrow().clone() {
+                        return result;
+                    }
+                    if closed {
+                        break;
+                    }
+                }
+            }
+        };
+        let outcome = self.send_issue(title, body).await;
+        guard.finish(&outcome);
+        outcome
+    }
+
+    async fn send_issue(&self, title: &str, body: &str) -> Result<CreatedIssue, GithubError> {
         let token = self.fresh_token().await?;
         let url = format!("{}/repos/{REPOSITORY}/issues", self.endpoints.api);
         let payload = serde_json::json!({ "title": title, "body": body });

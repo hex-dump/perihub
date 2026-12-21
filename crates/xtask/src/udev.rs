@@ -27,9 +27,10 @@ reports): the whole mouse. Their HID++ collection shares an interface with the m
 keys assigned to its buttons, so that interface is readable too; keyboards stay closed."#
         }
         "logitech-direct" => {
-            r#"Logitech keyboards with HID++ on their own USB connection, without a receiver (read only or
-experimental, untested): only the interface with their HID++ collections (usage page ff43). A keyboard whose
-HID++ collections share an interface with what is typed on it is left out: one hidraw node holds both."#
+            r#"Logitech devices with HID++ on their own connection, without a receiver (read only or
+experimental, untested): only the interface with their HID++ collections (usage page ff43), or the
+Bluetooth node of a mouse that carries no typing. A device whose HID++ collections share a node with what
+is typed on it is left out: one hidraw node holds both."#
         }
         "lightspeed" => {
             r#"LIGHTSPEED receivers, for wireless Logitech mice (read-only until they are tested): only the
@@ -60,9 +61,10 @@ interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "scimitar-rgb" => {
-            r#"Corsair mice of the older protocol (experimental, untested; a USB recording of iCUE, facts from ckb-next and OpenRGB): the
-SCIMITAR RGB, the whole mouse. It is asked on its control interface (1, usage page ffc2) and answers on its first
-interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a keyboard."#
+            r#"Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
+from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
+on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a
+keyboard."#
         }
         "corsair-receiver" => r#"Corsair wireless receivers (experimental, untested): only the control interface."#,
         "asus" => {
@@ -77,9 +79,10 @@ to. On the mice where that is interface 0 it also carries the mouse's movements 
 the Logitech mice above. The 2.4 GHz receivers listed are the mice's own, not shared ones."#
         }
         "steelseries-apex" => {
-            r#"SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5 (experimental, untested; facts from OpenRGB and apex-tux): only
-interface 1, the vendor collection (usage page ffc0) of their lighting, brightness and display. The interfaces
-that carry the keyboard, the mouse and the media keys, and the second vendor collection (interface 4), stay closed."#
+            r#"SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL (experimental, except the Apex Pro; facts from
+OpenRGB and, for the OLED display of the first-generation models, apex-tux): only interface 1, the vendor
+collection (usage page ffc0) of their lighting, brightness and (on Gen 1) display. The interfaces that carry the
+keyboard, the mouse and the media keys, and the second vendor collection (interface 4), stay closed."#
         }
         "razer" => {
             r#"Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
@@ -87,12 +90,11 @@ on some newer mice). Interface 0 also carries the mouse's movements and clicks, 
 above. Receivers and docks are left out: some can be shared with a keyboard."#
         }
         "razer-keyboard" => {
-            r#"Razer keyboards (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
-interface 3, the one OpenRazer sends to. Through the receiver it holds only the media keys. PeriHub also
-reads each keyboard node's report descriptor and does not open one that carries typed keys. The receiver
-(02ba) belongs to this keyboard alone. PeriHub changes its brightness, game mode and one colour
-(experimental); the other Razer keyboards are only read, and left out on Linux for now: on most of
-them the interface OpenRazer sends to also carries typed keys."#
+            r#"Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
+interface 3 (holds only the media keys, issue #24) and the Tartarus V2's interface 2 (mouse/scroll-wheel collection
+and 90-byte feature report, no typed keys, issue #347). PeriHub also reads each keyboard node's report descriptor and
+does not open one that carries typed keys. The receiver (02ba) belongs to the V4 Mini alone. The other Razer
+keyboards are left out on Linux for now: on most of them the interface OpenRazer sends to also carries typed keys."#
         }
         "yjx" => {
             r#"Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,

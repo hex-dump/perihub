@@ -20,10 +20,12 @@ const NOT_FULL: Record<string, FormFactor> = {
   "MX Keys Mini": "75",
   "K65 PLUS WIRELESS": "75",
   "MAKR 75": "75",
+  "G316 X 75": "75",
   "BlackWidow V4 75%": "75",
   Joro: "75",
   "Apex 3 TKL": "tkl",
   "Apex 7 TKL": "tkl",
+  "Apex 9 TKL": "tkl",
   "PRO X RAPID": "tkl",
   "PRO K/DA": "tkl",
   "G515 LS TKL": "tkl",
@@ -70,6 +72,7 @@ describe("the size of a keyboard by its model name", () => {
     expect(detectFormFactor("Some board 65%")).toBe("65");
     expect(detectFormFactor("Some board 60%")).toBe("60");
     expect(detectFormFactor("Logitech G915 X LS")).toBe("100");
+    expect(detectFormFactor("Logitech G316 X 75")).toBe("75");
     expect(detectFormFactor("Logitech G915 TKL")).toBe("tkl");
     expect(detectFormFactor("SteelSeries Apex Pro Mini")).toBe("60");
   });

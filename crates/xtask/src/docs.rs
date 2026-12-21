@@ -23,6 +23,9 @@ fn opened(device: &Device) -> String {
         Access::Interface(n) => format!("interface {n}"),
         Access::Whole => format!("whole {}", if device.kind == Kind::Keyboard { "keyboard" } else { "mouse" }),
         Access::ReceiverHidpp => "the receiver's HID++ interface".into(),
+        Access::Closed if device.bluetooth_id.is_some() && device.wireless_id.is_none() => {
+            "its Bluetooth node (whole mouse)".into()
+        }
         Access::Closed if device.bluetooth_id.is_some() => {
             "through a receiver, or its Bluetooth node (whole mouse)".into()
         }
@@ -34,6 +37,7 @@ fn opened(device: &Device) -> String {
 fn usb_ids(device: &Device) -> String {
     if device.product_ids.is_empty() {
         return match device.bluetooth_id {
+            Some(id) if device.wireless_id.is_none() => format!("Bluetooth `{:04x}:{id:04x}`", device.vendor_id),
             Some(id) => format!("wireless only, Bluetooth `{:04x}:{id:04x}`", device.vendor_id),
             None => "wireless only".into(),
         };

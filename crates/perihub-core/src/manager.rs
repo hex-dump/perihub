@@ -229,7 +229,7 @@ fn peripheral_collections(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'static p
                 // The Corsair mouse of the older protocol has the same usage page on interface 0, where it answers
                 // (see `corsair_answers`), and on interface 1, where it is asked: only the second is its own.
                 model.usage_page == Some(d.usage_page())
-                    && (!matches!(model.protocol, Protocol::CorsairLegacyMouse)
+                    && (!matches!(model.protocol, Protocol::CorsairLegacyMouse(_))
                         || model.interface == Some(d.interface_number()))
             } else {
                 model.interface == Some(d.interface_number())
@@ -280,9 +280,9 @@ fn hidpp_keyboard_collection<'a>(
     })
 }
 
-/// Where a Corsair mouse of the older protocol (the SCIMITAR RGB) answers: report 0e of its first interface (usage page
-/// ffc2, usage 3, a collection of its own on Windows; on Linux the hidraw node of the whole interface, which also
-/// carries the mouse's movements), as the recording of issue #298 shows. It is asked on its interface 1.
+/// Where a Corsair mouse of the older protocol (SCIMITAR RGB, HARPOON RGB) answers: report 0e of its first interface
+/// (usage page ffc2, usage 3, a collection of its own on Windows; on Linux the hidraw node of the whole interface,
+/// which also carries the mouse's movements), as the recording of issue #298 shows. It is asked on its interface 1.
 fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a DeviceInfo> {
     devices.iter().find(|d| {
         d.vendor_id() == of.vendor_id()
@@ -291,6 +291,80 @@ fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a
             && d.interface_number() == 0
             && ((d.usage_page() == 0xFFC2 && d.usage() == 3) || (cfg!(target_os = "linux") && d.usage_page() == 1))
     })
+}
+
+// Two identical mice can both have an empty (or the same) serial number.
+// Only Windows splits the top-level collections across handles.
+#[cfg(any(windows, test))]
+fn same_container(first: Option<u128>, other: Option<u128>) -> bool {
+    first.is_some_and(|id| id != 0 && Some(id) == other)
+}
+
+#[cfg(windows)]
+fn container_id(device: &hidapi::HidDevice) -> Option<u128> {
+    let id = device.get_container_id().ok()?;
+    Some(
+        (u128::from(id.data1) << 96)
+            | (u128::from(id.data2) << 80)
+            | (u128::from(id.data3) << 64)
+            | u128::from(u64::from_be_bytes(id.data4)),
+    )
+}
+
+#[cfg(any(windows, test))]
+fn take_collection_pair<T>(mut items: Vec<T>, main: usize, second: Option<usize>) -> (T, Option<T>) {
+    let first = items.remove(main);
+    let other = second.map(|i| items.remove(if i > main { i - 1 } else { i }));
+    (first, other)
+}
+
+/// Main HID collection and optional second collection for a peripheral with split Windows collections.
+type HidPair = (Box<dyn peripheral::Hid>, Option<Box<dyn peripheral::Hid>>);
+
+/// Opens a SinoWealth mouse: on a single node (Linux) just that node; when the system splits its
+/// `0xFF00` collections into separate paths (Windows), opens them, reads each one's report
+/// descriptor to tell which holds the commands (report 5) and which holds the configuration block
+/// (report 4 or 6), and returns `(commands, Some(config))` when they differ.
+fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo) -> Result<HidPair> {
+    let first = device.open_device(api)?;
+    #[cfg(not(windows))]
+    {
+        let _ = devices;
+        Ok((Box::new(first), None))
+    }
+    #[cfg(windows)]
+    {
+        let container = container_id(&first);
+        let mut opened = vec![first];
+        for info in devices {
+            if info.vendor_id() != device.vendor_id()
+                || info.product_id() != device.product_id()
+                || info.usage_page() != device.usage_page()
+                || info.path() == device.path()
+                || info.interface_number() != device.interface_number()
+            {
+                continue;
+            }
+            if let Ok(dev) = info.open_device(api)
+                && same_container(container, container_id(&dev))
+            {
+                opened.push(dev);
+            }
+        }
+        let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
+        let roles: Vec<_> = opened
+            .iter()
+            .map(|dev| {
+                dev.get_report_descriptor(&mut buf)
+                    .ok()
+                    .map(|n| peripheral::sinowealth::collection_reports(&buf[..n.min(buf.len())]))
+                    .unwrap_or_default()
+            })
+            .collect();
+        let (cmd, cfg) = peripheral::sinowealth::pick_collections(&roles).ok_or(Error::NotConnected)?;
+        let (main, second) = take_collection_pair(opened, cmd, cfg);
+        Ok((Box::new(main), second.map(|s| Box::new(s) as Box<dyn peripheral::Hid>)))
+    }
 }
 
 /// HID++ collection of a receiver: usage 2 is the long one, 1 the short one. On Linux both are the
@@ -346,6 +420,13 @@ const DIRECT_RETRY: Duration = Duration::from_secs(30);
 /// How often a device that answered before, and whose thread ended, is opened again.
 const DIRECT_REOPEN: Duration = Duration::from_secs(10);
 
+/// Whether this collection or node can be tried as the HID++ channel of `model`.
+/// Over Bluetooth on Linux (`one_node`), a mouse without typing has one hidraw node for the whole device.
+fn direct_hidpp_node(model: &DirectModel, interface: i32, usage_page: u16, one_node: bool) -> bool {
+    interface == model.interface
+        && (direct::hidpp_collection(usage_page) || (model.bluetooth && !model.typing && one_node))
+}
+
 fn collection_text(d: &DeviceInfo) -> String {
     format!("interface {}, usage page {:04x}, usage {:04x}", d.interface_number(), d.usage_page(), d.usage())
 }
@@ -379,10 +460,11 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
                 devices.iter().any(|k| k.path() == o.path() && k.usage_page() == 1 && k.usage() == 6),
             )
         };
+        let one_node = cfg!(target_os = "linux");
         let hidpp: Vec<&DeviceInfo> = same
             .iter()
             .copied()
-            .filter(|o| o.interface_number() == model.interface && direct::hidpp_collection(o.usage_page()))
+            .filter(|o| direct_hidpp_node(model, o.interface_number(), o.usage_page(), one_node))
             .collect();
         let mut collections: Vec<DeviceInfo> = Vec::new();
         for o in hidpp.iter().filter(|o| !typing(o)) {
@@ -395,6 +477,8 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
             None
         } else if model.carries_typing(cfg!(target_os = "linux"), false) || !hidpp.is_empty() {
             Some("its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it".into())
+        } else if model.bluetooth {
+            Some("no HID++ collection (usage page ff43 or ff00)".into())
         } else {
             Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         };
@@ -1962,27 +2046,32 @@ impl Manager {
             let changes = self.untested_saves;
             let is_qmk = matches!(model.protocol, Protocol::Qmk(_));
             let who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
-            let short = match model.protocol {
-                Protocol::LogitechHidpp10(_) => {
-                    hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
-                }
-                // Its colours per key go out as very long reports, on a collection of their own on Windows.
-                Protocol::LogitechProKda => {
-                    hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
-                }
-                // It answers on its first interface, not on the one it is asked on.
-                Protocol::CorsairLegacyMouse => {
-                    corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
-                }
-                _ => None,
-            };
-            let result = device.open_device(api).map_err(Error::from).and_then(|dev| {
-                let short = match short {
-                    Some(d) => Some(Box::new(d.open_device(api)?) as Box<dyn peripheral::Hid>),
-                    None => None,
+            let result = if matches!(model.protocol, Protocol::Sinowealth(_)) {
+                open_sinowealth(api, &devices, &device)
+                    .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
+            } else {
+                let short = match model.protocol {
+                    Protocol::LogitechHidpp10(_) => {
+                        hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
+                    }
+                    // Its colours per key go out as very long reports, on a collection of their own on Windows.
+                    Protocol::LogitechProKda => {
+                        hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
+                    }
+                    // It answers on its first interface, not on the one it is asked on.
+                    Protocol::CorsairLegacyMouse(_) => {
+                        corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
+                    }
+                    _ => None,
                 };
-                PeripheralTask::open(Box::new(dev), short, model, who, changes)
-            });
+                device.open_device(api).map_err(Error::from).and_then(|dev| {
+                    let short = match short {
+                        Some(d) => Some(Box::new(d.open_device(api)?) as Box<dyn peripheral::Hid>),
+                        None => None,
+                    };
+                    PeripheralTask::open(Box::new(dev), short, model, who, changes)
+                })
+            };
             let mut slots = self.slots.lock_recover();
             let path = device.path().to_owned();
             match result {
@@ -2321,6 +2410,24 @@ mod tests {
         })
     }
 
+    #[test]
+    fn split_mouse_collections_require_a_known_matching_container() {
+        assert!(same_container(Some(1), Some(1)));
+        assert!(!same_container(Some(1), Some(2)));
+        assert!(!same_container(None, None));
+        assert!(!same_container(Some(1), None));
+        assert!(!same_container(Some(0), Some(0)));
+    }
+
+    #[test]
+    fn split_mouse_collection_extraction_handles_any_enumeration_order() {
+        assert_eq!(take_collection_pair(vec!["cmd", "cfg", "other"], 0, Some(1)), ("cmd", Some("cfg")));
+        assert_eq!(take_collection_pair(vec!["cfg", "cmd"], 1, Some(0)), ("cmd", Some("cfg")));
+        assert_eq!(take_collection_pair(vec!["other", "cfg", "cmd"], 2, Some(1)), ("cmd", Some("cfg")));
+        assert_eq!(take_collection_pair(vec!["other", "cmd", "cfg"], 1, Some(2)), ("cmd", Some("cfg")));
+        assert_eq!(take_collection_pair(vec!["both"], 0, None), ("both", None));
+    }
+
     /// Issue #124: the detection pinged the slot of the open mouse every ten seconds, from its own connection,
     /// over whatever the mouse's thread was sending it. The slot of a device PeriHub has open is not pinged.
     #[test]
@@ -2395,6 +2502,20 @@ mod tests {
         // An id that is not a known Bluetooth mouse, or a wireless id, is never taken.
         assert!(bluetooth_mouse(0xB999, 0xFF43, 0x0202, true).is_none());
         assert!(bluetooth_mouse(0x4085, 0xFF43, 0x0202, true).is_none());
+    }
+
+    #[test]
+    fn a_direct_bluetooth_mouse_opens_on_windows_hidpp_and_linux_single_node_while_bluetooth_keyboards_stay_closed_on_linux()
+     {
+        let m650l = direct::find(0xB02A).unwrap();
+        assert!(direct_hidpp_node(m650l, -1, 0xFF43, false));
+        assert!(!direct_hidpp_node(m650l, -1, 0x0001, false));
+        assert!(direct_hidpp_node(m650l, -1, 0x0001, true));
+
+        let mx_keys_mini = direct::find(0xB369).unwrap();
+        assert!(direct_hidpp_node(mx_keys_mini, -1, 0xFF43, false));
+        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, false));
+        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, true));
     }
 
     #[test]

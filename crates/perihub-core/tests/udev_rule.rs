@@ -25,7 +25,10 @@ fn udev_rule_matches_mouse_list() {
         .chain([format!("{:04x}", perihub_core::g300::PRODUCT_ID)])
         // Devices with HID++ on their own USB connection, except where that interface carries typing.
         .chain(
-            perihub_core::hidpp::direct::DIRECT.iter().filter(|m| !m.typing).map(|m| format!("{:04x}", m.product_id)),
+            perihub_core::hidpp::direct::DIRECT
+                .iter()
+                .filter(|m| !m.typing && !m.bluetooth)
+                .map(|m| format!("{:04x}", m.product_id)),
         )
         // The G600 and the HID++ 1.0 mice, from the other brands' tables (checked there).
         .chain(perihub_core::peripheral::logitech_g600::MODELS.iter().map(|m| format!("{:04x}", m.product_ids[0])))
@@ -46,7 +49,12 @@ fn udev_rule_opens_a_mouse_over_bluetooth_by_the_hid_device_the_kernel_names_for
         );
     }
     let in_rule = lines.iter().map(|line| line.split("0005:046D:").nth(1).unwrap()[..4].to_lowercase()).collect();
-    let in_list = MODELS.iter().filter_map(|m| m.bluetooth_id).map(|id| format!("{id:04x}")).collect();
+    let in_list: Vec<String> = MODELS
+        .iter()
+        .filter_map(|m| m.bluetooth_id)
+        .chain(perihub_core::hidpp::direct::DIRECT.iter().filter(|m| m.bluetooth && !m.typing).map(|m| m.product_id))
+        .map(|id| format!("{id:04x}"))
+        .collect();
     assert_eq!(sorted(in_rule), sorted(in_list));
 }
 
@@ -95,9 +103,9 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
     use perihub_core::corsair::models::MODELS as CORSAIR;
     let lines: Vec<&str> = RULE.lines().filter(|line| line.contains(r#"ATTRS{idVendor}=="1b1c""#)).collect();
     for line in &lines {
-        // The SCIMITAR RGB is asked on interface 1 and answers on interface 0 (a mouse's movements and clicks only):
-        // its rule opens the whole mouse.
-        if line.contains(r#"ATTRS{idProduct}=="1b1e""#) {
+        // Legacy Corsair mice (SCIMITAR RGB, HARPOON RGB) are asked on interface 1 and answer on interface 0
+        // (a mouse's movements and clicks only): their rules open the whole mouse.
+        if line.contains(r#"ATTRS{idProduct}=="1b1e""#) || line.contains(r#"ATTRS{idProduct}=="1b3c""#) {
             assert!(!line.contains("ID_USB_INTERFACE_NUM"), "{line}");
             continue;
         }
@@ -109,7 +117,7 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
-        // The K55 RGB and the SCIMITAR RGB, of the older protocol, are models of the other brands' drivers.
+        // The K55 RGB, SCIMITAR RGB and HARPOON RGB, of the older protocol, are models of the other brands' drivers.
         .chain(
             perihub_core::peripheral::models()
                 .filter(|m| m.vendor_id == 0x1B1C)
@@ -172,16 +180,23 @@ fn udev_rule_matches_the_other_brands_tables() {
 #[test]
 fn udev_rule_opens_only_the_hidpp_interface_of_the_logitech_usb_devices() {
     for m in perihub_core::hidpp::direct::DIRECT {
-        let tag = format!(r#"ATTRS{{idProduct}}=="{:04x}""#, m.product_id);
-        let lines: Vec<&str> = RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&tag)).collect();
-        if m.typing {
-            assert!(lines.is_empty(), "{lines:?}");
+        let usb_tag = format!(r#"ATTRS{{idProduct}}=="{:04x}""#, m.product_id);
+        let usb_lines: Vec<&str> =
+            RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&usb_tag)).collect();
+        if m.bluetooth {
+            assert!(usb_lines.is_empty(), "{usb_lines:?}");
+            let bt_tag = format!(r#"KERNELS=="0005:046D:{:04X}.*""#, m.product_id);
+            let bt_lines: Vec<&str> =
+                RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&bt_tag)).collect();
+            assert_eq!(bt_lines.len(), usize::from(!m.typing), "{bt_lines:?}");
+        } else if m.typing {
+            assert!(usb_lines.is_empty(), "{usb_lines:?}");
         } else {
-            assert_eq!(lines.len(), 1);
+            assert_eq!(usb_lines.len(), 1);
             assert!(
-                lines[0].contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{:02}""#, m.interface)),
+                usb_lines[0].contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{:02}""#, m.interface)),
                 "{}",
-                lines[0]
+                usb_lines[0]
             );
         }
     }
@@ -222,7 +237,7 @@ fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // media keys, and interface 4 a second vendor collection that PeriHub never uses.
     use perihub_core::peripheral::{Protocol, models, opened_on_linux};
     let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::SteelSeriesApex(_))).collect();
-    assert_eq!(keyboards.len(), 4);
+    assert_eq!(keyboards.len(), 5);
     for model in keyboards {
         assert!(opened_on_linux(model), "{}", model.name);
         assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC0)), "{}", model.name);
@@ -258,8 +273,8 @@ fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
             let tag = format!(r#"ATTRS{{idVendor}}=="1532", ATTRS{{idProduct}}=="{id:04x}""#);
             let opened = RULE.lines().any(|l| !l.trim_start().starts_with('#') && l.contains(&tag));
             assert_eq!(opened, opened_on_linux(model), "{} {id:04x}", model.name);
-            // Only the BlackWidow V4 Mini HyperSpeed, whose interface 3 a tester showed (issue #24).
-            assert_eq!(opened, matches!(id, 0x02B9 | 0x02BA), "{} {id:04x}", model.name);
+            // Only the BlackWidow V4 Mini HyperSpeed (interface 3, issue #24) and Tartarus V2 (interface 2, issue #347).
+            assert_eq!(opened, matches!(id, 0x02B9 | 0x02BA | 0x022B), "{} {id:04x}", model.name);
         }
     }
 }

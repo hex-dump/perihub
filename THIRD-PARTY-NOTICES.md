@@ -220,7 +220,7 @@ SOFTWARE.
 ### EWEADN-GS02-Pro-Control
 
 <https://github.com/mimuruu/EWEADN-GS02-Pro-Control> (commit f31692d), MIT license: that some mice of the same
-platform number their reports (`f0`), which PeriHub does not send to, and the battery command
+platform number their reports (`f0`), the bytes of the settings and battery reads sent with it, and the battery command
 (`backend/hid.py`). See `docs/protocols/yjx-mice.md`.
 
 ```
@@ -588,9 +588,10 @@ was copied.
   (`Controllers/EVGAUSBController`): the EVGA X12 and X20 USB ids, interfaces and lighting reports (see
   `docs/protocols/evga-mice.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its SteelSeries Apex controller
-  (`Controllers/SteelSeriesController`, commit 6b681e3c): the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL and
-  Apex 5, the report sizes, the firmware, brightness, colour and "back to the keyboard's own lighting" commands, their
-  answers, and the keys of the colour frame (see `docs/protocols/steelseries-apex.md`). No code was copied.
+  (`Controllers/SteelSeriesController`, commits 6b681e3c and e4ed1f93): the USB ids and interface of the Apex Pro,
+  Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation
+  and "back to the keyboard's own lighting" commands, the firmware threshold, their answers, and the keys of the
+  colour frame (see `docs/protocols/steelseries-apex.md`). No code was copied.
 - [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense), commit d0911fe: the picture the display of
   these keyboards takes (128 x 40 pixels, one bit each) and the feature report it is sent in (see
   `docs/protocols/steelseries-apex.md`). Public domain, credited although nothing requires it. No code was copied.
@@ -642,7 +643,7 @@ was copied.
   by `tools/openrazer_facts.py` (see `docs/protocols/razer-mice.md`); per keyboard its USB interface, waits
   and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and
   for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman,
-  the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro
+  the Ornata V3, the Cynosa V2 and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
   light, those that set its lighting effects (with their values, speeds, storage and each keyboard's transaction ids
   and effects) and draw a custom frame, and the size of its matrix (see `docs/protocols/razer-keyboards.md`); the keyboard layout read and its region codes (see
   `docs/protocols/keyboard-layouts.md`).
@@ -657,9 +658,11 @@ was copied.
   (see `docs/protocols/corsair-legacy.md`). From OpenRGB (GPL-2.0-or-later): the K55 RGB's interface and usage page, the
   same lighting packet and the feature report fallback of the identification (same page). From the same notes, for the
   Corsair SCIMITAR RGB: the DPI settings and their read, the colour packet's shape, the lighting switch for mice and
-  the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch (see
-  `docs/protocols/corsair-legacy-mouse.md`; the packets themselves are checked against a USB recording of iCUE that a
-  tester published in issue #298).
+  the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
+  the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification
+  and from OpenRGB (`CorsairPeripheralControllerDetect.cpp`) its interface (`1`), usage page (`0xFFC2`) and legacy
+  peripheral controller detection (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets themselves are
+  checked against a USB recording of iCUE that a tester published in issue #298).
 - [QMK](https://github.com/qmk/qmk_firmware) (GPL-2.0-or-later), [vial-qmk](https://github.com/vial-kb/vial-qmk)
   (GPL-2.0) and [vial-gui](https://github.com/vial-kb/vial-gui) (GPL-2.0): the VIA and Vial commands, the
   lighting values and VialRGB's effect ids, the raw HID collection and interface of QMK keyboards, and the

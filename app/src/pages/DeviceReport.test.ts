@@ -19,6 +19,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.12.0" }));
 
 import type { ReportDevice } from "../lib/api";
+import { resetGithubSendForTest } from "../components/GithubSend.svelte";
 import DeviceReport from "./DeviceReport.svelte";
 
 const device = (part: Partial<ReportDevice>): ReportDevice => ({
@@ -46,6 +47,7 @@ const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetGithubSendForTest();
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   api.appSettings.mockResolvedValue({ system: "windows x86_64", build: null });
   api.usbRecordInfo.mockRejectedValue(new Error("no recorder"));
@@ -141,6 +143,7 @@ function sendable() {
   api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
   api.githubCreateIssue.mockResolvedValue({ number: 400, url: "https://github.com/hex-dump/perihub/issues/400" });
   api.githubSignInCancel.mockResolvedValue(undefined);
+  api.githubOpenIssue.mockResolvedValue(undefined);
 }
 
 const request = () => screen.getByRole("button", { name: "Request support" });
@@ -170,10 +173,13 @@ describe("Send a report for your device", () => {
     await waitFor(() => expect(document.body.textContent).toContain("issue #400 is on GitHub"));
     await fireEvent.click(request());
     await fireEvent.click(request());
-    const resend = await screen.findByRole("button", { name: "Send again" }) as HTMLButtonElement;
-    expect(resend.disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Open the form instead" }) as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.click(resend);
+    const open = await screen.findByRole("button", { name: "Open issue #400" });
+    expect(open.classList.contains("primary")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
+    await fireEvent.click(open);
+    expect(api.githubOpenIssue).toHaveBeenCalledWith(400);
     expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
   });
 
