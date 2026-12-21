@@ -218,7 +218,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "Commit 6b681e3c: the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL and Apex 5, the report sizes, the firmware, brightness, colour and back-to-the-keyboard's-own-lighting commands, their answers, and the keys of the colour frame (docs/protocols/steelseries-apex.md). " + NO_CODE,
+          "Commits 6b681e3c and e4ed1f93: the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation and back-to-the-keyboard's-own-lighting commands, the firmware threshold, their answers, and the keys of the colour frame (docs/protocols/steelseries-apex.md). " + NO_CODE,
         ],
       },
       {

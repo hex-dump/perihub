@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 357,
-    "records": 388,
-    "usb_ids": 436,
+    "models": 358,
+    "records": 389,
+    "usb_ids": 437,
     "brands": 15
   },
   "models": [
@@ -13705,6 +13705,45 @@
         {
           "usb_ids": [
             "1038:1618"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "steelseries-apex-9-tkl",
+      "brand": "SteelSeries",
+      "name": "Apex 9 TKL",
+      "full_name": "SteelSeries Apex 9 TKL",
+      "aliases": [
+        "Apex9TKL"
+      ],
+      "kind": "keyboard",
+      "family": "steelseries-apex",
+      "page": "devices/steelseries-apex-9-tkl.html",
+      "level": "experimental",
+      "ids": [
+        "1038:1634"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1038:1634"
           ],
           "transports": [
             "usb"

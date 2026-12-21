@@ -195,6 +195,7 @@
     <modalias>usb:v1038p1618d*</modalias>
     <modalias>usb:v1038p161Cd*</modalias>
     <modalias>usb:v1038p1622d*</modalias>
+    <modalias>usb:v1038p1634d*</modalias>
     <modalias>usb:v1038p1700d*</modalias>
     <modalias>usb:v1038p1702d*</modalias>
     <modalias>usb:v1038p1704d*</modalias>

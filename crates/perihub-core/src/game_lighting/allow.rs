@@ -14,7 +14,7 @@
 //! | Device | Colour (not saved) | Way back |
 //! |---|---|---|
 //! | SteelSeries Apex 3 TKL | output reports per zone, forgotten at power off | PeriHub's own lighting, or the app profile's |
-//! | SteelSeries Apex Pro, 7, 7 TKL, 5 | direct lighting `3a`, lasts until told to go back | the "onboard lighting" choice (`3b`) |
+//! | SteelSeries Apex Pro, 7, 7 TKL, 5, 9 TKL | direct lighting (`3a` on Gen 1; `40` on Apex 9 TKL, with `4b` init on Gen 3), lasts until told to go back | the "onboard lighting" choice (`3b`, or `41` on Gen 3) |
 //! | Razer mice and keyboards | the custom frame, storage `00` | what PeriHub last sent (below) |
 //! | Logitech G213 | one command at a time, never stored | what PeriHub last sent (below) |
 //! | Corsair (tested models only) | software mode, one colour on every LED, keep-alive | hardware mode |
@@ -160,7 +160,8 @@ const G213_IDS: &[&str] =
 fn sink_of(protocol: &Protocol) -> Option<Sink> {
     let sink = |id, way_back, min_interval, experimental| Sink { id, way_back, min_interval, experimental };
     match protocol {
-        // Colour and return to onboard lighting use output reports 0x3A and 0x3B respectively.
+        // Direct lighting (0x3A on Gen 1; 0x40 on Apex 9 TKL, with 0x4B init on Gen 3) and return to onboard
+        // lighting (0x3B, or 0x41 on Gen 3).
         Protocol::SteelSeriesApex(_) => Some(sink(
             APEX_ALL,
             WayBack::Choice { id: APEX_ONBOARD, name: APEX_ONBOARD_NAME },

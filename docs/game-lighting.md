@@ -369,9 +369,11 @@ are in the allowlist:
 
 - **SteelSeries Apex 3 TKL**: eight-zone RGB output reports; returns to its
   PeriHub lighting or active app preset.
-- **First-generation SteelSeries Apex Pro, Apex 7, Apex 7 TKL and Apex 5**:
-  direct lighting (`0x3A`) with one colour; returns to onboard lighting
-  (`0x3B`). Their previous manual direct colours cannot be read back.
+- **SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL**:
+  direct lighting (`0x3A` on Gen 1; `0x40` on Apex 9 TKL, preceded by `0x4B` on
+  firmware `1.19.7` and newer) with one colour; returns to onboard lighting
+  (`0x3B`, or `0x41` on Apex 9 TKL firmware `1.19.7` and newer). Their previous
+  manual direct colours cannot be read back.
 - **Razer mice and keyboards (experimental)**: custom frame with storage
   `0x00` (not saved to device memory); returns by resending the colour or
   effect PeriHub last sent. Offered only after PeriHub has sent a colour or

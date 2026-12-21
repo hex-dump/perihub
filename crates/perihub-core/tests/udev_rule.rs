@@ -222,7 +222,7 @@ fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // media keys, and interface 4 a second vendor collection that PeriHub never uses.
     use perihub_core::peripheral::{Protocol, models, opened_on_linux};
     let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::SteelSeriesApex(_))).collect();
-    assert_eq!(keyboards.len(), 4);
+    assert_eq!(keyboards.len(), 5);
     for model in keyboards {
         assert!(opened_on_linux(model), "{}", model.name);
         assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC0)), "{}", model.name);

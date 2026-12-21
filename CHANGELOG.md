@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **SteelSeries Apex 9 TKL keyboard (`1038:1634`), experimental** ([#376](https://github.com/hex-dump/perihub/issues/376)): added from facts documented by OpenRGB (GPL-2.0-or-later, commit `e4ed1f93`; no code copied) and the owner's Linux HID descriptor in #376, described in `docs/protocols/steelseries-apex.md`. PeriHub opens only interface 1 (`ffc0/0001`, with a matching udev rule on Linux) and reads the keyboard firmware (`90 00`, without sending `90 01`) and brightness (`a3`). Brightness changes (`23 LL`, when supported) use backup, read-back and 15-second undo; direct per-group or whole-keyboard lighting uses 512-byte feature report `40` (with Gen 2 onboard return `3b` on firmware below `1.19.7`, or Gen 3 init `4b` and onboard return `41` on firmware `1.19.7` and newer), with no OLED display setting and nothing stored in the keyboard.
+
 ## 0.16.0 — 2026-12-20
 
 PeriHub 0.16.0 adds read-only support for the Logitech G309 LIGHTSPEED, G915 X and G910, reads the alternate key table of EVision 320f:505b keyboards, and fixes G305 profile saving and undo with 1 ms intervals and unwritten macro sectors. It also prevents duplicate GitHub report submissions, distinguishes the Logitech PRO Gaming Keyboard from the PRO K/DA, uses the active connection polling rate in Test my device, and keeps SteelSeries Apex brightness diagnostics across refreshes.
