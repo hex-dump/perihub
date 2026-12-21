@@ -682,6 +682,43 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
         links_text = self.workflows["links.yml"].text
         self.assertIn("'_site/**/*.html'", links_text)
         self.assertNotIn("'_site/*.html'", links_text)
+        self.assertIn("--exclude '/issues/new'", links_text)
+        self.assertIn("origin assets", links_text)
+
+    def test_pages_screenshots_winget_release_contracts(self) -> None:
+        pages = self.workflows["pages.yml"]
+        self.assertIn("fetch-depth: 0", pages.text)
+        self.assertIn("PERIHUB_REQUIRE_WEBP=1", pages.text)
+        self.assertIn("node --test tools/test_site_js.mjs", pages.text)
+        self.assertEqual(pages.permissions, {"contents": "read"})
+        self.assertEqual(
+            pages.jobs["deploy"].permissions,
+            {"contents": "read", "pages": "write", "id-token": "write"},
+        )
+
+        ci = self.workflows["ci.yml"]
+        self.assertIn("node --test tools/test_site_js.mjs", ci.text)
+
+        shots = self.workflows["screenshots.yml"]
+        self.assertEqual(shots.permissions, {})
+        self.assertIn("git push origin assets", shots.text)
+        self.assertNotIn("git push origin main", shots.text)
+
+        winget = self.workflows["winget.yml"]
+        self.assertEqual(winget.permissions, {})
+        self.assertRegex(winget.text, r"KOMAC_SHA256:\s*[0-9a-f]{64}")
+        self.assertIn("default: true", winget.text)
+        self.assertIn("--dry-run", winget.text)
+        self.assertIn("!github.event.release.prerelease && !github.event.release.draft", winget.text)
+        self.assertIn("WINGET_TOKEN", winget.text)
+
+        release = self.workflows["release.yml"]
+        self.assertEqual(release.permissions, {})
+        self.assertEqual(release.jobs["build"].permissions, {"contents": "read"})
+        self.assertEqual(release.jobs["flatpak"].permissions, {"contents": "read"})
+        self.assertIn("environment: release", release.text)
+        self.assertIn("python3 tools/release.py check", release.text)
+        self.assertIn("actions/attest-build-provenance@", release.text)
 
     def test_moderate_workflow_safety_and_permissions(self) -> None:
         wf = self.workflows["moderate.yml"]
