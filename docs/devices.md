@@ -1039,8 +1039,9 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0): no code was copied.
 
 - PeriHub first reads the report descriptor of the configuration collection, which asks the system and sends nothing to
-  the mouse, and sends its reads only when the descriptor has no report numbers, the format the two MIT sources tried
-  on real mice. Any other mouse is left alone and shown read-only, with the descriptor in its test report.
+  the mouse, and sends its reads in the format it declares: no report numbers (the format claws-mouse-linux tried on
+  a real mouse) or report number `f0` alone (EWEADN-GS02-Pro-Control, [issue #325](https://github.com/hex-dump/perihub/issues/325)
+  has a mouse with that descriptor). Any other mouse is left alone and shown read-only, with the descriptor in its test report.
 - It reads the model name, the DPI levels and the one in use, the polling rate, the lighting mode and lift-off
   distance (as numbers) and the battery. A mouse that is off or away from its receiver does not answer: PeriHub asks
   again later.
