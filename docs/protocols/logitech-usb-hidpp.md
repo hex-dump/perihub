@@ -31,6 +31,9 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | PRO X RAPID keyboard, on its cable | `046d:c35b` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
+| G316 X 75 keyboard, on its cable (issue #355) | `046d:c36a` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002` (mouse), `000c/0001` (consumer keys) |
+| | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
 | G815 keyboard, on its cable (#212) | `046d:c33f` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0006` (keyboard), `0001/0002` (mouse), `000c/0001`, `ff43/0602`, `ff43/0604` |
 | G915 X keyboard, on its cable (#377, Linux) | `046d:c359` | 0 | `0001/0006` (keyboard) |
