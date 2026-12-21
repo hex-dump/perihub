@@ -151,8 +151,8 @@ AppImage · %%APPIMAGE_SIZE%%
 @cd62736d
 版本 %%VERSION%% · <a href="%%ROOT%%#download">其他软件包和安装说明</a>
 
-@762edf09
-<b>Windows 安装程序尚未进行代码签名。</b>如果 SmartScreen 阻止了它，请选择<b>更多信息</b>，然后选择<b>仍要运行</b>。
+@349c5714 The EXE is unsigned. The signed Microsoft Store version
+EXE 安装程序未签名。<a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> 中的已签名版本可能稍晚上架，且无法录制 USB 流量。
 
 @ce580b41
 PeriHub 显示罗技 G502 HERO 的五个板载配置文件及其 DPI 档位

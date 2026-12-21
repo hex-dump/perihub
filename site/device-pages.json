@@ -74,6 +74,14 @@
   },
   "models": {
     "Logitech G502 HERO": {
+      "guide": {
+        "title": "Change G502 HERO DPI without G HUB",
+        "steps": [
+          "Connect the wired G502 HERO, quit G HUB and select the active onboard profile in PeriHub. Note the current DPI and the default level.",
+          "Choose a DPI level, adjust it and select Save to memory. If PeriHub offers a timed undo, test the change before keeping it.",
+          "Quit PeriHub from the system tray and reconnect the mouse. Check the same profile and DPI level. To restore your previous sensitivity, save the original value."
+        ]
+      },
       "settings": {
         "title": "What PeriHub changes on it",
         "rows": [
@@ -177,6 +185,14 @@
       ]
     },
     "Logitech G305": {
+      "guide": {
+        "title": "Check a G305 profile before saving",
+        "steps": [
+          "Connect the LIGHTSPEED receiver, quit G HUB and select the G305. Check the DPI and the memory format reported by your mouse.",
+          "If the mouse is read-only, stop here. A missing profile list can mean the mouse still uses its factory settings.",
+          "Saving through the receiver is experimental. PeriHub blocks writes below 15% battery. Record your original settings before testing a change."
+        ]
+      },
       "notes": [
         {
           "title": "What to know about the G305",
@@ -196,6 +212,14 @@
       ]
     },
     "SteelSeries Apex 3 TKL": {
+      "guide": {
+        "title": "Set Apex 3 TKL lighting without SteelSeries GG",
+        "steps": [
+          "Quit SteelSeries GG and connect the Apex 3 TKL. Select the keyboard in PeriHub and open Lighting.",
+          "Start with a fixed colour across all eight zones. Adjust brightness, then choose individual zone colours if you want a pattern.",
+          "Close the window and leave PeriHub running in the tray. It restores the colours when you reconnect. Key mappings stay on the keyboard even after you quit the app."
+        ]
+      },
       "settings": {
         "title": "What PeriHub changes on it",
         "rows": [
@@ -279,6 +303,26 @@
         }
       ]
     },
+    "Razer DeathAdder V3 Pro (Wired)": {
+      "guide": {
+        "title": "Adjust DeathAdder V3 Pro DPI over USB",
+        "steps": [
+          "Connect the mouse directly to your Windows PC with the USB cable. Quit Synapse and check that PeriHub shows the correct connection.",
+          "Note the current DPI. Try one small change and test the pointer. To return to the original setting, restore the value you noted.",
+          "Windows testers confirmed DPI changes, restoration and timed undo on this connection. Check the DPI again after reconnecting. Persistence has not been verified."
+        ]
+      }
+    },
+    "Razer DeathAdder V3 Pro (Wireless)": {
+      "guide": {
+        "title": "Adjust DeathAdder V3 Pro DPI with the wireless receiver",
+        "steps": [
+          "Connect the original wireless receiver to your Windows PC and unplug the mouse cable. Quit Synapse and check that PeriHub shows the correct connection.",
+          "Note the current DPI. Try one small change and test the pointer. To return to the original setting, restore the value you noted.",
+          "Windows testers confirmed DPI changes, restoration and timed undo on this connection. Check the DPI again after reconnecting. Persistence has not been verified."
+        ]
+      }
+    },
     "Razer DeathAdder Chroma": {
       "settings": {
         "title": "What PeriHub changes on it",
@@ -349,6 +393,14 @@
       ]
     },
     "Logitech G604": {
+      "guide": {
+        "title": "Remap a G604 button without the USB receiver",
+        "steps": [
+          "Pair the G604 with Windows over Bluetooth. Quit G HUB, open PeriHub and check the connection and memory format. Stop if your mouse is read-only.",
+          "Note the current assignment of one side button. Choose a new action and review the experimental save warning before writing to the mouse.",
+          "Test the button before keeping the change. Bluetooth tops out at about 133 Hz. For 1000 Hz you still need the LIGHTSPEED receiver."
+        ]
+      },
       "notes": [
         {
           "title": "Confirmed test and remaining limits",

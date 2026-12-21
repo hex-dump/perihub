@@ -583,8 +583,8 @@ Un'alternativa a G&nbsp;HUB gratuita e open source, per Windows e Linux
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub cambia DPI, tasti, illuminazione e macro sui <b>mouse Logitech G</b> supportati e salva le impostazioni nel mouse, quindi continuano a funzionare anche con PeriHub chiuso. Senza account e senza telemetria.
 
-@762edf09 The Windows installer is not code-signed
-<b>L'installer per Windows non è ancora firmato digitalmente.</b> Se SmartScreen lo blocca, fai clic su <b>Ulteriori informazioni</b>, poi su <b>Esegui comunque</b>.
+@349c5714 The EXE is unsigned. The signed Microsoft Store version
+Il file EXE non è firmato. La versione firmata del <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> può arrivare più tardi e non può registrare il traffico USB.
 
 @9d239820 Logitech devices in PeriHub
 Dispositivi Logitech in PeriHub

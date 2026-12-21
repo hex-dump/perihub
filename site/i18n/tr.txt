@@ -583,8 +583,8 @@ Windows ve Linux için ücretsiz, açık kaynaklı bir G&nbsp;HUB alternatifi
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub, desteklenen <b>Logitech G farelerde</b> DPI'ı, tuşları, aydınlatmayı ve makroları değiştirir ve bunları farenin içine kaydeder; bu yüzden PeriHub kapalıyken de geçerli kalır. Hesap yok, telemetri yok.
 
-@762edf09 <b>The Windows installer is not code-sig
-<b>Windows yükleyicisi henüz kod imzalı değildir.</b> SmartScreen engellerse önce <b>Daha fazla bilgi</b>, sonra <b>Yine de çalıştır</b> seçeneğini seçin.
+@349c5714 The EXE is unsigned. The signed Microsoft Store version
+EXE dosyası imzasızdır. <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> üzerinden sunulan imzalı sürüm daha geç çıkabilir ve USB trafiğini kaydedemez.
 
 @9d239820 Logitech devices in PeriHub
 PeriHub'daki Logitech cihazları

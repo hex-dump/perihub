@@ -444,9 +444,10 @@ picture { display: contents; }
 .alt-hero .lang-note { max-width: 52ch; font-size: 0.92rem; }
 .alt-hero .get { margin-top: var(--space-4); }
 .alt-hero .get .meta { font-size: 0.9rem; }
-.win-note { max-width: 52ch; margin: var(--space-3) 0 0; padding-left: var(--space-3); border-left: 3px solid var(--warn); font-size: 0.9rem; color: var(--muted); }
-.win-note b { color: var(--text); font-weight: 600; }
-html[data-os="linux"] .win-note, html[data-os="mac"] .win-note { display: none; }
+.get .store-option { max-width: 57ch; margin: 0 0 var(--space-3); color: var(--muted); font-size: .95rem; }
+.store-option a { font-weight: 600; }
+html[data-os]:not([data-os="windows"]) .store-option { display: none; }
+.model-page .capabilities .steps { max-width: 62ch; font-size: 1.05rem; }
 .shot { margin: 0; }
 .shot img { border-radius: var(--radius); border: 1px solid var(--line-strong); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 .shot figcaption { margin-top: var(--space-2); font-size: 0.88rem; color: var(--faint); }

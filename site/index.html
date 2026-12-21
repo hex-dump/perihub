@@ -1172,6 +1172,7 @@
               <span class="btn-sub">.deb, .rpm<!--if FLATPAK-->, Flatpak<!--end FLATPAK--> or AppImage</span></span>
             </a>
           </div>
+          <!--include store-->
           <div class="linux-choices" hidden>
             <p class="choices-title">Download for Linux</p>
             <div class="buttons choice-grid">
@@ -1217,11 +1218,11 @@
                 <li><a href="https://apps.microsoft.com/detail/9PP9VPW4F327"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Microsoft Store</a> <span>signed, updated by the Store</span></li>
               </ul>
               <div class="note warn">
-                <p><b>The installer is not code-signed yet.</b> Your browser may say the file is not commonly downloaded: choose <b>Keep</b>. If Windows SmartScreen blocks it, click <b>More info → Run anyway</b>.</p>
-                <p class="small">PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft and has no warning. A new version reaches it a few days after the release, and it cannot record the official software for a device request. See the <a href="https://github.com/hex-dump/perihub/blob/main/CODE_SIGNING.md">code signing policy</a>.</p>
+                <p><b>The GitHub installers are unsigned.</b> If Windows displays a warning, you can get the signed version from the Microsoft Store.</p>
+                <p class="small">PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft. A new version may reach it later, and it cannot record the official software for a device request. See the <a href="https://github.com/hex-dump/perihub/blob/main/CODE_SIGNING.md">code signing policy</a>.</p>
               </div>
               <p>Before you start PeriHub, <b>quit SteelSeries GG and Logitech G HUB</b> and turn off their autostart: two apps talking to the same device get in each other's way.</p>
-              <p class="small">No drivers needed. PeriHub tells you when a new version is out and updates with one click. With Scoop: <a href="https://github.com/Kissshot-2003/perihub-scoop">community bucket</a>.</p>
+              <p class="small">No drivers needed. PeriHub tells you when a new version is out and updates with one click. With WinGet, use <code>winget install --id hex-dump.PeriHub -e</code> for the GitHub installer. With Scoop: <a href="https://github.com/Kissshot-2003/perihub-scoop">community bucket</a>.</p>
             </div>
             <div class="platform" id="linux">
               <h3>Linux</h3>
