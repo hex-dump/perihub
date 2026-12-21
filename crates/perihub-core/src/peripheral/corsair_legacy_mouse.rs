@@ -1,7 +1,7 @@
 //! Corsair mice of the older protocol (the one the K55 RGB speaks too, see [`super::corsair_legacy`]): the SCIMITAR RGB
-//! (`1b1c:1b1e`). The protocol is in `docs/protocols/corsair-legacy-mouse.md`, written from a USB recording of iCUE in
-//! issue #298 and from facts in ckb-next's protocol notes and in OpenRGB (GPL: no code was copied). Nobody has
-//! confirmed it with PeriHub yet.
+//! (`1b1c:1b1e`) and the HARPOON RGB (`1b1c:1b3c`, read-only). The protocol is in `docs/protocols/corsair-legacy-mouse.md`,
+//! written from a USB recording of iCUE in issue #298, the HID descriptor of issue #412, and facts in ckb-next and
+//! OpenRGB (GPL: no code was copied).
 //!
 //! The mouse is asked on its control interface (1, usage page `ffc2`) and, on the firmware of the recording, answers on
 //! its first interface (0), in report 0e: PeriHub opens that collection too and reads the answers there (and on the
@@ -10,11 +10,13 @@
 //! which of them are on and which is in use. The page keeps to read-only, with the reason, if any of it does not
 //! look as documented.
 //!
-//! What PeriHub changes: the DPI of the five stages (1 to 5) of the mouse's own profile, written the way iCUE wrote
-//! them in the recording, read back and undone like every experimental change; the mouse keeps them. The lighting
-//! is sent one setting at a time, as blind settings: no source reads the zones back. Nothing else is sent: the key
-//! input table, the special-function switch (it takes the DPI buttons away from the mouse), the software DPI
-//! settings, the choice of the stage in use and the mask of stages on are in the protocol page as left out.
+//! What PeriHub changes on the SCIMITAR RGB: the DPI of the five stages (1 to 5) of the mouse's own profile, written the
+//! way iCUE wrote them in the recording, read back and undone like every experimental change; the mouse keeps them. The
+//! lighting is sent one setting at a time, as blind settings: no source reads the zones back. The HARPOON RGB has no
+//! USB recording of iCUE yet and is strictly read-only: only `0e` read commands are listed or allowed, with zero `07`
+//! writes. Nothing else is sent: the key input table, the special-function switch (it takes the DPI buttons away from
+//! the mouse), the software DPI settings, the choice of the stage in use and the mask of stages on are in the protocol
+//! page as left out.
 
 use std::time::Duration;
 
@@ -29,6 +31,15 @@ use crate::error::{Error, Result};
 
 pub const VENDOR: u16 = crate::corsair::CORSAIR;
 pub const SCIMITAR_RGB: u16 = 0x1B1E;
+pub const HARPOON_RGB: u16 = 0x1B3C;
+
+/// Per-model parameters for Corsair legacy mice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Params {
+    pub product_id: u16,
+    pub model_name: &'static str,
+    pub read_only: bool,
+}
 /// The control interface, where the requests go: the same number as the other Corsair devices'.
 const INTERFACE: i32 = crate::corsair::CONTROL_INTERFACE;
 const USAGE_PAGE: u16 = 0xFFC2;
@@ -85,10 +96,25 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: the identification, the reads of the DPI settings, the writes of DPI stages 1 to 5 of
-/// the mouse's own profile, and the lighting (software control and the colours of the zones). Every other field is
-/// left out: the special-function switch (07 04), the software DPI settings (07 13 with 00), the mask and the stage
-/// in use (07 13 05, 07 13 02), the key input table (07 40), the resets (07 02), the firmware update (07 0c, 07 0d).
+/// Read-only commands: identification, DPI stage in use, stages that are on, and the six DPI settings of the mouse's
+/// own profile. Zero write (`07`) commands are listed or allowed.
+pub const READ_ONLY_COMMANDS: &[Command] = &[
+    read(&[GET, IDENT], "read identification"),
+    read(&[GET, MOUSE, IN_USE, PROFILE], "read DPI stage in use"),
+    read(&[GET, MOUSE, MASK, PROFILE], "read DPI stages that are on"),
+    read(&[GET, MOUSE, DPI, PROFILE], "read DPI setting 0"),
+    read(&[GET, MOUSE, DPI + 1, PROFILE], "read DPI setting 1"),
+    read(&[GET, MOUSE, DPI + 2, PROFILE], "read DPI setting 2"),
+    read(&[GET, MOUSE, DPI + 3, PROFILE], "read DPI setting 3"),
+    read(&[GET, MOUSE, DPI + 4, PROFILE], "read DPI setting 4"),
+    read(&[GET, MOUSE, DPI + 5, PROFILE], "read DPI setting 5"),
+];
+
+/// Everything PeriHub may send to the SCIMITAR RGB: the identification, the reads of the DPI settings, the writes of DPI
+/// stages 1 to 5 of the mouse's own profile, and the lighting (software control and the colours of the zones). Every
+/// other field is left out: the special-function switch (07 04), the software DPI settings (07 13 with 00), the mask
+/// and the stage in use (07 13 05, 07 13 02), the key input table (07 40), the resets (07 02), the firmware update
+/// (07 0c, 07 0d).
 pub const COMMANDS: &[Command] = &[
     read(&[GET, IDENT], "read identification"),
     read(&[GET, MOUSE, IN_USE, PROFILE], "read DPI stage in use"),
@@ -109,16 +135,36 @@ pub const COMMANDS: &[Command] = &[
     change(&[SET, ZONE_COLORS, ZONES as u8, 0x01], "colours of the five zones"),
 ];
 
-pub const MODELS: &[Model] = &[Model {
-    vendor_id: VENDOR,
-    product_ids: &[SCIMITAR_RGB],
-    brand: "Corsair",
-    name: "SCIMITAR RGB",
-    kind: Kind::Mouse,
-    interface: Some(INTERFACE),
-    usage_page: Some(USAGE_PAGE),
-    protocol: Protocol::CorsairLegacyMouse,
-}];
+pub const MODELS: &[Model] = &[
+    Model {
+        vendor_id: VENDOR,
+        product_ids: &[SCIMITAR_RGB],
+        brand: "Corsair",
+        name: "SCIMITAR RGB",
+        kind: Kind::Mouse,
+        interface: Some(INTERFACE),
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::CorsairLegacyMouse(Params {
+            product_id: SCIMITAR_RGB,
+            model_name: "SCIMITAR RGB",
+            read_only: false,
+        }),
+    },
+    Model {
+        vendor_id: VENDOR,
+        product_ids: &[HARPOON_RGB],
+        brand: "Corsair",
+        name: "HARPOON RGB",
+        kind: Kind::Mouse,
+        interface: Some(INTERFACE),
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::CorsairLegacyMouse(Params {
+            product_id: HARPOON_RGB,
+            model_name: "HARPOON RGB",
+            read_only: true,
+        }),
+    },
+];
 
 /// One DPI setting: the two axes and the colour of the DPI light.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,14 +256,14 @@ fn ask_again(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
 }
 
 /// What is wrong with the identification, if that makes it unsafe to go on: another vendor, product or kind.
-fn problem(ident: &Ident) -> Option<String> {
+fn problem(ident: &Ident, params: Params) -> Option<String> {
     if ident.vendor != VENDOR {
         return Some(format!("the identification names the vendor {:04x}, not Corsair ({VENDOR:04x})", ident.vendor));
     }
-    if ident.product != SCIMITAR_RGB {
+    if ident.product != params.product_id {
         return Some(format!(
-            "the identification names the product {:04x}, not the SCIMITAR RGB ({SCIMITAR_RGB:04x})",
-            ident.product
+            "the identification names the product {:04x}, not the {} ({:04x})",
+            ident.product, params.model_name, params.product_id
         ));
     }
     if ident.kind != KIND_MOUSE {
@@ -254,6 +300,7 @@ fn read_profile(io: &mut Io) -> Result<std::result::Result<Profile, String>> {
 }
 
 pub struct CorsairLegacyMouse {
+    params: Params,
     ident: Option<Ident>,
     profile: Option<Profile>,
     /// The lighting is in software control: PeriHub switched it there and has not given it back.
@@ -264,8 +311,8 @@ pub struct CorsairLegacyMouse {
 }
 
 impl CorsairLegacyMouse {
-    pub fn new() -> Self {
-        Self { ident: None, profile: None, software: false, zones: [Rgb::BLACK; ZONES], sent: Vec::new() }
+    pub fn new(params: Params) -> Self {
+        Self { params, ident: None, profile: None, software: false, zones: [Rgb::BLACK; ZONES], sent: Vec::new() }
     }
 
     fn note(&mut self, what: &str) {
@@ -320,7 +367,7 @@ impl CorsairLegacyMouse {
         };
         let ident = Ident::parse(&answer);
         let mut details = ident.details();
-        if let Some(problem) = problem(&ident) {
+        if let Some(problem) = problem(&ident, self.params) {
             return Ok(refused(problem, details));
         }
         let firmware = Some(Ident::version(ident.firmware));
@@ -346,9 +393,13 @@ impl CorsairLegacyMouse {
             polling_hz: matches!(ident.poll_ms, 1 | 2 | 4 | 8).then(|| 1000 / u16::from(ident.poll_ms)),
             ..Default::default()
         };
-        // The levels are the X axis; with two different axes the DPI is shown and not changed.
+        // The levels are the X axis; with two different axes (or on a read-only model) the DPI is shown and not changed.
         let limits = Limits {
-            dpi: (!profile.separate_axes()).then_some(DpiLimits { min: DPI_MIN, max: DPI_MAX, step: DPI_STEP }),
+            dpi: (!self.params.read_only && !profile.separate_axes()).then_some(DpiLimits {
+                min: DPI_MIN,
+                max: DPI_MAX,
+                step: DPI_STEP,
+            }),
             ..Default::default()
         };
         details.extend(profile.details());
@@ -359,19 +410,17 @@ impl CorsairLegacyMouse {
     }
 }
 
-impl Default for CorsairLegacyMouse {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Driver for CorsairLegacyMouse {
     fn commands(&self) -> Vec<Command> {
-        COMMANDS.to_vec()
+        if self.params.read_only { READ_ONLY_COMMANDS.to_vec() } else { COMMANDS.to_vec() }
     }
 
     fn source(&self) -> &'static str {
-        "a USB recording of iCUE, ckb-next and OpenRGB"
+        if self.params.read_only {
+            "ckb-next and OpenRGB (facts only)"
+        } else {
+            "a USB recording of iCUE, ckb-next and OpenRGB"
+        }
     }
 
     fn profiles(&self) -> u8 {
@@ -382,9 +431,9 @@ impl Driver for CorsairLegacyMouse {
         false
     }
 
-    /// The mouse keeps the DPI it is given in its own profile.
+    /// The SCIMITAR RGB keeps the DPI it is given in its own profile; read-only models change nothing.
     fn changes_stay(&self) -> bool {
-        true
+        !self.params.read_only
     }
 
     fn sent(&self) -> Vec<String> {
@@ -392,6 +441,9 @@ impl Driver for CorsairLegacyMouse {
     }
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
+        if self.params.read_only {
+            return Vec::new();
+        }
         let color = |id, label| BlindSetting::new(id, label, BlindKind::Color);
         let mut settings = vec![color(ALL_ID, "Whole mouse, one colour")];
         settings.extend(ZONE_IDS.iter().zip(ZONE_LABELS).map(|(&id, label)| color(id, label)));
@@ -404,7 +456,10 @@ impl Driver for CorsairLegacyMouse {
     }
 
     fn send_blind(&mut self, io: &mut Io, id: &str, value: &BlindValue) -> Result<()> {
-        log::info!("Corsair SCIMITAR RGB: {id} ← {value:?}");
+        if self.params.read_only {
+            return Err(Error::Invalid("this mouse is read-only".into()));
+        }
+        log::info!("Corsair {}: {id} ← {value:?}", self.params.model_name);
         match (id, value) {
             (ALL_ID, BlindValue::Color(color)) => {
                 self.enter_software(io)?;
@@ -429,6 +484,9 @@ impl Driver for CorsairLegacyMouse {
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
         // For the test report, at every pass.
         let _ = io.report_descriptor();
+        if self.params.read_only {
+            io.forbid_changes();
+        }
         match self.read_all(io) {
             Ok(reading) => Ok(reading),
             // One that answered before and stops is gone: the manager opens it again when it is back.
@@ -450,6 +508,9 @@ impl Driver for CorsairLegacyMouse {
     /// Only the DPI of stages 1 to 5 differs, and each goes out as the mouse's own profile holds it, with the colour
     /// of its DPI light read a moment ago.
     fn apply(&mut self, io: &mut Io, from: &Settings, to: &Settings) -> Result<()> {
+        if self.params.read_only {
+            return Err(Error::Invalid("this mouse is read-only".into()));
+        }
         if to.polling_hz != from.polling_hz || to.options != from.options || to.leds != from.leds {
             return Err(Error::Invalid("only the DPI of this mouse can be changed".into()));
         }

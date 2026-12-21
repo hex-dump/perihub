@@ -728,6 +728,11 @@
           "name": "SCIMITAR RGB",
           "kind": "mouse",
           "level": "supported"
+        },
+        {
+          "name": "HARPOON RGB",
+          "kind": "mouse",
+          "level": "read_only"
         }
       ]
     },

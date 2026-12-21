@@ -436,3 +436,134 @@ fn two_lost_answers_in_a_row_are_still_a_timeout() {
     assert!(writes(&state).is_empty());
     let _ = std::fs::remove_dir_all(task.backups());
 }
+
+fn harpoon_model() -> &'static Model {
+    find(VENDOR, HARPOON_RGB).unwrap()
+}
+
+fn harpoon_mouse() -> Shared {
+    let state = mouse();
+    {
+        let mut m = state.lock().unwrap();
+        // Release number 0x0308 (firmware 3.08) and product ID 0x1b3c from issue #412.
+        m.ident[8..10].copy_from_slice(&0x0308u16.to_le_bytes());
+        m.ident[14..16].copy_from_slice(&HARPOON_RGB.to_le_bytes());
+    }
+    state
+}
+
+fn start_harpoon(state: &Shared, name: &str) -> PeripheralTask {
+    let (control, first) = wire(state);
+    start_for_replay(
+        Box::new(control),
+        Some(Box::new(first) as Box<dyn Hid>),
+        harpoon_model(),
+        HARPOON_RGB,
+        std::env::temp_dir().join(format!("perihub-test-harpoon-{name}-{}", std::process::id())),
+    )
+    .unwrap()
+}
+
+#[test]
+fn harpoon_rgb_is_read_only_and_reads_identification_and_dpi_settings() {
+    let state = harpoon_mouse();
+    let mut task = start_harpoon(&state, "read");
+    let info = &task.info;
+    assert_eq!((info.brand.as_str(), info.model.as_str()), ("Corsair", "HARPOON RGB"));
+    assert_eq!(info.problem, None);
+    assert_eq!(info.firmware.as_deref(), Some("3.08"));
+    assert_eq!(info.settings.dpi_levels, [400, 800, 1500, 3000, 6000]);
+    assert_eq!(info.settings.polling_hz, Some(1000));
+    assert_eq!(info.active_dpi, Some(3));
+    assert!(info.limits.dpi.is_none(), "read-only model must not expose writable DPI limits");
+    assert!(info.limits.polling_hz.is_empty());
+    assert!(info.blind.is_empty(), "read-only model must not expose blind settings");
+    assert!(!info.editable && info.readable && !info.changes_stay && !info.can_save);
+    let d = &info.details;
+    assert!(d.contains(&("Bootloader".into(), "0.02".into())), "{d:?}");
+    assert!(d.contains(&("Polling interval".into(), "1 ms (1000 Hz)".into())), "{d:?}");
+    assert!(d.contains(&("DPI stage in use".into(), "3".into())), "{d:?}");
+    assert!(d.contains(&("DPI stages that are on".into(), "0, 1, 2, 3".into())), "{d:?}");
+    assert!(d.contains(&("Sniper DPI".into(), "800 DPI, light #ff0000, on".into())), "{d:?}");
+    assert!(d.contains(&("DPI stage 3".into(), "1500 DPI, light #00ff00, on".into())), "{d:?}");
+    assert!(writes(&state).is_empty());
+    assert_eq!(state.lock().unwrap().requests.len(), 9);
+    // Attempts to change DPI or lighting must be refused without sending any write.
+    let mut wanted = task.info.settings.clone();
+    wanted.dpi_levels[1] = 1000;
+    assert!(task.change(&wanted, false, None).is_err());
+    assert!(task.set_blind(ALL_ID, &color("#ff0000")).is_err());
+    assert!(writes(&state).is_empty());
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn harpoon_rgb_commands_allow_only_reads_and_refuse_every_write() {
+    let model = harpoon_model();
+    let mut drv = crate::peripheral::task::driver(model);
+    let cmds = drv.commands();
+    assert_eq!(cmds.len(), READ_ONLY_COMMANDS.len());
+    assert!(cmds.iter().all(|c| c.effect == Effect::Read));
+    assert!(drv.blind_settings().is_empty());
+
+    let state = harpoon_mouse();
+    let (control, first) = wire(&state);
+    let mut io =
+        Io::new(Box::new(control), cmds, true).with_short(Some(Box::new(first))).with_device("harpoon test".into());
+    for bytes in [
+        &[SET, MOUSE, DPI + 1, PROFILE, 0, 0x90, 0x01, 0x90, 0x01, 0xFF, 0, 0][..],
+        &[SET, MOUSE, DPI + 2, PROFILE, 0, 0x20, 0x03, 0x20, 0x03, 0xFF, 0xFF, 0xFF],
+        &[SET, MOUSE, DPI + 5, PROFILE],
+        &[SET, LIGHTING, SOFTWARE, 0x00, MOUSE_LIGHTING],
+        &[SET, LIGHTING, HARDWARE],
+        &[SET, ZONE_COLORS, ZONES as u8, 0x01],
+        &[0x07, 0x04, 0x02],
+        &[0x07, 0x40, 0x11, 0x00],
+        &[0x07, 0x02, 0xAA, 0x00],
+        &[0x07, 0x0C, 0x00, 0x00],
+        &[0x07, 0x0D, 0x00, 0x00],
+    ] {
+        assert!(io.check(&packet(bytes)).is_err(), "{bytes:02x?}");
+        assert!(io.send(&packet(bytes), false).is_err(), "{bytes:02x?}");
+    }
+    assert_eq!(io.check(&packet(&[GET, IDENT])).unwrap(), Effect::Read);
+    assert_eq!(io.check(&packet(&[GET, MOUSE, IN_USE, PROFILE])).unwrap(), Effect::Read);
+    assert_eq!(io.check(&packet(&[GET, MOUSE, MASK, PROFILE])).unwrap(), Effect::Read);
+    for n in 0..SETTINGS as u8 {
+        assert_eq!(io.check(&packet(&[GET, MOUSE, DPI + n, PROFILE])).unwrap(), Effect::Read);
+    }
+    // Direct driver calls must also refuse writes.
+    let s = Settings::default();
+    assert!(drv.apply(&mut io, &s, &s).is_err());
+    assert!(drv.send_blind(&mut io, ALL_ID, &color("#ff0000")).is_err());
+    assert!(writes(&state).is_empty());
+}
+
+#[test]
+fn harpoon_rgb_rejects_wrong_product_id_vendor_or_kind() {
+    for (name, damage, wanted) in [
+        ("product", (14usize, 0x1Eu8), "not the HARPOON RGB (1b3c)"),
+        ("kind", (20, 0xC0), "not a mouse"),
+        ("vendor", (12, 0x1D), "not Corsair"),
+    ] {
+        let state = harpoon_mouse();
+        state.lock().unwrap().ident[damage.0] = damage.1;
+        let task = start_harpoon(&state, &format!("refused-{name}"));
+        let problem = task.info.problem.clone().unwrap();
+        assert!(problem.contains(wanted), "{problem}");
+        assert!(!task.info.editable);
+        assert!(writes(&state).is_empty());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+}
+
+#[test]
+fn harpoon_rgb_interface_and_game_lighting_exclusion() {
+    let model = harpoon_model();
+    assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
+    assert!(crate::peripheral::opened_on_linux(model));
+    let state = harpoon_mouse();
+    let task = start_harpoon(&state, "game-lighting");
+    assert!(crate::game_lighting::allow::sink_for(&task.info, true).is_none());
+    let _ = std::fs::remove_dir_all(task.backups());
+}
