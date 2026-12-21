@@ -778,3 +778,30 @@ Potwierdzono pięć pozycji modeli: Naga Trinity, DeathAdder Chroma, DeathAdder 
 
 @886f2015 The DeathAdder Essential (2021) and both D
 DeathAdder Essential (2021) i oba połączenia DeathAdder V3 Pro przeszły test zapisu DPI, przywracania i cofania czasowego w Windows. Nie testowano trwałości po ponownym podłączeniu.
+
+@3f620227 Tools
+<a href="%%ROOT%%tools.html">Narzędzia</a>
+
+@4fa8cc86 Tools
+Narzędzia
+
+@b33072bb All tools
+<a href="%%ROOT%%tools.html">Wszystkie narzędzia</a>
+
+@3125d180 USB ID lookup
+<a href="%%ROOT%%usb-id-lookup.html">Wyszukiwarka ID USB (EN)</a>
+
+@1aa5d08a Mouse button tester
+<a href="%%ROOT%%mouse-button-tester.html">Test przycisków myszy (EN)</a>
+
+@7fcf4525 Keyboard tester
+<a href="%%ROOT%%keyboard-tester.html">Test klawiatury (EN)</a>
+
+@9c4051d3 Mouse polling rate tester
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Test polling rate (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows wyświetla tylko ogólną nazwę myszy? <a href="%%ROOT%%usb-id-lookup.html">Sprawdź identyfikator sprzętu (po angielsku)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Klawisz może działać bez podświetlenia. <a href="%%ROOT%%keyboard-tester.html">Sprawdź go w przeglądarce (po angielsku)</a>, zanim zmienisz profil.

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script src="%%ROOT%%polling-rate-tester.js" defer></script>
+%%JSON_LD%%
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="tool-page" tabindex="-1">
+    <section class="device-top tool-head">
+      <div class="wrap">
+%%CRUMBS%%
+        <h1>Mouse polling rate tester</h1>
+        <p class="lead">Estimate the rate of mouse events delivered to your browser while moving continuously inside the pad. This does not measure raw USB hardware polling directly.</p>
+        <p class="small tool-lang-note">Available in English. Runs locally. Touch and pen inputs are excluded. Use a real mouse for meaningful trials.</p>
+      </div>
+    </section>
+
+    <section class="section tool-section" id="polling-tester" aria-labelledby="polling-heading">
+      <div class="wrap">
+        <h2 id="polling-heading" class="visually-hidden">Browser mouse event rate trial</h2>
+
+        <div class="note warn">
+          <p><b>Important limit:</b> browsers, compositors, timer rounding, power saving and wireless links shape event delivery. Treat the number below as an estimate of <b>browser events per second</b>, not as verified USB hardware polling rate.</p>
+        </div>
+
+        <div class="tool-toolbar">
+          <label class="tool-select-label" for="polling-duration">Trial duration
+            <select id="polling-duration" class="tool-select">
+              <option value="3000" selected>3 s</option>
+              <option value="5000">5 s</option>
+              <option value="10000">10 s</option>
+            </select>
+          </label>
+          <button type="button" class="btn primary" id="polling-start">Start trial</button>
+          <button type="button" class="btn tool-reset" id="polling-stop" disabled>Stop</button>
+          <button type="button" class="btn tool-reset" id="polling-retry" hidden>Retry</button>
+          <span class="small tool-notice" id="polling-status" role="status" aria-live="polite">Ready. Choose a duration and press Start trial.</span>
+        </div>
+
+        <div id="polling-pad" class="test-pad polling-pad" tabindex="0" aria-label="Continuous mouse movement area for browser event rate trial">
+          <p class="pad-title">Press Start trial, then move the mouse continuously in circles inside this pad</p>
+          <p class="small">Keep the cursor inside until the timer ends. Only one event stream is used per trial.</p>
+          <progress id="polling-progress" class="polling-progress" max="100" value="0" aria-label="Trial progress"></progress>
+        </div>
+
+        <noscript>
+          <div class="note warn">
+            <p><b>JavaScript is disabled.</b> Event rate measurement needs JavaScript. You can still browse supported mice or download PeriHub below.</p>
+          </div>
+        </noscript>
+
+        <dl class="metric-row" id="polling-metrics">
+          <div><dt>Estimated rate (browser)</dt><dd id="polling-hz">N/A</dd></div>
+          <div><dt>Median interval rate</dt><dd id="polling-median">N/A</dd></div>
+          <div><dt>Spread (p10 to p90)</dt><dd id="polling-spread">N/A</dd></div>
+          <div><dt>Variability (CV)</dt><dd id="polling-cv">N/A</dd></div>
+          <div><dt>Active duration</dt><dd id="polling-active-ms">0 ms</dd></div>
+          <div><dt>Usable samples</dt><dd id="polling-samples">0</dd></div>
+          <div><dt>Stream method</dt><dd id="polling-method">Detecting</dd></div>
+          <div><dt>Repeated timestamps (dt=0)</dt><dd id="polling-zero-dt">0</dd></div>
+          <div><dt>Pauses excluded</dt><dd id="polling-pauses">0</dd></div>
+        </dl>
+
+        <ul id="polling-warnings" class="tool-warnings" hidden></ul>
+      </div>
+    </section>
+
+    <section class="section" id="method">
+      <div class="wrap tool-info-grid">
+        <div>
+          <h2>Method and caveats</h2>
+          <ul class="limit-list">
+            <li>Exactly one stream is selected per trial via feature detection: <code>pointerrawupdate</code> when available, otherwise <code>pointermove</code> with <code>getCoalescedEvents()</code> (counting only coalesced entries, never the wrapper event as well), otherwise plain <code>pointermove</code> or <code>mousemove</code>.</li>
+            <li>Measurements use monotonic event timestamps (<code>event.timeStamp</code>), never animation frame count.</li>
+            <li>Gaps longer than 100 ms are excluded as pauses. Identical timestamps are merged into burst totals so division by zero never happens.</li>
+            <li>Samples are capped in memory for percentile calculations while counters stay exact.</li>
+            <li>This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.</li>
+          </ul>
+          <h3>Why is my reading below 1000 Hz?</h3>
+          <p>Check the active connection first. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.</p>
+          <p>Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.</p>
+        </div>
+        <div>
+          <h2>Related links</h2>
+          <ul class="tool-link-list">
+            <li><a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO (125 to 1000 Hz)</a></li>
+            <li><a href="%%ROOT%%devices/logitech-g604.html">Logitech G604 (Bluetooth caps around 133 Hz)</a></li>
+            <li><a href="%%ROOT%%logitech-onboard-memory.html">Logitech onboard memory without G HUB</a></li>
+            <li><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></li>
+            <li><a href="%%ROOT%%#devices">Browse supported mice</a></li>
+          </ul>
+          <div class="tool-back-links">
+            <a href="%%ROOT%%tools.html">All browser tools</a> · <a href="%%ROOT%%#download">Download PeriHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

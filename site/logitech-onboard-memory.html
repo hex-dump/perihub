@@ -81,6 +81,13 @@
           <p>A mouse nothing was ever saved to has no profile list of its own. It uses the factory profiles, and PeriHub shows those.</p>
         </section>
 
+        <section id="quit-test">
+          <h2>What still works after I quit PeriHub?</h2>
+          <p>Closing the window can leave PeriHub running. Quit from the Windows system tray and reconnect the device before opening the app again.</p>
+          <p>On a <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a>, check the DPI level in the same onboard profile. A game can no longer trigger an automatic profile change while PeriHub is closed. On an <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a>, key remaps stay on the keyboard, but PeriHub needs to run to restore zone colours after reconnecting.</p>
+          <p>For a <a href="%%ROOT%%devices/logitech-g305.html">G305</a>, check the memory format and connection first. Saving through the receiver can be experimental. Skip the write test if the mouse is read-only.</p>
+        </section>
+
         <section id="g-hub">
           <h2>When G HUB closes</h2>
           <p>While G HUB runs it takes control of the mouse, when it starts and again after every wake-up, and the mouse stops using its onboard profiles. Once G HUB is gone, the mouse uses what its memory holds: the profiles last saved to it, or the factory profiles if nothing ever was.</p>
@@ -145,6 +152,7 @@
           <p>Free and open source (MIT), with no account and no telemetry. The Windows installer is %%EXE_SIZE%%.</p>
           <!--include get-->
           <p class="small">More on Logitech mice: <a href="%%ROOT%%g-hub-alternative.html">the G HUB alternative</a>, <a href="%%ROOT%%logitech-mouse-linux.html">Logitech mice on Linux</a>, <a href="%%ROOT%%logitech-gaming-software-removed.html">what still works without Logitech Gaming Software</a>.</p>
+          <p class="small">Browser checks: <a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a> · <a href="%%ROOT%%mouse-button-tester.html">Mouse button tester</a><!--if TOOL_POLLING--> · <a href="%%ROOT%%mouse-polling-rate-tester.html">Mouse polling rate tester</a><!--end TOOL_POLLING-->.</p>
         </section>
       </article>
     </div>

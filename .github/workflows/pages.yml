@@ -49,6 +49,13 @@ jobs:
         with:
           fetch-depth: 0 # the sitemap's <lastmod> is the date of the last commit to each page
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+
+      - name: Website JS tests
+        run: node --test tools/test_site_js.mjs
+
       # build.py turns the screenshots into WebP with cwebp (or Pillow, or ffmpeg, on a developer's machine).
       - name: Install the WebP encoder
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp

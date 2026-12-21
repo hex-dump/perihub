@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <!--include head-->
+  <script src="%%ROOT%%usb-id.js" defer></script>
 </head>
 <body>
   <!--include header-->
@@ -44,6 +45,59 @@
 %%WANTED%%
         </div>
         <p class="finder-empty" hidden>Nothing matches. If your device is not on the main list, PeriHub can ask for it: <b>Settings → Devices → Send a report</b> opens a device request already filled in, or <a href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml">open one on GitHub</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="windows-checks">
+      <div class="wrap capabilities">
+        <h2>Five devices to check on Windows</h2>
+        <div>
+          <p>For these checks, leave settings unchanged and skip the optional save test. Include your Windows version, PeriHub version and connection. Remove serial numbers and personal details before sharing.</p>
+          <ul class="steps">
+            <li><a href="https://github.com/hex-dump/perihub/issues/412">Corsair HARPOON RGB</a> · Does the wired mouse appear in read-only mode?</li>
+            <li><a href="https://github.com/hex-dump/perihub/issues/360">Logitech Signature M650 L</a> · Is the L model identified over Bluetooth?</li>
+            <li><a href="https://github.com/hex-dump/perihub/issues/355">Logitech G316 X 75</a> · Does the keyboard appear over USB?</li>
+            <li><a href="https://github.com/hex-dump/perihub/issues/376">SteelSeries Apex 9 TKL</a> · Can you read the firmware version?</li>
+            <li><a href="https://github.com/hex-dump/perihub/issues/347">Razer Tartarus V2</a> · Which lighting controls appear?</li>
+          </ul>
+          <p>Follow the model link to check existing reports. Add your findings to the matching thread or link a report you already sent.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="report-paths" aria-labelledby="report-paths-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="report-paths-title">Choose the right GitHub form</h2>
+          <p class="lead">Check existing issues first so duplicate reports are avoided. Never include serial numbers or personal data.</p>
+        </div>
+        <div class="path-grid">
+          <article class="card path-card">
+            <h3>Test report</h3>
+            <p>Confirm how PeriHub reads or writes a model already listed in the catalog. Use <b>Test my device</b> in the app to prefill the technical report.</p>
+            <div class="path-links">
+              <a class="btn primary" href="https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml"><span class="btn-text"><span class="btn-title">Open test report form</span></span></a>
+              <a href="https://github.com/hex-dump/perihub/issues?q=is%3Aissue+label%3A%22test+report%22">Search existing test reports</a>
+            </div>
+          </article>
+          <article class="card path-card">
+            <h3>Bug report</h3>
+            <p>Report a crash, wrong reading, or broken behavior on a device PeriHub already handles, with your OS, version and optional log file.</p>
+            <div class="path-links">
+              <a class="btn" href="https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml"><span class="btn-text"><span class="btn-title">Open bug report form</span></span></a>
+              <a href="https://github.com/hex-dump/perihub/issues?q=is%3Aissue+label%3Abug">Search existing bug reports</a>
+            </div>
+          </article>
+          <article class="card path-card">
+            <h3>Device request</h3>
+            <p>Ask for a mouse, keyboard or receiver not yet in the catalog. Share only the public model name, device type, USB ID and official features.</p>
+            <div class="path-links">
+              <a class="btn" href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml"><span class="btn-text"><span class="btn-title">Open device request form</span></span></a>
+              <a href="https://github.com/hex-dump/perihub/issues?q=is%3Aissue+label%3A%22device+request%22">Search existing device requests</a>
+            </div>
+          </article>
+        </div>
+        <p class="small tool-back-links">Need to check your hardware ID or buttons first? <a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a> · <a href="%%ROOT%%mouse-button-tester.html">Mouse button tester</a> · <a href="%%ROOT%%keyboard-tester.html">Keyboard tester</a><!--if TOOL_POLLING--> · <a href="%%ROOT%%mouse-polling-rate-tester.html">Mouse polling rate tester</a><!--end TOOL_POLLING--></p>
       </div>
     </section>
   </main>

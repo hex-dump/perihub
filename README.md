@@ -32,6 +32,7 @@
 <p align="center">
   <a href="https://hex-dump.github.io/perihub/">🌐 Website</a> ·
   <a href="docs/devices.md">🖱️ Devices</a> ·
+  <a href="https://hex-dump.github.io/perihub/tools.html">🧰 Browser tools</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
   <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
@@ -84,12 +85,12 @@ In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end g
 
 ### Measured
 
-| PeriHub 0.13.0 on Windows | Memory (RAM) |
+| PeriHub 0.17.0 on Windows | Memory (RAM) |
 |---|---|
 | In the tray | **3 MB** |
-| Window open | **40 MB** |
+| Window open | **44 MB** |
 
-Measured on a clean Windows virtual machine with no devices connected, on 13 December 2026 ([how](#performance)). We do not publish numbers for the official apps: we have not measured them on the same machine.
+Median of seven runs on clean Windows virtual machines with no devices connected, on 21 December 2026 ([how](#performance)). We do not publish numbers for the official apps: we have not measured them on the same machine.
 
 ## Help test your device
 
@@ -485,15 +486,15 @@ More: [how the release files are signed](CODE_SIGNING.md) · [reporting a securi
 
 ## Performance
 
-| PeriHub 0.13.0 on Windows | |
+| PeriHub 0.17.0 on Windows | |
 |---|---|
-| Download | **6.1 MB** installer |
+| Download | **6.2 MB** installer |
 | On disk | **24 MB** |
 | In the tray | **3 MB** of memory |
-| Window open | **40 MB** of memory |
+| Window open | **44 MB** of memory |
 | Background services, account, ads, telemetry | none |
 
-These numbers come from a clean Windows virtual machine with no devices connected ([run](https://github.com/hex-dump/perihub/actions/runs/49166187117), 13 December 2026). On a real Windows 11 PC with a keyboard and a mouse connected, PeriHub 0.8.2 used 4 MB of memory in the tray.
+These numbers are the median of seven runs on clean Windows virtual machines with no devices connected ([runs](https://github.com/hex-dump/perihub/actions/workflows/measure-windows.yml), 21 December 2026). Across the runs the open window used 40 to 49 MB, and the tray 2 to 3 MB. On a real Windows 11 PC with a keyboard and a mouse connected, PeriHub 0.8.2 used 4 MB of memory in the tray.
 
 PeriHub is written in Rust and draws its window with WebView2, the web engine of Windows, instead of shipping its own browser. The engine runs only while the window is open. How these numbers were measured: [docs/development.md](docs/development.md#performance-measurements).
 

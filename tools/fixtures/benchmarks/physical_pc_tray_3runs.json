@@ -1,0 +1,63 @@
+{
+  "synthetic": true,
+  "provenance": "synthetic-fixture",
+  "runs": [
+    {
+      "run_id": "fixture-pc-tray-01",
+      "version": "0.17.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "physical_pc",
+      "os": "Synthetic Windows 11 Pro 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic Desktop CPU, 16 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 110.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.2,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": true,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-pc-tray-02",
+      "version": "0.17.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "physical_pc",
+      "os": "Synthetic Windows 11 Pro 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic Desktop CPU, 16 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 116.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.4,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": true,
+      "synthetic": true
+    },
+    {
+      "run_id": "fixture-pc-tray-03",
+      "version": "0.17.0",
+      "scenario": "tray",
+      "duration_s": 120,
+      "environment": "physical_pc",
+      "os": "Synthetic Windows 11 Pro 10.0.26100",
+      "webview2": "0.0.0.1-fixture",
+      "cpu_arch": "x86_64",
+      "hardware_profile": "Synthetic Desktop CPU, 16 logical processors",
+      "source": "synthetic-fixture",
+      "provenance": "synthetic-fixture",
+      "memory_mb": 112.0,
+      "memory_unit": "MB private working set",
+      "cpu_pct_one_core": 0.3,
+      "cpu_unit": "% of one core",
+      "peripherals_connected": true,
+      "synthetic": true
+    }
+  ]
+}

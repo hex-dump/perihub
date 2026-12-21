@@ -778,3 +778,30 @@ Beş model kaydı doğrulandı: Naga Trinity, DeathAdder Chroma, DeathAdder Esse
 
 @886f2015 The DeathAdder Essential (2021) and both D
 DeathAdder Essential (2021) ve iki DeathAdder V3 Pro bağlantısı Windows’ta DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti. Yeniden bağlanınca kalıcılık test edilmedi.
+
+@3f620227 Tools
+<a href="%%ROOT%%tools.html">Araçlar</a>
+
+@4fa8cc86 Tools
+Araçlar
+
+@b33072bb All tools
+<a href="%%ROOT%%tools.html">Tüm araçlar</a>
+
+@3125d180 USB ID lookup
+<a href="%%ROOT%%usb-id-lookup.html">USB kimliği sorgula (EN)</a>
+
+@1aa5d08a Mouse button tester
+<a href="%%ROOT%%mouse-button-tester.html">Fare tuş testi (EN)</a>
+
+@7fcf4525 Keyboard tester
+<a href="%%ROOT%%keyboard-tester.html">Klavye testi (EN)</a>
+
+@9c4051d3 Mouse polling rate tester
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Fare polling testi (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-id-lookup.html">Donanım kimliğini sorgulayın (İngilizce)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Bir tuşun ışığı yanmasa da tuş çalışabilir. Profili değiştirmeden önce <a href="%%ROOT%%keyboard-tester.html">tuşu tarayıcıda deneyin (İngilizce)</a>.

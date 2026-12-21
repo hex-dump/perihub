@@ -780,3 +780,30 @@ PeriHub 能在 Linux 上运行吗？
 
 @f045b203
 可以。提供 .deb、.rpm、Flatpak 和 AppImage 文件，以及从仓库构建的 Arch 软件包。LGS 从未有过 Linux 版本。
+
+@3f620227
+<a href="%%ROOT%%tools.html">工具</a>
+
+@4fa8cc86
+工具
+
+@b33072bb
+<a href="%%ROOT%%tools.html">全部工具</a>
+
+@3125d180
+<a href="%%ROOT%%usb-id-lookup.html">USB ID 查询 (EN)</a>
+
+@1aa5d08a
+<a href="%%ROOT%%mouse-button-tester.html">鼠标按键测试 (EN)</a>
+
+@7fcf4525
+<a href="%%ROOT%%keyboard-tester.html">键盘测试 (EN)</a>
+
+@9c4051d3
+<a href="%%ROOT%%mouse-polling-rate-tester.html">鼠标轮询率测试 (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows 只显示通用鼠标名称？<a href="%%ROOT%%usb-id-lookup.html">查询硬件 ID（英文）</a>。
+
+@6dae1af3 A key can work with its light off. [
+按键灯不亮时，按键仍有可能正常工作。更改配置前，先<a href="%%ROOT%%keyboard-tester.html">在浏览器中测试按键（英文）</a>。

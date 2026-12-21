@@ -778,3 +778,30 @@ Cinq entrées de modèle sont confirmées : Naga Trinity, DeathAdder Chroma, Dea
 
 @886f2015 The DeathAdder Essential (2021) and both D
 La DeathAdder Essential (2021) et les deux connexions de la DeathAdder V3 Pro ont réussi l’écriture DPI, la restauration et l’annulation temporisée sous Windows. La persistance après reconnexion n’a pas été testée.
+
+@3f620227 Tools
+<a href="%%ROOT%%tools.html">Outils</a>
+
+@4fa8cc86 Tools
+Outils
+
+@b33072bb All tools
+<a href="%%ROOT%%tools.html">Tous les outils</a>
+
+@3125d180 USB ID lookup
+<a href="%%ROOT%%usb-id-lookup.html">Recherche ID USB (EN)</a>
+
+@1aa5d08a Mouse button tester
+<a href="%%ROOT%%mouse-button-tester.html">Test boutons souris (EN)</a>
+
+@7fcf4525 Keyboard tester
+<a href="%%ROOT%%keyboard-tester.html">Test clavier (EN)</a>
+
+@9c4051d3 Mouse polling rate tester
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Test taux polling (EN)</a>
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows affiche un nom générique pour la souris ? <a href="%%ROOT%%usb-id-lookup.html">Rechercher son identifiant matériel (en anglais)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Une touche peut fonctionner même si elle reste éteinte. <a href="%%ROOT%%keyboard-tester.html">Testez-la dans le navigateur (en anglais)</a> avant de modifier le profil.
