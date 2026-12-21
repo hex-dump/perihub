@@ -663,6 +663,21 @@
       }
     },
     {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "Signature M650 L",
+      "kind": "mouse",
+      "level": "read_only",
+      "page": "devices/logitech-signature-m650-l.html",
+      "usb_ids": [
+        "046d:b02a"
+      ],
+      "bluetooth_id": "b02a",
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "lightspeed",
       "brand": "Logitech",
       "name": "LIGHTSPEED receiver",
