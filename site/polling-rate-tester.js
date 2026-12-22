@@ -26,6 +26,32 @@
   const DEFAULT_MIN_ACTIVE_MS = 500;
   const DEFAULT_MIN_POSITIVE_INTERVALS = 5;
 
+  function interpolate(text, values) {
+    return text.replace(/\{(\d)\}/g, (whole, i) => (i < values.length ? String(values[i]) : whole));
+  }
+
+  function defaultT(text, ...values) {
+    return interpolate(text, values);
+  }
+
+  function makeTranslator(strings) {
+    const table = strings && typeof strings === "object" && !Array.isArray(strings) ? strings : {};
+    return function t(text, ...values) {
+      const found = Object.hasOwn(table, text) && typeof table[text] === "string" ? table[text] : text;
+      return interpolate(found, values);
+    };
+  }
+
+  function loadStrings(doc) {
+    try {
+      const node = doc && typeof doc.getElementById === "function" ? doc.getElementById("tool-strings") : null;
+      const parsed = JSON.parse((node && node.textContent) || "{}");
+      return makeTranslator(parsed);
+    } catch {
+      return defaultT;
+    }
+  }
+
   function detectEventStream(target, pointerEventCtor) {
     const ctor = pointerEventCtor !== undefined
       ? pointerEventCtor
@@ -99,6 +125,7 @@
       : DEFAULT_MIN_POSITIVE_INTERVALS;
     const method = typeof opts.method === "string" && opts.method ? opts.method : "pointermove";
     const useCoalesced = opts.useCoalesced !== false;
+    const t = typeof opts.t === "function" ? opts.t : defaultT;
 
     const ring = new Float64Array(maxSamples);
     let sampleWriteIdx = 0;
@@ -267,7 +294,7 @@
     function interrupt(reason) {
       if (state === "running") {
         state = "interrupted";
-        interruptReason = reason || "Test interrupted before completion.";
+        interruptReason = reason || t("Test interrupted before completion.");
       }
       return getResult();
     }
@@ -329,19 +356,27 @@
         warnings.push(interruptReason);
       }
       if (lowResolutionWarning) {
-        warnings.push("Repeated identical timestamps were observed. Limited browser clock resolution can reduce accuracy.");
+        warnings.push(t("Repeated identical timestamps were observed. Limited browser clock resolution can reduce accuracy."));
       }
       if (pauseCount > 0) {
-        warnings.push(`Detected ${pauseCount} pause${pauseCount === 1 ? "" : "s"} longer than ${pauseThresholdMs} ms; paused gaps were excluded from the active rate.`);
+        warnings.push(
+          pauseCount === 1
+            ? t("Detected 1 pause longer than {0} ms; paused gaps were excluded from the active rate.", pauseThresholdMs)
+            : t("Detected {0} pauses longer than {1} ms; paused gaps were excluded from the active rate.", pauseCount, pauseThresholdMs)
+        );
       }
       if (sampleBufferTruncated) {
-        warnings.push(`Percentile spread uses the most recent ${maxSamples} intervals while total event count and active duration stay exact.`);
+        warnings.push(t("Percentile spread uses the most recent {0} intervals while total event count and active duration stay exact.", maxSamples));
       }
       if (state !== "idle" && !coalescedUsed) {
-        warnings.push("Coalesced events were not provided for this run. Browser or display batching may report a lower rate than the device sends.");
+        warnings.push(t("Coalesced events were not provided for this run. Browser or display batching may report a lower rate than the device sends."));
       }
       if (negativeOrInvalidDtCount > 0) {
-        warnings.push(`Skipped ${negativeOrInvalidDtCount} invalid or non-monotonic timestamp${negativeOrInvalidDtCount === 1 ? "" : "s"}.`);
+        warnings.push(
+          negativeOrInvalidDtCount === 1
+            ? t("Skipped 1 invalid or non-monotonic timestamp.")
+            : t("Skipped {0} invalid or non-monotonic timestamps.", negativeOrInvalidDtCount)
+        );
       }
 
       return {
@@ -398,22 +433,23 @@
     return node;
   }
 
-  function formatStatusLabel(status) {
-    const map = {
-      idle: "Ready",
-      running: "Measuring...",
-      complete: "Complete",
-      stopped: "Stopped early",
-      interrupted: "Interrupted",
-      insufficient: "Not enough movement",
-    };
-    return map[status] || status;
+  function formatStatusLabel(status, t) {
+    switch (status) {
+      case "idle": return t("Ready");
+      case "running": return t("Measuring...");
+      case "complete": return t("Complete");
+      case "stopped": return t("Stopped early");
+      case "interrupted": return t("Interrupted");
+      case "insufficient": return t("Not enough movement");
+      default: return status;
+    }
   }
 
   function init(doc) {
     const rootEl = doc.getElementById("polling-tester");
     if (!rootEl || rootEl.dataset.testerInit === "1") return null;
     rootEl.dataset.testerInit = "1";
+    const t = loadStrings(doc);
 
     const pad = doc.getElementById("polling-pad") || rootEl.querySelector("[data-polling-pad]");
     const startBtn = doc.getElementById("polling-start") || rootEl.querySelector("[data-polling-start]");
@@ -468,16 +504,16 @@
     }
 
     function renderResult(res, isRunning) {
-      if (statusEl) statusEl.textContent = formatStatusLabel(res.status);
-      if (hzEl) hzEl.textContent = res.estimatedHz !== null ? `${res.estimatedHz} Hz` : "N/A";
-      if (medianEl) medianEl.textContent = res.medianHz !== null ? `${res.medianHz} Hz` : "N/A";
+      if (statusEl) statusEl.textContent = formatStatusLabel(res.status, t);
+      if (hzEl) hzEl.textContent = res.estimatedHz !== null ? `${res.estimatedHz} Hz` : t("N/A");
+      if (medianEl) medianEl.textContent = res.medianHz !== null ? `${res.medianHz} Hz` : t("N/A");
       if (spreadEl) {
         spreadEl.textContent =
-          res.p10Hz !== null && res.p90Hz !== null ? `${res.p10Hz} to ${res.p90Hz} Hz` : "N/A";
+          res.p10Hz !== null && res.p90Hz !== null ? t("{0} to {1} Hz", res.p10Hz, res.p90Hz) : t("N/A");
       }
-      if (cvEl) cvEl.textContent = res.cvPct !== null ? `${res.cvPct}%` : "N/A";
+      if (cvEl) cvEl.textContent = res.cvPct !== null ? `${res.cvPct}%` : t("N/A");
       if (methodEl) {
-        methodEl.textContent = res.coalescedUsed ? `${stream.method} (coalesced active)` : stream.method;
+        methodEl.textContent = res.coalescedUsed ? t("{0} (coalesced active)", stream.method) : stream.method;
       }
       if (samplesEl) samplesEl.textContent = String(res.eventCount);
       if (activeEl) activeEl.textContent = `${Math.round(res.activeMs)} ms`;
@@ -498,7 +534,7 @@
         warningsEl.replaceChildren();
         if (res.status === "insufficient") {
           warningsEl.append(
-            el(doc, "li", "", "Not enough continuous mouse movement was recorded. Press Retry and move the mouse steadily inside the pad.")
+            el(doc, "li", "", t("Not enough continuous mouse movement was recorded. Press Retry and move the mouse steadily inside the pad."))
           );
         }
         for (const msg of res.warnings) {
@@ -548,6 +584,7 @@
         durationMs,
         method: stream.method,
         useCoalesced: stream.useCoalesced,
+        t,
       });
       engine.start();
       runStartWall = win && win.performance ? win.performance.now() : Date.now();
@@ -568,20 +605,20 @@
     }
 
     pad.addEventListener("pointercancel", () => {
-      if (listenerAttached) finalize("interrupt", "Pointer input was cancelled during the run.");
+      if (listenerAttached) finalize("interrupt", t("Pointer input was cancelled during the run."));
     });
     pad.addEventListener("pointerleave", () => {
-      if (listenerAttached) finalize("interrupt", "Pointer left the test pad before the run finished.");
+      if (listenerAttached) finalize("interrupt", t("Pointer left the test pad before the run finished."));
     });
 
     if (win) {
       win.addEventListener("blur", () => {
-        if (listenerAttached) finalize("interrupt", "Window lost focus before the run finished.");
+        if (listenerAttached) finalize("interrupt", t("Window lost focus before the run finished."));
       });
     }
     doc.addEventListener("visibilitychange", () => {
       if (doc.hidden && listenerAttached) {
-        finalize("interrupt", "Tab became hidden before the run finished.");
+        finalize("interrupt", t("Tab became hidden before the run finished."));
       }
     });
 
@@ -590,6 +627,7 @@
       durationMs: getSelectedDuration(),
       method: stream.method,
       useCoalesced: stream.useCoalesced,
+      t,
     });
     renderResult(engine.getResult(), false);
     return { stream, beginRun };
