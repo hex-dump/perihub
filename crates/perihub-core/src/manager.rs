@@ -26,7 +26,7 @@ use crate::hidpp::{HidppDevice, Transport};
 use crate::keyboard::{KeyInterfaces, KeyboardInfo, KeyboardTask};
 use crate::logitech::LogitechTask;
 use crate::logitech::{GKeyHandler, KeysLink, LightsMemory};
-use crate::mouse::{MouseInfo, MouseTask, ReceiverLink};
+use crate::mouse::{MouseInfo, MouseTask, OpenFailure, ReceiverLink};
 use crate::peripheral::qmk::{self, Found};
 use crate::peripheral::task::{Identity, PeripheralTask};
 use crate::peripheral::{self, PeripheralInfo, Protocol};
@@ -666,6 +666,8 @@ pub struct ReceiverReport {
     pub open_slots: Vec<u8>,
     /// Paired devices that answer and that PeriHub does not support yet.
     pub unsupported: Vec<UnsupportedDevice>,
+    /// Paired devices that answer and that PeriHub could not open, one line each: the slot, and what went wrong.
+    pub unopened: Vec<String>,
     /// Not a receiver: a device on its own USB connection (see [`direct`]). `name` says how it
     /// connects, `slots` what its HID++ collections answered, and `unsupported` holds the device
     /// itself, always, with what PeriHub could read of it; its "slot" is the HID++ device index.
@@ -675,6 +677,29 @@ pub struct ReceiverReport {
     pub descriptors: Vec<String>,
 }
 
+/// A Logitech mouse PeriHub recognized and could not open (issue #379), for its test report.
+#[derive(Debug, Clone, Serialize)]
+pub struct UnopenedMouse {
+    pub product_id: u16,
+    /// Model name from PeriHub's list.
+    pub model: String,
+    /// The id it has over Bluetooth, when it is connected that way.
+    pub bluetooth: Option<u16>,
+    /// Which receiver and slot, when it is behind one.
+    pub link: Option<ReceiverLink>,
+    /// The error as it came, without the step and the request.
+    pub error: String,
+    /// What PeriHub was doing: "reading the profile list".
+    pub step: String,
+    /// The request that failed, if it was one: "0x8100 function 5".
+    pub request: Option<String>,
+    /// Every request and answer up to the failure, as a transcript (`crate::replay`) in JSON. Empty if nothing was
+    /// recorded. Nothing in it tells the unit apart.
+    pub transcript: String,
+    /// The whole message, as the log and the mouse page show it.
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DeviceStatus {
     pub keyboard: Option<KeyboardInfo>,
@@ -682,6 +707,8 @@ pub struct DeviceStatus {
     /// Last connection error, to show to the user (e.g. missing permissions).
     pub keyboard_error: Option<String>,
     pub mouse_error: Option<String>,
+    /// Connected mice PeriHub recognized and could not open, for their test report.
+    pub mouse_unopened: Vec<UnopenedMouse>,
     /// A mouse paired with a connected LIGHTSPEED receiver that is turned off or asleep: its
     /// model, if PeriHub has seen it since it started.
     pub mouse_asleep: Option<String>,
@@ -774,6 +801,8 @@ struct Slots {
     mouse_path: Option<CString>,
     /// Unverified mouse that failed to open: not retried until it is plugged in again.
     mouse_failed: Option<CString>,
+    /// Connected mice that failed to open, by the path of the mouse or of its receiver.
+    mouse_unopened: HashMap<CString, UnopenedMouse>,
     /// Mouse that did not answer in time while it was opened, and when: asked again after [`MOUSE_RETRY`].
     mouse_waiting: Option<(CString, Instant)>,
     mouse_asleep: Option<String>,
@@ -790,6 +819,8 @@ struct Slots {
     receiver_answers: HashMap<CString, Vec<String>>,
     /// Receivers the system refused to open (by path).
     receiver_denied: HashSet<CString>,
+    /// What went wrong with the slots that answered and whose device could not be opened, by receiver and slot.
+    receiver_unopened: HashMap<(CString, u8), String>,
     /// Slots that answered the last time each receiver was asked (by path).
     receiver_online: HashMap<CString, Vec<u8>>,
     /// Devices PeriHub knows by their features, open on their own thread, by receiver path and slot,
@@ -829,6 +860,33 @@ impl Slots {
         if let Some(serial) = serial {
             self.serials.insert(worker, serial);
         }
+    }
+
+    /// Forgets the mice that failed to open whose path is gone, with the message of one that is not there any more.
+    /// Returns `true` if there was one.
+    fn forget_unopened(&mut self, present: impl Fn(&CStr) -> bool) -> bool {
+        self.receiver_unopened.retain(|(path, _), _| present(path));
+        let gone: Vec<CString> = self.mouse_unopened.keys().filter(|path| !present(path)).cloned().collect();
+        for path in &gone {
+            if let Some(mouse) = self.mouse_unopened.remove(path)
+                && self.mouse_error.as_ref() == Some(&mouse.message)
+            {
+                self.mouse_error = None;
+            }
+        }
+        !gone.is_empty()
+    }
+
+    /// The lines of [`ReceiverReport::unopened`] for the receiver on `paths`.
+    fn unopened_behind(&self, paths: &[&CStr]) -> Vec<String> {
+        let mut found: Vec<(u8, &String)> = self
+            .receiver_unopened
+            .iter()
+            .filter(|((path, _), _)| paths.contains(&path.as_c_str()))
+            .map(|((_, slot), text)| (*slot, text))
+            .collect();
+        found.sort();
+        found.into_iter().map(|(slot, text)| format!("slot {slot}: {text}")).collect()
     }
 
     /// The mouse that did not answer while it was opened, while it still waits to be asked again.
@@ -1066,6 +1124,7 @@ impl Manager {
             if !connected(&slots.mouse_failed) {
                 slots.mouse_failed = None;
             }
+            changed |= slots.forget_unopened(|path| connected(&Some(path.to_owned())));
             slots.receiver_models.retain(|path, _| receivers.iter().any(|(d, _)| d.path() == path.as_c_str()));
             slots.receiver_answers.retain(|path, _| receivers.iter().any(|(d, _)| d.path() == path.as_c_str()));
             slots.receiver_denied.retain(|path| receivers.iter().any(|(d, _)| d.path() == path.as_c_str()));
@@ -1105,11 +1164,18 @@ impl Manager {
                             Ok(dev)
                         }
                     })
+                    .map_err(OpenFailure::connecting)
                     .and_then(|dev| MouseTask::open(dev, model, self.untested_saves));
                 // The serial number of a mouse on its cable or over Bluetooth is its own.
                 let serial = unit_serial(info.vendor_id(), info.product_id(), info.serial_number());
-                changed |=
-                    self.install_mouse(result, info.path(), model, bluetooth.then(|| BLUETOOTH.to_string()), serial);
+                changed |= self.install_mouse(
+                    result,
+                    info.path(),
+                    model,
+                    bluetooth.then(|| BLUETOOTH.to_string()),
+                    None,
+                    serial,
+                );
             }
             // No mouse with a cable: look behind the receivers.
             Some(None) => {
@@ -1172,19 +1238,27 @@ impl Manager {
         changed
     }
 
-    /// Keeps the mouse that `result` opened, or its error. `via` describes the receiver for the log, `serial` is
-    /// the mouse's hashed serial number (see [`unit_serial`]). Returns `true` if the status changed.
+    /// Keeps the mouse that `result` opened, or its error. `via` describes the receiver for the log, `link` says
+    /// which receiver and slot, `serial` is the mouse's hashed serial number (see [`unit_serial`]). Returns `true`
+    /// if the status changed.
     fn install_mouse(
         &self,
-        result: Result<MouseTask>,
+        result: std::result::Result<MouseTask, OpenFailure>,
         path: &CStr,
         model: &'static MouseModel,
         via: Option<String>,
+        link: Option<ReceiverLink>,
         serial: Option<String>,
     ) -> bool {
         let mut slots = self.slots.lock_recover();
+        // What an earlier try said of the mouse on this path no longer counts.
+        slots.mouse_unopened.remove(path);
+        if let Some(link) = &link {
+            slots.receiver_unopened.remove(&(path.to_owned(), link.slot));
+        }
         let error = match result {
-            Ok(task) => {
+            Ok(mut task) => {
+                task.info.link = link;
                 let mouse = task.info.clone();
                 slots.mouse_host_mode = Some(task.host_mode_flag());
                 slots.reported_host_mode = mouse.host_mode;
@@ -1214,16 +1288,20 @@ impl Manager {
                 None
             }
             // A Bluetooth mouse whose node is there and does not answer is told about, and asked again at the next pass.
-            Err(Error::Unreachable) if via.as_deref() == Some(BLUETOOTH) => {
+            Err(OpenFailure { error: Error::Unreachable, .. }) if via.as_deref() == Some(BLUETOOTH) => {
                 Some(format!("{}: {BLUETOOTH_SILENT}", model.name))
             }
             // Not asleep: another program has it. Asked again at the next pass, as when it does not answer.
-            Err(Error::InUse) if via.as_deref() == Some(BLUETOOTH) => {
+            Err(OpenFailure { error: Error::InUse, .. }) if via.as_deref() == Some(BLUETOOTH) => {
                 Some(format!("{}: {BLUETOOTH_IN_USE}", model.name))
             }
             // It fell asleep while it was being opened: tried again at the next pass.
-            Err(Error::Unreachable) => None,
-            Err(error) => {
+            Err(OpenFailure { error: Error::Unreachable, .. }) => None,
+            Err(failure) => {
+                // A permission message says what to do, and the step would not help with it.
+                let step = failure.step.filter(|_| !is_permission_error(&failure.error));
+                let with_step = failure.to_string();
+                let OpenFailure { error, request, transcript, .. } = failure;
                 // A mouse that did not answer in time is busy (issue #156): it is asked again a little later, not
                 // given up on until it is plugged in again.
                 if is_transient_open_error(&error) {
@@ -1231,7 +1309,27 @@ impl Manager {
                 } else if !model.verified && !is_permission_error(&error) {
                     slots.mouse_failed = Some(path.to_owned());
                 }
-                Some(format!("{}: {}", model.name, open_error_message(error)))
+                let raw = error.to_string();
+                let text = if step.is_some() { with_step } else { open_error_message(error) };
+                let message = format!("{}: {text}", model.name);
+                if let Some(link) = &link {
+                    slots.receiver_unopened.insert((path.to_owned(), link.slot), message.clone());
+                }
+                if let Some(step) = step {
+                    let mouse = UnopenedMouse {
+                        product_id: model.product_id,
+                        model: model.name.into(),
+                        bluetooth: if via.as_deref() == Some(BLUETOOTH) { model.bluetooth_id } else { None },
+                        link,
+                        error: raw,
+                        step: step.into(),
+                        request,
+                        transcript,
+                        message: message.clone(),
+                    };
+                    slots.mouse_unopened.insert(path.to_owned(), mouse);
+                }
+                Some(message)
             }
         };
         let changed = slots.mouse.is_some() || slots.mouse_error != error;
@@ -1272,6 +1370,7 @@ impl Manager {
                 open_slots.sort();
                 ReceiverReport {
                     open_slots,
+                    unopened: slots.unopened_behind(&paths),
                     product_id,
                     name: receiver::name(product_id),
                     collections,
@@ -1317,6 +1416,7 @@ impl Manager {
                     let id = paths.0.product_id();
                     log::info!("{} {id:04x}: nothing paired answers ({})", receiver::name(id), answers.join("; "));
                 }
+                slots.receiver_unopened.retain(|(p, slot), _| *p != path || online.contains(slot));
                 slots.receiver_online.insert(path.clone(), online);
                 if matches!(&found, Err(error) if is_permission_error(error)) {
                     slots.receiver_denied.insert(path.clone());
@@ -1362,7 +1462,9 @@ impl Manager {
                     }
                     Err(Error::Unreachable) => continue,
                     Err(error) => {
-                        note = Some(format!("{receiver}: {}", open_error_message(error)));
+                        let text = open_error_message(error);
+                        note = Some(format!("{receiver}: {text}"));
+                        self.slots.lock_recover().receiver_unopened.insert((path.clone(), slot), text);
                         continue;
                     }
                 };
@@ -1370,14 +1472,11 @@ impl Manager {
                 let link = ReceiverLink { receiver_id: paths.0.product_id(), slot, wireless_id };
                 // Over the radio `mouse::support` grants experimental saves on a tested memory, RAM changes otherwise.
                 let result = open_behind(api, paths, slot, true)
-                    .and_then(|dev| MouseTask::open(dev, model, self.untested_saves))
-                    .map(|mut task| {
-                        task.info.link = Some(link);
-                        task
-                    });
+                    .map_err(OpenFailure::connecting)
+                    .and_then(|dev| MouseTask::open(dev, model, self.untested_saves));
                 let via = format!("{receiver}, slot {slot}, wireless id {wireless_id:04x}");
                 // The serial number here is the receiver's, not the mouse's: none.
-                return self.install_mouse(result, &path, model, Some(via), None);
+                return self.install_mouse(result, &path, model, Some(via), Some(link), None);
             }
         }
         let mut slots = self.slots.lock_recover();
@@ -1680,6 +1779,7 @@ impl Manager {
                     slots: answers,
                     open_slots: open_slots.unwrap_or_default(),
                     unsupported: vec![device],
+                    unopened: Vec::new(),
                     direct: true,
                     descriptors: paths.descriptors.clone(),
                 }
@@ -1823,6 +1923,11 @@ impl Manager {
                 .map(|(_, info)| MouseInfo { host_mode: slots.reported_host_mode, ..info.clone() }),
             keyboard_error: slots.keyboard_error.clone(),
             mouse_error: slots.mouse_error.clone().or_else(|| slots.receiver_note.clone()),
+            mouse_unopened: {
+                let mut mice: Vec<UnopenedMouse> = slots.mouse_unopened.values().cloned().collect();
+                mice.sort_by_key(|m| (m.product_id, m.link.as_ref().map(|l| (l.receiver_id, l.slot))));
+                mice
+            },
             mouse_asleep: slots.mouse_asleep.clone(),
             unsupported_keyboard: slots.unsupported_keyboard.clone(),
             conflicts: slots.conflicts.iter().map(|c| c.name().to_string()).collect(),
@@ -2353,6 +2458,11 @@ impl Manager {
         slots.reported_host_mode = mouse.host_mode;
         slots.mouse_enabled_profiles = Some(task.enabled_profiles_flag());
         slots.mouse = Some((Worker::spawn("perihub-mouse-test", task), mouse));
+        Self::with_slots_for_test(slots)
+    }
+
+    #[cfg(test)]
+    fn with_slots_for_test(slots: Slots) -> Self {
         Self {
             slots: Arc::new(Mutex::new(slots)),
             keyboard_config: Arc::new(Mutex::new(KeyboardConfig::default())),
@@ -2470,6 +2580,108 @@ mod tests {
         let a = receiver::bus(c"receiver-a");
         assert!(std::sync::Arc::ptr_eq(&a, &receiver::bus(c"receiver-a")));
         assert!(!std::sync::Arc::ptr_eq(&a, &receiver::bus(c"receiver-b")));
+    }
+
+    /// Everything that was sent to a simulated device.
+    type Written = Arc<Mutex<Vec<Vec<u8>>>>;
+
+    /// A G Pro X Superlight that answers its first requests and refuses to read its profile list with 0x05, on its
+    /// cable or in slot 1 of a receiver.
+    fn refusing_mouse(link: Option<&ReceiverLink>) -> (std::result::Result<MouseTask, OpenFailure>, Written) {
+        const FEATURES: [u16; 6] = [0x0000, 0x0005, 0x0003, 0x2201, 0x8060, 0x8100];
+        let answer = |request: &[u8]| {
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            let payload = match (FEATURES[index], function) {
+                (0, 1) => vec![4, 2, request[6]],
+                (0, _) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8]
+                }
+                (0x0005, 0) => vec![5],
+                (0x0005, _) => b"PRO X".to_vec(),
+                // Firmware entities, then a unit id.
+                (0x0003, 0) => vec![0, 0xDE, 0xAD, 0xBE, 0xEF],
+                (0x2201, _) => vec![0, 0x00, 0x64, 0xE0, 0x32, 0x64, 0x00],
+                (0x8060, _) => vec![0x8B],
+                (0x8100, 0) => vec![1, 4, 1, 5, 1, 5, 16, 0x00, 0xFF, 0x0A],
+                _ => {
+                    let mut error = reply(request, &[]);
+                    error[2..6].copy_from_slice(&[0xFF, request[2], request[3], 0x05]);
+                    return vec![error];
+                }
+            };
+            vec![reply(request, &payload)]
+        };
+        let fake = FakeDevice::new(answer);
+        let sent = fake.written.clone();
+        let dev = match link {
+            Some(link) => HidppDevice::behind_receiver(fake, None, link.slot, true),
+            None => HidppDevice::new(fake, models::WIRED_INDEX, true),
+        };
+        (MouseTask::open(dev.unwrap(), models::find(0xC094).unwrap(), true), sent)
+    }
+
+    /// Issue #379: a mouse that is recognized and does not open is listed with the step, the request and the
+    /// transcript, on its cable and through its receiver, whose report says that the slot answered.
+    #[test]
+    fn a_mouse_that_failed_to_open_is_kept_for_its_test_report() {
+        let model = models::find(0xC094).unwrap();
+        let message = "G Pro X Superlight: the mouse rejected the command: Logitech internal error (0x05), \
+                       while reading the profile list (HID++ 0x8100 function 5)";
+        for behind in [false, true] {
+            let manager = Manager::with_slots_for_test(Slots::default());
+            let link = behind.then_some(ReceiverLink { receiver_id: 0xC547, slot: 1, wireless_id: 0x4093 });
+            let (result, sent) = refusing_mouse(link.as_ref());
+            assert!(manager.install_mouse(result, c"path", model, None, link, None));
+
+            let status = manager.status();
+            assert!(status.mouse.is_none());
+            assert_eq!(status.mouse_error.as_deref(), Some(message));
+            let [mouse] = &status.mouse_unopened[..] else { panic!("{:?}", status.mouse_unopened) };
+            assert_eq!((mouse.product_id, mouse.model.as_str()), (0xC094, "G Pro X Superlight"));
+            assert_eq!(mouse.link.as_ref().map(|l| (l.receiver_id, l.slot)), behind.then_some((0xC547, 1)));
+            assert_eq!(mouse.error, "the mouse rejected the command: Logitech internal error (0x05)");
+            assert_eq!(mouse.step, "reading the profile list");
+            assert_eq!(mouse.request.as_deref(), Some("0x8100 function 5"));
+            let transcript = crate::replay::Transcript::from_json(&mouse.transcript).unwrap();
+            assert_eq!(transcript.access, crate::replay::Access::ReadOnly);
+            assert_eq!(transcript.slot, behind.then_some(1));
+            assert!(!mouse.transcript.contains("de ad be ef"), "the unit id is left out");
+            // The last thing asked is the profile list: nothing was written, nor asked after the refusal.
+            let sent = sent.lock().unwrap();
+            assert_eq!(sent.last().unwrap()[2..4], [5, 0x5B]);
+
+            let mut slots = manager.slots.lock_recover();
+            let lines = slots.unopened_behind(&[c"path"]);
+            assert_eq!(lines, if behind { vec![format!("slot 1: {message}")] } else { Vec::new() });
+            assert_eq!(slots.mouse_failed.as_deref(), Some(c"path"), "not tried again until it is plugged in again");
+
+            // Unplugged: neither the mouse nor its message stays.
+            assert!(slots.forget_unopened(|_| false));
+            assert!(slots.mouse_unopened.is_empty() && slots.receiver_unopened.is_empty());
+            assert_eq!(slots.mouse_error, None);
+        }
+    }
+
+    /// A mouse that is asleep, or that the system does not let PeriHub open, is not one with something to report.
+    #[test]
+    fn a_mouse_asleep_or_without_permission_has_no_report_of_a_failed_opening() {
+        let model = models::find(0xC094).unwrap();
+        let denied = Error::Hid(hidapi::HidError::HidApiError { message: "Permission denied".into() });
+        for (error, shown) in [(Error::Unreachable, None), (denied, Some("udev rule"))] {
+            let manager = Manager::with_slots_for_test(Slots::default());
+            manager.install_mouse(Err(OpenFailure::connecting(error)), c"path", model, None, None, None);
+            let status = manager.status();
+            assert!(status.mouse_unopened.is_empty());
+            assert_eq!(status.mouse_error.is_some(), shown.is_some());
+            assert!(shown.is_none_or(|text| status.mouse_error.unwrap().contains(text)));
+        }
+        // A mouse that did not answer in time is reported too, and still asked again later.
+        let manager = Manager::with_slots_for_test(Slots::default());
+        manager.install_mouse(Err(OpenFailure::connecting(Error::Timeout)), c"path", model, None, None, None);
+        assert_eq!(manager.status().mouse_unopened[0].step, "asking for its HID++ version");
+        let slots = manager.slots.lock_recover();
+        assert!(slots.waiting_mouse().is_some() && slots.mouse_failed.is_none());
     }
 
     /// A mouse that did not answer in time while it was opened is asked again a little later (issue #156), while

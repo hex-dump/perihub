@@ -121,6 +121,9 @@ pub struct MouseInfo {
     /// profiles). Updated whenever the profile list is read or saved.
     #[serde(default)]
     pub enabled_profiles: Vec<bool>,
+    /// What the mouse refused to say when it was opened and PeriHub does without (see [`optional`]), for test
+    /// reports: the values above are empty then, which is not what the mouse has.
+    pub read_errors: Vec<String>,
     /// Every request and answer of the reading when PeriHub connected, in full, as a transcript
     /// (`crate::replay`) in JSON, for test reports. Nothing in it tells the unit apart.
     pub transcript: String,
@@ -462,6 +465,7 @@ fn read_led_zones(
     dev: &mut HidppDevice,
     zones: Option<Vec<LedZone>>,
     features: &[FeatureEntry],
+    errors: &mut Vec<String>,
 ) -> Result<Vec<LedZone>> {
     if let Some(zones) = zones {
         return Ok(zones);
@@ -469,32 +473,42 @@ fn read_led_zones(
     if !features.iter().any(|f| f.id == feature::RGB_EFFECTS) {
         return Ok(Vec::new());
     }
-    match dev.rgb_led_zones() {
-        Ok(zones) => Ok(zones),
-        Err(Error::FeatureMissing(_)) => Ok(Vec::new()),
-        Err(Error::Hidpp(code)) => {
-            log::warn!("the lighting zones (0x8071) could not be read: {code:?}");
-            Ok(Vec::new())
-        }
-        Err(other) => Err(other),
-    }
+    optional(dev, "lighting zones", errors, |dev| missing_as_empty(dev.rgb_led_zones()))
 }
 
 /// The lights without colour of a mouse that lists 0x1300 and has no coloured zone (a G502 Proteus Core): asked only
 /// then, so that the other mice are asked nothing more than before. A 0x1300 answer PeriHub cannot use leaves the
 /// list empty instead of the mouse unopened.
-fn read_sw_leds(dev: &mut HidppDevice, zones: &[LedZone], features: &[FeatureEntry]) -> Result<Vec<SwLed>> {
+fn read_sw_leds(
+    dev: &mut HidppDevice,
+    zones: &[LedZone],
+    features: &[FeatureEntry],
+    errors: &mut Vec<String>,
+) -> Result<Vec<SwLed>> {
     if !zones.is_empty() || !features.iter().any(|f| f.id == feature::LED_SW_CONTROL) {
         return Ok(Vec::new());
     }
-    match dev.sw_leds() {
-        Ok(leds) => Ok(leds),
-        Err(Error::FeatureMissing(_)) => Ok(Vec::new()),
+    optional(dev, "lights without colour", errors, |dev| missing_as_empty(dev.sw_leds()))
+}
+
+/// A read the mouse can do without, while it is opened: when the mouse answers with a HID++ error the value stays
+/// empty, and `errors` and the log say so. Any other error still ends the opening. Only for what no save depends
+/// on: never the memory's description, the DPI range and polling rates a save is checked against, the profile list,
+/// the profiles or the mode.
+fn optional<T: Default>(
+    dev: &mut HidppDevice,
+    what: &str,
+    errors: &mut Vec<String>,
+    read: impl FnOnce(&mut HidppDevice) -> Result<T>,
+) -> Result<T> {
+    match read(dev) {
         Err(Error::Hidpp(code)) => {
-            log::warn!("the lights without colour (0x1300) could not be read: {code:?}");
-            Ok(Vec::new())
+            let request = dev.failed_request().map(|r| format!(" (HID++ {r})")).unwrap_or_default();
+            log::warn!("the mouse refused to give its {what}{request}: {code}. It is opened without");
+            errors.push(format!("{what}{request}: {code}"));
+            Ok(T::default())
         }
-        Err(other) => Err(other),
+        other => other,
     }
 }
 
@@ -506,20 +520,145 @@ fn missing_as_empty<T>(result: Result<Vec<T>>) -> Result<Vec<T>> {
     }
 }
 
+/// Why a mouse PeriHub recognized could not be opened. `error` is the one that came, unchanged: whether the mouse is
+/// asleep, busy, in use or refused by the system is still read from it.
+#[derive(Debug)]
+pub struct OpenFailure {
+    pub error: Error,
+    /// What PeriHub was doing: "reading the profile list". `None` when the system did not open the connection.
+    pub step: Option<&'static str>,
+    /// The request that got the error, or no answer: "0x8100 function 5".
+    pub request: Option<String>,
+    /// Every request and answer up to the failure, as [`MouseInfo::transcript`]. Empty if nothing was recorded.
+    pub transcript: String,
+}
+
+impl OpenFailure {
+    /// The mouse did not say which HID++ version it speaks, the first thing it is asked (a system error comes from
+    /// opening the connection, before that).
+    pub fn connecting(error: Error) -> Self {
+        let step = (!matches!(error, Error::Hid(_))).then_some("asking for its HID++ version");
+        Self { step, ..error.into() }
+    }
+
+    fn new(stopped: Stopped, dev: &mut HidppDevice, model: &MouseModel) -> Self {
+        Self {
+            error: stopped.error,
+            step: Some(stopped.step),
+            request: dev.failed_request().map(str::to_string),
+            transcript: transcript(dev, model),
+        }
+    }
+}
+
+impl From<Error> for OpenFailure {
+    fn from(error: Error) -> Self {
+        Self { error, step: None, request: None, transcript: String::new() }
+    }
+}
+
+impl From<OpenFailure> for Error {
+    fn from(failure: OpenFailure) -> Self {
+        failure.error
+    }
+}
+
+impl std::fmt::Display for OpenFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.error)?;
+        if let Some(step) = self.step {
+            write!(f, ", while {step}")?;
+        }
+        if let Some(request) = &self.request {
+            write!(f, " (HID++ {request})")?;
+        }
+        Ok(())
+    }
+}
+
+/// An error, and the step of the opening it ended.
+struct Stopped {
+    step: &'static str,
+    error: Error,
+}
+
+trait Step<T> {
+    /// Names what was being done, for the message of a mouse that could not be opened.
+    fn step(self, step: &'static str) -> std::result::Result<T, Stopped>;
+}
+
+impl<T> Step<T> for Result<T> {
+    fn step(self, step: &'static str) -> std::result::Result<T, Stopped> {
+        self.map_err(|error| Stopped { step, error })
+    }
+}
+
+/// What was asked of the mouse so far and its answers, for test reports.
+fn transcript(dev: &mut HidppDevice, model: &MouseModel) -> String {
+    let bluetooth = if dev.is_over_bluetooth() { model.bluetooth_id } else { None };
+    let device = crate::replay::Device {
+        vendor_id: "046d".into(),
+        product_id: format!("{:04x}", bluetooth.unwrap_or(model.product_id)),
+        name: format!("Logitech {}", model.name),
+    };
+    dev.transcript(device, crate::replay::Family::HidppMouse).to_json()
+}
+
 impl MouseTask {
     /// `dev` comes read-only: what else PeriHub may send depends on the memory format the mouse
     /// reports (see [`support`]). `untested_saves`: whether a mouse whose memory format is untested
     /// may be saved to (only the interface, which asks whether to keep each save).
-    pub fn open(dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+    pub fn open(
+        mut dev: HidppDevice,
+        model: &'static MouseModel,
+        untested_saves: bool,
+    ) -> std::result::Result<Self, OpenFailure> {
         // A mouse over Bluetooth that stops answering while it is read is asleep, or used by another program.
         let other_program = dev.other_program_flag();
-        Self::read_and_open(dev, model, untested_saves).map_err(|e| crate::hidpp::in_use_or(e, &other_program))
+        let failed = |stopped: Stopped, dev: &mut HidppDevice| {
+            let mut failure = OpenFailure::new(stopped, dev, model);
+            failure.error = crate::hidpp::in_use_or(failure.error, &other_program);
+            failure
+        };
+        let info = match Self::read_info(&mut dev, model, untested_saves) {
+            Ok(info) => info,
+            Err(stopped) => return Err(failed(stopped, &mut dev)),
+        };
+        let mut task = Self {
+            dev,
+            model,
+            enabled_profiles_state: Arc::new(Mutex::new(info.enabled_profiles.clone())),
+            info,
+            host_mode: Arc::new(AtomicBool::new(false)),
+            last_mode_check: Instant::now(),
+            battery_read: crate::battery::Schedule::new(Instant::now()),
+            no_battery: false,
+            last_profile: 1,
+            previewing: false,
+            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
+            list: ProfileList::Own,
+            memory: None,
+            list_checked: None,
+        };
+        if let Err(stopped) = task.read_first() {
+            return Err(failed(stopped, &mut task.dev));
+        }
+        task.info.transcript = transcript(&mut task.dev, model);
+        task.dev.stop_recording();
+        Ok(task)
     }
 
-    fn read_and_open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
-        let onboard = dev.onboard_info()?;
+    /// What the mouse is, before its memory is read. A name, firmware, lighting zone or feature list the mouse
+    /// refuses to give stays empty (see [`optional`]); without the rest it is not opened.
+    fn read_info(
+        dev: &mut HidppDevice,
+        model: &'static MouseModel,
+        untested_saves: bool,
+    ) -> std::result::Result<MouseInfo, Stopped> {
+        let onboard = dev.onboard_info().step("reading what its onboard memory is")?;
         if onboard.memory_model != 1 || onboard.macro_format != 1 {
-            return Err(Error::Protocol("onboard profile memory uses an unknown format".into()));
+            return Err(Error::Protocol("onboard profile memory uses an unknown format".into()))
+                .step("reading what its onboard memory is");
         }
         let support = if dev.is_over_bluetooth() {
             bluetooth_support(model, &onboard, untested_saves)
@@ -528,26 +667,36 @@ impl MouseTask {
         };
         dev.grant(support.access());
         dev.set_label(model.name.to_string());
-        let name = dev.device_name()?;
-        let firmware = dev.firmware()?;
-        let dpi = dev.any_dpi_capabilities()?;
-        let report_rates_ms = missing_as_empty(dev.report_rates())?;
-        let color_led_zones = match dev.led_zones() {
-            Err(Error::FeatureMissing(_)) => None,
-            other => Some(other?),
-        };
+        let mut read_errors = Vec::new();
+        let name = optional(dev, "name", &mut read_errors, |dev| dev.device_name()).step("reading its name")?;
+        let firmware =
+            optional(dev, "firmware", &mut read_errors, |dev| dev.firmware()).step("reading its firmware")?;
+        // A save is checked against these two: without them the mouse is not opened.
+        let dpi = dev.any_dpi_capabilities().step("reading its DPI range")?;
+        let report_rates_ms = missing_as_empty(dev.report_rates()).step("reading its polling rates")?;
+        // Without its zones no light of a profile can be changed (see `MouseTask::check_led_slots`).
+        let color_led_zones = optional(dev, "lighting zones", &mut read_errors, |dev| match dev.led_zones() {
+            Err(Error::FeatureMissing(_)) => Ok(None),
+            other => other.map(Some),
+        })
+        .step("reading its lighting zones")?;
         // For the test report and the lighting zones: a list that cannot be read leaves it empty.
         let features = match dev.feature_table() {
             Ok(features) => features,
-            Err(Error::Unreachable) => return Err(Error::Unreachable),
-            Err(_) => Vec::new(),
+            Err(Error::Unreachable) => return Err(Error::Unreachable).step("reading its list of features"),
+            Err(error) => {
+                log::warn!("the mouse's list of features could not be read: {error}");
+                read_errors.push(format!("list of features: {error}"));
+                Vec::new()
+            }
         };
-        let mut led_zones = read_led_zones(&mut dev, color_led_zones, &features)?;
+        let mut led_zones =
+            read_led_zones(dev, color_led_zones, &features, &mut read_errors).step("reading its lighting zones")?;
         for zone in led_zones.iter_mut().filter(|z| z.feature == feature::COLOR_LED_EFFECTS) {
             zone.slot = crate::hidpp::profile_led_slot(model.product_id, zone.index, zone.location);
         }
-        let sw_leds = read_sw_leds(&mut dev, &led_zones, &features)?;
-        let info = MouseInfo {
+        let sw_leds = read_sw_leds(dev, &led_zones, &features, &mut read_errors).step("reading its lights")?;
+        Ok(MouseInfo {
             product_id: model.product_id,
             model: model.name.into(),
             name,
@@ -573,51 +722,33 @@ impl MouseTask {
             profile_list: ProfileList::Own,
             enabled_profiles: vec![true; onboard.profile_count as usize],
             onboard,
+            read_errors,
             transcript: String::new(),
-        };
-        let enabled_profiles_state = Arc::new(Mutex::new(info.enabled_profiles.clone()));
-        let mut task = Self {
-            dev,
-            model,
-            info,
-            host_mode: Arc::new(AtomicBool::new(false)),
-            enabled_profiles_state,
-            last_mode_check: Instant::now(),
-            battery_read: crate::battery::Schedule::new(Instant::now()),
-            no_battery: false,
-            last_profile: 1,
-            previewing: false,
-            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
-            list: ProfileList::Own,
-            memory: None,
-            list_checked: None,
-        };
-        let directory = task.read_directory()?;
-        task.info.profile_list = task.list;
-        let count = task.profile_count() as usize;
+        })
+    }
+
+    /// The first reading of the mouse's memory and mode. All of it is needed: an error to the profile list says
+    /// nothing about what the list holds (see [`Self::read_directory`] for the one that does).
+    fn read_first(&mut self) -> std::result::Result<(), Stopped> {
+        let directory = self.read_directory().step("reading the profile list")?;
+        self.info.profile_list = self.list;
+        let count = self.profile_count() as usize;
         let initial_enabled = match directory.as_deref() {
             Some(dir) => profile::parse_directory(dir, count),
-            None if task.factory_memory() => (1..=count).map(|n| n as u8 <= task.selectable_profiles()).collect(),
+            None if self.factory_memory() => (1..=count).map(|n| n as u8 <= self.selectable_profiles()).collect(),
             None => vec![true; count],
         };
-        task.sync_enabled_profiles(&initial_enabled);
-        task.last_profile = initial_enabled.iter().position(|&on| on).map_or(1, |i| i as u8 + 1);
-        task.read_extended()?;
-        task.check_mode()?;
-        task.info.host_mode = task.host_mode.load(Ordering::SeqCst);
-        task.finish_pending_undo();
-        let active = task.dev.active_profile()?;
-        if (1..=task.profile_count()).contains(&active) {
-            task.last_profile = active;
+        self.sync_enabled_profiles(&initial_enabled);
+        self.last_profile = initial_enabled.iter().position(|&on| on).map_or(1, |i| i as u8 + 1);
+        self.read_extended().step("reading its extended features and profiles")?;
+        self.check_mode().step("checking its onboard mode")?;
+        self.info.host_mode = self.host_mode.load(Ordering::SeqCst);
+        self.finish_pending_undo();
+        let active = self.dev.active_profile().step("reading the active profile")?;
+        if (1..=self.profile_count()).contains(&active) {
+            self.last_profile = active;
         }
-        let device = crate::replay::Device {
-            vendor_id: "046d".into(),
-            product_id: format!("{:04x}", task.info.bluetooth.unwrap_or(model.product_id)),
-            name: format!("Logitech {}", model.name),
-        };
-        task.info.transcript = task.dev.transcript(device, crate::replay::Family::HidppMouse).to_json();
-        task.dev.stop_recording();
-        Ok(task)
+        Ok(())
     }
 
     /// The reads of mice with the extended features, and the profiles of memory format 7 as lines
@@ -2161,6 +2292,8 @@ mod tests {
         /// Per-sector read error codes returned by `0x8100` function 5 (e.g. `0x02` for unwritten
         /// sectors on a G305, or `0x04` for a hardware error). Cleared when the sector is written.
         refused_sector_reads: HashMap<u16, u8>,
+        /// Requests answered with an error code, by feature and function, whatever their parameters.
+        refused: HashMap<(u16, u8), u8>,
         /// Profile switches answered with an error.
         refused_switches: Vec<[u8; 2]>,
         /// The type and version of each feature in the feature table, from index 1 (0 0 if not given).
@@ -2251,6 +2384,7 @@ mod tests {
                 refuses_switches: false,
                 refuses_writes: false,
                 refused_sector_reads: HashMap::new(),
+                refused: HashMap::new(),
                 refused_switches: Vec::new(),
                 table: Vec::new(),
                 name: "Test",
@@ -2326,6 +2460,9 @@ mod tests {
 
         fn answer(&mut self, feature: u16, function: u8, p: &[u8]) -> std::result::Result<Vec<u8>, u8> {
             const INVALID_ARGUMENT: u8 = 2;
+            if let Some(&code) = self.refused.get(&(feature, function)) {
+                return Err(code);
+            }
             let info = &self.onboard;
             Ok(match (feature, function) {
                 (feature::DEVICE_INFO, 0) => self.device_info.clone(),
@@ -3279,6 +3416,119 @@ mod tests {
         let (task, _) = open_sim(sim, G903_HERO, true);
         assert!(task.info.led_zones.is_empty());
         forget_test_files();
+    }
+
+    /// Every request that reached the simulated mouse only read (issue #379: a mouse that fails to open is not
+    /// written to).
+    fn assert_only_reads(written: &Mutex<Vec<Vec<u8>>>, features: &[u16]) {
+        for request in written.lock().unwrap().iter() {
+            let (feature, function) = (features[request[2] as usize], request[3] >> 4);
+            let read = feature == feature::ROOT || crate::hidpp::is_read_request(feature, function, &request[4..]);
+            assert!(read, "{feature:#06x} function {function} is not a read");
+        }
+    }
+
+    /// The index of a feature of [`SIM_FEATURES`].
+    fn position(feature: u16) -> usize {
+        SIM_FEATURES.iter().position(|&f| f == feature).unwrap()
+    }
+
+    /// What a mouse can do without when it is opened: with a HID++ error to it the mouse opens, saves as before, and
+    /// says what is missing (issue #379).
+    #[test]
+    fn a_mouse_opens_without_the_optional_reads_it_refuses() {
+        const CODE: &str = "Logitech internal error (0x05)";
+        let cases = [
+            ((feature::DEVICE_NAME, 0), format!("name (HID++ 0x0005 function 0): {CODE}")),
+            ((feature::DEVICE_NAME, 1), format!("name (HID++ 0x0005 function 1): {CODE}")),
+            ((feature::DEVICE_INFO, 1), format!("firmware (HID++ 0x0003 function 1): {CODE}")),
+            ((feature::COLOR_LED_EFFECTS, 0), format!("lighting zones (HID++ 0x8070 function 0): {CODE}")),
+            ((feature::FEATURE_SET, 0), format!("list of features: the mouse rejected the command: {CODE}")),
+        ];
+        for (request, missing) in cases {
+            let mut sim = g502_x();
+            sim.features = LED_SIM_FEATURES;
+            sim.led_info = vec![0];
+            sim.refused.insert(request, 0x05);
+            let (fake, sim) = sim_transport(sim, None);
+            let written = fake.written.clone();
+            let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+            let mut task = MouseTask::open(dev, model_of(G502_X_WIRELESS), false).unwrap();
+            assert_only_reads(&written, LED_SIM_FEATURES);
+            assert_eq!(task.info.read_errors, [missing]);
+            assert_eq!(task.info.name.is_empty(), request.0 == feature::DEVICE_NAME);
+            assert_eq!(task.info.firmware.is_empty(), request.0 == feature::DEVICE_INFO);
+            assert_eq!(task.info.features.is_empty(), request.0 == feature::FEATURE_SET);
+
+            // What a save needs was all read.
+            let state = task.state().unwrap();
+            task.save_profile(2, &edited(&state, 2)).unwrap();
+            assert_eq!(sim.lock().unwrap().written, [2]);
+        }
+        forget_test_files();
+    }
+
+    /// What a save depends on is never done without: the mouse is not opened, the message names the step and the
+    /// request, the transcript ends with the refusal, and nothing was written.
+    #[test]
+    fn a_refused_read_that_a_save_needs_names_its_step() {
+        let cases = [
+            ((feature::ONBOARD_PROFILES, 0), "reading what its onboard memory is (HID++ 0x8100 function 0)"),
+            ((feature::ADJUSTABLE_DPI, 1), "reading its DPI range (HID++ 0x2201 function 1)"),
+            ((feature::REPORT_RATE, 0), "reading its polling rates (HID++ 0x8060 function 0)"),
+            // 0x05 to the profile list is not the 0x02 of a list that was never written.
+            ((feature::ONBOARD_PROFILES, 5), "reading the profile list (HID++ 0x8100 function 5)"),
+            ((feature::ONBOARD_PROFILES, 2), "checking its onboard mode (HID++ 0x8100 function 2)"),
+            ((feature::ONBOARD_PROFILES, 4), "reading the active profile (HID++ 0x8100 function 4)"),
+        ];
+        for (request, step) in cases {
+            for receiver in [false, true] {
+                let mut sim = g502_x();
+                sim.refused.insert(request, 0x05);
+                let (fake, sim) = sim_transport(sim, None);
+                let written = fake.written.clone();
+                let dev = if receiver {
+                    HidppDevice::behind_receiver(fake, None, 1, true)
+                } else {
+                    HidppDevice::new(fake, models::WIRED_INDEX, true)
+                };
+                let failure = MouseTask::open(dev.unwrap(), model_of(G502_X_WIRELESS), true).err().unwrap();
+                assert!(matches!(failure.error, Error::Hidpp(HidppErrorCode(0x05))), "the error stays as it came");
+                let text = format!("the mouse rejected the command: Logitech internal error (0x05), while {step}");
+                assert_eq!(failure.to_string(), text);
+
+                assert_only_reads(&written, SIM_FEATURES);
+                let mouse = sim.lock().unwrap();
+                assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+                let transcript = crate::replay::Transcript::from_json(&failure.transcript).unwrap();
+                assert_eq!(transcript.access, crate::replay::Access::ReadOnly);
+                assert_eq!(transcript.slot, receiver.then_some(1));
+                let last = transcript.events.last().unwrap().bytes().unwrap();
+                assert_eq!((last[2], last[3] as usize, last[5]), (0xFF, position(request.0), 0x05));
+            }
+        }
+        forget_test_files();
+    }
+
+    /// An error that is not a HID++ one keeps its kind, whatever the read: the mouse is asleep, not without a name.
+    #[test]
+    fn a_mouse_that_falls_asleep_during_an_optional_read_is_asleep() {
+        let fake = FakeDevice::new(|request| {
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            match (SIM_FEATURES[index], function) {
+                (feature::ROOT, 1) => vec![reply(request, &[4, 2, request[6]])],
+                (feature::ROOT, _) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![reply(request, &[position(id) as u8])]
+                }
+                (feature::DEVICE_NAME, _) => vec![crate::hidpp::tests::receiver_error(request, 0x09)],
+                _ => vec![reply(request, &[1, 3, 1, 5, 2, 11, 16, 0, 255, 0x0A])],
+            }
+        });
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let failure = MouseTask::open(dev, model_of(G502_X_WIRELESS), true).err().unwrap();
+        assert!(matches!(failure.error, Error::Unreachable));
+        assert_eq!(failure.step, Some("reading its name"));
     }
 
     const PRO_2: u16 = 0xC09A;
@@ -4434,7 +4684,8 @@ mod tests {
         // It was opened, then the other program took it while PeriHub read it.
         let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
         busy.store(true, Ordering::SeqCst);
-        assert!(matches!(MouseTask::open(dev, model_of(G604), true), Err(Error::InUse)));
+        let opened = MouseTask::open(dev, model_of(G604), true);
+        assert!(matches!(opened, Err(OpenFailure { error: Error::InUse, .. })));
         // The next pass of the manager opens it again: still taken.
         assert!(matches!(HidppDevice::over_bluetooth(connect(), true), Err(Error::InUse)));
         // The other program is closed.
