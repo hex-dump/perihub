@@ -178,9 +178,6 @@ App-Profile
 @739e465d The G502 HERO is tested on Windows and o
 Die G502 HERO ist unter Windows und unter Linux getestet. Nutzer haben die G502 X Wireless (mit Kabel) und die G300 an ihren eigenen Mäusen unter Windows bestätigt; unter Linux hat bei keiner von beiden bisher jemand gespeichert.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213-Prodigy-Tastatur</a>
-
 @9ff98a9d Switching from G HUB
 Von G HUB wechseln
 
@@ -346,8 +343,8 @@ Ich besitze ein Razer-Gerät. Wie kann ich helfen?
 @01a4c9ff Install PeriHub, open Test my device and
 Installiere PeriHub, öffne Test my device und sende den Bericht. Er liest nur dein Gerät, und ein Bericht zählt für alle mit diesem Modell.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Eine kostenlose Open-Source-Alternative zu SteelSeries GG für Windows und Linux
+@482612f6 SteelSeries GG alternative for Windows and Linux
+Alternative zu SteelSeries GG für Windows und Linux
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub unterstützt die <b>SteelSeries Apex 3 TKL</b> vollständig: Beleuchtung, Helligkeit, Tastenbelegung und Makros, auf echter Hardware getestet. Andere SteelSeries-Tastaturen und -Mäuse werden erkannt, mit den unten genannten Grenzen.
@@ -577,8 +574,8 @@ Gelesen, und die aktive DPI lässt sich ändern.
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Alle Geräte</a>
 
-@ad7c10f0 A free, open-source G HUB alternative fo
-Eine kostenlose Open-Source-Alternative zu G&nbsp;HUB für Windows und Linux
+@73210c45 G HUB alternative for Windows and Linux
+Alternative zu G HUB für Windows und Linux
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub ändert DPI, Tasten, Beleuchtung und Makros bei unterstützten <b>Logitech-G-Mäusen</b> und speichert sie in der Maus, sodass sie auch bei geschlossenem PeriHub weiter gelten. Ohne Konto und ohne Telemetrie.
@@ -592,34 +589,20 @@ Logitech-Geräte in PeriHub
 @2f1451d2 Each Logitech model has its own page wit
 Jedes Logitech-Modell hat eine eigene Seite, auf der steht, was PeriHub daran liest und ändert.
 
-@d783618e Supported 3
-<span class="led ok" aria-hidden="true"></span>Unterstützt <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Auf echter Hardware getestet.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Hängt von der Maus ab <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Richtet sich nach dem Speicherformat, das jede Maus meldet.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Unterstützt <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Ein Nutzer hat die G213-Prodigy-Tastatur unter Windows bestätigt, in <a href="https://github.com/hex-dump/perihub/issues/232">Issue #232</a>. PeriHub sendet ihre Beleuchtung: eine Farbe für die ganze Tastatur oder für jede ihrer fünf Zonen, aus, Atmen, Farbwechsel und Wellen, mit Dauer und Helligkeit der Effekte. Die Tastatur kann ihre Beleuchtung nicht zurückmelden, und PeriHub speichert nichts in ihr: Nach dem Abziehen hat sie wieder ihre eigene Beleuchtung. Unter Linux öffnet PeriHub sie noch nicht.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Experimentell <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Erkannt, noch hat es niemand ausprobiert.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Geräte an einem Logi-Bolt- oder Unifying-Empfänger (MX Master, MX Anywhere, MX Keys) bekommen eine Seite mit Akku und DPI; nur die DPI von Geräten ohne Onboard-Speicher lassen sich ändern.
-@c7144b19 Read-only 3
-<span class="led ro" aria-hidden="true"></span>Nur lesend <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Angezeigt, nichts geändert.
 
@@ -1150,3 +1133,12 @@ Diese Hardware-ID passt zu mehr als einem Eintrag der Liste.
 
 @5092aed7 
 Diese Hardware-ID ist in der Geräteliste als mehrfach verwendet markiert.
+
+@find-model
+Modell suchen
+
+@no-model
+Kein Modell gefunden
+
+@free-label
+Kostenlos und quelloffen

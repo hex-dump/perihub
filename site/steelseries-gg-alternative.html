@@ -54,8 +54,9 @@
         </div>
         <div class="hero-cols">
           <div class="alt-text">
-            <h1>A free, open-source SteelSeries GG alternative for Windows and Linux</h1>
+            <h1>SteelSeries GG alternative for Windows and Linux</h1>
             <p class="lead">PeriHub fully supports the <b>SteelSeries Apex 3 TKL</b>: lighting, brightness, key remapping and macros, tested on real hardware. Other SteelSeries keyboards and mice are recognized, with the limits below.</p>
+            <div class="brand-next"><a class="brand-jump" href="#models">%%FIND_MODEL%%</a><span>%%FREE_LABEL%%</span></div>
             <!--include get-->
           </div>
           <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/keyboard-lighting.png" width="1160" height="780" alt="PeriHub showing the lighting zones of a SteelSeries Apex 3 TKL"><figcaption>Apex 3 TKL: lighting</figcaption></figure>
@@ -68,36 +69,37 @@
           <h2>SteelSeries devices in PeriHub</h2>
           <p>Each model has its own page with what PeriHub reads and changes on it.</p>
         </div>
+        <div class="brand-filter" hidden>
+          <label for="brand-query" class="finder-label">%%FIND_MODEL%%</label>
+          <input type="search" id="brand-query" class="finder-input" placeholder="Apex 3 TKL" autocomplete="off" spellcheck="false">
+          <p role="status" class="finder-status" data-empty="%%NO_MODEL%%"></p>
+          <p class="brand-fallback" hidden><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></p>
+        </div>
         <ol class="levels" role="list">
           <li class="level lv-ok">
-            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">3</span></h3>
+            <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
+            <span class="brand-total">%%TOTAL_SUPPORTED%%</span>
             <p class="level-means">Tested on real hardware.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/steelseries-apex-3-tkl.html">Apex 3 TKL</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-apex-pro.html">Apex Pro</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-rival-700-rival-710.html">Rival 700 / Rival 710</a></li>
+              %%LIST_SUPPORTED%%
             </ul>
             <p class="level-note">The Apex 3 TKL is tested on Windows and on Linux; users confirmed the Apex Pro and the Rival 700 / Rival 710 on Windows.</p>
           </li>
           <li class="level lv-test">
             <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
+            <span class="brand-total">%%TOTAL_EXPERIMENTAL%%</span>
             <p class="level-means">Nobody has tried them yet.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/steelseries-apex-7.html">Apex 7</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-apex-7-tkl.html">Apex 7 TKL</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-apex-5.html">Apex 5</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-aerox-3.html">Aerox 3</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-prime.html">Prime</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-rival-3.html">Rival 3</a></li>
-              <li><a href="%%ROOT%%devices/steelseries-sensei-ten.html">Sensei TEN</a></li>
+              %%LIST_EXPERIMENTAL%%
             </ul>
             <p class="level-note">The Apex 7, 7 TKL and 5 can have their brightness changed, plus one colour and a display picture sent without saving. The other 32 SteelSeries mice (Rival, Sensei, Aerox, Prime, Kana, Kinzu) cannot report their settings, so DPI, polling rate and colours are sent one at a time and never saved.</p>
           </li>
           <li class="level lv-ro">
             <h3><span class="led ro" aria-hidden="true"></span>Recognized</h3>
+            <span class="brand-total">%%TOTAL_RECOGNIZED%%</span>
             <p class="level-means">PeriHub sends it nothing yet.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/steelseries-apex-3.html">Apex 3</a></li>
+              %%LIST_RECOGNIZED%%
             </ul>
           </li>
         </ol>

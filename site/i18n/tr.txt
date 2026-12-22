@@ -178,9 +178,6 @@ Uygulama profilleri
 @739e465d The G502 HERO is tested on Windows and o
 G502 HERO, Windows'ta ve Linux'ta test edildi. Kullanıcılar G502 X Wireless'ı (kablosuyla) ve G300'ü kendi farelerinde Windows'ta doğruladı; Linux'ta henüz hiç kimse ikisine de kayıt yapmadı.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy klavye</a>
-
 @9ff98a9d Switching from G HUB
 G HUB'dan geçiş
 
@@ -346,8 +343,8 @@ Bir Razer cihazım var. Nasıl yardım edebilirim?
 @01a4c9ff Install PeriHub, open Test my device and
 PeriHub'ı kurun, Test my device seçeneğini açın ve raporu gönderin. Yalnızca cihazınızı okur ve tek bir rapor, o modele sahip herkes için geçerli olur.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Windows ve Linux için ücretsiz, açık kaynaklı bir SteelSeries GG alternatifi
+@482612f6 SteelSeries GG alternative for Windows and Linux
+SteelSeries GG alternatifi, Windows ve Linux için
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub, <b>SteelSeries Apex 3 TKL</b>'yi tam olarak destekler: aydınlatma, parlaklık, tuş atama ve makrolar, gerçek donanımda test edildi. Diğer SteelSeries klavyeleri ve fareleri tanınır, aşağıdaki sınırlarla.
@@ -577,8 +574,8 @@ Okunur ve kullanımdaki DPI değiştirilebilir.
 @435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tüm cihazlar</a>
 
-@ad7c10f0 A free, open-source G&nbsp;HUB alternati
-Windows ve Linux için ücretsiz, açık kaynaklı bir G&nbsp;HUB alternatifi
+@73210c45 G HUB alternative for Windows and Linux
+G HUB alternatifi, Windows ve Linux için
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub, desteklenen <b>Logitech G farelerde</b> DPI'ı, tuşları, aydınlatmayı ve makroları değiştirir ve bunları farenin içine kaydeder; bu yüzden PeriHub kapalıyken de geçerli kalır. Hesap yok, telemetri yok.
@@ -592,34 +589,20 @@ PeriHub'daki Logitech cihazları
 @2f1451d2 Each Logitech model has its own page wit
 Her Logitech modelinin, PeriHub'ın onda neleri okuyup neleri değiştirdiğini gösteren kendi sayfası vardır.
 
-@d783618e <span class="led ok" aria-hidden="true">
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Gerçek donanımda test edildi.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Fareye bağlı <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Her farenin bildirdiği bellek biçimine göre belirlenir.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Bir kullanıcı G213 Prodigy klavyeyi Windows'ta doğruladı (<a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>). PeriHub aydınlatmasını gönderir: tüm klavye veya beş bölgesinin her biri için bir renk, kapalı, nefes alma, renk döngüsü ve dalgalar, efektlerin süresi ve parlaklığıyla birlikte. Klavye aydınlatmasını geri bildiremez ve PeriHub ona hiçbir şey kaydetmez: fişten çekildiğinde kendi aydınlatmasına döner. PeriHub onu Linux'ta henüz açmaz.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Deneysel <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Tanınıyor, henüz kimse denemedi.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Logi Bolt veya Unifying alıcısındaki cihazlar (MX Master, MX Anywhere, MX Keys) pil ve DPI içeren bir sayfa alır; yalnızca cihaz içi belleği olmayanların DPI'ı değiştirilebilir.
-@c7144b19 <span class="led ro" aria-hidden="true">
-<span class="led ro" aria-hidden="true"></span>Salt okunur <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Gösterilir, hiçbir şey değişmez.
 
@@ -811,3 +794,12 @@ G502 HERO faremin DPI'ı neden başka bir değere dönüyor?
 
 @edc4fa8a The level in use and the default level o
 Kullanılan seviye ile profilin varsayılan seviyesi farklı olabilir ve DPI Shift tuşu seviyeyi yalnızca basılı tuttuğunuz sürece değiştirir. Varsayılan seviyeyi ayarlayın, kaydedin ve kontrol etmek için fareyi yeniden bağlayın. DPI yalnızca bir oyun açıldığında değişiyorsa otomatik profil geçişine ve oyunun ayarlarına bakın.
+
+@find-model
+Modelini bul
+
+@no-model
+Model bulunamadı
+
+@free-label
+Ücretsiz ve açık kaynaklı

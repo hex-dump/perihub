@@ -178,9 +178,6 @@ Profils par application
 @739e465d The G502 HERO is tested on Windows and o
 La G502 HERO est testée sous Windows et sous Linux. Des utilisateurs ont confirmé la G502 X Wireless (avec son câble) et la G300 sur leurs propres souris, sous Windows ; sous Linux, personne n'a encore enregistré sur l'une ou l'autre.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">Clavier G213 Prodigy</a>
-
 @9ff98a9d Switching from G HUB
 Passer de G HUB à PeriHub
 
@@ -346,8 +343,8 @@ Je possède un appareil Razer. Comment aider ?
 @01a4c9ff Install PeriHub, open Test my device and
 Installez PeriHub, ouvrez Test my device et envoyez le rapport. Il ne fait que lire votre appareil, et un seul rapport compte pour tous ceux qui ont ce modèle.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Une alternative à SteelSeries GG gratuite et open source, pour Windows et Linux
+@482612f6 SteelSeries GG alternative for Windows and Linux
+Alternative à SteelSeries GG pour Windows et Linux
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub prend entièrement en charge le <b>SteelSeries Apex 3 TKL</b> : éclairage, luminosité, réassignation des touches et macros, testés sur du matériel réel. Les autres claviers et souris SteelSeries sont reconnus, avec les limites indiquées ci-dessous.
@@ -577,8 +574,8 @@ Lus, et les DPI en cours peuvent être modifiés.
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tous les appareils</a>
 
-@ad7c10f0 A free, open-source G HUB alternative fo
-Une alternative à G&nbsp;HUB gratuite et open source, pour Windows et Linux
+@73210c45 G HUB alternative for Windows and Linux
+Alternative à G HUB pour Windows et Linux
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub modifie les DPI, les boutons, l'éclairage et les macros des <b>souris Logitech G</b> prises en charge et les enregistre dans la souris, si bien qu'ils continuent de s'appliquer quand PeriHub est fermé. Sans compte et sans télémétrie.
@@ -592,34 +589,20 @@ Appareils Logitech dans PeriHub
 @2f1451d2 Each Logitech model has its own page wit
 Chaque modèle Logitech a sa propre page, avec ce que PeriHub lit et modifie sur l'appareil.
 
-@d783618e Supported 3
-<span class="led ok" aria-hidden="true"></span>Pris en charge <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Testés sur du matériel réel.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Dépend de la souris <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Déterminé par le format de mémoire que chaque souris indique.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Pris en charge <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Un utilisateur a confirmé le clavier G213 Prodigy sous Windows, dans l'<a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>. PeriHub envoie son éclairage : une couleur pour tout le clavier ou pour chacune de ses cinq zones, éteint, respiration, cycle de couleurs et vagues, avec la durée et la luminosité des effets. Le clavier ne peut pas renvoyer son éclairage et PeriHub n'y enregistre rien : une fois débranché, il retrouve son propre éclairage. PeriHub ne l'ouvre pas encore sous Linux.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Expérimentaux <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Reconnus, personne ne les a encore essayés.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Les appareils sur un récepteur Logi Bolt ou Unifying (MX Master, MX Anywhere, MX Keys) ont une page avec la batterie et les DPI ; seuls les DPI de ceux qui n'ont pas de mémoire embarquée peuvent être modifiés.
-@c7144b19 Read-only 3
-<span class="led ro" aria-hidden="true"></span>Lecture seule <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Affichés, rien n'est modifié.
 
@@ -811,3 +794,12 @@ Pourquoi les DPI de ma G502 HERO reviennent-ils à une autre valeur ?
 
 @edc4fa8a The level in use and the default level o
 Le niveau utilisé et le niveau par défaut du profil peuvent être différents, et le bouton DPI Shift ne change le niveau que tant que vous le maintenez. Réglez le niveau par défaut, enregistrez-le, puis rebranchez la souris pour vérifier. Si les DPI changent seulement au lancement d'un jeu, regardez le changement automatique de profil et les réglages du jeu.
+
+@find-model
+Rechercher votre modèle
+
+@no-model
+Aucun modèle trouvé
+
+@free-label
+Gratuit et open source

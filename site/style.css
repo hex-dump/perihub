@@ -1045,3 +1045,16 @@ main:not(.home main) { overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .test-pad, .btn-tile, .mod-tile, .state-badge, .chip-btn { border-color: CanvasText; }
 }
+
+.brand-jump { display: inline-block; padding-block: var(--space-2); }
+.brand-filter { margin-bottom: var(--space-4); }
+.brand-filter ~ .levels .level h3 { display: inline-flex; }
+.brand-total { margin-left: .4ch; color: var(--muted); font-variant-numeric: tabular-nums; }
+.brand-filter ~ .levels .models a { white-space: normal; overflow-wrap: anywhere; padding-block: .55rem; }
+.brand-next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); }
+.brand-next span { color: var(--muted); font-size: .9rem; }
+.brand-filter.filtering ~ .levels .level { display: flex; flex-direction: column; align-items: flex-start; }
+.brand-filter.filtering ~ .levels .brand-total,
+.brand-filter.filtering ~ .levels .level-note { display: none; }
+.brand-filter.filtering ~ .levels .models { order: -1; }
+.brand-filter.filtering ~ .levels .models a { font-size: 1rem; text-decoration: underline; text-underline-offset: .2em; }

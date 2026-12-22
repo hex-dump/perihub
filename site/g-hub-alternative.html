@@ -62,8 +62,9 @@
         </div>
         <div class="hero-cols">
           <div class="alt-text">
-            <h1>A free, open-source G&nbsp;HUB alternative for Windows and Linux</h1>
+            <h1>G&nbsp;HUB alternative for Windows and Linux</h1>
             <p class="lead">PeriHub changes DPI, buttons, lighting and macros on supported <b>Logitech G mice</b> and saves them in the mouse, so they keep working with PeriHub closed. No account and no telemetry.</p>
+            <div class="brand-next"><a class="brand-jump" href="#models">%%FIND_MODEL%%</a><span>%%FREE_LABEL%%</span></div>
             <!--include get-->
           </div>
           <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/mouse-dpi.png" width="1160" height="780" alt="PeriHub showing the five onboard profiles of a Logitech G502 HERO and its DPI levels"><figcaption>G502 HERO: profiles and DPI levels</figcaption></figure>
@@ -76,54 +77,47 @@
           <h2>Logitech devices in PeriHub</h2>
           <p>Each Logitech model has its own page with what PeriHub reads and changes on it.</p>
         </div>
+        <div class="brand-filter" hidden>
+          <label for="brand-query" class="finder-label">%%FIND_MODEL%%</label>
+          <input type="search" id="brand-query" class="finder-input" placeholder="G502 HERO" autocomplete="off" spellcheck="false">
+          <p role="status" class="finder-status" data-empty="%%NO_MODEL%%"></p>
+          <p class="brand-fallback" hidden><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></p>
+        </div>
         <ol class="levels" role="list">
           <li class="level lv-ok">
-            <h3><span class="led ok" aria-hidden="true"></span>Supported <span class="count">4</span></h3>
+            <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
+            <span class="brand-total">%%TOTAL_SUPPORTED%%</span>
             <p class="level-means">Tested on real hardware.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy keyboard</a></li>
+              %%LIST_SUPPORTED%%
             </ul>
             <p class="level-note">The G502 HERO is tested on Windows and on Linux. Users confirmed the G502 X Wireless (with its cable) and the G300 on their own mice, on Windows; nobody has saved to either on Linux yet.</p>
             <p class="level-note">A user confirmed the G213 Prodigy keyboard on Windows, in <a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>. PeriHub sends its lighting: one colour for the whole keyboard or for each of its five areas, off, breathing, colour cycle and waves, with the time and brightness of the effects. The keyboard cannot report its lighting back and PeriHub stores nothing in it: unplug it to get its own lighting again. PeriHub does not open it on Linux yet.</p>
           </li>
           <li class="level lv-dep">
-            <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse <span class="count">29</span></h3>
+            <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse</h3>
+            <span class="brand-total">%%TOTAL_BY_MEMORY_FORMAT%%</span>
             <p class="level-means">Set by the memory format each mouse reports.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/logitech-g-pro.html">G Pro</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g-pro-x-superlight.html">G Pro X Superlight</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g403.html">G403</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g703.html">G703</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g903-hero.html">G903 HERO</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g305.html">G305</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g604.html#setup">G604</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g502-x-plus.html">G502 X PLUS</a></li>
+              %%LIST_BY_MEMORY_FORMAT%%
             </ul>
             <p class="level-note">A format already tested on another mouse counts as supported, such as the G502 X PLUS's format 5. A format PeriHub can write but nobody has tried is experimental, and newer formats stay read-only.</p>
           </li>
           <li class="level lv-test">
-            <h3><span class="led test" aria-hidden="true"></span>Experimental <span class="count">6</span></h3>
+            <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
+            <span class="brand-total">%%TOTAL_EXPERIMENTAL%%</span>
             <p class="level-means">Recognized, nobody has tried it yet.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/logitech-g600.html">G600</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g500s.html">G500s</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g700s.html">G700s</a></li>
-              <li><a href="%%ROOT%%devices/logitech-lightspeed-receiver.html">LIGHTSPEED receiver</a></li>
-              <li><a href="%%ROOT%%devices/logitech-logi-bolt-receiver.html">Logi Bolt receiver</a></li>
-              <li><a href="%%ROOT%%devices/logitech-unifying-receiver.html">Unifying receiver</a></li>
+              %%LIST_EXPERIMENTAL%%
             </ul>
             <p class="level-note">Devices on a Logi Bolt or Unifying receiver (MX Master, MX Anywhere, MX Keys) get a page with battery and DPI; only the DPI of those without onboard memory can be changed.</p>
           </li>
           <li class="level lv-ro">
-            <h3><span class="led ro" aria-hidden="true"></span>Read-only <span class="count">3</span></h3>
+            <h3><span class="led ro" aria-hidden="true"></span>Read-only</h3>
+            <span class="brand-total">%%TOTAL_READ_ONLY%%</span>
             <p class="level-means">Shown, nothing changed.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/logitech-g9.html">G9</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g500.html">G500</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g700.html">G700</a></li>
+              %%LIST_READ_ONLY%%
             </ul>
           </li>
         </ol>

@@ -256,3 +256,42 @@ if (languages) {
     }
   });
 }
+
+// Keep every model link accessible when JavaScript is unavailable.
+(function () {
+  const box = document.querySelector(".brand-filter");
+  if (!box) return;
+  const input = box.querySelector("input");
+  const status = box.querySelector("[role=status]");
+  const fallback = box.querySelector(".brand-fallback");
+  const normalize = (s) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const groups = [...document.querySelectorAll("#models .level")].map((group) => ({
+    group,
+    count: group.querySelector(".brand-total"),
+    models: [...group.querySelectorAll("[data-names]")].map((el) => ({
+      el, names: el.dataset.names.split("|").map(normalize),
+    })),
+  }));
+  const size = groups.reduce((sum, group) => sum + group.models.length, 0);
+  function filter() {
+    const query = normalize(input.value);
+    let total = 0;
+    for (const { group, count, models } of groups) {
+      let matches = 0;
+      for (const { el, names } of models) {
+        el.hidden = !names.some((name) => name.includes(query));
+        if (!el.hidden) matches++;
+      }
+      group.hidden = !matches;
+      count.textContent = matches;
+      total += matches;
+    }
+    box.classList.toggle("filtering", Boolean(query));
+    fallback.hidden = total > 0;
+    status.textContent = !query ? "" : total ? total + " / " + size : status.dataset.empty;
+  }
+  input.addEventListener("input", filter);
+  window.addEventListener("pageshow", filter);
+  box.hidden = false;
+  filter();
+})();

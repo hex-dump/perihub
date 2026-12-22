@@ -178,9 +178,6 @@ Profile dla aplikacji
 @739e465d The G502 HERO is tested on Windows and o
 G502 HERO jest przetestowany w Windows i w Linuksie. Użytkownicy potwierdzili G502 X Wireless (z kablem) i G300 na własnych myszach, w Windows; w Linuksie nikt jeszcze nie zapisał ustawień w żadnej z nich.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">Klawiatura G213 Prodigy</a>
-
 @9ff98a9d Switching from G HUB
 Przejście z G HUB
 
@@ -346,8 +343,8 @@ Mam urządzenie Razer. Jak mogę pomóc?
 @01a4c9ff Install PeriHub, open Test my device and
 Zainstaluj PeriHub, otwórz Test my device i wyślij raport. Odczytuje tylko twoje urządzenie, a jeden raport liczy się dla wszystkich, którzy mają ten model.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Darmowa alternatywa dla SteelSeries GG open source, na Windows i Linuksa
+@482612f6 SteelSeries GG alternative for Windows and Linux
+Alternatywa dla SteelSeries GG na Windows i Linuksa
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub w pełni obsługuje <b>SteelSeries Apex 3 TKL</b>: podświetlenie, jasność, zmianę przypisań klawiszy i makra, przetestowane na prawdziwym sprzęcie. Inne klawiatury i myszy SteelSeries są rozpoznawane, z ograniczeniami opisanymi niżej.
@@ -577,8 +574,8 @@ Odczyt, a aktualne DPI można zmienić.
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Wszystkie urządzenia</a>
 
-@ad7c10f0 A free, open-source G HUB alternative fo
-Darmowa alternatywa dla G&nbsp;HUB open source na Windows i Linuksa
+@73210c45 G HUB alternative for Windows and Linux
+Alternatywa dla G HUB na Windows i Linuksa
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub zmienia DPI, przyciski, podświetlenie i makra w obsługiwanych <b>myszach Logitech G</b> i zapisuje je w myszy, więc działają także przy zamkniętym PeriHub. Bez konta i bez telemetrii.
@@ -592,34 +589,20 @@ Urządzenia Logitech w PeriHub
 @2f1451d2 Each Logitech model has its own page wit
 Każdy model Logitech ma własną stronę z informacją, co PeriHub w nim odczytuje i zmienia.
 
-@d783618e Supported 3
-<span class="led ok" aria-hidden="true"></span>Obsługiwane <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Przetestowane na prawdziwym sprzęcie.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Zależy od myszy <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Wynika z formatu pamięci, który zgłasza każda mysz.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Obsługiwane <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Użytkownik potwierdził klawiaturę G213 Prodigy w systemie Windows, w <a href="https://github.com/hex-dump/perihub/issues/232">zgłoszeniu #232</a>. PeriHub wysyła jej podświetlenie: jeden kolor dla całej klawiatury lub dla każdej z pięciu stref, wyłączenie, oddychanie, cykl kolorów i fale, z czasem i jasnością efektów. Klawiatura nie potrafi odesłać swojego podświetlenia, a PeriHub nic w niej nie zapisuje: po odłączeniu wraca jej własne podświetlenie. W Linuksie PeriHub jeszcze jej nie otwiera.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Eksperymentalne <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Rozpoznane, nikt jeszcze ich nie wypróbował.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Urządzenia podłączone przez odbiornik Logi Bolt lub Unifying (MX Master, MX Anywhere, MX Keys) dostają stronę z baterią i DPI; zmienić można tylko DPI tych, które nie mają pamięci wbudowanej.
-@c7144b19 Read-only 3
-<span class="led ro" aria-hidden="true"></span>Tylko do odczytu <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Pokazane, nic nie jest zmieniane.
 
@@ -1150,3 +1133,12 @@ Ten identyfikator sprzętu pasuje do więcej niż jednej pozycji na liście.
 
 @5092aed7 
 Ten identyfikator sprzętu jest oznaczony na liście urządzeń jako używany wielokrotnie.
+
+@find-model
+Znajdź swój model
+
+@no-model
+Nie znaleziono modelu
+
+@free-label
+Bezpłatne i otwarte oprogramowanie
