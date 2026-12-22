@@ -68,13 +68,16 @@
 
   async function turnOff() {
     confirmWorks = false;
+    sendColor.cancel();
     await run(t("devices.corsair.giving", { noun }), () => api.corsairLightingOff(info!.product_id));
   }
 
   const sendColor = debounce((value: string) => {
-    api.corsairSetLighting(info!.product_id, value).catch((e) => (error = errorText(e)));
+    // Unplugged, or given back to its own lighting, in the meantime.
+    if (!info || !on) return;
+    api.corsairSetLighting(info.product_id, value).catch((e) => (error = errorText(e)));
   }, 150);
-  onDestroy(() => sendColor.cancel());
+  onDestroy(() => sendColor.flush());
 
   function pick(value: string) {
     color = value;

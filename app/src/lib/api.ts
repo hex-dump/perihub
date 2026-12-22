@@ -1650,12 +1650,23 @@ export function debounce<A extends unknown[]>(
   ms: number,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: A | undefined;
   const call = (...args: A) => {
     clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), ms);
+    pending = args;
+    timer = setTimeout(call.flush, ms);
   };
-  /** Cancels the pending call (e.g. when the component is destroyed). */
-  call.cancel = () => clearTimeout(timer);
+  /** Drops the pending call (e.g. a preview, when the component is destroyed). */
+  call.cancel = () => {
+    clearTimeout(timer);
+    pending = undefined;
+  };
+  /** Makes the pending call now, if there is one (e.g. a save, when the component is destroyed). */
+  call.flush = () => {
+    const args = pending;
+    call.cancel();
+    if (args) fn(...args);
+  };
   return call;
 }
 

@@ -114,6 +114,21 @@ describe("a Corsair mouse", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
   });
 
+  it("sends the last colour picked when the page is left, but not once the lighting is off", async () => {
+    const lit = { ...info, lighting: "#ff6a00" };
+    const page = render(CorsairDevice, { props: { info: lit, error: null } });
+    const pick = (value: string) => fireEvent.input(document.querySelector("input[type=color]")!, { target: { value } });
+    await pick("#00ff00");
+    page.unmount();
+    expect(api.corsairSetLighting).toHaveBeenCalledExactlyOnceWith(0x1b70, "#00ff00");
+
+    const again = render(CorsairDevice, { props: { info: lit, error: null } });
+    await pick("#0000ff");
+    await again.rerender({ info, error: null });
+    again.unmount();
+    expect(api.corsairSetLighting).toHaveBeenCalledOnce();
+  });
+
   it("offers no lighting on a mouse without LEDs", () => {
     render(CorsairDevice, { props: { info: { ...info, model: "SABRE V2 PRO", leds: 0 }, error: null } });
     expect(screen.queryByRole("button", { name: "Try experimental lighting…" })).toBeNull();
