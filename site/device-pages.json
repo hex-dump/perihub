@@ -235,7 +235,7 @@
         {
           "issue": 363,
           "where": "PeriHub 0.15.0 and 0.17.0 on Windows, LIGHTSPEED receiver",
-          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0; with 0.17.0 all five checks passed."
+          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0; with 0.17.0 all five checks passed. <a href=\"../field-reports.html#g305\">Follow all five save checks</a>."
         }
       ]
     },
@@ -481,7 +481,7 @@
         {
           "issue": 320,
           "where": "Windows, wired USB",
-          "text": "A tester confirmed writing and reading back onboard DPI, restoring the original setting and timed undo in one session. This test did not verify lighting or persistence after reconnecting."
+          "text": "A tester confirmed writing and reading back onboard DPI, restoring the original setting and timed undo in one session. This test did not verify lighting or persistence after reconnecting. <a href=\"../field-reports.html#scimitar\">Compare undo with a reconnect test</a>."
         }
       ]
     },
@@ -530,7 +530,7 @@
         {
           "issue": 43,
           "where": "PeriHub 0.13.0 on Windows, Bluetooth",
-          "text": "72 writes sent, none refused; the tester confirmed the settings took effect. Profile enable/disable was not tested."
+          "text": "72 writes sent, none refused; the tester confirmed the settings took effect. Profile enable/disable was not tested. <a href=\"../field-reports.html#g604\">See how Bluetooth affected the test</a>."
         }
       ]
     },
