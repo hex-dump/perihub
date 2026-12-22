@@ -471,10 +471,26 @@ class SiteBuildPhase5Test(unittest.TestCase):
                 self.assertEqual(article["inLanguage"], lang)
                 if lang != "en":
                     self.assertNotIn("What happens after you save a mouse profile?", article["headline"])
-            for rel in ("privacy.html", "tools.html"):
+            for rel in ("privacy.html", "press.html"):
                 text = (out / rel).read_text()
                 self.assertEqual(re.findall(r'property="og:locale" content="([^"]+)"', text), ["en_US"])
                 self.assertEqual(re.findall(r'property="og:locale:alternate"', text), [])
+            for rel, lang, alts in (
+                ("tools.html", "en", ["de_DE", "pl_PL"]),
+                ("de/werkzeuge.html", "de", ["en_US", "pl_PL"]),
+                ("pl/narzedzia.html", "pl", ["en_US", "de_DE"]),
+                ("de/maus-polling-rate-test.html", "de", ["en_US", "pl_PL"]),
+                ("pl/test-polling-rate-myszy.html", "pl", ["en_US", "de_DE"]),
+            ):
+                text = (out / rel).read_text()
+                self.assertEqual(
+                    re.findall(r'property="og:locale" content="([^"]+)"', text),
+                    [self.build.OG_LOCALES[lang]],
+                )
+                self.assertEqual(
+                    re.findall(r'property="og:locale:alternate" content="([^"]+)"', text),
+                    alts,
+                )
 
 
 if __name__ == "__main__":
