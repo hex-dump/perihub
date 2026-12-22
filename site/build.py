@@ -223,13 +223,13 @@ TOOLS = [
             "Measure browser mouse event rate with duration, variability and caveats. Estimates browser events only, "
             "not raw USB hardware polling rate."
         ),
-        "summary": "Timed estimate of mouse events received by the browser, with variability, pause exclusion and method caveats.",
-        "meta": "Use a mouse and keep the pointer moving throughout the test.",
+        "summary": "See how many mouse events per second reach the browser.",
+        "meta": "Keep the mouse moving for three seconds.",
         "scripts": ["polling-rate-tester.js"],
         "flag": "TOOL_POLLING",
     },
 ]
-DISABLED_TOOLS: set[str] = {"mouse-polling-rate-tester.html"}
+DISABLED_TOOLS: set[str] = set()
 TOOL_PAGES = {t["page"]: t for t in TOOLS}
 SITE_SCRIPTS = (
     "main.js",
@@ -290,6 +290,20 @@ def lookup_data(search_models: list[dict]) -> str:
     ]
     labels = {key: value[0] for key, value in LEVELS.items()}
     return json.dumps({"models": payload, "labels": labels}, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+
+def web_application(name: str, description: str, path: str, language: str) -> dict:
+    return {
+        "@type": "WebApplication",
+        "name": f"PeriHub {name}",
+        "description": description,
+        "url": BASE_URL + path,
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any (modern browser)",
+        "inLanguage": language,
+        "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    }
 
 
 def device_tools(m: dict) -> str:
@@ -1282,6 +1296,20 @@ TRANSLATED = [
     "corsair-icue-alternative.html",
     "logitech-gaming-software-alternative.html",
 ]
+# The browser tools exist in English, and these also in the languages where people already look for them. A translated tool
+# has one more thing to give: the texts its script writes (script_texts).
+TRANSLATED_TOOLS = {page: codes for page, codes in {"usb-id-lookup.html": ("de", "pl")}.items() if page not in DISABLED_TOOLS}
+
+
+def languages_of(page: str) -> tuple:
+    return TRANSLATED_TOOLS.get(page, tuple(LANGS))
+
+
+def translated_into(code: str) -> list:
+    """The pages that exist in this language."""
+    return TRANSLATED + [page for page, codes in TRANSLATED_TOOLS.items() if code in codes]
+
+
 BLOCK_TAGS = "p|li|ul|ol|div|section|h[1-6]|details|summary|figure|figcaption|article|header|footer|nav|main|table|tr|td|th"
 # The pieces of text a translation replaces, each as (before, text, after): the text of a heading, paragraph, list item,
 # caption or button, and the attributes read aloud (alt, aria-label).
@@ -1294,6 +1322,11 @@ SEGMENTS = re.compile(
             r'(<a class="(?:skip|star)-link"[^>]*>)(.*?)(</a>)',
             r'(<button class="menu-button"[^>]*>.*?</svg>)([^<]+)(</button>)',
             r'(<button [^>]*class="copy"[^>]*>)(.*?)(</button>)',
+            r'(<label\b[^>]*>)([^<]+)(</label>)',
+            r'(<button type="(?:submit|button)" class="(?:btn|chip-btn)\b[^>]*>)([^<]+)(</button>)',
+            r'(<span class="small">)([^<]+)(</span>)',
+            r'(<div class="tool-back-links">)(.*?)(</div>)',
+            r'( placeholder=")([^"]+)(")',
             r'( alt=")([^"]+)(")',
             r'( aria-label=")([^"]+)(")',
         )
@@ -1345,10 +1378,10 @@ def translate_page(text: str, tr: dict, keep: set, disclaimer: str) -> tuple:
     def one(m: re.Match) -> str:
         before, inner, after = split_segment(m)
         plain = visible(inner)
+        if inner.strip() == "%%DISCLAIMER%%":  # before the next test, which takes a lone placeholder for nothing to translate
+            return before + disclaimer + after
         if plain in keep or not re.search(r"[^\W\d_]{2}", re.sub(r"%%\w+%%", "", plain)):
             return m.group(0)
-        if inner.strip() == "%%DISCLAIMER%%":
-            return before + disclaimer + after
         key = key_of(inner)
         used.add(key)
         if key not in tr:
@@ -1370,7 +1403,7 @@ def english_left(text: str) -> str:
 def alternates(page: str, slugs: dict) -> dict:
     """hreflang → site path, for the English page and its translations."""
     out = {"en": page}
-    for code in LANGS:
+    for code in languages_of(page):
         out[code] = f"{code.lower()}/{slugs[code][page]}"
     return out
 
@@ -1410,12 +1443,48 @@ def add_languages(text: str, code: str, page: str, slugs: dict, switch_label: st
         text = text.replace('class="copy" data-copy=', f'class="copy" data-copied="{esc(tr["copied"])}" data-selected="{esc(tr["selected"])}" data-copy=')
     text = re.sub(r'(<link rel="canonical" href="[^"]*">\n)', lambda m: m.group(1) + hreflang_links(page, slugs), text, count=1)
     switch = language_switch(code, page, slugs, switch_label)
-    text = re.sub(r'(<p class="crumbs">.*?</p>\n)', lambda m: m.group(1) + switch, text, count=1, flags=re.S)
+    if page in TRANSLATED_TOOLS:  # its breadcrumb is a list, and stands alone
+        text = re.sub(
+            r'( *<nav class="crumbs".*?</nav>\n)',
+            lambda m: f'        <div class="page-bar">\n{m.group(1)}{switch}        </div>\n',
+            text,
+            count=1,
+            flags=re.S,
+        )
+    else:
+        text = re.sub(r'(<p class="crumbs">.*?</p>\n)', lambda m: m.group(1) + switch, text, count=1, flags=re.S)
     if tr:
         english = posixpath.relpath(page, f"{code.lower()}")
         note = tr["note"].replace("%%EN%%", english)
         text = re.sub(r'(<p class="lead">.*?</p>\n)', lambda m: m.group(1) + f'        <div class="lang-note"><p>{note}</p></div>\n', text, count=1, flags=re.S)
     return text
+
+
+def script_texts() -> list:
+    """The English texts usb-id-lookup.js can write on the page: each t("…") of it, its labels, and what usb-id.js answers."""
+    lookup, parser = ((SITE / name).read_text() for name in ("usb-id-lookup.js", "usb-id.js"))
+    text = r'"((?:[^"\\]|\\.)*)"'
+    found = re.findall(rf"\bt\(\s*{text}", lookup)
+    for table in re.findall(r"const \w+_LABELS = \{(.*?)\n  \};", lookup, flags=re.S):
+        found += re.findall(rf"\w+: {text}", table)
+    found += re.findall(rf"(?:\blabel: |\breason: |[sS]haredReason = ){text}", parser)
+    return list(dict.fromkeys(json.loads(f'"{t}"') for t in found if t))
+
+
+def tool_strings(tr: dict, missing: list, used: set) -> str:
+    """The texts of the script in the language of `tr`, for the page."""
+    out = {}
+    for english in script_texts():
+        key = key_of(english)
+        used.add(key)
+        if key not in tr:
+            missing.append(f"@{key} {english}")
+        elif sorted(re.findall(r"\{\d\}", tr[key])) != sorted(re.findall(r"\{\d\}", english)):
+            missing.append(f"@{key} its {{0}} {{1}} are not those of: {english}")
+        elif tr[key] != english:
+            out[english] = tr[key]
+    data = json.dumps(out, ensure_ascii=False).replace("</", "<\\/")
+    return f'  <script type="application/json" id="usb-strings">{data}</script>\n'
 
 
 def hreflang_links(page: str, slugs: dict) -> str:
@@ -1614,6 +1683,7 @@ def check(
     brand_of: dict,
     release: dict | None = None,
     active_tools: list[dict] | None = None,
+    translated_tools: dict | None = None,
 ) -> None:
     problems = []
     scans = {}
@@ -1726,7 +1796,8 @@ def check(
             if rel in TOOL_PAGES or rel in ("index.html", "help-test.html"):
                 continue
             loaded_scripts = {posixpath.basename(s.partition("?")[0]) for s in scan.scripts}
-            if loaded_scripts != {"main.js"}:
+            of_tool = (translated_tools or {}).get(rel)
+            if loaded_scripts != {"main.js", *(TOOL_PAGES[of_tool]["scripts"] if of_tool else ())}:
                 problems.append(f"{rel}: unexpected extra scripts {sorted(loaded_scripts)}")
     for page in device_pages:
         if page not in scans:
@@ -1772,7 +1843,7 @@ def check(
             elif code != "x-default" and own not in alternates_of.get(target, {}).values():
                 problems.append(f"{target} does not list {rel} back")
     for rel in TOOL_PAGES:
-        if rel in alternates_of:
+        if rel in alternates_of and rel not in TRANSLATED_TOOLS:
             problems.append(f"{rel}: English-only tool page must not emit hreflang alternates")
     for rel in translated_pages:
         text = (out / rel).read_text()
@@ -1877,7 +1948,7 @@ def main() -> None:
         return {**values, "ROOT": root, "PAGE_URL": url, "PAGE_URL_SHORT": url.removeprefix("https://").rstrip("/"), **extra}
 
     languages = {code: load_language(code) for code in LANGS}
-    slugs = {code: {page: tr[f"slug {page}"] for page in TRANSLATED} for code, tr in languages.items()}
+    slugs = {code: {page: tr[f"slug {page}"] for page in translated_into(code)} for code, tr in languages.items()}
     wanted_models = [m for m in all_models if m["level"] not in ("supported", "recognized")]
     active_tools = enabled_tools()
     for page in SITE.glob("*.html"):
@@ -1894,19 +1965,7 @@ def main() -> None:
             trail, trail_ld = crumbs(trail_items)
             ld_nodes = [trail_ld]
             if not spec_tool.get("is_index"):
-                ld_nodes.append(
-                    {
-                        "@type": "WebApplication",
-                        "name": f"PeriHub {spec_tool['name']}",
-                        "description": spec_tool["description"],
-                        "url": BASE_URL + page.name,
-                        "applicationCategory": "UtilitiesApplication",
-                        "operatingSystem": "Any (modern browser)",
-                        "inLanguage": "en",
-                        "isAccessibleForFree": True,
-                        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-                    }
-                )
+                ld_nodes.append(web_application(spec_tool["name"], spec_tool["description"], page.name, "en"))
             extra = {
                 "TITLE": esc(spec_tool["title"]),
                 "DESCRIPTION": esc(spec_tool["description"]),
@@ -1917,7 +1976,7 @@ def main() -> None:
             if spec_tool.get("is_index"):
                 source = source.replace("%%TOOL_CARDS%%", tool_cards())
             if page.name == "usb-id-lookup.html":
-                source = source.replace("%%LOOKUP_DATA%%", lookup_data(search))
+                source = source.replace("%%LOOKUP_STRINGS%%", "").replace("%%LOOKUP_DATA%%", lookup_data(search))
         elif page.name == "help-test.html":
             extra = {
                 "TITLE": "Wanted: testers for gaming mice and keyboards | PeriHub",
@@ -1943,7 +2002,7 @@ def main() -> None:
         if page.name in ("index.html", "help-test.html"):
             source = source.replace('class="finder" hidden', f'class="finder" hidden data-index="{html.escape(index)}"')
         text = render(source, page_values(page.name, root, **extra), missing, root)
-        if page.name in TRANSLATED:
+        if page.name in TRANSLATED or page.name in TRANSLATED_TOOLS:
             text = add_languages(text, "en", page.name, slugs, "Language")
         (out / page.name).write_text(text)
 
@@ -2015,7 +2074,7 @@ def main() -> None:
         disclaimer_text = translated_disclaimer(tr, disclaimer)
         for brand in {d["brand"] for d in devices}:
             assert brand in disclaimer_text, f"{code}: the translated footer does not say it is not affiliated with {brand}"
-        for page in TRANSLATED:
+        for page in translated_into(code):
             rel = f"{code.lower()}/{slugs[code][page]}"
             title_text, description_text = (tr[f"{what} {page}"].format_map(counts) for what in ("title", "description"))
             snippets += check_snippet(rel, title_text, description_text)
@@ -2024,17 +2083,27 @@ def main() -> None:
             def transform(text: str) -> str:
                 text, missing_here, used_here = translate_page(text, tr, keep, disclaimer_text)
                 text = translate_json_ld(text, tr, missing_here, used_here)
+                strings = tool_strings(tr, missing_here, used_here) if page in TRANSLATED_TOOLS else ""
                 text = re.sub(
-                    r"%%ROOT%%(" + "|".join(map(re.escape, TRANSLATED)) + r")(?=[\"#])", lambda m: slugs[code][m.group(1)], text
+                    r"%%ROOT%%(" + "|".join(map(re.escape, translated_into(code))) + r")(?=[\"#])", lambda m: slugs[code][m.group(1)], text
                 )
                 left = english_left(text)
                 if left:
                     missing_here.append(f"text outside the segments: {left[:80]}")
                 found.extend(missing_here)
                 used.update(used_here)
+                if page in TRANSLATED_TOOLS:  # after the check for English left: the names and notes of the catalog are English
+                    names = [visible(tr.get(key_of(name), name)) for name in ("Tools", TOOL_PAGES[page]["name"])]
+                    _, trail_ld = crumbs([("PeriHub", ""), (names[0], "tools.html"), (names[1], rel)])
+                    data = [trail_ld, web_application(names[1], description_text, rel, code)]
+                    text = text.replace("%%JSON_LD%%", json_ld({"@context": "https://schema.org", "@graph": data}))
+                    text = text.replace("%%LOOKUP_STRINGS%%", strings).replace("%%LOOKUP_DATA%%", lookup_data(search))
                 return text
 
             source = (SITE / page).read_text()
+            if page in TRANSLATED_TOOLS:
+                trail, _ = crumbs([("PeriHub", ""), ("Tools", "tools.html"), (TOOL_PAGES[page]["name"], page)])
+                source = source.replace("%%CRUMBS%%", trail)
             extra = {"TITLE": esc(title_text), "DESCRIPTION": esc(description_text)}
             text = render(source, page_values(rel, "../", **extra), missing, "../", transform)
             problems += [f"{rel}: {f}" for f in dict.fromkeys(found)]
@@ -2062,8 +2131,8 @@ def main() -> None:
     # robots.txt is read only at the root of hex-dump.github.io, outside this site, so there is none here.
     # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
     webp = make_webp(out / "screenshots")
-    group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in TRANSLATED}
-    group.update({page: ("en", page) for page in TRANSLATED})
+    group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in translated_into(code)}
+    group.update({page: ("en", page) for page in [*TRANSLATED, *TRANSLATED_TOOLS]})
     labels = {"en": "Language", **{code: tr["switch"] for code, tr in languages.items()}}
     for path in sorted(out.rglob("*.html")):
         rel = path.relative_to(out).as_posix()
@@ -2119,6 +2188,7 @@ def main() -> None:
         {m["page"]: brand_page(m["brand"]) for m in all_models},
         release=release,
         active_tools=active_tools,
+        translated_tools={rel: page for rel, (code, page) in group.items() if code != "en" and page in TRANSLATED_TOOLS},
     )
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 

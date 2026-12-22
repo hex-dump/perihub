@@ -78,7 +78,7 @@
         "title": "Change G502 HERO DPI without G HUB",
         "steps": [
           "Connect the wired G502 HERO, quit G HUB and select the active onboard profile in PeriHub. Release the DPI Shift button and note the current DPI and the default level. The two can differ.",
-          "Choose a DPI level, adjust it and select Save to memory. If PeriHub offers a timed undo, test the change before keeping it.",
+          "Choose a DPI level, adjust it and select Save to mouse. If PeriHub offers a timed undo, test the change before keeping it.",
           "Quit PeriHub from the system tray and reconnect the mouse. Check the starting sensitivity, then reopen the same profile and compare the saved level. If sensitivity changes only when a game opens, check automatic profile switching and the game settings. To undo the test, save the original value."
         ]
       },
@@ -190,14 +190,14 @@
         "steps": [
           "Connect the LIGHTSPEED receiver, quit G HUB and select the G305. Check the DPI and the memory format reported by your mouse.",
           "If the mouse is read-only, stop here. A missing profile list can mean the mouse still uses its factory settings.",
-          "Saving through the receiver is experimental. PeriHub blocks writes below 15% battery. Record your original settings before testing a change."
+          "A tester confirmed saving through the receiver with a tested memory format. PeriHub still undoes each save after 15 seconds unless you keep it, and blocks writes below 15% battery."
         ]
       },
       "notes": [
         {
           "title": "What to know about the G305",
           "text": [
-            "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, as an experimental feature that stops below 15% battery; with any other format it only reads.",
+            "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, with the 15-second undo, and not below 15% battery; with any other format it only reads.",
             "libratbag found that a G305 refuses to read its profile list until something was saved to it. PeriHub reads that refusal as a mouse that was never saved to and shows its factory profiles. If the format is not a tested one, PeriHub does not create that list: save a profile once with G HUB or Logitech's Onboard Memory Manager first.",
             "PeriHub 0.16.0 fixes two issues when saving profiles on the G305. It can keep a 1 ms interval already in the profile and handle empty macro sectors during backup."
           ]
@@ -207,7 +207,7 @@
         {
           "issue": 363,
           "where": "PeriHub 0.15.0 on Windows, LIGHTSPEED receiver",
-          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0."
+          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0; with 0.17.0 all five checks passed."
         }
       ]
     },

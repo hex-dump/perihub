@@ -199,8 +199,8 @@ Ce qui manque encore
 @ce10eac3 G HUB supports many more devices and fea
 G HUB prend en charge beaucoup plus d'appareils et de fonctions. Les scripts Lua de G HUB sont hors du périmètre de PeriHub.
 
-@0e707b5f Saving through a LIGHTSPEED receiver remai
-L’enregistrement via un récepteur LIGHTSPEED reste expérimental, même avec un format de mémoire testé.
+@b995cbbd Saving through a LIGHTSPEED receiver is exper
+L’enregistrement via un récepteur LIGHTSPEED est expérimental, sauf sur les modèles confirmés par un testeur : G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight et G305.
 
 @cd5631c1 PeriHub does not run on macOS.
 PeriHub ne fonctionne pas sous macOS.
@@ -805,3 +805,9 @@ Windows affiche un nom générique pour la souris ? <a href="%%ROOT%%usb-id-look
 
 @6dae1af3 A key can work with its light off. [
 Une touche peut fonctionner même si elle reste éteinte. <a href="%%ROOT%%keyboard-tester.html">Testez-la dans le navigateur (en anglais)</a> avant de modifier le profil.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+Pourquoi les DPI de ma G502 HERO reviennent-ils à une autre valeur ?
+
+@edc4fa8a The level in use and the default level o
+Le niveau utilisé et le niveau par défaut du profil peuvent être différents, et le bouton DPI Shift ne change le niveau que tant que vous le maintenez. Réglez le niveau par défaut, enregistrez-le, puis rebranchez la souris pour vérifier. Si les DPI changent seulement au lancement d'un jeu, regardez le changement automatique de profil et les réglages du jeu.

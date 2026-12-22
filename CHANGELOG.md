@@ -7,7 +7,11 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### New devices
+- Corsair HARPOON RGB confirmed on real hardware by a tester ([#430](https://github.com/hex-dump/perihub/issues/430)): now supported.
 - **Logitech Nano receiver (`046d:c52f`) and the Wireless Mouse M325, read-only** ([#425](https://github.com/hex-dump/perihub/issues/425), [#426](https://github.com/hex-dump/perihub/issues/426), [#428](https://github.com/hex-dump/perihub/issues/428)): the mouse paired with it gets a page with its name, firmware, features and battery, the sensor resolution (HID++ `0x2200`, 800 DPI on the M325) and the scroll wheel (`0x2100`), and a test report. Nothing on a device behind this receiver is changed. Added from the reporter's test reports, made with their fork of PeriHub on Windows, and public sources (Solaar, facts only; the Linux kernel's `hid-logitech-dj`); no code from the fork. Not tried with an official build yet, and not on Linux. See `docs/protocols/logitech-mouse-controls.md`.
+
+### Changed
+- **Saving through a LIGHTSPEED receiver: confirmed on four models** ([#28](https://github.com/hex-dump/perihub/issues/28), [#350](https://github.com/hex-dump/perihub/issues/350), [#363](https://github.com/hex-dump/perihub/issues/363), [#385](https://github.com/hex-dump/perihub/issues/385)): testers saved to a G502 LIGHTSPEED, a G Pro X Superlight, a G305 and a G502 X Wireless through their receiver. On these, with a tested memory format, the mouse page, **Test my device**, the test report and the catalogue now call that connection supported or confirmed instead of experimental. The safeguards are the same as before: the No warranty box, the backup, the read-back, the 15-second undo and no save below 15% battery, and the command line still does not save over the radio. Every other model stays experimental through a receiver.
 
 ## 0.17.0 — 2026-12-21
 

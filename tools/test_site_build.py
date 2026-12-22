@@ -87,6 +87,41 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.build.DISABLED_TOOLS.clear()
             self.build.DISABLED_TOOLS.update(orig)
 
+    def test_script_texts_are_found_and_translated(self) -> None:
+        texts = self.build.script_texts()
+        for expected in (
+            "Not found in the current catalog",  # t("…") in usb-id-lookup.js
+            "{0} matches for {1}",
+            "LIGHTSPEED receiver",  # a table of labels
+            "Read-only",  # a level of usb-id.js
+            "This hardware ID matches more than one catalog entry.",  # an answer of usb-id.js
+        ):
+            self.assertIn(expected, texts)
+        for page, codes in self.build.TRANSLATED_TOOLS.items():
+            for code in codes:
+                missing: list = []
+                strings = self.build.tool_strings(self.build.load_language(code), missing, set())
+                self.assertEqual(missing, [], f"{page} in {code}")
+                self.assertNotIn("</script", strings.removesuffix("</script>\n"))
+
+    def test_a_translation_that_loses_a_placeholder_is_refused(self) -> None:
+        tr = {self.build.key_of(t): t for t in self.build.script_texts()}
+        tr[self.build.key_of("{0} matches for {1}")] = "{0} Treffer"
+        missing: list = []
+        self.build.tool_strings(tr, missing, set())
+        self.assertEqual(len(missing), 1)
+        self.assertIn("{0} matches for {1}", missing[0])
+
+    def test_the_disclaimer_is_translated(self) -> None:
+        source = '<p class="small disclaimer">%%DISCLAIMER%%</p>'
+        text, missing, _ = self.build.translate_page(source, {}, set(), "Nicht verbunden.")
+        self.assertEqual((text, missing), ('<p class="small disclaimer">Nicht verbunden.</p>', []))
+
+    def test_tools_are_listed_only_in_their_languages(self) -> None:
+        slugs = {c: {p: f"{c}-{p}" for p in self.build.translated_into(c)} for c in self.build.LANGS}
+        self.assertEqual(set(self.build.alternates("usb-id-lookup.html", slugs)), {"en", "de", "pl"})
+        self.assertEqual(set(self.build.alternates("g-hub-alternative.html", slugs)), {"en", *self.build.LANGS})
+
     def test_check_rejects_duplicate_title_and_missing_local_asset(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)

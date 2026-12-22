@@ -145,6 +145,11 @@ The second release.
     def test_an_unreleased_section_with_only_new_devices_and_no_summary_passes(self):
         self.lint(self.MADE)
 
+    def test_a_changelog_without_versions_is_refused(self):
+        for text in ("", "# Changelog\n", self.MADE.split("## 1.2.0")[0]):
+            with self.subTest(text=text), self.assertRaises(SystemExit):
+                self.lint(text)
+
     def test_new_devices_must_come_before_the_other_sections(self):
         with self.assertRaises(SystemExit):
             self.lint(self.MADE.replace("### New devices\n- X confirmed.", "### Added\n- a\n\n### New devices\n- X confirmed."))

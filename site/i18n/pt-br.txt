@@ -199,8 +199,8 @@ O que ainda não existe
 @ce10eac3 G HUB supports many more devices and fea
 O G HUB é compatível com muito mais dispositivos e recursos. Os scripts Lua do G HUB estão fora do escopo do PeriHub.
 
-@0e707b5f Saving through a LIGHTSPEED receiver remai
-Salvar via receptor LIGHTSPEED continua experimental, mesmo com um formato de memória testado.
+@b995cbbd Saving through a LIGHTSPEED receiver is exper
+Salvar via receptor LIGHTSPEED é experimental, exceto nos modelos confirmados por um testador: G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight e G305.
 
 @cd5631c1 PeriHub does not run on macOS.
 O PeriHub não funciona no macOS.
@@ -805,3 +805,9 @@ O Windows só mostra um nome genérico para o mouse? <a href="%%ROOT%%usb-id-loo
 
 @6dae1af3 A key can work with its light off. [
 Uma tecla pode funcionar mesmo com a luz apagada. <a href="%%ROOT%%keyboard-tester.html">Teste a tecla no navegador (em inglês)</a> antes de alterar o perfil.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+Por que o DPI do meu G502 HERO volta para outro valor?
+
+@edc4fa8a The level in use and the default level o
+O nível em uso e o nível padrão do perfil podem ser diferentes, e o botão DPI Shift só muda o nível enquanto você o segura. Defina o nível padrão, salve e reconecte o mouse para conferir. Se o DPI muda só quando um jogo abre, veja a troca automática de perfil e as configurações do jogo.

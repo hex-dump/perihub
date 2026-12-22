@@ -13,7 +13,8 @@
   "source": "issue #363: the test report of a G305 through a LIGHTSPEED receiver (PeriHub 0.15.0 on windows x86_64)",
   "notes": [
     "Real G305 behind a LIGHTSPEED receiver (046d:c53f, slot 1, wireless id 4074), firmware BOT 69.01.0014 and RQM 68.01.0014, memory model 1, profile format 3, macro format 1, 1 profile, 6 buttons, 6 sectors of 255 bytes, 1 factory profile.",
-    "0x8060 function 0 (feature index 09) answered 0x80 (8 ms / 125 Hz only), while onboard profile 1 held 1 ms (1000 Hz), which caused save_profile to reject saving a DPI change in version 0.15.0."
+    "0x8060 function 0 (feature index 09) answered 0x80 (8 ms / 125 Hz only), while onboard profile 1 held 1 ms (1000 Hz), which caused save_profile to reject saving a DPI change in version 0.15.0.",
+    "The transcript of the 0.17.0 report, whose save test passed every step, has the same events one for one."
   ],
   "expect": {
     "model": "G305",
@@ -23,6 +24,7 @@
     "writable": true,
     "writable_format": true,
     "experimental": true,
+    "receiver_confirmed": true,
     "firmware": [
       {
         "kind": 1,

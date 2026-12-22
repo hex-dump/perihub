@@ -151,6 +151,8 @@ table: `crates/perihub-core/src/confirmed.rs`, which lists the USB ids of device
 Corsair devices, and the Logitech memory formats (profile format and sector size), each with the
 issue whose report confirmed it and the GitHub login of its author (`cargo xtask confirm` reads it with `gh`, or takes `--login`; the website thanks them from `site/devices.json`). The catalogue (`cargo xtask gen`) lists a confirmed id as supported,
 the interface shows it as tested, and `mouse::support` reads the formats from the same table.
+Two more tables of that file, edited by hand, list the models a tester saved to by radio, `BLUETOOTH` and `LIGHTSPEED`
+(only for a report whose save checks passed): they change what is said about that connection, not the safeguards.
 
 ```sh
 cargo xtask confirm 1532:00b7 --issue 40                 # a device of another brand, or a Corsair device

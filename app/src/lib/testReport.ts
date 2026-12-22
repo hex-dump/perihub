@@ -128,6 +128,7 @@ function support(mouse: MouseInfo): string {
       : "read-only over Bluetooth (memory format not saved to that way)";
   }
   if (mouse.experimental) {
+    if (mouse.receiver_confirmed) return "confirmed by a tester through this receiver (saves keep the backup, read-back and undo)";
     return mouse.verified
       ? "experimental (saves through this receiver)"
       : "experimental (memory format not tested yet)";
