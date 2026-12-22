@@ -112,6 +112,20 @@
         ],
         "after": "Everything in this table is written to the mouse's onboard memory."
       },
+      "after_quit": {
+        "title": "What stays after you quit PeriHub",
+        "rows": [
+          [
+            "Saved profile",
+            "Stays in the mouse: DPI levels, polling rate, buttons and light colour"
+          ],
+          [
+            "Active profile and DPI level",
+            "Stay as you left them"
+          ]
+        ],
+        "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
+      },
       "notes": [
         {
           "title": "Saved in the mouse, without G HUB",
@@ -240,6 +254,28 @@
             "A key such as SteelSeries + 1 can start a software macro, run by PeriHub"
           ]
         ]
+      },
+      "after_quit": {
+        "title": "What stays after you quit PeriHub",
+        "rows": [
+          [
+            "Key remapping",
+            "Stays in the keyboard"
+          ],
+          [
+            "Brightness",
+            "Stays as you set it"
+          ],
+          [
+            "Fixed zone colours",
+            "Stay on the keys"
+          ],
+          [
+            "Moving and reactive effects",
+            "Need PeriHub in the tray, which draws them. The built-in rainbow does not"
+          ]
+        ],
+        "after": "Keys, brightness and fixed colours checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
       },
       "notes": [
         {

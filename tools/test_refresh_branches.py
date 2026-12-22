@@ -224,6 +224,35 @@ class MergeEndToEndTest(unittest.TestCase):
         self.branch_and_release("confirm/x")
         self.assert_merged(self.refresh("refresh-confirm-prs.sh"), "confirm/x")
 
+    def test_a_count_both_sides_changed_does_not_double_its_paragraph(self) -> None:
+        """PR #437: main and the branch had each written a generated count again, and the README got the line of both,
+        once more at every refresh."""
+
+        def readme(count: int, *more: str) -> str:
+            line = f"It knows <!-- generated: count mouse -->{count}<!-- end generated --> mice, whatever the brand."
+            items = "\n".join(f"- mouse {n}" for n in range(count))
+            block = f"<!-- generated: list mouse -->\n{items}\n<!-- end generated -->"
+            return "\n".join(["# Readme", "", line, "", block, "", *more, ""])
+
+        (self.work / "README.md").write_text(readme(3))
+        self.commit("Readme")
+        self.git(self.work, "push", "-q", "origin", "main")
+        self.git(self.work, "checkout", "-q", "-b", "test/x")
+        (self.work / "README.md").write_text(readme(4, "A line of the branch."))
+        self.commit("Mouse X\n\nTest: #123")
+        self.git(self.work, "push", "-q", "origin", "test/x")
+        for count in (5, 6):
+            self.git(self.work, "checkout", "-q", "main")
+            (self.work / "README.md").write_text(readme(count))
+            self.commit(f"{count} mice")
+            self.git(self.work, "push", "-q", "origin", "main")
+            proc = self.refresh("refresh-test-branches.sh")
+            self.assertEqual(proc.returncode, 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
+            merged = self.git(self.origin, "show", "test/x:README.md")
+            self.assertEqual(merged.count("whatever the brand."), 1, merged)
+            self.assertEqual(merged.count("<!-- generated: list mouse -->"), 1, merged)
+            self.assertIn("A line of the branch.", merged)
+
     def test_nothing_is_pushed_when_the_changelog_cannot_be_written(self) -> None:
         sha = self.branch_and_release("test/x")
         self.stub("python3", f"case \"$1\" in *changelog_carry.py) echo boom >&2; exit 1 ;; esac\nexec '{sys.executable}' \"$@\"")
