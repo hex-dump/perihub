@@ -143,6 +143,10 @@ main:focus { outline: none; }
 @media (max-width: 23rem) {
   .top .logo-text { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
 }
+/* "Star" is longer in most translations: there the name gives way a little earlier. */
+@media (max-width: 25rem) {
+  html:not([lang="en"]) .top .logo-text { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+}
 
 /* Hero */
 .hero { overflow: hidden; }
@@ -437,7 +441,7 @@ picture { display: contents; }
 .page-bar .crumbs a, .page-bar .lang-switch a { color: var(--muted); text-decoration: none; }
 .page-bar .crumbs a:hover, .page-bar .lang-switch a:hover { color: var(--text); text-decoration: underline; }
 .page-bar .lang-switch ul { margin: 0; gap: var(--space-1) var(--space-3); font-size: inherit; }
-.page-bar .lang-switch a, .page-bar .crumbs a { display: inline-block; padding: 0.2rem 0; }
+.page-bar .lang-switch a, .page-bar .crumbs a, .page-bar .crumbs [aria-current] { display: inline-block; padding: 0.2rem 0; }
 .hero-cols { display: grid; gap: var(--space-6); align-items: center; }
 .alt-hero h1 { font-size: clamp(2rem, 1.3rem + 2vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 18ch; margin-bottom: var(--space-4); }
 .alt-hero .lead { font-size: 1.1rem; max-width: 52ch; }
@@ -806,6 +810,7 @@ main:not(.home main) { overflow-wrap: anywhere; }
 .device-top h1, .policy h1 { font-size: clamp(2.6rem, 5vw, 4.65rem); }
 .device-top h1 em, .guide-head h1 em { font: italic 1.1em/.96 Georgia, "Liberation Serif", serif; }
 .device-top .crumbs, .page-bar { margin-bottom: clamp(2rem,4vw,3.8rem); }
+.device-top .page-bar .crumbs { margin-bottom: 0; }
 .crumbs a, .page-bar .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:is(:hover,:focus-visible) { color: var(--accent-2); text-decoration: underline; }
 .hero-cols, .brand-intro, .model-layout, .capabilities, .test-intro, .press-intro, .guide-intro {
