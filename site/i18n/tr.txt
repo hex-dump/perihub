@@ -805,3 +805,9 @@ Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-
 
 @6dae1af3 A key can work with its light off. [
 Bir tuşun ışığı yanmasa da tuş çalışabilir. Profili değiştirmeden önce <a href="%%ROOT%%keyboard-tester.html">tuşu tarayıcıda deneyin (İngilizce)</a>.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+G502 HERO faremin DPI'ı neden başka bir değere dönüyor?
+
+@edc4fa8a The level in use and the default level o
+Kullanılan seviye ile profilin varsayılan seviyesi farklı olabilir ve DPI Shift tuşu seviyeyi yalnızca basılı tuttuğunuz sürece değiştirir. Varsayılan seviyeyi ayarlayın, kaydedin ve kontrol etmek için fareyi yeniden bağlayın. DPI yalnızca bir oyun açıldığında değişiyorsa otomatik profil geçişine ve oyunun ayarlarına bakın.
