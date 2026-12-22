@@ -143,7 +143,7 @@
           <h3>A G604 without its receiver</h3>
           <p>A Windows user <a href="https://github.com/hex-dump/perihub/issues/43">tested a G604 over Bluetooth</a>. The mouse accepted all 72 writes in that test. Saving remains experimental. The <a href="devices/logitech-g604.html#setup">Bluetooth connection</a> tops out at about 133 Hz even if the profile says 1000 Hz.</p>
           <h3>Why a G305 profile could fail to save</h3>
-          <p>A <a href="https://github.com/hex-dump/perihub/issues/363">G305 report</a> exposed a mismatch. The receiver listed an 8 ms interval while the profile already stored 1 ms. <a href="https://github.com/hex-dump/perihub/releases/tag/v0.16.0">PeriHub 0.16.0</a> added handling for that mismatch and unused macro storage. The owner has not retested the released version yet, and wireless saves remain experimental.</p>
+          <p>A <a href="https://github.com/hex-dump/perihub/issues/363">G305 report</a> exposed a mismatch. The receiver listed an 8 ms interval while the profile already stored 1 ms. <a href="https://github.com/hex-dump/perihub/releases/tag/v0.16.0">PeriHub 0.16.0</a> added handling for that mismatch and unused macro storage. On Windows, the owner passed all five save checks through the receiver with PeriHub 0.17.0, including undo and reconnecting the mouse. That version still labels wireless saves experimental. <a href="https://github.com/hex-dump/perihub/pull/435">PR #435 records the G305 as tested in builds that include the change.</a></p>
         </div>
       </div>
     </section>
