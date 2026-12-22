@@ -5,6 +5,8 @@
 //! - A Logitech mouse is confirmed by the memory format it reports (profile format and sector
 //!   size), not by its model: any mouse with a confirmed format counts as tested (see
 //!   `mouse::support`).
+//! - A connection by radio is confirmed per model, Bluetooth and the LIGHTSPEED receiver apart: it changes what is
+//!   said about that connection, not how saves work on it.
 //!
 //! Every entry names the GitHub issue whose report confirmed it, and the GitHub login of the tester who opened it
 //! (the website thanks them); 0 and an empty login mean the maintainer's own hardware, before issues were used.
@@ -51,6 +53,7 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x1532, 0x00b6, 299, "radulescubg"),
     usb(0x1532, 0x00b7, 327, "radulescubg"),
     usb(0x1b1c, 0x1b1e, 320, "scott-force"),
+    usb(0x1b1c, 0x1b3c, 430, "itsABR4R"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),
     usb(0x2e3c, 0xc365, 301, "bandai223"),
     usb(0x320f, 0x5064, 218, "Tester798"),
@@ -62,6 +65,20 @@ pub const USB: &[UsbConfirmation] = &[
 #[rustfmt::skip]
 pub const BLUETOOTH: &[UsbConfirmation] = &[
     usb(0x046d, 0xb024, 43, "ilyonfly"),
+];
+
+/// Logitech mice a tester saved to through a LIGHTSPEED receiver, with every check of the save passed (saved, found
+/// again, kept after a replug, restored and undone), by the id PeriHub lists the model under (`product_id` in
+/// `hidpp::models`: the cable's, or the receiver's on a mouse without a data cable). On a tested memory format the
+/// interface, the catalogue and the test report call that connection confirmed; the safeguards of a save over the radio
+/// stay. Edited by hand, like [`BLUETOOTH`]. The report of issue #28 is older than the save test: its owner ticked
+/// that a change took effect, stayed after a replug and was undone after 15 seconds.
+#[rustfmt::skip]
+pub const LIGHTSPEED: &[UsbConfirmation] = &[
+    usb(0x046d, 0x4074, 363, "Migumifan393"),
+    usb(0x046d, 0xc08d, 28, "omeggga"),
+    usb(0x046d, 0xc094, 350, "Kiyot4ka-rgb"),
+    usb(0x046d, 0xc098, 385, "yinwenhao1995"),
 ];
 
 /// Models confirmed by hand, before `cargo xtask confirm` existed, whose support is written in the driver and not
@@ -102,6 +119,11 @@ pub fn bluetooth_confirmed(vendor_id: u16, bluetooth_id: u16) -> bool {
     BLUETOOTH.iter().any(|c| c.vendor_id == vendor_id && c.product_id == bluetooth_id)
 }
 
+/// Who saved to a model through a LIGHTSPEED receiver, by the id PeriHub lists it under.
+pub fn lightspeed_confirmation(vendor_id: u16, model_id: u16) -> Option<&'static UsbConfirmation> {
+    LIGHTSPEED.iter().find(|c| c.vendor_id == vendor_id && c.product_id == model_id)
+}
+
 /// Whether a tester confirmed a model: any of its USB ids (a wireless mouse has one on its cable and
 /// one through its receiver).
 pub fn model_confirmed(vendor_id: u16, product_ids: &[u16]) -> bool {
@@ -134,7 +156,7 @@ mod tests {
 
     #[test]
     fn tables_are_sorted_without_repeats() {
-        for table in [USB, BY_HAND, BLUETOOTH] {
+        for table in [USB, BY_HAND, BLUETOOTH, LIGHTSPEED] {
             let usb: Vec<_> = table.iter().map(|c| (c.vendor_id, c.product_id)).collect();
             assert!(usb.windows(2).all(|w| w[0] < w[1]), "{usb:04x?}");
         }
@@ -163,7 +185,7 @@ mod tests {
                 && !l.ends_with('-')
                 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         };
-        for c in USB.iter().chain(BY_HAND).chain(BLUETOOTH) {
+        for c in USB.iter().chain(BY_HAND).chain(BLUETOOTH).chain(LIGHTSPEED) {
             assert!(c.login.is_empty() == (c.issue == 0), "{:04x}:{:04x}", c.vendor_id, c.product_id);
             assert!(c.issue == 0 || valid(c.login), "{:04x}:{:04x}: {:?}", c.vendor_id, c.product_id, c.login);
         }
@@ -181,6 +203,19 @@ mod tests {
         let model = crate::hidpp::models::find_bluetooth(0xb024).unwrap();
         assert_eq!(model.bluetooth_id, Some(0xb024));
         assert!(BLUETOOTH.iter().all(|c| c.issue > 0));
+    }
+
+    #[test]
+    fn every_model_confirmed_through_a_receiver_is_one_that_connects_that_way() {
+        for c in LIGHTSPEED {
+            let model = crate::hidpp::models::MODELS.iter().find(|m| m.product_id == c.product_id);
+            assert!(model.is_some_and(|m| m.wireless_id.is_some()), "{:04x}", c.product_id);
+            assert!(c.vendor_id == 0x046d && c.issue > 0, "{:04x}", c.product_id);
+        }
+        // The G305 of issue #363 has no data cable: its receiver id is the one it is listed under.
+        assert_eq!(lightspeed_confirmation(0x046d, 0x4074).map(|c| c.issue), Some(363));
+        // Listed under the cable id, not the receiver's.
+        assert!(lightspeed_confirmation(0x046d, 0xc094).is_some() && lightspeed_confirmation(0x046d, 0x4093).is_none());
     }
 
     #[test]

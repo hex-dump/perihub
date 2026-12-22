@@ -117,6 +117,10 @@ describe("testReport", () => {
     expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true })).toContain(
       "Support: experimental (saves through this receiver)",
     );
+    // A model a tester saved to through its receiver: said as confirmed, not experimental.
+    expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true, receiver_confirmed: true })).toContain(
+      "Support: confirmed by a tester through this receiver",
+    );
     expect(support({ ...cable, receiver: true, writable: false })).toContain(
       "Support: tested, no saves on this connection",
     );

@@ -17,6 +17,9 @@ use crate::error::{Error, Result};
 /// A message of a game is a few kilobytes; this is far more than any.
 const MAX_BODY: usize = 256 * 1024;
 const MAX_HEAD: usize = 16 * 1024;
+/// After a connection that could not be accepted, before the next one: the reason may last (no more files to open), and
+/// the thread would spin on it. Dropping the server waits for it.
+const ACCEPT_PAUSE: Duration = Duration::from_millis(200);
 /// The whole request must arrive within this.
 const READ_WITHIN: Duration = Duration::from_secs(2);
 
@@ -35,13 +38,7 @@ impl Server {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let thread = std::thread::Builder::new().name("perihub-game-lighting".into()).spawn(move || {
-            for stream in listener.incoming() {
-                if flag.load(Ordering::SeqCst) {
-                    break;
-                }
-                let Ok(stream) = stream else { break };
-                handle(stream, &on_message);
-            }
+            serve(listener.incoming(), &flag, &on_message);
         })?;
         Ok(Self { stop, thread: Some(thread), addr })
     }
@@ -58,6 +55,35 @@ impl Drop for Server {
         let _ = TcpStream::connect_timeout(&self.addr, Duration::from_millis(500));
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
+        }
+    }
+}
+
+/// Answers the connections until `stop`. One that cannot be accepted does not end the listener: the interface would go on
+/// saying that it listens.
+fn serve(
+    incoming: impl Iterator<Item = std::io::Result<TcpStream>>,
+    stop: &AtomicBool,
+    on_message: &impl Fn(&str, &Value) -> HttpResult,
+) {
+    let mut failing = false;
+    for stream in incoming {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        match stream {
+            Ok(stream) => {
+                failing = false;
+                handle(stream, on_message);
+            }
+            Err(e) => {
+                // Once, not every time while it lasts.
+                if !failing {
+                    log::warn!("game lighting: a connection could not be accepted: {e}");
+                }
+                failing = true;
+                std::thread::sleep(ACCEPT_PAUSE);
+            }
         }
     }
 }
@@ -184,6 +210,33 @@ mod tests {
         assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
         let body = rx.recv_timeout(Duration::from_secs(2)).unwrap();
         assert_eq!(body.pointer("/player/state/health").and_then(Value::as_i64), Some(50));
+    }
+
+    #[test]
+    fn a_connection_that_cannot_be_accepted_does_not_end_the_listener() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let client = std::thread::spawn(move || post(port, "{}"));
+        let failed = || Err(std::io::Error::other("too many open files"));
+        let incoming = [failed(), failed()].into_iter().chain(listener.incoming().take(1));
+        let (tx, rx) = mpsc::channel();
+        serve(incoming, &AtomicBool::new(false), &move |_: &str, _: &Value| {
+            tx.send(()).unwrap();
+            Ok(())
+        });
+        assert!(rx.try_recv().is_ok(), "the message after the failures did not arrive");
+        assert!(client.join().unwrap().starts_with("HTTP/1.1 200"));
+
+        // While connections go on failing, the end of the server is not missed.
+        let stop = AtomicBool::new(false);
+        let mut asked = 0;
+        let endless = std::iter::from_fn(|| {
+            asked += 1;
+            stop.store(asked == 2, Ordering::SeqCst);
+            Some(failed())
+        });
+        serve(endless, &stop, &|_: &str, _: &Value| Ok(()));
+        assert_eq!(asked, 2);
     }
 
     #[test]

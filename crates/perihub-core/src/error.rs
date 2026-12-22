@@ -56,6 +56,26 @@ impl Error {
     pub fn is_write_stall(&self) -> bool {
         matches!(self, Error::Hid(hidapi::HidError::HidApiError { message }) if message.contains("hid_write/WaitForSingleObject"))
     }
+
+    /// The request got no answer from the device: it was not sent, or nothing came back. It says nothing about what
+    /// the device holds, unlike a refusal ([`Error::Hidpp`]) or an answer PeriHub cannot use.
+    pub fn is_no_answer(&self) -> bool {
+        match self {
+            Error::Hid(_)
+            | Error::Timeout
+            | Error::Unconfirmed
+            | Error::Busy
+            | Error::Unreachable
+            | Error::InUse
+            | Error::NotConnected
+            | Error::OtherDevice
+            | Error::ReadOnly
+            | Error::Io(_) => true,
+            Error::Hidpp(_) | Error::FeatureMissing(_) | Error::Protocol(_) | Error::Invalid(_) | Error::Json(_) => {
+                false
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

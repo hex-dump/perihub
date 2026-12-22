@@ -59,7 +59,8 @@
   async function keep() {
     confirmWorks = false;
     try {
-      await api.corsairKeepLighting(info!.product_id);
+      // The status that comes with the answer shows the lighting off.
+      if (!(await api.corsairKeepLighting(info!.product_id))) error = t("dialogs.keep.late");
     } catch (e) {
       error = t("devices.corsair.keepFailed", { error: errorText(e) });
     }
@@ -67,13 +68,16 @@
 
   async function turnOff() {
     confirmWorks = false;
+    sendColor.cancel();
     await run(t("devices.corsair.giving", { noun }), () => api.corsairLightingOff(info!.product_id));
   }
 
   const sendColor = debounce((value: string) => {
-    api.corsairSetLighting(info!.product_id, value).catch((e) => (error = errorText(e)));
+    // Unplugged, or given back to its own lighting, in the meantime.
+    if (!info || !on) return;
+    api.corsairSetLighting(info.product_id, value).catch((e) => (error = errorText(e)));
   }, 150);
-  onDestroy(() => sendColor.cancel());
+  onDestroy(() => sendColor.flush());
 
   function pick(value: string) {
     color = value;

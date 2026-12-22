@@ -8,9 +8,18 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The application id of the Flatpak, not the app's identifier in tauri.conf.json (io.github.hexdump.perihub): the only
+/// one under which the sandbox lets PeriHub own names on the session bus.
+pub const APP_ID: &str = "io.github.hex_dump.perihub";
+
 /// PeriHub runs inside a Flatpak sandbox.
 pub fn active() -> bool {
     Path::new("/.flatpak-info").exists()
+}
+
+/// The id the single instance takes its bus name from, when it is not the app's identifier.
+pub fn single_instance_id(in_flatpak: bool) -> Option<&'static str> {
+    in_flatpak.then_some(APP_ID)
 }
 
 /// Marks that autostart was asked of the portal: the portal does not say afterwards whether the
@@ -74,7 +83,7 @@ fn refusal(stderr: &str) -> String {
     if missing.iter().any(|name| stderr.contains(name)) {
         format!(
             "this desktop does not let Flatpak apps start at sign-in (it has no Background portal): add \
-             `flatpak run io.github.hex_dump.perihub {}` to its own autostart instead (on Hyprland, an exec-once line)",
+             `flatpak run {APP_ID} {}` to its own autostart instead (on Hyprland, an exec-once line)",
             crate::HIDDEN_ARG
         )
     } else {
@@ -85,6 +94,16 @@ fn refusal(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With any other name the sandbox refuses the single instance its bus name, and a second PeriHub starts.
+    #[test]
+    fn the_bus_name_is_the_id_of_the_manifest() {
+        let manifest = include_str!("../../../packaging/flatpak/io.github.hex_dump.perihub.yml");
+        let id = manifest.lines().find_map(|line| line.strip_prefix("id: ")).unwrap();
+        assert_eq!(single_instance_id(true), Some(id.trim()));
+        // Elsewhere it stays the plugin's own, the one of the versions before this.
+        assert_eq!(single_instance_id(false), None);
+    }
 
     #[test]
     fn the_portal_is_asked_for_a_hidden_start() {

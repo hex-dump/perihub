@@ -358,6 +358,11 @@
           <dt>{t("devices.common.firmware")}</dt><dd>{device.firmware.join(", ") || t("devices.common.notRead")}</dd>
           <dt>HID++</dt><dd>{device.protocol}</dd>
           {#if device.dpi}<dt>{t("devices.logitech.dpiAccepts")}</dt><dd>{dpiText(device.dpi)}</dd>{/if}
+          {#if device.pointer}<dt>{t("devices.logitech.sensorResolution")}</dt><dd>{device.pointer.dpi} DPI</dd>{/if}
+          {#if device.scrolling}
+            <dt>{t("devices.logitech.scrollWheel")}</dt>
+            <dd>{t("devices.logitech.scrollWheelBody", { ratchets: device.scrolling.ratchets_per_turn, lines: device.scrolling.lines_per_step })}</dd>
+          {/if}
           {#if device.report_rates_hz?.length}
             <dt>{t("devices.logitech.pollingRates")}</dt><dd>{device.report_rates_hz.map((hz) => `${hz} Hz`).join(", ")}</dd>
           {:else if device.report_rates_ms.length}

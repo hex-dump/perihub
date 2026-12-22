@@ -131,6 +131,7 @@ function support(mouse: MouseInfo): string {
       : "read-only over Bluetooth (memory format not saved to that way)";
   }
   if (mouse.experimental) {
+    if (mouse.receiver_confirmed) return "confirmed by a tester through this receiver (saves keep the backup, read-back and undo)";
     return mouse.verified
       ? "experimental (saves through this receiver)"
       : "experimental (memory format not tested yet)";
@@ -416,6 +417,10 @@ export function receiverTest(
       `DPI: ${dpi}`,
       `Polling (ms): ${device.report_rates_ms.join(", ") || "none reported"}`,
     );
+    if (device.pointer) lines.push(`Sensor resolution (0x2200): ${device.pointer.dpi} DPI (${device.pointer.reply})`);
+    if (device.scrolling) {
+      lines.push(`Scroll wheel (0x2100): ${device.scrolling.ratchets_per_turn} ratchets per turn, ${device.scrolling.lines_per_step} lines per step (${device.scrolling.reply})`);
+    }
     if (device.report_rates_hz?.length) lines.push(`Polling (Hz, 0x8061): ${device.report_rates_hz.join(" ")}`);
     lines.push(
       `Onboard memory: ${onboard}`,

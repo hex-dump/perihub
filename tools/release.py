@@ -114,7 +114,11 @@ def find(version: str) -> Release:
 
 def lint() -> None:
     problems = []
-    for r in releases():
+    found = releases()
+    # An empty or cut file has nothing to be wrong about: every other check would pass.
+    if all(r.name == "Unreleased" for r in found):
+        problems.append("no version heading ('## X.Y.Z — YYYY-MM-DD'): the file is empty or cut")
+    for r in found:
         if r.name != "Unreleased" and version_tuple(r.name) <= LEGACY:
             continue
         names = [name for name, _ in r.sections]

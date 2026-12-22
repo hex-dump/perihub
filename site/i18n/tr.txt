@@ -199,8 +199,8 @@ Henüz olmayanlar
 @ce10eac3 G HUB supports many more devices and fea
 G HUB çok daha fazla cihazı ve özelliği destekler. G HUB'ın Lua betikleri PeriHub'ın kapsamı dışındadır.
 
-@0e707b5f Saving through a LIGHTSPEED receiver remai
-LIGHTSPEED alıcısı üzerinden kaydetme, test edilmiş bellek biçiminde bile deneyseldir.
+@b995cbbd Saving through a LIGHTSPEED receiver is exper
+LIGHTSPEED alıcısı üzerinden kaydetme, bir test kullanıcısının doğruladığı modeller (G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight ve G305) dışında deneyseldir.
 
 @cd5631c1 PeriHub does not run on macOS.
 PeriHub macOS'ta çalışmaz.
@@ -805,3 +805,9 @@ Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-
 
 @6dae1af3 A key can work with its light off. [
 Bir tuşun ışığı yanmasa da tuş çalışabilir. Profili değiştirmeden önce <a href="%%ROOT%%keyboard-tester.html">tuşu tarayıcıda deneyin (İngilizce)</a>.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+G502 HERO faremin DPI'ı neden başka bir değere dönüyor?
+
+@edc4fa8a The level in use and the default level o
+Kullanılan seviye ile profilin varsayılan seviyesi farklı olabilir ve DPI Shift tuşu seviyeyi yalnızca basılı tuttuğunuz sürece değiştirir. Varsayılan seviyeyi ayarlayın, kaydedin ve kontrol etmek için fareyi yeniden bağlayın. DPI yalnızca bir oyun açıldığında değişiyorsa otomatik profil geçişine ve oyunun ayarlarına bakın.

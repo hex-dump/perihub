@@ -58,6 +58,8 @@
   let mouse = $state<MouseState | null>(null);
   let selected = $state(1);
   let draft = $state<ProfileSettings | null>(null);
+  /** The unsaved changes of the profiles not shown now, by number: they are there again when the profile is chosen. */
+  let drafts = $state<Record<number, ProfileSettings>>({});
   const deviceKey = $derived(info ? logitechMouseKey(info.product_id) : "");
   const activeProfileData = $derived.by(() => {
     const m = mouse;
@@ -99,6 +101,10 @@
    * on another tested memory format, read-only otherwise (the core says which with `writable` and `experimental`). */
   const overBluetooth = $derived(typeof info?.bluetooth === "number");
 
+  /** Through a receiver, on a model a tester saved to that way: called confirmed, with the safeguards of an
+   * experimental save (the core keeps `experimental` set). */
+  const radioConfirmed = $derived(!!info?.receiver && !!info.receiver_confirmed);
+
   /** Saves over the radio, and over Bluetooth, are accepted apart from saves with the cable. */
   const warrantyKey = $derived(
     info
@@ -132,7 +138,13 @@
   async function keep() {
     confirmKeep = false;
     try {
-      await api.keepChanges();
+      if (await api.keepChanges()) return;
+      const state = await run(t("mouse.page.readingProfiles"), api.mouseState);
+      if (state) {
+        previewing = false;
+        adopt(state);
+      }
+      error = [t("dialogs.keep.late"), error].filter(Boolean).join(" ");
     } catch (e) {
       // Without this answer the backup is put back by itself: say so instead of letting the
       // user believe the save stayed.
@@ -206,7 +218,15 @@
     // While another program controls the mouse no profile is active (0): the selection stays.
     if (!keepSelection && exists(next.active_profile)) selected = next.active_profile;
     if (!exists(selected)) selected = next.profiles[0].number;
-    draft = clone(next.profiles.find((p) => p.number === selected)!.settings);
+    delete drafts[selected];
+    show(selected);
+  }
+
+  /** Shows a profile: its unsaved changes if it has some, or what the mouse has. */
+  function show(number: number) {
+    selected = number;
+    draft = clone(drafts[number] ?? mouse!.profiles.find((p) => p.number === number)!.settings);
+    delete drafts[number];
   }
 
   // The mouse as it was when its profiles were read. Every device status carries the mouse in a new
@@ -221,12 +241,14 @@
       // save that was not kept when it can.
       confirmKeep = false;
       pendingWrite = null;
+      drafts = {};
       readProfiles();
     }
     if (!info) {
       loadedFor = null;
       mouse = null;
       draft = null;
+      drafts = {};
     }
   });
 
@@ -246,8 +268,10 @@
     if (number === selected) return;
     previewEpoch++;
     await revertPreview();
-    selected = number;
-    draft = clone(mouse!.profiles.find((p) => p.number === number)!.settings);
+    // The mouse went away in the meantime.
+    if (!mouse) return;
+    if (dirty) drafts[selected] = clone(draft!);
+    show(number);
     message = null;
   }
 
@@ -337,8 +361,7 @@
       mouse.current_dpi = live.current_dpi;
       battery = live.battery;
       if (follow && next) {
-        selected = next.number;
-        draft = clone(next.settings);
+        show(next.number);
       }
     } catch {
       /* mouse busy or unplugged: try again later */
@@ -356,7 +379,7 @@
   <div class="col tight grow">
     <div class="row head-title">
       <h1>{t("mouse.page.title", { name: info?.model ?? asleep ?? t("mouse.page.mouseFallback") })}</h1>
-      {#if info?.experimental}
+      {#if info?.experimental && !radioConfirmed}
         <Status kind="experimental" label={t("mouse.page.experimental")} chip />
       {:else if info && !info.verified}
         <Status kind="readonly" label={t("mouse.page.readOnly")} chip />
@@ -462,6 +485,11 @@
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
   </ExperimentalNotice>
+{:else if info?.experimental && radioConfirmed}
+  <ExperimentalNotice lead={t("mouse.page.okLead")} summary={t("mouse.page.radioOk.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.radioOk.title")}</b> {t("mouse.page.radioOk.body", { model: info.model })}
+  </ExperimentalNotice>
 {:else if info?.experimental && info.receiver}
   <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expRadio.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
@@ -508,6 +536,7 @@
       sectorSize={info.onboard.sector_size}
       action={pendingWrite.action}
       receiver={info.receiver}
+      receiverConfirmed={radioConfirmed}
       bluetooth={overBluetooth}
       bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}
@@ -557,6 +586,7 @@
           {/if}
           <span class="specs">{t("mouse.page.dpiLevels", { levels: profile.settings.dpi_levels.join(" / ") })}</span>
           <span class="specs">{profile.settings.report_rate_hz ? `${profile.settings.report_rate_hz} Hz` : reportRateLabel(profile.settings.report_rate_ms)}</span>
+          {#if drafts[profile.number]}<span class="unsaved">{t("mouse.page.unsaved")}</span>{/if}
         </button>
         <div class="actions">
           <label class="row enabled" title={t("mouse.page.enabledTitle")}>
