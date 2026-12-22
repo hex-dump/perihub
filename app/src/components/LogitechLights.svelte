@@ -266,12 +266,17 @@
 
   async function keepMemory() {
     confirmKeep = false;
+    let kept = true;
     try {
-      await api.logitechKeepLightMemory(receiverId, device.slot);
+      kept = await api.logitechKeepLightMemory(receiverId, device.slot);
     } catch (e) {
       error = errorText(e);
     }
     await changed();
+    if (kept) return;
+    message = null;
+    error = t("dialogs.keep.late");
+    if (live?.light_memory) memory = memoryEditOf(live.light_memory.current);
   }
 
   async function undoMemory() {

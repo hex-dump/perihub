@@ -673,6 +673,13 @@ fn wireless_id_from_device_info(r: &[u8; 16]) -> Option<u16> {
     Some(u16::from_be_bytes([r[at], r[at + 1]]))
 }
 
+/// 0x0003 function 0: the unit id, which tells one unit from another of the same model and is the same on its cable,
+/// behind a receiver and over Bluetooth. `None` when the device has none (all 00 or FF).
+pub(crate) fn unit_id_from_device_info(r: &[u8; 16]) -> Option<[u8; 4]> {
+    let unit = [r[1], r[2], r[3], r[4]];
+    (unit != [0; 4] && unit != [0xFF; 4]).then_some(unit)
+}
+
 /// `error`, or [`Error::InUse`] if it says that the device does not answer and `other_program` is set (see
 /// [`HidppDevice::other_program_flag`]).
 pub fn in_use_or(error: Error, other_program: &std::sync::atomic::AtomicBool) -> Error {
@@ -1350,9 +1357,14 @@ impl HidppDevice {
     }
 
     pub fn firmware(&mut self) -> Result<Vec<FirmwareEntity>> {
-        let count = self.call(feature::DEVICE_INFO, 0, &[])?[0];
+        let info = self.device_info()?;
+        self.firmware_of(&info)
+    }
+
+    /// The firmware entities `info`, the answer of [`Self::device_info`], counts.
+    pub fn firmware_of(&mut self, info: &[u8; 16]) -> Result<Vec<FirmwareEntity>> {
         let mut out = Vec::new();
-        for entity in 0..count {
+        for entity in 0..info[0] {
             let r = self.call(feature::DEVICE_INFO, 1, &[entity])?;
             if let Some(entity) = firmware_entity(&r) {
                 out.push(entity);

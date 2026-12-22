@@ -124,7 +124,7 @@ beforeEach(() => {
       settings,
     }),
   );
-  api.peripheralKeepChanges.mockResolvedValue(undefined);
+  api.peripheralKeepChanges.mockResolvedValue(true);
   api.peripheralUndo.mockResolvedValue(info);
 });
 
@@ -200,6 +200,21 @@ describe("a mouse of another brand", () => {
     await wait(20_000);
     expect(api.peripheralKeepChanges).toHaveBeenCalledWith("0b05:195c");
     expect(api.peripheralUndo).not.toHaveBeenCalled();
+  });
+
+  it("reads the device again and says so when the change was undone before it was kept", async () => {
+    api.peripheralKeepChanges.mockResolvedValue(false);
+    render(Peripheral, { props: { info, error: null } });
+    await setPolling(250);
+    await fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await wait(0);
+    const pressed = (hz: number) => screen.getByRole("button", { name: `${hz} Hz` }).getAttribute("aria-pressed");
+    expect(pressed(250)).toBe("true");
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(pressed(info.settings.polling_hz!)).toBe("true");
+    expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
+    expect(document.body.textContent).not.toContain("Changes kept");
   });
 
   it("saves to memory only after the No warranty box, asked once", async () => {

@@ -525,7 +525,7 @@ mod tests {
 
     use super::*;
     use crate::peripheral::fake::FakeHid;
-    use crate::peripheral::task::start_for_test;
+    use crate::peripheral::task::{start_for_test, start_unit_for_test};
     use crate::peripheral::{find, models};
 
     /// A simulated ASUS mouse with four DPI levels, keeping its settings, LEDs and a saved copy.
@@ -541,6 +541,8 @@ mod tests {
         asleep: bool,
         /// Ignores changes.
         stubborn: bool,
+        /// How long it takes over a setting.
+        slow: std::time::Duration,
         /// The active profile as the mouse reports it, counted from 0 (`None`: 1, that is profile 2).
         profile: Option<u8>,
         /// What each profile holds in the mouse's memory, by profile as reported: (DPI levels, rate).
@@ -596,6 +598,7 @@ mod tests {
                     r[5 + 2 * 3] = 0;
                 }
                 SET_SETTING if !m.stubborn => {
+                    std::thread::sleep(m.slow);
                     let (field, value) = (req[2] as usize, u16::from_le_bytes([req[4], req[5]]));
                     match field {
                         f if f < n => m.dpi[f] = value,
@@ -791,11 +794,56 @@ mod tests {
         assert_eq!(mouse.lock().unwrap().saved.unwrap().0[3], 63);
         task.expire_undo();
         crate::worker::DeviceTask::tick(&mut task).unwrap();
+        assert!(!task.keep_changes(), "too late to keep it");
         let m = mouse.lock().unwrap();
         assert_eq!(m.dpi[3], 31, "back to 3200");
         assert_eq!(m.saved.unwrap().0[3], 31, "and saved again");
         drop(m);
         let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_time_to_keep_a_change_starts_when_it_is_made() {
+        let mouse = standard();
+        let mut task =
+            start_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, true, temp("slow")).unwrap();
+        mouse.lock().unwrap().slow = std::time::Duration::from_millis(600);
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        assert!(task.undo_left().unwrap() > crate::undo::UNDO_AFTER - std::time::Duration::from_millis(300));
+        assert!(task.keep_changes());
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// Two mice of one model: the change left pending on the first waits for the first, and the second one, changed in
+    /// the meantime, does not lose it its undo.
+    #[test]
+    fn a_change_left_pending_on_one_mouse_is_not_undone_on_another_one() {
+        let (a, b) = (standard(), standard());
+        b.lock().unwrap().dpi = [5, 7, 15, 31];
+        let backups = temp("two-units");
+        let open = |mouse: &Arc<Mutex<Mouse>>, unit: &str| {
+            start_unit_for_test(Box::new(fake(mouse.clone(), false)), keris(), 0x195C, unit, backups.clone()).unwrap()
+        };
+        let mut task = open(&a, "a");
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(125);
+        task.change(&wanted, false, None).unwrap();
+        drop(task);
+
+        let mut task = open(&b, "b");
+        assert_eq!(b.lock().unwrap().dpi[0], 5, "the first mouse's backup went onto the second one");
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels[1] = 1000;
+        task.change(&wanted, false, None).unwrap();
+        assert!(task.keep_changes());
+        drop(task);
+
+        assert_eq!(a.lock().unwrap().rate, 0);
+        drop(open(&a, "a"));
+        assert_eq!(a.lock().unwrap().rate, 3, "back to 1000 Hz");
+        let _ = std::fs::remove_dir_all(backups);
     }
 
     #[test]

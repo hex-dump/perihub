@@ -341,16 +341,17 @@ fn profile_file(number: u8) -> String {
 
 impl G300Task {
     /// The profiles can be read and saved.
-    pub fn open(dev: impl FeatureDevice + 'static) -> Result<Self> {
-        Self::start(Connection::Write(Box::new(dev)), default_backups())
+    /// `unit`: which G300 it is, if it says (see [`crate::manager::unit_serial`]).
+    pub fn open(dev: impl FeatureDevice + 'static, unit: Option<String>) -> Result<Self> {
+        Self::start(Connection::Write(Box::new(dev)), default_backups(), unit)
     }
 
     /// Read only: nothing can be sent to the mouse.
     pub fn open_read_only(dev: impl FeatureSource + 'static) -> Result<Self> {
-        Self::start(Connection::Read(Box::new(dev)), default_backups())
+        Self::start(Connection::Read(Box::new(dev)), default_backups(), None)
     }
 
-    fn start(dev: Connection, backups: PathBuf) -> Result<Self> {
+    fn start(dev: Connection, backups: PathBuf, unit: Option<String>) -> Result<Self> {
         let editable = matches!(dev, Connection::Write(_));
         let mut task = Self {
             dev,
@@ -365,7 +366,7 @@ impl G300Task {
                 pending_undo: false,
             },
             last_refresh: Instant::now(),
-            undo: Undo::new(backups.clone()),
+            undo: Undo::new(backups.clone(), unit),
             backups,
             settle: WRITE_SETTLE,
             read_back_wait: READ_BACK_WAIT,
@@ -439,7 +440,9 @@ impl G300Task {
             });
         }
         self.info.profiles[number as usize - 1] = parse_profile(number, &new)?;
-        self.info()
+        let info = self.info()?;
+        self.undo.written();
+        Ok(info)
     }
 
     /// Sends a profile, then reads it back until it matches. The mouse needs time to store it.
@@ -480,9 +483,10 @@ impl G300Task {
         self.undo.mark_path()
     }
 
-    /// The user checked the mouse after a save and keeps the changes.
-    pub fn keep_changes(&mut self) {
-        self.undo.keep();
+    /// The user checked the mouse after a save and keeps the changes. `false`: too late, the save was undone already
+    /// (see [`Undo::keep`]).
+    pub fn keep_changes(&mut self) -> bool {
+        self.undo.keep()
     }
 
     /// Puts back the profiles saved before the last save. Only profiles that differ are written,
@@ -624,7 +628,7 @@ mod tests {
 
     #[test]
     fn opening_reads_the_three_profiles_and_the_active_one() {
-        let mut task = G300Task::start(Connection::Read(Box::new(Fake::new())), temp_backups("open")).unwrap();
+        let mut task = G300Task::start(Connection::Read(Box::new(Fake::new())), temp_backups("open"), None).unwrap();
         let info = task.info().unwrap();
         assert_eq!(info.profiles.len(), 3);
         assert_eq!(info.active_profile, 1);
@@ -708,7 +712,7 @@ mod tests {
     }
 
     fn editable(fake: &Fake, name: &str) -> G300Task {
-        let mut task = G300Task::start(Connection::Write(Box::new(fake.clone())), temp_backups(name)).unwrap();
+        let mut task = G300Task::start(Connection::Write(Box::new(fake.clone())), temp_backups(name), None).unwrap();
         task.settle = Duration::ZERO;
         task.read_back_wait = Duration::ZERO;
         task
@@ -799,7 +803,7 @@ mod tests {
     #[test]
     fn a_read_only_g300_cannot_save() {
         let fake = Fake::new();
-        let mut task = G300Task::start(Connection::Read(Box::new(fake.clone())), temp_backups("ro")).unwrap();
+        let mut task = G300Task::start(Connection::Read(Box::new(fake.clone())), temp_backups("ro"), None).unwrap();
         let mut s = settings(1);
         s.report_rate_hz = 125;
         assert!(task.save(1, &s).is_err());
@@ -834,6 +838,39 @@ mod tests {
     }
 
     #[test]
+    fn the_time_to_keep_a_save_starts_when_it_is_made() {
+        let fake = Fake::new();
+        let mut task = editable(&fake, "slow");
+        task.settle = Duration::from_millis(600);
+        let mut s = settings(3);
+        s.dpi_levels = vec![1000, 1250, 1500, 1750];
+        task.save(3, &s).unwrap();
+        assert!(task.undo.left().unwrap() > crate::undo::UNDO_AFTER - Duration::from_millis(300));
+        assert!(task.keep_changes());
+        forget(&task.backups);
+    }
+
+    #[test]
+    fn a_save_left_pending_on_one_g300_is_not_undone_on_another_one() {
+        let (a, b) = (Fake::new(), Fake::new());
+        let mut s = settings(1);
+        s.color = Rgb { r: 0, g: 255, b: 0 };
+        b.state().profiles[0] = encode_profile(1, &bytes(P1), &s).unwrap();
+        let backups = temp_backups("two-units");
+        let open = |fake: &Fake, unit: &str| {
+            G300Task::start(Connection::Write(Box::new(fake.clone())), backups.clone(), Some(unit.into())).unwrap()
+        };
+        let mut task = open(&a, "a");
+        task.save(1, &s).unwrap();
+        drop(task);
+        drop(open(&b, "b"));
+        assert!(b.state().sent.is_empty(), "the first mouse's backup went onto the second one");
+        drop(open(&a, "a"));
+        assert_eq!(a.state().profiles[0], bytes(P1));
+        forget(&backups);
+    }
+
+    #[test]
     fn a_save_that_is_not_kept_is_undone() {
         let fake = Fake::new();
         let mut task = editable(&fake, "undo");
@@ -842,6 +879,7 @@ mod tests {
         task.save(3, &s).unwrap();
         task.undo.expire();
         task.tick().unwrap();
+        assert!(!task.keep_changes(), "too late to keep it");
         assert_eq!(fake.state().profiles[2], bytes(P3));
         assert_eq!(fake.state().sent.len(), 2);
         assert!(!task.pending_undo_path().exists());
@@ -928,11 +966,11 @@ mod tests {
         drop(task);
         assert!(backups.join("pending-undo").exists());
         let read_only = Fake(fake.0.clone());
-        let task = G300Task::start(Connection::Read(Box::new(read_only)), backups.clone()).unwrap();
+        let task = G300Task::start(Connection::Read(Box::new(read_only)), backups.clone(), None).unwrap();
         assert!(task.info.pending_undo);
         assert_eq!(fake.state().sent.len(), 1, "read-only: nothing sent");
 
-        let mut task = G300Task::start(Connection::Write(Box::new(fake.clone())), backups.clone()).unwrap();
+        let mut task = G300Task::start(Connection::Write(Box::new(fake.clone())), backups.clone(), None).unwrap();
         task.settle = Duration::ZERO;
         assert_eq!(fake.state().profiles[0], bytes(P1));
         assert!(!task.info.pending_undo);

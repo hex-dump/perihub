@@ -117,6 +117,20 @@ describe("the G300 page", () => {
     expect(await screen.findByRole("button", { name: /keep/i })).toBeTruthy();
   });
 
+  it("reads the mouse again and says so when the save was undone before it was kept", async () => {
+    const saved = { ...info, profiles: [{ ...info.profiles[0], report_rate_hz: 500 }] };
+    api.g300Save.mockResolvedValue(saved);
+    api.g300KeepChanges.mockResolvedValue(false);
+    api.g300Info.mockResolvedValue(info);
+    render(G300, { props: { info, error: null } });
+    await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Save to the mouse" }));
+    expect(await screen.findByText("500 Hz")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/PeriHub had already started to undo it/);
+    expect(screen.getByText("1000 Hz")).toBeTruthy();
+  });
+
   it("keeps asking to keep a save when a new status arrives for another device", async () => {
     api.g300Save.mockResolvedValue(info);
     const { rerender } = render(G300, { props: { info, error: null } });

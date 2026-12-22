@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   logitechDriveLights: vi.fn(),
   logitechGiveBackLights: vi.fn(),
   logitechSetBrightness: vi.fn(),
+  logitechSaveLightMemory: vi.fn(),
+  logitechKeepLightMemory: vi.fn(),
   logitechSetGkeys: vi.fn(),
   softMacros: vi.fn(async () => ({
     macros: [{ key: 0x6e, name: "Launch", mode: { type: "once" }, steps: [{ type: "text", text: "hi" }] }],
@@ -269,6 +271,30 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
     } finally {
       readOnly.on = false;
     }
+  });
+
+  it("reads the keyboard's lighting memory again and says so when a save was undone before it was kept", async () => {
+    acceptNoWarranty("lights-memory:G915 X LS");
+    const memory = (idle_s: number, pending_undo: boolean) => ({ current: { startup: null, shutdown: null, idle_s, sleep_s: null }, pending_undo });
+    live = { ...live, light_memory: memory(60, false) };
+    api.logitechSaveLightMemory.mockImplementation(async () => {
+      live = { ...live, light_memory: memory(600, true) };
+      return live.light_memory;
+    });
+    api.logitechKeepLightMemory.mockImplementation(async () => {
+      live = { ...live, light_memory: memory(60, false) };
+      return false;
+    });
+    await open(props);
+    const dim = () => screen.getByRole("spinbutton", { name: /dim/i }) as HTMLInputElement;
+    expect(dim().value).toBe("1");
+    await fireEvent.input(dim(), { target: { value: "10" } });
+    await fireEvent.click(screen.getByRole("button", { name: /Save to the keyboard/ }));
+    await wait(0);
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(dim().value).toBe("1");
+    expect(screen.getByText(/PeriHub had already started to undo it/)).toBeTruthy();
   });
 
   it("takes the lights over after the No warranty box, with a fixed colour on each zone", async () => {
