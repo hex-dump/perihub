@@ -83,6 +83,10 @@ pub mod feature {
     pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
     pub const HIRES_WHEEL: u16 = 0x2121;
     pub const THUMBWHEEL: u16 = 0x2150;
+    /// The wheel of older office mice: what kind it is, its ratchets and lines. Only read.
+    pub const VERTICAL_SCROLLING: u16 = 0x2100;
+    /// The sensor resolution of older office mice, which have no 0x2201. Only read.
+    pub const MOUSE_POINTER: u16 = 0x2200;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -142,6 +146,8 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
+    feature::VERTICAL_SCROLLING,
+    feature::MOUSE_POINTER,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -220,6 +226,9 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 0),
     (feature::REPROG_CONTROLS_V4, 1),
     (feature::REPROG_CONTROLS_V4, 2),
+    // Function 0 of the older office mice's wheel and pointer (docs/protocols/logitech-mouse-controls.md).
+    (feature::VERTICAL_SCROLLING, 0),
+    (feature::MOUSE_POINTER, 0),
 ];
 
 /// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
@@ -319,6 +328,24 @@ pub(crate) fn is_read_request(feature: u16, function: u8, params: &[u8]) -> bool
 
 /// Mouse memory sectors reserved for the factory profiles (read-only).
 pub const ROM_SECTOR_BASE: u16 = 0x0100;
+
+/// 0x2200 function 0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PointerInfo {
+    /// The sensor's resolution in DPI (bytes 0 and 1).
+    pub dpi: u16,
+    /// The answer's first three bytes as they came, for test reports: byte 2 holds flags.
+    pub reply: String,
+}
+
+/// 0x2100 function 0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ScrollingInfo {
+    pub ratchets_per_turn: u8,
+    pub lines_per_step: u8,
+    /// The answer's first three bytes as they came, for test reports: byte 0 is the kind of wheel.
+    pub reply: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DpiCapabilities {
@@ -1407,6 +1434,18 @@ impl HidppDevice {
     /// codes a tester confirmed are named (see [`crate::kblayout::logitech`]).
     pub fn keyboard_layout_code(&mut self) -> Result<u8> {
         Ok(self.call(feature::KEYBOARD_LAYOUT, 0, &[])?[0])
+    }
+
+    // ---- 0x2200 pointer and 0x2100 vertical scrolling (read only) ----
+
+    pub fn pointer_info(&mut self) -> Result<PointerInfo> {
+        let r = self.call(feature::MOUSE_POINTER, 0, &[])?;
+        Ok(PointerInfo { dpi: u16::from_be_bytes([r[0], r[1]]), reply: crate::peripheral::hex(&r[..3]) })
+    }
+
+    pub fn scrolling_info(&mut self) -> Result<ScrollingInfo> {
+        let r = self.call(feature::VERTICAL_SCROLLING, 0, &[])?;
+        Ok(ScrollingInfo { ratchets_per_turn: r[1], lines_per_step: r[2], reply: crate::peripheral::hex(&r[..3]) })
     }
 
     // ---- 0x8060 polling rate ----

@@ -62,7 +62,10 @@ fn udev_rule_opens_a_mouse_over_bluetooth_by_the_hid_device_the_kernel_names_for
 fn udev_rule_opens_only_the_hidpp_interface_of_the_receivers() {
     let lines: Vec<&str> = RULE.lines().filter(|line| line.contains(r#"KERNELS=="0003:046D:"#)).collect();
     for line in &lines {
-        assert!(line.contains(r#"ENV{ID_USB_INTERFACE_NUM}=="02""#), "{line}");
+        let id = u16::from_str_radix(&line.split("0003:046D:").nth(1).unwrap()[..4], 16).unwrap();
+        // The Nano receiver's HID++ collections are on interface 1, the others' on interface 2.
+        let interface = if id == 0xC52F { "01" } else { "02" };
+        assert!(line.contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{interface}""#)), "{line}");
     }
     let in_rule = lines.iter().map(|line| line.split("0003:046D:").nth(1).unwrap()[..4].to_lowercase()).collect();
     let in_list = RECEIVERS.iter().filter(|id| !UNIFYING.contains(id)).map(|id| format!("{id:04x}")).collect();
