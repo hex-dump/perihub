@@ -8,6 +8,7 @@
   import { isOff } from "../lib/keyboardColors";
 
   interface Props {
+    g815?: boolean;
     caps: KeyCap[];
     legends: Legends;
     physical: Physical;
@@ -33,6 +34,7 @@
   }
 
   let {
+    g815 = false,
     caps,
     legends,
     physical,
@@ -49,7 +51,10 @@
   }: Props = $props();
 
   const interactive = $derived(!!onselect);
-  const bounds = $derived(capsBounds(caps));
+  const keys = $derived(capsBounds(caps));
+  const left = $derived(g815 ? 1.25 : 0);
+  const top = $derived(g815 ? 1 : 0);
+  const bounds = $derived({ width: keys.width + left, height: keys.height + top });
 
   /** Key unit in pixels: the board fits the card between these; below the smallest it scrolls inside the card. */
   const MIN_UNIT = 20;
@@ -102,6 +107,28 @@
     style:--lit={intensity}
   >
     <div class="plate" bind:this={board} style:width="{bounds.width * unit}px" style:height="{bounds.height * unit}px">
+      {#if g815}
+        <!-- Physical landmarks only. No HID usages, LED slots or actions. -->
+        <div class="g815" aria-hidden="true">
+          {#each ["G1", "G2", "G3", "G4", "G5"] as key, i}
+            <span class="cap mod" style:--x={0} style:--y={bounds.height - 5 + i} style:--w={1} style:--h={1}>
+              <span class="top"><span class="legend">{key}</span></span>
+            </span>
+          {/each}
+          <div class="modes">
+            {#each ["M1", "M2", "M3", "MR"] as mode}<span>{mode}</span>{/each}
+            <span><svg viewBox="0 0 24 24"><path d="M7 6h10q3 0 4 6l1 5q0 4-5-1H7q-5 5-5 1l1-5q1-6 4-6ZM6 11h5m-2.5-2.5v5M15 12h1m1-2h1"/></svg></span>
+            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></span>
+          </div>
+          <div class="media">
+            <span><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7Z"/></svg></span>
+            <span><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7ZM16 5v14m4-14v14"/></svg></span>
+            <span><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></span>
+            <span><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Zm13 0 7 7m0-7-7 7"/></svg></span>
+          </div>
+          <div class="roller"></div>
+        </div>
+      {/if}
       {#each caps as cap (cap.usage)}
         {@const color = led(cap)}
         {@const legend = capLegend(cap.usage, legends, physical)}
@@ -117,8 +144,8 @@
           class:selected={selected === cap.usage}
           class:lit={!!color && !isOff(color)}
           data-usage={cap.usage}
-          style:--x={cap.x}
-          style:--y={cap.y}
+          style:--x={cap.x + left}
+          style:--y={cap.y + top}
           style:--w={cap.w}
           style:--h={cap.h}
           style:--lip={cap.lip ?? 0}
@@ -176,6 +203,36 @@
     border-radius: min(var(--radius-sm), calc(var(--u) * 0.2));
     background: var(--kb-plate);
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
+  }
+
+  .modes, .media, .roller {
+    position: absolute;
+    top: calc(var(--u) * 0.22);
+    display: flex;
+    gap: calc(var(--u) * 0.25);
+  }
+  .modes { left: calc(var(--u) * 1.37); }
+  .media { right: calc(var(--u) * 0.25); top: calc(var(--u) * 1.2); }
+  .modes span, .media span {
+    display: grid;
+    place-items: center;
+    width: calc(var(--u) * 0.75);
+    height: calc(var(--u) * 0.75);
+    border-radius: 50%;
+    background: var(--kb-cap-mod);
+    color: var(--kb-legend);
+    font-size: calc(var(--u) * 0.31);
+    box-shadow: inset 0 1px var(--kb-cap-hi), 0 2px var(--kb-skirt);
+  }
+  .modes span:nth-child(5) { margin-left: var(--u); }
+  .g815 svg { width: 65%; fill: none; stroke: currentColor; stroke-width: 2; }
+  .roller {
+    right: calc(var(--u) * 0.25);
+    width: calc(var(--u) * 3.75);
+    height: calc(var(--u) * 0.65);
+    border-radius: calc(var(--u) * 0.12);
+    background: linear-gradient(#0008, transparent 40%, #000a),
+      repeating-linear-gradient(90deg, var(--kb-cap-mod) 0 2px, var(--kb-cap-hi) 2px 3px);
   }
 
   /* A keycap: the skirt, and the top surface inset on it, higher at the back as on a sculpted cap. */

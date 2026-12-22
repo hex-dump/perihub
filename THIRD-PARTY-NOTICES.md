@@ -555,6 +555,7 @@ These projects are under the GPL. PeriHub took only facts from them (commands, b
 interface numbers), described in its own words in `docs/protocols`, and wrote its own code. No code
 was copied.
 
+- [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Apex 8-zone lighting
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and

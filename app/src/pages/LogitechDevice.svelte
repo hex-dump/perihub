@@ -44,6 +44,8 @@
   const open = $derived(!!device && !!receiver && receiver.open_slots.includes(device.slot));
   /** A device on its own connection that PeriHub did not open, on purpose (its node carries typing): not a fault. */
   const closed = $derived(!!receiver && receiver.direct && !receiver.reachable && !open);
+  /** Closed because its HID++ shares a node with the typing: said as "Not opened (typing)", as in the sidebar. */
+  const sharedTyping = $derived(closed && !!device?.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing")));
   /** The DPI can be changed: adjustable DPI and no onboard profiles, whose active profile sets the DPI
    * (as in the core's `dpi_changeable`). */
   const changeable = $derived(!!device?.dpi && !device.onboard && !device.read_only);
@@ -194,14 +196,14 @@
   status={device && receiver && found
     ? experimental
       ? { kind: "experimental", label: t("devices.peripheral.statusExperimental") }
-      : { kind: "readonly", label: t("devices.peripheral.statusReadOnly") }
+      : { kind: "readonly", label: closed ? t(sharedTyping ? "shell.status.closedTyping" : "shell.status.notOpened") : t("devices.peripheral.statusReadOnly") }
     : null}
   {metrics}
 />
 
 {#if device && receiver && found}
   <ExperimentalNotice
-    lead={experimental ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
+    lead={experimental ? t("devices.peripheral.leadExperimental") : closed ? t("devices.logitech.leadClosed") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
     summary={experimental ? t("devices.peripheral.summaryEditable") : t(closed ? "devices.logitech.summaryClosed" : "devices.logitech.summaryReads")}
   >
     {#snippet actions()}
@@ -213,7 +215,7 @@
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
-    {:else if closed && device.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing"))}
+    {:else if sharedTyping}
       {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
@@ -230,6 +232,7 @@
       name={`Logitech ${name}`}
       deviceKey={logitechLayoutKey(receiver, device)}
       device={device.layout}
+      g815={receiver.direct && receiver.product_id === 0xc33f}
       detected={logitechSize(device)}
       led={shownLook ? keyLed : undefined}
       note={shownLook ? t("devices.kb.coloursShown") : t("devices.kb.coloursUnknown")}
