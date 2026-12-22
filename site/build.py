@@ -1374,13 +1374,17 @@ TRANSLATED = [
 TRANSLATED_TOOLS = {page: codes for page, codes in {"usb-id-lookup.html": ("de", "pl")}.items() if page not in DISABLED_TOOLS}
 
 
+# Editorial pages with partial language coverage use the usual article renderer, not the USB tool scripts.
+SELECTIVE_TRANSLATIONS = {**TRANSLATED_TOOLS, "field-reports.html": ("de", "pl")}
+
+
 def languages_of(page: str) -> tuple:
-    return TRANSLATED_TOOLS.get(page, tuple(LANGS))
+    return SELECTIVE_TRANSLATIONS.get(page, tuple(LANGS))
 
 
 def translated_into(code: str) -> list:
     """The pages that exist in this language."""
-    return TRANSLATED + [page for page, codes in TRANSLATED_TOOLS.items() if code in codes]
+    return TRANSLATED + [page for page, codes in SELECTIVE_TRANSLATIONS.items() if code in codes]
 
 
 BLOCK_TAGS = "p|li|ul|ol|div|section|h[1-6]|details|summary|figure|figcaption|article|header|footer|nav|main|table|tr|td|th"
@@ -2076,7 +2080,7 @@ def main() -> None:
         if page.name in ("index.html", "help-test.html"):
             source = source.replace('class="finder" hidden', f'class="finder" hidden data-index="{html.escape(index)}"')
         text = render(source, page_values(page.name, root, **extra), missing, root)
-        if page.name in TRANSLATED or page.name in TRANSLATED_TOOLS:
+        if page.name in TRANSLATED or page.name in SELECTIVE_TRANSLATIONS:
             text = add_languages(text, "en", page.name, slugs, "Language")
         (out / page.name).write_text(text)
 
@@ -2207,7 +2211,7 @@ def main() -> None:
     # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
     webp = make_webp(out / "screenshots")
     group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in translated_into(code)}
-    group.update({page: ("en", page) for page in [*TRANSLATED, *TRANSLATED_TOOLS]})
+    group.update({page: ("en", page) for page in [*TRANSLATED, *SELECTIVE_TRANSLATIONS]})
     labels = {"en": "Language", **{code: tr["switch"] for code, tr in languages.items()}}
     for path in sorted(out.rglob("*.html")):
         rel = path.relative_to(out).as_posix()

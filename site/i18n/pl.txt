@@ -1145,3 +1145,105 @@ Bezpłatne i otwarte oprogramowanie
 
 @88efdb14 Download options
 <a href="#get">Opcje pobierania</a>
+
+@slug field-reports.html
+testy-profili-myszy.html
+
+@title field-reports.html
+Zapisywanie i przywracanie profili myszy | PeriHub
+
+@description field-reports.html
+Trzy testy w Windows na G305, G604 i SCIMITAR RGB. Sprawdź DPI po ponownym podłączeniu, zapis przez Bluetooth i cofanie zmian.
+
+@fba357bb PeriHub / Device testing
+<a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Testowanie urządzeń (EN)</a>
+
+@2eae3df4 What happens after you save a mouse pr
+Co się dzieje po zapisaniu profilu myszy?
+
+@bf3ea9a5 A G305 owner saved 850 DPI and checked
+Użytkownik G305 zapisał 850 DPI. Po ponownym podłączeniu mysz nadal zgłaszała 850 DPI. Właściciel G604 sprawdził zapis przez Bluetooth, a właściciel SCIMITAR RGB przetestował cofanie zmiany DPI.
+
+@c52b9f5a Three Windows reports · Reviewed 22 De
+Trzy raporty z systemu Windows · Sprawdzono 22 grudnia 2026 r.
+
+@7e439c35 On this page
+Na tej stronie
+
+@e7d2b850 Field reports
+Testy użytkowników
+
+@fabead75 G305 · Reconnecting
+<a href="#g305">G305 · Ponowne połączenie</a>
+
+@dd9ce075 G604 · Bluetooth
+<a href="#g604">G604 · Bluetooth</a>
+
+@595281fa SCIMITAR RGB · Undo
+<a href="#scimitar">SCIMITAR RGB · Cofanie zmian</a>
+
+@46e50114 Share a result
+<a href="#contribute">Prześlij wynik</a>
+
+@04b4e416 G305 · Did the mouse keep the new DPI?
+G305 · Czy mysz zachowała nowe DPI?
+
+@07bb368e With PeriHub 0.15.0, a G305 owner ran
+Właściciel G305 nie mógł zapisać profilu w PeriHub 0.15.0. Odbiornik LIGHTSPEED zgłaszał interwał 8 ms, a w profilu był już zapisany interwał 1 ms. <a href="https://github.com/hex-dump/perihub/pull/388">Poprawka</a> pozwala zachować tę wartość i uwzględnia nieużywaną pamięć makr podczas tworzenia kopii zapasowej.
+
+@7af42f6a The owner repeated the test with PeriH
+Użytkownik powtórzył test w <b>PeriHub 0.17.0</b>. Jego mysz przeszła wszystkie pięć prób.
+
+@a14d640f The mouse reported the temporary value
+Mysz zgłosiła tymczasową wartość <b>850 DPI</b>.
+
+@dc0d892b PeriHub found the mouse again after re
+Po ponownym połączeniu PeriHub wykrył mysz.
+
+@c632af68 The saved value was still 850 DPI.
+Zapisana wartość nadal wynosiła <b>850 DPI</b>.
+
+@72a66d05 A manual restore brought it back to 80
+Ręczne przywrócenie ustawień dało <b>800 DPI</b>.
+
+@527c018f Timed undo also restored 800 DPI.
+Automatyczne cofnięcie zmiany po upływie czasu również przywróciło <b>800 DPI</b>.
+
+@d994cf0a The result covers this Windows setup a
+Wynik dotyczy tej konfiguracji Windows i tego formatu pamięci. Przed zapisem na innej myszy G305 sprawdź zgłaszany format.
+
+@8409219c Read the five checks · G305 setup
+<a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Pięć prób (EN)</a> · <a href="%%ROOT%%devices/logitech-g305.html#setup">Konfiguracja G305 (EN)</a>
+
+@ba8f9a1d G604 · Could the owner save over Bluet
+G604 · Czy udało się zapisać profil przez Bluetooth?
+
+@9c396826 The owner connected a G604 to Windows
+Użytkownik połączył G604 z komputerem z systemem Windows bez odbiornika LIGHTSPEED. W jednej sesji PeriHub 0.13.0 mysz przyjęła <b>wszystkie 72 operacje zapisu</b>. Użytkownik potwierdził, że zmiany zadziałały.
+
+@54904031 Bluetooth still limited the mouse to a
+Przez Bluetooth częstotliwość raportowania wynosiła około 133 Hz mimo ustawienia 1000 Hz w profilu. Test nie obejmował włączania ani wyłączania profili. Przy zapisie przez Bluetooth nadal obowiązują zabezpieczenia funkcji eksperymentalnych.
+
+@1f461ddc Read the Bluetooth findings · G604 set
+<a href="https://github.com/hex-dump/perihub/issues/43#issuecomment-7659498595">Test Bluetooth (EN)</a> · <a href="%%ROOT%%devices/logitech-g604.html#setup">Konfiguracja G604 (EN)</a>
+
+@ade31d92 SCIMITAR RGB · Could the owner undo a
+SCIMITAR RGB · Czy udało się cofnąć zmianę?
+
+@133aa91d On the original wired SCIMITAR RGB, Pe
+Po zapisaniu wartości testowej na oryginalnym przewodowym modelu SCIMITAR RGB aplikacja PeriHub 0.14.0 odczytała <b>900 DPI</b>. Zarówno ręczne przywrócenie, jak i automatyczne cofnięcie zmiany po upływie czasu dały <b>800 DPI</b>.
+
+@98f6179d The owner completed these checks in on
+Wszystkie próby wykonano w jednej sesji. Aby sprawdzić, czy mysz zachowuje nowe DPI po odłączeniu, trzeba jeszcze przeprowadzić test ponownego podłączenia.
+
+@9e6d993c Read the DPI report · SCIMITAR RGB set
+<a href="https://github.com/hex-dump/perihub/issues/320">Raport DPI (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">Konfiguracja SCIMITAR RGB (EN)</a>
+
+@f4da0dcf Share a result from your device
+Prześlij wynik ze swojego urządzenia
+
+@0a466978 Open Test my device in PeriHub. You ca
+Otwórz <b>Test my device</b> w PeriHub. Możesz pominąć opcjonalny test zapisu. Podaj model, rodzaj połączenia, system operacyjny i wersję aplikacji. Przed publikacją przejrzyj raport i usuń dane osobowe oraz numery seryjne.
+
+@5b2012f5 Choose a report form · Check your mode
+<a href="%%ROOT%%help-test.html#report-paths">Wybierz formularz (EN)</a> · <a href="%%ROOT%%#devices">Sprawdź model (EN)</a>

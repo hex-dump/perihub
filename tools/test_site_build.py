@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -85,6 +86,27 @@ class SiteBuildPhase5Test(unittest.TestCase):
             reports = pages[self.build.full_name(model)]["reports"]
             report = next(r for r in reports if r.get("issue") == issue)
             self.assertIn(f'field-reports.html#{anchor}"', report["text"])
+
+    def test_field_report_translation_coverage_and_sources(self):
+        page = "field-reports.html"
+        self.assertEqual(self.build.languages_of(page), ("de", "pl"))
+        self.assertNotIn(page, self.build.TRANSLATED_TOOLS)
+        for code in self.build.LANGS:
+            self.assertEqual(page in self.build.translated_into(code), code in ("de", "pl"))
+        source = (ROOT / "site" / page).read_text()
+        for code in self.build.languages_of(page):
+            tr = self.build.load_language(code)
+            output, missing, _ = self.build.translate_page(source, tr, set(), "")
+            self.assertFalse(missing)
+            for url in re.findall(r'href="([^"]+)"', source):
+                self.assertIn(f'href="{url}"', output)
+            # Translations may repeat a number in prose. Compare each case independently.
+            for anchor in ("g305", "g604", "scimitar"):
+                def measurements(text):
+                    block = text.split(f'<section id="{anchor}">')[1].split("</section>")[0]
+                    return set(re.findall(r"\b(?:[0-9]+ (?:DPI|Hz|ms)|72|0\.\d+\.\d+)\b", self.build.visible(block)))
+
+                self.assertEqual(measurements(output), measurements(source))
 
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
         for page, brand in [
