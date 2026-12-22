@@ -373,6 +373,7 @@ export default {
   "settings.wizard.save.skip": "跳过测试",
   "settings.wizard.save.readOnlyMode": "只读模式已开启，因此保存测试不会开始。如果想运行，请在“设置”或托盘菜单中将其关闭；报告的其余部分照常工作。",
   "settings.wizard.save.why.readOnly": "PeriHub 在本次连接中只读取它。",
+  "settings.wizard.save.why.notOpened": "PeriHub 无法打开它。",
   "settings.wizard.save.why.bluetooth": "PeriHub 仅通过蓝牙读取它。",
   "settings.wizard.save.why.pending": "之前的一次更改仍在等待撤销。请先打开其页面。",
   "settings.wizard.save.why.hostMode": "当前有另一个程序在控制它。",

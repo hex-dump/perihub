@@ -377,6 +377,7 @@ export default {
   "settings.wizard.save.skip": "Saltar la prueba",
   "settings.wizard.save.readOnlyMode": "El modo de solo lectura está activado, así que la prueba de guardado no empieza. Desactívalo en Ajustes o en el menú de la bandeja si quieres hacerla; el resto del informe funciona igual.",
   "settings.wizard.save.why.readOnly": "PeriHub solo lo lee en esta conexión.",
+  "settings.wizard.save.why.notOpened": "PeriHub no ha podido abrirlo.",
   "settings.wizard.save.why.bluetooth": "por Bluetooth PeriHub solo lo lee.",
   "settings.wizard.save.why.pending": "un cambio anterior aún espera a deshacerse. Abre primero su página.",
   "settings.wizard.save.why.hostMode": "otro programa lo controla ahora mismo.",

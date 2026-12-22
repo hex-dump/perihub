@@ -89,6 +89,7 @@ pub(crate) fn replay(t: &Transcript, name: &str) -> (Value, Replay) {
                 None => HidppDevice::new(main, model.device_index, true),
             };
             let task = dev
+                .map_err(crate::mouse::OpenFailure::connecting)
                 .and_then(|dev| crate::mouse::MouseTask::open(dev, model, true))
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
             (serde_json::to_value(&task.info).unwrap(), replay)

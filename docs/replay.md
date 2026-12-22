@@ -41,7 +41,9 @@ features, and of Corsair devices. A transcript longer than about 40,000 characte
   was different, with a `{"op":"mark","text":"latest reading"}` in between (one too long keeps the
   first reading only).
 - Logitech mice (`hidpp-mouse`): what `MouseTask::open` asked, from the HID++ version on; the
-  profiles opened later on the page are not in it.
+  profiles opened later on the page are not in it. The report of a mouse that could not be opened
+  ("not opened" after its name) holds the same up to the request that failed, or no transcript if
+  the mouse did not answer the HID++ version request: it cannot replay as a mouse that opens.
 - Logitech devices behind a receiver (`hidpp-receiver`): the reading of the receiver test report
   (`UnsupportedDevice::read_recorded`), with the receiver's USB ids and the slot.
 - Corsair devices (`corsair-bragi`): what `CorsairTask::open` asked; behind a receiver, the

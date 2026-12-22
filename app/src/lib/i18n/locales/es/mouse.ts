@@ -147,6 +147,7 @@ export default {
   "mouse.page.aDevice": "Un dispositivo",
   "mouse.page.unsupportedHint": "PeriHub aún no es compatible, así que solo lo lee y no cambia nada. Su página en la barra lateral muestra sus funciones, y un informe de prueba ayuda a añadir compatibilidad.",
   "mouse.page.receiverReportWhy": "Un informe de prueba de tu {receiver} en la página de PeriHub en GitHub ayudaría a averiguar por qué.",
+  "mouse.page.unopenedWhy": "PeriHub ha reconocido tu {model}, pero no ha podido abrirlo. No se sabe por qué: un informe de prueba muestra dónde se detuvo, con todo lo que el ratón respondió hasta ese punto.",
   "mouse.page.receiverSilent": "PeriHub detecta tu {receiver}, pero ningún dispositivo emparejado ha respondido.",
   "mouse.page.receiverSilentHint": "Mueve el ratón para activarlo. Si esto no cambia, un informe de prueba en la página de PeriHub en GitHub ayudaría a averiguar por qué.",
   "mouse.page.receiverUnreachable": "PeriHub detecta tu {receiver}, pero no puede comunicarse con el dispositivo emparejado.",

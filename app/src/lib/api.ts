@@ -464,6 +464,8 @@ export interface MouseInfo {
   sw_leds?: SwLed[];
   /** The HID++ features the mouse lists, for test reports. */
   features: HidppFeature[];
+  /** What the mouse refused to say when it was opened and PeriHub does without: the value above is then empty. */
+  read_errors?: string[];
   onboard: {
     memory_model: number;
     profile_format: number;
@@ -551,11 +553,34 @@ export interface InterfaceDescriptor {
   collections: DescriptorCollection[] | null;
 }
 
+/** A Logitech mouse PeriHub recognized and could not open, for its test report (issue #379). */
+export interface UnopenedMouse {
+  product_id: number;
+  /** Model name from PeriHub's list. */
+  model: string;
+  /** The id it has over Bluetooth, when it is connected that way. */
+  bluetooth: number | null;
+  /** Which receiver and slot, when it is behind one. */
+  link: ReceiverLink | null;
+  /** The error as it came, without the step and the request. */
+  error: string;
+  /** What PeriHub was doing: "reading the profile list". */
+  step: string;
+  /** The request that failed, if it was one: "0x8100 function 5". */
+  request: string | null;
+  /** Every request and answer up to the failure, as MouseInfo.transcript. Empty: nothing was recorded. */
+  transcript: string;
+  /** The whole message, as in `mouse_error`. */
+  message: string;
+}
+
 export interface DeviceStatus {
   keyboard: KeyboardInfo | null;
   mouse: MouseInfo | null;
   keyboard_error: string | null;
   mouse_error: string | null;
+  /** Connected mice PeriHub recognized and could not open. */
+  mouse_unopened?: UnopenedMouse[];
   /** A wireless mouse paired with a connected receiver but turned off or asleep. */
   mouse_asleep: string | null;
   /** A keyboard PeriHub recognizes but does not support yet, such as "SteelSeries Apex 3". */
@@ -943,6 +968,8 @@ export interface ReceiverReport {
   slots: string[];
   /** Paired devices that answer and that PeriHub does not support yet. */
   unsupported: UnsupportedReceiverDevice[];
+  /** Paired devices that answer and that PeriHub could not open: "slot 1: " and what went wrong. */
+  unopened?: string[];
   /** Not a receiver: a device on its own USB connection. `name` says how it connects ("USB cable"),
    * `slots` what its HID++ collections answered, and `unsupported` holds the device itself (its "slot"
    * is the HID++ device index). */
