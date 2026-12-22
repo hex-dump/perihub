@@ -80,12 +80,16 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   with Logitech G HUB or Onboard Memory Manager first.
 - **Wireless models** are also recognized through their LIGHTSPEED receiver (`046d:c539`, `c53a`,
   `c53d`, `c53f`, `c541`, `c543`, `c545`, `c547` or `c54d`). With a tested memory format PeriHub
-  switches the profile and DPI level, and saves over the radio as G HUB does, as an experimental
-  feature (No warranty box, 15-second undo, not below 15% battery); otherwise it only reads. A G903 HERO
+  switches the profile and DPI level, and saves over the radio as G HUB does (No warranty box,
+  15-second undo, not below 15% battery); otherwise it only reads. Saving through a receiver is **confirmed** on the
+  models a tester saved to that way: the G502 LIGHTSPEED ([issue #28](https://github.com/hex-dump/perihub/issues/28)),
+  the G Pro X Superlight ([#350](https://github.com/hex-dump/perihub/issues/350)), the G502 X Wireless
+  ([#385](https://github.com/hex-dump/perihub/issues/385)) and the G305
+  ([#363](https://github.com/hex-dump/perihub/issues/363)). On other models it is experimental. A G903 HERO
   was reached and read through a `c539` receiver on Linux and Windows
   ([issues #22](https://github.com/hex-dump/perihub/issues/22) and [#115](https://github.com/hex-dump/perihub/issues/115)), and a G502 LIGHTSPEED through a
   POWERPLAY mat (`c53a`) on Windows was read and saved to ([issues #4](https://github.com/hex-dump/perihub/issues/4)
-  and [#28](https://github.com/hex-dump/perihub/issues/28)): the only mouse saved to over the radio so far.
+  and [#28](https://github.com/hex-dump/perihub/issues/28)).
 - **The G604** (`4085` through its receiver) is also recognized over **Bluetooth** (`046d:b024`, issue
   [#43](https://github.com/hex-dump/perihub/issues/43)): PeriHub reads its profiles, buttons, DPI,
   polling rate and battery there, and on a tested memory format (the G604's is one) switches profiles and

@@ -4,6 +4,10 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Changed
+- **Saving through a LIGHTSPEED receiver: confirmed on four models** ([#28](https://github.com/hex-dump/perihub/issues/28), [#350](https://github.com/hex-dump/perihub/issues/350), [#363](https://github.com/hex-dump/perihub/issues/363), [#385](https://github.com/hex-dump/perihub/issues/385)): testers saved to a G502 LIGHTSPEED, a G Pro X Superlight, a G305 and a G502 X Wireless through their receiver. On these, with a tested memory format, the mouse page, **Test my device**, the test report and the catalogue now call that connection supported or confirmed instead of experimental. The safeguards are the same as before: the No warranty box, the backup, the read-back, the 15-second undo and no save below 15% battery, and the command line still does not save over the radio. Every other model stays experimental through a receiver.
 ## 0.17.0 — 2026-12-21
 
 PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.

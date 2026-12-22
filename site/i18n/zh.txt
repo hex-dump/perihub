@@ -277,8 +277,8 @@ G502 HERO：按键与 G-Shift
 @ce10eac3
 G HUB 支持更多的设备和功能。G HUB Lua 脚本不在 PeriHub 的支持范围内。
 
-@0e707b5f
-即使内存格式已经过测试，通过 LIGHTSPEED 接收器保存仍属实验性功能。
+@b995cbbd
+通过 LIGHTSPEED 接收器保存属于实验性功能，但测试者已确认的型号除外：G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight 和 G305。
 
 @cd5631c1
 PeriHub 不能在 macOS 上运行。
