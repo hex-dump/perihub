@@ -193,14 +193,14 @@ G502 HERO 已在 Windows 和 Linux 上测试。用户已在 Windows 上用自己
 @7a812e85
 对于实验性设备，更改需自行承担风险：屏幕上会持续显示警告，首次保存前会弹出<b>无担保</b>确认框。每次保存都会备份，并且除非你保留，否则会在 15 秒后撤销。<a href="%%ROOT%%#devices">所有品牌的全部型号</a>
 
-@3aac1405
-为什么放弃 G HUB
+@0344a06f PeriHub / G HUB
+PeriHub / G HUB
 
-@7132a4a4
-G HUB 支持众多罗技产品，因此仅仅为了更改一档 DPI、一个按键或一种灯光颜色，也要运行一个庞大的程序。它还会在启动时以及每次唤醒后夺取鼠标控制权，导致鼠标不再使用其内部存储的配置文件。而且 Linux 上没有 G HUB。
+@ff9fe289 On the G502 HERO, save DPI levels and b
+在 <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a> 上，你可以将 DPI 档位和按键分配保存到鼠标中。退出 PeriHub 后这些设置仍然有效。
 
-@4792c226
-PeriHub 会把你的设置作为板载配置文件写入鼠标本身。关闭 PeriHub 后它们仍然生效，在本机或任何其他电脑上都是如此。Windows 安装程序为 %%EXE_SIZE%%，在一台真实的 Windows 11 PC 上，PeriHub 0.8.2 在托盘中等待时约占用了 4 MB 内存。它没有后台服务、广告或账户，采用 MIT 许可。
+@3e1629f8 Keep PeriHub running to switch profiles
+要在启动游戏时切换配置，请保持 PeriHub 运行。运行 Lua 脚本仍需 G HUB。
 
 @f7d17c6f
 G HUB 消失后鼠标会保留什么，以及 PeriHub 如何向其保存：<a href="%%ROOT%%logitech-onboard-memory.html">不依赖 G HUB 的罗技板载内存</a>。
@@ -505,14 +505,14 @@ Apex 7、7 TKL 和 5 可以更改亮度，还可以发送单一颜色和显示�
 @d661c8f3
 PeriHub 尚未向其发送任何内容。
 
-@c8210eab
-GG、Linux 与 Apex 3 TKL
+@2b3fc407 PeriHub / SteelSeries GG
+PeriHub / SteelSeries GG
 
-@ef3f124d
-要点亮键盘或更改按键，你得安装 SteelSeries GG。GG 和罗技的 G HUB 都没有 Linux 版本，而 PeriHub 最初正是为了用一块 Apex 3 TKL 和一只 G502 HERO 解决一张桌面的问题而开始的。
+@da954414 On the Apex 3 TKL, key mappings stay on
+<a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a> 会保留按键映射。让 PeriHub 在系统托盘中运行，以便重新连接键盘后恢复灯光颜色。
 
-@8d7ea916
-按键重映射保存在键盘中，因此无需 PeriHub 即可工作。Apex 3 TKL 的灯光即使在使用 GG 时也不会由键盘存储，因此 PeriHub 一检测到键盘就会重新应用，并在关闭窗口后继续驻留托盘。
+@2f1d254d PeriHub controls the keyboard. You stil
+PeriHub 可以控制键盘。使用 Sonar 混音或通过 Moments 录制游戏片段仍需 GG。
 
 @8dbcd6ea
 在 Apex 3 TKL 上你可以更改什么
@@ -804,3 +804,6 @@ Windows 只显示通用鼠标名称？<a href="%%ROOT%%usb-id-lookup.html">查�
 
 @free-label
 免费开源
+
+@88efdb14 Download options
+<a href="#get">下载选项</a>

@@ -361,11 +361,11 @@ O PeriHub mostrando o remapeamento de teclas de um SteelSeries Apex 3 TKL
 @228bc6ed Apex 3 TKL: key remapping
 Apex 3 TKL: remapeamento de teclas
 
-@ef3f124d To light a keyboard or move a key you in
-Para iluminar um teclado ou mover uma tecla, você instala o SteelSeries GG. Nem o GG nem o G HUB da Logitech existem para Linux, e o PeriHub nasceu para resolver isso numa mesa com um Apex 3 TKL e um G502 HERO.
+@da954414 On the Apex 3 TKL, key mappings stay on
+O <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a> guarda o mapeamento das teclas. Deixe o PeriHub na bandeja do sistema para restaurar as cores ao reconectar o teclado.
 
-@8d7ea916 Key remapping is saved in the keyboard, 
-O remapeamento de teclas fica salvo no teclado, então funciona sem o PeriHub. A iluminação do Apex 3 TKL não é guardada pelo teclado, nem com o GG, por isso o PeriHub a reaplica assim que vê o teclado e fica esperando na bandeja do sistema com a janela fechada.
+@2f1d254d PeriHub controls the keyboard. You stil
+O PeriHub controla o teclado. Você ainda precisa do GG para mixar áudio no Sonar e gravar clipes no Moments.
 
 @f19f5f60 8 zones: static, gradient, breathing, co
 8 zonas: estática, degradê, respiração, ciclo de cores, onda, reativa (a zona de cada tecla pressionada acende), arco-íris embutido ou desligada.
@@ -609,14 +609,14 @@ Mostrados, nada é alterado.
 @7a812e85 On experimental devices, changes are at 
 Nos dispositivos experimentais, as alterações são por sua conta e risco: um aviso fica na tela e uma caixa <b>No warranty</b> aparece antes do primeiro salvamento. Cada salvamento tem um backup e é desfeito após 15 segundos se você não o mantiver. <a href="%%ROOT%%#devices">Todos os modelos de todas as marcas</a>
 
-@3aac1405 Why leave G HUB
-Por que sair do G HUB
+@0344a06f PeriHub / G HUB
+PeriHub / G HUB
 
-@7132a4a4 G HUB covers many Logitech products, whi
-O G HUB abrange muitos produtos da Logitech, o que o torna um programa enorme para mudar um nível de DPI, um botão ou a cor de uma luz. Ele também assume o controle do mouse ao iniciar e depois de cada retomada de suspensão, então o mouse deixa de usar os perfis guardados nele. E não existe G HUB para Linux.
+@ff9fe289 On the G502 HERO, save DPI levels and b
+No <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a>, salve os níveis de DPI e as funções dos botões no mouse. Eles continuam funcionando depois que você sai do PeriHub.
 
-@4792c226 PeriHub writes your settings into the mo
-O PeriHub grava suas configurações no próprio mouse, como perfis internos. Feche o PeriHub e elas continuam valendo, neste PC ou em qualquer outro. O instalador do Windows tem %%EXE_SIZE%%, e em um PC real com Windows 11 o PeriHub 0.8.2 usou cerca de 4 MB de memória enquanto esperava na bandeja do sistema. Não tem serviços em segundo plano, anúncios nem conta, e a licença é MIT.
+@3e1629f8 Keep PeriHub running to switch profiles
+Deixe o PeriHub aberto para trocar de perfil ao iniciar um jogo. Scripts Lua ainda exigem o G HUB.
 
 @2350aec6 What you can change on the G502 HERO
 O que você pode alterar no G502 HERO
@@ -678,8 +678,8 @@ Nos Apex 7, 7 TKL e 5 dá para mudar o brilho, além de enviar uma cor e uma ima
 @d661c8f3 PeriHub sends it nothing yet.
 O PeriHub ainda não envia nada a ele.
 
-@c8210eab GG, Linux and the Apex 3 TKL
-GG, Linux e o Apex 3 TKL
+@2b3fc407 PeriHub / SteelSeries GG
+PeriHub / SteelSeries GG
 
 @8dbcd6ea What you can change on the Apex 3 TKL
 O que você pode alterar no Apex 3 TKL
@@ -803,3 +803,6 @@ Nenhum modelo encontrado
 
 @free-label
 Gratuito e de código aberto
+
+@88efdb14 Download options
+<a href="#get">Opções de download</a>
