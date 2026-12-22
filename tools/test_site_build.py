@@ -67,6 +67,25 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertLessEqual(len(self.build.model_title(model)), self.build.TITLE_MAX)
             self.assertLessEqual(len(self.build.description(model, None)), self.build.DESCRIPTION_MAX)
 
+    def test_field_reports_link_back_to_the_correct_device_and_issue(self):
+        site = ROOT / "site"
+        article = (site / "field-reports.html").read_text()
+        pages = self.build.load_device_pages(self.all_models)["models"]
+        for entry in ("help-test.html", "press.html"):
+            self.assertIn('href="field-reports.html"', (site / entry).read_text())
+        for slug, anchor, issue in [
+            ("logitech-g305", "g305", 363),
+            ("logitech-g604", "g604", 43),
+            ("corsair-scimitar-rgb", "scimitar", 320),
+        ]:
+            section = article.split(f'<section id="{anchor}">')[1].split("</section>")[0]
+            self.assertIn(f"issues/{issue}", section)
+            self.assertIn(f"devices/{slug}.html#setup", section)
+            model = next(m for m in self.all_models if m["page"] == f"devices/{slug}.html")
+            reports = pages[self.build.full_name(model)]["reports"]
+            report = next(r for r in reports if r.get("issue") == issue)
+            self.assertIn(f'field-reports.html#{anchor}"', report["text"])
+
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
         for page, brand in [
             ("g-hub-alternative.html", "Logitech"),
