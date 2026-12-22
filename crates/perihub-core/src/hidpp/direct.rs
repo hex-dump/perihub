@@ -280,6 +280,8 @@ pub fn not_read(model: &DirectModel, why: String) -> UnsupportedDevice {
         easy_switch: None,
         backlight: None,
         led_zones: Vec::new(),
+        pointer: None,
+        scrolling: None,
         battery: None,
         battery_reply: None,
         read_only: true,

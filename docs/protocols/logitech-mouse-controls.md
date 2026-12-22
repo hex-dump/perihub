@@ -151,6 +151,30 @@ It is taken, given back, written down for a crash and taken back at the next sta
 (`taken-buttons/`, the same file). The **scroll wheel is never diverted** (`0x2121`'s diverted bit is always sent
 back as read): if PeriHub stopped without giving it back, the mouse could not scroll until it reset.
 
+## Older office mice behind a Nano receiver
+
+A Wireless Mouse M325 (wireless id `400a`, HID++ 2.0, firmware RQM 40.02.0020) behind a Nano receiver
+(`046d:c52f`), from the reports of issues [#425](https://github.com/hex-dump/perihub/issues/425),
+[#426](https://github.com/hex-dump/perihub/issues/426) and [#428](https://github.com/hex-dump/perihub/issues/428)
+(`logitech-m325-nano-receiver.json` in the replay transcripts).
+
+**The receiver.** Its HID++ collections (`ff00`, usages 1 and 2) are on **interface 1**, beside the consumer keys;
+interface 0 is the mouse (the reports' HID collections; Solaar lists `c52f` as a Nano receiver on interface 1).
+The Linux kernel's `hid-logitech-dj` drives it as a receiver for a mouse only, so no keyboard's typing is on that
+node. Slot 1 holds the mouse; slots 2 to 6 answer HID++ 1.0 error `0x08` (nothing there). Slot 1 answered `0x09`
+in the report of #425, sent by the same build that read the mouse in #426: the receiver's answer for a device that
+is off or asleep, as for the other receivers. PeriHub never sends the receiver's own registers.
+
+**The mouse.** It lists no `0x2201` (adjustable DPI), no `0x8100` (onboard profiles) and `0x1b00`, an older version of
+the reprogrammable controls that PeriHub does not use. Battery: `0x1000`. Two more features are read, function 0
+only, and never written (bytes as Solaar reads them, `get_mouse_pointer_info` and `get_vertical_scrolling_info`;
+facts only):
+
+| Feature | Answer to function 0 |
+|---|---|
+| `0x2200` mouse pointer | bytes 0–1: the sensor's resolution in DPI, big-endian; byte 2: flags (acceleration and suggestions to the computer), shown as they came. The M325 answered `03 20 01`: 800 DPI |
+| `0x2100` vertical scrolling | byte 0: the kind of wheel (kept as it came); byte 1: ratchets per turn; byte 2: lines per step. No report has shown the M325's answer yet |
+
 ## Not done, and why
 
 - **Logitech Flow** (moving the pointer and the clipboard between computers) needs a program on each computer

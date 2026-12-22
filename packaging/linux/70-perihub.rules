@@ -117,6 +117,11 @@ KERNEL=="hidraw*", KERNELS=="0003:046D:C548.*", ENV{ID_USB_INTERFACE_NUM}=="02",
 # optional 73-perihub-unifying.rules, with that warning, and reads them where another rule already
 # opens them, such as Solaar's.
 
+# Nano receiver (c52f), for office mice such as the M325 (read only): its HID++ interface (01). Linux's
+# hid-logitech-dj drives it as a receiver for a mouse only, and the collections of a test report (issue #428) show
+# no keyboard there, only the consumer keys and HID++.
+KERNEL=="hidraw*", KERNELS=="0003:046D:C52F.*", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
 # Logitech G300 (read only): interface 1, which holds its profiles. It also has a keyboard collection,
 # which sends only the keys assigned to the mouse's own buttons.
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c246", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
