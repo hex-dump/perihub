@@ -5228,7 +5228,7 @@
       "brand": "Razer",
       "name": "Tartarus V2",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-tartarus-v2.html",
       "usb_ids": [
         "1532:022b"
@@ -5236,6 +5236,10 @@
       "linux": {
         "kind": "interface",
         "interface": 2
+      },
+      "confirmed_by": {
+        "login": "H3xx1st",
+        "issue": 436
       },
       "note": "backlight brightness, game mode, macro light and one colour, not saved"
     },

@@ -248,8 +248,13 @@ and Linux (`70-perihub.rules`), while still checking the report descriptor for t
 
 **Left out for now on the Tartarus V2:** the three profile indicator LEDs (red `0c`, green `0d`, blue `0e`, read and
 written stored with `03 80` / `03 00` and transaction id `ff` in OpenRazer), key remapping, thumb D-pad and scroll
-wheel assignments, onboard profiles, macros, Hypershift and the ripple effect (which needs key presses). Nobody has
-tried PeriHub on a Tartarus V2 yet, so it ships as experimental.
+wheel assignments, onboard profiles, macros, Hypershift and the ripple effect (which needs key presses).
+
+**The first report** ([issue #436](https://github.com/hex-dump/perihub/issues/436), PeriHub 0.17.0 on Windows, firmware
+v1.0) confirms the brightness: read at 100 %, set to 99 % and read back, and put back, also by the timed undo. That
+keypad answered status `05` (not supported) to the stored reads of the game mode (`03 80 01 08`) and of the macro light
+(`03 80 01 07`), so PeriHub offers neither on it. Not known: whether other firmware versions take them, or this one
+without storage. The temporary colour was not part of the test, and nobody has tried the keypad on Linux.
 
 ## Left out for now
 
