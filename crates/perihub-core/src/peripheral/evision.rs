@@ -3,7 +3,9 @@
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
 //! has answered the reads with PeriHub 0.9.7 as documented. A `320f:505b` with other firmware (issues #220 and #341: a
 //! mode no source names, the key table in a second form) is only read, its key table is counted by what its entries
-//! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report.
+//! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report. A Redragon
+//! K708 Pro through its 2.4 GHz dongle (`320f:511c`, issues #423, #424, #427 and #429) answers the reads of that newer
+//! controller; it is only read.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
 //! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
@@ -150,7 +152,8 @@ const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static st
     }
 }
 
-/// OpenRGB's detection lists, one model per id so that a confirmation confirms only that id.
+/// OpenRGB's detection lists, and `320f:511c` from a keyboard's own answers (issue #429), one model per id so that a
+/// confirmation confirms only that id.
 pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x505B], "RGB keyboard 320f 505b", OPENEVISION),
     keyboard(0x320F, &[0x5000], "RGB keyboard 320f 5000", EDIT),
@@ -159,6 +162,8 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x5078], "RGB keyboard 320f 5078", READ),
     keyboard(0x320F, &[0x5084], "RGB keyboard 320f 5084", READ),
     keyboard(0x320F, &[0x5041], "RGB keyboard 320f 5041", PROFILED),
+    // The 2.4 GHz dongle of a Redragon K708 Pro, which OpenRGB does not list: it answered the reads of the newer layout.
+    keyboard(0x320F, &[0x511C], "RGB keyboard 320f 511c", PROFILED),
     keyboard(0x0C45, &[0x5004], "RGB keyboard 0c45 5004", READ),
     keyboard(0x0C45, &[0x5104], "RGB keyboard 0c45 5104", READ),
     keyboard(0x0C45, &[0x5204], "RGB keyboard 0c45 5204", READ),
@@ -911,7 +916,7 @@ impl Driver for Evision {
             Err(Error::Timeout) => Ok(Reading {
                 details: vec![(
                     "Status".into(),
-                    "no answer yet: if the keyboard is plugged in, please send a test report".into(),
+                    "no answer yet: if the keyboard is on and connected, please send a test report".into(),
                 )],
                 ..Default::default()
             }),
@@ -1432,6 +1437,25 @@ mod tests {
         // The capabilities, the profile, its header: and no key table.
         assert_eq!(commands_sent(&state), [CAPABILITIES, READ_CONFIG, READ_CONFIG]);
         assert_eq!(state.lock().unwrap().sent[2][5..7], [HEADER_AT_TWO as u8, 0]);
+    }
+
+    /// The second reading of issue #424, through the dongle of a K708 Pro: an answer with `ff` where the command of the
+    /// capabilities read was is waiting, and the read itself gets nothing. No lighting is shown, not even an old one.
+    #[test]
+    fn a_dongle_that_stops_answering_shows_no_lighting() {
+        let late = {
+            let mut r = request(CAPABILITIES, 0, 7, &[]);
+            r[3] = 0xFF;
+            r.to_vec()
+        };
+        // The report as the transcript has it: 04 0a 00 ff 07.
+        assert_eq!(late[..5], [0x04, 0x0A, 0x00, 0xFF, 0x07]);
+        let hid = FakeHid::new(move |_| vec![late.clone()]);
+        hid.0.lock().unwrap().numbered_output = true;
+        let task = start_for_test(Box::new(hid), model(0x320F, 0x511C), 0x511C, true, temp("dongle")).unwrap();
+        assert!(task.info.details[0].1.starts_with("no answer yet"), "{:?}", task.info.details);
+        assert_eq!(task.info.problem, None);
+        assert!(task.info.settings.leds.is_empty() && !task.info.editable);
     }
 
     #[test]
