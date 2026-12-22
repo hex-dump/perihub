@@ -12,6 +12,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **Keep changes** after an experimental save: the time to answer starts when the save is finished. PeriHub counted from its start while the window counted from its end, so a slow save could be undone with the question still open, and "Keep changes" then said nothing. If the change was undone before the answer came, the page now says so and shows what the device has.
 - **Mouse page**: unsaved changes to a profile are kept when you look at another one. They were dropped without a word; now the profile is marked "Unsaved changes" and has them again when you go back to it.
 - **App profiles**: an edit made less than half a second before leaving the page is saved. It was lost, and so was the last colour picked for a Corsair device.
+- **Game lighting** goes on listening after a connection that could not be accepted. One such error ended it until PeriHub was started again, while the page still said that it listened.
 
 ## 0.17.0 — 2026-12-21
 
