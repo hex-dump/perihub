@@ -732,7 +732,7 @@
         {
           "name": "HARPOON RGB",
           "kind": "mouse",
-          "level": "read_only"
+          "level": "supported"
         }
       ]
     },

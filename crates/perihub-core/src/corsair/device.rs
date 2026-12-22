@@ -248,9 +248,11 @@ impl CorsairTask {
         }
     }
 
-    /// The user checked that the device still works with PeriHub driving it.
-    pub fn keep_lighting(&mut self) {
+    /// The user checked that the device still works with PeriHub driving it. `false`: too late, the lighting was turned
+    /// off already.
+    pub fn keep_lighting(&mut self) -> bool {
         self.confirm_by = None;
+        self.info.lighting.is_some()
     }
 
     /// Gives the device back to its own settings.
@@ -504,6 +506,7 @@ mod tests {
         let sent = fake.sent.lock().unwrap().clone();
         assert_eq!(&sent.last().unwrap()[..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
         assert!(task.info.lighting.is_none());
+        assert!(!task.keep_lighting(), "too late to keep it");
     }
 
     #[test]
@@ -511,7 +514,7 @@ mod tests {
         let fake = FakeMouse::default();
         let mut task = open(&fake);
         task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap();
-        task.keep_lighting();
+        assert!(task.keep_lighting());
         task.tick().unwrap();
         assert!(task.info.lighting.is_some());
     }

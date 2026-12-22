@@ -47,25 +47,34 @@
     receiver: "Receiver",
   };
 
+  // The texts of a translated page (site/build.py puts them in #usb-strings) and the way from it to the site's root.
+  let strings = {};
+  let siteRoot = "./";
+
+  function t(text, ...values) {
+    const found = Object.hasOwn(strings, text) ? strings[text] : text;
+    return found.replace(/\{(\d)\}/g, (whole, i) => (i < values.length ? String(values[i]) : whole));
+  }
+
   function formatLinuxAccess(linux) {
     if (!linux || typeof linux !== "object") return null;
     if (linux.kind === "interface" && Number.isInteger(linux.interface)) {
       return linux.openByDefault
-        ? `Interface ${linux.interface}, opened by default`
-        : `Interface ${linux.interface}, not opened by default`;
+        ? t("Interface {0}, opened by default", linux.interface)
+        : t("Interface {0}, not opened by default", linux.interface);
     }
     if (linux.kind === "receiver_hidpp") {
       return linux.openByDefault
-        ? "Receiver HID++ interface, opened by default"
-        : "Receiver HID++ interface, not opened by default";
+        ? t("Receiver HID++ interface, opened by default")
+        : t("Receiver HID++ interface, not opened by default");
     }
     if (linux.kind === "whole") {
       return linux.openByDefault
-        ? "Whole device node, opened by default"
-        : "Whole device node, not opened by default";
+        ? t("Whole device node, opened by default")
+        : t("Whole device node, not opened by default");
     }
     if (linux.kind === "closed") {
-      return "Not opened by default on Linux";
+      return t("Not opened by default on Linux");
     }
     return null;
   }
@@ -79,8 +88,8 @@
         hasReceiver: false,
         isCollision: false,
         isSharedId: false,
-        heading: "Enter a hardware ID or model name",
-        message: "Paste a VID:PID pair, a Windows hardware ID, a 4-character product ID, or a device name.",
+        heading: t("Enter a hardware ID or model name"),
+        message: t("Paste a VID:PID pair, a Windows hardware ID, a 4-character product ID, or a device name."),
       };
     }
 
@@ -93,8 +102,8 @@
         hasReceiver: false,
         isCollision: false,
         isSharedId: false,
-        heading: "Multiple different hardware IDs found",
-        message: `Found ${q.pairs.length} different IDs (${q.pairs.join(", ")}). Search one device ID at a time.`,
+        heading: t("Multiple different hardware IDs found"),
+        message: t("Found {0} different IDs ({1}). Search one device ID at a time.", q.pairs.length, q.pairs.join(", ")),
       };
     }
     if (q.kind === "incomplete") {
@@ -105,8 +114,8 @@
         hasReceiver: false,
         isCollision: false,
         isSharedId: false,
-        heading: "Hardware ID looks incomplete",
-        message: q.reason || "Enter a full 4-character VID and 4-character PID (for example 046d:c08b).",
+        heading: t("Hardware ID looks incomplete"),
+        message: q.reason ? t(q.reason) : t("Enter a full 4-character VID and 4-character PID (for example 046d:c08b)."),
       };
     }
     if (q.kind === "malformed") {
@@ -117,8 +126,8 @@
         hasReceiver: false,
         isCollision: false,
         isSharedId: false,
-        heading: "Hardware ID format not recognized",
-        message: q.reason || "VID and PID must each be 4 hexadecimal characters (0-9, a-f).",
+        heading: t("Hardware ID format not recognized"),
+        message: q.reason ? t(q.reason) : t("VID and PID must each be 4 hexadecimal characters (0-9, a-f)."),
       };
     }
 
@@ -131,17 +140,17 @@
         hasReceiver: false,
         isCollision: false,
         isSharedId: false,
-        heading: "Not found in the current catalog",
-        message: "Not found does not mean incompatible. The device may be unlisted, connected through a wireless receiver, or use a different hardware revision.",
+        heading: t("Not found in the current catalog"),
+        message: t("Not found does not mean incompatible. The device may be unlisted, connected through a wireless receiver, or use a different hardware revision."),
       };
     }
 
-    const noun = count === 1 ? "match" : "matches";
+    const one = count === 1;
     const heading = q.kind === "pair"
-      ? `${count} ${noun} for ${q.key}`
+      ? one ? t("1 match for {0}", q.key) : t("{0} matches for {1}", count, q.key)
       : q.kind === "hex4"
-        ? `${count} ${noun} for product ID ${q.value}`
-        : `${count} ${noun}`;
+        ? one ? t("1 match for product ID {0}", q.value) : t("{0} matches for product ID {1}", count, q.value)
+        : one ? t("1 match") : t("{0} matches", count);
 
     return {
       kind: "matches",
@@ -151,7 +160,7 @@
       isCollision: Boolean(result.isCollision),
       isSharedId: Boolean(result.isSharedId),
       heading,
-      message: result.sharedReason || "",
+      message: result.sharedReason ? t(result.sharedReason) : "",
     };
   }
 
@@ -167,7 +176,7 @@
     if (/^[a-z][a-z0-9+.-]*:/i.test(page) || page.startsWith("//") || page.includes("..")) {
       return null;
     }
-    return page.startsWith("./") || page.startsWith("/") ? page : `./${page}`;
+    return page.startsWith("./") || page.startsWith("/") ? page : `${siteRoot}${page}`;
   }
 
   function addMetaRow(doc, dl, label, valueNodeOrText) {
@@ -185,9 +194,9 @@
 
   function renderFallbackActions(doc, container) {
     const actions = el(doc, "div", "usb-lookup-actions");
-    const browse = el(doc, "a", "button ghost", "Search devices by name");
-    browse.href = "./#devices";
-    const req = el(doc, "a", "button ghost", "Request device support");
+    const browse = el(doc, "a", "button ghost", t("Search devices by name"));
+    browse.href = `${siteRoot}#devices`;
+    const req = el(doc, "a", "button ghost", t("Request device support"));
     req.href = DEVICE_REQUEST_URL;
     req.rel = "noopener";
     actions.append(browse, req);
@@ -216,7 +225,7 @@
     } else {
       titleWrap.append(el(doc, "h3", "usb-match-title", match.fullName));
     }
-    const kindText = KIND_LABELS[match.kind] || match.kind;
+    const kindText = t(KIND_LABELS[match.kind] || match.kind || "");
     if (kindText) {
       titleWrap.append(el(doc, "span", "usb-match-kind", kindText));
     }
@@ -225,7 +234,7 @@
     const levelBadge = el(doc, "span", "usb-match-level");
     const led = el(doc, "span", `led ${match.led || "ro"}`);
     led.setAttribute("aria-hidden", "true");
-    levelBadge.append(led, doc.createTextNode(match.levelLabel || match.level));
+    levelBadge.append(led, doc.createTextNode(t(match.levelLabel || match.level)));
     header.append(levelBadge);
     card.append(header);
 
@@ -234,8 +243,8 @@
         renderNotice(
           doc,
           "usb-lookup-notice usb-lookup-warning",
-          "Wireless receiver ID",
-          "This USB ID identifies the wireless receiver dongle, not the paired mouse or keyboard model. Open the receiver page or search by your mouse or keyboard name too."
+          t("Wireless receiver ID"),
+          t("This USB ID identifies the wireless receiver dongle, not the paired mouse or keyboard model. Open the receiver page or search by your mouse or keyboard name too.")
         )
       );
     } else if (match.isSharedId && match.sharedReason) {
@@ -243,8 +252,8 @@
         renderNotice(
           doc,
           "usb-lookup-notice usb-lookup-warning",
-          "Shared or colliding ID",
-          match.sharedReason
+          t("Shared or colliding ID"),
+          t(match.sharedReason)
         )
       );
     }
@@ -253,47 +262,49 @@
 
     if (match.matchedId) {
       const idText = el(doc, "code", "", match.matchedId);
-      const matchLabel = MATCH_TYPE_LABELS[match.matchType] || "Matched ID";
+      const matchLabel = MATCH_TYPE_LABELS[match.matchType] ? t(MATCH_TYPE_LABELS[match.matchType]) : t("Matched ID");
       addMetaRow(doc, dl, matchLabel, idText);
     }
 
     if (Array.isArray(match.transports) && match.transports.length) {
-      const labels = match.transports.map((t) => TRANSPORT_LABELS[t] || t).join(", ");
-      addMetaRow(doc, dl, "Connection", labels);
+      const labels = match.transports.map((name) => t(TRANSPORT_LABELS[name] || name)).join(", ");
+      addMetaRow(doc, dl, t("Connection"), labels);
     }
 
     const linuxText = formatLinuxAccess(match.linux);
     if (linuxText) {
-      addMetaRow(doc, dl, "Linux access", linuxText);
+      addMetaRow(doc, dl, t("Linux access"), linuxText);
     }
 
     if (match.confirmedBy) {
       if (match.confirmedBy.issue) {
-        const issueLink = el(doc, "a", "", `Issue #${match.confirmedBy.issue}`);
+        const issueLink = el(doc, "a", "", t("Issue #{0}", match.confirmedBy.issue));
         issueLink.href = `${ISSUE_BASE_URL}${match.confirmedBy.issue}`;
         issueLink.rel = "noopener";
-        addMetaRow(doc, dl, "Confirmed by", issueLink);
+        addMetaRow(doc, dl, t("Confirmed by"), issueLink);
       } else if (match.confirmedBy.maintainer) {
-        addMetaRow(doc, dl, "Confirmed by", "Maintainer hardware test");
+        addMetaRow(doc, dl, t("Confirmed by"), t("Maintainer hardware test"));
       }
     }
 
     if (match.note) {
-      addMetaRow(doc, dl, "Notes", match.note);
+      const note = el(doc, "span", "", match.note);
+      note.lang = "en"; // the notes of the catalog are written in English only
+      addMetaRow(doc, dl, t("Notes"), note);
     }
 
     card.append(dl);
 
     if (Array.isArray(match.variantMatches) && match.variantMatches.length > 1) {
       const subWrap = el(doc, "div", "usb-match-variants");
-      subWrap.append(el(doc, "p", "usb-match-variants-title", "Matching variants for this model:"));
+      subWrap.append(el(doc, "p", "usb-match-variants-title", t("Matching variants for this model:")));
       const ul = el(doc, "ul", "usb-match-variant-list");
       for (const vm of match.variantMatches) {
         const li = doc.createElement("li");
         const code = el(doc, "code", "", vm.matchedId);
         const vmLed = el(doc, "span", `led ${vm.led || "ro"}`);
         vmLed.setAttribute("aria-hidden", "true");
-        li.append(code, doc.createTextNode(" "), vmLed, doc.createTextNode(vm.levelLabel || vm.level));
+        li.append(code, doc.createTextNode(" "), vmLed, doc.createTextNode(t(vm.levelLabel || vm.level)));
         ul.append(li);
       }
       subWrap.append(ul);
@@ -305,15 +316,24 @@
 
   function renderParsedMeta(doc, query) {
     if (!query || query.kind !== "pair") return null;
-    const parts = [`Parsed ID: ${query.key}`];
-    if (query.mi) parts.push(`Interface: MI_${query.mi.toUpperCase()}`);
-    if (query.rev) parts.push(`Revision: REV_${query.rev.toUpperCase()}`);
+    const parts = [t("Parsed ID: {0}", query.key)];
+    if (query.mi) parts.push(t("Interface: MI_{0}", query.mi.toUpperCase()));
+    if (query.rev) parts.push(t("Revision: REV_{0}", query.rev.toUpperCase()));
     return el(doc, "p", "usb-lookup-parsed", parts.join(" · "));
+  }
+
+  function loadStrings(doc, rootEl) {
+    siteRoot = rootEl.dataset.root || "./";
+    try {
+      strings = JSON.parse(doc.getElementById("usb-strings")?.textContent || "{}");
+    } catch {
+      strings = {};
+    }
   }
 
   function loadCatalog(doc) {
     const dataEl = doc.getElementById("usb-catalog-data");
-    if (!dataEl) return { error: "Catalog data is missing on this page." };
+    if (!dataEl) return { error: t("Catalog data is missing on this page.") };
     try {
       const parsed = JSON.parse(dataEl.textContent || "");
       if (Array.isArray(parsed)) {
@@ -325,9 +345,9 @@
       if (parsed && typeof parsed === "object" && Array.isArray(parsed.models)) {
         return { models: parsed.models, levels: parsed.levels || null };
       }
-      return { error: "Catalog data format could not be read." };
+      return { error: t("Catalog data format could not be read.") };
     } catch {
-      return { error: "Catalog data could not be parsed." };
+      return { error: t("Catalog data could not be parsed.") };
     }
   }
 
@@ -336,6 +356,7 @@
     if (!rootEl || rootEl.dataset.usbInit === "1") return null;
     if (!usbId) return null;
     rootEl.dataset.usbInit = "1";
+    loadStrings(doc, rootEl);
 
     const form = doc.getElementById("usb-id-form") || rootEl.querySelector("form");
     const input = doc.getElementById("usb-id-input") || rootEl.querySelector("input");
@@ -349,7 +370,7 @@
     const catalog = loadCatalog(doc);
     if (catalog.error) {
       resultsEl.replaceChildren(
-        renderNotice(doc, "usb-lookup-notice usb-lookup-error", "Lookup unavailable", catalog.error)
+        renderNotice(doc, "usb-lookup-notice usb-lookup-error", t("Lookup unavailable"), catalog.error)
       );
       if (statusEl) statusEl.textContent = catalog.error;
       return null;
@@ -423,8 +444,8 @@
           renderNotice(
             doc,
             "usb-lookup-notice usb-lookup-warning",
-            "Multiple vendors share this 4-character ID",
-            result.sharedReason
+            t("Multiple vendors share this 4-character ID"),
+            t(result.sharedReason || "")
           )
         );
       } else if (result.matches.length > 1 && parsed.kind !== "text") {
@@ -432,8 +453,8 @@
           renderNotice(
             doc,
             "usb-lookup-notice usb-lookup-warning",
-            "Shared hardware ID",
-            result.sharedReason
+            t("Shared hardware ID"),
+            t(result.sharedReason || "")
           )
         );
       }

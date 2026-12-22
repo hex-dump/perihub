@@ -372,7 +372,8 @@ fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo) ->
 fn receiver_collection(d: &DeviceInfo, usage: u16) -> bool {
     d.vendor_id() == LOGITECH
         && receiver::is_receiver(d.product_id())
-        && ((d.usage_page() == 0xFF00 && d.usage() == usage) || (d.usage_page() == 0 && d.interface_number() == 2))
+        && ((d.usage_page() == 0xFF00 && d.usage() == usage)
+            || (d.usage_page() == 0 && d.interface_number() == i32::from(receiver::hidpp_interface(d.product_id()))))
 }
 
 /// A Logitech device PeriHub reads on its own USB connection (see [`direct`]).
@@ -616,6 +617,8 @@ fn identify(
         // device is not one PeriHub knows: the test report shows what it has.
         Err(_) => None,
     };
+    // Nothing behind a receiver PeriHub only reads is opened as a mouse it could write to.
+    let model = model.filter(|_| !receiver::reads_only(paths.0.product_id()));
     match model {
         Some(model) => Ok(Ok(model)),
         None => Ok(Err(UnsupportedDevice::read_recorded(&mut dev, slot, paths.0.product_id())?)),
@@ -647,7 +650,7 @@ fn receiver_collections(api: &HidApi) -> Vec<(u16, Vec<String>)> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReceiverReport {
     pub product_id: u16,
-    /// "LIGHTSPEED receiver", "Logi Bolt receiver" or "Unifying receiver".
+    /// "LIGHTSPEED receiver", "Logi Bolt receiver", "Unifying receiver" or "Nano receiver".
     pub name: &'static str,
     /// Its HID collections, such as "interface 2, usage page ff00, usage 0002".
     pub collections: Vec<String>,
@@ -1874,7 +1877,8 @@ impl Manager {
             return changed;
         }
         drop(slots);
-        let result = device.open_device(api).map_err(Error::from).and_then(G300Task::open);
+        let unit = unit_serial(device.vendor_id(), device.product_id(), device.serial_number());
+        let result = device.open_device(api).map_err(Error::from).and_then(|dev| G300Task::open(dev, unit.clone()));
         let mut slots = self.slots.lock_recover();
         match result {
             Ok(task) => {
@@ -1882,7 +1886,7 @@ impl Manager {
                 let worker = Worker::spawn("perihub-g300", task);
                 let id = worker.id();
                 slots.g300 = Some((device.path().to_owned(), worker, info));
-                slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
+                slots.keep_serial(id, unit);
                 slots.g300_error = None;
                 true
             }
@@ -2045,7 +2049,9 @@ impl Manager {
         for (device, model) in new {
             let changes = self.untested_saves;
             let is_qmk = matches!(model.protocol, Protocol::Qmk(_));
-            let who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
+            let mut who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
+            let unit = unit_serial(device.vendor_id(), device.product_id(), device.serial_number());
+            who.unit = unit.clone();
             let result = if matches!(model.protocol, Protocol::Sinowealth(_)) {
                 open_sinowealth(api, &devices, &device)
                     .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
@@ -2080,7 +2086,7 @@ impl Manager {
                     let worker = Worker::spawn("perihub-peripheral", task);
                     let id = worker.id();
                     slots.peripherals.push((path.clone(), worker, info));
-                    slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
+                    slots.keep_serial(id, unit);
                     slots.peripheral_waiting.remove(&path);
                     slots.qmk_denied.remove(&path);
                     slots.peripheral_error = None;

@@ -18,6 +18,9 @@
 //!
 //! Two macros can run at the same time.
 //!
+//! The mouse's keyboard report has room for [`MAX_HELD_KEYS`] keys besides the modifiers, while a
+//! recording of fast typing can hold more: see [`Macro::limit_held_keys`].
+//!
 //! [`ButtonAction::Macro`]: super::profile::ButtonAction::Macro
 
 use std::collections::{HashSet, VecDeque};
@@ -46,6 +49,8 @@ const JUMP_LEN: usize = 5;
 const MAX_KEY: u8 = 0xA4;
 /// Last media key usage the mouse's report accepts.
 const MAX_CONSUMER: u16 = 0x028C;
+/// Keys the mouse's keyboard report holds at once, besides the modifiers (from its report descriptor).
+const MAX_HELD_KEYS: usize = 6;
 /// Upper bound on the commands of one macro, against corrupt memory.
 const MAX_COMMANDS: usize = 4096;
 
@@ -281,6 +286,43 @@ impl Macro {
             _ => {}
         }
         self.press.iter().chain(&self.release).try_for_each(MacroStep::validate)
+    }
+
+    /// Never holds more than [`MAX_HELD_KEYS`] keys: before one more is pressed, the key held longest
+    /// is released, and its own release later is dropped. Every key is still pressed, in the same
+    /// order and at the same time. A macro within the limit is left as it is.
+    pub fn limit_held_keys(&mut self) {
+        // Presses not released yet, oldest first, and keys released before their time.
+        let mut held: Vec<(u8, u8)> = Vec::new();
+        let mut early: Vec<u8> = Vec::new();
+        for steps in [&mut self.press, &mut self.release] {
+            let mut out = Vec::with_capacity(steps.len());
+            for step in steps.drain(..) {
+                match step {
+                    MacroStep::KeyDown { modifiers, key } if key != 0 => {
+                        early.retain(|k| *k != key);
+                        if !held.iter().any(|(_, k)| *k == key) {
+                            if held.len() == MAX_HELD_KEYS {
+                                let (modifiers, key) = held.remove(0);
+                                out.push(MacroStep::KeyUp { modifiers, key });
+                                early.push(key);
+                            }
+                            held.push((modifiers, key));
+                        }
+                    }
+                    MacroStep::KeyUp { key, .. } if key != 0 => {
+                        if let Some(i) = early.iter().position(|k| *k == key) {
+                            early.remove(i);
+                            continue;
+                        }
+                        held.retain(|(_, k)| *k != key);
+                    }
+                    _ => {}
+                }
+                out.push(step);
+            }
+            *steps = out;
+        }
     }
 
     /// The macro's commands, each as its bytes, ending with the command that ends it.
@@ -542,6 +584,63 @@ mod tests {
         let unknown = sector_with(0, &[0x21, 0x01, 0x60, 0x00, 0x09, 0x00, 0x00]);
         let read = reader(vec![(6, unknown), (9, sector_with(0, &[0xFF]))]);
         assert_eq!(sectors_used(read, 6, 0).unwrap(), [6, 9]);
+    }
+
+    /// The most keys down at once, checking that none stays down at the end.
+    fn most_held(m: &Macro) -> usize {
+        let (mut held, mut most) = (Vec::new(), 0);
+        for step in m.press.iter().chain(&m.release) {
+            match step {
+                MacroStep::KeyDown { key, .. } => held.push(*key),
+                MacroStep::KeyUp { key, .. } => {
+                    let i = held.iter().position(|k| k == key).expect("released without a press");
+                    held.remove(i);
+                }
+                _ => {}
+            }
+            most = most.max(held.len());
+        }
+        assert!(held.is_empty(), "still down: {held:?}");
+        most
+    }
+
+    /// Recordings of fast typing overlap: one held 10 keys at once.
+    #[test]
+    fn no_more_keys_are_held_than_the_report_has_room_for() {
+        let down = |key| MacroStep::KeyDown { modifiers: 0, key };
+        let up = |key| MacroStep::KeyUp { modifiers: 0, key };
+        let wait = MacroStep::Delay { ms: 5 };
+        // Eight keys pressed one after the other, then released in the same order.
+        let mut m = once((4..12).flat_map(|k| [down(k), wait.clone()]).chain((4..12).map(up)).collect());
+        m.limit_held_keys();
+        assert_eq!(most_held(&m), 6);
+        let mut expected: Vec<_> = (4..10).flat_map(|k| [down(k), wait.clone()]).collect();
+        expected.extend([up(4), down(10), wait.clone(), up(5), down(11), wait.clone()]);
+        expected.extend((6..12).map(up));
+        assert_eq!(m.press, expected);
+
+        // The key released early is pressed again before its first release would have come.
+        let mut m = once((4..11).map(down).chain((5..11).map(up)).chain([down(4), up(4)]).collect());
+        m.limit_held_keys();
+        assert_eq!(most_held(&m), 6);
+        assert_eq!(m.press.iter().filter(|s| **s == down(4)).count(), 2);
+
+        // Held across the two parts of a sequence.
+        let mut m = Macro {
+            kind: MacroKind::Sequence,
+            press: (4..10).map(down).collect(),
+            release: std::iter::once(down(10)).chain((4..11).map(up)).collect(),
+        };
+        m.limit_held_keys();
+        assert_eq!(most_held(&m), 6);
+        assert_eq!(m.release[..2], [up(4), down(10)]);
+
+        // Six keys and all the modifiers fit: nothing changes.
+        let shift = MacroStep::KeyDown { modifiers: 0x02, key: 0 };
+        let same = once(std::iter::once(shift).chain((4..10).map(down)).chain((4..10).map(up)).collect());
+        let mut m = same.clone();
+        m.limit_held_keys();
+        assert_eq!(m, same);
     }
 
     #[test]

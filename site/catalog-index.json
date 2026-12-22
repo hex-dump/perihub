@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 364,
-    "records": 395,
-    "usb_ids": 443,
+    "models": 365,
+    "records": 396,
+    "usb_ids": 444,
     "brands": 15
   },
   "models": [
@@ -1240,7 +1240,7 @@
       "kind": "mouse",
       "family": "scimitar-rgb",
       "page": "devices/corsair-harpoon-rgb.html",
-      "level": "read_only",
+      "level": "supported",
       "ids": [
         "1b1c:1b3c"
       ],
@@ -1256,9 +1256,16 @@
             "kind": "whole",
             "open_by_default": true
           },
-          "level": "read_only",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "itsABR4R",
+            "issue": 430,
+            "confirmed_ids": [
+              "1b1c:1b3c"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "not_applicable",
             "readback": "not_applicable",
             "persistence_after_replug": "not_applicable",
@@ -4619,11 +4626,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Kiyot4ka-rgb",
+            "issue": 350,
+            "confirmed_ids": [
+              "046d:4093"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -4983,11 +4997,18 @@
             "open_by_default": false
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Migumifan393",
+            "issue": 363,
+            "confirmed_ids": [
+              "046d:4074"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -5378,11 +5399,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "omeggga",
+            "issue": 28,
+            "confirmed_ids": [
+              "046d:407f"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -6635,6 +6663,44 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-nano-receiver",
+      "brand": "Logitech",
+      "name": "Nano receiver",
+      "full_name": "Logitech Nano receiver",
+      "aliases": [
+        "Nanoreceiver"
+      ],
+      "kind": "receiver",
+      "family": "nano",
+      "page": "devices/logitech-nano-receiver.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c52f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c52f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "receiver_hidpp",
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]

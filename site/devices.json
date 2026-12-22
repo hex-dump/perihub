@@ -846,6 +846,20 @@
       }
     },
     {
+      "family": "nano",
+      "brand": "Logitech",
+      "name": "Nano receiver",
+      "kind": "receiver",
+      "level": "read_only",
+      "page": "devices/logitech-nano-receiver.html",
+      "usb_ids": [
+        "046d:c52f"
+      ],
+      "linux": {
+        "kind": "receiver_hidpp"
+      }
+    },
+    {
       "family": "g300",
       "brand": "Logitech",
       "name": "G300",
@@ -5668,13 +5682,17 @@
       "brand": "Corsair",
       "name": "HARPOON RGB",
       "kind": "mouse",
-      "level": "read_only",
+      "level": "supported",
       "page": "devices/corsair-harpoon-rgb.html",
       "usb_ids": [
         "1b1c:1b3c"
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "itsABR4R",
+        "issue": 430
       }
     },
     {

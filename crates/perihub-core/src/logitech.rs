@@ -850,9 +850,9 @@ impl LogitechTask {
         self.light_memory_live().ok_or_else(|| Error::Invalid("the keyboard's lighting memory is not shown".into()))
     }
 
-    /// The user keeps what the last save wrote.
-    pub fn keep_light_memory(&mut self) {
-        self.light_undo = None;
+    /// The user keeps what the last save wrote. `false`: too late, what was there before was put back already.
+    pub fn keep_light_memory(&mut self) -> bool {
+        self.light_undo.take().is_some()
     }
 
     /// Puts back what the keyboard kept before the saves the user has not kept.
@@ -1820,6 +1820,8 @@ mod tests {
             onboard,
             lighting: None,
             led_zones: Vec::new(),
+            pointer: None,
+            scrolling: None,
             battery: None,
             battery_reply: None,
             read_only: false,
@@ -2390,6 +2392,8 @@ mod tests {
                 onboard: None,
                 lighting: Some(g915x()),
                 led_zones: Vec::new(),
+                pointer: None,
+                scrolling: None,
                 battery: None,
                 battery_reply: None,
                 read_only: false,
@@ -2454,7 +2458,7 @@ mod tests {
             assert_eq!((live.current.idle_s, live.current.startup.map(|s| s.enabled)), (Some(600), Some(true)));
             assert_eq!(state.lock().unwrap().timers, [0, 0, 0x02, 0x58, 0x01, 0x0E]);
             // Kept: nothing is put back when the time is up.
-            task.keep_light_memory();
+            assert!(task.keep_light_memory());
             assert!(!task.live().unwrap().light_memory.unwrap().pending_undo);
             calls(&state);
             task.tick().unwrap();
@@ -2484,6 +2488,7 @@ mod tests {
             task.undo_light_memory().unwrap();
             assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E]);
             assert!(task.undo_light_memory().is_err(), "nothing left to undo");
+            assert!(!task.keep_light_memory(), "too late to keep it");
         }
 
         /// Read-only mode goes on while the 15 seconds of a save to the keyboard's lighting memory run out: nothing can

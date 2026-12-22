@@ -445,6 +445,8 @@ export interface MouseInfo {
   bluetooth: number | null;
   /** A tester saved to this model over Bluetooth (the G604, issue #43): shown as confirmed, saves stay experimental. */
   bluetooth_confirmed?: boolean;
+  /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
+  receiver_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */
@@ -611,11 +613,16 @@ export interface UnsupportedReceiverDevice {
   lighting: HidppLighting | null;
   /** The zones of the older lighting feature (0x8070), with the effects each offers. */
   led_zones: LedZone[];
+  /** The sensor resolution of an older office mouse (0x2200), with the answer as it came. */
+  pointer?: { dpi: number; reply: string } | null;
+  /** The scroll wheel of an older office mouse (0x2100), with the answer as it came. */
+  scrolling?: { ratchets_per_turn: number; lines_per_step: number; reply: string } | null;
   /** Its battery when it was read, if it has a battery feature. */
   battery: Battery | null;
   /** The battery feature's reply as it came, such as "1004: 50 04 00 00". */
   battery_reply: string | null;
-  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet. */
+  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet, or one behind a
+   * receiver PeriHub only reads (the Nano receiver). */
   read_only: boolean;
   read_errors: string[];
   /** A keyboard's layout code (0x4540), if it has that feature. */
@@ -1456,8 +1463,9 @@ export const api = {
     invoke<void>("logitech_set_brightness", { receiverId, slot, value }),
   logitechSaveLightMemory: (receiverId: number, slot: number, change: LightMemory) =>
     invoke<LightMemoryLive>("logitech_save_light_memory", { receiverId, slot, change }),
+  /** `false`: too late, it was undone already. So are the other "keep" calls. */
   logitechKeepLightMemory: (receiverId: number, slot: number) =>
-    invoke<void>("logitech_keep_light_memory", { receiverId, slot }),
+    invoke<boolean>("logitech_keep_light_memory", { receiverId, slot }),
   logitechUndoLightMemory: (receiverId: number, slot: number) =>
     invoke<LightMemoryLive>("logitech_undo_light_memory", { receiverId, slot }),
   logitechSetGkeys: (receiverId: number, slot: number, settings: GKeySettings) =>
@@ -1489,7 +1497,7 @@ export const api = {
   /** Saves a G300 profile: undone unless kept. */
   g300Save: (number: number, settings: G300Settings) =>
     invoke<G300Info>("g300_save", { number, settings }),
-  g300KeepChanges: () => invoke<void>("g300_keep_changes"),
+  g300KeepChanges: () => invoke<boolean>("g300_keep_changes"),
   g300UndoLastWrite: () => invoke<G300Info>("g300_undo_last_write"),
   /** A device of another brand, read again now. */
   peripheralInfo: (key: string) =>
@@ -1509,7 +1517,7 @@ export const api = {
       profile,
     }),
   peripheralKeepChanges: (key: string) =>
-    invoke<void>("peripheral_keep_changes", { key }),
+    invoke<boolean>("peripheral_keep_changes", { key }),
   peripheralUndo: (key: string) =>
     invoke<PeripheralInfo>("peripheral_undo", { key }),
   /** Sends one setting to a device that cannot report its settings: not saved, not undone. */
@@ -1525,9 +1533,9 @@ export const api = {
     invoke<void>("corsair_lighting_off", { productId }),
   /** The mouse still works: the core stops counting down to give it back. */
   corsairKeepLighting: (productId: number) =>
-    invoke<void>("corsair_keep_lighting", { productId }),
+    invoke<boolean>("corsair_keep_lighting", { productId }),
   /** Keeps an experimental save: the core stops counting down to undo it. */
-  keepChanges: () => invoke<void>("mouse_keep_changes"),
+  keepChanges: () => invoke<boolean>("mouse_keep_changes"),
   /** Puts back the mouse memory saved before the last write. */
   undoLastWrite: () => invoke<MouseRestore>("mouse_undo_last_write"),
 
@@ -1649,12 +1657,23 @@ export function debounce<A extends unknown[]>(
   ms: number,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: A | undefined;
   const call = (...args: A) => {
     clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), ms);
+    pending = args;
+    timer = setTimeout(call.flush, ms);
   };
-  /** Cancels the pending call (e.g. when the component is destroyed). */
-  call.cancel = () => clearTimeout(timer);
+  /** Drops the pending call (e.g. a preview, when the component is destroyed). */
+  call.cancel = () => {
+    clearTimeout(timer);
+    pending = undefined;
+  };
+  /** Makes the pending call now, if there is one (e.g. a save, when the component is destroyed). */
+  call.flush = () => {
+    const args = pending;
+    call.cancel();
+    if (args) fn(...args);
+  };
   return call;
 }
 

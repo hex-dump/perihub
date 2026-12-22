@@ -443,23 +443,22 @@ def build_generated(
     src: Path,
     repo: Path,
     skip_checks: bool,
-    key: tuple,
+    project: str,
     gen: dict,
     branch: str | None = None,
     created: dict[str, str] | None = None,
 ) -> dict:
     """The id written by the generator of its table (OpenRazer's mice), from the source at the pinned commit."""
-    project = key[0]
     table = repo / gen["table"]
     old = table.read_text()
-    commit = pinned_commit(old)
-    if not commit:
+    pinned = pinned_commit(old)
+    if not pinned:
         raise Fail(f"{gen['table']} does not name its commit")
-    fetch_source(src, gen["url"], commit)
+    fetch_source(src, gen["url"], pinned)
 
     allow = repo / ALLOW
     allow.write_text(with_allowed(allow.read_text() if allow.exists() else "", usb))
-    made = run([sys.executable, "-I", gen["script"], str(src), commit], repo, stdout=subprocess.PIPE)
+    made = run([sys.executable, "-I", gen["script"], str(src), pinned], repo, stdout=subprocess.PIPE)
     why = check_diff(old, made.stdout, usb)
     if why:
         raise Fail(why)
@@ -479,7 +478,7 @@ def build_generated(
             raise Fail(f"the change would touch {path}")
     if not skip_checks:
         checks(repo)
-    return commit(repo, usb, commit_message(name, usb, issue, project, commit), name, branch=branch, created=created)
+    return commit(repo, usb, commit_message(name, usb, issue, project, pinned), name, branch=branch, created=created)
 
 
 def cleanup_dry_run(
