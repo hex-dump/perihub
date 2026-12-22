@@ -124,7 +124,7 @@
             "Stay as you left them"
           ]
         ],
-        "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu. Unplugging was not part of this test."
+        "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
       },
       "notes": [
         {
@@ -275,7 +275,7 @@
             "Need PeriHub in the tray, which draws them. The built-in rainbow does not"
           ]
         ],
-        "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu. Moving effects and unplugging were not part of this test."
+        "after": "Keys, brightness and fixed colours checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
       },
       "notes": [
         {
