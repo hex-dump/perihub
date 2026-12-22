@@ -611,11 +611,16 @@ export interface UnsupportedReceiverDevice {
   lighting: HidppLighting | null;
   /** The zones of the older lighting feature (0x8070), with the effects each offers. */
   led_zones: LedZone[];
+  /** The sensor resolution of an older office mouse (0x2200), with the answer as it came. */
+  pointer?: { dpi: number; reply: string } | null;
+  /** The scroll wheel of an older office mouse (0x2100), with the answer as it came. */
+  scrolling?: { ratchets_per_turn: number; lines_per_step: number; reply: string } | null;
   /** Its battery when it was read, if it has a battery feature. */
   battery: Battery | null;
   /** The battery feature's reply as it came, such as "1004: 50 04 00 00". */
   battery_reply: string | null;
-  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet. */
+  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet, or one behind a
+   * receiver PeriHub only reads (the Nano receiver). */
   read_only: boolean;
   read_errors: string[];
   /** A keyboard's layout code (0x4540), if it has that feature. */
