@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **A Logitech mouse that is recognized and does not open now says where it stopped, and can be reported** ([#379](https://github.com/hex-dump/perihub/issues/379)): a G Pro X Superlight on Windows failed by cable and through its receiver with only "Logitech internal error (0x05)", and Test my device did not list it. The message and the log now name the step and the HID++ request that was refused, and the mouse is in Test my device and on the mouse page as "Not opened", with a report that holds every request and answer up to there (without the unit id) and offers no save test. A receiver's report no longer says "none answered" when a paired device answered and could not be opened. A mouse that refuses to give its name, firmware or lighting zones is now opened without them, and its report lists what is missing; what a save depends on (the memory's description, DPI range, polling rates, profile list, profiles and mode) is still required. Why that mouse answers 0x05 is not known yet.
+
 ## 0.17.0 — 2026-12-21
 
 PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.
