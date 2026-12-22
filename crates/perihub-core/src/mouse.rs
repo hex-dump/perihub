@@ -1087,6 +1087,8 @@ impl MouseTask {
                 }
                 (Some(content), _) => {
                     content.validate()?;
+                    // One key too many and the mouse can leave a key pressed.
+                    content.limit_held_keys();
                     // The same macro on another button or profile is shared, not written twice.
                     match existing.iter().find(|(_, old)| old.as_ref() == Some(&*content)) {
                         Some((address, _)) => (*sector, *offset) = *address,
@@ -4179,6 +4181,24 @@ mod tests {
             assert!(profile::crc_is_valid(&mouse.user[sector as usize]), "sector {sector}");
         }
         drop(mouse);
+        task.keep_changes();
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_macro_that_holds_too_many_keys_is_saved_with_six() {
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let (mut task, _sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        let down = (4..12u8).map(|key| MacroStep::KeyDown { modifiers: 0, key });
+        let up = (4..12u8).map(|key| MacroStep::KeyUp { modifiers: 0, key });
+        let recorded = Macro { kind: MacroKind::Once, press: down.chain(up).collect(), release: Vec::new() };
+        let mut limited = recorded.clone();
+        limited.limit_held_keys();
+        assert_ne!(limited, recorded);
+        let saved = task.save_profile(2, &with_macro(&state, 2, recorded)).unwrap();
+        let ButtonAction::Macro { content, .. } = &saved.profiles[1].settings.buttons[5] else { panic!("no macro") };
+        assert_eq!(content.as_ref(), Some(&limited));
         task.keep_changes();
         forget_test_files();
     }
