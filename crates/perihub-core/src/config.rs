@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -436,11 +436,20 @@ fn try_lock_in(root: &Path) -> Result<Option<DeviceLock>> {
     }
 }
 
-/// Takes the device lock, waiting for another PeriHub process to let it go.
-pub fn lock_devices() -> Result<DeviceLock> {
-    let file = lock_file(&config_dir())?;
-    file.lock()?;
-    Ok(DeviceLock { _file: file })
+/// Takes the device lock, waiting at most `within` for another PeriHub process to let it go. `None` if it still holds it.
+pub fn lock_devices(within: Duration) -> Result<Option<DeviceLock>> {
+    lock_in(&config_dir(), within)
+}
+
+fn lock_in(root: &Path, within: Duration) -> Result<Option<DeviceLock>> {
+    let deadline = Instant::now() + within;
+    loop {
+        let lock = try_lock_in(root)?;
+        if lock.is_some() || Instant::now() >= deadline {
+            return Ok(lock);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// A backup saved by [`write_backup`], identified by its folder name: `<unix seconds>-<label>`, with `-<n>` after it
@@ -669,6 +678,21 @@ mod tests {
         let loaded = load_from(&root.join("config.json"));
         assert!(loaded.config.read_only);
         assert!(loaded.problem.is_some_and(|p| p.backup.is_none()));
+    }
+
+    #[test]
+    fn waiting_for_the_device_lock_ends() {
+        let root = temp_root("lock-wait");
+        let held = try_lock_in(&root).unwrap();
+        assert!(held.is_some());
+        assert!(lock_in(&root, Duration::from_millis(150)).unwrap().is_none(), "the other process goes on");
+        let other = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        assert!(lock_in(&root, Duration::from_secs(10)).unwrap().is_some(), "the other process ended");
+        other.join().unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

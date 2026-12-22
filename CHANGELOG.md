@@ -14,6 +14,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **App profiles**: an edit made less than half a second before leaving the page is saved. It was lost, and so was the last colour picked for a Corsair device.
 - **Game lighting** goes on listening after a connection that could not be accepted. One such error ended it until PeriHub was started again, while the page still said that it listened.
 - **The settings file** and its copies can only be read by you on Linux: they hold the token games send with their state. Existing files are tightened at the next save. Files are also written to the disk before they replace the old ones, so a power cut does not leave empty settings.
+- **Flatpak**: opening PeriHub again shows the window of the copy that runs, as elsewhere. The sandbox refused the name PeriHub looks for itself under, so a second copy started and waited for ever, without a window. A copy that finds the devices still in use after 30 seconds now says so and closes, on every system.
 
 ## 0.17.0 — 2026-12-21
 
