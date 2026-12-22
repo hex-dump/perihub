@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Redragon K708 Pro through its 2.4 GHz dongle (EVision, `320f:511c`), read-only, on Windows** ([#429](https://github.com/hex-dump/perihub/issues/429), [#427](https://github.com/hex-dump/perihub/issues/427), [#424](https://github.com/hex-dump/perihub/issues/424), [#423](https://github.com/hex-dump/perihub/issues/423)): PeriHub shows the profile in use and its lighting mode, brightness, speed, direction, random colour and colour, which the keyboard answered in the tester's reports. Nothing is written to it. When the dongle gets no answer from the keyboard, the page says so and shows no lighting. The report is kept as the replay test `evision-511c-k708-pro.json`. Not opened on Linux, like the other EVision keyboards.
+
 ## 0.17.0 — 2026-12-21
 
 PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.

@@ -1775,6 +1775,11 @@
           "level": "read_only"
         },
         {
+          "name": "RGB keyboard 320f 511c",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "RGB keyboard 0c45 5004",
           "kind": "keyboard",
           "level": "read_only"
