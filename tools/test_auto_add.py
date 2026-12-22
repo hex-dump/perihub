@@ -132,6 +132,44 @@ class Build(unittest.TestCase):
                 with self.subTest(usb=usb, issue=issue), self.assertRaises(auto_add.Fail):
                     auto_add.build(usb, issue, Path(d) / "src", Path(d))
 
+    def test_a_generated_id_ends_in_a_commit_on_its_branch(self):
+        """The whole of build() for a Razer mouse: only the source, the generator, cargo and the checks are stand-ins."""
+        gen = auto_add.GENERATORS[("openrazer", "1532")]
+        mouse = {"brand": "Razer", "name": "Mouse X", "usb_ids": ["1532:00c1"]}
+        real_run = auto_add.run
+
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            (repo / gen["table"]).parent.mkdir(parents=True)
+            (repo / gen["table"]).write_text(table([0x0084]))
+            (repo / "tools").mkdir()
+            (repo / auto_add.ALLOW).write_text('{"allow": []}\n')
+            (repo / "CHANGELOG.md").write_text("# Changelog\n\n## 0.9.5 — 2026-11-19\n\nRelease.\n\n### Added\n- x\n")
+            self.repo(d, [])
+
+            def run(cmd, cwd, check=True, stdout=None):
+                if cmd[0] == sys.executable:
+                    self.assertEqual(cmd[2:], [gen["script"], str(repo / "src"), PIN])
+                    return subprocess.CompletedProcess(cmd, 0, table([0x0084, 0x00C1]))
+                if cmd[0] == "cargo":
+                    (repo / auto_add.DEVICES).write_text(json.dumps({"devices": [mouse]}))
+                    return subprocess.CompletedProcess(cmd, 0, "")
+                return real_run(cmd, cwd, check, stdout)
+
+            with mock.patch.object(auto_add, "run", run), mock.patch.object(auto_add, "fetch_source") as fetch, \
+                 mock.patch.object(auto_add, "checks") as checks:
+                made = auto_add.build("1532:00c1", "85", repo / "src", repo)
+
+            fetch.assert_called_once_with(repo / "src", gen["url"], PIN)
+            checks.assert_called_once_with(repo)
+            git = lambda *a: subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, text=True).stdout.strip()
+            self.assertEqual(made, {"branch": auto_add.branch_name("1532:00c1"), "name": "Razer Mouse X", "usb": "1532:00c1", "commit": git("rev-parse", "HEAD")})
+            self.assertEqual(git("branch", "--show-current"), made["branch"])
+            self.assertEqual(git("status", "--porcelain"), "")
+            self.assertIn(PIN[:12], git("log", "-1", "--format=%B"))
+            self.assertIn("Test: #85", git("log", "-1", "--format=%B"))
+            self.assertIn("Razer Mouse X", git("show", "HEAD:CHANGELOG.md"))
+
 
 # The request of issue #123 as the GitHub API gives it (the fields the script reads).
 X68HE_REQUEST = {
