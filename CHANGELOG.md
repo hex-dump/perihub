@@ -8,6 +8,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### New devices
 - Corsair HARPOON RGB confirmed on real hardware by a tester ([#430](https://github.com/hex-dump/perihub/issues/430)): now supported.
+- Razer Tartarus V2 confirmed on real hardware by a tester ([#436](https://github.com/hex-dump/perihub/issues/436)): now supported.
 
 ### Changed
 - **Saving through a LIGHTSPEED receiver: confirmed on four models** ([#28](https://github.com/hex-dump/perihub/issues/28), [#350](https://github.com/hex-dump/perihub/issues/350), [#363](https://github.com/hex-dump/perihub/issues/363), [#385](https://github.com/hex-dump/perihub/issues/385)): testers saved to a G502 LIGHTSPEED, a G Pro X Superlight, a G305 and a G502 X Wireless through their receiver. On these, with a tested memory format, the mouse page, **Test my device**, the test report and the catalogue now call that connection supported or confirmed instead of experimental. The safeguards are the same as before: the No warranty box, the backup, the read-back, the 15-second undo and no save below 15% battery, and the command line still does not save over the radio. Every other model stays experimental through a receiver.

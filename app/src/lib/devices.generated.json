@@ -1592,7 +1592,7 @@
         {
           "name": "Tartarus V2",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         }
       ]
     },

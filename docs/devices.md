@@ -656,7 +656,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->35<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
 👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
@@ -766,7 +766,7 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow V4 Tenkeyless HyperSpeed (Wired) | `1532:02d7` | — | 🧪 Experimental | backlight brightness, game mode, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V3 HE Magnetic Tenkeyless 8KHz | `1532:02ea` | — | 👁 Read-only | — |
 | BlackWidow V3 TK | `1532:0a24` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| Tartarus V2 | `1532:022b` | interface 2 | 🧪 Experimental | backlight brightness, game mode, macro light and one colour, not saved |
+| Tartarus V2 | `1532:022b` | interface 2 | ✅ Supported | backlight brightness, game mode, macro light and one colour, not saved |
 <!-- end generated -->
 
 ## Glorious mice

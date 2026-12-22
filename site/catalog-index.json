@@ -12856,7 +12856,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-tartarus-v2.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:022b"
       ],
@@ -12873,9 +12873,16 @@
             "interface": 2,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "H3xx1st",
+            "issue": 436,
+            "confirmed_ids": [
+              "1532:022b"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
