@@ -659,6 +659,25 @@ describe("a tested mouse", () => {
     expect(api.saveProfile).toHaveBeenCalledOnce();
   });
 
+  it("calls a model confirmed through its receiver supported, and keeps the box and the undo (issue #363)", async () => {
+    await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, experimental: true, receiver_confirmed: true });
+    expect(screen.getByText("Confirmed through the receiver.")).toBeTruthy();
+    expect(screen.queryByText("Experimental")).toBeNull();
+    expect(screen.queryByText(/Experimental: saving through the receiver/)).toBeNull();
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("A tester has saved to the G305 through a LIGHTSPEED receiver");
+    expect(dialog.textContent).not.toContain("never been tested");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
   // Issue #4: saves over the radio, as G HUB does, experimental on a tested memory format.
   it("saves through its receiver after the No warranty box, with the undo", async () => {
     await open({ ...info, product_id: 0xc08d, model: "G502 HERO Wireless", receiver: true, experimental: true });
@@ -669,7 +688,7 @@ describe("a tested mouse", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
     await wait(0);
     const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("through a LIGHTSPEED receiver only on");
+    expect(dialog.textContent).toContain("no tester has confirmed a save to this model through a LIGHTSPEED receiver");
     expect(dialog.textContent).not.toContain("saving through a LIGHTSPEED receiver");
     expect(api.saveProfile).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
@@ -746,7 +765,7 @@ describe("a tested mouse", () => {
 
   it("switches profiles through its receiver but does not save there", async () => {
     await open({ ...info, receiver: true, writable: false });
-    expect(screen.getByText(/it does not save: a write over the\s+radio has never been tried/)).toBeTruthy();
+    expect(screen.getByText(/but it does not save here/)).toBeTruthy();
     expect(firstLevel().matches(":disabled")).toBe(false);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
     // Issue #4: the tester was asked for a report from this page.

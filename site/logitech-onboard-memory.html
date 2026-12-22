@@ -116,7 +116,7 @@
           %%MEMORY_MATRIX%%
           <p>Formats 1 to 5 put DPI, polling rate, buttons and lights in the same places, and PeriHub writes them alike. Format 6 and newer are only read: the PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2 use format 7.</p>
           <ul class="limit-list plain">
-            <li><b>Through a LIGHTSPEED receiver</b>, a tested format is saved as an experimental feature, and not below 15% battery. One mouse has been saved to over the radio so far, a G502 HERO Wireless on a POWERPLAY mat (<a href="https://github.com/hex-dump/perihub/issues/28">issue #28</a>). Other formats are only read.</li>
+            <li><b>Through a LIGHTSPEED receiver</b>, a tested format is saved with the 15-second undo, and not below 15% battery. Testers confirmed it on the G502 LIGHTSPEED on a POWERPLAY mat (<a href="https://github.com/hex-dump/perihub/issues/28">issue #28</a>), the G Pro X Superlight (<a href="https://github.com/hex-dump/perihub/issues/350">#350</a>), the G502 X Wireless (<a href="https://github.com/hex-dump/perihub/issues/385">#385</a>) and the G305 (<a href="https://github.com/hex-dump/perihub/issues/363">#363</a>); on other models it is experimental. Other formats are only read.</li>
             <li><b>Over Bluetooth</b>, only the G604: saving works as through a receiver, and a tester confirmed it (<a href="https://github.com/hex-dump/perihub/issues/43">issue #43</a>). Bluetooth holds the mouse to about 133 Hz, whatever the profile says.</li>
           </ul>
           <h3>With a USB cable</h3>
@@ -140,7 +140,7 @@
           <h2>Limits</h2>
           <ul class="limit-list">
             <li>On an experimental format, profiles cannot be switched on or off, and the profile list of a mouse nothing was saved to is not created.</li>
-            <li>Saving through a receiver is experimental, and only one mouse has done it so far.</li>
+            <li>Saving through a receiver is experimental, except on the models a tester confirmed.</li>
             <li>Format 6 and newer are read-only. So are the lights of mice that use HID++ 0x8071, such as the G903 HERO and the PRO 2 LIGHTSPEED.</li>
             <li>Software macros and app profiles need PeriHub running. App profiles work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</li>
             <li>G HUB Lua scripts are out of scope.</li>

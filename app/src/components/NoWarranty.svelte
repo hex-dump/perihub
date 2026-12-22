@@ -6,18 +6,20 @@
     /** The device, e.g. "Logitech G403 HERO". */
     device: string;
     accepted: boolean;
+    /** A tester confirmed what is being turned on: it is not called untested or experimental. */
+    confirmed?: boolean;
   }
 
-  let { device, accepted = $bindable() }: Props = $props();
+  let { device, accepted = $bindable(), confirmed = false }: Props = $props();
 </script>
 
 <div class="warranty" role="note">
   <p><b>{t("dialogs.warranty.title")}</b></p>
-  <p>{t("dialogs.warranty.body", { device })}</p>
+  <p>{t(confirmed ? "dialogs.warranty.bodyConfirmed" : "dialogs.warranty.body", { device })}</p>
 </div>
 <label class="row check">
   <input type="checkbox" bind:checked={accepted} />
-  {t("dialogs.warranty.accept")}
+  {t(confirmed ? "dialogs.warranty.acceptConfirmed" : "dialogs.warranty.accept")}
 </label>
 
 <style>
