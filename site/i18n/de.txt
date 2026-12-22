@@ -5,7 +5,7 @@ g-hub-alternative.html
 Alternative zu G HUB für Windows und Linux | PeriHub
 
 @description g-hub-alternative.html
-Open-Source-Alternative zu G HUB für Windows und Linux: DPI, Tasten, Beleuchtung und Makros von Logitech-G-Mäusen, in der Maus gespeichert. Ohne Konto.
+DPI und Tasten einer Logitech G502 HERO ohne G HUB einstellen und in der Maus speichern. Kostenlos und Open Source für Windows und Linux.
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternative.html
@@ -14,7 +14,7 @@ razer-synapse-alternative.html
 Alternative zu Razer Synapse für Windows und Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Open-Source-Alternative zu Razer Synapse für Windows und Linux: {razer_mice} Mäuse und {razer_keyboards} Tastaturen erkannt, die meisten experimentell oder nur lesend.
+DPI der DeathAdder V3 Pro unter Windows per Kabel oder Funk ohne Synapse ändern und wiederherstellen. Beständigkeit nach Wiederverbindung ist ungeprüft.
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternative.html
@@ -23,7 +23,7 @@ steelseries-gg-alternative.html
 Alternative zu SteelSeries GG für Windows und Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Open-Source-Alternative zu SteelSeries GG für Windows und Linux: Beleuchtung, Tastenbelegung und Makros der Apex 3 TKL, getestet. Ohne Konto.
+Tasten und Beleuchtung der Apex 3 TKL ohne GG anpassen. Tastenbelegungen bleiben in der Tastatur; PeriHub wendet Farben beim erneuten Verbinden wieder an.
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternative.html
@@ -32,7 +32,7 @@ corsair-icue-alternative.html
 Alternative zu Corsair iCUE für Windows und Linux | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · Ändere die DPI der SCIMITAR RGB, lies die DPI der kabelgebundenen HARPOON RGB aus oder teste eine Farbe auf der SCIMITAR ELITE WIRELESS SE.
+Finde deine Corsair-Maus oder -Tastatur. Vergleiche DPI-Änderung (SCIMITAR RGB), Lesezugriff (HARPOON RGB) und Funkbeleuchtung vor dem Wechsel von iCUE.
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternative.html
@@ -280,8 +280,8 @@ Die Seite einer experimentellen Razer-Maus (Beispielwerte)
 @f7a1be67 What works, at your own risk
 Was funktioniert, auf eigenes Risiko
 
-@0a43a62e Mice (79)
-Mäuse (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Mäuse (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 Gelesen über ihr USB-Kabel, mit dem Akkustand bei 31, die einen haben. DPI, Abfragerate (bis 8000 Hz bei denen, die so hoch gehen) und die Helligkeit der Beleuchtung lassen sich in der Maus speichern. Die Viper V3 Pro und die Pro SE, die DeathAdder V3 Pro und die DeathAdder V3 HyperSpeed funktionieren auch hinter ihrem eigenen Dongle.
@@ -292,8 +292,8 @@ Eine Farbe
 @bd880616 On 27 mice one colour can be sent withou
 Bei 27 Mäusen lässt sich eine Farbe senden, ohne sie zu speichern, mit einer Warnung, dass sie weder geprüft noch rückgängig gemacht werden kann. Beleuchtungseffekte werden nie gespeichert, weil die Maus sie nicht zurückmelden kann.
 
-@7152a68a Keyboards (69)
-Tastaturen (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Tastaturen (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Nur lesend, unter Windows: Firmware, Layout, Helligkeit der Hintergrundbeleuchtung, Spielmodus und Akku. Die Familien BlackWidow V3 und V4, die Huntsman, die Ornata V3 und die Cynosa V2 sind experimentell (Helligkeit, Spielmodus, Makrolicht, Effekte und eine Farbe, nach den Angaben von OpenRazer), unter Windows; die BlackWidow V4 Mini HyperSpeed ist vorerst die einzige Razer-Tastatur, die PeriHub unter Linux öffnet.
@@ -427,8 +427,8 @@ PeriHub zeigt eine experimentelle Corsair M65 RGB ULTRA: was es gelesen hat, und
 @52222886 The page of an experimental Corsair mous
 Die Seite einer experimentellen Corsair-Maus (Beispielwerte)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB bestand unter Windows DPI-Schreiben im Gerätespeicher, Wiederherstellung und zeitgesteuertes Rückgängigmachen (Issue #320). Die Beständigkeit nach Wiederverbindung wurde nicht getestet.
+@a13c404c SCIMITAR RGB passed onboard DPI write, restoration and timed undo on Windows (<a href="%%ROOT%%field-reports.html#scimitar">field report</a>, issue #320). Reconnect persistence was not tested.
+SCIMITAR RGB bestand unter Windows DPI-Schreiben im Gerätespeicher, Wiederherstellung und zeitgesteuertes Rückgängigmachen (<a href="%%ROOT%%field-reports.html#scimitar">Praxistest</a>, Issue #320). Die Beständigkeit nach Wiederverbindung wurde nicht getestet.
 
 @4ba83c42 Corsair support is written from the protoc
 Die Corsair-Unterstützung ist nach dem Protokoll geschrieben, das in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> und <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a> beschrieben ist, mit PeriHubs eigenen Worten und ohne kopierten Code.
@@ -762,6 +762,12 @@ Fünf Modelleinträge sind bestätigt: Naga Trinity, DeathAdder Chroma, DeathAdd
 @886f2015 The DeathAdder Essential (2021) and both D
 DeathAdder Essential (2021) und beide Verbindungen der DeathAdder V3 Pro bestanden unter Windows DPI-Schreiben, Wiederherstellung und zeitgesteuertes Rückgängigmachen. Die Beständigkeit nach Wiederverbindung wurde nicht getestet.
 
+@c28ad46e <a href="%%ROOT%%field-reports.html">Field reports</a>
+<a href="%%ROOT%%field-reports.html">Praxistests</a>
+
+@44e499e6 Owner results for G305 reconnecting and G604 Bluetooth saves: <a href="%%ROOT%%field-reports.html">mouse profile field reports</a>.
+Nutzerergebnisse zum Wiederverbinden der G305 und zum Speichern über Bluetooth bei der G604: <a href="%%ROOT%%field-reports.html">Praxistests zu Mausprofilen</a>.
+
 @3f620227 Tools
 <a href="%%ROOT%%tools.html">Werkzeuge</a>
 
@@ -775,19 +781,19 @@ Werkzeuge
 <a href="%%ROOT%%usb-id-lookup.html">USB-ID-Suche</a>
 
 @1aa5d08a Mouse button tester
-<a href="%%ROOT%%mouse-button-tester.html">Maustasten-Test (EN)</a>
+<a href="%%ROOT%%mouse-button-tester.html">Maustasten-Test</a>
 
 @7fcf4525 Keyboard tester
-<a href="%%ROOT%%keyboard-tester.html">Tastatur-Test (EN)</a>
+<a href="%%ROOT%%keyboard-tester.html">Tastatur-Test</a>
 
 @9c4051d3 Mouse polling rate tester
-<a href="%%ROOT%%mouse-polling-rate-tester.html">Abfragerate-Test (EN)</a>
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Maus-Polling-Rate-Test</a>
 
 @b00f88e3 Windows only shows a generic mouse n
 Windows zeigt nur einen allgemeinen Mausnamen an? <a href="%%ROOT%%usb-id-lookup.html">Hardware-ID nachschlagen</a>.
 
 @6dae1af3 A key can work with its light off. [
-Eine Taste kann auch ohne Beleuchtung funktionieren. <a href="%%ROOT%%keyboard-tester.html">Teste sie im Browser (Englisch)</a>, bevor du das Profil änderst.
+Eine Taste kann auch ohne Beleuchtung funktionieren. <a href="%%ROOT%%keyboard-tester.html">Teste sie im Browser</a>, bevor du das Profil änderst.
 
 @slug usb-id-lookup.html
 usb-id-suche.html
@@ -910,7 +916,7 @@ Weitere Seiten
 <a href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml">Unterstützung für eine fehlende ID auf GitHub anfragen</a>
 
 @beb938bc All browser tools · Download PeriHub
-<a href="%%ROOT%%tools.html">Alle Browser-Tools (Englisch)</a> · <a href="%%ROOT%%#download">PeriHub herunterladen</a>
+<a href="%%ROOT%%tools.html">Alle Browser-Tools</a> · <a href="%%ROOT%%#download">PeriHub herunterladen</a>
 
 @da6d300c Interface {0}, opened by default
 Schnittstelle {0}, standardmäßig geöffnet
@@ -1153,7 +1159,7 @@ mausprofile-praxistests.html
 Mausprofile speichern und wiederherstellen | PeriHub
 
 @description field-reports.html
-Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten Anschließen, beim Speichern über Bluetooth und beim Zurücksetzen passiert.
+Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten Anschließen, beim Speichern über Bluetooth und beim Rückgängigmachen passiert.
 
 @fba357bb PeriHub / Device testing
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Gerät testen (EN)</a>
@@ -1165,7 +1171,7 @@ Was passiert nach dem Speichern eines Mausprofils?
 Ein Nutzer speicherte 850 DPI auf seiner G305. Nach dem erneuten Anschließen waren es immer noch 850 DPI. Zwei weitere Nutzer testeten das Speichern über Bluetooth mit der G604 und das Rückgängigmachen einer DPI-Änderung mit der SCIMITAR RGB.
 
 @c52b9f5a Three Windows reports · Reviewed 22 De
-Drei Berichte zu Windows · Geprüft am 22. Dezember 2026
+Drei Windows-Berichte · Geprüft am 22. Dezember 2026
 
 @7e439c35 On this page
 Auf dieser Seite
@@ -1209,8 +1215,8 @@ Die manuelle Wiederherstellung setzte den Wert auf <b>800 DPI</b> zurück.
 @527c018f Timed undo also restored 800 DPI.
 Auch nach Ablauf der Frist stellte PeriHub automatisch <b>800 DPI</b> wieder her.
 
-@d994cf0a The result covers this Windows setup a
-Das Ergebnis gilt für diese Windows-Konfiguration und dieses Speicherformat. Prüfe bei einer anderen G305 vor dem Speichern das gemeldete Format.
+@7f40a7b1 The result covers this Windows setup and memory format. On another G305, check the reported format before saving. If Windows shows only a generic name, start with the <a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a>.
+Das Ergebnis gilt für diese Windows-Konfiguration und dieses Speicherformat. Prüfe bei einer anderen G305 vor dem Speichern das gemeldete Format. Zeigt Windows nur einen allgemeinen Namen an, beginne mit der <a href="%%ROOT%%usb-id-lookup.html">USB-ID-Suche</a>.
 
 @8409219c Read the five checks · G305 setup
 <a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Alle fünf Prüfungen (EN)</a> · <a href="%%ROOT%%devices/logitech-g305.html#setup">G305 einrichten (EN)</a>
@@ -1219,10 +1225,10 @@ Das Ergebnis gilt für diese Windows-Konfiguration und dieses Speicherformat. Pr
 G604 · War das Speichern über Bluetooth möglich?
 
 @9c396826 The owner connected a G604 to Windows
-Der Nutzer verband seine G604 ohne LIGHTSPEED-Empfänger mit Windows. In einer Sitzung mit PeriHub 0.13.0 akzeptierte die Maus <b>alle 72 Schreibvorgänge</b>. Der Nutzer bestätigte, dass die Einstellungen wirksam waren.
+Der Nutzer verband seine G604 ohne LIGHTSPEED-Empfänger mit Windows. In einer einzigen Sitzung mit PeriHub 0.13.0 akzeptierte die Maus <b>alle 72 Schreibvorgänge</b>. Der Nutzer bestätigte, dass die Einstellungen wirksam wurden.
 
-@54904031 Bluetooth still limited the mouse to a
-Über Bluetooth blieb die Abfragerate auf etwa 133 Hz begrenzt, obwohl im Profil 1000 Hz ausgewählt waren. Das Aktivieren und Deaktivieren von Profilen wurde nicht geprüft. Beim Speichern über Bluetooth gelten weiterhin die Schutzmaßnahmen für experimentelle Funktionen.
+@562f6b23 Bluetooth still limited the mouse to about 133 Hz, even with 1000 Hz selected in the profile. You can check browser event rate with the <a href="%%ROOT%%mouse-polling-rate-tester.html">polling rate tester</a> as an estimate, not a USB measurement. The test did not cover enabling or disabling profiles. Bluetooth saves still use the experimental safeguards.
+Über Bluetooth blieb die Abfragerate auf etwa 133 Hz begrenzt, obwohl im Profil 1000 Hz ausgewählt waren. Mit dem <a href="%%ROOT%%mouse-polling-rate-tester.html">Maus-Polling-Rate-Test</a> kannst du die Browser-Ereignisrate als Schätzung prüfen, nicht als USB-Messung. Das Aktivieren und Deaktivieren von Profilen wurde nicht geprüft. Beim Speichern über Bluetooth gelten weiterhin die Schutzmaßnahmen für experimentelle Funktionen.
 
 @1f461ddc Read the Bluetooth findings · G604 set
 <a href="https://github.com/hex-dump/perihub/issues/43#issuecomment-7659498595">Bluetooth-Test (EN)</a> · <a href="%%ROOT%%devices/logitech-g604.html#setup">G604 einrichten (EN)</a>
@@ -1234,7 +1240,7 @@ SCIMITAR RGB · Ließ sich die Änderung rückgängig machen?
 Bei der ursprünglichen kabelgebundenen SCIMITAR RGB las PeriHub 0.14.0 nach dem Schreiben des Testwerts <b>900 DPI</b> aus. Sowohl die manuelle als auch die automatische Wiederherstellung nach Ablauf der Frist ergaben <b>800 DPI</b>.
 
 @98f6179d The owner completed these checks in on
-Die Prüfungen fanden in einer Sitzung statt. Ob die Maus den neuen DPI-Wert nach dem Trennen und Wiederanschließen behält, muss noch getestet werden.
+Die Prüfungen fanden in einer einzigen Sitzung statt. Ob die Maus den neuen DPI-Wert nach dem Trennen und Wiederanschließen behält, muss noch getestet werden.
 
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">DPI-Test (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB einrichten (EN)</a>
@@ -1243,7 +1249,646 @@ Die Prüfungen fanden in einer Sitzung statt. Ob die Maus den neuen DPI-Wert nac
 Teile ein Ergebnis von deinem Gerät
 
 @0a466978 Open Test my device in PeriHub. You ca
-Öffne in PeriHub <b>Test my device</b>. Den optionalen Speichertest kannst du überspringen. Gib Modell, Anschlussart, Betriebssystem und App-Version an. Entferne persönliche Daten und Seriennummern vor der Veröffentlichung.
+Öffne in PeriHub <b>Test my device</b>. Den optionalen Speichertest kannst du überspringen. Gib Modell, Anschlussart, Betriebssystem und App-Version an. Prüfe deinen Bericht und entferne persönliche Daten und Seriennummern vor der Veröffentlichung.
 
 @5b2012f5 Choose a report form · Check your mode
 <a href="%%ROOT%%help-test.html#report-paths">Berichtsformular auswählen (EN)</a> · <a href="%%ROOT%%#devices">Modell prüfen (EN)</a>
+
+@slug tools.html
+werkzeuge.html
+
+@title tools.html
+Browser-Tools für Maus und Tastatur | PeriHub
+
+@description tools.html
+USB-Hardware-ID nachschlagen, Maustasten, Tastenkombinationen und Browser-Ereignisrate testen, bevor du ein Gerät mit PeriHub einrichtest.
+
+@45f37706 <span aria-current="page">Tools</span>
+<span aria-current="page">Werkzeuge</span>
+
+@87338bf7 Browser tools
+Browser-Tools
+
+@90e815f5 Find your mouse or keyboard by its hardware ID, or check which clicks and keystrokes reach your browser.
+Finde deine Maus oder Tastatur über ihre Hardware-ID oder prüfe, welche Klicks und Tastendrücke deinen Browser erreichen.
+
+@5ab19ccd You can run these tests here. To change device settings, open PeriHub.
+Diese Tests kannst du direkt hier ausführen. Um Geräteeinstellungen zu ändern, öffne PeriHub.
+
+@e7b8728f Available tools
+Verfügbare Tools
+
+@a52d0917 Looking for device support?
+Suchst du Unterstützung für dein Gerät?
+
+@3aff4d40 Search the full list of recognized mice, keyboards and receivers, or check what still needs a hardware test report.
+Durchsuche die vollständige Liste erkannter Mäuse, Tastaturen und Empfänger oder prüfe, wo noch ein Hardware-Testbericht fehlt.
+
+@653df4f3 Browse device catalog
+Geräteliste durchsuchen
+
+@9bee0efa Help test a device
+Gerät testen
+
+@d5bd62aa Download PeriHub
+PeriHub herunterladen
+
+@be75e3ef Free and open source for Windows and Linux. No account required, no telemetry.
+Kostenlos und Open Source für Windows und Linux. Ohne Konto, ohne Telemetrie.
+
+@ad90cd19 Find the model, connection and available controls for a mouse, keyboard or receiver.
+Finde Modell, Verbindung und verfügbare Einstellungen für eine Maus, Tastatur oder einen Empfänger.
+
+@7068c052 Try a model ID or paste a Windows hardware ID.
+Probiere eine Modell-ID oder füge eine Windows-Hardware-ID ein.
+
+@ada10667 Open USB ID lookup
+USB-ID-Suche öffnen
+
+@c1bdbfff Mouse button tester
+Maustasten-Test
+
+@a2f9af4e See which clicks reach the browser and whether each button releases.
+Sieh dir an, welche Klicks den Browser erreichen und ob jede Taste wieder losgelassen wird.
+
+@4d133ad5 Check left, right, wheel and side buttons.
+Links, Rechts, Mausrad und Seitentasten prüfen.
+
+@1f50df56 Open mouse button tester
+Maustasten-Test öffnen
+
+@45991e5a Keyboard tester
+Tastatur-Test
+
+@8ae99b8e Try a key combination or check why a key types a different character.
+Probiere eine Tastenkombination aus oder prüfe, warum eine Taste ein anderes Zeichen schreibt.
+
+@b27d1501 Press Escape to finish. Reset counters clears the last key.
+Mit Escape beenden. Zähler zurücksetzen löscht auch die letzte Taste.
+
+@6f14c0ba Open keyboard tester
+Tastatur-Test öffnen
+
+@b1dc04d2 Mouse polling rate tester
+Maus-Polling-Rate-Test
+
+@0441baae See how many mouse events per second reach the browser.
+Sieh dir an, wie viele Mausereignisse pro Sekunde den Browser erreichen.
+
+@0a998b84 Keep the mouse moving for three seconds.
+Bewege die Maus drei Sekunden lang durchgehend.
+
+@f34e5fd9 Open polling rate tester
+Polling-Rate-Test öffnen
+
+@slug mouse-button-tester.html
+maustasten-test.html
+
+@title mouse-button-tester.html
+Maustasten-Test: Links, Rechts, Rad & Seite | PeriHub
+
+@description mouse-button-tester.html
+Links, Mitte, Rechts, Zurück, Vorwärts und Mausrad im Browser testen. Browser fangen manche Tasten ab; nichts wird gespeichert oder gesendet.
+
+@1f45534c <span aria-current="page">Mouse button tester</span>
+<span aria-current="page">Maustasten-Test</span>
+
+@b307d1a0 Click inside the test area to check each button. Scroll to test the wheel.
+Klicke in das Testfeld, um jede Taste zu prüfen. Scrolle, um das Mausrad zu testen.
+
+@c0a9e66f Your clicks stay in this tab. The browser may intercept some side buttons.
+Deine Klicks bleiben in diesem Tab. Der Browser fängt manche Seitentasten möglicherweise ab.
+
+@7c456b2d Interactive mouse button test area
+Interaktives Testfeld für Maustasten
+
+@9bfae21c Reset counters
+Zähler zurücksetzen
+
+@c0ebd5b6 Click or scroll inside the test pad below.
+Klicke oder scrolle im Testfeld unten.
+
+@b46632fe Mouse button and scroll test area
+Testfeld für Maustasten und Mausrad
+
+@1c29abb0 Click or scroll inside this area
+In diesem Bereich klicken oder scrollen
+
+@f4c45383 Right-click here to test the button without opening a menu.
+Hier rechtsklicken, um die Taste ohne Kontextmenü zu testen.
+
+@83d777c7 <b>JavaScript is disabled.</b> Interactive button and wheel tracking needs JavaScript. Browse <a href="%%ROOT%%#devices">compatible mice</a> or <a href="%%ROOT%%#download">download PeriHub</a>.
+<b>JavaScript ist deaktiviert.</b> Die interaktive Erkennung von Tasten und Mausrad braucht JavaScript. Durchsuche <a href="%%ROOT%%#devices">kompatible Mäuse (EN)</a> oder <a href="%%ROOT%%#download">lade PeriHub herunter</a>.
+
+@8ae1c34b Left
+Links
+
+@35d9bc51 Released
+Losgelassen
+
+@5557c86d Down: 0 / Up: 0
+Gedrückt: 0 / Losgelassen: 0
+
+@ced02810 Middle
+Mitte
+
+@954daa8b Right
+Rechts
+
+@aad9ce65 Back (4)
+Zurück (4)
+
+@5e6296ab Forward (5)
+Vorwärts (5)
+
+@20f39ba2 Wheel up
+Rad hoch
+
+@f5596c12 Wheel down
+Rad runter
+
+@73f33c7f Wheel left
+Rad links
+
+@23158082 Wheel right
+Rad rechts
+
+@c949d78a Wheel events
+Rad-Ereignisse
+
+@d9c8d122 Last wheel delta
+Letztes Rad-Delta
+
+@27127713 Cancelled / cleared
+Abgebrochen / geleert
+
+@ca014ae2 Browser and system limits
+Grenzen von Browser und System
+
+@022b023e Scroll wheel events are counted separately from the middle button click.
+Scrollrad-Ereignisse werden getrennt vom Klick auf die mittlere Taste gezählt.
+
+@461350e5 Some browsers or window managers intercept Back and Forward buttons before the page receives them, so a missing click here does not prove a broken switch.
+Manche Browser oder Fenstermanager fangen die Tasten Zurück und Vorwärts ab, bevor die Seite sie erhält; ein fehlender Klick beweist hier also keinen defekten Schalter.
+
+@525c6c2c Extra buttons above button 5 (such as DPI shift or G-Shift) are usually mapped in mouse hardware or vendor software and may not reach the browser unless bound to a standard button or key.
+Zusätzliche Tasten über Taste 5 hinaus (etwa DPI-Shift oder G-Shift) werden meist in der Maus-Hardware oder Herstellersoftware belegt und erreichen den Browser oft erst, wenn sie einer Standardtaste oder einem Tastenkürzel zugewiesen sind.
+
+@f042abae Releasing outside the pad, cancelling a pointer, or switching tabs clears pressed states so counters do not stay stuck.
+Wird eine Taste außerhalb des Testfelds losgelassen, ein Zeiger abgebrochen oder der Tab gewechselt, werden gedrückte Zustände gelöscht, damit Zähler nicht hängen bleiben.
+
+@b334890d Why does a thumb button only work in a game?
+Warum funktioniert eine Daumentaste nur im Spiel?
+
+@5fb70814 Start with a left click inside the test area. Press and release each thumb button separately. Watch for Back or Forward. Some profiles send a keyboard shortcut instead of a mouse button.
+Beginne mit einem Linksklick im Testfeld. Drücke jede Daumentaste einzeln und lass sie wieder los. Achte auf Zurück oder Vorwärts. Manche Profile senden eine Tastenkombination statt einer Maustaste.
+
+@13af0dec Compare the desktop and game profiles before remapping anything. If a button sends a harmless letter, try it in the <a href="%%ROOT%%keyboard-tester.html">keyboard tester</a>. A missing browser event alone cannot tell you whether the switch is broken.
+Vergleiche Desktop- und Spielprofil, bevor du etwas neu belegst. Sendet eine Taste einen harmlosen Buchstaben, probiere sie im <a href="%%ROOT%%keyboard-tester.html">Tastatur-Test</a>. Ein fehlendes Browser-Ereignis allein zeigt nicht, ob der Schalter defekt ist.
+
+@d33ca4a1 <a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO buttons and G-Shift</a>
+<a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO: Tasten und G-Shift (EN)</a>
+
+@46ba0b86 <a href="%%ROOT%%#devices">Browse supported mice</a>
+<a href="%%ROOT%%#devices">Unterstützte Mäuse ansehen (EN)</a>
+
+@35e429d0 Left button
+Linke Taste
+
+@c2432eec Middle button
+Mittlere Taste
+
+@68190bf4 Right button
+Rechte Taste
+
+@540d14ef Back button
+Zurück-Taste
+
+@55bfdf0d Forward button
+Vorwärts-Taste
+
+@ab6cdfbf {0} released outside the test area.
+{0} außerhalb des Testfelds losgelassen.
+
+@2dceb319 Held buttons were released after focus changed.
+Gedrückte Tasten wurden nach Fokuswechsel gelöst.
+
+@d64af7bf {0} press was cancelled.
+Drücken von {0} wurde abgebrochen.
+
+@8dff12a6 Pointer input was cancelled.
+Zeigereingabe wurde abgebrochen.
+
+@9449eaf5 Counters and button states cleared.
+Zähler und Tastenzustände geleert.
+
+@6a3437aa Pressed
+Gedrückt
+
+@2370feb3 Down: {0} / Up: {1}
+Gedrückt: {0} / Losgelassen: {1}
+
+@080d3e0f X: {0} / Y: {1}
+X: {0} / Y: {1}
+
+@a58aeacf Pointer input was cancelled. Held buttons were released.
+Zeigereingabe abgebrochen. Gedrückte Tasten wurden gelöst.
+
+@f72d21bc Window lost focus. Held buttons were released.
+Fenster hat den Fokus verloren. Gedrückte Tasten wurden gelöst.
+
+@6d0fcf54 Tab switched. Held buttons were released.
+Tab gewechselt. Gedrückte Tasten wurden gelöst.
+
+@slug keyboard-tester.html
+tastatur-test.html
+
+@title keyboard-tester.html
+Tastatur-Test: Tasten, Modifikatoren & Repeat | PeriHub
+
+@description keyboard-tester.html
+Gedrückte Tasten, Modifikatoren, Repeat und Keyup im Browser prüfen. Trennt physischen Tastencode vom Zeichen; nichts wird gespeichert oder gesendet.
+
+@265401c7 <span aria-current="page">Keyboard tester</span>
+<span aria-current="page">Tastatur-Test</span>
+
+@9f350d86 See which keys register together and compare each key’s position with the character it types.
+Prüfe, welche Tasten gemeinsam erkannt werden, und vergleiche die Position jeder Taste mit dem ausgegebenen Zeichen.
+
+@bb460588 The last key stays visible until you reset the counters. Never type a password here.
+Die letzte Taste bleibt sichtbar, bis du die Zähler zurücksetzt. Gib hier niemals ein Passwort ein.
+
+@3e9ff590 Interactive keyboard test area
+Interaktives Testfeld für Tastaturen
+
+@3c13fb47 Start keyboard test
+Tastatur-Test starten
+
+@b6fc2029 Inactive. Press Start keyboard test, then press keys. Press Escape or move focus away to exit.
+Inaktiv. Drücke „Tastatur-Test starten“ und tippe dann Tasten. Drücke Escape oder verlasse das Feld, um den Test zu beenden.
+
+@4ba11a01 Keyboard test area. Activate with Start keyboard test, exit with Escape or Tab.
+Testfeld für Tastaturen. Mit „Tastatur-Test starten“ aktivieren, mit Escape oder Tab beenden.
+
+@3d72dcbe Keyboard test area
+Testfeld für Tastaturen
+
+@949089a3 Use Escape to finish. Reset counters clears the last key.
+Mit Escape beenden. „Zähler zurücksetzen“ löscht die letzte Taste.
+
+@56a5ef41 Currently pressed keys
+Aktuell gedrückte Tasten
+
+@09af574c Inactive
+Inaktiv
+
+@56a50236 <b>JavaScript is disabled.</b> Interactive key inspection needs JavaScript. You can still browse supported keyboards or download PeriHub below.
+<b>JavaScript ist deaktiviert.</b> Die interaktive Tastenprüfung braucht JavaScript. Unten kannst du trotzdem unterstützte Tastaturen ansehen oder PeriHub herunterladen.
+
+@43fd2a77 Active combination
+Aktive Kombination
+
+@6eef6648 None
+Keine
+
+@a912db54 Last physical code
+Letzter physischer Code
+
+@fe3b2d16 Last character / key
+Letztes Zeichen / Taste
+
+@47294e73 Key location
+Tastenposition
+
+@43d3307c Repeat event
+Repeat-Ereignis
+
+@d3f7ea40 Fresh presses
+Neue Tastendrücke
+
+@6ae5ee3e Repeats
+Wiederholungen
+
+@65755e45 Releases (keyup)
+Losgelassen (keyup)
+
+@5cb03821 Unmapped keys
+Nicht zugeordnete Tasten
+
+@435ad319 Modifier key states
+Zustand der Modifikatortasten
+
+@494064e7 Left Shift
+Umschalt links
+
+@26a36a6d Right Shift
+Umschalt rechts
+
+@d5eea289 Left Ctrl
+Strg links
+
+@c797b60a Right Ctrl
+Strg rechts
+
+@c689a8e4 Left Alt
+Alt links
+
+@755395f3 Right Alt / AltGr
+Alt rechts / AltGr
+
+@eafd986d Left Meta
+Meta links
+
+@e8d30c75 Right Meta
+Meta rechts
+
+@58e98cd6 Physical layout and browser limits
+Physisches Layout und Grenzen des Browsers
+
+@2d5c2a80 This page does not detect your physical keyboard layout (ANSI, ISO, JIS or ABNT2).
+Diese Seite erkennt dein physisches Tastaturlayout nicht (ANSI, ISO, JIS oder ABNT2).
+
+@9cfff157 <b>Physical code</b> (such as <code>KeyQ</code> or <code>BracketLeft</code>) reflects the key position reported by the browser. <b>Character / key</b> reflects your active OS keyboard layout.
+<b>Physischer Code</b> (wie <code>KeyQ</code> oder <code>BracketLeft</code>) zeigt die vom Browser gemeldete Tastenposition. <b>Zeichen / Taste</b> spiegelt dein aktives Tastaturlayout im Betriebssystem wider.
+
+@c2445285 <b>Fn</b> and vendor layer keys (such as the SteelSeries key) are handled inside the keyboard firmware and rarely emit browser events.
+<b>Fn</b>- und Hersteller-Ebenentasten (wie die SteelSeries-Taste) werden in der Tastatur-Firmware verarbeitet und senden selten Browser-Ereignisse.
+
+@2b61cde4 System and browser shortcuts (such as Alt+Tab, Ctrl+W or Ctrl+L) keep working and are not blocked. Leaving the tab or window clears pressed keys automatically.
+System- und Browser-Kürzel (wie Alt+Tab, Ctrl+W oder Ctrl+L) funktionieren weiter und werden nicht blockiert. Beim Verlassen des Tabs oder Fensters werden gedrückte Tasten automatisch gelöscht.
+
+@9d2b41fa This tool intentionally does not store or display typed history.
+Dieses Tool speichert und zeigt absichtlich keinen Eingabeverlauf.
+
+@804eadf6 The key responds but types the wrong character
+Die Taste reagiert, schreibt aber das falsche Zeichen
+
+@d45de9c8 Press the key once, release it and try a neighbouring key. If both respond, check the layout selected in Windows. The same physical key can type Y on a US layout and Z on a German one.
+Drücke die Taste einmal, lass sie los und probiere eine Nachbartaste. Reagieren beide, prüfe das in Windows eingestellte Layout. Dieselbe physische Taste kann im US-Layout Y und im deutschen Layout Z schreiben.
+
+@fb5605a2 If only a combination fails, try each key separately. On the <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a>, check both layers. The keyboard can keep a remap after you quit PeriHub.
+Schlägt nur eine Kombination fehl, probiere jede Taste einzeln. Prüfe auf der <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL (EN)</a> beide Ebenen. Die Tastatur kann eine Neubelegung behalten, nachdem du PeriHub beendest.
+
+@4136a5b2 <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html">SteelSeries Apex 3 TKL key remapping</a>
+<a href="%%ROOT%%devices/steelseries-apex-3-tkl.html">SteelSeries Apex 3 TKL: Tastenbelegung (EN)</a>
+
+@b860c2df <a href="%%ROOT%%#devices">Browse supported keyboards</a>
+<a href="%%ROOT%%#devices">Unterstützte Tastaturen ansehen (EN)</a>
+
+@cdd21f78 Right Alt
+Alt rechts
+
+@1396c231 Unidentified key
+Unbekannte Taste
+
+@d7408054 Unidentified ({0})
+Unbekannt ({0})
+
+@7cf1f7fc Keyboard test is stopped. Activate the test area to start.
+Tastatur-Test ist gestoppt. Aktiviere das Testfeld zum Starten.
+
+@466f4574 Keyboard test is active. Press Escape or Tab out to stop.
+Tastatur-Test ist aktiv. Mit Escape oder Tab verlassen, um zu stoppen.
+
+@837bc4ff Keyboard test stopped.
+Tastatur-Test gestoppt.
+
+@751409fa Held keys cleared after focus changed.
+Gedrückte Tasten wurden nach Fokuswechsel geleert.
+
+@25091ac8 Keyboard test stopped with Escape.
+Tastatur-Test mit Escape gestoppt.
+
+@48b2f057 (empty)
+(leer)
+
+@c8fd9864 Keyboard counters cleared.
+Tastatur-Zähler geleert.
+
+@e08f528d Left (1)
+Links (1)
+
+@6912d0a9 Right (2)
+Rechts (2)
+
+@d9a3fa60 Numpad (3)
+Ziffernblock (3)
+
+@1841fba6 Standard (0)
+Standard (0)
+
+@48785f6d Stop keyboard test
+Tastatur-Test stoppen
+
+@9b1f317c No keys held right now.
+Aktuell keine Tasten gedrückt.
+
+@6d8c9b12 Space
+Leertaste
+
+@e2313348 Yes (repeat)
+Ja (Repeat)
+
+@9032b8cc No (fresh)
+Nein (neu)
+
+@d88c02ae Keyboard test stopped when focus left the test area.
+Tastatur-Test gestoppt, weil der Fokus das Testfeld verlassen hat.
+
+@d551ce28 Window lost focus. Held keys cleared.
+Fenster hat den Fokus verloren. Gedrückte Tasten wurden geleert.
+
+@43e0def9 Tab switched. Held keys cleared.
+Tab gewechselt. Gedrückte Tasten wurden geleert.
+
+@slug mouse-polling-rate-tester.html
+maus-polling-rate-test.html
+
+@title mouse-polling-rate-tester.html
+Maus-Polling-Rate-Test & Abfragerate (Browser) | PeriHub
+
+@description mouse-polling-rate-tester.html
+Schätze die Browser-Ereignisrate deiner Maus mit Dauer, Streuung und Hinweisen. Misst nur Browser-Ereignisse, keine echte USB-Abfragerate.
+
+@d18ce3cc <span aria-current="page">Mouse polling rate tester</span>
+<span aria-current="page">Maus-Polling-Rate-Test</span>
+
+@e3166e32 Move your mouse in circles for three seconds and see how many events per second reach the browser.
+Bewege deine Maus drei Sekunden lang im Kreis und sieh dir an, wie viele Ereignisse pro Sekunde den Browser erreichen.
+
+@eb9ca200 Runs in this tab. Touch and pen are left out.
+Läuft in diesem Tab. Touch und Stift werden ausgelassen.
+
+@8084285d Browser mouse event rate trial
+Test der Browser-Mausereignisrate
+
+@40f9e1a7 <b>Important limit:</b> browsers, compositors, timer rounding, power saving and wireless links shape event delivery. Treat the number below as an estimate of <b>browser events per second</b>, not as verified USB hardware polling rate.
+<b>Wichtige Einschränkung:</b> Browser, Compositor, Timer-Rundung, Energiesparfunktionen und Funkverbindungen beeinflussen die Ereignisausgabe. Betrachte die Zahl unten als Schätzung der <b>Browser-Ereignisse pro Sekunde</b>, nicht als geprüfte USB-Hardware-Abfragerate.
+
+@89288080 Trial duration
+Testdauer
+
+@3876de26 Start trial
+Test starten
+
+@9e253470 Stop
+Stopp
+
+@9f5cd8a2 Retry
+Nochmal versuchen
+
+@b9e74980 Ready. Choose a duration and press Start trial.
+Bereit. Wähle eine Dauer und drücke „Test starten“.
+
+@e5bf37ab Continuous mouse movement area for browser event rate trial
+Bereich für durchgehende Mausbewegungen zum Test der Browser-Ereignisrate
+
+@793a6261 Press Start trial, then move the mouse continuously in circles inside this pad
+Drücke „Test starten“ und bewege die Maus dann durchgehend im Kreis in diesem Feld
+
+@b86ce1f4 Keep the cursor inside until the timer ends. Only one event stream is used per trial.
+Halte den Zeiger bis zum Ablauf des Timers im Feld. Pro Test wird nur ein Ereignisstrom genutzt.
+
+@42ed39cb Trial progress
+Testfortschritt
+
+@64e39fc8 <b>JavaScript is disabled.</b> Event rate measurement needs JavaScript. You can still browse supported mice or download PeriHub below.
+<b>JavaScript ist deaktiviert.</b> Die Messung der Ereignisrate braucht JavaScript. Unten kannst du trotzdem unterstützte Mäuse ansehen oder PeriHub herunterladen.
+
+@e149149c Typical rate (median)
+Typische Rate (Median)
+
+@99452f2f Average rate
+Durchschnittsrate
+
+@51dc194c Spread (p10 to p90)
+Streuung (p10 bis p90)
+
+@561aba70 Variability (CV)
+Variabilität (CV)
+
+@d150a33b Active duration
+Aktive Dauer
+
+@3faf0428 0 ms
+0 ms
+
+@42881fbb Usable samples
+Verwertbare Messwerte
+
+@d14663a5 Stream method
+Stream-Methode
+
+@d6e2b2cb Detecting
+Wird erkannt
+
+@18a224fa Repeated timestamps (dt=0)
+Wiederholte Zeitstempel (dt=0)
+
+@53478c2f Pauses excluded
+Ausgeschlossene Pausen
+
+@edcc79b4 Method and caveats
+Methode und Hinweise
+
+@899828de Exactly one stream is selected per trial via feature detection: <code>pointerrawupdate</code> when available, otherwise <code>pointermove</code> with <code>getCoalescedEvents()</code> (counting only coalesced entries, never the wrapper event as well), otherwise plain <code>pointermove</code> or <code>mousemove</code>.
+Pro Test wird per Feature-Erkennung genau ein Stream gewählt: <code>pointerrawupdate</code> falls verfügbar, sonst <code>pointermove</code> mit <code>getCoalescedEvents()</code> (gezählt werden nur zusammengefasste Einträge, nie zusätzlich das Hüllereignis), sonst einfaches <code>pointermove</code> oder <code>mousemove</code>.
+
+@c0513935 Measurements use monotonic event timestamps (<code>event.timeStamp</code>), never animation frame count.
+Die Messungen nutzen monotone Ereignis-Zeitstempel (<code>event.timeStamp</code>), nie die Zahl der Animations-Frames.
+
+@388b7eab Gaps longer than 100 ms are excluded as pauses. Identical timestamps are merged into burst totals so division by zero never happens.
+Lücken über 100 ms werden als Pausen ausgeschlossen. Identische Zeitstempel werden in Burst-Summen zusammengefasst, damit es nie zu einer Division durch null kommt.
+
+@b0754859 Samples are capped in memory for percentile calculations while counters stay exact.
+Messwerte werden für Perzentilberechnungen im Speicher begrenzt, während die Zähler exakt bleiben.
+
+@db53732a This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.
+Diese Seite bewertet oder klassifiziert keine Mäuse (etwa als „1000 Hz Gaming“). Vergleiche die Werte mit den Einstellungen deiner Maus in PeriHub oder der Hersteller-App.
+
+@f0a4f914 Why is my reading below 1000 Hz?
+Warum liegt mein Wert unter 1000 Hz?
+
+@f8ac555d Compare the median with the setting of your mouse. A mouse sends nothing while it stands still, so every slow moment pulls the average down.
+Vergleiche den Median mit der Einstellung deiner Maus. Eine Maus sendet nichts, solange sie stillsteht, daher zieht jeder langsame Moment den Durchschnitt nach unten.
+
+@67593294 We tried this page with a wired G502 HERO in Chromium on Linux, for three seconds. It showed a median of 1000 Hz and an average of 921 Hz. The system itself received 920 events per second from the mouse in the same trial. Windows and other browsers have not been compared this way yet.
+Wir haben diese Seite mit einer kabelgebundenen G502 HERO in Chromium unter Linux drei Sekunden lang getestet. Sie zeigte einen Median von 1000 Hz und einen Durchschnitt von 921 Hz. Das System selbst erhielt in demselben Test 920 Ereignisse pro Sekunde von der Maus. Windows und andere Browser wurden auf diese Weise noch nicht verglichen.
+
+@b3a0a77e If the median is low too, check the active connection. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.
+Ist auch der Median niedrig, prüfe die aktive Verbindung. Eine <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> kann ein Profil mit 1000 Hz speichern, während ihre Bluetooth-Verbindung bei etwa 133 Hz endet.
+
+@024d37b7 Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.
+Wiederhole den Test zweimal mit derselben Verbindung und gleichmäßiger Bewegung. Vergleiche alle drei Werte und Messwertzahlen. Schwanken sie stark, gib die Spanne statt des Höchstwerts an.
+
+@c0d8d899 <a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO (125 to 1000 Hz)</a>
+<a href="%%ROOT%%devices/logitech-g502-hero.html">Logitech G502 HERO (125 bis 1000 Hz) (EN)</a>
+
+@49a3f1e1 <a href="%%ROOT%%devices/logitech-g604.html">Logitech G604 (Bluetooth caps around 133 Hz)</a>
+<a href="%%ROOT%%devices/logitech-g604.html">Logitech G604 (Bluetooth endet bei etwa 133 Hz) (EN)</a>
+
+@7278b22d Test interrupted before completion.
+Test vor Abschluss unterbrochen.
+
+@c818bc92 Repeated identical timestamps were observed. Limited browser clock resolution can reduce accuracy.
+Es wurden wiederholt identische Zeitstempel gemessen. Eine begrenzte Auflösung der Browser-Uhr kann die Genauigkeit verringern.
+
+@af1b51a2 Detected 1 pause longer than {0} ms; paused gaps were excluded from the active rate.
+1 Pause über {0} ms erkannt; Pausenlücken wurden aus der aktiven Rate ausgeschlossen.
+
+@1ba207e1 Detected {0} pauses longer than {1} ms; paused gaps were excluded from the active rate.
+{0} Pausen über {1} ms erkannt; Pausenlücken wurden aus der aktiven Rate ausgeschlossen.
+
+@a1babcc8 Percentile spread uses the most recent {0} intervals while total event count and active duration stay exact.
+Die Perzentil-Streuung nutzt die letzten {0} Intervalle, während Gesamtzahl der Ereignisse und aktive Dauer exakt bleiben.
+
+@68ad226d Coalesced events were not provided for this run. Browser or display batching may report a lower rate than the device sends.
+Für diesen Durchlauf wurden keine zusammengefassten Ereignisse (coalesced events) geliefert. Browser- oder Display-Bündelung kann eine niedrigere Rate melden, als das Gerät sendet.
+
+@8ffef1a6 Skipped 1 invalid or non-monotonic timestamp.
+1 ungültiger oder nicht monotoner Zeitstempel übersprungen.
+
+@9cb75e67 Skipped {0} invalid or non-monotonic timestamps.
+{0} ungültige oder nicht monotone Zeitstempel übersprungen.
+
+@20c7c552 Ready
+Bereit
+
+@d1746e65 Measuring...
+Messung läuft...
+
+@1f5a1abf Complete
+Abgeschlossen
+
+@e9ff0b2d Stopped early
+Vorzeitig gestoppt
+
+@50be3afc Interrupted
+Unterbrochen
+
+@003d2d8b Not enough movement
+Zu wenig Bewegung
+
+@08d2e98e N/A
+k. A.
+
+@b2441d64 {0} to {1} Hz
+{0} bis {1} Hz
+
+@1644bae6 {0} (coalesced active)
+{0} (Coalesced aktiv)
+
+@0ba7b740 Not enough continuous mouse movement was recorded. Press Retry and move the mouse steadily inside the pad.
+Es wurden nicht genügend durchgehende Mausbewegungen erfasst. Drücke „Nochmal versuchen“ und bewege die Maus gleichmäßig im Feld.
+
+@6a9305d2 Pointer input was cancelled during the run.
+Zeigereingabe wurde während des Durchlaufs abgebrochen.
+
+@4266507e Pointer left the test pad before the run finished.
+Zeiger hat das Testfeld vor Abschluss verlassen.
+
+@0a6514b6 Window lost focus before the run finished.
+Fenster hat den Fokus vor Abschluss verloren.
+
+@77553251 Tab became hidden before the run finished.
+Tab wurde vor Abschluss ausgeblendet.
