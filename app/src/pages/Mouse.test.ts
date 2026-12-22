@@ -392,6 +392,46 @@ describe("a device on a receiver that PeriHub does not support", () => {
   });
 });
 
+describe("unsaved changes", () => {
+  const profile = (n: number) => screen.getByRole("button", { name: new RegExp(`^Profile ${n}`) });
+
+  it("are there again after looking at another profile, and only that one is saved", async () => {
+    await open();
+    await changeFirstLevel(1000);
+    await fireEvent.click(profile(2));
+    await wait(0);
+    expect(firstLevel().value).toBe("800");
+    expect(profile(1).textContent).toContain("Unsaved changes");
+    expect(profile(2).textContent).not.toContain("Unsaved changes");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+
+    await changeFirstLevel(1200);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledExactlyOnceWith(2, expect.objectContaining({ dpi_levels: [1200, 1600] }));
+
+    await fireEvent.click(profile(1));
+    await wait(0);
+    expect(firstLevel().value).toBe("1000");
+    await fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await fireEvent.click(profile(2));
+    await fireEvent.click(profile(1));
+    await wait(0);
+    expect(firstLevel().value).toBe("800");
+  });
+
+  it("are not carried over to a mouse that was opened again", async () => {
+    const page = await open();
+    await changeFirstLevel(1000);
+    await fireEvent.click(profile(2));
+    await wait(0);
+    await page.rerender({ info: null, error: null, asleep: null });
+    await page.rerender({ info: structuredClone(info), error: null, asleep: null });
+    await wait(0);
+    expect(profile(1).textContent).not.toContain("Unsaved changes");
+  });
+});
+
 describe("a new device status", () => {
   it("keeps unsaved changes when it is about another device", async () => {
     const page = await open();

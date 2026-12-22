@@ -53,6 +53,8 @@
   let mouse = $state<MouseState | null>(null);
   let selected = $state(1);
   let draft = $state<ProfileSettings | null>(null);
+  /** The unsaved changes of the profiles not shown now, by number: they are there again when the profile is chosen. */
+  let drafts = $state<Record<number, ProfileSettings>>({});
   const deviceKey = $derived(info ? logitechMouseKey(info.product_id) : "");
   const activeProfileData = $derived.by(() => {
     const m = mouse;
@@ -207,7 +209,15 @@
     // While another program controls the mouse no profile is active (0): the selection stays.
     if (!keepSelection && exists(next.active_profile)) selected = next.active_profile;
     if (!exists(selected)) selected = next.profiles[0].number;
-    draft = clone(next.profiles.find((p) => p.number === selected)!.settings);
+    delete drafts[selected];
+    show(selected);
+  }
+
+  /** Shows a profile: its unsaved changes if it has some, or what the mouse has. */
+  function show(number: number) {
+    selected = number;
+    draft = clone(drafts[number] ?? mouse!.profiles.find((p) => p.number === number)!.settings);
+    delete drafts[number];
   }
 
   // The mouse as it was when its profiles were read. Every device status carries the mouse in a new
@@ -222,12 +232,14 @@
       // save that was not kept when it can.
       confirmKeep = false;
       pendingWrite = null;
+      drafts = {};
       readProfiles();
     }
     if (!info) {
       loadedFor = null;
       mouse = null;
       draft = null;
+      drafts = {};
     }
   });
 
@@ -247,8 +259,10 @@
     if (number === selected) return;
     previewEpoch++;
     await revertPreview();
-    selected = number;
-    draft = clone(mouse!.profiles.find((p) => p.number === number)!.settings);
+    // The mouse went away in the meantime.
+    if (!mouse) return;
+    if (dirty) drafts[selected] = clone(draft!);
+    show(number);
     message = null;
   }
 
@@ -338,8 +352,7 @@
       mouse.current_dpi = live.current_dpi;
       battery = live.battery;
       if (follow && next) {
-        selected = next.number;
-        draft = clone(next.settings);
+        show(next.number);
       }
     } catch {
       /* mouse busy or unplugged: try again later */
@@ -548,6 +561,7 @@
           {/if}
           <span class="specs">{t("mouse.page.dpiLevels", { levels: profile.settings.dpi_levels.join(" / ") })}</span>
           <span class="specs">{profile.settings.report_rate_hz ? `${profile.settings.report_rate_hz} Hz` : reportRateLabel(profile.settings.report_rate_ms)}</span>
+          {#if drafts[profile.number]}<span class="unsaved">{t("mouse.page.unsaved")}</span>{/if}
         </button>
         <div class="actions">
           <label class="row enabled" title={t("mouse.page.enabledTitle")}>
