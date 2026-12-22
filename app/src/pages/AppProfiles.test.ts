@@ -131,6 +131,26 @@ describe("App profiles", () => {
     expect(screen.getAllByPlaceholderText("window class")).toHaveLength(1);
   });
 
+  it("saves an edit made just before the page is left, once", async () => {
+    api.profiles.mockResolvedValue(info({ kind: "supported", desktop: "KDE" }));
+    api.installedGames.mockResolvedValue([{ name: "Elden Ring", launcher: "Steam", app: "steam_app_1245620", certain: true, note: null }]);
+    const page = render(AppProfiles, { status });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Add from installed games" }));
+    await flush();
+    await fireEvent.click(screen.getByText("Elden Ring"));
+    expect(api.setProfiles).not.toHaveBeenCalled();
+    page.unmount();
+    const rule = { app: "steam_app_1245620", lighting: null, mouse_profile: null };
+    expect(api.setProfiles).toHaveBeenCalledExactlyOnceWith({ enabled: false, rules: [rule] });
+    await new Promise((r) => setTimeout(r, 450));
+    expect(api.setProfiles).toHaveBeenCalledOnce();
+
+    // Nothing changed: nothing to save.
+    render(AppProfiles, { status }).unmount();
+    expect(api.setProfiles).toHaveBeenCalledOnce();
+  });
+
   it("marks disabled mouse profiles unavailable and warns if a rule points to one", async () => {
     const g502 = {
       model: "G502 HERO Wireless",

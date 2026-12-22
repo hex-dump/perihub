@@ -417,17 +417,12 @@ pub async fn logitech_save_light_memory(
     blocking(move || manager.logitech(receiver_id, slot)?.call(move |d| d.save_light_memory(change))).await
 }
 
-/// The user keeps what a keyboard saved to its lighting memory: the core stops counting down to undo it.
+/// The user keeps what a keyboard saved to its lighting memory: the core stops counting down to undo it. `false`: it was
+/// undone already.
 #[tauri::command]
-pub async fn logitech_keep_light_memory(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
+pub async fn logitech_keep_light_memory(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<bool> {
     let manager = state.manager.clone();
-    blocking(move || {
-        manager.logitech(receiver_id, slot)?.call(|d| {
-            d.keep_light_memory();
-            Ok(())
-        })
-    })
-    .await
+    blocking(move || manager.logitech(receiver_id, slot)?.call(|d| Ok(d.keep_light_memory()))).await
 }
 
 /// Puts back what a keyboard kept of its lighting before the saves that were not kept.
@@ -649,17 +644,11 @@ pub async fn g300_save(state: State<'_, AppState>, number: u8, settings: G300Set
     blocking(move || manager.g300()?.call(move |g| g.save(number, &settings))).await
 }
 
-/// The user keeps a save to the G300: the core stops counting down to undo it.
+/// The user keeps a save to the G300: the core stops counting down to undo it. `false`: it was undone already.
 #[tauri::command]
-pub async fn g300_keep_changes(state: State<'_, AppState>) -> CmdResult<()> {
+pub async fn g300_keep_changes(state: State<'_, AppState>) -> CmdResult<bool> {
     let manager = state.manager.clone();
-    blocking(move || {
-        manager.g300()?.call(|g| {
-            g.keep_changes();
-            Ok(())
-        })
-    })
-    .await
+    blocking(move || manager.g300()?.call(|g| Ok(g.keep_changes()))).await
 }
 
 /// Puts back the G300 profiles saved before the last save.
@@ -755,17 +744,12 @@ async fn refresh_after_send(app: &AppHandle, key: String) {
     }
 }
 
-/// The user keeps a change to a device of another brand: the core stops counting down to undo it.
+/// The user keeps a change to a device of another brand: the core stops counting down to undo it. `false`: it was undone
+/// already.
 #[tauri::command]
-pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) -> CmdResult<()> {
+pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) -> CmdResult<bool> {
     let manager = state.manager.clone();
-    blocking(move || {
-        manager.peripheral(&key)?.call(|p| {
-            p.keep_changes();
-            Ok(())
-        })
-    })
-    .await
+    blocking(move || manager.peripheral(&key)?.call(|p| Ok(p.keep_changes()))).await
 }
 
 /// Puts back the settings from before the last change to a device of another brand.
@@ -805,17 +789,24 @@ pub async fn corsair_set_lighting(app: AppHandle, product_id: u16, color: Rgb) -
     result
 }
 
-/// The user checked that the mouse still works: the core stops counting down to give it back.
+/// The user checked that the mouse still works: the core stops counting down to give it back. `false`: it was
+/// given back already.
 #[tauri::command]
-pub async fn corsair_keep_lighting(state: State<'_, AppState>, product_id: u16) -> CmdResult<()> {
-    let manager = state.manager.clone();
-    blocking(move || {
-        manager.corsair(product_id)?.call(|m| {
-            m.keep_lighting();
-            Ok(())
-        })
+pub async fn corsair_keep_lighting(app: AppHandle, product_id: u16) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let kept = blocking(move || {
+        let (kept, info) = manager.corsair(product_id)?.call(|m| Ok((m.keep_lighting(), m.info())))?;
+        if !kept {
+            manager.corsair_changed(&info);
+        }
+        Ok(kept)
     })
-    .await
+    .await?;
+    // The device turned the lighting off by itself: the status still shows it on.
+    if !kept {
+        corsair_changed(&app);
+    }
+    Ok(kept)
 }
 
 #[tauri::command]
@@ -832,17 +823,11 @@ pub async fn corsair_lighting_off(app: AppHandle, product_id: u16) -> CmdResult<
     Ok(())
 }
 
-/// The user keeps an experimental save: the core stops counting down to undo it.
+/// The user keeps an experimental save: the core stops counting down to undo it. `false`: it was undone already.
 #[tauri::command]
-pub async fn mouse_keep_changes(state: State<'_, AppState>) -> CmdResult<()> {
+pub async fn mouse_keep_changes(state: State<'_, AppState>) -> CmdResult<bool> {
     let manager = state.manager.clone();
-    blocking(move || {
-        manager.mouse()?.call(|m| {
-            m.keep_changes();
-            Ok(())
-        })
-    })
-    .await
+    blocking(move || manager.mouse()?.call(|m| Ok(m.keep_changes()))).await
 }
 
 /// Puts back the mouse memory saved before the last write (the "Keep these changes?" countdown).
@@ -978,17 +963,37 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
 
 #[tauri::command]
 pub fn app_set_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSettings) -> CmdResult<AppSettings> {
-    crate::autostart::set_enabled(&app, settings.autostart).map_err(|e| format!("autostart: {e}"))?;
-    let mut config = state.config.lock().unwrap();
-    config.start_hidden = settings.start_hidden;
-    config.check_updates = settings.check_updates;
-    config.battery = perihub_core::battery::BatteryAlerts {
+    let autostart = crate::autostart::is_enabled(&app);
+    apply_settings(
+        &settings,
+        autostart,
+        |on| crate::autostart::set_enabled(&app, on),
+        |start_hidden, check_updates, battery| {
+            let mut config = state.config.lock().unwrap();
+            config.start_hidden = start_hidden;
+            config.check_updates = check_updates;
+            config.battery = battery;
+            config.save().map_err(|e| e.to_string())
+        },
+    )?;
+    Ok(app_get_settings(app, state))
+}
+
+/// Autostart is asked of the system only when it changes, and a system that refuses it (a Flatpak on a desktop without
+/// the Background portal) does not keep the other settings from being saved.
+fn apply_settings(
+    settings: &AppSettings,
+    autostart: bool,
+    set_autostart: impl FnOnce(bool) -> Result<(), String>,
+    save: impl FnOnce(bool, bool, perihub_core::battery::BatteryAlerts) -> Result<(), String>,
+) -> CmdResult<()> {
+    let autostart = if settings.autostart == autostart { Ok(()) } else { set_autostart(settings.autostart) };
+    let battery = perihub_core::battery::BatteryAlerts {
         low_percent: settings.battery.low_percent.clamp(1, 100),
         ..settings.battery
     };
-    config.save().map_err(|e| e.to_string())?;
-    drop(config);
-    Ok(app_get_settings(app, state))
+    save(settings.start_hidden, settings.check_updates, battery)?;
+    autostart.map_err(|e| format!("autostart: {e}"))
 }
 
 /// Why the settings file was not used at start-up, if it was not (see `AppConfig::load_checked`).
@@ -1110,6 +1115,40 @@ pub fn app_quit(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_are_saved_when_the_system_refuses_autostart() {
+        let settings = |autostart: bool| -> AppSettings {
+            serde_json::from_value(serde_json::json!({
+                "start_hidden": true, "autostart": autostart, "check_updates": false
+            }))
+            .unwrap()
+        };
+        let refused = |_| Err("no Background portal".to_string());
+        let mut saved = Vec::new();
+        // Another setting changed: autostart is not touched.
+        apply_settings(&settings(false), false, refused, |hidden, updates, _| {
+            saved.push((hidden, updates));
+            Ok(())
+        })
+        .unwrap();
+        // Autostart changed too: the error is told and the rest is saved.
+        let error = apply_settings(&settings(true), false, refused, |hidden, updates, _| {
+            saved.push((hidden, updates));
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(error, "autostart: no Background portal");
+        assert_eq!(saved, [(true, false), (true, false)]);
+
+        let mut asked = None;
+        let accepted = |on| {
+            asked = Some(on);
+            Ok(())
+        };
+        apply_settings(&settings(true), false, accepted, |_, _, _| Ok(())).unwrap();
+        assert_eq!(asked, Some(true));
+    }
 
     /// The commands that send changes to a device.
     const WRITES: &[&str] = &[

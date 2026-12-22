@@ -127,6 +127,8 @@ pub struct Identity {
     pub name: String,
     /// The folder of its backups.
     pub folder: String,
+    /// Which unit of the model it is, if it says (see [`crate::manager::unit_serial`]).
+    pub unit: Option<String>,
 }
 
 impl Identity {
@@ -137,6 +139,7 @@ impl Identity {
             brand: model.brand.to_string(),
             name: model.name.to_string(),
             folder: format!("{}-{product_id:04x}", model.brand.to_lowercase()),
+            unit: None,
         }
     }
 
@@ -149,7 +152,7 @@ impl Identity {
         product: Option<&str>,
     ) -> Self {
         let (brand, name) = qmk::names(manufacturer, product, model);
-        Self { vendor_id, product_id, brand, name, folder: format!("qmk-{vendor_id:04x}-{product_id:04x}") }
+        Self { vendor_id, product_id, brand, name, folder: format!("qmk-{vendor_id:04x}-{product_id:04x}"), unit: None }
     }
 }
 
@@ -267,7 +270,7 @@ impl PeripheralTask {
             io,
             driver,
             info,
-            undo: Undo::new(backups.clone()),
+            undo: Undo::new(backups.clone(), who.unit),
             backups,
             last_saved: false,
             last_profile: None,
@@ -554,6 +557,7 @@ impl PeripheralTask {
                 )),
             });
         }
+        self.undo.written();
         Ok(self.info.clone())
     }
 
@@ -568,9 +572,12 @@ impl PeripheralTask {
         Ok(id)
     }
 
-    /// The user checked the device after a change and keeps it.
-    pub fn keep_changes(&mut self) {
-        if self.undo.keep() && self.last_saved {
+    /// The user checked the device after a change and keeps it. `false`: too late, the change was undone already (see
+    /// [`Undo::keep`]).
+    pub fn keep_changes(&mut self) -> bool {
+        let counting = self.undo.counting_down();
+        let kept = self.undo.keep();
+        if counting && self.last_saved {
             if self.info.active_profile == self.last_profile {
                 self.in_memory.insert(self.last_profile, self.info.settings.clone());
             } else {
@@ -578,6 +585,7 @@ impl PeripheralTask {
                 self.in_memory.remove(&self.last_profile);
             }
         }
+        kept
     }
 
     /// Puts back the settings from before the last change, and saves them if that change was saved.
@@ -680,6 +688,19 @@ pub(crate) fn start_for_test(
     PeripheralTask::start(hid, None, driver(model), model, Identity::of(model, product_id), changes, backups)
 }
 
+/// [`start_for_test`] for a device that says which unit of the model it is.
+#[cfg(test)]
+pub(crate) fn start_unit_for_test(
+    hid: Box<dyn Hid>,
+    model: &'static Model,
+    product_id: u16,
+    unit: &str,
+    backups: PathBuf,
+) -> Result<PeripheralTask> {
+    let who = Identity { unit: Some(unit.into()), ..Identity::of(model, product_id) };
+    PeripheralTask::start(hid, None, driver(model), model, who, true, backups)
+}
+
 /// [`start_for_test`] with the second HID++ collection, for the replay tests.
 #[cfg(test)]
 pub(crate) fn start_for_replay(
@@ -699,6 +720,9 @@ impl PeripheralTask {
     }
     pub(crate) fn expire_undo(&mut self) {
         self.undo.expire();
+    }
+    pub(crate) fn undo_left(&self) -> Option<Duration> {
+        self.undo.left()
     }
     pub(crate) fn undo_pending(&self) -> bool {
         self.undo.mark_path().exists()

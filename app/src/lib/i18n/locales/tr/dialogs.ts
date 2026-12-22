@@ -31,6 +31,7 @@ export default {
   "dialogs.keep.checkDefault": "hareket ettirin, tıklayın, değiştirdiğiniz düğmeleri deneyin",
   "dialogs.keep.undoNow": "Şimdi geri al",
   "dialogs.keep.keep": "Değişiklikleri tut",
+  "dialogs.keep.late": "Değişiklik tutulamadı: PeriHub onu geri almaya başlamıştı bile. Sayfa şimdi aygıtta olanı gösteriyor.",
   "dialogs.warranty.title": "Garanti yok. Bunu kendi sorumluluğunuzda kullanırsınız.",
   "dialogs.warranty.body": "Bu özellik {device} cihazında hiç test edilmedi. PeriHub, lisansında da yazdığı gibi, hiçbir garanti vermeden \"olduğu gibi\" sunulan özgür bir yazılımdır. Açarsanız olanlardan yalnızca siz sorumlusunuz: PeriHub'ın yazarı, {device} cihazına, diğer cihazlara, verilerinize ya da başka herhangi bir şeye gelen hiçbir zarar, arıza ya da kayıp için sorumluluk kabul etmez. Bu riski almak istemiyorsanız Vazgeç'e basın.",
   "dialogs.warranty.bodyConfirmed": "Bir test kullanıcısı {device} cihazına bu yolla kaydı doğruladı, ancak kablosuz bir kayıt yine de yarıda kalabilir. PeriHub, lisansında da yazdığı gibi, hiçbir garanti vermeden \"olduğu gibi\" sunulan özgür bir yazılımdır. Devam ederseniz olanlardan yalnızca siz sorumlusunuz: PeriHub'ın yazarı, {device} cihazına, diğer cihazlara, verilerinize ya da başka herhangi bir şeye gelen hiçbir zarar, arıza ya da kayıp için sorumluluk kabul etmez. Bu riski almak istemiyorsanız Vazgeç'e basın.",

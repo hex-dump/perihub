@@ -282,8 +282,7 @@ impl UnsupportedDevice {
                 let hex = bytes.map(|(i, b)| if (1..5).contains(&i) { "xx".into() } else { format!("{b:02x}") });
                 device.device_info = Some(hex.collect::<Vec<_>>().join(" "));
                 device.wireless_id = super::wireless_id_from_device_info(&info);
-                let unit = [info[1], info[2], info[3], info[4]];
-                device.unit_id = (unit != [0; 4] && unit != [0xFF; 4]).then_some(unit);
+                device.unit_id = super::unit_id_from_device_info(&info);
             }
             Err(error) => failed("device info", error)?,
         }

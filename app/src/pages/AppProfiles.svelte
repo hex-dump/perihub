@@ -73,7 +73,8 @@
       if (info && app && !SELF.includes(app)) info.recent = [app, ...info.recent.filter((a) => a !== app)].slice(0, 12);
     });
     return () => {
-      save.cancel();
+      // An edit made just before leaving the page is saved too.
+      save.flush();
       unlisten.then((fn) => fn());
     };
   });

@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -283,14 +283,30 @@ impl AppConfig {
     }
 }
 
-/// Atomic write: a temporary file, then a rename, so a crash halfway through does not leave a
-/// truncated file.
+/// Atomic write: a temporary file, on the disk before it is renamed, so a crash or a power cut halfway through leaves
+/// the old file or the new one, never a truncated one. Only the user can read it (see [`write_private`]).
 pub fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
     let mut temp = path.as_os_str().to_owned();
     temp.push(".tmp");
     let temp = PathBuf::from(temp);
-    fs::write(&temp, content)?;
+    write_private(&temp, content)?;
     fs::rename(&temp, path)
+}
+
+/// Writes a file and waits until it is on the disk. On Unix only the user can read it: the settings hold the token the
+/// games send with their state. (On Windows the user's folder is not open to others.)
+fn write_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    // The mode above is for a new file: one left there by an earlier version keeps its own. A file system without
+    // permissions refuses this, and the settings are saved all the same.
+    #[cfg(unix)]
+    let _ = file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600));
+    std::io::Write::write_all(&mut file, content)?;
+    file.sync_all()
 }
 
 fn bak_path(path: &Path) -> PathBuf {
@@ -354,7 +370,7 @@ fn keep_bad_copy(path: &Path, content: &[u8]) -> Option<PathBuf> {
         copy = dir.join(format!("{prefix}{stamp}-{n}"));
         n += 1;
     }
-    match fs::write(&copy, content) {
+    match write_private(&copy, content) {
         Ok(()) => Some(copy),
         Err(e) => {
             log::warn!("could not keep a copy of the unreadable config.json: {e}");
@@ -420,11 +436,20 @@ fn try_lock_in(root: &Path) -> Result<Option<DeviceLock>> {
     }
 }
 
-/// Takes the device lock, waiting for another PeriHub process to let it go.
-pub fn lock_devices() -> Result<DeviceLock> {
-    let file = lock_file(&config_dir())?;
-    file.lock()?;
-    Ok(DeviceLock { _file: file })
+/// Takes the device lock, waiting at most `within` for another PeriHub process to let it go. `None` if it still holds it.
+pub fn lock_devices(within: Duration) -> Result<Option<DeviceLock>> {
+    lock_in(&config_dir(), within)
+}
+
+fn lock_in(root: &Path, within: Duration) -> Result<Option<DeviceLock>> {
+    let deadline = Instant::now() + within;
+    loop {
+        let lock = try_lock_in(root)?;
+        if lock.is_some() || Instant::now() >= deadline {
+            return Ok(lock);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// A backup saved by [`write_backup`], identified by its folder name: `<unix seconds>-<label>`, with `-<n>` after it
@@ -554,6 +579,29 @@ mod tests {
         assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
     }
 
+    /// config.json holds the token of the game lighting: nobody else on the computer reads it, nor its copies, also when
+    /// an earlier version left them open to everyone.
+    #[cfg(unix)]
+    #[test]
+    fn the_settings_and_their_copies_are_only_the_users() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_root("config-private");
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let path = root.join("config.json");
+        write_atomic(&path, b"{}").unwrap();
+        assert_eq!(mode(&path), 0o600, "a new file");
+        for open in [path.clone(), root.join("config.json.tmp")] {
+            fs::write(&open, "{").unwrap();
+            fs::set_permissions(&open, fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        let copy = keep_bad_copy(&path, b"{").unwrap();
+        assert_eq!(mode(&copy), 0o600, "the copy of a damaged file");
+        write_atomic(&path, b"{}").unwrap();
+        assert_eq!(mode(&path), 0o600, "a file of an earlier version");
+        assert_eq!(fs::read(&path).unwrap(), b"{}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn a_corrupt_config_is_replaced_by_the_last_good_save() {
         let root = temp_root("config-bak-good");
@@ -630,6 +678,21 @@ mod tests {
         let loaded = load_from(&root.join("config.json"));
         assert!(loaded.config.read_only);
         assert!(loaded.problem.is_some_and(|p| p.backup.is_none()));
+    }
+
+    #[test]
+    fn waiting_for_the_device_lock_ends() {
+        let root = temp_root("lock-wait");
+        let held = try_lock_in(&root).unwrap();
+        assert!(held.is_some());
+        assert!(lock_in(&root, Duration::from_millis(150)).unwrap().is_none(), "the other process goes on");
+        let other = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        assert!(lock_in(&root, Duration::from_secs(10)).unwrap().is_some(), "the other process ended");
+        other.join().unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -1874,7 +1874,8 @@ impl Manager {
             return changed;
         }
         drop(slots);
-        let result = device.open_device(api).map_err(Error::from).and_then(G300Task::open);
+        let unit = unit_serial(device.vendor_id(), device.product_id(), device.serial_number());
+        let result = device.open_device(api).map_err(Error::from).and_then(|dev| G300Task::open(dev, unit.clone()));
         let mut slots = self.slots.lock_recover();
         match result {
             Ok(task) => {
@@ -1882,7 +1883,7 @@ impl Manager {
                 let worker = Worker::spawn("perihub-g300", task);
                 let id = worker.id();
                 slots.g300 = Some((device.path().to_owned(), worker, info));
-                slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
+                slots.keep_serial(id, unit);
                 slots.g300_error = None;
                 true
             }
@@ -2045,7 +2046,9 @@ impl Manager {
         for (device, model) in new {
             let changes = self.untested_saves;
             let is_qmk = matches!(model.protocol, Protocol::Qmk(_));
-            let who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
+            let mut who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
+            let unit = unit_serial(device.vendor_id(), device.product_id(), device.serial_number());
+            who.unit = unit.clone();
             let result = if matches!(model.protocol, Protocol::Sinowealth(_)) {
                 open_sinowealth(api, &devices, &device)
                     .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
@@ -2080,7 +2083,7 @@ impl Manager {
                     let worker = Worker::spawn("perihub-peripheral", task);
                     let id = worker.id();
                     slots.peripherals.push((path.clone(), worker, info));
-                    slots.keep_serial(id, unit_serial(device.vendor_id(), device.product_id(), device.serial_number()));
+                    slots.keep_serial(id, unit);
                     slots.peripheral_waiting.remove(&path);
                     slots.qmk_denied.remove(&path);
                     slots.peripheral_error = None;

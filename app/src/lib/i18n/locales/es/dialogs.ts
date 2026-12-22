@@ -31,6 +31,7 @@ export default {
   "dialogs.keep.checkDefault": "muévelo, haz clic, prueba los botones que cambiaste",
   "dialogs.keep.undoNow": "Deshacer ahora",
   "dialogs.keep.keep": "Conservar cambios",
+  "dialogs.keep.late": "No se pudo conservar el cambio: PeriHub ya había empezado a deshacerlo. La página muestra ahora lo que tiene el dispositivo.",
   "dialogs.warranty.title": "Sin garantía. Lo usas bajo tu propia responsabilidad.",
   "dialogs.warranty.body": "Esta función nunca se ha probado en el {device}. PeriHub es software libre que se ofrece «tal cual», sin ninguna garantía, como dice su licencia. Si la activas, tú eres el único responsable de lo que ocurra: el autor de PeriHub no acepta ninguna responsabilidad por daños, fallos o pérdidas, ni en el {device}, ni en otros dispositivos, ni en tus datos, ni en ninguna otra cosa. Si no estás dispuesto a asumir ese riesgo, pulsa Cancelar.",
   "dialogs.warranty.bodyConfirmed": "Un tester ha confirmado el guardado en el {device} de esta forma, pero guardar por radio puede quedarse a medias de todos modos. PeriHub es software libre que se ofrece «tal cual», sin ninguna garantía, como dice su licencia. Si continúas, tú eres el único responsable de lo que ocurra: el autor de PeriHub no acepta ninguna responsabilidad por daños, fallos o pérdidas, ni en el {device}, ni en otros dispositivos, ni en tus datos, ni en ninguna otra cosa. Si no estás dispuesto a asumir ese riesgo, pulsa Cancelar.",
