@@ -44,7 +44,7 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->17<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -81,7 +81,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->240<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->66<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->240<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->65<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -93,6 +93,8 @@ In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end g
 Median of seven runs on clean Windows virtual machines with no devices connected, on 21 December 2026 ([how](#performance)). We do not publish numbers for the official apps: we have not measured them on the same machine.
 
 ## Help test your device
+
+Three ways to help: [test a device you own](https://hex-dump.github.io/perihub/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
 
 If you own a device marked 🧪 or 👁:
 
@@ -567,6 +569,10 @@ The interface is in English. More languages are planned.
 ### Support the project
 
 PeriHub is free. If it spared you an official app and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/hexdump1). It is entirely optional and unlocks nothing: it helps buy new devices to add. Testing PeriHub on your hardware helps just as much.
+
+### Thank you
+
+Most of the devices above work because their owners tried PeriHub on them. They have sent more than 90 [test reports](https://github.com/hex-dump/perihub/issues?q=is%3Aissue+label%3A%22test+report%22), and the tables link to the ones that confirmed a model. The code has its own [list of contributors](https://github.com/hex-dump/perihub/graphs/contributors).
 
 ## Credits and license
 

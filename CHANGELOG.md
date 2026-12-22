@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- Corsair HARPOON RGB confirmed on real hardware by a tester ([#430](https://github.com/hex-dump/perihub/issues/430)): now supported.
+
 ### Fixed
 - **A new macro on a Logitech mouse** is no longer written over part of another one when the mouse stops answering for a moment during the save: the save stops and nothing is written. A macro that PeriHub cannot read to its end, such as one of another program, counts as using memory PeriHub does not know: saving a new macro is refused until that macro is taken off its button.
 - **Macros recorded while typing fast** on a Logitech mouse no longer hold more than six keys at once, all that its keyboard report has room for: a key could stay pressed and repeat until the mouse was unplugged. When a seventh key goes down, PeriHub now releases the one held longest first; the keys, their order and their timing stay the same. A macro already in the mouse is corrected when you record it again or change it. When a changed macro has no room next to the one it replaces, PeriHub now says how to make some instead of asking for shorter macros.
