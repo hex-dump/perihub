@@ -3,8 +3,9 @@ name: Moderate
 # Scans new and edited issues and issue/PR comments from untrusted accounts for ClickFix and
 # malware download-and-execute command patterns (tools/moderate.py). Matching comments are
 # deleted; matching issues have their title/body replaced, are closed as not_planned, and are
-# locked as spam. Untrusted text is only read from $GITHUB_EVENT_PATH by Python and is never
-# interpolated into shell commands.
+# locked as spam. The run's summary keeps a defanged copy of the text, written before the removal.
+# Untrusted text is only read from $GITHUB_EVENT_PATH by Python and is never interpolated into
+# shell commands.
 on:
   issue_comment:
     types: [created, edited]
