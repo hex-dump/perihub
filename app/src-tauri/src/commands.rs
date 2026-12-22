@@ -963,17 +963,37 @@ pub fn app_get_settings(app: AppHandle, state: State<'_, AppState>) -> AppSettin
 
 #[tauri::command]
 pub fn app_set_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSettings) -> CmdResult<AppSettings> {
-    crate::autostart::set_enabled(&app, settings.autostart).map_err(|e| format!("autostart: {e}"))?;
-    let mut config = state.config.lock().unwrap();
-    config.start_hidden = settings.start_hidden;
-    config.check_updates = settings.check_updates;
-    config.battery = perihub_core::battery::BatteryAlerts {
+    let autostart = crate::autostart::is_enabled(&app);
+    apply_settings(
+        &settings,
+        autostart,
+        |on| crate::autostart::set_enabled(&app, on),
+        |start_hidden, check_updates, battery| {
+            let mut config = state.config.lock().unwrap();
+            config.start_hidden = start_hidden;
+            config.check_updates = check_updates;
+            config.battery = battery;
+            config.save().map_err(|e| e.to_string())
+        },
+    )?;
+    Ok(app_get_settings(app, state))
+}
+
+/// Autostart is asked of the system only when it changes, and a system that refuses it (a Flatpak on a desktop without
+/// the Background portal) does not keep the other settings from being saved.
+fn apply_settings(
+    settings: &AppSettings,
+    autostart: bool,
+    set_autostart: impl FnOnce(bool) -> Result<(), String>,
+    save: impl FnOnce(bool, bool, perihub_core::battery::BatteryAlerts) -> Result<(), String>,
+) -> CmdResult<()> {
+    let autostart = if settings.autostart == autostart { Ok(()) } else { set_autostart(settings.autostart) };
+    let battery = perihub_core::battery::BatteryAlerts {
         low_percent: settings.battery.low_percent.clamp(1, 100),
         ..settings.battery
     };
-    config.save().map_err(|e| e.to_string())?;
-    drop(config);
-    Ok(app_get_settings(app, state))
+    save(settings.start_hidden, settings.check_updates, battery)?;
+    autostart.map_err(|e| format!("autostart: {e}"))
 }
 
 /// Why the settings file was not used at start-up, if it was not (see `AppConfig::load_checked`).
@@ -1095,6 +1115,40 @@ pub fn app_quit(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_are_saved_when_the_system_refuses_autostart() {
+        let settings = |autostart: bool| -> AppSettings {
+            serde_json::from_value(serde_json::json!({
+                "start_hidden": true, "autostart": autostart, "check_updates": false
+            }))
+            .unwrap()
+        };
+        let refused = |_| Err("no Background portal".to_string());
+        let mut saved = Vec::new();
+        // Another setting changed: autostart is not touched.
+        apply_settings(&settings(false), false, refused, |hidden, updates, _| {
+            saved.push((hidden, updates));
+            Ok(())
+        })
+        .unwrap();
+        // Autostart changed too: the error is told and the rest is saved.
+        let error = apply_settings(&settings(true), false, refused, |hidden, updates, _| {
+            saved.push((hidden, updates));
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(error, "autostart: no Background portal");
+        assert_eq!(saved, [(true, false), (true, false)]);
+
+        let mut asked = None;
+        let accepted = |on| {
+            asked = Some(on);
+            Ok(())
+        };
+        apply_settings(&settings(true), false, accepted, |_, _, _| Ok(())).unwrap();
+        assert_eq!(asked, Some(true));
+    }
 
     /// The commands that send changes to a device.
     const WRITES: &[&str] = &[
