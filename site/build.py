@@ -880,7 +880,7 @@ def load_device_pages(all_models: list) -> dict:
         if name not in names:
             problems.append(f"model {name!r} is not in devices.json (the name is the brand and the model, as on its page)")
             continue
-        unknown = set(more) - {"settings", "notes", "reports", "guide"}
+        unknown = set(more) - {"settings", "after_quit", "notes", "reports", "guide"}
         if "guide" in more:
             guide = more["guide"]
             if not guide.get("title") or not guide.get("steps") or not all(guide["steps"]):
@@ -944,9 +944,11 @@ def more_about(m: dict, more: dict | None) -> str:
     if not more:
         return ""
     out = ['    <section class="section device-more">\n      <div class="wrap">']
-    settings = more.get("settings")
-    if settings:
-        head = settings.get("head", ["Setting", "What you can set"])
+    tables = [(more.get("settings"), ["Setting", "What you can set"]), (more.get("after_quit"), ["Setting", "After you quit PeriHub"])]
+    for settings, head in tables:
+        if not settings:
+            continue
+        head = settings.get("head", head)
         rows = "".join(f'<tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in settings["rows"])
         out.append(
             f'        <div class="more-block">\n          <h2>{settings["title"]}</h2>\n'
