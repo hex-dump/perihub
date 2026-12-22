@@ -51,8 +51,28 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn('href="#get"', guide)
             self.assertNotIn("DPI", self.build.model_title(dict(model, level="read_only")))
 
+    def test_model_guides_distinguish_connection_and_persistence(self):
+        pages = self.build.load_device_pages(self.all_models)["models"]
+        for slug, limit in [
+            ("steelseries-apex-3-tkl", "reconnect"),
+            ("logitech-g604", "Bluetooth"),
+            ("corsair-harpoon-rgb", "read-only"),
+            ("corsair-scimitar-rgb", "after reconnecting was not tested"),
+            ("corsair-scimitar-elite-wireless-se", "does not save"),
+        ]:
+            model = next(m for m in self.all_models if m["page"] == f"devices/{slug}.html")
+            guide = self.build.setup_guide(model, pages[self.build.full_name(model)])
+            self.assertIn(limit, guide)
+            self.assertIn('href="#get"', guide)
+            self.assertLessEqual(len(self.build.model_title(model)), self.build.TITLE_MAX)
+            self.assertLessEqual(len(self.build.description(model, None)), self.build.DESCRIPTION_MAX)
+
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
-        for page, brand in [("g-hub-alternative.html", "Logitech"), ("steelseries-gg-alternative.html", "SteelSeries")]:
+        for page, brand in [
+            ("g-hub-alternative.html", "Logitech"),
+            ("steelseries-gg-alternative.html", "SteelSeries"),
+            ("corsair-icue-alternative.html", "Corsair"),
+        ]:
             models = self.catalog["models"]
             board = self.build.brand_board(page, models, "../", self.build.load_language("it"))
             template = (ROOT / "site" / page).read_text()

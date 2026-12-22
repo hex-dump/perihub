@@ -32,7 +32,7 @@ corsair-icue-alternative.html
 适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案 | PeriHub
 
 @description corsair-icue-alternative.html
-适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案：可读取 {corsair_mice} 款鼠标和 {corsair_keyboards} 款键盘，几乎都未测试，可试用单一颜色。
+PeriHub / iCUE · 调整 SCIMITAR RGB 的 DPI，读取有线 HARPOON RGB 的 DPI，或在 SCIMITAR ELITE WIRELESS SE 上试用单色灯光。
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternative.html
@@ -571,11 +571,11 @@ Apex 3 TKL 即使在使用 GG 时也不会存储颜色。PeriHub 一检测到键
 @93e54519
 对 Apex 3 TKL 来说可以。响应式灯光和宏按键需要一条可选的 udev 规则，PeriHub 会提供安装选项，并警告它会允许什么。
 
-@04417b99
-适用于 Windows 和 Linux 的免费开源 Corsair iCUE 替代方案
+@dbd67024 Corsair iCUE alternative for Windows and Linux
+适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案
 
-@15a6f575
-PeriHub 可识别 <b>%%CORSAIR_MICE%% 款 Corsair 鼠标、%%CORSAIR_KEYBOARDS%% 款 Corsair 键盘</b>以及 %%CORSAIR_RECEIVERS%% 个接收器。SCIMITAR ELITE WIRELESS SE 和 SCIMITAR RGB 已在真实硬件上确认。
+@889ed3f6 Change DPI on the SCIMITAR RGB, read D
+调整 SCIMITAR RGB 的 DPI，读取有线 HARPOON RGB 的 DPI，或在 SCIMITAR ELITE WIRELESS SE 上试用单色灯光。
 
 @8a6b1574
 PeriHub 显示一只实验性的 Corsair M65 RGB ULTRA：读取到的内容以及实验性灯光
@@ -586,14 +586,14 @@ PeriHub 显示一只实验性的 Corsair M65 RGB ULTRA：读取到的内容以�
 @8f15aad4
 PeriHub 中的 Corsair 设备
 
-@c8672e10
-部分型号。全部 %%CORSAIR_MICE%% 款鼠标、%%CORSAIR_KEYBOARDS%% 款键盘和 %%CORSAIR_RECEIVERS%% 个接收器都在<a href="%%ROOT%%#devices">设备页面</a>上。
+@aa5ac786 All brands
+<a href="%%ROOT%%#devices">所有品牌</a>
 
 @b9d123df
 已由拥有者在真实硬件上确认。
 
-@092cab14
-在 Windows 上通过其无线接收器测试，见 <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>：PeriHub 读取了固件、回报率、DPI、电池及其 4 个 LED，灯光接受单一颜色并在关闭后恢复为鼠标自身的灯光。还没有人在 Linux 上尝试过。
+@e6aa3df7 SCIMITAR ELITE WIRELESS SE
+<b>SCIMITAR ELITE WIRELESS SE</b> · 在 Windows 上通过其无线接收器测试，见 <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>：PeriHub 读取了固件、回报率、DPI、电池及其 4 个 LED，灯光接受单一颜色并在关闭后恢复为鼠标自身的灯光。还没有人在 Linux 上尝试过。
 
 @00249c6e
 SCIMITAR RGB 在 Windows 上通过了板载 DPI 写入、恢复和定时撤销测试（issue #320）。尚未测试重新连接后的持久性。
@@ -637,8 +637,8 @@ PeriHub 读取 Corsair 设备：它们是什么以及它们上报什么。
 @19d5655a
 连接设备，并在侧边栏中打开<b>测试我的设备</b>。
 
-@3ca335b1
-按<b>打开表单</b>并发送报告。它只会读取设备，一份报告就能帮助所有拥有该型号的人：<a href="%%ROOT%%help-test.html">招募测试者</a>。
+@7b1dfbaa Skip the save test for a read-only che
+如果只想读取数据，请跳过保存测试。分享前请检查报告。 <a href="%%ROOT%%help-test.html">Test my device</a>
 
 @332f8269
 同一接收器上连接多个设备时，只显示第一个。
@@ -652,8 +652,8 @@ PeriHub 现在能取代 iCUE 吗？
 @5d75f6e5
 不能完全取代。大多数 Corsair 型号提供读取和会话灯光；SCIMITAR RGB 还支持板载 DPI 更改。
 
-@c1bd3602
-PeriHub 可在 Linux 和 Windows 上运行。两款已确认的 Corsair 鼠标均在 Windows 上测试；各型号的功能和测试状态请见其设备页面。
+@d2582ed7 PeriHub runs on Windows and Linux. The
+PeriHub 可在 Windows 和 Linux 上运行。本页的 Corsair 鼠标测试均在 Windows 上完成。请查看你的型号已验证的功能。
 
 @78df7c3e
 我可以把它与 iCUE、OpenRGB 或 ckb-next 一起运行吗？
@@ -664,8 +664,8 @@ PeriHub 可在 Linux 和 Windows 上运行。两款已确认的 Corsair 鼠标�
 @d4334bf7
 如何确认我的 Corsair 型号？
 
-@31c77453
-在 PeriHub 的“测试我的设备”中发送测试报告。它只会读取设备。
+@c7f4de2f Open Test my device and review the rep
+打开 Test my device 并检查报告。可以跳过可选的保存测试。
 
 @b6fbe264
 适用于旧款 G 鼠标的 Logitech Gaming Software 替代方案

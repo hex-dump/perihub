@@ -243,9 +243,9 @@
       "guide": {
         "title": "Set Apex 3 TKL lighting without SteelSeries GG",
         "steps": [
-          "Quit SteelSeries GG and connect the Apex 3 TKL. Select the keyboard in PeriHub and open Lighting.",
-          "Start with a fixed colour across all eight zones. Adjust brightness, then choose individual zone colours if you want a pattern.",
-          "Close the window and leave PeriHub running in the tray. It restores the colours when you reconnect. Key mappings stay on the keyboard even after you quit the app."
+          "Check the label for Apex 3 TKL. The full-size Apex 3 is a different model. Quit SteelSeries GG, select the TKL in PeriHub and open Lighting.",
+          "Set a fixed colour across the eight zones and raise brightness. For a pattern, change one zone at a time. A dark key can still send input.",
+          "Leave PeriHub in the tray for reactive effects and to restore colours after reconnecting. To check a remapped key, try its new action in the application where you use it."
         ]
       },
       "settings": {
@@ -293,9 +293,10 @@
       },
       "notes": [
         {
-          "title": "What the keyboard keeps without GG",
+          "title": "Why the rainbow returns after reconnecting",
           "text": [
-            "Key remapping is saved in the keyboard, so it works without PeriHub. The lighting is not stored by the keyboard, with GG too: PeriHub sends it again as soon as it sees the keyboard, and waits in the tray with its window closed. Software macros need PeriHub running."
+            "Quitting PeriHub and disconnecting USB are different tests. Fixed colours stayed on the connected keyboard after Quit. The keyboard does not save that lighting across power loss. Leave PeriHub running to reapply it when the keyboard reconnects.",
+            "Key mappings stay on the keyboard. Software macros need PeriHub running. If a key looks unlit, <a href=\"../keyboard-tester.html\">check the key in your browser</a> before editing the mapping."
           ]
         },
         {
@@ -450,20 +451,78 @@
         ]
       }
     },
+    "Corsair HARPOON RGB": {
+      "guide": {
+        "title": "Read HARPOON RGB DPI without iCUE",
+        "steps": [
+          "Check for USB ID 1b1c:1b3c on the wired mouse. HARPOON RGB WIRELESS is a different device.",
+          "Quit iCUE, select HARPOON RGB in PeriHub and check the firmware, polling rate and DPI levels stored on the mouse.",
+          "Compare the active DPI level with the other stored levels. This model is read-only in PeriHub. You cannot edit its DPI or lighting here."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 430,
+          "where": "Windows, wired USB, PeriHub 0.17.0",
+          "text": "The mouse reported firmware 3.08, five DPI levels and a polling rate of 1000 Hz. These are readings from one unit."
+        }
+      ]
+    },
+    "Corsair SCIMITAR RGB": {
+      "guide": {
+        "title": "Change SCIMITAR RGB DPI without iCUE",
+        "steps": [
+          "Check for USB ID 1b1c:1b1e. This guide covers the original SCIMITAR RGB. Quit iCUE and select the mouse in PeriHub.",
+          "Note the original DPI stage and value. Change just that stage and read the save prompt. Test the pointer before keeping the change.",
+          "To cancel during the countdown, let the timer expire. If you already kept the change, restore the original value and verify the reading. Persistence after reconnecting was not tested."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 320,
+          "where": "Windows, wired USB",
+          "text": "A tester confirmed writing and reading back onboard DPI, restoring the original setting and timed undo in one session. This test did not verify lighting or persistence after reconnecting."
+        }
+      ]
+    },
+    "Corsair SCIMITAR ELITE WIRELESS SE": {
+      "guide": {
+        "title": "Try SCIMITAR ELITE WIRELESS SE lighting via the receiver",
+        "steps": [
+          "Connect the paired receiver and quit iCUE. Select SCIMITAR ELITE WIRELESS SE in PeriHub. Check that the mouse reports its battery and DPI.",
+          "Choose one colour for this session. Keep PeriHub running while you use the colour. This does not save a new lighting profile to the mouse.",
+          "Turn off the lighting override in PeriHub to return to hardware lighting. The onboard DPI instructions for the original SCIMITAR RGB do not apply to this model."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 239,
+          "where": "Windows, wireless receiver",
+          "text": "A tester read firmware, polling rate, DPI and battery, applied one colour and restored the hardware lighting."
+        }
+      ]
+    },
     "Logitech G604": {
       "guide": {
         "title": "Remap a G604 button without the USB receiver",
         "steps": [
-          "Pair the G604 with Windows over Bluetooth. Quit G HUB, open PeriHub and check the connection and memory format. Stop if your mouse is read-only.",
-          "Note the current assignment of one side button. Choose a new action and review the experimental save warning before writing to the mouse.",
-          "Test the button before keeping the change. Bluetooth tops out at about 133 Hz. For 1000 Hz you still need the LIGHTSPEED receiver."
+          "Without the LIGHTSPEED receiver, pair the G604 over Bluetooth in Windows. Quit G HUB, select the mouse in PeriHub and check the connection and memory format. Stop if the profile is read-only.",
+          "Note the active profile and the original action of one side button. Assign a shortcut you can check in an empty document. Read the experimental save warning before saving.",
+          "Try the shortcut before accepting the change. If it fails, let the timer undo the save. To reverse a change you kept, restore the original assignment in the same profile and save again."
         ]
       },
       "notes": [
         {
+          "title": "Why a G604 set to 1000 Hz reports about 133 Hz",
+          "text": [
+            "Bluetooth limits the G604 to about 133 Hz even when the profile stores 1000 Hz. For 1000 Hz use the LIGHTSPEED receiver. Changing the saved value cannot remove the Bluetooth limit.",
+            "The <a href=\"../mouse-polling-rate-tester.html\">browser polling test</a> estimates pointer events received by the browser. The result can be lower than the rate set on the mouse."
+          ]
+        },
+        {
           "title": "Confirmed test and remaining limits",
           "text": [
-            "Bluetooth saves have tester confirmation but retain the No warranty box, backup, read-back and timed undo. Bluetooth polling is limited to about 133 Hz."
+            "A Windows tester confirmed Bluetooth saves. PeriHub still asks you to acknowledge the experimental feature, makes a backup, reads back the changes and offers timed undo. The test did not cover enabling or disabling profiles."
           ]
         }
       ],

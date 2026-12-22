@@ -116,7 +116,7 @@ ARTICLES = {
     ),
     "corsair-icue-alternative.html": (
         "Corsair iCUE Alternative for Windows and Linux | PeriHub",
-        "Looking for an iCUE alternative? PeriHub can change onboard DPI on the Corsair SCIMITAR RGB on Windows. Check which settings your model supports.",
+        "Find your Corsair mouse or keyboard. Compare SCIMITAR RGB DPI editing, HARPOON RGB read-only access and wireless lighting before replacing iCUE.",
     ),
     "steelseries-gg-alternative.html": (
         "SteelSeries GG Alternative for Windows and Linux | PeriHub",
@@ -668,6 +668,10 @@ def vendor_app(m: dict) -> str | None:
 
 # Specific searches with model-level evidence. Fall back to the catalog copy if support changes.
 MODEL_SEARCH_TITLES = {
+    ("devices/steelseries-apex-3-tkl.html", "supported"): "SteelSeries Apex 3 TKL lighting and keys without GG | PeriHub",
+    ("devices/corsair-harpoon-rgb.html", "supported"): "Corsair HARPOON RGB: read DPI without iCUE | PeriHub",
+    ("devices/corsair-scimitar-rgb.html", "supported"): "Corsair SCIMITAR RGB: change DPI without iCUE | PeriHub",
+    ("devices/corsair-scimitar-elite-wireless-se.html", "supported"): "Corsair SCIMITAR ELITE WIRELESS SE lighting | PeriHub",
     ("devices/logitech-g502-hero.html", "supported"): "Logitech G502 HERO DPI on Windows & Linux without G HUB | PeriHub",
     ("devices/logitech-g305.html", "by_memory_format"): "Logitech G305 DPI via LIGHTSPEED on Windows and Linux | PeriHub",
     ("devices/logitech-g502-x-plus.html", "by_memory_format"): "Logitech G502 X PLUS on Linux: save DPI over USB | PeriHub",
@@ -710,6 +714,18 @@ TESTED_SHORT = {
 }
 # Hand-written summaries for supported models whose settings have different storage rules.
 MODEL_DESCRIPTIONS = {
+    "devices/corsair-harpoon-rgb.html": (
+        "Read firmware, polling rate and stored DPI levels on the wired Corsair HARPOON RGB without iCUE. "
+        "Tested on Windows. Settings are read-only."
+    ),
+    "devices/corsair-scimitar-rgb.html": (
+        "Change Corsair SCIMITAR RGB DPI on Windows without iCUE. A tester verified read-back, restore and timed undo. "
+        "Reconnect persistence is untested."
+    ),
+    "devices/corsair-scimitar-elite-wireless-se.html": (
+        "Check battery and DPI on the Corsair SCIMITAR ELITE WIRELESS SE. Try one colour via the receiver on Windows "
+        "and return to hardware lighting."
+    ),
     "devices/logitech-g502-hero.html": (
         "Set DPI and remap buttons on the Logitech G502 HERO without G HUB. "
         "Save up to five profiles on the mouse with PeriHub for Windows and Linux."
@@ -1268,7 +1284,11 @@ def chips(found: list) -> str:
 
 def brand_board(page: str, models: list, root: str, tr: dict | None = None) -> dict:
     """Build the comparison pages from the same variants and names as the device finder."""
-    brand = {"g-hub-alternative.html": "Logitech", "steelseries-gg-alternative.html": "SteelSeries"}.get(page)
+    brand = {
+        "g-hub-alternative.html": "Logitech",
+        "steelseries-gg-alternative.html": "SteelSeries",
+        "corsair-icue-alternative.html": "Corsair",
+    }.get(page)
     if not brand:
         return {}
     values = {
