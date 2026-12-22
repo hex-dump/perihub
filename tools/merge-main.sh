@@ -14,7 +14,8 @@
 #      again, its lint or cargo xtask gen failed), the branch is as it was
 #   3  nothing left to merge: everything the branch has but its CHANGELOG entries is in main already
 # Conflicts are solved only where there is one right answer: the generated files are taken from main and written again
-# by cargo xtask gen, the files with generated blocks keep the lines of both sides (the blocks are then written again),
+# by cargo xtask gen, the files with generated blocks keep the lines of both sides (with the blocks emptied first in the
+# three versions by tools/blank_generated.py, so that a count that differs is no conflict, and then written again),
 # and CHANGELOG.md is main's with the branch's own entries moved to "## Unreleased" (tools/changelog_carry.py: a
 # device on a branch is in no release yet). A confirm branch also has two files that every confirmation edits:
 # site/index.html is main's with the rows the branch added written again the way `cargo xtask confirm` writes them,
@@ -75,6 +76,11 @@ merge_main_into() {
           rm -rf "$tmp"
           unsolved+=("$f")
           continue
+        fi
+        if ! python3 "$helpers/blank_generated.py" "$tmp/base" "$tmp/ours" "$tmp/theirs"; then
+          rm -rf "$tmp"
+          merge_error "the generated blocks of $f could not be emptied"
+          return 2
         fi
         # The exit code is the number of conflicts (solved by --union), or above 127 for an error.
         rc=0
