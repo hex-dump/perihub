@@ -223,13 +223,13 @@ TOOLS = [
             "Measure browser mouse event rate with duration, variability and caveats. Estimates browser events only, "
             "not raw USB hardware polling rate."
         ),
-        "summary": "Timed estimate of mouse events received by the browser, with variability, pause exclusion and method caveats.",
-        "meta": "Use a mouse and keep the pointer moving throughout the test.",
+        "summary": "See how many mouse events per second reach the browser.",
+        "meta": "Keep the mouse moving for three seconds.",
         "scripts": ["polling-rate-tester.js"],
         "flag": "TOOL_POLLING",
     },
 ]
-DISABLED_TOOLS: set[str] = {"mouse-polling-rate-tester.html"}
+DISABLED_TOOLS: set[str] = set()
 TOOL_PAGES = {t["page"]: t for t in TOOLS}
 SITE_SCRIPTS = (
     "main.js",

@@ -909,7 +909,7 @@ main:not(.home main) { overflow-wrap: anywhere; }
 .tool-lang-note { margin: 0; color: var(--faint); }
 .tool-section { padding: var(--space-5) 0 var(--space-6); }
 .tool-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-@media (min-width: 48rem) { .tool-grid { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); } }
+@media (min-width: 48rem) { .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tool-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-5); }
 .tool-card h2 { font-size: 1.25rem; margin: 0; letter-spacing: -0.015em; }
 .tool-card p { color: var(--muted); margin: 0; flex: 1; }
@@ -1016,9 +1016,9 @@ main:not(.home main) { overflow-wrap: anywhere; }
 .tool-warnings li + li { margin-top: var(--space-1); }
 /* Full rows: the long reading of each tester takes two columns, so no row ends with a gap. */
 @media (min-width: 56rem) {
-  #kb-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #kb-metrics, #polling-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #mouse-wheel-readout, #keyboard-modifiers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #kb-metrics > :first-child, #mouse-wheel-readout > :nth-child(6) { grid-column: span 2; }
+  #kb-metrics > :first-child, #polling-metrics > :nth-child(7), #mouse-wheel-readout > :nth-child(6) { grid-column: span 2; }
 }
 .tool-info-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .tool-info-grid h3 { margin: var(--space-5) 0 var(--space-2); }
