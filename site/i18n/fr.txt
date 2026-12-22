@@ -5,7 +5,7 @@ alternative-g-hub.html
 Alternative à G HUB pour Windows et Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternative open source à G HUB pour Windows et Linux : DPI, boutons, éclairage et macros des souris Logitech G, enregistrés dans la souris. Sans compte.
+Réglez DPI et boutons de la Logitech G502 HERO sans G HUB. PeriHub enregistre le profil dans la souris. Gratuit et open source pour Windows et Linux.
 
 @slug razer-synapse-alternative.html
 alternative-razer-synapse.html
@@ -14,7 +14,7 @@ alternative-razer-synapse.html
 Alternative à Razer Synapse pour Windows et Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternative open source à Razer Synapse pour Windows et Linux : {razer_mice} souris et {razer_keyboards} claviers reconnus, presque tous expérimentaux ou en lecture seule.
+Changez et restaurez les DPI de la DeathAdder V3 Pro sans Razer Synapse sous Windows, filaire ou sans fil. Maintien après reconnexion non vérifié.
 
 @slug steelseries-gg-alternative.html
 alternative-steelseries-gg.html
@@ -23,7 +23,7 @@ alternative-steelseries-gg.html
 Alternative à SteelSeries GG pour Windows et Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternative open source à SteelSeries GG pour Windows et Linux : éclairage, réassignation des touches et macros de l'Apex 3 TKL, testés. Sans compte.
+Réassignez touches et éclairage du SteelSeries Apex 3 TKL sans GG. Les assignations restent sur le clavier ; PeriHub remet les couleurs à la reconnexion.
 
 @slug corsair-icue-alternative.html
 alternative-corsair-icue.html
@@ -32,7 +32,7 @@ alternative-corsair-icue.html
 Alternative à Corsair iCUE pour Windows et Linux | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · Réglez les DPI de la SCIMITAR RGB, consultez ceux de la HARPOON RGB filaire ou essayez une couleur sur la SCIMITAR ELITE WIRELESS SE.
+Trouvez votre souris ou clavier Corsair. Comparez édition DPI (SCIMITAR RGB), lecture seule (HARPOON RGB) et éclairage sans fil avant de remplacer iCUE.
 
 @slug logitech-gaming-software-alternative.html
 alternative-logitech-gaming-software.html
@@ -280,8 +280,8 @@ La page d'une souris Razer expérimentale (valeurs d'exemple)
 @f7a1be67 What works, at your own risk
 Ce qui fonctionne, à vos risques
 
-@0a43a62e Mice (79)
-Souris (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Souris (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 Lues par leur câble USB, avec la batterie sur les 31 qui en ont une. Les DPI, la fréquence d'interrogation (jusqu'à 8000 Hz sur celles qui montent aussi haut) et la luminosité des lumières peuvent être enregistrés dans la souris. Les Viper V3 Pro et Pro SE, la DeathAdder V3 Pro et la DeathAdder V3 HyperSpeed fonctionnent aussi derrière leur propre dongle.
@@ -292,8 +292,8 @@ Une couleur
 @bd880616 On 27 mice one colour can be sent withou
 Sur 27 souris, une couleur peut être envoyée sans être enregistrée, sous un avertissement indiquant qu'elle ne peut être ni vérifiée ni annulée. Les effets lumineux ne sont jamais mémorisés, car la souris ne peut pas les relire.
 
-@7152a68a Keyboards (69)
-Claviers (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Claviers (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Lecture seule, sous Windows : firmware, disposition, luminosité du rétroéclairage, mode jeu et batterie. Les familles BlackWidow V3 et V4, la Huntsman, l'Ornata V3 et la Cynosa V2 sont expérimentales (luminosité, mode jeu, lumière des macros, effets et une couleur, d'après les données d'OpenRazer), sous Windows ; la BlackWidow V4 Mini HyperSpeed est pour l'instant le seul clavier Razer que PeriHub ouvre sous Linux.
@@ -427,8 +427,8 @@ PeriHub affichant une Corsair M65 RGB ULTRA expérimentale : ce qu'il a lu et l'
 @52222886 The page of an experimental Corsair mous
 La page d'une souris Corsair expérimentale (valeurs d'exemple)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-La SCIMITAR RGB a réussi l’écriture DPI en mémoire, la restauration et l’annulation temporisée sous Windows (issue #320). La persistance après reconnexion n’a pas été testée.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+La SCIMITAR RGB a réussi l’écriture DPI en mémoire, la restauration et l’annulation temporisée sous Windows (<a href="%%ROOT%%field-reports.html#scimitar">rapport de terrain (en anglais)</a>, issue #320). La persistance après reconnexion n’a pas été testée.
 
 @4ba83c42 Corsair support is written from the protoc
 La prise en charge de Corsair est écrite à partir du protocole décrit dans <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> et <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, avec les propres mots de PeriHub et sans copier de code.
@@ -782,6 +782,12 @@ Outils
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Test taux polling (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Rapports de terrain (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Résultats d’utilisateurs pour la reconnexion de la G305 et la sauvegarde Bluetooth de la G604 : <a href="%%ROOT%%field-reports.html">rapports de profils souris (en anglais)</a>.
 
 @b00f88e3 Windows only shows a generic mouse n
 Windows affiche un nom générique pour la souris ? <a href="%%ROOT%%usb-id-lookup.html">Rechercher son identifiant matériel (en anglais)</a>.

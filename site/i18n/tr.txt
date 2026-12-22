@@ -5,7 +5,7 @@ g-hub-alternatifi.html
 G HUB alternatifi, Windows ve Linux için | PeriHub
 
 @description g-hub-alternative.html
-Windows ve Linux için açık kaynaklı G HUB alternatifi: Logitech G farelerde DPI, tuşlar, aydınlatma ve makrolar, farenin kendisine kaydedilir. Hesap yok.
+G HUB olmadan Logitech G502 HERO'da DPI ayarlayın ve tuş atayın. PeriHub profili fareye kaydeder. Windows ve Linux için ücretsiz ve açık kaynaklı.
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternatifi.html
@@ -14,7 +14,7 @@ razer-synapse-alternatifi.html
 Razer Synapse alternatifi, Windows ve Linux için | PeriHub
 
 @description razer-synapse-alternative.html
-Windows ve Linux için açık kaynaklı Razer Synapse alternatifi: {razer_mice} fare ve {razer_keyboards} klavye tanınıyor, çoğu deneysel ya da salt okunur. Hesap gerekmez.
+Windows'ta Razer Synapse olmadan DeathAdder V3 Pro DPI'ını kablolu ya da kablosuz değiştirip geri yükleyin. Yeniden bağlanmada kalıcılığı doğrulanmadı.
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternatifi.html
@@ -23,7 +23,7 @@ steelseries-gg-alternatifi.html
 SteelSeries GG alternatifi, Windows ve Linux için | PeriHub
 
 @description steelseries-gg-alternative.html
-Windows ve Linux için açık kaynaklı SteelSeries GG alternatifi: Apex 3 TKL aydınlatması, tuş atama ve makrolar, test edildi. Hesap yok, telemetri yok.
+GG olmadan SteelSeries Apex 3 TKL tuşlarını ve ışıklarını ayarlayın. Tuş atamaları klavyede kalır; PeriHub yeniden bağlanınca renkleri yeniden uygular.
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternatifi.html
@@ -32,7 +32,7 @@ corsair-icue-alternatifi.html
 Corsair iCUE alternatifi, Windows ve Linux için | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · SCIMITAR RGB’de DPI ayarını değiştirin, kablolu HARPOON RGB’de DPI değerini okuyun veya SCIMITAR ELITE WIRELESS SE’de tek renk deneyin.
+Corsair farenizi veya klavyenizi bulun. iCUE'yi bırakmadan önce SCIMITAR RGB DPI düzenleme, HARPOON RGB salt okunur ve kablosuz ışıkları karşılaştırın.
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternatifi.html
@@ -280,8 +280,8 @@ Deneysel bir Razer farenin sayfası (örnek değerler)
 @f7a1be67 What works, at your own risk
 Neler çalışıyor, kendi sorumluluğunuzda
 
-@0a43a62e Mice (79)
-Fareler (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Fareler (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 USB kablosuyla okunur, pili olan 31 farenin pil bilgisiyle. DPI, yoklama hızı (o kadar yükselebilenlerde 8000 Hz'e kadar) ve ışıkların parlaklığı farenin içine kaydedilebilir. Viper V3 Pro ve Pro SE, DeathAdder V3 Pro ve DeathAdder V3 HyperSpeed kendi dongle'larının arkasında da çalışır.
@@ -292,8 +292,8 @@ Tek renk
 @bd880616 On 27 mice one colour can be sent withou
 27 farede tek bir renk kaydedilmeden gönderilebilir; doğrulanamayacağı ve geri alınamayacağı belirten bir uyarıyla. Işık efektleri hiçbir zaman saklanmaz, çünkü fare onları geri bildiremez.
 
-@7152a68a Keyboards (69)
-Klavyeler (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Klavyeler (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Yalnızca okuma, Windows'ta: bellenim, düzen, arka aydınlatma parlaklığı, oyun modu ve pil. BlackWidow V3 ve V4 aileleri, Huntsman, Ornata V3 ve Cynosa V2 deneyseldir (parlaklık, oyun modu, makro ışığı, efektler ve tek bir renk, OpenRazer'ın verilerine göre), Windows'ta; BlackWidow V4 Mini HyperSpeed şimdilik PeriHub'ın Linux'ta açtığı tek Razer klavyesidir.
@@ -427,8 +427,8 @@ PeriHub, deneysel bir Corsair M65 RGB ULTRA'yı gösteriyor: okuduğu bilgiler v
 @52222886 The page of an experimental Corsair mous
 Deneysel bir Corsair farenin sayfası (örnek değerler)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB Windows’ta dahili DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti (issue #320). Yeniden bağlanınca kalıcılık test edilmedi.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+SCIMITAR RGB Windows’ta dahili DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti (<a href="%%ROOT%%field-reports.html#scimitar">saha raporu (İngilizce)</a>, issue #320). Yeniden bağlanınca kalıcılık test edilmedi.
 
 @4ba83c42 Corsair support is written from the protoc
 Corsair desteği, <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> ve <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>'da anlatılan protokolden, PeriHub'ın kendi sözcükleriyle ve kod kopyalamadan yazılmıştır.
@@ -782,6 +782,12 @@ Araçlar
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Fare polling testi (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Saha raporları (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Kullanıcıların G305 yeniden bağlanma ve G604 Bluetooth kayıt sonuçları: <a href="%%ROOT%%field-reports.html">fare profili saha raporları (İngilizce)</a>.
 
 @b00f88e3 Windows only shows a generic mouse n
 Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-id-lookup.html">Donanım kimliğini sorgulayın (İngilizce)</a>.
