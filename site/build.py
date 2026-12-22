@@ -1243,6 +1243,29 @@ def chips(found: list) -> str:
     return "\n".join(f'            <li><a href="{m["page"]}">{esc(m["name"])}</a></li>' for m in found)
 
 
+def brand_board(page: str, models: list, root: str, tr: dict | None = None) -> dict:
+    """Build the comparison pages from the same variants and names as the device finder."""
+    brand = {"g-hub-alternative.html": "Logitech", "steelseries-gg-alternative.html": "SteelSeries"}.get(page)
+    if not brand:
+        return {}
+    values = {
+        "FREE_LABEL": esc(tr["free-label"] if tr else "Free and open source"),
+        "FIND_MODEL": esc(tr["find-model"] if tr else "Find your model"),
+        "NO_MODEL": esc(tr["no-model"] if tr else "No matching model"),
+    }
+    for level in LEVELS:
+        items = []
+        for model in models:
+            if model["brand"] != brand or model["level"] != level:
+                continue
+            url = root + model["page"] + ("#setup" if model["id"] == "logitech-g604" else "")
+            names = "|".join([model["full_name"], *model["aliases"]])
+            items.append(f'<li data-names="{esc(names)}"><a href="{esc(url)}">{esc(model["name"])}</a></li>')
+        values["LIST_" + level.upper()] = "\n              ".join(items)
+        values["TOTAL_" + level.upper()] = str(len(items))
+    return values
+
+
 def onboard_guide(all_models: list, tested: list) -> dict:
     """The values of the guide to Logitech onboard memory: the mice with onboard profiles, and the formats tested."""
     onboard = [m for m in all_models if m["family"] == "logitech-onboard"]
@@ -1993,6 +2016,7 @@ def main() -> None:
             title, text = (t.format_map(counts) for t in ARTICLES[page.name])
             snippets += check_snippet(page.name, title, text)
             extra = {"TITLE": esc(title), "DESCRIPTION": esc(text)}
+            extra |= brand_board(page.name, search, root)
             if page.name == "logitech-onboard-memory.html":
                 extra |= onboard_guide(all_models, tested)
         elif page.name == "press.html":
@@ -2107,6 +2131,7 @@ def main() -> None:
                 trail, _ = crumbs([("PeriHub", ""), ("Tools", "tools.html"), (TOOL_PAGES[page]["name"], page)])
                 source = source.replace("%%CRUMBS%%", trail)
             extra = {"TITLE": esc(title_text), "DESCRIPTION": esc(description_text)}
+            extra |= brand_board(page, search, "../", tr)
             text = render(source, page_values(rel, "../", **extra), missing, "../", transform)
             problems += [f"{rel}: {f}" for f in dict.fromkeys(found)]
             text = add_languages(text, code, page, slugs, tr["switch"], tr)

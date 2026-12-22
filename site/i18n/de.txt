@@ -178,9 +178,6 @@ App-Profile
 @739e465d The G502 HERO is tested on Windows and o
 Die G502 HERO ist unter Windows und unter Linux getestet. Nutzer haben die G502 X Wireless (mit Kabel) und die G300 an ihren eigenen Mäusen unter Windows bestätigt; unter Linux hat bei keiner von beiden bisher jemand gespeichert.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213-Prodigy-Tastatur</a>
-
 @9ff98a9d Switching from G HUB
 Von G HUB wechseln
 
@@ -346,8 +343,8 @@ Ich besitze ein Razer-Gerät. Wie kann ich helfen?
 @01a4c9ff Install PeriHub, open Test my device and
 Installiere PeriHub, öffne Test my device und sende den Bericht. Er liest nur dein Gerät, und ein Bericht zählt für alle mit diesem Modell.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Eine kostenlose Open-Source-Alternative zu SteelSeries GG für Windows und Linux
+@482612f6 SteelSeries GG alternative for Windows and Linux
+Alternative zu SteelSeries GG für Windows und Linux
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub unterstützt die <b>SteelSeries Apex 3 TKL</b> vollständig: Beleuchtung, Helligkeit, Tastenbelegung und Makros, auf echter Hardware getestet. Andere SteelSeries-Tastaturen und -Mäuse werden erkannt, mit den unten genannten Grenzen.
@@ -364,11 +361,11 @@ PeriHub zeigt die Tastenbelegung einer SteelSeries Apex 3 TKL
 @228bc6ed Apex 3 TKL: key remapping
 Apex 3 TKL: Tastenbelegung
 
-@ef3f124d To light a keyboard or move a key you in
-Um eine Tastatur zu beleuchten oder eine Taste zu verschieben, installierst du SteelSeries GG. Weder GG noch Logitechs G HUB gibt es für Linux, und PeriHub ist entstanden, um das für einen Schreibtisch mit einer Apex 3 TKL und einer G502 HERO zu lösen.
+@da954414 On the Apex 3 TKL, key mappings stay on
+Auf der <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a> bleibt die Tastenbelegung gespeichert. Lass PeriHub im Infobereich laufen, damit es die Farben nach dem erneuten Anschließen wiederherstellt.
 
-@8d7ea916 Key remapping is saved in the keyboard, 
-Die Tastenbelegung wird in der Tastatur gespeichert und funktioniert daher ohne PeriHub. Die Beleuchtung der Apex 3 TKL speichert die Tastatur nicht, auch nicht mit GG; deshalb wendet PeriHub sie wieder an, sobald es die Tastatur sieht, und wartet bei geschlossenem Fenster im Infobereich.
+@2f1d254d PeriHub controls the keyboard. You stil
+PeriHub steuert die Tastatur. Für den Audiomixer Sonar und Spielclips mit Moments brauchst du weiterhin GG.
 
 @f19f5f60 8 zones: static, gradient, breathing, co
 8 Zonen: statisch, Verlauf, Atmen, Farbwechsel, Welle, reaktiv (die Zone jeder gedrückten Taste leuchtet auf), eingebauter Regenbogen oder aus.
@@ -577,8 +574,8 @@ Gelesen, und die aktive DPI lässt sich ändern.
 @435cd0fe PeriHub / All devices
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Alle Geräte</a>
 
-@ad7c10f0 A free, open-source G HUB alternative fo
-Eine kostenlose Open-Source-Alternative zu G&nbsp;HUB für Windows und Linux
+@73210c45 G HUB alternative for Windows and Linux
+Alternative zu G HUB für Windows und Linux
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub ändert DPI, Tasten, Beleuchtung und Makros bei unterstützten <b>Logitech-G-Mäusen</b> und speichert sie in der Maus, sodass sie auch bei geschlossenem PeriHub weiter gelten. Ohne Konto und ohne Telemetrie.
@@ -592,48 +589,34 @@ Logitech-Geräte in PeriHub
 @2f1451d2 Each Logitech model has its own page wit
 Jedes Logitech-Modell hat eine eigene Seite, auf der steht, was PeriHub daran liest und ändert.
 
-@d783618e Supported 3
-<span class="led ok" aria-hidden="true"></span>Unterstützt <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Auf echter Hardware getestet.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Hängt von der Maus ab <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Richtet sich nach dem Speicherformat, das jede Maus meldet.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Unterstützt <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Ein Nutzer hat die G213-Prodigy-Tastatur unter Windows bestätigt, in <a href="https://github.com/hex-dump/perihub/issues/232">Issue #232</a>. PeriHub sendet ihre Beleuchtung: eine Farbe für die ganze Tastatur oder für jede ihrer fünf Zonen, aus, Atmen, Farbwechsel und Wellen, mit Dauer und Helligkeit der Effekte. Die Tastatur kann ihre Beleuchtung nicht zurückmelden, und PeriHub speichert nichts in ihr: Nach dem Abziehen hat sie wieder ihre eigene Beleuchtung. Unter Linux öffnet PeriHub sie noch nicht.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Experimentell <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Erkannt, noch hat es niemand ausprobiert.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Geräte an einem Logi-Bolt- oder Unifying-Empfänger (MX Master, MX Anywhere, MX Keys) bekommen eine Seite mit Akku und DPI; nur die DPI von Geräten ohne Onboard-Speicher lassen sich ändern.
-@c7144b19 Read-only 3
-<span class="led ro" aria-hidden="true"></span>Nur lesend <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Angezeigt, nichts geändert.
 
 @7a812e85 On experimental devices, changes are at
 Bei experimentellen Geräten gehen Änderungen auf eigenes Risiko: Eine Warnung bleibt auf dem Bildschirm, und vor dem ersten Speichern steht ein Kästchen <b>No warranty</b>. Von jedem Speichervorgang wird eine Sicherung angelegt, und er wird nach 15 Sekunden rückgängig gemacht, wenn du ihn nicht bestätigst. <a href="%%ROOT%%#devices">Jedes Modell jeder Marke</a>
 
-@3aac1405 Why leave G HUB
-Warum G HUB verlassen
+@0344a06f PeriHub / G HUB
+PeriHub / G HUB
 
-@7132a4a4 G HUB covers many Logitech products, whi
-G HUB deckt viele Logitech-Produkte ab und ist damit ein großes Programm, um eine DPI-Stufe, eine Taste oder eine Lichtfarbe zu ändern. Außerdem übernimmt es beim Start und nach jedem Aufwachen die Kontrolle über die Maus, sodass die Maus die in ihr gespeicherten Profile nicht mehr nutzt. Und für Linux gibt es G HUB nicht.
+@ff9fe289 On the G502 HERO, save DPI levels and b
+Auf der <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a> kannst du DPI-Stufen und Tastenbelegungen direkt in der Maus speichern. Sie bleiben aktiv, wenn du PeriHub beendest.
 
-@4792c226 PeriHub writes your settings into the mo
-PeriHub schreibt deine Einstellungen in die Maus selbst, als Onboard-Profile. Schließt du PeriHub, gelten sie weiter, an diesem PC oder an jedem anderen. Der Windows-Installer ist %%EXE_SIZE%% groß, und auf einem echten Windows-11-PC brauchte PeriHub 0.8.2 etwa 4 MB Arbeitsspeicher, während es im Infobereich wartete. Es hat keine Hintergrunddienste, keine Werbung und kein Konto und steht unter der MIT-Lizenz.
+@3e1629f8 Keep PeriHub running to switch profiles
+Für den Profilwechsel beim Spielstart muss PeriHub laufen. Für Lua-Skripte brauchst du weiterhin G HUB.
 
 @2350aec6 What you can change on the G502 HERO
 Was du bei der G502 HERO ändern kannst
@@ -695,8 +678,8 @@ Bei Apex 7, 7 TKL und 5 lässt sich die Helligkeit ändern, dazu können eine Fa
 @d661c8f3 PeriHub sends it nothing yet.
 PeriHub sendet ihr noch nichts.
 
-@c8210eab GG, Linux and the Apex 3 TKL
-GG, Linux und die Apex 3 TKL
+@2b3fc407 PeriHub / SteelSeries GG
+PeriHub / SteelSeries GG
 
 @8dbcd6ea What you can change on the Apex 3 TKL
 Was du bei der Apex 3 TKL ändern kannst
@@ -1150,3 +1133,15 @@ Diese Hardware-ID passt zu mehr als einem Eintrag der Liste.
 
 @5092aed7 
 Diese Hardware-ID ist in der Geräteliste als mehrfach verwendet markiert.
+
+@find-model
+Modell suchen
+
+@no-model
+Kein Modell gefunden
+
+@free-label
+Kostenlos und quelloffen
+
+@88efdb14 Download options
+<a href="#get">Download-Optionen</a>

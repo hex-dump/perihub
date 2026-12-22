@@ -31,6 +31,22 @@ class SiteBuildPhase5Test(unittest.TestCase):
         cls.devices = json.loads((ROOT / "site" / "devices.json").read_text())["devices"]
         cls.all_models = cls.build.models(cls.devices)
 
+    def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
+        for page, brand in [("g-hub-alternative.html", "Logitech"), ("steelseries-gg-alternative.html", "SteelSeries")]:
+            models = self.catalog["models"]
+            board = self.build.brand_board(page, models, "../", self.build.load_language("it"))
+            template = (ROOT / "site" / page).read_text()
+            self.assertEqual(board["FIND_MODEL"], "Cerca il tuo modello")
+            for level in self.build.LEVELS:
+                items = [m for m in models if m["brand"] == brand and m["level"] == level]
+                key = "LIST_" + level.upper()
+                if items:
+                    self.assertEqual(template.count("%%" + key + "%%"), 1)
+                self.assertEqual(board["TOTAL_" + level.upper()], str(len(items)))
+                self.assertEqual(board[key].count("<li "), len(items))
+                for model in items:
+                    self.assertEqual(board[key].count('href="../' + model["page"]), 1)
+
     def test_tool_snippets_within_limits_and_unique(self) -> None:
         titles = set()
         descs = set()

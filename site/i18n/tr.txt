@@ -178,9 +178,6 @@ Uygulama profilleri
 @739e465d The G502 HERO is tested on Windows and o
 G502 HERO, Windows'ta ve Linux'ta test edildi. Kullanıcılar G502 X Wireless'ı (kablosuyla) ve G300'ü kendi farelerinde Windows'ta doğruladı; Linux'ta henüz hiç kimse ikisine de kayıt yapmadı.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy klavye</a>
-
 @9ff98a9d Switching from G HUB
 G HUB'dan geçiş
 
@@ -346,8 +343,8 @@ Bir Razer cihazım var. Nasıl yardım edebilirim?
 @01a4c9ff Install PeriHub, open Test my device and
 PeriHub'ı kurun, Test my device seçeneğini açın ve raporu gönderin. Yalnızca cihazınızı okur ve tek bir rapor, o modele sahip herkes için geçerli olur.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Windows ve Linux için ücretsiz, açık kaynaklı bir SteelSeries GG alternatifi
+@482612f6 SteelSeries GG alternative for Windows and Linux
+SteelSeries GG alternatifi, Windows ve Linux için
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub, <b>SteelSeries Apex 3 TKL</b>'yi tam olarak destekler: aydınlatma, parlaklık, tuş atama ve makrolar, gerçek donanımda test edildi. Diğer SteelSeries klavyeleri ve fareleri tanınır, aşağıdaki sınırlarla.
@@ -364,11 +361,11 @@ PeriHub, bir SteelSeries Apex 3 TKL'nin tuş atamasını gösteriyor
 @228bc6ed Apex 3 TKL: key remapping
 Apex 3 TKL: tuş atama
 
-@ef3f124d To light a keyboard or move a key you in
-Bir klavyeyi aydınlatmak ya da bir tuşu taşımak için SteelSeries GG kurarsınız. Ne GG ne de Logitech'in G HUB'ı Linux'ta var; PeriHub bunu bir Apex 3 TKL ve bir G502 HERO bulunan tek bir masa için çözmek üzere başladı.
+@da954414 On the Apex 3 TKL, key mappings stay on
+<a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a> tuş atamalarını saklar. Klavyeyi yeniden bağladığınızda renkleri geri yüklemek için PeriHub’ı sistem tepsisinde açık bırakın.
 
-@8d7ea916 Key remapping is saved in the keyboard, 
-Tuş atama klavyenin içine kaydedilir, bu yüzden PeriHub olmadan da çalışır. Apex 3 TKL'nin aydınlatmasını klavye saklamaz, GG ile de saklamaz; bu yüzden PeriHub klavyeyi görür görmez onu yeniden uygular ve pencere kapalıyken sistem tepsisinde bekler.
+@2f1d254d PeriHub controls the keyboard. You stil
+PeriHub klavyeyi yönetir. Sonar ile ses miksajı ve Moments ile oyun klipleri için hâlâ GG gerekir.
 
 @f19f5f60 8 zones: static, gradient, breathing, co
 8 bölge: sabit, gradyan, nefes alma, renk döngüsü, dalga, tepkisel (bastığınız her tuşun bölgesi yanar), yerleşik gökkuşağı veya kapalı.
@@ -577,8 +574,8 @@ Okunur ve kullanımdaki DPI değiştirilebilir.
 @435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tüm cihazlar</a>
 
-@ad7c10f0 A free, open-source G&nbsp;HUB alternati
-Windows ve Linux için ücretsiz, açık kaynaklı bir G&nbsp;HUB alternatifi
+@73210c45 G HUB alternative for Windows and Linux
+G HUB alternatifi, Windows ve Linux için
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub, desteklenen <b>Logitech G farelerde</b> DPI'ı, tuşları, aydınlatmayı ve makroları değiştirir ve bunları farenin içine kaydeder; bu yüzden PeriHub kapalıyken de geçerli kalır. Hesap yok, telemetri yok.
@@ -592,48 +589,34 @@ PeriHub'daki Logitech cihazları
 @2f1451d2 Each Logitech model has its own page wit
 Her Logitech modelinin, PeriHub'ın onda neleri okuyup neleri değiştirdiğini gösteren kendi sayfası vardır.
 
-@d783618e <span class="led ok" aria-hidden="true">
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Gerçek donanımda test edildi.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Fareye bağlı <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Her farenin bildirdiği bellek biçimine göre belirlenir.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Bir kullanıcı G213 Prodigy klavyeyi Windows'ta doğruladı (<a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>). PeriHub aydınlatmasını gönderir: tüm klavye veya beş bölgesinin her biri için bir renk, kapalı, nefes alma, renk döngüsü ve dalgalar, efektlerin süresi ve parlaklığıyla birlikte. Klavye aydınlatmasını geri bildiremez ve PeriHub ona hiçbir şey kaydetmez: fişten çekildiğinde kendi aydınlatmasına döner. PeriHub onu Linux'ta henüz açmaz.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Deneysel <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Tanınıyor, henüz kimse denemedi.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Logi Bolt veya Unifying alıcısındaki cihazlar (MX Master, MX Anywhere, MX Keys) pil ve DPI içeren bir sayfa alır; yalnızca cihaz içi belleği olmayanların DPI'ı değiştirilebilir.
-@c7144b19 <span class="led ro" aria-hidden="true">
-<span class="led ro" aria-hidden="true"></span>Salt okunur <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Gösterilir, hiçbir şey değişmez.
 
 @7a812e85 On experimental devices, changes are at 
 Deneysel cihazlarda değişiklikler kendi sorumluluğunuzdadır: ekranda bir uyarı kalır ve ilk kayıttan önce bir <b>No warranty</b> kutusu gelir. Her kaydın yedeği alınır ve siz tutmazsanız 15 saniye sonra geri alınır. <a href="%%ROOT%%#devices">Her markanın her modeli</a>
 
-@3aac1405 Why leave G HUB
-G HUB'dan neden ayrılmalı
+@0344a06f PeriHub / G HUB
+PeriHub / G HUB
 
-@7132a4a4 G HUB covers many Logitech products, whi
-G HUB birçok Logitech ürününü kapsar; bu da onu bir DPI basamağını, bir tuşu ya da bir ışık rengini değiştirmek için büyük bir program yapar. Ayrıca başlarken ve her uyanmadan sonra fareyi kontrol altına alır; bu yüzden fare, kendi içinde saklı profilleri kullanmayı bırakır. Linux için de G HUB yoktur.
+@ff9fe289 On the G502 HERO, save DPI levels and b
+<a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a> modelinde DPI kademelerini ve tuş atamalarını fareye kaydedebilirsiniz. PeriHub kapandıktan sonra da çalışırlar.
 
-@4792c226 PeriHub writes your settings into the mo
-PeriHub ayarlarınızı cihaz içi profiller olarak farenin kendisine yazar. PeriHub'ı kapatın, ayarlar bu bilgisayarda da başka herhangi bir bilgisayarda da geçerli kalır. Windows yükleyicisi %%EXE_SIZE%% boyutundadır. Gerçek bir Windows 11 bilgisayarda PeriHub 0.8.2, sistem tepsisinde beklerken yaklaşık 4 MB bellek kullandı. Arka plan hizmeti yok, reklam yok, hesap yok; MIT lisansı.
+@3e1629f8 Keep PeriHub running to switch profiles
+Oyun başladığında profil değiştirmek için PeriHub açık kalmalı. Lua betikleri için hâlâ G HUB gerekir.
 
 @2350aec6 What you can change on the G502 HERO
 G502 HERO'da neleri değiştirebilirsiniz
@@ -695,8 +678,8 @@ Apex 7, 7 TKL ve 5'te parlaklık değiştirilebilir; ayrıca bir renk ve ekran i
 @d661c8f3 PeriHub sends it nothing yet.
 PeriHub ona henüz hiçbir şey göndermez.
 
-@c8210eab GG, Linux and the Apex 3 TKL
-GG, Linux ve Apex 3 TKL
+@2b3fc407 PeriHub / SteelSeries GG
+PeriHub / SteelSeries GG
 
 @8dbcd6ea What you can change on the Apex 3 TKL
 Apex 3 TKL'de neleri değiştirebilirsiniz
@@ -811,3 +794,15 @@ G502 HERO faremin DPI'ı neden başka bir değere dönüyor?
 
 @edc4fa8a The level in use and the default level o
 Kullanılan seviye ile profilin varsayılan seviyesi farklı olabilir ve DPI Shift tuşu seviyeyi yalnızca basılı tuttuğunuz sürece değiştirir. Varsayılan seviyeyi ayarlayın, kaydedin ve kontrol etmek için fareyi yeniden bağlayın. DPI yalnızca bir oyun açıldığında değişiyorsa otomatik profil geçişine ve oyunun ayarlarına bakın.
+
+@find-model
+Modelini bul
+
+@no-model
+Model bulunamadı
+
+@free-label
+Ücretsiz ve açık kaynaklı
+
+@88efdb14 Download options
+<a href="#get">İndirme seçenekleri</a>
