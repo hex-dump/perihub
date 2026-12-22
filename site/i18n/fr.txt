@@ -32,7 +32,7 @@ alternative-corsair-icue.html
 Alternative à Corsair iCUE pour Windows et Linux | PeriHub
 
 @description corsair-icue-alternative.html
-Alternative open source à Corsair iCUE pour Windows et Linux : {corsair_mice} souris et {corsair_keyboards} claviers lus, presque aucun testé, une couleur à essayer. Sans compte.
+PeriHub / iCUE · Réglez les DPI de la SCIMITAR RGB, consultez ceux de la HARPOON RGB filaire ou essayez une couleur sur la SCIMITAR ELITE WIRELESS SE.
 
 @slug logitech-gaming-software-alternative.html
 alternative-logitech-gaming-software.html
@@ -418,8 +418,8 @@ L'Apex 3 TKL ne mémorise pas les couleurs, même avec GG. PeriHub les réappliq
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Oui, pour l'Apex 3 TKL. L'éclairage réactif et les touches de macro demandent une règle udev facultative que PeriHub propose d'installer, avec un avertissement sur ce qu'elle autorise.
 
-@15a6f575 PeriHub recognizes %%CORSAIR_MICE%% Corsai
-PeriHub reconnaît <b>%%CORSAIR_MICE%% souris et %%CORSAIR_KEYBOARDS%% claviers Corsair</b> et %%CORSAIR_RECEIVERS%% récepteurs. Les SCIMITAR ELITE WIRELESS SE et SCIMITAR RGB sont confirmées sur du matériel réel.
+@889ed3f6 Change DPI on the SCIMITAR RGB, read D
+Réglez les DPI de la SCIMITAR RGB, consultez ceux de la HARPOON RGB filaire ou essayez une couleur sur la SCIMITAR ELITE WIRELESS SE.
 
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub affichant une Corsair M65 RGB ULTRA expérimentale : ce qu'il a lu et l'éclairage expérimental
@@ -469,8 +469,8 @@ Aidez à confirmer un modèle Corsair
 @19d5655a Connect the device and open Test my devi
 Branchez l'appareil et ouvrez <b>Test my device</b> dans la barre latérale.
 
-@3ca335b1 Press Open the form and send the report.
-Appuyez sur <b>Open the form</b> et envoyez le rapport. Il ne fait que lire l'appareil, et un rapport aide tous ceux qui ont ce modèle : <a href="%%ROOT%%help-test.html">Testeurs recherchés</a>.
+@7b1dfbaa Skip the save test for a read-only che
+Pour une simple lecture, ignorez le test d’enregistrement. Relisez le rapport avant de le partager. <a href="%%ROOT%%help-test.html">Test my device</a>
 
 @4c0c337e Can PeriHub replace iCUE today?
 PeriHub peut-il remplacer iCUE aujourd'hui ?
@@ -478,8 +478,8 @@ PeriHub peut-il remplacer iCUE aujourd'hui ?
 @5d75f6e5 Not completely. Most Corsair models offer
 Pas complètement. La plupart des modèles Corsair proposent la lecture et l’éclairage de session ; la SCIMITAR RGB permet aussi de modifier les DPI en mémoire.
 
-@c1bd3602 PeriHub runs on Linux and Windows. Both co
-PeriHub fonctionne sous Linux et Windows. Les deux souris Corsair confirmées ont été testées sous Windows ; voir la page de chaque appareil pour ses fonctions et l’état des tests.
+@d2582ed7 PeriHub runs on Windows and Linux. The
+PeriHub fonctionne sous Windows et Linux. Les tests de souris Corsair cités ici portent sur Windows. Vérifiez les fonctions testées pour votre modèle.
 
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Puis-je l'utiliser en même temps qu'iCUE, OpenRGB ou ckb-next ?
@@ -490,8 +490,8 @@ L'éclairage expérimental est désactivé tant que iCUE, OpenRGB, ckb-next ou O
 @d4334bf7 How do I get my Corsair model confirmed?
 Comment faire confirmer mon modèle Corsair ?
 
-@31c77453 Send a test report from Test my device i
-Envoyez un rapport de test depuis Test my device dans PeriHub. Il ne fait que lire l'appareil.
+@c7f4de2f Open Test my device and review the rep
+Ouvrez Test my device et relisez le rapport. Vous pouvez ignorer le test d’enregistrement facultatif.
 
 @b6fbe264 A Logitech Gaming Software alternative f
 Une alternative à Logitech Gaming Software pour les anciennes souris G
@@ -684,20 +684,20 @@ PeriHub / SteelSeries GG
 @8dbcd6ea What you can change on the Apex 3 TKL
 Ce que vous pouvez modifier sur l'Apex 3 TKL
 
-@04417b99 A free, open-source Corsair iCUE alterna
-Une alternative à Corsair iCUE gratuite et open source, pour Windows et Linux
+@dbd67024 Corsair iCUE alternative for Windows and Linux
+Alternative à Corsair iCUE pour Windows et Linux
 
 @8f15aad4 Corsair devices in PeriHub
 Appareils Corsair dans PeriHub
 
-@c8672e10 Some of the models. All %%CORSAIR_MICE%%
-Quelques-uns des modèles. Les %%CORSAIR_MICE%% souris, %%CORSAIR_KEYBOARDS%% claviers et %%CORSAIR_RECEIVERS%% récepteurs figurent sur <a href="%%ROOT%%#devices">la page des appareils</a>.
+@aa5ac786 All brands
+<a href="%%ROOT%%#devices">Toutes les marques</a>
 
 @b9d123df Confirmed by an owner on real hardware.
 Confirmé par un propriétaire sur du matériel réel.
 
-@092cab14 Tested on Windows through its wireless r
-Testée sous Windows via son récepteur sans fil, dans l'<a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a> : PeriHub a lu le firmware, la fréquence d'interrogation, les DPI, la batterie et ses 4 LED, et l'éclairage a pris une couleur puis est revenu à celui de la souris une fois coupé. Personne ne l'a encore essayée sous Linux.
+@e6aa3df7 SCIMITAR ELITE WIRELESS SE
+<b>SCIMITAR ELITE WIRELESS SE</b> · Testée sous Windows via son récepteur sans fil, dans l'<a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a> : PeriHub a lu le firmware, la fréquence d'interrogation, les DPI, la batterie et ses 4 LED, et l'éclairage a pris une couleur puis est revenu à celui de la souris une fois coupé. Personne ne l'a encore essayée sous Linux.
 @5bf6b78f Where Corsair support comes from
 D'où vient la prise en charge de Corsair
 
