@@ -1432,7 +1432,17 @@ TRANSLATED = [
 ]
 # The browser tools exist in English, and these also in the languages where people already look for them. A translated tool
 # has one more thing to give: the texts its script writes (script_texts).
-TRANSLATED_TOOLS = {page: codes for page, codes in {"usb-id-lookup.html": ("de", "pl")}.items() if page not in DISABLED_TOOLS}
+TRANSLATED_TOOLS = {
+    page: codes
+    for page, codes in {
+        "tools.html": ("de", "pl"),
+        "usb-id-lookup.html": ("de", "pl"),
+        "mouse-button-tester.html": ("de", "pl"),
+        "keyboard-tester.html": ("de", "pl"),
+        "mouse-polling-rate-tester.html": ("de", "pl"),
+    }.items()
+    if page not in DISABLED_TOOLS
+}
 
 
 # Editorial pages with partial language coverage use the usual article renderer, not the USB tool scripts.
@@ -1461,8 +1471,16 @@ SEGMENTS = re.compile(
             r'(<button class="menu-button"[^>]*>.*?</svg>)([^<]+)(</button>)',
             r'(<button [^>]*class="copy"[^>]*>)(.*?)(</button>)',
             r'(<label\b[^>]*>)([^<]+)(</label>)',
+            r'(<label\b[^>]*>)([^<]+?)(\s*<select\b[^>]*>)',
             r'(<button type="(?:submit|button)" class="(?:btn|chip-btn)\b[^>]*>)([^<]+)(</button>)',
-            r'(<span class="small">)([^<]+)(</span>)',
+            r'(<span class="small(?:\s+[^"]*)?"[^>]*>)([^<]+)(</span>)',
+            r'(<dt\b[^>]*>)([^<]+)(</dt>)',
+            r'(<dd\b[^>]*>)([^<]+)(</dd>)',
+            r'(<strong class="tester-button-name">)([^<]+)(</strong>)',
+            r'(<span class="state-badge[^"]*"[^>]*>)([^<]+)(</span>)',
+            r'(<div class="btn-tile-counts[^"]*">)([^<]+)(</div>)',
+            r'(<span class="tester-empty">)([^<]+)(</span>)',
+            r'(<div class="mod-tile"[^>]*><span>)([^<]+)(</span>)',
             r'(<div class="tool-back-links">)(.*?)(</div>)',
             r'( placeholder=")([^"]+)(")',
             r'( alt=")([^"]+)(")',
@@ -1535,7 +1553,7 @@ def english_left(text: str) -> str:
     text = re.sub(r"<head>.*?</head>", "", text, flags=re.S)
     text = SEGMENTS.sub("", text)
     text = re.sub(r"<[^>]+>", " ", text)
-    return squash(re.sub(r"%%\w+%%|PeriHub", "", squash(html.unescape(text))))
+    return squash(re.sub(r"%%\w+%%|PeriHub|\b\d+\s+s\b", "", squash(html.unescape(text))))
 
 
 def alternates(page: str, slugs: dict) -> dict:
