@@ -5879,6 +5879,20 @@
     {
       "family": "evision",
       "brand": "EVision",
+      "name": "RGB keyboard 320f 511c",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-320f-511c.html",
+      "usb_ids": [
+        "320f:511c"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
       "name": "RGB keyboard 0c45 5004",
       "kind": "keyboard",
       "level": "read_only",

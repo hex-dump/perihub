@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 364,
-    "records": 395,
-    "usb_ids": 443,
+    "models": 365,
+    "records": 396,
+    "usb_ids": 444,
     "brands": 15
   },
   "models": [
@@ -4279,6 +4279,44 @@
         {
           "usb_ids": [
             "320f:5084"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-511c",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 511c",
+      "full_name": "EVision RGB keyboard 320f 511c",
+      "aliases": [
+        "RGBkeyboard320f511c"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-511c.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511c"
           ],
           "transports": [
             "usb"

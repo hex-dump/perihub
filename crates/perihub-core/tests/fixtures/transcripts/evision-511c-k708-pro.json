@@ -1,0 +1,44 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "320f",
+    "product_id": "511c",
+    "name": "EVision RGB keyboard 320f 511c"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "a fork of PeriHub 0.17.0 on windows x86_64",
+  "source": "issue #429, test report of a Redragon K708 Pro through its 2.4 GHz dongle",
+  "notes": [
+    "Recorded by the tester's own fork of PeriHub, whose reads of this keyboard are the ones PeriHub sends to the newer layout: the capabilities, the profile in use, its lighting header. The same requests and answers are in issues #423 and #427, and in the first reading of #424.",
+    "The capabilities answer aa 55 00 00 03 80 18. The profile in use is 0 and its header at 01 is 0a 05 03 00 01 ff ff ff: Starlight (fast), brightness 5, speed 3, direction 0, random colour 1, white. The tester confirmed the brightness shown, 100 %, in #423 and #427; nobody was asked about the mode, the speed and the colour."
+  ],
+  "expect": {
+    "firmware": null,
+    "readable": true,
+    "editable": false,
+    "problem": null,
+    "active_profile": 1,
+    "details": [
+      ["Key slots", "128"],
+      ["Macro memory", "3072 bytes"],
+      ["Lighting mode", "Starlight (fast) (10)"],
+      ["Direction (a number)", "0"],
+      ["Random colour", "on"]
+    ],
+    "settings": {
+      "options": { "speed": 3 },
+      "leds": [{ "mode": 10, "brightness": 100, "color": "#ffffff" }]
+    }
+  },
+  "events": [
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0a 00 03 07","len":64},
+    {"op":"read","data":"04 0a 00 03 07 00 00 00 aa 55 00 00 03 80 18","len":64},
+    {"op":"write","data":"04 06 00 05 01","len":64},
+    {"op":"read","data":"04 06 00 05 01","len":64},
+    {"op":"write","data":"04 0e 00 05 08 01","len":64},
+    {"op":"read","data":"04 0e 00 05 08 01 00 00 0a 05 03 00 01 ff ff ff","len":64}
+  ]
+}
