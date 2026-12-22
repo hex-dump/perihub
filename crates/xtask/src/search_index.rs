@@ -117,6 +117,14 @@ fn linux_access(access: Access) -> LinuxAccess {
     }
 }
 
+/// Who saved to this Logitech mouse through its LIGHTSPEED receiver, and the id it has there.
+fn lightspeed_confirmation(d: &Device) -> Option<(&'static UsbConfirmation, u16)> {
+    let wireless_id = d.wireless_id?;
+    // The id the model is listed under: the cable's, or the receiver's on a mouse without a data cable.
+    let model_id = d.product_ids.first().copied().unwrap_or(wireless_id);
+    confirmed::lightspeed_confirmation(d.vendor_id, model_id).map(|c| (c, wireless_id))
+}
+
 fn variant_confirmed_by(d: &Device) -> Option<ConfirmedBy> {
     let mut matched: Vec<(&'static UsbConfirmation, String)> = Vec::new();
     let mut product_ids = d.product_ids.clone();
@@ -138,6 +146,13 @@ fn variant_confirmed_by(d: &Device) -> Option<ConfirmedBy> {
         if !matched.iter().any(|(_, id)| id == &full) {
             matched.push((c, full));
         }
+    }
+
+    // A save through a receiver is credited only where no other id is: a report speaks for its own connection.
+    if matched.is_empty()
+        && let Some((c, id)) = lightspeed_confirmation(d)
+    {
+        matched.push((c, format!("{:04x}:{id:04x}", d.vendor_id)));
     }
 
     if matched.is_empty() {
@@ -179,6 +194,15 @@ fn feature_evidence(d: &Device) -> FeatureEvidence {
         Source::Logitech => {
             let bt_confirmed = d.bluetooth_id.is_some_and(|bt| confirmed::bluetooth_confirmed(d.vendor_id, bt));
             if d.level == Level::Supported {
+                FeatureEvidence {
+                    read: Evidence::Confirmed,
+                    write_observed: Evidence::Confirmed,
+                    readback: Evidence::Confirmed,
+                    persistence_after_replug: Evidence::Confirmed,
+                    restore: Evidence::Unknown,
+                }
+            } else if lightspeed_confirmation(d).is_some() {
+                // Through its receiver, and every check of the save passed.
                 FeatureEvidence {
                     read: Evidence::Confirmed,
                     write_observed: Evidence::Confirmed,
@@ -502,6 +526,16 @@ mod tests {
         assert_eq!(g604["variants"][0]["confirmed_by"]["login"], "ilyonfly");
         assert_eq!(g604["variants"][0]["confirmed_by"]["issue"], 43);
         assert_eq!(g604["variants"][0]["confirmed_by"]["confirmed_ids"], serde_json::json!(["046d:b024"]));
+
+        // A wireless-only mouse confirmed through its receiver (issue #363).
+        let g305 = by_id("logitech-g305");
+        assert_eq!(g305["level"], "by_memory_format");
+        assert_eq!(g305["variants"][0]["confirmed_by"]["issue"], 363);
+        assert_eq!(g305["variants"][0]["confirmed_by"]["confirmed_ids"], serde_json::json!(["046d:4074"]));
+        assert_eq!(g305["variants"][0]["feature_evidence"]["persistence_after_replug"], "confirmed");
+        // One with a cable: the report speaks for the id it has through the receiver.
+        let superlight = by_id("logitech-g-pro-x-superlight");
+        assert_eq!(superlight["variants"][0]["confirmed_by"]["confirmed_ids"], serde_json::json!(["046d:4093"]));
 
         // 4. Razer DeathAdder V3 Pro (Wired): 00b6 supported vs 00c2 experimental
         let da_wired = by_id("razer-deathadder-v3-pro-wired");

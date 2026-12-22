@@ -13,6 +13,8 @@
     action: string;
     /** Through a LIGHTSPEED receiver, on a tested memory format: the radio is what is untested. */
     receiver?: boolean;
+    /** A tester saved to this model through a receiver: the dialog says so, the safeguards stay. */
+    receiverConfirmed?: boolean;
     /** Over Bluetooth, on a tested memory format: the connection is what is untested (issue #43). */
     bluetooth?: boolean;
     /** A tester saved to this model over Bluetooth: the intro says so, the safeguards stay. */
@@ -21,7 +23,7 @@
     onclose: () => void;
   }
 
-  let { model, profileFormat, sectorSize, action, receiver = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
+  let { model, profileFormat, sectorSize, action, receiver = false, receiverConfirmed = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
     $props();
 
   let understood = $state(false);
@@ -44,7 +46,7 @@
         )}
       </p>
     {:else if receiver}
-      <p>{t("dialogs.experimental.introReceiver", { model })}</p>
+      <p>{t(receiverConfirmed ? "dialogs.experimental.introReceiverConfirmed" : "dialogs.experimental.introReceiver", { model })}</p>
     {:else}
       <p>{t("dialogs.experimental.introFormat", { model, profileFormat, sectorSize })}</p>
     {/if}
@@ -78,10 +80,10 @@
       {bluetooth
         ? t(bluetoothConfirmed ? "dialogs.experimental.noteBluetoothConfirmed" : "dialogs.experimental.noteBluetooth", { model })
         : receiver
-          ? t("dialogs.experimental.noteReceiver", { model })
+          ? t(receiverConfirmed ? "dialogs.experimental.noteReceiverConfirmed" : "dialogs.experimental.noteReceiver", { model })
           : t("dialogs.experimental.noteFormat", { model })}
     </p>
-    <NoWarranty device={`Logitech ${model}`} bind:accepted={understood} />
+    <NoWarranty device={`Logitech ${model}`} confirmed={receiverConfirmed} bind:accepted={understood} />
     <div class="row end">
       <button data-autofocus onclick={onclose}>{t("dialogs.cancel")}</button>
       <button class="primary" disabled={!understood} onclick={onconfirm}>{action}</button>

@@ -199,8 +199,8 @@ Czego jeszcze brakuje
 @ce10eac3 G HUB supports many more devices and fea
 G HUB obsługuje znacznie więcej urządzeń i funkcji. Skrypty Lua z G HUB nie wchodzą w zakres PeriHub.
 
-@0e707b5f Saving through a LIGHTSPEED receiver remai
-Zapisywanie przez odbiornik LIGHTSPEED pozostaje eksperymentalne, nawet przy przetestowanym formacie pamięci.
+@b995cbbd Saving through a LIGHTSPEED receiver is exper
+Zapisywanie przez odbiornik LIGHTSPEED jest eksperymentalne, z wyjątkiem modeli potwierdzonych przez testera: G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight i G305.
 
 @cd5631c1 PeriHub does not run on macOS.
 PeriHub nie działa w macOS.

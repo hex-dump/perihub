@@ -445,6 +445,8 @@ export interface MouseInfo {
   bluetooth: number | null;
   /** A tester saved to this model over Bluetooth (the G604, issue #43): shown as confirmed, saves stay experimental. */
   bluetooth_confirmed?: boolean;
+  /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
+  receiver_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */

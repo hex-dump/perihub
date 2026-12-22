@@ -4588,11 +4588,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Kiyot4ka-rgb",
+            "issue": 350,
+            "confirmed_ids": [
+              "046d:4093"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -4952,11 +4959,18 @@
             "open_by_default": false
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Migumifan393",
+            "issue": 363,
+            "confirmed_ids": [
+              "046d:4074"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -5347,11 +5361,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "omeggga",
+            "issue": 28,
+            "confirmed_ids": [
+              "046d:407f"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }

@@ -96,6 +96,10 @@
    * on another tested memory format, read-only otherwise (the core says which with `writable` and `experimental`). */
   const overBluetooth = $derived(typeof info?.bluetooth === "number");
 
+  /** Through a receiver, on a model a tester saved to that way: called confirmed, with the safeguards of an
+   * experimental save (the core keeps `experimental` set). */
+  const radioConfirmed = $derived(!!info?.receiver && !!info.receiver_confirmed);
+
   /** Saves over the radio, and over Bluetooth, are accepted apart from saves with the cable. */
   const warrantyKey = $derived(
     info
@@ -370,7 +374,7 @@
   <div class="col tight grow">
     <div class="row head-title">
       <h1>{t("mouse.page.title", { name: info?.model ?? asleep ?? t("mouse.page.mouseFallback") })}</h1>
-      {#if info?.experimental}
+      {#if info?.experimental && !radioConfirmed}
         <Status kind="experimental" label={t("mouse.page.experimental")} chip />
       {:else if info && !info.verified}
         <Status kind="readonly" label={t("mouse.page.readOnly")} chip />
@@ -466,6 +470,11 @@
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>{t("mouse.page.bt.title")}</b> {t("mouse.page.bt.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
   </ExperimentalNotice>
+{:else if info?.experimental && radioConfirmed}
+  <ExperimentalNotice lead={t("mouse.page.okLead")} summary={t("mouse.page.radioOk.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.radioOk.title")}</b> {t("mouse.page.radioOk.body", { model: info.model })}
+  </ExperimentalNotice>
 {:else if info?.experimental && info.receiver}
   <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.expRadio.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
@@ -512,6 +521,7 @@
       sectorSize={info.onboard.sector_size}
       action={pendingWrite.action}
       receiver={info.receiver}
+      receiverConfirmed={radioConfirmed}
       bluetooth={overBluetooth}
       bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}
