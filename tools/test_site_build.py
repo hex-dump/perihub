@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -259,6 +260,221 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn("duplicate <title>", msg)
             self.assertIn("absent.webp", msg)
             self.assertIn("missing.png", msg)
+
+    def test_script_texts_and_tool_strings_for_non_usb_tool(self) -> None:
+        self.assertEqual(self.build.script_texts("tools.html"), [])
+        self.assertEqual(self.build.tool_strings({}, [], set(), "tools.html"), "")
+
+        orig_site = self.build.SITE
+        orig_pages = dict(self.build.TOOL_PAGES)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_site = Path(tmp)
+                (tmp_site / "synthetic-tool.js").write_text(
+                    'const a = t("Ready");\n'
+                    'const b = t("Click {0} of {1}", 1, 2);\n'
+                    'const c = t("Ready");\n'
+                    'const d = t("Say \\"hi\\"");\n'
+                    'const e = t("Close </script> tag");\n'
+                    "const ignored = t('single-quoted');\n"
+                )
+                self.build.SITE = tmp_site
+                self.build.TOOL_PAGES["synthetic-tool.html"] = {
+                    "page": "synthetic-tool.html",
+                    "name": "Synthetic tool",
+                    "scripts": ["synthetic-tool.js"],
+                }
+                texts = self.build.script_texts("synthetic-tool.html")
+                self.assertEqual(
+                    texts,
+                    ["Ready", "Click {0} of {1}", 'Say "hi"', "Close </script> tag"],
+                )
+                tr = {
+                    self.build.key_of("Ready"): "Bereit",
+                    self.build.key_of("Click {0} of {1}"): "Klick {1} von {0}",
+                    self.build.key_of('Say "hi"'): 'Sag "hallo"',
+                    self.build.key_of("Close </script> tag"): "Schließen </script> Ende",
+                }
+                missing: list = []
+                used: set = set()
+                out = self.build.tool_strings(tr, missing, used, "synthetic-tool.html")
+                self.assertEqual(missing, [])
+                self.assertEqual(used, set(tr))
+                self.assertIn('id="tool-strings"', out)
+                self.assertNotIn("id=\"usb-strings\"", out)
+                self.assertNotIn("</script>", out.removesuffix("</script>\n"))
+                payload = json.loads(re.search(r'id="tool-strings">(.*)</script>', out, re.S).group(1))
+                self.assertEqual(payload["Ready"], "Bereit")
+                self.assertEqual(payload["Close </script> tag"], "Schließen </script> Ende")
+
+                bad_tr = dict(tr)
+                bad_tr[self.build.key_of("Click {0} of {1}")] = "Klick {0}"
+                bad_missing: list = []
+                self.build.tool_strings(bad_tr, bad_missing, set(), "synthetic-tool.html")
+                self.assertEqual(len(bad_missing), 1)
+                self.assertIn("Click {0} of {1}", bad_missing[0])
+        finally:
+            self.build.SITE = orig_site
+            self.build.TOOL_PAGES.clear()
+            self.build.TOOL_PAGES.update(orig_pages)
+
+    def test_tool_cards_localized_and_rewrites_links(self) -> None:
+        usb = next(t for t in self.build.TOOLS if t["page"] == "usb-id-lookup.html")
+        btn = next(t for t in self.build.TOOLS if t["page"] == "mouse-button-tester.html")
+        tr = {
+            self.build.key_of(usb["name"]): "USB-ID-Suche",
+            self.build.key_of(usb["summary"]): "Modell & Anschluss prüfen.",
+            self.build.key_of(usb["meta"]): "Windows-Hardware-ID einfügen.",
+            self.build.key_of(usb["cta"]): "USB-ID-Suche öffnen",
+            self.build.key_of(btn["name"]): "Maustasten-Tester",
+            self.build.key_of(btn["summary"]): "Klicks im Browser testen.",
+            self.build.key_of(btn["meta"]): "Alle Tasten prüfen.",
+            self.build.key_of(btn["cta"]): "Maustasten-Tester öffnen",
+        }
+        slugs = {"de": {"usb-id-lookup.html": "usb-id-suche.html"}}
+        missing: list = []
+        used: set = set()
+        html_out = self.build.tool_cards(tr, "de", slugs, missing, used)
+        self.assertIn('href="usb-id-suche.html"', html_out)
+        self.assertIn('href="%%ROOT%%mouse-button-tester.html"', html_out)
+        self.assertIn("<h2>USB-ID-Suche</h2>", html_out)
+        self.assertIn("Modell &amp; Anschluss prüfen.", html_out)
+        self.assertIn("Maustasten-Tester öffnen", html_out)
+        self.assertTrue(set(tr).issubset(used))
+        self.assertTrue(any("Keyboard tester" in m for m in missing))
+
+    def test_og_locale_and_alternates(self) -> None:
+        def make_page(lang: str, alts: list[tuple[str, str]], has_og_image: bool = True) -> str:
+            links = "".join(f'  <link rel="alternate" hreflang="{c}" href="{self.build.BASE_URL}{p}">\n' for c, p in alts)
+            og = (
+                '  <meta property="og:type" content="website">\n'
+                '  <meta property="og:title" content="T">\n'
+                '  <meta property="og:description" content="D">\n'
+                f'  <meta property="og:url" content="{self.build.BASE_URL}">\n'
+                f'  <meta property="og:image" content="{self.build.BASE_URL}social-preview.png?v=3">\n'
+                if has_og_image
+                else ""
+            )
+            return (
+                f'<!DOCTYPE html><html lang="{lang}"><head><title>T</title>'
+                f'<meta name="description" content="D">'
+                f'  <link rel="canonical" href="{self.build.BASE_URL}">\n{links}{og}</head><body></body></html>'
+            )
+
+        alts = [
+            ("en", "field-reports.html"),
+            ("de", "de/mausprofile-praxistests.html"),
+            ("pl", "pl/testy-profili-myszy.html"),
+            ("x-default", "field-reports.html"),
+        ]
+        for lang, expected_loc, expected_alts in [
+            ("en", "en_US", ["de_DE", "pl_PL"]),
+            ("de", "de_DE", ["en_US", "pl_PL"]),
+            ("pl", "pl_PL", ["en_US", "de_DE"]),
+        ]:
+            out = self.build.with_social_tags(make_page(lang, alts), "field-reports.html")
+            self.assertEqual(re.findall(r'property="og:locale" content="([^"]+)"', out), [expected_loc])
+            self.assertEqual(re.findall(r'property="og:locale:alternate" content="([^"]+)"', out), expected_alts)
+            out_twice = self.build.with_social_tags(out, "field-reports.html")
+            self.assertEqual(out_twice, out)
+
+        privacy = self.build.with_social_tags(make_page("en", [], has_og_image=False), "privacy.html")
+        self.assertIn('property="og:image"', privacy)
+        self.assertEqual(re.findall(r'property="og:locale" content="([^"]+)"', privacy), ["en_US"])
+        self.assertEqual(re.findall(r'property="og:locale:alternate"', privacy), [])
+
+    def test_field_reports_json_ld_localized(self) -> None:
+        source = (ROOT / "site" / "field-reports.html").read_text()
+        en_h1 = re.search(r"<h1>(.*?)</h1>", source, re.S).group(1)
+        counts = self.build.article_counts(self.all_models)
+        en_desc = self.build.ARTICLES["field-reports.html"][1].format_map(counts)
+        en_ld_raw = self.build.field_reports_json_ld(source, en_desc, "field-reports.html", "en")
+        en_ld = json.loads(re.search(r"<script[^>]*>(.*)</script>", en_ld_raw, re.S).group(1))
+        en_trail, en_article = en_ld["@graph"]
+        self.assertEqual(en_trail["@type"], "BreadcrumbList")
+        self.assertEqual(en_article["@type"], "TechArticle")
+        self.assertEqual(en_article["inLanguage"], "en")
+        self.assertEqual(en_article["headline"], en_h1)
+        self.assertEqual(en_article["description"], en_desc)
+        self.assertEqual(en_article["url"], self.build.BASE_URL + "field-reports.html")
+        self.assertEqual(en_article["mainEntityOfPage"], self.build.BASE_URL + "field-reports.html")
+        self.assertEqual(en_article["datePublished"], "2026-12-22")
+        self.assertEqual(en_article["dateModified"], "2026-12-22")
+
+        for code in ("de", "pl"):
+            tr = self.build.load_language(code)
+            rendered, missing, _ = self.build.translate_page(source, tr, set(), "")
+            self.assertEqual(missing, [])
+            rel = f"{code}/{tr['slug field-reports.html']}"
+            desc = tr["description field-reports.html"].format_map(counts)
+            ld_raw = self.build.field_reports_json_ld(rendered, desc, rel, code)
+            ld = json.loads(re.search(r"<script[^>]*>(.*)</script>", ld_raw, re.S).group(1))
+            trail, article = ld["@graph"]
+            self.assertEqual(trail["@type"], "BreadcrumbList")
+            self.assertEqual(trail["itemListElement"][1]["item"], self.build.BASE_URL + "help-test.html")
+            self.assertIn("(EN)", trail["itemListElement"][1]["name"])
+            self.assertEqual(article["@type"], "TechArticle")
+            self.assertEqual(article["inLanguage"], code)
+            self.assertNotIn(en_h1, article["headline"])
+            self.assertEqual(article["description"], desc)
+            self.assertEqual(article["url"], self.build.BASE_URL + rel)
+            self.assertEqual(article["mainEntityOfPage"], self.build.BASE_URL + rel)
+            self.assertEqual(trail["itemListElement"][2]["name"], article["headline"])
+
+    def test_full_site_build(self) -> None:
+        if not (ROOT / "docs" / "social-preview.png").is_file() or not (ROOT / "docs" / "screenshots").is_dir():
+            self.skipTest("docs/ assets (from assets branch) are not present in this checkout")
+        tag = "v0.17.0"
+        assets = []
+        for idx, suffixes in enumerate(self.build.ASSETS.values()):
+            suffix = suffixes[0] if isinstance(suffixes, tuple) else suffixes
+            name = suffix if suffix.startswith("SHA256SUMS") else f"PeriHub_0.17.0{suffix}"
+            assets.append(
+                {
+                    "name": name,
+                    "size": 10_000_000 + idx * 1_000_000,
+                    "url": f"https://github.com/hex-dump/perihub/releases/download/{tag}/{name}",
+                }
+            )
+        release = {"tagName": tag, "publishedAt": "2026-12-21T17:56:14Z", "assets": assets}
+        with tempfile.TemporaryDirectory() as tmp:
+            release_json = Path(tmp) / "release.json"
+            release_json.write_text(json.dumps(release))
+            out = Path(tmp) / "site"
+            proc = subprocess.run(
+                [sys.executable, str(BUILD_PY), str(release_json), str(out)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
+            for rel, lang, expected_alts in [
+                ("field-reports.html", "en", ["de_DE", "pl_PL"]),
+                ("de/mausprofile-praxistests.html", "de", ["en_US", "pl_PL"]),
+                ("pl/testy-profili-myszy.html", "pl", ["en_US", "de_DE"]),
+            ]:
+                text = (out / rel).read_text()
+                self.assertEqual(
+                    re.findall(r'property="og:locale" content="([^"]+)"', text),
+                    [self.build.OG_LOCALES[lang]],
+                )
+                self.assertEqual(
+                    re.findall(r'property="og:locale:alternate" content="([^"]+)"', text),
+                    expected_alts,
+                )
+                ld_blocks = [
+                    json.loads(b)
+                    for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S)
+                ]
+                self.assertTrue(ld_blocks, msg=f"{rel} missing JSON-LD")
+                article = next(n for n in ld_blocks[0]["@graph"] if n["@type"] == "TechArticle")
+                self.assertEqual(article["inLanguage"], lang)
+                if lang != "en":
+                    self.assertNotIn("What happens after you save a mouse profile?", article["headline"])
+            for rel in ("privacy.html", "tools.html"):
+                text = (out / rel).read_text()
+                self.assertEqual(re.findall(r'property="og:locale" content="([^"]+)"', text), ["en_US"])
+                self.assertEqual(re.findall(r'property="og:locale:alternate"', text), [])
 
 
 if __name__ == "__main__":

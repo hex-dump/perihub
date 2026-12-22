@@ -250,17 +250,37 @@ def enabled_tools() -> list[dict]:
     return [t for t in TOOLS if t["page"] not in DISABLED_TOOLS]
 
 
-def tool_cards() -> str:
+def tool_cards(
+    tr: dict | None = None,
+    code: str = "en",
+    slugs: dict | None = None,
+    missing: list | None = None,
+    used: set | None = None,
+) -> str:
+    def tx(english: str) -> str:
+        if tr is None:
+            return english
+        key = key_of(english)
+        if used is not None:
+            used.add(key)
+        if key not in tr:
+            if missing is not None:
+                missing.append(f"@{key} {squash(english)}")
+            return english
+        return tr[key]
+
+    code_slugs = slugs.get(code, {}) if (tr is not None and slugs) else {}
     cards = []
     for t in enabled_tools():
         if t.get("is_index"):
             continue
+        href = code_slugs[t["page"]] if t["page"] in code_slugs else f"%%ROOT%%{t['page']}"
         cards.append(
             '          <article class="tool-card">\n'
-            f'            <h2>{esc(t["name"])}</h2>\n'
-            f'            <p>{esc(t["summary"])}</p>\n'
-            f'            <p class="tool-meta">{esc(t["meta"])}</p>\n'
-            f'            <a class="btn primary" href="%%ROOT%%{t["page"]}"><span class="btn-text"><span class="btn-title">{esc(t.get("cta", "Open " + t["name"]))}</span></span></a>\n'
+            f'            <h2>{esc(tx(t["name"]))}</h2>\n'
+            f'            <p>{esc(tx(t["summary"]))}</p>\n'
+            f'            <p class="tool-meta">{esc(tx(t["meta"]))}</p>\n'
+            f'            <a class="btn primary" href="{href}"><span class="btn-text"><span class="btn-title">{esc(tx(t.get("cta", "Open " + t["name"])))}</span></span></a>\n'
             "          </article>"
         )
     return "\n".join(cards)
@@ -309,6 +329,36 @@ def web_application(name: str, description: str, path: str, language: str) -> di
         "isAccessibleForFree": True,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
     }
+
+
+def field_reports_json_ld(rendered_html: str, description_text: str, rel: str, code: str) -> str:
+    """Localized BreadcrumbList + TechArticle JSON-LD derived directly from the rendered page."""
+    m_h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", rendered_html, re.S)
+    assert m_h1, f"{rel}: missing <h1> for TechArticle JSON-LD"
+    headline = visible(m_h1.group(1))
+    m_crumb = re.search(r'<p class="crumbs">.*?<a href="[^"]*help-test\.html">(.*?)</a>', rendered_html, re.S)
+    assert m_crumb, f"{rel}: missing help-test.html breadcrumb link for BreadcrumbList JSON-LD"
+    parent_label = visible(m_crumb.group(1))
+    _, trail_ld = crumbs([("PeriHub", ""), (parent_label, "help-test.html"), (headline, rel)])
+    article_ld = {
+        "@type": "TechArticle",
+        "headline": headline,
+        "description": description_text,
+        "url": BASE_URL + rel,
+        "mainEntityOfPage": BASE_URL + rel,
+        "image": f"{BASE_URL}social-preview.png",
+        "inLanguage": code,
+        "datePublished": "2026-12-22",
+        "dateModified": "2026-12-22",
+        "author": {"@type": "Organization", "name": "PeriHub", "url": BASE_URL},
+        "publisher": {
+            "@type": "Organization",
+            "name": "PeriHub",
+            "url": BASE_URL,
+            "logo": {"@type": "ImageObject", "url": f"{BASE_URL}icon.png"},
+        },
+    }
+    return json_ld({"@context": "https://schema.org", "@graph": [trail_ld, article_ld]})
 
 
 def device_tools(m: dict) -> str:
@@ -1362,6 +1412,17 @@ LANGS = {
     "tr": "Türkçe",
     "zh": "简体中文",
 }
+OG_LOCALES = {
+    "en": "en_US",
+    "de": "de_DE",
+    "pl": "pl_PL",
+    "it": "it_IT",
+    "es": "es_ES",
+    "pt-BR": "pt_BR",
+    "fr": "fr_FR",
+    "tr": "tr_TR",
+    "zh": "zh_CN",
+}
 TRANSLATED = [
     "g-hub-alternative.html",
     "razer-synapse-alternative.html",
@@ -1537,31 +1598,42 @@ def add_languages(text: str, code: str, page: str, slugs: dict, switch_label: st
     return text
 
 
-def script_texts() -> list:
-    """The English texts usb-id-lookup.js can write on the page: each t("…") of it, its labels, and what usb-id.js answers."""
-    lookup, parser = ((SITE / name).read_text() for name in ("usb-id-lookup.js", "usb-id.js"))
+def script_texts(page: str = "usb-id-lookup.html") -> list:
+    """The English texts a tool's script(s) can write on the page: usb-id-lookup.js and usb-id.js for
+    usb-id-lookup.html, or every double-quoted t("...") literal for any other page in TOOL_PAGES."""
     text = r'"((?:[^"\\]|\\.)*)"'
-    found = re.findall(rf"\bt\(\s*{text}", lookup)
-    for table in re.findall(r"const \w+_LABELS = \{(.*?)\n  \};", lookup, flags=re.S):
-        found += re.findall(rf"\w+: {text}", table)
-    found += re.findall(rf"(?:\blabel: |\breason: |[sS]haredReason = ){text}", parser)
+    if page == "usb-id-lookup.html":
+        lookup, parser = ((SITE / name).read_text() for name in ("usb-id-lookup.js", "usb-id.js"))
+        found = re.findall(rf"\bt\(\s*{text}", lookup)
+        for table in re.findall(r"const \w+_LABELS = \{(.*?)\n  \};", lookup, flags=re.S):
+            found += re.findall(rf"\w+: {text}", table)
+        found += re.findall(rf"(?:\blabel: |\breason: |[sS]haredReason = ){text}", parser)
+        return list(dict.fromkeys(json.loads(f'"{t}"') for t in found if t))
+    found = []
+    for name in TOOL_PAGES[page]["scripts"]:
+        script = (SITE / name).read_text()
+        found += re.findall(rf"\bt\(\s*{text}", script)
     return list(dict.fromkeys(json.loads(f'"{t}"') for t in found if t))
 
 
-def tool_strings(tr: dict, missing: list, used: set) -> str:
-    """The texts of the script in the language of `tr`, for the page."""
+def tool_strings(tr: dict, missing: list, used: set, page: str = "usb-id-lookup.html") -> str:
+    """The texts of the script(s) in the language of `tr`, for the page."""
+    texts = script_texts(page)
+    if not texts and page != "usb-id-lookup.html" and not TOOL_PAGES[page]["scripts"]:
+        return ""
     out = {}
-    for english in script_texts():
+    for english in texts:
         key = key_of(english)
         used.add(key)
         if key not in tr:
             missing.append(f"@{key} {english}")
-        elif sorted(re.findall(r"\{\d\}", tr[key])) != sorted(re.findall(r"\{\d\}", english)):
+        elif sorted(re.findall(r"\{\d+\}", tr[key])) != sorted(re.findall(r"\{\d+\}", english)):
             missing.append(f"@{key} its {{0}} {{1}} are not those of: {english}")
         elif tr[key] != english:
             out[english] = tr[key]
     data = json.dumps(out, ensure_ascii=False).replace("</", "<\\/")
-    return f'  <script type="application/json" id="usb-strings">{data}</script>\n'
+    script_id = "usb-strings" if page == "usb-id-lookup.html" else "tool-strings"
+    return f'  <script type="application/json" id="{script_id}">{data}</script>\n'
 
 
 def hreflang_links(page: str, slugs: dict) -> str:
@@ -1625,21 +1697,36 @@ def with_pictures(text: str, webp: set) -> str:
 
 
 def with_social_tags(text: str, page: str) -> str:
-    """og:image and the Twitter card on a page that has neither (privacy.html writes its own head)."""
-    if 'property="og:image"' in text:
-        return text
-    title = re.search(r"<title>(.*?)</title>", text, re.S).group(1)
-    description = re.search(r'<meta name="description" content="([^"]*)">', text).group(1)
-    url = BASE_URL + ("" if page == "index.html" else page)
-    tags = (
-        '  <meta property="og:type" content="website">\n'
-        f'  <meta property="og:title" content="{title}">\n'
-        f'  <meta property="og:description" content="{description}">\n'
-        f'  <meta property="og:url" content="{url}">\n'
-        f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=3">\n'
-        '  <meta name="twitter:card" content="summary_large_image">\n'
-    )
-    return re.sub(r"(  <link rel=\"canonical\"[^\n]*\n)", lambda m: m.group(1) + tags, text, count=1)
+    """og:image and the Twitter card on a page that has neither (privacy.html writes its own head),
+    plus og:locale and og:locale:alternate on every page."""
+    if 'property="og:image"' not in text:
+        title = re.search(r"<title>(.*?)</title>", text, re.S).group(1)
+        description = re.search(r'<meta name="description" content="([^"]*)">', text).group(1)
+        url = BASE_URL + ("" if page == "index.html" else page)
+        tags = (
+            '  <meta property="og:type" content="website">\n'
+            f'  <meta property="og:title" content="{title}">\n'
+            f'  <meta property="og:description" content="{description}">\n'
+            f'  <meta property="og:url" content="{url}">\n'
+            f'  <meta property="og:image" content="{BASE_URL}social-preview.png?v=3">\n'
+            '  <meta name="twitter:card" content="summary_large_image">\n'
+        )
+        text = re.sub(r'(  <link rel="canonical"[^\n]*\n)', lambda m: m.group(1) + tags, text, count=1)
+    if 'property="og:locale"' not in text:
+        m_lang = re.search(r'<html lang="([^"]+)"', text)
+        lang = m_lang.group(1) if m_lang else "en"
+        assert lang in OG_LOCALES, f"{page}: no OG locale configured for {lang!r}"
+        locale_lines = [f'  <meta property="og:locale" content="{OG_LOCALES[lang]}">\n']
+        seen = {lang}
+        for alt in re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="[^"]+">', text):
+            if alt == "x-default" or alt in seen:
+                continue
+            assert alt in OG_LOCALES, f"{page}: no OG locale configured for alternate {alt!r}"
+            seen.add(alt)
+            locale_lines.append(f'  <meta property="og:locale:alternate" content="{OG_LOCALES[alt]}">\n')
+        locale_tags = "".join(locale_lines)
+        text = re.sub(r'([ \t]*<meta property="og:type"[^>]*>\n)', lambda m: m.group(1) + locale_tags, text, count=1)
+    return text
 
 
 def with_footer_languages(text: str, rel: str, group: dict, slugs: dict, labels: dict) -> str:
@@ -2054,6 +2141,8 @@ def main() -> None:
                 source = source.replace("%%TOOL_CARDS%%", tool_cards())
             if page.name == "usb-id-lookup.html":
                 source = source.replace("%%LOOKUP_STRINGS%%", "").replace("%%LOOKUP_DATA%%", lookup_data(search))
+            else:
+                source = source.replace("%%TOOL_STRINGS%%", "")
         elif page.name == "help-test.html":
             extra = {
                 "TITLE": "Wanted: testers for gaming mice and keyboards | PeriHub",
@@ -2079,7 +2168,12 @@ def main() -> None:
             source = index_html if page.name == "index.html" else page.read_text()
         if page.name in ("index.html", "help-test.html"):
             source = source.replace('class="finder" hidden', f'class="finder" hidden data-index="{html.escape(index)}"')
+        if page.name == "field-reports.html":
+            extra["JSON_LD"] = "%%JSON_LD%%"
         text = render(source, page_values(page.name, root, **extra), missing, root)
+        if page.name == "field-reports.html":
+            raw_desc = ARTICLES[page.name][1].format_map(counts)
+            text = text.replace("%%JSON_LD%%", field_reports_json_ld(text, raw_desc, page.name, "en"))
         if page.name in TRANSLATED or page.name in SELECTIVE_TRANSLATIONS:
             text = add_languages(text, "en", page.name, slugs, "Language")
         (out / page.name).write_text(text)
@@ -2161,30 +2255,49 @@ def main() -> None:
             def transform(text: str) -> str:
                 text, missing_here, used_here = translate_page(text, tr, keep, disclaimer_text)
                 text = translate_json_ld(text, tr, missing_here, used_here)
-                strings = tool_strings(tr, missing_here, used_here) if page in TRANSLATED_TOOLS else ""
+                strings = tool_strings(tr, missing_here, used_here, page) if page in TRANSLATED_TOOLS else ""
                 text = re.sub(
                     r"%%ROOT%%(" + "|".join(map(re.escape, translated_into(code))) + r")(?=[\"#])", lambda m: slugs[code][m.group(1)], text
                 )
                 left = english_left(text)
                 if left:
                     missing_here.append(f"text outside the segments: {left[:80]}")
+                if page in TRANSLATED_TOOLS:  # after the check for English left: the names and notes of the catalog are English
+                    spec_tool = TOOL_PAGES[page]
+                    if spec_tool.get("is_index"):
+                        tools_name = visible(tr.get(key_of("Tools"), "Tools"))
+                        _, trail_ld = crumbs([("PeriHub", ""), (tools_name, rel)])
+                        data = [trail_ld]
+                        text = text.replace("%%TOOL_CARDS%%", tool_cards(tr, code, slugs, missing_here, used_here))
+                    else:
+                        names = [visible(tr.get(key_of(name), name)) for name in ("Tools", spec_tool["name"])]
+                        tools_path = f"{code.lower()}/{slugs[code]['tools.html']}" if "tools.html" in slugs[code] else "tools.html"
+                        _, trail_ld = crumbs([("PeriHub", ""), (names[0], tools_path), (names[1], rel)])
+                        data = [trail_ld, web_application(names[1], description_text, rel, code)]
+                        if page == "usb-id-lookup.html":
+                            text = text.replace("%%LOOKUP_STRINGS%%", strings).replace("%%LOOKUP_DATA%%", lookup_data(search))
+                        else:
+                            text = text.replace("%%TOOL_STRINGS%%", strings)
+                    text = text.replace("%%JSON_LD%%", json_ld({"@context": "https://schema.org", "@graph": data}))
                 found.extend(missing_here)
                 used.update(used_here)
-                if page in TRANSLATED_TOOLS:  # after the check for English left: the names and notes of the catalog are English
-                    names = [visible(tr.get(key_of(name), name)) for name in ("Tools", TOOL_PAGES[page]["name"])]
-                    _, trail_ld = crumbs([("PeriHub", ""), (names[0], "tools.html"), (names[1], rel)])
-                    data = [trail_ld, web_application(names[1], description_text, rel, code)]
-                    text = text.replace("%%JSON_LD%%", json_ld({"@context": "https://schema.org", "@graph": data}))
-                    text = text.replace("%%LOOKUP_STRINGS%%", strings).replace("%%LOOKUP_DATA%%", lookup_data(search))
                 return text
 
             source = (SITE / page).read_text()
             if page in TRANSLATED_TOOLS:
-                trail, _ = crumbs([("PeriHub", ""), ("Tools", "tools.html"), (TOOL_PAGES[page]["name"], page)])
+                spec_tool = TOOL_PAGES[page]
+                trail_items = [("PeriHub", ""), ("Tools", "tools.html")]
+                if not spec_tool.get("is_index"):
+                    trail_items.append((spec_tool["name"], page))
+                trail, _ = crumbs(trail_items)
                 source = source.replace("%%CRUMBS%%", trail)
             extra = {"TITLE": esc(title_text), "DESCRIPTION": esc(description_text)}
+            if page == "field-reports.html":
+                extra["JSON_LD"] = "%%JSON_LD%%"
             extra |= brand_board(page, search, "../", tr)
             text = render(source, page_values(rel, "../", **extra), missing, "../", transform)
+            if page == "field-reports.html":
+                text = text.replace("%%JSON_LD%%", field_reports_json_ld(text, description_text, rel, code))
             problems += [f"{rel}: {f}" for f in dict.fromkeys(found)]
             text = add_languages(text, code, page, slugs, tr["switch"], tr)
             (out / code.lower()).mkdir(exist_ok=True)
@@ -2238,6 +2351,9 @@ def main() -> None:
                 found.append(git_date(f"site/i18n/{code.lower()}.txt"))
             if english in ("index.html", "help-test.html", "press.html"):
                 found.append(data_date)  # their lists and counts come from the device tables
+            if english in TOOL_PAGES:
+                for script in TOOL_PAGES[english]["scripts"]:
+                    found.append(git_date(f"site/{script}"))
             if english == "usb-id-lookup.html":
                 found.append(git_date("site/catalog-index.json"))
             if shows_release(english):
