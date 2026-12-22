@@ -155,6 +155,7 @@ export type PlanResult = { plan: SaveTestPlan } | { none: MessageKey };
 /** Why a device has no save test. */
 const WHY = {
   readOnly: "settings.wizard.save.why.readOnly",
+  notOpened: "settings.wizard.save.why.notOpened",
   bluetooth: "settings.wizard.save.why.bluetooth",
   pending: "settings.wizard.save.why.pending",
   hostMode: "settings.wizard.save.why.hostMode",
@@ -435,6 +436,8 @@ function planFor(p: Probed): PlanResult {
   switch (tg.type) {
     case "mouse":
       return mousePlan(tg.mouse, p.mouseState);
+    case "unopened":
+      return { none: WHY.notOpened };
     case "g300":
       return g300Plan(tg.info);
     case "peripheral":

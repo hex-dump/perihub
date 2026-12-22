@@ -147,6 +147,7 @@ export default {
   "mouse.page.aDevice": "某台设备",
   "mouse.page.unsupportedHint": "PeriHub 尚不支持它，因此只读取而不做任何更改。侧边栏中它的页面会显示它能做什么，并附有有助于添加支持的测试报告。",
   "mouse.page.receiverReportWhy": "在 PeriHub 的 GitHub 页面上提交 {receiver} 的测试报告有助于查明原因。",
+  "mouse.page.unopenedWhy": "PeriHub 识别出了你的 {model}，但无法打开它。原因尚不清楚：测试报告会显示停在了哪一步，以及鼠标在此之前的所有回答。",
   "mouse.page.receiverSilent": "PeriHub 检测到你的 {receiver}，但与其配对的设备都没有响应。",
   "mouse.page.receiverSilentHint": "移动鼠标将其唤醒。如果仍然如此，在 PeriHub 的 GitHub 页面上提交测试报告有助于查明原因。",
   "mouse.page.receiverUnreachable": "PeriHub 检测到你的 {receiver}，但无法连接到与其配对的设备。",

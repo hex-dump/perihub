@@ -147,6 +147,7 @@ export default {
   "mouse.page.aDevice": "Um dispositivo",
   "mouse.page.unsupportedHint": "O PeriHub ainda não o suporta, então apenas o lê e não altera nada. A página dele na barra lateral mostra o que ele pode fazer, com um relatório de teste que ajuda a adicioná-lo.",
   "mouse.page.receiverReportWhy": "Um relatório de teste do seu {receiver} na página do PeriHub no GitHub ajuda a descobrir o motivo.",
+  "mouse.page.unopenedWhy": "O PeriHub reconheceu seu {model}, mas não conseguiu abri-lo. O motivo não é conhecido: um relatório de teste mostra onde parou, com tudo o que o mouse respondeu até ali.",
   "mouse.page.receiverSilent": "O PeriHub vê o seu {receiver}, mas nada pareado com ele respondeu.",
   "mouse.page.receiverSilentHint": "Mova o mouse para acordá-lo. Se continuar assim, um relatório de teste na página do PeriHub no GitHub ajuda a descobrir o motivo.",
   "mouse.page.receiverUnreachable": "O PeriHub vê o seu {receiver}, mas não consegue alcançar o que está pareado com ele.",

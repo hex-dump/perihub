@@ -11,6 +11,7 @@
     type MouseState,
     type ProfileSettings,
     type ReceiverReport,
+    type UnopenedMouse,
   } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
   import Status from "../components/Status.svelte";
@@ -20,7 +21,7 @@
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
   import UnifyingPermission from "../components/UnifyingPermission.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
-  import { receiverName, receiverTest } from "../lib/testReport";
+  import { receiverName, receiverTest, unopenedTest } from "../lib/testReport";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
@@ -41,12 +42,16 @@
     asleep: string | null;
     /** Connected Logitech receivers, with the paired devices PeriHub does not support yet. */
     receivers?: ReceiverReport[];
+    /** Connected mice PeriHub recognized and could not open. */
+    unopened?: UnopenedMouse[];
     initialTab?: string;
   }
 
-  let { info, error: connectError, asleep, receivers = [], initialTab: _initialTab }: Props = $props();
+  let { info, error: connectError, asleep, receivers = [], unopened = [], initialTab: _initialTab }: Props = $props();
   /** Paired devices PeriHub can only describe: their notice replaces the connection error. */
   const unsupported = $derived(receivers.some((r) => r.unsupported.length > 0));
+  /** The mouse behind this receiver has a report of its own, which says more than the receiver's. */
+  const failedBehind = (r: ReceiverReport) => unopened.some((m) => m.link?.receiver_id === r.product_id);
 
   const MESSAGE_MS = 4000;
 
@@ -402,8 +407,16 @@
     <b>{asleep === "Wireless mouse" ? t("mouse.page.asleepWireless") : t("mouse.page.asleepNamed", { name: asleep })}</b> {t("mouse.page.asleepHint")}
   </div>
 {/if}
-{#if connectError && !info && !unsupported}<div class="notice error" role="alert">{connectError}</div>{/if}
+{#if connectError && !info && (!unsupported || unopened.length > 0)}<div class="notice error" role="alert">{connectError}</div>{/if}
 {#if !info}
+  {#each unopened as m, i (i)}
+    <div class="notice info">
+      {t("mouse.page.unopenedWhy", { model: m.model })}
+      <div class="row report">
+        <DeviceTestReport fields={(version, system) => unopenedTest(m, version, system)} />
+      </div>
+    </div>
+  {/each}
   {#each receivers as receiver, r (r)}
     {#each receiver.unsupported as device, d (d)}
       <div class="notice info">
@@ -416,6 +429,8 @@
     {/if}
     {#if receiver.unifying && receiver.denied}
       <!-- Said by the permission above. -->
+    {:else if failedBehind(receiver)}
+      <!-- Said above, with the mouse's own report. -->
     {:else if receiver.unsupported.length === 0 && (receiver.bolt || receiver.unifying || !receiver.reachable || !asleep)}
       <div class="notice info">
         {#if receiver.reachable && connectError}

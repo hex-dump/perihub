@@ -375,6 +375,7 @@ export default {
   "settings.wizard.save.skip": "Test überspringen",
   "settings.wizard.save.readOnlyMode": "Der Nur-Lesen-Modus ist an, deshalb startet der Speichertest nicht. Schalte ihn in den Einstellungen oder im Tray-Menü aus, wenn du ihn machen willst; der Rest des Berichts funktioniert trotzdem.",
   "settings.wizard.save.why.readOnly": "PeriHub liest es über diese Verbindung nur.",
+  "settings.wizard.save.why.notOpened": "PeriHub konnte es nicht öffnen.",
   "settings.wizard.save.why.bluetooth": "über Bluetooth liest PeriHub es nur.",
   "settings.wizard.save.why.pending": "eine frühere Änderung wartet noch darauf, zurückgenommen zu werden. Öffne zuerst seine Seite.",
   "settings.wizard.save.why.hostMode": "ein anderes Programm steuert es gerade.",

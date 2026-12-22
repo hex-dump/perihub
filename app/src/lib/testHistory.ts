@@ -24,6 +24,9 @@ export function deviceKey(c: Candidate): string {
   switch (t.type) {
     case "mouse":
       return "046d:" + hex(t.mouse.product_id);
+    // Not the key of the mouse once it opens: everything is still to ask then.
+    case "unopened":
+      return "unopened:046d:" + hex(t.mouse.product_id);
     case "logitech":
       return t.device.wireless_id == null ? "046d:" + hex(t.receiver.product_id) + "-" + t.device.slot : "046d:w" + hex(t.device.wireless_id);
     case "corsair":

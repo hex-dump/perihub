@@ -147,6 +147,7 @@ export default {
   "mouse.page.aDevice": "Bir cihaz",
   "mouse.page.unsupportedHint": "PeriHub bu cihazı henüz desteklemiyor. Cihazı yalnızca okur ve hiçbir ayarını değiştirmez. Kenar çubuğundaki cihaz sayfasında özelliklerini görebilir ve desteğin eklenmesine yardımcı olacak bir test raporu gönderebilirsiniz.",
   "mouse.page.receiverReportWhy": "PeriHub'ın GitHub sayfasına göndereceğiniz {receiver} test raporu, nedenini belirlemeye yardımcı olur.",
+  "mouse.page.unopenedWhy": "PeriHub {model} farenizi tanıdı ama açamadı. Nedeni bilinmiyor: test raporu, farenin o ana kadar verdiği tüm yanıtlarla birlikte nerede durduğunu gösterir.",
   "mouse.page.receiverSilent": "PeriHub {receiver} alıcınızı görüyor, ancak eşleştirilmiş hiçbir cihaz yanıt vermedi.",
   "mouse.page.receiverSilentHint": "Fareyi hareket ettirerek uyandırın. Sorun sürerse PeriHub'ın GitHub sayfasına test raporu göndermek nedenini belirlemeye yardımcı olur.",
   "mouse.page.receiverUnreachable": "PeriHub {receiver} alıcınızı görüyor, ancak eşleştirilmiş cihazlara erişemiyor.",

@@ -351,6 +351,27 @@ describe("a device on a receiver that PeriHub does not support", () => {
     expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
   });
 
+  // Issue #379: the error, one report (the mouse's, not the receiver's), and no "nothing has answered".
+  it("offers the report of a mouse that could not be opened, also behind a receiver", async () => {
+    const link = { receiver_id: 0xc547, slot: 1, wireless_id: 0x4093 };
+    const lightspeed = { ...bolt, product_id: 0xc547, name: "LIGHTSPEED receiver", bolt: false, unsupported: [] };
+    const error = "G Pro X Superlight: refused (0x05), while reading the profile list (HID++ 0x8100 function 5)";
+    const mouse = {
+      product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link, error: "refused (0x05)",
+      step: "reading the profile list", request: "0x8100 function 5", transcript: "", message: error,
+    };
+    api.appSettings.mockResolvedValue({ system: "windows x86_64" });
+    api.openTestForm.mockResolvedValue(undefined);
+    render(Mouse, { props: { info: null, error, asleep: null, receivers: [lightspeed], unopened: [mouse] } });
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toBe(error);
+    expect(screen.getByText(/recognized your G Pro X Superlight but could not open it/)).toBeTruthy();
+    expect(screen.queryByText(/LIGHTSPEED receiver/)).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Open test form" }));
+    const url = new URL(api.openTestForm.mock.calls[0][0]);
+    expect(url.searchParams.get("report")).toContain("Mouse: G Pro X Superlight (not opened)");
+  });
+
   // Issue #4: a G502 on a POWERPLAY receiver, and PeriHub showed nothing at all.
   it("offers a report when a LIGHTSPEED receiver is reached but nothing answered", async () => {
     const lightspeed = {

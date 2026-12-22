@@ -4,7 +4,7 @@ import type {
 } from "./api";
 import type {
   Battery, DescriptorCollection, DescriptorReports, HidppFeature, HidppLighting, InterfaceFeatures, LedZone, LightsLook, MouseInfo,
-  ReportDevice, SwLed, ControlsWanted, MouseControls,
+  ReportDevice, SwLed, ControlsWanted, MouseControls, UnopenedMouse,
 } from "./api";
 import { blindText } from "./blind";
 import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
@@ -91,15 +91,18 @@ function transcriptLines(transcript: string | undefined): string[] {
   return transcript ? ["Transcript (every request and answer, for a replay test):", transcript.trimEnd()] : [];
 }
 
+/** How a mouse is connected, open or not. */
+type MouseConnection = Pick<MouseInfo, "product_id" | "bluetooth" | "link" | "receiver">;
+
 /** Connected over Bluetooth Low Energy (the core says which id the mouse has there). */
-const overBluetooth = (mouse: MouseInfo) => typeof mouse.bluetooth === "number";
+const overBluetooth = (mouse: MouseConnection) => typeof mouse.bluetooth === "number";
 
 /** The id a report names: the cable's, the receiver's, or the one the mouse has over Bluetooth. */
-export function mouseUsbId(mouse: MouseInfo): string {
+export function mouseUsbId(mouse: Omit<MouseConnection, "receiver">): string {
   return usbId(mouse);
 }
 
-function usbId(mouse: MouseInfo): string {
+function usbId(mouse: Omit<MouseConnection, "receiver">): string {
   return `${LOGITECH}:${hex(mouse.bluetooth ?? mouse.link?.receiver_id ?? mouse.product_id)}`;
 }
 
@@ -110,7 +113,7 @@ export function receiverName(productId: number | undefined): string {
   return "LIGHTSPEED receiver";
 }
 
-function connection(mouse: MouseInfo): string {
+function connection(mouse: MouseConnection): string {
   if (overBluetooth(mouse)) return "Bluetooth";
   if (!mouse.receiver) return "USB cable";
   if (!mouse.link) return receiverName(undefined);
@@ -191,12 +194,12 @@ export function testReport(mouse: MouseInfo, version: string, system: string): s
   const zones = mouse.led_zones.map(ledZoneText);
   return [
     `PeriHub ${version} on ${system}`,
-    `Mouse: ${mouse.model} (reports itself as "${mouse.name}")`,
+    `Mouse: ${mouse.model} (${mouse.name ? `reports itself as "${mouse.name}"` : "name not read"})`,
     `USB ID: ${usbId(mouse)}`,
     `Connection: ${connection(mouse)}`,
     `Support: ${support(mouse)}`,
     `Software control: ${mouse.host_mode ? "yes" : "no"}`,
-    `Firmware: ${mouse.firmware.map((f) => `${f.name} ${f.version}`).join(", ")}`,
+    `Firmware: ${mouse.firmware.map((f) => `${f.name} ${f.version}`).join(", ") || "not read"}`,
     `Profiles: ${onboard.profile_count}, buttons: ${onboard.button_count}`,
     `Memory: model ${onboard.memory_model}, profile format ${onboard.profile_format}, macro format ${onboard.macro_format}, ${onboard.sector_count} sectors of ${onboard.sector_size} bytes, ${onboard.rom_profile_count} factory profiles`,
     `Profile list: ${PROFILE_LIST[mouse.profile_list]}`,
@@ -209,8 +212,31 @@ export function testReport(mouse: MouseInfo, version: string, system: string): s
     `LEDs: ${zones.join("; ") || "none reported"}`,
     ...(mouse.sw_leds?.length ? [`Lights without colour (0x1300): ${mouse.sw_leds.map(swLedText).join("; ")}`] : []),
     `Features: ${featureList(mouse.features) || "not read"}`,
+    ...(mouse.read_errors?.length ? [`Could not read: ${mouse.read_errors.join("; ")}`] : []),
     ...transcriptLines(mouse.transcript),
   ].join("\n");
+}
+
+/** What a tester sends about a mouse PeriHub recognized and could not open (issue #379): where the opening stopped,
+ * and every request and answer up to there. */
+export function unopenedTest(mouse: UnopenedMouse, version: string, system: string): DeviceTestFields {
+  const connected = { ...mouse, receiver: mouse.link !== null };
+  return {
+    model: `Logitech ${mouse.model}`,
+    usbId: usbId(mouse),
+    connection: connection(connected),
+    report: [
+      `PeriHub ${version} on ${system}`,
+      `Mouse: ${mouse.model} (not opened)`,
+      `USB ID: ${usbId(mouse)}`,
+      `Connection: ${connection(connected)}`,
+      `Not opened: ${mouse.error}`,
+      `Stopped while: ${mouse.step}`,
+      `Request: ${mouse.request ? `HID++ ${mouse.request}` : "not known"}`,
+      "Why: not known",
+      ...(mouse.transcript ? transcriptLines(mouse.transcript) : ["Transcript: nothing was recorded before it stopped"]),
+    ].join("\n"),
+  };
 }
 
 /** The fields as an address query. An empty report is left out: a Test report field filled in through the address
@@ -330,6 +356,14 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
 function batteryText(battery: Battery | null): string {
   if (!battery) return "not read";
   return `${battery.estimated ? "about " : ""}${battery.percent}%, ${battery.state}`;
+}
+
+/** What the report of a receiver says when it describes no device: one that could not be opened, or that answered and
+ * is not in this report, is not "none answered" (issue #379). */
+function notDescribed(receiver: ReceiverReport): string {
+  if (receiver.unopened?.length) return `answered and not opened: ${receiver.unopened.join("; ")}`;
+  const answered = receiver.slots.filter((s) => /^slot \d+: (HID\+\+ [2-9]|open in PeriHub)/.test(s)).map((s) => s.split(":")[0]);
+  return answered.length ? `${answered.join(", ")} answered (not described in this report)` : "none answered";
 }
 
 /** What a tester sends about a Logitech receiver and a device paired with it that PeriHub does not
@@ -458,7 +492,7 @@ export function receiverTest(
     const errors = [...device.read_errors, ...(device.lighting?.errors ?? []), ...(live?.controls?.read_errors ?? [])];
     lines.push(`Could not read: ${errors.join("; ") || "nothing"}`, ...transcriptLines(device.transcript));
   } else {
-    lines.push("Paired device: none answered");
+    lines.push(`Paired device: ${notDescribed(receiver)}`);
   }
   return {
     model: device?.name ? `Logitech ${device.name}` : receiver.name,
