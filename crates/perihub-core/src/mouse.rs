@@ -90,6 +90,10 @@ pub struct MouseInfo {
     /// the interface and the test report say, not how saves work: they stay experimental over the radio, with the
     /// No warranty box, the read-back and the 15-second undo.
     pub bluetooth_confirmed: bool,
+    /// A tester saved to this model through a LIGHTSPEED receiver ([`confirmed::LIGHTSPEED`]) and its memory format
+    /// is a tested one. Like `bluetooth_confirmed`, it changes what the interface and the test report say, not how
+    /// saves work: `experimental` stays set, with the No warranty box, the read-back and the 15-second undo.
+    pub receiver_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
@@ -343,9 +347,10 @@ impl Support {
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
 ///
-/// Through a LIGHTSPEED receiver, as G HUB does, but experimental and only on a tested
-/// memory: only one mouse has been saved to over the radio (issue #28), so each save is undone unless
-/// the user keeps it, and a memory nobody has tested is not tried over the radio on top of that.
+/// Through a LIGHTSPEED receiver, as G HUB does, but only on a tested memory, and each save is undone unless the
+/// user keeps it, as an experimental one: a write over the radio can stop halfway. A memory nobody has tested is not
+/// tried over the radio on top of that. The models a tester saved to that way ([`confirmed::LIGHTSPEED`]) are called
+/// confirmed instead of experimental, with the same safeguards.
 ///
 /// Over Bluetooth (`radio` too), the same, but nothing at all without `untested_saves`: no write of any kind has
 /// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
@@ -558,6 +563,10 @@ impl MouseTask {
             bluetooth: if dev.is_over_bluetooth() { model.bluetooth_id } else { None },
             bluetooth_confirmed: dev.is_over_bluetooth()
                 && model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id)),
+            receiver_confirmed: dev.is_behind_receiver()
+                && support.writable_format
+                && tested_memory(onboard.profile_format, onboard.sector_size)
+                && confirmed::lightspeed_confirmation(LOGITECH_VENDOR, model.product_id).is_some(),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.writable_format,
@@ -3668,6 +3677,47 @@ mod tests {
         let (task, _) = open_sim_through(g502_x(), G303_SHROUD, true, true);
         assert!(task.info.verified && task.info.writable && task.info.experimental);
         assert!(task.info.extended.is_none(), "no extended features to read");
+    }
+
+    #[test]
+    fn a_model_confirmed_through_a_receiver_says_so_and_keeps_the_safeguards() {
+        // The four models of confirmed::LIGHTSPEED (issues #28, #350, #363, #385), on a tested memory.
+        for product_id in [0x4074, 0xC08D, 0xC094, G502_X_WIRELESS] {
+            let (mut task, _) = open_sim_through(g502_x(), product_id, true, true);
+            assert!(task.info.receiver_confirmed, "{product_id:04x}");
+            assert!(task.info.verified && task.info.writable && task.info.experimental, "{product_id:04x}");
+            let state = task.state().unwrap();
+            task.save_profile(2, &edited(&state, 2)).unwrap();
+            assert!(task.pending_undo_path().exists(), "the undo is armed");
+            task.undo_last_write().unwrap();
+            forget_test_files();
+        }
+        // The command line still never saves over the radio.
+        let (task, _) = open_sim_through(g502_x(), 0xC094, false, true);
+        assert!(task.info.receiver_confirmed && !task.info.writable && !task.info.experimental);
+        // With the cable there is no receiver to speak of.
+        let (task, _) = open_sim(g502_x(), 0xC094, true);
+        assert!(!task.info.receiver_confirmed);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_model_nobody_confirmed_stays_experimental_through_a_receiver() {
+        let (task, _) = open_sim_through(g502_x(), G303_SHROUD, true, true);
+        assert!(task.info.experimental && !task.info.receiver_confirmed);
+        forget_test_files();
+    }
+
+    #[test]
+    fn an_untested_memory_is_not_confirmed_through_a_receiver() {
+        // A confirmed model whose firmware now reports another format: only read.
+        let (task, _) = open_sim_through(untested_memory(), 0xC094, true, true);
+        assert!(!task.info.writable && !task.info.receiver_confirmed);
+        forget_test_files();
+        // Also on a model tested as a whole, where the format can still be saved to, as an experimental feature.
+        let (task, _) = open_sim_through(untested_memory(), G502_X_WIRELESS, true, true);
+        assert!(task.info.experimental && !task.info.receiver_confirmed);
+        forget_test_files();
     }
 
     #[test]
