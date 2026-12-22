@@ -31,6 +31,26 @@ class SiteBuildPhase5Test(unittest.TestCase):
         cls.devices = json.loads((ROOT / "site" / "devices.json").read_text())["devices"]
         cls.all_models = cls.build.models(cls.devices)
 
+    def test_logitech_search_snippets_match_connection_and_guide(self):
+        pages = self.build.load_device_pages(self.all_models)["models"]
+        for slug, evidence in [
+            ("g305", "Windows tester"),
+            ("g502-x-plus", "Receiver writes remain experimental"),
+            ("g502-hero", "five profiles"),
+        ]:
+            model = next(m for m in self.all_models if m["page"] == f"devices/logitech-{slug}.html")
+            title = self.build.model_title(model)
+            self.assertIn("DPI", title)
+            self.assertIn("Linux", title)
+            self.assertLessEqual(len(title), self.build.TITLE_MAX)
+            snippet = self.build.description(model, None)
+            self.assertIn(evidence, snippet)
+            self.assertLessEqual(len(snippet), self.build.DESCRIPTION_MAX)
+            guide = self.build.setup_guide(model, pages[self.build.full_name(model)])
+            self.assertIn('id="setup"', guide)
+            self.assertIn('href="#get"', guide)
+            self.assertNotIn("DPI", self.build.model_title(dict(model, level="read_only")))
+
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
         for page, brand in [("g-hub-alternative.html", "Logitech"), ("steelseries-gg-alternative.html", "SteelSeries")]:
             models = self.catalog["models"]

@@ -77,8 +77,8 @@
       "guide": {
         "title": "Change G502 HERO DPI without G HUB",
         "steps": [
-          "Connect the wired G502 HERO, quit G HUB and select the active onboard profile in PeriHub. Release the DPI Shift button and note the current DPI and the default level. The two can differ.",
-          "Choose a DPI level, adjust it and select Save to mouse. If PeriHub offers a timed undo, test the change before keeping it.",
+          "Connect the wired G502 HERO. On Windows, quit G HUB. On Linux, if the pointer moves but PeriHub cannot open the mouse, check USB permissions below. Select the active onboard profile.",
+          "Release DPI Shift and note the active level and the default level. For a different starting sensitivity, change the default level and select Save to mouse. If a timer appears, keep the change only after testing it.",
           "Quit PeriHub from the system tray and reconnect the mouse. Check the starting sensitivity, then reopen the same profile and compare the saved level. If sensitivity changes only when a game opens, check automatic profile switching and the game settings. To undo the test, save the original value."
         ]
       },
@@ -127,6 +127,13 @@
         "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
       },
       "notes": [
+        {
+          "title": "G502 HERO on Linux when only the pointer works",
+          "text": [
+            "The desktop can move the pointer even if PeriHub cannot read the mouse settings. Check for USB ID <code>046d:c08b</code> on this wired model. The G502 X PLUS and G502 LIGHTSPEED use different connections.",
+            "The .deb, .rpm and perihub-bin packages install the USB rule. If the AppImage or Flatpak reports a permission error, follow the <a href=\"https://github.com/hex-dump/perihub#usb-permissions\">USB permissions instructions</a> for your release, then reconnect the mouse."
+          ]
+        },
         {
           "title": "Saved in the mouse, without G HUB",
           "text": [
@@ -200,14 +207,21 @@
     },
     "Logitech G305": {
       "guide": {
-        "title": "Check a G305 profile before saving",
+        "title": "Change G305 DPI through the LIGHTSPEED receiver",
         "steps": [
-          "Connect the LIGHTSPEED receiver, quit G HUB and select the G305. Check the DPI and the memory format reported by your mouse.",
-          "If the mouse is read-only, stop here. A missing profile list can mean the mouse still uses its factory settings.",
-          "A tester confirmed saving through the receiver with a tested memory format. PeriHub still undoes each save after 15 seconds unless you keep it, and blocks writes below 15% battery."
+          "Plug in the paired receiver and wake the mouse. On Windows, quit G HUB. Select the G305 in PeriHub and note the current DPI. The wireless ID 4074 identifies the mouse, not the USB receiver.",
+          "Check the memory format and battery. If PeriHub shows read-only access, stop here. Saving requires a tested format and at least 15% battery.",
+          "If saving is available, adjust one DPI level and save. Test the pointer immediately. Keep the change within 15 seconds or let PeriHub undo it."
         ]
       },
       "notes": [
+        {
+          "title": "Can I use a G305 on Linux?",
+          "text": [
+            "Use the paired LIGHTSPEED receiver. The G305 has no wired data mode. If Linux denies access, check the <a href=\"https://github.com/hex-dump/perihub#usb-permissions\">USB permissions for your package</a>.",
+            "The save and undo checks in <a href=\"https://github.com/hex-dump/perihub/issues/363\">issue #363</a> passed on Windows with PeriHub 0.17.0. That report does not verify wireless saves on Linux."
+          ]
+        },
         {
           "title": "What to know about the G305",
           "text": [
@@ -220,7 +234,7 @@
       "reports": [
         {
           "issue": 363,
-          "where": "PeriHub 0.15.0 on Windows, LIGHTSPEED receiver",
+          "where": "PeriHub 0.15.0 and 0.17.0 on Windows, LIGHTSPEED receiver",
           "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0; with 0.17.0 all five checks passed."
         }
       ]
@@ -426,7 +440,15 @@
           "where": "PeriHub 0.11.1 test build on Linux, USB cable",
           "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
         }
-      ]
+      ],
+      "guide": {
+        "title": "Save G502 X PLUS DPI over USB on Linux",
+        "steps": [
+          "Connect the mouse with a USB data cable. Select the wired G502 X PLUS in PeriHub and check for USB ID 046d:c095. The wireless ID 4099 refers to the receiver connection.",
+          "Note your original DPI. The tested mouse reported format 5 with 255-byte sectors. If PeriHub shows read-only access, stop. Otherwise change one DPI level and save over the cable.",
+          "Switch back to the receiver and check the same profile. A Linux tester kept the saved DPI this way. Writing directly through the receiver remains experimental. To restore the original DPI, reconnect the cable and save the old value."
+        ]
+      }
     },
     "Logitech G604": {
       "guide": {

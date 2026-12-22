@@ -666,11 +666,20 @@ def vendor_app(m: dict) -> str | None:
     return VENDOR_APPS.get(m["brand"])
 
 
+# Specific searches with model-level evidence. Fall back to the catalog copy if support changes.
+MODEL_SEARCH_TITLES = {
+    ("devices/logitech-g502-hero.html", "supported"): "Logitech G502 HERO DPI on Windows & Linux without G HUB | PeriHub",
+    ("devices/logitech-g305.html", "by_memory_format"): "Logitech G305 DPI via LIGHTSPEED on Windows and Linux | PeriHub",
+    ("devices/logitech-g502-x-plus.html", "by_memory_format"): "Logitech G502 X PLUS on Linux: save DPI over USB | PeriHub",
+    ("devices/logitech-g604.html", "by_memory_format"): "Logitech G604 without a receiver: remap over Bluetooth | PeriHub",
+}
+
+
 def model_title(m: dict) -> str:
     """What an owner searches: the model, and the software they want to do without. Around 60 characters: the
     ending "for Windows & Linux" goes first when the title is long, the model and the brand never."""
-    if m["page"] == "devices/logitech-g604.html" and m["level"] == "by_memory_format":
-        return "Logitech G604 without a receiver: remap over Bluetooth | PeriHub"
+    if title := MODEL_SEARCH_TITLES.get((m["page"], m["level"])):
+        return title
     full, app = full_name(m), vendor_app(m)
     without = f"Software Without {app}" if app else f"Software Without the {m['brand']} App"
     for ending in (" for Windows & Linux", ""):
@@ -679,6 +688,21 @@ def model_title(m: dict) -> str:
             break
     return text
 
+
+MEMORY_MODEL_DESCRIPTIONS = {
+    "devices/logitech-g305.html": (
+        "Check G305 DPI and memory format via LIGHTSPEED. A Windows tester saved and restored DPI. "
+        "Check Linux USB access before changing settings."
+    ),
+    "devices/logitech-g502-x-plus.html": (
+        "Save G502 X PLUS DPI over USB on Linux with a tested memory format. "
+        "Switch back to wireless to play. Receiver writes remain experimental."
+    ),
+    "devices/logitech-g604.html": (
+        "Lost your G604 receiver? Remap side buttons over Bluetooth on Windows with PeriHub. "
+        "Saving is experimental. Bluetooth polling tops out at about 133 Hz."
+    ),
+}
 
 # The state of a supported model in a description: what its page says it was tested on.
 TESTED_SHORT = {
@@ -726,9 +750,8 @@ def description(m: dict, row: dict | None) -> str:
     does, comes whole or cut at a comma; then, when there is room, the sentences that limit what the model can do, then
     the others, all in their order. The closing words come last, if they fit."""
     level = m["level"]
-    if level == "by_memory_format" and m["page"] == "devices/logitech-g604.html":
-        return ("Lost your G604 receiver? Remap side buttons over Bluetooth on Windows with PeriHub. "
-                "Saving is experimental. Bluetooth polling tops out at about 133 Hz.")
+    if level == "by_memory_format" and m["page"] in MEMORY_MODEL_DESCRIPTIONS:
+        return MEMORY_MODEL_DESCRIPTIONS[m["page"]]
     if level == "supported":
         if m["page"] in MODEL_DESCRIPTIONS:
             return MODEL_DESCRIPTIONS[m["page"]]
