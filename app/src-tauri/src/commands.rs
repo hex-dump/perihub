@@ -1297,6 +1297,7 @@ mod tests {
             assert_eq!(key_of(&rows, &error.to_string()).as_deref(), key, "{error}");
         }
         // The command wraps nothing: what the window gets is the text of the error (see `blocking`).
+        let _flag = read_only_flag();
         assert_eq!(writes_allowed(), Ok(()));
         assert_eq!(Error::ReadOnly.to_string(), "Read-only mode is on");
     }
@@ -1334,8 +1335,15 @@ mod tests {
         }
     }
 
+    /// Read-only mode is one flag for the whole process and the tests run side by side: whoever reads or sets it holds this.
+    fn read_only_flag() -> std::sync::MutexGuard<'static, ()> {
+        static FLAG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        FLAG.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     #[test]
     fn writes_are_refused_with_a_clear_message_in_read_only_mode() {
+        let _flag = read_only_flag();
         perihub_core::writes::set_read_only(true);
         assert_eq!(writes_allowed(), Err("Read-only mode is on".to_string()));
         perihub_core::writes::set_read_only(false);

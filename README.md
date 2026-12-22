@@ -94,6 +94,8 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 ## Help test your device
 
+Three ways to help: [test a device you own](https://hex-dump.github.io/perihub/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
+
 If you own a device marked 🧪 or 👁:
 
 1. Install PeriHub and quit the official app (G HUB, Logitech Gaming Software, GG, iCUE, Synapse).
@@ -567,6 +569,10 @@ The interface is in English. More languages are planned.
 ### Support the project
 
 PeriHub is free. If it spared you an official app and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/hexdump1). It is entirely optional and unlocks nothing: it helps buy new devices to add. Testing PeriHub on your hardware helps just as much.
+
+### Thank you
+
+Most of the devices above work because their owners tried PeriHub on them. They have sent more than 90 [test reports](https://github.com/hex-dump/perihub/issues?q=is%3Aissue+label%3A%22test+report%22), and the tables link to the ones that confirmed a model. The code has its own [list of contributors](https://github.com/hex-dump/perihub/graphs/contributors).
 
 ## Credits and license
 

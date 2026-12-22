@@ -805,3 +805,9 @@ Windows mostra solo un nome generico per il mouse? <a href="%%ROOT%%usb-id-looku
 
 @6dae1af3 A key can work with its light off. [
 Un tasto può funzionare anche a luce spenta. <a href="%%ROOT%%keyboard-tester.html">Provalo nel browser (in inglese)</a> prima di modificare il profilo.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+Perché i DPI del mio G502 HERO tornano a un altro valore?
+
+@edc4fa8a The level in use and the default level o
+Il livello in uso e il livello predefinito del profilo possono essere diversi, e il tasto DPI Shift cambia il livello solo finché lo tieni premuto. Imposta il livello predefinito, salvalo e ricollega il mouse per controllare. Se i DPI cambiano solo quando parte un gioco, guarda il cambio automatico di profilo e le impostazioni del gioco.
