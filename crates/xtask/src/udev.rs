@@ -2,6 +2,8 @@
 
 use std::fmt::Write;
 
+use perihub_core::hidpp::receiver;
+
 use crate::catalog::{Access, Device, Level};
 
 pub const PATH: &str = "packaging/linux/70-perihub.rules";
@@ -44,6 +46,11 @@ typed on the keyboards paired with them arrives on the same interface as HID++ (
 to the user would let any program running as the user read that typing. PeriHub offers the
 optional 73-perihub-unifying.rules, with that warning, and reads them where another rule already
 opens them, such as Solaar's."#
+        }
+        "nano" => {
+            r#"Nano receiver (c52f), for office mice such as the M325 (read only): its HID++ interface (01). Linux's
+hid-logitech-dj drives it as a receiver for a mouse only, and the collections of a test report (issue #428) show
+no keyboard there, only the consumer keys and HID++."#
         }
         "g300" => {
             r#"Logitech G300 (read only): interface 1, which holds its profiles. It also has a keyboard collection,
@@ -173,7 +180,8 @@ fn rule(vendor_id: u16, product_id: u16, access: Access) -> Option<String> {
         Access::Whole => format!(r#"{start}, TAG+="uaccess""#),
         Access::ReceiverHidpp => {
             format!(
-                r#"KERNEL=="hidraw*", KERNELS=="0003:{vendor_id:04X}:{product_id:04X}.*", ENV{{ID_USB_INTERFACE_NUM}}=="02", TAG+="uaccess""#
+                r#"KERNEL=="hidraw*", KERNELS=="0003:{vendor_id:04X}:{product_id:04X}.*", ENV{{ID_USB_INTERFACE_NUM}}=="{:02}", TAG+="uaccess""#,
+                receiver::hidpp_interface(product_id)
             )
         }
         Access::Closed => return None,

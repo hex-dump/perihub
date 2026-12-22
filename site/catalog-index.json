@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 363,
-    "records": 394,
-    "usb_ids": 442,
+    "models": 364,
+    "records": 395,
+    "usb_ids": 443,
     "brands": 15
   },
   "models": [
@@ -6625,6 +6625,44 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-nano-receiver",
+      "brand": "Logitech",
+      "name": "Nano receiver",
+      "full_name": "Logitech Nano receiver",
+      "aliases": [
+        "Nanoreceiver"
+      ],
+      "kind": "receiver",
+      "family": "nano",
+      "page": "devices/logitech-nano-receiver.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c52f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c52f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "receiver_hidpp",
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]

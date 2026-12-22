@@ -180,6 +180,13 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     one of them runs.
   - Logitech devices PeriHub does not know behind a **LIGHTSPEED** receiver get the same page,
     read-only if they have onboard profiles (most gaming mice).
+- 👁 **The Nano receiver** (`046d:c52f`), sold with office mice such as the **M325** (wireless id `400a`,
+  [issue #428](https://github.com/hex-dump/perihub/issues/428)), is read only. A device paired with it gets the
+  same page as behind the receivers above: name, firmware, features and battery, and on an older mouse the sensor
+  resolution (0x2200) and the scroll wheel (0x2100). Nothing on it is changed, whatever it lists. The M325 has no
+  adjustable DPI (0x2201) and no onboard memory. Read on Windows by the fork of the tester who sent the reports;
+  not tried yet with an official build, and not on Linux, where PeriHub's udev rule opens the receiver's HID++
+  interface (1).
 - **On Linux PeriHub's udev rule does not open the Unifying receivers.** Linux puts them in DJ mode,
   where what is typed on the keyboards paired with them arrives on the same interface as HID++:
   opening it would let any program running as the user read that typing. The mouse page explains
