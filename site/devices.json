@@ -5668,13 +5668,17 @@
       "brand": "Corsair",
       "name": "HARPOON RGB",
       "kind": "mouse",
-      "level": "read_only",
+      "level": "supported",
       "page": "devices/corsair-harpoon-rgb.html",
       "usb_ids": [
         "1b1c:1b3c"
       ],
       "linux": {
         "kind": "whole"
+      },
+      "confirmed_by": {
+        "login": "itsABR4R",
+        "issue": 430
       }
     },
     {

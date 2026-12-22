@@ -807,3 +807,9 @@ Windows 只显示通用鼠标名称？<a href="%%ROOT%%usb-id-lookup.html">查�
 
 @6dae1af3 A key can work with its light off. [
 按键灯不亮时，按键仍有可能正常工作。更改配置前，先<a href="%%ROOT%%keyboard-tester.html">在浏览器中测试按键（英文）</a>。
+
+@d21f714f Why does the DPI of my G502 HERO change 
+为什么我的 G502 HERO 的 DPI 会变回去？
+
+@edc4fa8a The level in use and the default level o
+当前使用的档位和配置文件的默认档位可能不同，而 DPI Shift 键只在按住时改变档位。请设置默认档位并保存，然后重新连接鼠标进行检查。如果 DPI 只在启动游戏时改变，请检查自动切换配置文件的功能和游戏自身的设置。

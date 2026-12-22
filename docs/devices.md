@@ -405,10 +405,10 @@ the HID descriptor of #412, and facts in [ckb-next](https://github.com/ckb-next/
   the whole mouse.
 
 <!-- generated: table scimitar-rgb -->
-| Mouse | USB ID | Opened on Linux | Level |
-|---|---|---|---|
-| SCIMITAR RGB | `1b1c:1b1e` | whole mouse | ✅ Supported |
-| HARPOON RGB | `1b1c:1b3c` | whole mouse | 👁 Read-only |
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| SCIMITAR RGB | `1b1c:1b1e` | whole mouse |
+| HARPOON RGB | `1b1c:1b3c` | whole mouse |
 <!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)

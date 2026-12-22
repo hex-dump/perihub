@@ -13,8 +13,8 @@
       <div class="wrap">
 %%CRUMBS%%
         <h1>Mouse polling rate tester</h1>
-        <p class="lead">Estimate the rate of mouse events delivered to your browser while moving continuously inside the pad. This does not measure raw USB hardware polling directly.</p>
-        <p class="small tool-lang-note">Available in English. Runs locally. Touch and pen inputs are excluded. Use a real mouse for meaningful trials.</p>
+        <p class="lead">Move your mouse in circles for three seconds and see how many events per second reach the browser.</p>
+        <p class="small tool-lang-note">Runs in this tab. Touch and pen are left out.</p>
       </div>
     </section>
 
@@ -53,8 +53,8 @@
         </noscript>
 
         <dl class="metric-row" id="polling-metrics">
-          <div><dt>Estimated rate (browser)</dt><dd id="polling-hz">N/A</dd></div>
-          <div><dt>Median interval rate</dt><dd id="polling-median">N/A</dd></div>
+          <div><dt>Typical rate (median)</dt><dd id="polling-median">N/A</dd></div>
+          <div><dt>Average rate</dt><dd id="polling-hz">N/A</dd></div>
           <div><dt>Spread (p10 to p90)</dt><dd id="polling-spread">N/A</dd></div>
           <div><dt>Variability (CV)</dt><dd id="polling-cv">N/A</dd></div>
           <div><dt>Active duration</dt><dd id="polling-active-ms">0 ms</dd></div>
@@ -80,7 +80,9 @@
             <li>This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.</li>
           </ul>
           <h3>Why is my reading below 1000 Hz?</h3>
-          <p>Check the active connection first. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.</p>
+          <p>Compare the median with the setting of your mouse. A mouse sends nothing while it stands still, so every slow moment pulls the average down.</p>
+          <p>We tried this page with a wired G502 HERO in Chromium on Linux, for three seconds. It showed a median of 1000 Hz and an average of 921 Hz. The system itself received 920 events per second from the mouse in the same trial. Windows and other browsers have not been compared this way yet.</p>
+          <p>If the median is low too, check the active connection. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.</p>
           <p>Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.</p>
         </div>
         <div>

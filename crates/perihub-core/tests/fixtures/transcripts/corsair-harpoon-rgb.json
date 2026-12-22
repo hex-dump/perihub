@@ -1,0 +1,40 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b3c",
+    "name": "Corsair HARPOON RGB"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.17.0 on windows x86_64",
+  "source": "issue #430",
+  "notes": [
+    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report. Its `expect` holds only what the confirmation is about: add the values the tester confirmed (docs/replay.md)."
+  ],
+  "expect": {
+    "problem": null
+  },
+  "events": [
+    {"op":"descriptor","data":"06 c2 ff 09 04 a1 01 09 02 15 00 26 ff 00 75 08 95 40 81 02 09 04 15 00 26 ff 00 75 08 95 40 91 02 09 02 15 00 26 ff 00 75 08 95 40 b1 02 c0"},
+    {"op":"write","data":"00 0e 01","len":65},
+    {"op":"read","collection":"short","data":"0e 01 00 00 01 01 00 01 08 03 03 03 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 02 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 02 01 03 01 00 01 08 03 03 03 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 05 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 05 01 0f 01 00 01 08 03 03 03 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d0 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d0 01 00 fa 00 fa 00 ff 00 00 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d1 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d1 01 00 f4 01 f4 01 ff 00 00 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d2 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d2 01 00 e8 03 e8 03 ff ff ff 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d3 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d3 01 00 d0 07 d0 07 80 80 80 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d4 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d4 01 00 a0 0f a0 0f ff ff 00 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64},
+    {"op":"write","data":"00 0e 13 d5 01","len":65},
+    {"op":"read","collection":"short","data":"0e 13 d5 01 00 70 17 70 17 00 00 ff 1c 1b 3c 1b 01 01 01 30 c1 ff 40 00 00 00 01 01 00 00 00 01 00 01 00 6c dc 02","len":64}
+  ]
+}

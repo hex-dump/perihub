@@ -789,7 +789,7 @@ Werkzeuge
 <a href="%%ROOT%%tools.html">Alle Werkzeuge</a>
 
 @3125d180 USB ID lookup
-<a href="%%ROOT%%usb-id-lookup.html">USB-ID-Suche (EN)</a>
+<a href="%%ROOT%%usb-id-lookup.html">USB-ID-Suche</a>
 
 @1aa5d08a Mouse button tester
 <a href="%%ROOT%%mouse-button-tester.html">Maustasten-Test (EN)</a>
@@ -801,7 +801,352 @@ Werkzeuge
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Abfragerate-Test (EN)</a>
 
 @b00f88e3 Windows only shows a generic mouse n
-Windows zeigt nur einen allgemeinen Mausnamen an? <a href="%%ROOT%%usb-id-lookup.html">Hardware-ID nachschlagen (Englisch)</a>.
+Windows zeigt nur einen allgemeinen Mausnamen an? <a href="%%ROOT%%usb-id-lookup.html">Hardware-ID nachschlagen</a>.
 
 @6dae1af3 A key can work with its light off. [
 Eine Taste kann auch ohne Beleuchtung funktionieren. <a href="%%ROOT%%keyboard-tester.html">Teste sie im Browser (Englisch)</a>, bevor du das Profil änderst.
+
+@slug usb-id-lookup.html
+usb-id-suche.html
+
+@title usb-id-lookup.html
+USB-ID von Maus und Tastatur nachschlagen | PeriHub
+
+@description usb-id-lookup.html
+VID:PID oder Windows-Hardware-ID eingeben und sehen, welche Maus, Tastatur oder welcher Empfänger dahintersteckt und was PeriHub daran ändern kann.
+
+@36144809 Found {0} different IDs ({1}). Search on
+{0} verschiedene IDs gefunden ({1}). Suche immer nur nach einer ID.
+
+@46621568 
+Bluetooth-ID
+
+@70440046 
+Hinweise (Englisch)
+
+@82770226 An ID missing from this catalog does not
+Fehlt eine ID in dieser Liste, heißt das nicht, dass dein Gerät inkompatibel ist. PeriHub führt nur IDs auf, die der aktuelle Quellcode schon erkennt.
+
+@86797644 
+Das heißt nicht, dass das Gerät inkompatibel ist. Es kann in der Liste fehlen, über einen Funkempfänger verbunden sein oder eine andere Hardware-Revision haben.
+
+@91582680 Search the full device catalog by name
+<a href="%%ROOT%%#devices">Vollständige Geräteliste nach Namen durchsuchen (Englisch)</a>
+
+@d21f714f Why does the DPI of my G502 HERO change 
+Warum ändert sich der DPI-Wert meiner G502 HERO wieder?
+
+@edc4fa8a The level in use and the default level o
+Die gerade aktive Stufe und die Standardstufe des Profils können sich unterscheiden, und die DPI-Shift-Taste ändert die Stufe nur, solange du sie hältst. Lege die Standardstufe fest, speichere sie und schließe die Maus zur Kontrolle neu an. Ändert sich der DPI-Wert nur beim Start eines Spiels, prüfe den automatischen Profilwechsel und die Einstellungen des Spiels.
+
+@c766e665 Breadcrumb
+Brotkrumen-Navigation
+
+@969f3380 USB ID lookup
+<span aria-current="page">USB-ID-Suche</span>
+
+@e39fa1be USB ID lookup
+USB-ID-Suche
+
+@04e0624e Enter an ID such as 046d:c08b to find a 
+Gib eine ID wie <code>046d:c08b</code> ein, um ein Gerät zu finden und zu sehen, was du daran ändern kannst.
+
+@91c51f58 The lookup runs in your browser. Leave o
+Die Suche läuft in deinem Browser. Lass Seriennummern weg.
+
+@c6b58024 Check a USB or hardware ID
+Eine USB- oder Hardware-ID prüfen
+
+@47afd215 Hardware ID or VID:PID
+Hardware-ID oder VID:PID
+
+@b5e6b393 046d:c08b, VID_046D&amp;PID_C08B, or USB
+046d:c08b, VID_046D&amp;PID_C08B oder USB\VID_046D&amp;PID_C08B&amp;MI_01
+
+@8df05f2f Check ID
+ID prüfen
+
+@719ea396 Clear
+Leeren
+
+@f504705e Accepted: 046d:c08b, 046DC08B, VID_046D&
+Möglich sind <code>046d:c08b</code>, <code>046DC08B</code>, <code>VID_046D&amp;PID_C08B</code>, ganze Zeichenfolgen mit <code>USB\</code> oder <code>HID\</code> samt <code>MI</code>/<code>REV</code> und eine vierstellige Produkt-ID. Verwendet wird nur das Paar aus Hersteller und Produkt.
+
+@f97f3925 Example IDs
+Beispiel-IDs
+
+@102acb4e Try:
+Zum Ausprobieren:
+
+@200b40eb 046d:c08b (G502 HERO)
+046d:c08b (G502 HERO)
+
+@e2c0203c VID_1038&amp;PID_1622 (Apex 3 TKL)
+VID_1038&amp;PID_1622 (Apex 3 TKL)
+
+@959b7ec2 046d:c539 (shared receiver)
+046d:c539 (gemeinsamer Empfänger)
+
+@4f28395c 046d:b024 (G604 Bluetooth)
+046d:b024 (G604 Bluetooth)
+
+@9dd7e06c JavaScript is disabled. Interactive ID p
+<b>JavaScript ist deaktiviert.</b> Die Suche braucht JavaScript. Alle Modelle und USB-IDs findest du auch in der <a href="%%ROOT%%#devices">vollständigen Geräteliste</a> und unter <a href="%%ROOT%%help-test.html">Tester gesucht</a> (beide auf Englisch).
+
+@f047a5f4 Where to find your USB ID
+So findest du die USB-ID
+
+@e223ee52 Windows: Open Device Manager, select the
+<b>Windows:</b> Öffne den Geräte-Manager, wähle das Gerät aus, öffne „Eigenschaften“, dann „Details“, und wähle <b>Hardware-IDs</b>. Suche nach <code>VID_xxxx&amp;PID_xxxx</code>.
+
+@1d2b9a0b Linux: Run lsusb in a terminal and copy 
+<b>Linux:</b> Führe <code>lsusb</code> in einem Terminal aus und kopiere die vier Zeichen vor und nach dem Doppelpunkt, zum Beispiel <code>046d:c08b</code>.
+
+@ff1d0715 Wireless receivers: A receiver ID only i
+<b>Funkempfänger:</b> Die ID eines Empfängers steht nur für den USB-Stick, nicht für die Maus oder Tastatur, die damit verbunden ist.
+
+@c3c62160 Windows only shows “HID-compliant mouse”
+Windows zeigt nur „HID-konforme Maus“ an
+
+@2f8fd494 Look under Mice and other pointing devic
+Sieh unter <b>Mäuse und andere Zeigegeräte</b> oder <b>Eingabegeräte (Human Interface Devices)</b> nach. In <code>HID\VID_046D&amp;PID_C08B&amp;MI_00</code> stehen die vier Zeichen nach VID für den Hersteller und die vier nach PID für das Produkt. Mit <b>046d:c08b</b> findest du die kabelgebundene G502 HERO.
+
+@d9bb92f9 Leave out serial numbers and the rest of
+Lass Seriennummern und den Rest des Gerätepfads weg. Erscheinen mehrere Modelle, vergleiche den Namen auf der Unterseite mit den Treffern. Über Bluetooth kann das Gerät eine andere ID haben.
+
+@2256cc6e Related links
+Weitere Seiten
+
+@64bc0b74 Logitech onboard memory without G HUB
+<a href="%%ROOT%%logitech-onboard-memory.html">Logitech-Onboard-Speicher ohne G HUB (Englisch)</a>
+
+@9b2e1236 Help test a device or report an issue
+<a href="%%ROOT%%help-test.html">Ein Gerät testen oder ein Problem melden (Englisch)</a>
+
+@045fa1c3 Request support for an unlisted ID on Gi
+<a href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml">Unterstützung für eine fehlende ID auf GitHub anfragen</a>
+
+@beb938bc All browser tools · Download PeriHub
+<a href="%%ROOT%%tools.html">Alle Browser-Tools (Englisch)</a> · <a href="%%ROOT%%#download">PeriHub herunterladen</a>
+
+@da6d300c Interface {0}, opened by default
+Schnittstelle {0}, standardmäßig geöffnet
+
+@9ed40166 Interface {0}, not opened by default
+Schnittstelle {0}, standardmäßig nicht geöffnet
+
+@46920d16 Receiver HID++ interface, opened by defa
+HID++-Schnittstelle des Empfängers, standardmäßig geöffnet
+
+@a0afc2d9 Receiver HID++ interface, not opened by 
+HID++-Schnittstelle des Empfängers, standardmäßig nicht geöffnet
+
+@b7a257c5 Whole device node, opened by default
+Ganzer Geräteknoten, standardmäßig geöffnet
+
+@600b6ccd Whole device node, not opened by default
+Ganzer Geräteknoten, standardmäßig nicht geöffnet
+
+@74e92329 Not opened by default on Linux
+Unter Linux standardmäßig nicht geöffnet
+
+@0bc180bb Enter a hardware ID or model name
+Gib eine Hardware-ID oder einen Modellnamen ein
+
+@076246e2 Paste a VID:PID pair, a Windows hardware
+Füge ein VID:PID-Paar, eine Windows-Hardware-ID, eine vierstellige Produkt-ID oder einen Gerätenamen ein.
+
+@243ba4b2 Multiple different hardware IDs found
+Mehrere verschiedene Hardware-IDs gefunden
+
+@150bc54c Hardwar
+Die Hardware-ID scheint unvollständig zu sein
+
+@28a22463 
+Gib eine VID und eine PID mit je vier Zeichen ein (zum Beispiel 046d:c08b).
+
+@e158b1b2 
+Format der Hardware-ID nicht erkannt
+
+@ef2f05f9 
+VID und PID bestehen aus je vier Hexadezimalzeichen (0-9, a-f).
+
+@91067f86 
+Nicht in der aktuellen Liste gefunden
+
+@7fa782fe 
+1 Treffer für {0}
+
+@2da61ad8 
+{0} Treffer für {1}
+
+@78a02fe4 
+1 Treffer für die Produkt-ID {0}
+
+@febac067 
+{0} Treffer für die Produkt-ID {1}
+
+@3e78a7cc 
+1 Treffer
+
+@fec4113a 
+{0} Treffer
+
+@f581a1c0 
+Geräte nach Namen suchen
+
+@a422edf6 
+Unterstützung für ein Gerät anfragen
+
+@be5039c8 
+ID eines Funkempfängers
+
+@533e40b6 
+Diese USB-ID steht für den Funkempfänger, nicht für die verbundene Maus oder Tastatur. Öffne die Seite des Empfängers oder suche zusätzlich nach dem Namen deiner Maus oder Tastatur.
+
+@05e88460 
+Mehrfach verwendete ID
+
+@e9db79e1 
+Gefundene ID
+
+@6512ee15 
+Verbindung
+
+@e2aa9e6b 
+Zugriff unter Linux
+
+@94201b3a 
+Issue #{0}
+
+@e0857f66 
+Bestätigt durch
+
+@7889163c 
+Hardwaretest des Entwicklers
+
+@5dc5790e 
+Passende Varianten dieses Modells:
+
+@fe9a2659 
+Erkannte ID: {0}
+
+@8461cefe 
+Schnittstelle: MI_{0}
+
+@95a1e5ee 
+Revision: REV_{0}
+
+@52b91e3a 
+Auf dieser Seite fehlen die Daten der Geräteliste.
+
+@4e18842b 
+Das Format der Geräteliste konnte nicht gelesen werden.
+
+@97894e11 
+Die Daten der Geräteliste konnten nicht verarbeitet werden.
+
+@5807c9c3 
+Suche nicht verfügbar
+
+@c9be2461 
+Mehrere Hersteller verwenden diese vierstellige ID
+
+@a55eb43b 
+Mehrfach verwendete Hardware-ID
+
+@09716c44 
+USB
+
+@1da1ed0b 
+LIGHTSPEED-Empfänger
+
+@c3b41488 
+Bluetooth
+
+@8ebbd6c9 
+USB-ID
+
+@e1edf02d 
+LIGHTSPEED-Funk-ID
+
+@47ee8579 
+Treffer im Namen
+
+@573dd2c2 
+Maus
+
+@6662c40b 
+Tastatur
+
+@8434c52b 
+Empfänger
+
+@0bf8509b 
+Unterstützt
+
+@e92be44e 
+Abhängig vom Speicherformat
+
+@b718f8c3 
+Experimentell
+
+@9b19a5a2 
+Nur Lesen
+
+@f7325e61 
+Erkannt
+
+@deadb810 
+Die VID braucht vier Hexadezimalzeichen (zum Beispiel VID_046D).
+
+@5e92d2c9 
+Die VID enthält ungültige Zeichen oder ist länger als vier Zeichen.
+
+@a3160114 
+Die PID braucht vier Hexadezimalzeichen (zum Beispiel PID_C08B).
+
+@fb1fa8d4 
+Die PID enthält ungültige Zeichen oder ist länger als vier Zeichen.
+
+@bfa1e34b 
+In der Hardware-ID fehlen VID und PID (erwartet: VID_xxxx&PID_yyyy).
+
+@dd0a24a4 
+Die PID fehlt. Gib VID und PID ein (zum Beispiel 046d:c08b oder VID_046D&PID_C08B).
+
+@caa8d7e9 
+Die VID fehlt. Gib VID und PID ein (zum Beispiel 046d:c08b oder VID_046D&PID_C08B).
+
+@b520b8ef 
+Dieses Präfix wird nicht unterstützt. Gib eine ID mit USB\ oder HID\ oder ein VID:PID-Paar ein.
+
+@b558a311 
+Die Hardware-ID ist unvollständig. Gib ein ganzes VID:PID-Paar ein (zum Beispiel 046d:c08b).
+
+@fc8fe9f6 
+Erwartet wird ein einziges VID:PID-Paar mit einem Doppelpunkt (zum Beispiel 046d:c08b).
+
+@dc5b6f62 
+Gib eine VID und eine PID mit je vier Zeichen ein (zum Beispiel 046d:c08b).
+
+@4177fb5a 
+Gib VID und PID ein (zum Beispiel 046d:c08b).
+
+@f0b25881 
+VID und PID brauchen je genau vier Hexadezimalzeichen (zum Beispiel 046d:c08b).
+
+@9306d668 
+VID und PID müssen aus genau vier Hexadezimalzeichen bestehen (0-9, a-f).
+
+@173306b6 
+Die USB-ID eines Funkempfängers steht für den Empfänger selbst, nicht für die damit verbundene Maus oder Tastatur.
+
+@7dbd0ec5 
+Diese vierstellige Produkt-ID kommt bei mehreren Herstellern vor. Gib das ganze VID:PID-Paar ein, um sie zu unterscheiden.
+
+@0f668608 
+Diese Hardware-ID passt zu mehr als einem Eintrag der Liste.
+
+@5092aed7 
+Diese Hardware-ID ist in der Geräteliste als mehrfach verwendet markiert.

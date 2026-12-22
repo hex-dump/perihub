@@ -78,7 +78,7 @@
         "title": "Change G502 HERO DPI without G HUB",
         "steps": [
           "Connect the wired G502 HERO, quit G HUB and select the active onboard profile in PeriHub. Release the DPI Shift button and note the current DPI and the default level. The two can differ.",
-          "Choose a DPI level, adjust it and select Save to memory. If PeriHub offers a timed undo, test the change before keeping it.",
+          "Choose a DPI level, adjust it and select Save to mouse. If PeriHub offers a timed undo, test the change before keeping it.",
           "Quit PeriHub from the system tray and reconnect the mouse. Check the starting sensitivity, then reopen the same profile and compare the saved level. If sensitivity changes only when a game opens, check automatic profile switching and the game settings. To undo the test, save the original value."
         ]
       },
