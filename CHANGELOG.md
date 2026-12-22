@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- **Logitech Nano receiver (`046d:c52f`) and the Wireless Mouse M325, read-only** ([#425](https://github.com/hex-dump/perihub/issues/425), [#426](https://github.com/hex-dump/perihub/issues/426), [#428](https://github.com/hex-dump/perihub/issues/428)): the mouse paired with it gets a page with its name, firmware, features and battery, the sensor resolution (HID++ `0x2200`, 800 DPI on the M325) and the scroll wheel (`0x2100`), and a test report. Nothing on a device behind this receiver is changed. Added from the reporter's test reports, made with their fork of PeriHub on Windows, and public sources (Solaar, facts only; the Linux kernel's `hid-logitech-dj`); no code from the fork. Not tried with an official build yet, and not on Linux. See `docs/protocols/logitech-mouse-controls.md`.
+
 ## 0.17.0 — 2026-12-21
 
 PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.
