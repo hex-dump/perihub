@@ -18,7 +18,9 @@ Only where closing is surely right (closable()), else it gets the reminder at mo
   - it has the label "waiting for reporter" (the maintainer's question put it on, and an answer takes it off);
   - every label is one of SAFE_LABELS (device request, test report, needs captures, mouse, brand: X...):
     "ready to add", "needs maintainer", "keep open", packaging, bugs and the rest mean work on our side;
-  - no open pull request and no test/* branch names it: a test build or a fix is waiting for it.
+  - no open pull request and no test/* branch names it: a test build or a fix is waiting for it. A branch counts until a
+    release newer than its commit is announced on the issue (the comment of notify.py): a pull request is squashed into
+    main, so the commits of its test branch never are on main, and the branch stays until the issue is closed.
 The triage bot's own requests count as such a request too: for a test report that arrived empty (its comment has the
 marker EMPTY_REPORT), and the question it asks the author of a request for a device with no settings channel (which
 program changes its settings: the marker ASKS_AUTHOR).
@@ -57,6 +59,8 @@ EMPTY_REPORT = "<!-- perihub-empty-report -->"
 ASKS_AUTHOR = "<!-- perihub-asks-author -->"
 # The automatic comments that ask the author something.
 BOT_ASKS = (EMPTY_REPORT, ASKS_AUTHOR)
+# The comment of a release on the issues it answers (tools/notify.py).
+RELEASED = "<!-- perihub-release:"
 # The first line of the app's report: an issue whose text has it (added by editing) is not waiting for it any more.
 HAS_REPORT = re.compile(r"^\s*PeriHub \d+\.\d+\.\d+\S* on \S+", re.M)
 # In a reminder that told the author the issue would be closed: only such a reminder lets it close.
@@ -126,27 +130,41 @@ def decide(issue: dict, comments: list[dict], now: datetime, linked: set[int]) -
     return None
 
 
-def linked_issues() -> set[int]:
-    """The issues an open pull request names (title or text), or a commit of a test/* branch that is not on main
-    names in a "Test: #N" line: work that waits for them."""
+def released_since(comments: list[dict], built: datetime) -> bool:
+    """Whether a release was announced on the issue after a commit of its test branch was made."""
+    return any(c["user"]["login"] in BOTS and RELEASED in c["body"] and when(c["created_at"]) > built for c in comments)
+
+
+def waited_for(number: int, comments: list[dict], pulls: set[int], builds: dict[int, datetime]) -> set[int]:
+    """The issue's own number if an open pull request or a test build not released yet waits for it, else nothing."""
+    held = number in pulls or (number in builds and not released_since(comments, builds[number]))
+    return {number} if held else set()
+
+
+def linked_issues() -> tuple[set[int], dict[int, datetime]]:
+    """The issues an open pull request names (title or text), and those a commit of a test/* branch that is not on main
+    names in a "Test: #N" line, with the date of the newest such commit: work that waits for them."""
     found: set[int] = set()
+    builds: dict[int, datetime] = {}
     for pr in gh_list(f"repos/{REPO}/pulls?state=open&per_page=100"):
         found |= {int(n) for n in re.findall(r"#(\d{1,6})\b", f"{pr['title']} {pr.get('body') or ''}")}
     refs = gh_list(f"repos/{REPO}/git/matching-refs/heads/test/")
     for ref in refs:
         branch = ref["ref"].removeprefix("refs/heads/")
         out = subprocess.run(
-            ["gh", "api", f"repos/{REPO}/compare/main...{branch}", "--jq", ".commits[].commit.message"],
+            ["gh", "api", f"repos/{REPO}/compare/main...{branch}", "--jq",
+             ".commits[].commit | {date: .committer.date, message}"],
             capture_output=True, text=True,
         )
         if out.returncode != 0:
             # Unknown: the issues of this branch cannot be told apart, so nothing is closed today.
             raise SystemExit(f"cannot compare {branch} with main: nothing is closed")
-        for line in out.stdout.splitlines():
-            m = re.fullmatch(r"\s*Tests?:\s*(#\d{1,6}(?:\s*,\s*#\d{1,6})*)\s*", line, re.I)
-            if m:
-                found |= {int(n) for n in re.findall(r"\d+", m.group(1))}
-    return found
+        for commit in (json.loads(line) for line in out.stdout.splitlines() if line.strip()):
+            for line in commit["message"].splitlines():
+                m = re.fullmatch(r"\s*Tests?:\s*(#\d{1,6}(?:\s*,\s*#\d{1,6})*)\s*", line, re.I)
+                for n in map(int, re.findall(r"\d+", m.group(1)) if m else ()):
+                    builds[n] = max(when(commit["date"]), builds.get(n, when(commit["date"])))
+    return found, builds
 
 
 def reminder(issue: dict, closes: bool) -> str:
@@ -181,11 +199,12 @@ def run(cmd: list[str], apply: bool) -> None:
 def main() -> None:
     apply = sys.argv[1:] == ["--apply"]
     now = datetime.now(timezone.utc)
-    linked = linked_issues()
+    pulls, builds = linked_issues()
     for issue in gh_list(f"repos/{REPO}/issues?state=open&per_page=100"):
         if "pull_request" in issue:
             continue
         comments = gh_list(f"repos/{REPO}/issues/{issue['number']}/comments?per_page=100")
+        linked = waited_for(issue["number"], comments, pulls, builds)
         action = decide(issue, comments, now, linked)
         n = str(issue["number"])
         if action == "remind":
