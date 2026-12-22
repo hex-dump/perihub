@@ -1073,8 +1073,10 @@ impl MouseTask {
                 }
             }
         }
-        // Macros of this profile that are new or changed.
+        // Macros of this profile that are new or changed, and whether one replaces a macro whose
+        // sectors stay in use until this save is finished.
         let mut new = Vec::new();
+        let mut replaces = false;
         for action in settings.buttons.iter_mut().chain(settings.gshift_buttons.iter_mut()) {
             let ButtonAction::Macro { sector, offset, content } = action else { continue };
             let current = existing.iter().find(|(address, _)| *address == (*sector, *offset));
@@ -1092,7 +1094,10 @@ impl MouseTask {
                     // The same macro on another button or profile is shared, not written twice.
                     match existing.iter().find(|(_, old)| old.as_ref() == Some(&*content)) {
                         Some((address, _)) => (*sector, *offset) = *address,
-                        None => new.push(action),
+                        None => {
+                            replaces |= current.is_some();
+                            new.push(action)
+                        }
                     }
                 }
             }
@@ -1114,7 +1119,12 @@ impl MouseTask {
             let address = match placed.iter().find(|(m, _)| m == content) {
                 Some((_, address)) => *address,
                 None => {
-                    let address = packer.place(content)?;
+                    let address = packer.place(content).map_err(|e| {
+                        if !replaces {
+                            return e;
+                        }
+                        Error::Invalid("the mouse has no room for the changed macro next to the one it replaces, which is kept until the save is finished. Nothing was saved. Export the macro to a file, give its button another function and save, then import the macro and save again".into())
+                    })?;
                     placed.push((content.clone(), address));
                     address
                 }
@@ -4199,6 +4209,35 @@ mod tests {
         let saved = task.save_profile(2, &with_macro(&state, 2, recorded)).unwrap();
         let ButtonAction::Macro { content, .. } = &saved.profiles[1].settings.buttons[5] else { panic!("no macro") };
         assert_eq!(content.as_ref(), Some(&limited));
+        task.keep_changes();
+        forget_test_files();
+    }
+
+    /// Replacing a macro writes the new one next to it, so a long one may not fit until it is taken off.
+    #[test]
+    fn a_changed_macro_without_room_next_to_the_old_one_says_what_to_do() {
+        use crate::hidpp::macros::MacroStep;
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        // Too long by itself: shorter macros are the answer.
+        let mut endless = typing(1);
+        endless.press.extend(vec![MacroStep::Delay { ms: 1 }; 1000]);
+        let error = task.save_profile(2, &with_macro(&state, 2, endless)).unwrap_err().to_string();
+        assert!(error.contains("make the macros shorter"), "{error}");
+
+        // 1531 bytes: seven of the ten free sectors.
+        let saved = task.save_profile(2, &with_macro(&state, 2, typing(255))).unwrap();
+        let mut settings = saved.profiles[1].settings.clone();
+        let ButtonAction::Macro { content: Some(content), .. } = &mut settings.buttons[5] else { panic!("no macro") };
+        content.press.push(MacroStep::Delay { ms: 1 });
+        sim.lock().unwrap().written.clear();
+        let error = task.save_profile(2, &settings).unwrap_err().to_string();
+        assert!(error.contains("next to the one it replaces"), "{error}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // What the message says works.
+        task.save_profile(2, &state.profiles[1].settings).unwrap();
+        task.save_profile(2, &settings).unwrap();
         task.keep_changes();
         forget_test_files();
     }
