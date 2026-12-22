@@ -98,6 +98,11 @@ TESTED_ON = {
 # translations. Search results cut a title after about 65 characters and a description after about 160: the build stops
 # past that (check_snippet).
 ARTICLES = {
+    "field-reports.html": (
+        "Mouse profile saves and undo: three Windows tests | PeriHub",
+        "See what owners verified on a Logitech G305, G604 and Corsair SCIMITAR RGB. "
+        "Compare DPI after reconnecting, Bluetooth writes and timed undo.",
+    ),
     "g-hub-alternative.html": (
         "G HUB Alternative for Windows and Linux | PeriHub",
         "Set DPI and remap buttons on a Logitech G502 HERO without G HUB. PeriHub saves the profile on the mouse. Free and open source for Windows and Linux.",

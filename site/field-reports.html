@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="guide" tabindex="-1">
+    <header class="guide-head">
+      <div class="wrap">
+        <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="help-test.html">Device testing</a></p>
+        <h1>What happens after you save a mouse profile?</h1>
+        <p class="lead">After reconnecting a G305, its owner read back the same 850 DPI they had just saved. Two other owners tested different parts of the process, from writing over Bluetooth to undoing a DPI change.</p>
+        <p class="guide-stamp">Three Windows reports · Reviewed 22 December 2026</p>
+      </div>
+    </header>
+
+    <div class="wrap guide-body">
+      <nav class="guide-toc" aria-label="On this page">
+        <p>Field reports</p>
+        <ol>
+          <li><a href="#g305">G305 · Reconnecting</a></li>
+          <li><a href="#g604">G604 · Bluetooth</a></li>
+          <li><a href="#scimitar">SCIMITAR RGB · Undo</a></li>
+          <li><a href="#contribute">Share a result</a></li>
+        </ol>
+      </nav>
+      <article class="guide-text">
+        <section id="g305">
+          <h2>G305 · Did the mouse keep the new DPI?</h2>
+          <p>With PeriHub 0.15.0, a G305 owner ran into a save failure. The LIGHTSPEED receiver reported an 8 ms interval while the profile already held 1 ms. <a href="https://github.com/hex-dump/perihub/pull/388">The fix</a> let PeriHub keep that value and handle unused macro storage during backup.</p>
+          <p>The owner repeated the test with <b>PeriHub 0.17.0</b>. All five checks passed on that mouse.</p>
+          <ol class="steps">
+            <li>Write a temporary value and read back <b>850 DPI</b>.</li>
+            <li>Find the mouse again after reconnection.</li>
+            <li>Read back <b>850 DPI</b> after reconnecting.</li>
+            <li>Restore the original <b>800 DPI</b> and verify it.</li>
+            <li>Check that timed undo also returns the mouse to <b>800 DPI</b>.</li>
+          </ol>
+          <p>The result covers this Windows setup and memory format. On another G305, check the reported format before saving.</p>
+          <p><a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Read the five checks</a> · <a href="devices/logitech-g305.html#setup">G305 setup</a></p>
+        </section>
+
+        <section id="g604">
+          <h2>G604 · Could the owner save over Bluetooth?</h2>
+          <p>The owner connected a G604 to Windows without its LIGHTSPEED receiver. In a single PeriHub 0.13.0 session the mouse accepted <b>72 of 72 writes</b>. The owner confirmed that the settings took effect.</p>
+          <p>Bluetooth still limited the mouse to about 133 Hz, even with 1000 Hz selected in the profile. The test did not cover enabling or disabling profiles. Bluetooth saves still use the experimental safeguards.</p>
+          <p><a href="https://github.com/hex-dump/perihub/issues/43#issuecomment-7659498595">Read the Bluetooth findings</a> · <a href="devices/logitech-g604.html#setup">G604 setup</a></p>
+        </section>
+
+        <section id="scimitar">
+          <h2>SCIMITAR RGB · Could the owner undo a change?</h2>
+          <p>On the original wired SCIMITAR RGB, PeriHub 0.14.0 read back <b>900 DPI</b> after writing the test value. Both manual restoration and timed undo returned the mouse to <b>800 DPI</b>.</p>
+          <p>The owner completed these checks in one session. We still need a separate reconnect test to say whether the new DPI survives unplugging the mouse.</p>
+          <p><a href="https://github.com/hex-dump/perihub/issues/320">Read the DPI report</a> · <a href="devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB setup</a></p>
+        </section>
+
+        <section id="contribute">
+          <h2>Share a result from your device</h2>
+          <p>Open <b>Test my device</b> in PeriHub. You can skip the optional save test. Include the model, connection, operating system and app version. Review your report and remove personal details and serial numbers before posting.</p>
+          <p><a href="help-test.html#report-paths">Choose a report form</a> · <a href="%%ROOT%%#devices">Check your model</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <!--include footer-->
+</body>
+</html>
