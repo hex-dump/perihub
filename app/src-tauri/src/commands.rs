@@ -792,9 +792,21 @@ pub async fn corsair_set_lighting(app: AppHandle, product_id: u16, color: Rgb) -
 /// The user checked that the mouse still works: the core stops counting down to give it back. `false`: it was
 /// given back already.
 #[tauri::command]
-pub async fn corsair_keep_lighting(state: State<'_, AppState>, product_id: u16) -> CmdResult<bool> {
-    let manager = state.manager.clone();
-    blocking(move || manager.corsair(product_id)?.call(|m| Ok(m.keep_lighting()))).await
+pub async fn corsair_keep_lighting(app: AppHandle, product_id: u16) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let kept = blocking(move || {
+        let (kept, info) = manager.corsair(product_id)?.call(|m| Ok((m.keep_lighting(), m.info())))?;
+        if !kept {
+            manager.corsair_changed(&info);
+        }
+        Ok(kept)
+    })
+    .await?;
+    // The device turned the lighting off by itself: the status still shows it on.
+    if !kept {
+        corsair_changed(&app);
+    }
+    Ok(kept)
 }
 
 #[tauri::command]

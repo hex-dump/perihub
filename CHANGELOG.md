@@ -9,6 +9,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### Fixed
 - **A new macro on a Logitech mouse** is no longer written over part of another one when the mouse stops answering for a moment during the save: the save stops and nothing is written. A macro that PeriHub cannot read to its end, such as one of another program, counts as using memory PeriHub does not know: saving a new macro is refused until that macro is taken off its button.
 - **Two devices of the same model** no longer share the undo of an experimental change. A change left neither kept nor undone, because PeriHub closed or the device was unplugged, is now undone only on the device it was made on, and changing the other one does not lose it. A Logitech mouse is recognized by its unit id on its cable, behind its receiver and over Bluetooth, and other devices by their serial number; two devices of one model that give neither still cannot be told apart. A change left pending by an earlier version is not undone by itself on a device that can be recognized: use Backups….
+- **Keep changes** after an experimental save: the time to answer starts when the save is finished. PeriHub counted from its start while the window counted from its end, so a slow save could be undone with the question still open, and "Keep changes" then said nothing. If the change was undone before the answer came, the page now says so and shows what the device has.
 
 ## 0.17.0 — 2026-12-21
 

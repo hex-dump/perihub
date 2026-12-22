@@ -29,6 +29,7 @@ export default {
   "dialogs.keep.checkDefault": "bougez-la, cliquez, essayez les boutons modifiés",
   "dialogs.keep.undoNow": "Annuler maintenant",
   "dialogs.keep.keep": "Garder les modifications",
+  "dialogs.keep.late": "La modification n’a pas pu être gardée : PeriHub avait déjà commencé à l’annuler. La page montre maintenant ce que contient l’appareil.",
   "dialogs.warranty.title": "Aucune garantie. Vous l'utilisez à vos risques.",
   "dialogs.warranty.body": "Cette fonction n'a jamais été testée sur la {device}. PeriHub est un logiciel libre fourni « en l'état », sans aucune garantie, comme l'indique sa licence. Si vous l'activez, vous êtes seul responsable de ce qui arrive : l'auteur de PeriHub décline toute responsabilité pour tout dommage, dysfonctionnement ou perte, concernant la {device}, d'autres appareils, vos données ou quoi que ce soit d'autre. Si vous n'êtes pas prêt à prendre ce risque, appuyez sur Annuler.",
   "dialogs.warranty.accept": "J'ai lu ceci. J'utilise cette fonction expérimentale à mes risques, et l'auteur de PeriHub n'est responsable d'aucun dommage.",

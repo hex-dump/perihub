@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.corsairSetLighting.mockImplementation(async (color: string) => ({ ...info, lighting: color }));
   api.corsairLightingOff.mockResolvedValue(undefined);
-  api.corsairKeepLighting.mockResolvedValue(undefined);
+  api.corsairKeepLighting.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -99,6 +99,19 @@ describe("a Corsair mouse", () => {
     await wait(20_000);
     expect(api.corsairKeepLighting).toHaveBeenCalledOnce();
     expect(api.corsairLightingOff).not.toHaveBeenCalled();
+  });
+
+  it("says so when the lighting was turned off before it was kept", async () => {
+    api.corsairKeepLighting.mockResolvedValue(false);
+    const page = render(CorsairDevice, { props: { info, error: null } });
+    await fireEvent.click(screen.getByRole("button", { name: "Try experimental lighting…" }));
+    await fireEvent.click(screen.getByRole("checkbox"));
+    await fireEvent.click(screen.getByRole("button", { name: "Turn on for this session" }));
+    await wait(0);
+    await page.rerender({ info: { ...info, lighting: "#ff6a00" }, error: null });
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
   });
 
   it("offers no lighting on a mouse without LEDs", () => {

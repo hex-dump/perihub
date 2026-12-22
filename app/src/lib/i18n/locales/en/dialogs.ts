@@ -29,6 +29,7 @@ export default {
   "dialogs.keep.checkDefault": "move it, click, try the buttons you changed",
   "dialogs.keep.undoNow": "Undo now",
   "dialogs.keep.keep": "Keep changes",
+  "dialogs.keep.late": "The change could not be kept: PeriHub had already started to undo it. The page now shows what the device has.",
   "dialogs.warranty.title": "No warranty. You use this at your own risk.",
   "dialogs.warranty.body": "This feature has never been tested on the {device}. PeriHub is free software provided \"as is\", without any warranty, as its license says. If you turn it on, you alone are responsible for what happens: the author of PeriHub accepts no responsibility for any damage, malfunction or loss, to the {device}, to other devices, to your data or to anything else. If you are not willing to take that risk, press Cancel.",
   "dialogs.warranty.accept": "I have read this. I use this experimental feature at my own risk, and the author of PeriHub is not responsible for any damage.",

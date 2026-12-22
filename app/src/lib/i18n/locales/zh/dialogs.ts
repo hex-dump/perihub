@@ -29,6 +29,7 @@ export default {
   "dialogs.keep.checkDefault": "移动它、点击、试试你改过的按键",
   "dialogs.keep.undoNow": "立即撤销",
   "dialogs.keep.keep": "保留更改",
+  "dialogs.keep.late": "未能保留更改：PeriHub 已经开始撤销它。页面现在显示设备中的实际内容。",
   "dialogs.warranty.title": "无任何担保。使用风险由你自行承担。",
   "dialogs.warranty.body": "此功能从未在 {device} 上测试过。PeriHub 是免费软件，按许可证所述以“原样”提供，不附带任何担保。如果你开启此功能，所发生的一切由你独自负责：PeriHub 的作者对 {device}、其他设备、你的数据或任何其他方面造成的任何损坏、故障或损失概不负责。如果你不愿意承担这一风险，请按“取消”。",
   "dialogs.warranty.accept": "我已阅读。我自行承担使用此实验性功能的风险，PeriHub 的作者不对任何损坏负责。",

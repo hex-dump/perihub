@@ -29,6 +29,7 @@ export default {
   "dialogs.keep.checkDefault": "porusz nią, kliknij, wypróbuj zmienione przyciski",
   "dialogs.keep.undoNow": "Cofnij teraz",
   "dialogs.keep.keep": "Zachowaj zmiany",
+  "dialogs.keep.late": "Nie udało się zachować zmiany: PeriHub już zaczął ją cofać. Strona pokazuje teraz to, co jest w urządzeniu.",
   "dialogs.warranty.title": "Bez gwarancji. Używasz tego na własne ryzyko.",
   "dialogs.warranty.body": "Ta funkcja nigdy nie była testowana na urządzeniu {device}. PeriHub to wolne oprogramowanie dostarczane „tak jak jest”, bez żadnej gwarancji, zgodnie ze swoją licencją. Jeśli ją włączysz, tylko ty odpowiadasz za skutki: autor PeriHub nie ponosi odpowiedzialności za żadne szkody, awarie ani straty, w urządzeniu {device}, w innych urządzeniach, w twoich danych ani w czymkolwiek innym. Jeśli nie chcesz podejmować takiego ryzyka, naciśnij Anuluj.",
   "dialogs.warranty.accept": "Przeczytałem(-am) to. Używam tej funkcji eksperymentalnej na własne ryzyko, a autor PeriHub nie odpowiada za żadne szkody.",

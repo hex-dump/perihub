@@ -59,7 +59,8 @@
   async function keep() {
     confirmWorks = false;
     try {
-      await api.corsairKeepLighting(info!.product_id);
+      // The status that comes with the answer shows the lighting off.
+      if (!(await api.corsairKeepLighting(info!.product_id))) error = t("dialogs.keep.late");
     } catch (e) {
       error = t("devices.corsair.keepFailed", { error: errorText(e) });
     }

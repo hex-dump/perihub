@@ -670,7 +670,9 @@ function device(c: Change, io: WriteTestApi): Device {
         read: async () => (await profile()).dpi_levels[c.level],
         write,
         restore: write,
-        keep: () => io.g300KeepChanges(),
+        keep: async () => {
+          await io.g300KeepChanges();
+        },
         undoNow: async () => {
           await io.g300UndoLastWrite();
         },
@@ -691,7 +693,9 @@ function device(c: Change, io: WriteTestApi): Device {
         read: async () => valueOf(await io.peripheralInfo(c.key)),
         write,
         restore: write,
-        keep: () => io.peripheralKeepChanges(c.key),
+        keep: async () => {
+          await io.peripheralKeepChanges(c.key);
+        },
         undoNow: async () => {
           await io.peripheralUndo(c.key);
         },

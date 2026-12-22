@@ -115,7 +115,7 @@ beforeEach(() => {
   api.saveProfile.mockImplementation(async () => state());
   api.setActiveProfile.mockImplementation(async () => ({ ...state(), active_profile: 2 }));
   api.appSettings.mockResolvedValue({ system: "linux x86_64" });
-  api.keepChanges.mockResolvedValue(undefined);
+  api.keepChanges.mockResolvedValue(true);
   api.undoLastWrite.mockImplementation(async () => ({ state: state(), profiles: [1], macros: false, directory: false }));
 });
 
@@ -578,6 +578,22 @@ describe("a memory format nobody has tested", () => {
       await wait(20_000);
       expect(api.keepChanges).toHaveBeenCalledOnce();
       expect(api.undoLastWrite).not.toHaveBeenCalled();
+    });
+
+    it("reads the mouse again and says so when the save was undone before it was kept", async () => {
+      api.keepChanges.mockResolvedValue(false);
+      const saved = { ...state() };
+      saved.profiles[0].settings.dpi_levels = [1000, 1600];
+      api.saveProfile.mockResolvedValue(saved);
+      await open(experimental);
+      await changeFirstLevel(1000);
+      await clickSave();
+      expect(firstLevel().value).toBe("1000");
+      await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+      await wait(0);
+      expect(api.mouseState).toHaveBeenCalledTimes(2);
+      expect(firstLevel().value).toBe("800");
+      expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
     });
 
     it("says so when keeping the save fails, instead of staying silent", async () => {

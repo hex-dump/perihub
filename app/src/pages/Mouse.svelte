@@ -127,7 +127,13 @@
   async function keep() {
     confirmKeep = false;
     try {
-      await api.keepChanges();
+      if (await api.keepChanges()) return;
+      const state = await run(t("mouse.page.readingProfiles"), api.mouseState);
+      if (state) {
+        previewing = false;
+        adopt(state);
+      }
+      error = [t("dialogs.keep.late"), error].filter(Boolean).join(" ");
     } catch (e) {
       // Without this answer the backup is put back by itself: say so instead of letting the
       // user believe the save stayed.

@@ -29,6 +29,7 @@ export default {
   "dialogs.keep.checkDefault": "muovilo, fai clic, prova i tasti che hai cambiato",
   "dialogs.keep.undoNow": "Annulla ora",
   "dialogs.keep.keep": "Mantieni le modifiche",
+  "dialogs.keep.late": "Non è stato possibile mantenere la modifica: PeriHub aveva già iniziato ad annullarla. La pagina mostra ora quello che c'è sul dispositivo.",
   "dialogs.warranty.title": "Nessuna garanzia. Lo usi a tuo rischio.",
   "dialogs.warranty.body": "Questa funzione non è mai stata testata sul {device}. PeriHub è software libero fornito \"così com'è\", senza alcuna garanzia, come dice la sua licenza. Se la attivi, sei l'unico responsabile di ciò che succede: l'autore di PeriHub non si assume alcuna responsabilità per danni, malfunzionamenti o perdite, al {device}, ad altri dispositivi, ai tuoi dati o a qualsiasi altra cosa. Se non sei disposto a correre questo rischio, premi Annulla.",
   "dialogs.warranty.accept": "Ho letto questo avviso. Uso questa funzione sperimentale a mio rischio, e l'autore di PeriHub non è responsabile di alcun danno.",
