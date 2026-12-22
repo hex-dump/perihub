@@ -41,5 +41,5 @@ export function levelStatus(level: Level): StatusKind {
 
 /** How a support state said in words ("Supported", "Experimental", "Read-only", …) is shown. */
 export function stateStatus(state: string): StatusKind {
-  return /^supported/i.test(state) ? "ok" : /^experimental/i.test(state) ? "experimental" : /^read-only/i.test(state) ? "readonly" : "idle";
+  return /^supported/i.test(state) ? "ok" : /^experimental/i.test(state) ? "experimental" : /^read-only/i.test(state) ? "readonly" : /^not opened/i.test(state) ? "warn" : "idle";
 }

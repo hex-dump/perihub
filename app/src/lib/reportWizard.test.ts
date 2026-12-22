@@ -4,13 +4,17 @@ vi.mock("./api", () => ({ errorText: (e: unknown) => (e instanceof Error ? e.mes
 
 import type {
   CorsairInfo, DeviceStatus, G300Info, MouseInfo, MouseState, PeripheralInfo, ReceiverReport, ReportDevice,
-  UnsupportedReceiverDevice,
+  UnopenedMouse, UnsupportedReceiverDevice,
 } from "./api";
 import {
   answerMap, answersText, candidates, formAddress, formUrl, issueDraft, MAX_URL_LENGTH, needsPaste, prepareForm,
   questions, readDevice, redactDetails, reportMeta, reportText, type Probed, type ReadOnlyApi,
 } from "./reportWizard";
 import { machineReportBlock } from "./machineReport";
+import { saveTestOffers, saveTestPlan } from "./saveTest";
+import { missingStep } from "./testHistory";
+import { stateStatus } from "./status";
+import { unconfirmedDevices } from "./confirmPrompt";
 
 const mouse = {
   product_id: 0xc08b,
@@ -118,6 +122,51 @@ describe("candidates", () => {
     expect(candidates(status({ qmk }), [unknown])).toEqual([]);
     expect(candidates(status({}), [telephonyHeadset, namedHeadset])).toEqual([]);
     expect(candidates(status({}), [])).toEqual([]);
+  });
+});
+
+// Issue #379: recognized by cable and through the receiver, and never in the list of Test my device.
+describe("a mouse that could not be opened", () => {
+  const failed: UnopenedMouse = {
+    product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link: null, error: "refused (0x05)",
+    step: "reading the profile list", request: "0x8100 function 5", transcript: "{}", message: "",
+  };
+  const link = { receiver_id: 0xc547, slot: 1, wireless_id: 0x4093 };
+  const lightspeed = receiver([], { product_id: 0xc547, name: "LIGHTSPEED receiver", bolt: false });
+
+  it.each([
+    ["by cable", null, "unopened:046d:c094", "usb", null],
+    ["through its receiver", link, "unopened:046d:c547-1", "receiver", 1],
+  ])("is listed %s as not opened, with a report and nothing to save", async (_, link, id, connection, slot) => {
+    const now = status({ mouse_unopened: [{ ...failed, link }], receivers: link ? [lightspeed] : [] });
+    const list = candidates(now, []);
+    // The receiver is not listed too: the mouse's own report says more.
+    expect(list.map((c) => [c.id, c.name, c.state, c.kind])).toEqual([[id, "Logitech G Pro X Superlight", "Not opened", "mouse"]]);
+    expect(stateStatus(list[0].state)).toBe("warn");
+
+    // Only the status is asked for: nothing is sent to the mouse.
+    const io = { status: vi.fn().mockResolvedValue(now) } as unknown as ReadOnlyApi;
+    const probed = await readDevice(list[0], io);
+    expect(probed.readings.map((r) => r.state)).toEqual(["ok"]);
+    expect(questions(probed).map((q) => q.id)).toEqual(["name"]);
+    expect(saveTestPlan(probed)).toEqual({ none: "settings.wizard.save.why.notOpened" });
+    expect(saveTestOffers(list[0].target)).toEqual({ save: false, replug: false, undo: false });
+
+    const address = new URLSearchParams(formAddress(list[0], null, "0.17.0", "windows x86_64").split("?")[1]);
+    expect(address.get("title")).toBe("Logitech G Pro X Superlight test report");
+    expect(address.get("device-type")).toBe("Mouse");
+    expect(address.get("report")).toContain("Mouse: G Pro X Superlight (not opened)");
+    const meta = reportMeta(list[0], { version: "0.17.0", build: null, system: "windows x86_64" }, {}, {});
+    expect(JSON.stringify(meta)).toContain('"connection":"' + connection + '"');
+    expect(JSON.stringify(meta)).toContain('"slot":' + slot);
+    expect(missingStep(list[0], null)).toBe("all");
+    // Nobody is asked to confirm a mouse that did not open.
+    expect(unconfirmedDevices(now)).toEqual([]);
+  });
+
+  it("keeps the receiver in the list when it is another one", () => {
+    const list = candidates(status({ mouse_unopened: [failed], receivers: [lightspeed] }), []);
+    expect(list.map((c) => c.id)).toEqual(["unopened:046d:c094", "receiver:c547"]);
   });
 });
 

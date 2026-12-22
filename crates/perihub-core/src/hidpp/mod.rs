@@ -822,6 +822,8 @@ pub struct HidppDevice {
     trace_until: Option<Instant>,
     /// When the device last answered a request (an error it sends back counts: it answered).
     last_answer: Option<Instant>,
+    /// The last request, if it failed (see [`Self::failed_request`]).
+    failed_request: Option<String>,
     /// Over Bluetooth: set when something showed that another program has the device (see
     /// [`Self::other_program_flag`]).
     other_program: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -905,6 +907,7 @@ impl HidppDevice {
             bus,
             trace_until: None,
             last_answer: None,
+            failed_request: None,
             other_program: Default::default(),
         };
         let (major, _) = device.protocol_version().map_err(|e| device.in_use_or(e))?;
@@ -1000,6 +1003,12 @@ impl HidppDevice {
         self.last_answer.map(|at| at.elapsed())
     }
 
+    /// The last request sent, if it got an error or no answer: "0x8100 function 5", for the message of a mouse that
+    /// could not be opened. `None` once a later request was answered.
+    pub fn failed_request(&self) -> Option<&str> {
+        self.failed_request.as_deref()
+    }
+
     /// The feature at `index`, for the log: its number, or the index if PeriHub did not look it up.
     fn feature_at(&self, index: u8) -> String {
         if index == 0 {
@@ -1075,6 +1084,11 @@ impl HidppDevice {
         if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
             self.last_answer = Some(Instant::now());
         }
+        self.failed_request = result.is_err().then(|| match (index, function, params) {
+            // The root feature: which feature PeriHub was looking for.
+            (0, 0, &[hi, lo, ..]) => format!("0x0000 function 0, looking up 0x{hi:02x}{lo:02x}"),
+            _ => format!("{} function {function}", self.feature_at(index)),
+        });
         if self.tracing_requests() {
             let outcome = match &result {
                 Ok(_) => "answered".to_string(),

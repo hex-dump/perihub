@@ -1172,7 +1172,7 @@ def diagnose_mouse(
                 usb=uid,
             )
         )
-    if not fields_.get("Firmware"):
+    if fields_.get("Firmware", "not read") in ("", "not read"):
         reasons.append(_reason("missing_firmware", "Mouse report has no 'Firmware:' value.", usb=uid))
     if fields_.get("Features", "not read") == "not read":
         reasons.append(_reason("features_not_read", "Mouse report says 'Features' were not read.", usb=uid))

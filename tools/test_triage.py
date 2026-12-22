@@ -181,6 +181,25 @@ Polling (ms): 1, 2, 4, 8
 LEDs: zone 0 at 1, effects 0 1 3
 Features: 0001 v1, 8071 v4 (flags 40)"""
 
+# Made by the app (unopenedTest) for a mouse it recognized and could not open (issue #379).
+MOUSE_NOT_OPENED = """PeriHub 0.9.0 on windows x86_64
+Mouse: G403 HERO (not opened)
+USB ID: 046d:c08f
+Connection: USB cable
+Not opened: the mouse rejected the command: Logitech internal error (0x05)
+Stopped while: reading the profile list
+Request: HID++ 0x8100 function 5
+Why: not known
+Transcript (every request and answer, for a replay test):
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "events": [
+    {"op":"write","data":"11 ff 07 5b 00 00 00 00","len":20},
+    {"op":"read","data":"11 ff ff 07 5b 05","len":20}
+  ]
+}"""
+
 # Made by the app on Windows for the Logitech G213 (issue #232): its lighting is sent one setting at a time, with the
 # transcript and the log of writes at the end.
 G213 = """PeriHub 0.9.0 on windows x86_64
@@ -512,6 +531,17 @@ class DoesNotConfirm(unittest.TestCase):
         self.none(mouse_issue(MOUSE.replace("profile format 2", "profile format 6")))
         self.none(mouse_issue(MOUSE.replace("Features: 0001 v1, 8071 v4 (flags 40)", "Features: not read")))
         self.none(mouse_issue(MOUSE.replace("Support: experimental (memory format not tested yet)", "Support: read-only on this connection")))
+
+    def test_a_mouse_that_could_not_be_opened(self):
+        result = run(mouse_issue(MOUSE_NOT_OPENED))
+        self.assertNotIn("confirm", result)
+        kind, found = triage.pasted(MOUSE_NOT_OPENED)
+        self.assertEqual((kind, found["USB ID (vendor:product)"]), ("test report", "046d:c08f"))
+
+    def test_a_mouse_whose_name_or_firmware_was_refused(self):
+        self.assertIn("confirm", run(mouse_issue(MOUSE)))
+        report = MOUSE.replace("Firmware: U1 88.5.6", "Firmware: not read")
+        self.assertNotIn("confirm", run(mouse_issue(report)))
 
     def test_a_mouse_whose_saving_was_not_confirmed(self):
         self.none(mouse_issue(MOUSE, saved=[]))

@@ -375,6 +375,7 @@ export default {
   "settings.wizard.save.skip": "Skip the test",
   "settings.wizard.save.readOnlyMode": "Read-only mode is on, so the save test does not start. Turn it off in Settings or in the tray menu if you want to run it; the rest of the report works as it is.",
   "settings.wizard.save.why.readOnly": "PeriHub only reads it on this connection.",
+  "settings.wizard.save.why.notOpened": "PeriHub could not open it.",
   "settings.wizard.save.why.bluetooth": "PeriHub only reads it over Bluetooth.",
   "settings.wizard.save.why.pending": "a change from before is still waiting to be undone. Open its page first.",
   "settings.wizard.save.why.hostMode": "another program controls it right now.",

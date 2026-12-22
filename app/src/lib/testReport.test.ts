@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", () => ({}));
 
-import type { CorsairInfo, MouseInfo, ReceiverReport } from "./api";
-import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
+import type { CorsairInfo, MouseInfo, ReceiverReport, UnopenedMouse } from "./api";
+import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport, unopenedTest } from "./testReport";
 
 const cable: MouseInfo = {
   product_id: 0xc08b,
@@ -254,6 +254,50 @@ describe("a mouse with the extended DPI and polling rate features", () => {
   });
 });
 
+describe("a mouse that could not be opened (issue #379)", () => {
+  const failed: UnopenedMouse = {
+    product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link: null,
+    error: "the mouse rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
+    request: "0x8100 function 5", transcript: '{\n  "format": "perihub-transcript"\n}\n', message: "",
+  };
+
+  it("says where the opening stopped, with the transcript up to there", () => {
+    const fields = unopenedTest(failed, "0.17.0", "windows x86_64");
+    expect(fields.model).toBe("Logitech G Pro X Superlight");
+    expect(fields.report.split("\n")).toEqual([
+      "PeriHub 0.17.0 on windows x86_64",
+      "Mouse: G Pro X Superlight (not opened)",
+      "USB ID: 046d:c094",
+      "Connection: USB cable",
+      "Not opened: the mouse rejected the command: Logitech internal error (0x05)",
+      "Stopped while: reading the profile list",
+      "Request: HID++ 0x8100 function 5",
+      "Why: not known",
+      "Transcript (every request and answer, for a replay test):",
+      "{",
+      '  "format": "perihub-transcript"',
+      "}",
+    ]);
+  });
+
+  it("names the receiver and the slot, and says when nothing was recorded", () => {
+    const link = { receiver_id: 0xc547, slot: 1, wireless_id: 0x4093 };
+    const { report } = unopenedTest({ ...failed, link, request: null, transcript: "" }, "0.17.0", "windows x86_64");
+    expect(report).toContain("USB ID: 046d:c547\nConnection: LIGHTSPEED receiver 046d:c547, slot 1, wireless id 4093\n");
+    expect(report).toContain("Request: not known\n");
+    expect(report).toContain("Transcript: nothing was recorded before it stopped");
+  });
+
+  it("lists what a mouse that did open refused to say", () => {
+    const read_errors = ["name (HID++ 0x0005 function 0): Logitech internal error (0x05)"];
+    const report = testReport({ ...cable, name: "", firmware: [], read_errors }, "0.17.0", "windows x86_64");
+    expect(report).toContain("Mouse: G502 HERO (name not read)");
+    expect(report).toContain("Firmware: not read");
+    expect(report).toContain("Could not read: name (HID++ 0x0005 function 0): Logitech internal error (0x05)");
+    expect(testReport(cable, "0.17.0", "windows x86_64")).not.toContain("Could not read");
+  });
+});
+
 describe("testFormUrl", () => {
   const fields = (url: string) => new URL(url).searchParams;
 
@@ -478,6 +522,18 @@ describe("receiverTest", () => {
     expect(fields.report).toContain("PeriHub reaches its paired devices: no");
     expect(fields.report).toContain("Slots: not asked");
     expect(fields.report).toContain("Paired device: none answered");
+  });
+
+  // Issue #379: slot 1 answered HID++ 4.2 and the report said that none did.
+  it("does not say that none answered when a slot did", () => {
+    const line = (receiver: Partial<ReceiverReport>) =>
+      receiverTest({ ...bolt, unsupported: [], ...receiver }, null, "0.17.0", "windows x86_64").report.split("\n").at(-1);
+    const slots = ["slot 1: HID++ 4.2", "slot 2: no answer"];
+    expect(line({ slots })).toBe("Paired device: slot 1 answered (not described in this report)");
+    expect(line({ slots, unopened: ["slot 1: G Pro X Superlight: it stopped"] })).toBe(
+      "Paired device: answered and not opened: slot 1: G Pro X Superlight: it stopped",
+    );
+    expect(line({ slots: ["slot 1: no answer"], unopened: [] })).toBe("Paired device: none answered");
   });
 
   it("adds the DPI now and the DPI PeriHub sets, for a device that is open", () => {

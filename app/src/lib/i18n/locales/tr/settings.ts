@@ -375,6 +375,7 @@ export default {
   "settings.wizard.save.skip": "Testi atla",
   "settings.wizard.save.readOnlyMode": "Salt okunur mod açık, bu yüzden kaydetme testi başlamaz. Yapmak istersen Ayarlar'dan ya da tepsi menüsünden kapat; raporun geri kalanı olduğu gibi çalışır.",
   "settings.wizard.save.why.readOnly": "PeriHub onu bu bağlantıda yalnızca okur.",
+  "settings.wizard.save.why.notOpened": "PeriHub onu açamadı.",
   "settings.wizard.save.why.bluetooth": "Bluetooth üzerinden PeriHub onu yalnızca okur.",
   "settings.wizard.save.why.pending": "önceki bir değişiklik hâlâ geri alınmayı bekliyor. Önce sayfasını aç.",
   "settings.wizard.save.why.hostMode": "şu anda başka bir program onu kontrol ediyor.",

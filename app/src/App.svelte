@@ -720,6 +720,7 @@
             error={status.mouse_error}
             asleep={status.mouse_asleep}
             receivers={status.receivers.filter((r) => !r.direct)}
+            unopened={status.mouse_unopened}
             initialTab={tab}
           />{/key}
       {:else if page === "g300"}
