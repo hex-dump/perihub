@@ -172,6 +172,12 @@ export const creditGroups: CreditGroup[] = [
     },
     credits: [
       {
+        name: "Logitech G815 guide",
+        link: "https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf",
+        license: "proprietary",
+        notes: ["Physical controls on the keyboard preview. No artwork was copied. " + NO_CODE],
+      },
+      {
         name: "OpenRGB",
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",

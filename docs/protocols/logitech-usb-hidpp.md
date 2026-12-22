@@ -59,6 +59,8 @@ the device. Linux [hidraw reads](https://docs.kernel.org/hid/hidraw.html) delive
 Changing udev permissions or discarding keyboard reports after reading would still expose typing to the app.
 A safe control path would need to isolate HID++ before delivery to userspace. PeriHub skips known mixed
 interfaces even when hidapi omits the keyboard collection, and always rejects a shared keyboard path.
+The G815 drawing uses the [Logitech guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) and the owner's list of controls.
+These landmarks do not imply any report IDs, live state or ability to remap the keys.
 
 Over Bluetooth Low Energy there is no USB interface number: the system lists each collection with a path of its own
 on Windows, and the HID++ one (`ff43/0202`, only the long report) is opened like a Bluetooth mouse's

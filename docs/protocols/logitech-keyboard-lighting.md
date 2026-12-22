@@ -364,9 +364,9 @@ zone is not confirmed yet.
 ## The G815 on its cable (issue #212)
 
 The Logitech G815 (`046d:c33f`, USB cable only) is listed by libratbag (`data/devices/logitech-g815.device`, MIT: a
-HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). No test report or capture of one has reached
-PeriHub yet: everything below comes from the commands g810-led (GPL-3.0, facts only; it drives the G815 as its
-`g815` model, `src/classes/Keyboard.cpp`) sends, over interface 1 of the keyboard. They are the same features as the
+HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). The Linux report in #212 confirms the interfaces.
+The commands below come from g810-led (GPL-3.0, facts only), which drives its `g815` model over
+interface 1 of the keyboard. They are the same features as the
 G915's, so PeriHub gives the G815 what it gives the G915, as experimental, with the same cautions:
 
 | What g810-led sends (long report `11 ff`) | Feature | Meaning |
@@ -385,12 +385,8 @@ offered, and an answer that does not look as documented leaves the keyboard read
 
 Open points, for a test report to settle: the version of 0x8071 and 0x8081 it lists, the number of M keys (a G815 has
 M1–M3 and MR, five G keys), whether the claim `01 03 06` is accepted as `01 03 03` is, whether `0x8040` brightness is
-there, and what exactly its interface 1 holds. A public Linux log of a G815 shows a keyboard input device on that interface
-(see logitech-usb-hidpp.md), so the typing shares its hidraw node: PeriHub keeps it closed on Linux, as for the PRO
-K/DA, and opens the HID++ collection only on Windows, where it has a path of its own. Linux can only open it with a
-change that tells the HID++ collection from the typing, which needs the descriptor: the test report of a device on its
-own connection therefore carries the report descriptor of each of its interfaces, read from sysfs without opening
-anything.
+there. The [Linux descriptor](logitech-usb-hidpp.md) confirms typing on interface 1. PeriHub keeps
+that node closed on Linux, as for the PRO K/DA. On Windows the HID++ collection has its own path.
 
 What a G815 listed to Solaar (issue pwr-Solaar/Solaar#2968, the user's `solaar config` output, facts only): onboard
 profiles (3), two LED zones (logo and primary), brightness control, per-key lighting with G1–G5 and the logo, G key
