@@ -13,6 +13,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **Mouse page**: unsaved changes to a profile are kept when you look at another one. They were dropped without a word; now the profile is marked "Unsaved changes" and has them again when you go back to it.
 - **App profiles**: an edit made less than half a second before leaving the page is saved. It was lost, and so was the last colour picked for a Corsair device.
 - **Game lighting** goes on listening after a connection that could not be accepted. One such error ended it until PeriHub was started again, while the page still said that it listened.
+- **The settings file** and its copies can only be read by you on Linux: they hold the token games send with their state. Existing files are tightened at the next save. Files are also written to the disk before they replace the old ones, so a power cut does not leave empty settings.
 
 ## 0.17.0 — 2026-12-21
 
