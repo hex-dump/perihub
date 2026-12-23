@@ -330,7 +330,7 @@
   {/if}
   {#if live.buttons_waiting}<p role="status">{t("devices.mx.waiting", { reason: live.buttons_waiting })}</p>{/if}
   {#if live.controls_error}<p class="notice error" role="alert">{live.controls_error}</p>{/if}
-  {#each controls.read_errors as problem}<p class="notice error">{problem}</p>{/each}
+  {#each [...controls.read_errors, ...(controls.office_errors ?? [])] as problem}<p class="notice error">{problem}</p>{/each}
 
   {#if open && (changeable || live.restore_available) && anySaved}
     <div class="row end">

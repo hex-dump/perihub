@@ -340,6 +340,17 @@ pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
         && controls::any(&features)
 }
 
+/// Why nothing of [`controls_changeable`] is changed now: something PeriHub would have to put back could not be read. A
+/// keyboard's Fn key swap needs only its own answer.
+fn controls_blocked(device: &UnsupportedDevice, now: &MouseControls) -> Option<String> {
+    let errors = match device.kind {
+        Some(0) if now.fn_swap.is_some() => return None,
+        Some(0) => &now.office_errors,
+        _ => &now.read_errors,
+    };
+    (!errors.is_empty()).then(|| errors.join("; "))
+}
+
 fn actions_changeable(device: &UnsupportedDevice) -> bool {
     controls_changeable(device) && device.name.as_deref() == Some("MX Master 3S For Business")
 }
@@ -1065,7 +1076,7 @@ impl LogitechTask {
             memory: self.memory.clone(),
             controls: self.controls.clone(),
             controls_changeable: controls_changeable(&self.device)
-                && self.controls.as_ref().is_some_and(|c| c.read_errors.is_empty()),
+                && self.controls.as_ref().is_some_and(|c| controls_blocked(&self.device, c).is_none()),
             saved_controls: self.wanted_controls.clone(),
             actions_changeable: actions_changeable(&self.device),
             software_buttons: self
@@ -1108,8 +1119,8 @@ impl LogitechTask {
         if crate::writes::read_only() {
             return Ok(());
         }
-        if !now.read_errors.is_empty() {
-            self.controls_error = Some(now.read_errors.join("; "));
+        if let Some(blocked) = controls_blocked(&self.device, &now) {
+            self.controls_error = Some(blocked);
             return Ok(());
         }
         let own = controls::own(&now);
@@ -1159,8 +1170,8 @@ impl LogitechTask {
         }
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
         crate::writes::refuse_if_read_only()?;
-        if !now.read_errors.is_empty() {
-            return Err(Error::Protocol(now.read_errors.join("; ")));
+        if let Some(blocked) = controls_blocked(&self.device, &now) {
+            return Err(Error::Protocol(blocked));
         }
         // Keep the connection-time backup available even if a write succeeds but verification fails.
         let own =
@@ -2057,6 +2068,35 @@ mod tests {
         // The keyboard's own Fn Lock key.
         keyboard.lock().unwrap().fn_hosts[0] = 0;
         assert!(!task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+    }
+
+    #[test]
+    fn an_office_setting_that_cannot_be_read_does_not_block_the_others_nor_they_it() {
+        // 0x2120 does not answer as documented: the thumb wheel is still set again and changed.
+        let mouse = office_sim(&[0x0000, 0x0001, 0x1004, 0x2150, 0x2120]);
+        mouse.lock().unwrap().no_answer = Some(0x2120);
+        let saved = ControlsWanted { thumb_inverted: Some(true), ..Default::default() };
+        let mut task = open_office(&mouse, 3, saved);
+        assert_eq!(mouse.lock().unwrap().thumb, [0, 1]);
+        let live = task.live().unwrap();
+        assert!(live.controls_changeable && live.controls.unwrap().office_errors.len() == 1);
+        task.set_control(ControlChange::Thumbwheel { inverted: false }).unwrap();
+
+        // An MX Mechanical lists 41 controls, more than PeriHub reads: its Fn keys can still be set.
+        let keyboard = office_sim(&[0x0000, 0x0001, 0x1004, 0x1B04, 0x1814, 0x40A3]);
+        let control = keyboard.lock().unwrap().controls[0];
+        keyboard.lock().unwrap().controls = vec![control; 41];
+        let mut task = open_office(&keyboard, 0, ControlsWanted::default());
+        assert!(task.live().unwrap().controls_changeable);
+        task.set_control(ControlChange::FnSwap { media_first: true }).unwrap();
+        assert_eq!(keyboard.lock().unwrap().fn_hosts, [1, 0, 0]);
+
+        // A keyboard whose Fn keys do not answer is only read.
+        keyboard.lock().unwrap().no_answer = Some(0x40A3);
+        let mut task = open_office(&keyboard, 0, ControlsWanted::default());
+        assert!(!task.live().unwrap().controls_changeable);
+        assert!(task.set_control(ControlChange::FnSwap { media_first: false }).is_err());
+        assert_eq!(keyboard.lock().unwrap().fn_hosts, [1, 0, 0]);
     }
 
     /// The app in focus for [`a_button_for_one_app_is_taken_only_while_it_is_in_focus`].

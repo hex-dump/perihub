@@ -187,6 +187,9 @@ pub struct MouseControls {
     pub replies: Vec<String>,
     /// What could not be read.
     pub read_errors: Vec<String>,
+    /// The same for the older high-resolution scrolling switch and the Fn key swap, apart: they stand alone, and one
+    /// that does not answer takes nothing away from the wheels and buttons.
+    pub office_errors: Vec<String>,
 }
 
 /// A remapping PeriHub keeps: control `control` does what `to` does.
@@ -289,7 +292,8 @@ pub fn any(features: &[u16]) -> bool {
 
 impl MouseControls {
     /// Reads the features of [`FEATURES`] that `features` lists, with read calls only. A device that
-    /// went away gives the error; anything else that fails is kept in [`Self::read_errors`].
+    /// went away gives the error; anything else that fails is kept in [`Self::read_errors`] or
+    /// [`Self::office_errors`].
     pub fn read(dev: &mut HidppDevice, features: &[u16]) -> Result<Self> {
         let mut out = Self::default();
         let has = |id: u16| features.contains(&id);
@@ -311,13 +315,13 @@ impl MouseControls {
         }
         if has(feature::HIRES_SCROLLING) && !has(feature::HIRES_WHEEL) {
             let read = out.hires_scrolling_read(dev);
-            out.hires_scrolling = out.keep("high-resolution scrolling (0x2120)", read)?;
+            out.hires_scrolling = out.keep_office("high-resolution scrolling (0x2120)", read)?;
         }
         if let Some(&id) =
             [feature::K375S_FN_INVERSION, feature::NEW_FN_INVERSION, feature::FN_INVERSION].iter().find(|&&id| has(id))
         {
             let read = fn_host(dev, id, has(feature::CHANGE_HOST)).and_then(|host| out.fn_swap_read(dev, id, host));
-            out.fn_swap = out.keep("Fn key swap", read)?;
+            out.fn_swap = out.keep_office("Fn key swap", read)?;
         }
         Ok(out)
     }
@@ -345,13 +349,13 @@ impl MouseControls {
         }
         if self.hires_scrolling.is_some() {
             let read = self.hires_scrolling_read(dev);
-            if let Some(now) = self.keep("high-resolution scrolling (0x2120)", read)? {
+            if let Some(now) = self.keep_office("high-resolution scrolling (0x2120)", read)? {
                 self.hires_scrolling = Some(now);
             }
         }
         if let Some(before) = self.fn_swap {
             let read = self.fn_swap_read(dev, before.feature, before.host);
-            if let Some(now) = self.keep("Fn key swap", read)? {
+            if let Some(now) = self.keep_office("Fn key swap", read)? {
                 self.fn_swap = Some(now);
             }
         }
@@ -359,13 +363,21 @@ impl MouseControls {
     }
 
     fn keep<T>(&mut self, what: &str, read: Result<T>) -> Result<Option<T>> {
+        Self::keep_in(&mut self.read_errors, what, read)
+    }
+
+    fn keep_office<T>(&mut self, what: &str, read: Result<T>) -> Result<Option<T>> {
+        Self::keep_in(&mut self.office_errors, what, read)
+    }
+
+    fn keep_in<T>(errors: &mut Vec<String>, what: &str, read: Result<T>) -> Result<Option<T>> {
         match read {
             Ok(value) => Ok(Some(value)),
             Err(e @ (Error::Unreachable | Error::Hid(_))) => Err(e),
             Err(error) => {
                 let line = format!("{what}: {error}");
-                if !self.read_errors.contains(&line) {
-                    self.read_errors.push(line);
+                if !errors.contains(&line) {
+                    errors.push(line);
                 }
                 Ok(None)
             }
@@ -757,6 +769,8 @@ pub(crate) mod tests {
         /// 0x40A3: the same for each computer, and the computer the device is on (0x1814).
         pub fn_hosts: [u8; 3],
         pub host: u8,
+        /// A feature that answers every call with an error.
+        pub no_answer: Option<u16>,
         pub sent: Vec<Vec<u8>>,
         /// The feature at each index: [`MX_MASTER_3S`] unless a test changes it.
         pub features: Vec<u16>,
@@ -792,6 +806,7 @@ pub(crate) mod tests {
                 fn_state: 0,
                 fn_hosts: [0; 3],
                 host: 0,
+                no_answer: None,
                 sent: Vec::new(),
                 features: MX_MASTER_3S.to_vec(),
             }
@@ -800,6 +815,9 @@ pub(crate) mod tests {
         pub(crate) fn answer(&mut self, request: &[u8]) -> Option<Vec<u8>> {
             let (index, function) = (request[2] as usize, request[3] >> 4);
             let p = &request[4..];
+            if self.no_answer.is_some_and(|id| self.features.get(index) == Some(&id)) {
+                return None;
+            }
             let payload: Vec<u8> = match (self.features.get(index).copied()?, function) {
                 (0x0000, 0) => {
                     let id = u16::from_be_bytes([p[0], p[1]]);

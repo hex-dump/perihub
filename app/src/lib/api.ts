@@ -829,6 +829,8 @@ export interface MouseControls {
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];
+  /** The same for `hires_scrolling` and `fn_swap`, which block nothing else. */
+  office_errors?: string[];
 }
 
 /** What PeriHub sets on a device's wheels and buttons every time it connects; null: the device's own. */
