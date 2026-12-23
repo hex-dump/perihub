@@ -410,6 +410,41 @@
           "level": "read_only"
         },
         {
+          "name": "G512",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G512 RGB",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G610 Orion",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G810 Orion Spectrum",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G910 Orion Spark",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915 TKL",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "Signature M650 L",
           "kind": "mouse",
           "level": "read_only"

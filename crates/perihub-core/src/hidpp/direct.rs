@@ -150,6 +150,106 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
+    // Older G keyboards on their USB cable, from OpenRGB's list of Logitech ids (GPL-2.0, facts only: at release 0.9 its
+    // G810 and G910 controllers open them on interface 1, usage page ff43, as on the G910 of issue #374) and g810-led's
+    // (GPL-3.0, facts only), which drives the same lighting commands on every one of them. Solaar gives the G512 RGB
+    // c33c on interface 1 too; g810-led calls that id the G513. No report or capture of any has reached PeriHub: they are
+    // only read, and kept closed on Linux (`typing`) until a descriptor shows what interface 1 carries.
+    DirectModel {
+        product_id: 0xC342,
+        name: "G512",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC33C,
+        name: "G512 RGB",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC333,
+        name: "G610 Orion",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC338,
+        name: "G610 Orion",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC331,
+        name: "G810 Orion Spectrum",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC337,
+        name: "G810 Orion Spectrum",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // The first G910 (the G910 Orion Spark): its second id, after c335 above (g810-led and usb.ids list both).
+    DirectModel {
+        product_id: 0xC32B,
+        name: "G910 Orion Spark",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // The G915 and G915 TKL on their USB cable: OpenRGB opens them on interface 2, usage page ff00, usage 0002, the
+    // layout of the G915 X above (issue #377); usb.ids names c33e the G915 and Solaar gives c343 to the G915 TKL. Behind
+    // their LIGHTSPEED receiver PeriHub already knows them by their features. Whether interface 2 also carries typing is
+    // **unconfirmed**, so they are only read and kept closed on Linux until a descriptor shows it.
+    DirectModel {
+        product_id: 0xC33E,
+        name: "G915",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC343,
+        name: "G915 TKL",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
     // Issue #360 (Windows): Logitech Signature M650 L over Bluetooth (advertised as Logi_M650_L; no
     // interface number). Its collections are the mouse (0001/0002) and HID++ (ff43/0202, report id 11,
     // 20 bytes in and out), with no keyboard collection. On Linux one hidraw node holds both (no typing, so

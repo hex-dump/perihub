@@ -298,6 +298,10 @@ offered, and the connection refuses anything but reads. The test report has ever
   PRO K/DA. PeriHub reads only the descriptors from sysfs and leaves the node closed. Windows exposes separate
   paths for the collections. See [the interface reports](protocols/logitech-usb-hidpp.md) and
   [lighting protocol](protocols/logitech-keyboard-lighting.md).
+- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 and G915 TKL on their cable**:
+  👁 read-only, from the lists of OpenRGB and g810-led (ids only, facts; see
+  [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)). Nobody has sent a report for one yet; they are
+  kept closed on Linux until a descriptor shows what their HID++ interface carries.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -320,6 +324,13 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G515 LS TKL | `046d:c355` | — | 👁 Read-only |
 | G915 X | `046d:c359` | interface 2 | 👁 Read-only |
 | G910 | `046d:c335` | — | 👁 Read-only |
+| G512 | `046d:c342` | — | 👁 Read-only |
+| G512 RGB | `046d:c33c` | — | 👁 Read-only |
+| G610 Orion | `046d:c333`, `046d:c338` | — | 👁 Read-only |
+| G810 Orion Spectrum | `046d:c331`, `046d:c337` | — | 👁 Read-only |
+| G910 Orion Spark | `046d:c32b` | — | 👁 Read-only |
+| G915 | `046d:c33e` | — | 👁 Read-only |
+| G915 TKL | `046d:c343` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
 

@@ -43,6 +43,19 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
 | Signature M650 L mouse, over Bluetooth (Windows, [#360](https://github.com/hex-dump/perihub/issues/360)) | `046d:b02a`, release 0x0014 | none | `0001/0002` (mouse, id 02), `ff43/0202` (HID++, id 11, 20 bytes in and out) |
 
+Known only from other projects' lists, not yet from a report (so PeriHub only reads them, and keeps them closed on
+Linux until a descriptor shows whether typing shares their interface):
+
+- The G512 (`046d:c342`), G512 RGB (`c33c`, which g810-led calls the G513), G610 Orion (`c333`, `c338`), G810 Orion
+  Spectrum (`c331`, `c337`) and the G910 Orion Spark's first id (`c32b`): interface 1, usage page `ff43`, where
+  OpenRGB's G810 and G910 controllers opened them (release 0.9) and as on the G910 above; g810-led sends the same
+  lighting commands to each of them, and Solaar gives the G512 RGB interface 1 too.
+- The G915 (`046d:c33e`) and G915 TKL (`c343`) on their cable: interface 2, usage page `ff00`, usage `0002` in
+  OpenRGB, the layout of the G915 X above. usb.ids names `c33e` the G915; Solaar gives `c343` to the G915 TKL.
+
+OpenRGB also gives `046d:c232` to a G813; usb.ids and other projects know that id as the "Gaming Virtual Keyboard" that
+Logitech's software creates, so PeriHub leaves it out.
+
 On Windows each collection has a path of its own, and a write to a collection whose descriptor has no
 report with that id fails at once (hidapi gives an error), before anything reaches the device. On the
 PRO K/DA (issue #40, Windows) `ff43/0604` refused the long report with "WriteFile: Incorrect function" and

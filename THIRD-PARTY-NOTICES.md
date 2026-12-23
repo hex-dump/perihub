@@ -573,7 +573,9 @@ was copied.
   the effect packet with its storage byte, and the startup effect (see `docs/protocols/logitech-pro-kda.md`),
   and, for the Logitech G815: that it is driven on its USB interface 1, the zones it lights (the logo and the keys) and
   the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of
-  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`).
+  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`); on master, its
+  list of keyboard ids (`src/classes/Keyboard.h`): the G512, G513, G610, G810 and both G910 ids (see
+  `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its unified Logitech HID++ 2.0 controller
   (`Controllers/LogitechController/LogitechHIDPP20Controller`, master of 2026-11) and its merge requests 3360, 3485, 3547
   and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a
@@ -581,7 +583,10 @@ was copied.
   of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
-  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`).
+  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`); at release
+  0.9, the ids of the G512, G512 RGB, G610, G810 and the G910 Orion Spark and the interface and usage page its G810 and
+  G910 controllers opened them on, and on master the G915 and G915 TKL cable ids and their interface (see
+  `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).

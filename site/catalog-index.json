@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 372,
+    "records": 405,
+    "usb_ids": 453,
     "brands": 15
   },
   "models": [
@@ -5626,6 +5626,80 @@
       ]
     },
     {
+      "id": "logitech-g512",
+      "brand": "Logitech",
+      "name": "G512",
+      "full_name": "Logitech G512",
+      "aliases": [],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g512.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c342"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c342"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g512-rgb",
+      "brand": "Logitech",
+      "name": "G512 RGB",
+      "full_name": "Logitech G512 RGB",
+      "aliases": [
+        "G512RGB"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g512-rgb.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c33c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c33c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-g515-ls-tkl",
       "brand": "Logitech",
       "name": "G515 LS TKL",
@@ -5785,6 +5859,65 @@
             "readback": "confirmed",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g610-orion",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "full_name": "Logitech G610 Orion",
+      "aliases": [
+        "G610Orion"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g610-orion.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c333",
+        "046d:c338"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c333"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c338"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -5989,6 +6122,65 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g810-orion-spectrum",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "full_name": "Logitech G810 Orion Spectrum",
+      "aliases": [
+        "G810OrionSpectrum"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c331",
+        "046d:c337"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c331"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c337"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -6213,6 +6405,118 @@
         {
           "usb_ids": [
             "046d:c335"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g910-orion-spark",
+      "brand": "Logitech",
+      "name": "G910 Orion Spark",
+      "full_name": "Logitech G910 Orion Spark",
+      "aliases": [
+        "G910OrionSpark"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g910-orion-spark.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c32b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c32b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915",
+      "brand": "Logitech",
+      "name": "G915",
+      "full_name": "Logitech G915",
+      "aliases": [],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c33e"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c33e"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915-tkl",
+      "brand": "Logitech",
+      "name": "G915 TKL",
+      "full_name": "Logitech G915 TKL",
+      "aliases": [
+        "G915TKL"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915-tkl.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c343"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c343"
           ],
           "transports": [
             "usb"

@@ -193,6 +193,7 @@ export const creditGroups: CreditGroup[] = [
           "(commit efa3c35) The same lighting commands as sent to the Logitech G213: the numbers of the effect groups and of the wave variants, that the keyboard needs no \"commit\", and the byte of an effect that stores it (docs/protocols/logitech-g213.md). " + NO_CODE,
           "For the G PRO (046d:c339, the PRO K/DA's id): the feature indexes it sends to, the per-key packet and its \"commit\", the effect packet with its storage byte, and the startup effect (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
           "For the Logitech G815: that it is driven on its USB interface 1, the zones it lights and the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of 0x8071, and that its G keys are diverted with 0x8010 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
+          "Its list of keyboard ids: the G512, G513, G610, G810 and both G910 ids (docs/protocols/logitech-usb-hidpp.md). " + NO_CODE,
         ],
       },
       {

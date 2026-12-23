@@ -665,6 +665,132 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G512",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g512.html",
+      "usb_ids": [
+        "046d:c342"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G512 RGB",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g512-rgb.html",
+      "usb_ids": [
+        "046d:c33c"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g610-orion.html",
+      "usb_ids": [
+        "046d:c333"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g610-orion.html",
+      "usb_ids": [
+        "046d:c338"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "usb_ids": [
+        "046d:c331"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "usb_ids": [
+        "046d:c337"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G910 Orion Spark",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g910-orion-spark.html",
+      "usb_ids": [
+        "046d:c32b"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G915",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g915.html",
+      "usb_ids": [
+        "046d:c33e"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G915 TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g915-tkl.html",
+      "usb_ids": [
+        "046d:c343"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "Signature M650 L",
       "kind": "mouse",
       "level": "read_only",
