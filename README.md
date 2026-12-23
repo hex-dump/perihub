@@ -44,7 +44,7 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->358<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->16<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->18<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->359<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->18<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -81,7 +81,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->358<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->16<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->70<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->359<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->71<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -168,6 +168,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Mice behind the SinoWealth receiver** `258a:002f`, which several brands share | 👁 On Windows: the identifier of the mouse, its connection and battery; on the Redragon M690 PRO and the Cosmic Byte Kilonova 3335IC also the DPI levels. Not opened on Linux (the interface also carries a keyboard) |
 | **SinoWealth keyboards** (`258a:013b`, an id shared by the AJAZZ AK820, T-Dagger Bora Lite, NK68 and others) | 👁 On Windows: lighting effect number, speed and brightness |
 | **Roccat Kone Pure, Kone XTD, Kone EMP** | 👁 Profile in use, DPI levels and polling rate |
+| **MCHOSE receiver** `3837:100b` (A7 V2 Ultra+) | 👁 On Windows: which mouse is behind it and the firmware versions; its settings are not shown yet |
 | **Keyboards with QMK firmware**: every Vial keyboard, and VIA keyboards you turn on | 🧪 Read; lighting can be changed at your own risk, keymaps are left to VIA and Vial |
 
 How PeriHub changes the devices of each brand: [Mice and keyboards of other brands](#mice-and-keyboards-of-other-brands).
@@ -605,3 +606,4 @@ The notices of the projects PeriHub takes code or data from are in [THIRD-PARTY-
 
 PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX or SinoWealth; product names belong to their owners and are used only to describe compatibility.
 PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, SinoWealth, Wraith, Artery or YJX; product names belong to their owners and are used only to describe compatibility.
+PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX or MCHOSE; product names belong to their owners and are used only to describe compatibility.

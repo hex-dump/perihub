@@ -652,8 +652,9 @@ was copied.
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
   `docs/protocols/yjx-mice.md`); and its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC (commit
   f9aa90b): the reads of the SinoWealth receiver `258a:002f` and the layout of the settings of those two mice (see
-  `docs/protocols/sinowealth-receiver.md`).
-  `docs/protocols/yjx-mice.md`).
+  `docs/protocols/sinowealth-receiver.md`). Its recordings of the traffic between MCHOSE's web page and an L7 Pro+
+  (`captures/mchose-l7-pro-plus`, commit f9aa90b): how the requests and answers are laid out, and the reads of the ids,
+  the firmware versions and the settings (see `docs/protocols/mchose-mice.md`). No code was copied.
 - [hideck](https://github.com/darel919/hideck) (MIT) and
   [T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense):
   what they saw on an AJAZZ AK820 and a T-Dagger Bora Lite: the lighting report of the SinoWealth keyboards `258a:013b`, its

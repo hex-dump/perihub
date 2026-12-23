@@ -2,10 +2,10 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 368,
-    "records": 399,
-    "usb_ids": 447,
-    "brands": 16
+    "models": 369,
+    "records": 400,
+    "usb_ids": 448,
+    "brands": 17
   },
   "models": [
     {
@@ -7033,6 +7033,46 @@
             "open_by_default": false
           },
           "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mchose-mouse-receiver-100b",
+      "brand": "MCHOSE",
+      "name": "mouse (receiver 100b)",
+      "full_name": "MCHOSE mouse (receiver 100b)",
+      "aliases": [
+        "MCHOSE mouse",
+        "mouse",
+        "mousereceiver100b"
+      ],
+      "kind": "mouse",
+      "family": "mchose",
+      "page": "devices/mchose-mouse-receiver-100b.html",
+      "level": "read_only",
+      "ids": [
+        "3837:100b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "3837:100b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
           "feature_evidence": {
             "read": "supported_by_driver",
             "write_observed": "not_applicable",

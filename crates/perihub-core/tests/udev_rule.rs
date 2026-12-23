@@ -302,3 +302,14 @@ fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
         }
     }
 }
+
+#[test]
+fn udev_rule_never_opens_the_mchose_receiver() {
+    // Its interface 2 holds the vendor collection PeriHub asks (ff01) and the firmware updater (ff0b): one hidraw node
+    // carries both.
+    let receiver = perihub_core::peripheral::find(0x3837, 0x100B).expect("a model");
+    assert!(!perihub_core::peripheral::opened_on_linux(receiver));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="3837""#), "{line}");
+    }
+}

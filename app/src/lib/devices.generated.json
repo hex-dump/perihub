@@ -1870,6 +1870,16 @@
           "level": "supported"
         }
       ]
+    },
+    {
+      "brand": "MCHOSE",
+      "models": [
+        {
+          "name": "mouse (receiver 100b)",
+          "kind": "mouse",
+          "level": "read_only"
+        }
+      ]
     }
   ]
 }
