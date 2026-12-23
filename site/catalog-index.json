@@ -5674,7 +5674,7 @@
       "kind": "keyboard",
       "family": "logitech-direct",
       "page": "devices/logitech-g515-ls-tkl.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c355"
       ],
@@ -5690,13 +5690,13 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]

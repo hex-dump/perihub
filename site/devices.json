@@ -624,7 +624,7 @@
       "brand": "Logitech",
       "name": "G515 LS TKL",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/logitech-g515-ls-tkl.html",
       "usb_ids": [
         "046d:c355"
