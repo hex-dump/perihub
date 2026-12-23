@@ -52,7 +52,44 @@ pub const MODE_HARDWARE: u8 = 1;
 pub const MODE_SOFTWARE: u8 = 2;
 
 const LIGHTING_HANDLE: u8 = 0;
-const LIGHTING_RESOURCE: u8 = 0x01;
+
+/// How a model takes its lighting: the resource it is written to and the order of the colours.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightingFormat {
+    /// Resource `0x01`: all red values, then all green, then all blue.
+    Planar,
+    /// Resource `0x22`: `12 00`, then red, green and blue of each LED.
+    Interleaved,
+}
+
+impl LightingFormat {
+    pub const ALL: [Self; 2] = [Self::Planar, Self::Interleaved];
+
+    const fn resource(self) -> u8 {
+        match self {
+            Self::Planar => 0x01,
+            Self::Interleaved => 0x22,
+        }
+    }
+
+    /// The bytes written to the lighting handle for these colours, one per LED.
+    pub fn data(self, colors: &[Rgb]) -> Vec<u8> {
+        match self {
+            Self::Planar => {
+                let mut data: Vec<u8> = colors.iter().map(|c| c.r).collect();
+                data.extend(colors.iter().map(|c| c.g));
+                data.extend(colors.iter().map(|c| c.b));
+                data
+            }
+            Self::Interleaved => {
+                let mut data = vec![0x12, 0x00];
+                data.extend(colors.iter().flat_map(|c| [c.r, c.g, c.b]));
+                data
+            }
+        }
+    }
+}
+
 /// Argument of the close command before the handle.
 const CLOSE_ONE: u8 = 0x01;
 
@@ -66,10 +103,11 @@ const CONTINUE_DATA_AT: usize = 3;
 
 /// Whether a packet may reach the mouse. Reading a property is always allowed. Anything that
 /// changes the mouse only while experimental lighting is on, and only what lighting needs: the
-/// mode (hardware or software, nothing else), handle 0 on the lighting resource, the data written
-/// to it, and the keep-alive. Every other command, property or resource is refused, whatever the
-/// rest of the code asks for.
-pub fn allowed(packet: &[u8], lighting: bool) -> bool {
+/// mode (hardware or software, nothing else), handle 0 on the lighting resource of the model's own
+/// format, the data written to it, and the keep-alive. Every other command, property or resource is
+/// refused, whatever the rest of the code asks for. `lighting`: the model's format while
+/// experimental lighting is on.
+pub fn allowed(packet: &[u8], lighting: Option<LightingFormat>) -> bool {
     // The marker, with the channel of a device behind a receiver in its low bits.
     if packet.len() < 6 || packet[0] & !0x07 != MARKER {
         return false;
@@ -77,26 +115,19 @@ pub fn allowed(packet: &[u8], lighting: bool) -> bool {
     match packet[1] {
         command::GET => true,
         command::SET => {
-            lighting
+            lighting.is_some()
                 && packet[2] == property::MODE
                 && packet[3] == 0
                 && matches!(packet[4], MODE_HARDWARE | MODE_SOFTWARE)
                 && packet[5] == 0
         }
-        command::OPEN => lighting && packet[2] == LIGHTING_HANDLE && packet[3] == LIGHTING_RESOURCE && packet[4] == 0,
-        command::CLOSE => lighting && packet[2] == CLOSE_ONE && packet[3] == LIGHTING_HANDLE,
-        command::WRITE | command::CONTINUE => lighting && packet[2] == LIGHTING_HANDLE,
-        command::KEEP_ALIVE => lighting,
+        command::OPEN => lighting
+            .is_some_and(|format| packet[2] == LIGHTING_HANDLE && packet[3] == format.resource() && packet[4] == 0),
+        command::CLOSE => lighting.is_some() && packet[2] == CLOSE_ONE && packet[3] == LIGHTING_HANDLE,
+        command::WRITE | command::CONTINUE => lighting.is_some() && packet[2] == LIGHTING_HANDLE,
+        command::KEEP_ALIVE => lighting.is_some(),
         _ => false,
     }
-}
-
-/// The lighting data: all red values, then all green, then all blue.
-pub fn lighting_data(colors: &[Rgb]) -> Vec<u8> {
-    let mut data: Vec<u8> = colors.iter().map(|c| c.r).collect();
-    data.extend(colors.iter().map(|c| c.g));
-    data.extend(colors.iter().map(|c| c.b));
-    data
 }
 
 /// The packets of `size` bytes that write `data` to the lighting handle: the first one carries the
@@ -132,8 +163,9 @@ pub struct BragiDevice {
     /// Channel of the device behind a receiver (1 to 7), or 0 for the device on the cable or the
     /// receiver itself.
     channel: u8,
-    /// Experimental lighting is on: the commands it needs may be sent (see [`allowed`]).
-    lighting: bool,
+    /// While experimental lighting is on, the model's format: the commands it needs may be sent (see
+    /// [`allowed`]).
+    lighting: Option<LightingFormat>,
     /// The device's name in the write log.
     label: String,
     /// Every request and answer, for the transcript of a test report (`crate::replay`).
@@ -158,7 +190,7 @@ impl BragiDevice {
         // Recording only writes down what goes through: it sends nothing of its own.
         let tape = crate::replay::Recording::default();
         let dev = tape.transport(Box::new(dev), crate::replay::MAIN);
-        Self { dev, size, channel: 0, lighting: false, label: "Corsair device".into(), tape }
+        Self { dev, size, channel: 0, lighting: None, label: "Corsair device".into(), tape }
     }
 
     /// Every request and answer since the device was opened or since the last call, as a
@@ -183,8 +215,13 @@ impl BragiDevice {
         self.label = label;
     }
 
-    pub fn set_lighting_allowed(&mut self, on: bool) {
-        self.lighting = on;
+    /// Lets the lighting commands of this format through, or none of them.
+    pub fn set_lighting_allowed(&mut self, format: Option<LightingFormat>) {
+        self.lighting = format;
+    }
+
+    fn lighting_format(&self) -> Result<LightingFormat> {
+        self.lighting.ok_or_else(|| Error::Invalid("experimental lighting is off".into()))
     }
 
     /// Talks to the device on this channel of a receiver from now on.
@@ -285,7 +322,8 @@ impl BragiDevice {
 
     /// Opens handle 0 on the lighting resource, closing it first if it was left open.
     pub fn open_lighting(&mut self) -> Result<()> {
-        let open = self.packet(command::OPEN, &[LIGHTING_HANDLE, LIGHTING_RESOURCE, 0]);
+        let resource = self.lighting_format()?.resource();
+        let open = self.packet(command::OPEN, &[LIGHTING_HANDLE, resource, 0]);
         let mut reply = self.exchange(&open)?;
         if reply[2] == STATUS_ALREADY_OPEN {
             self.close_lighting()?;
@@ -302,7 +340,7 @@ impl BragiDevice {
     }
 
     pub fn write_lighting(&mut self, colors: &[Rgb]) -> Result<()> {
-        for packet in write_packets(&lighting_data(colors), self.size, MARKER | self.channel) {
+        for packet in write_packets(&self.lighting_format()?.data(colors), self.size, MARKER | self.channel) {
             self.request(&packet)?;
         }
         Ok(())
@@ -326,43 +364,70 @@ mod tests {
     #[test]
     fn reads_are_always_allowed_changes_only_with_experimental_lighting() {
         let get = packet(&[0x08, 0x02, 0x13]);
-        assert!(allowed(&get, false));
+        assert!(allowed(&get, None));
         let software = packet(&[0x08, 0x01, 0x03, 0x00, 0x02, 0x00]);
-        assert!(!allowed(&software, false));
-        assert!(allowed(&software, true));
-        assert!(!allowed(&packet(&[0x08, 0x12]), false));
-        assert!(allowed(&packet(&[0x08, 0x12]), true));
+        assert!(!allowed(&software, None));
+        assert!(!allowed(&packet(&[0x08, 0x12]), None));
+        for format in LightingFormat::ALL {
+            assert!(allowed(&software, Some(format)));
+            assert!(allowed(&packet(&[0x08, 0x12]), Some(format)));
+        }
+    }
+
+    #[test]
+    fn a_model_opens_only_the_resource_of_its_own_format() {
+        let open = |resource| packet(&[0x08, 0x0D, 0x00, resource, 0x00]);
+        for (format, own) in [(LightingFormat::Planar, 0x01), (LightingFormat::Interleaved, 0x22)] {
+            for resource in 0..=0xFF {
+                assert_eq!(allowed(&open(resource), Some(format)), resource == own, "{format:?} {resource:#x}");
+                assert!(!allowed(&open(resource), None));
+            }
+        }
+        // The high byte of the resource.
+        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x22, 0x01]), Some(LightingFormat::Interleaved)));
     }
 
     #[test]
     fn only_the_lighting_commands_get_through() {
+        for format in LightingFormat::ALL {
+            only_lighting_commands(Some(format));
+        }
+    }
+
+    fn only_lighting_commands(on: Option<LightingFormat>) {
         // Other properties: polling rate, brightness, DPI.
         for property in [0x01, 0x02, 0x1E, 0x21, 0x22] {
-            assert!(!allowed(&packet(&[0x08, 0x01, property, 0x00, 0x01, 0x00]), true), "{property:#x}");
+            assert!(!allowed(&packet(&[0x08, 0x01, property, 0x00, 0x01, 0x00]), on), "{property:#x}");
         }
         // Another value for the mode.
-        assert!(!allowed(&packet(&[0x08, 0x01, 0x03, 0x00, 0x03, 0x00]), true));
+        assert!(!allowed(&packet(&[0x08, 0x01, 0x03, 0x00, 0x03, 0x00]), on));
         // Another handle or resource, such as the wireless pairing id (5) and key (6).
-        assert!(!allowed(&packet(&[0x08, 0x0D, 0x01, 0x01, 0x00]), true));
-        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x05, 0x00]), true));
-        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x06, 0x00]), true));
-        assert!(!allowed(&packet(&[0x08, 0x06, 0x01]), true));
-        assert!(!allowed(&packet(&[0x08, 0x05, 0x01, 0x01]), true));
+        assert!(!allowed(&packet(&[0x08, 0x0D, 0x01, 0x01, 0x00]), on));
+        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x05, 0x00]), on));
+        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x06, 0x00]), on));
+        assert!(!allowed(&packet(&[0x08, 0x06, 0x01]), on));
+        assert!(!allowed(&packet(&[0x08, 0x05, 0x01, 0x01]), on));
         // Commands PeriHub never uses, and packets without the marker.
         for command in [0x00, 0x03, 0x04, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0E, 0x13, 0xFF] {
-            assert!(!allowed(&packet(&[0x08, command]), true), "{command:#x}");
+            assert!(!allowed(&packet(&[0x08, command]), on), "{command:#x}");
         }
-        assert!(!allowed(&packet(&[0x07, 0x02, 0x13]), true));
-        assert!(!allowed(&packet(&[0x18, 0x02, 0x13]), true));
+        assert!(!allowed(&packet(&[0x07, 0x02, 0x13]), on));
+        assert!(!allowed(&packet(&[0x18, 0x02, 0x13]), on));
         // A device behind a receiver: the channel in the marker.
-        assert!(allowed(&packet(&[0x09, 0x02, 0x13]), false));
-        assert!(!allowed(&packet(&[0x09, 0x01, 0x01, 0x00, 0x01, 0x00]), true));
+        assert!(allowed(&packet(&[0x09, 0x02, 0x13]), None));
+        assert!(!allowed(&packet(&[0x09, 0x01, 0x01, 0x00, 0x01, 0x00]), on));
     }
 
     #[test]
     fn lighting_is_all_red_then_green_then_blue() {
         let colors = [Rgb { r: 1, g: 2, b: 3 }, Rgb { r: 4, g: 5, b: 6 }];
-        assert_eq!(lighting_data(&colors), [1, 4, 2, 5, 3, 6]);
+        assert_eq!(LightingFormat::Planar.data(&colors), [1, 4, 2, 5, 3, 6]);
+    }
+
+    #[test]
+    fn interleaved_lighting_is_a_header_then_each_led() {
+        let colors = [Rgb { r: 1, g: 2, b: 3 }, Rgb { r: 4, g: 5, b: 6 }];
+        assert_eq!(LightingFormat::Interleaved.data(&colors), [0x12, 0, 1, 2, 3, 4, 5, 6]);
     }
 
     #[test]
@@ -388,7 +453,7 @@ mod tests {
         assert_eq!(&packets[1][..3], &[0x08, 0x07, 0x00]);
         assert_eq!(packets[1][3], 57);
         assert_eq!(packets[2][3], 118);
-        assert!(packets.iter().all(|p| allowed(p, true)));
+        assert!(packets.iter().all(|p| allowed(p, Some(LightingFormat::Planar))));
     }
 
     /// A simulated mouse that answers every packet with the same command and a fixed status.
@@ -439,7 +504,7 @@ mod tests {
         assert_eq!(dev.connected_channels().unwrap(), [2]);
         dev.set_channel(2);
         dev.firmware().unwrap();
-        dev.set_lighting_allowed(true);
+        dev.set_lighting_allowed(Some(LightingFormat::Planar));
         dev.write_lighting(&[Rgb { r: 1, g: 2, b: 3 }]).unwrap();
         let sent = sent.lock().unwrap();
         assert_eq!(sent[0][1], 0x08, "the receiver itself");

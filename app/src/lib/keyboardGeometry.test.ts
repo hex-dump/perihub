@@ -4,7 +4,7 @@ import { FORM_FACTORS } from "./keyboardFormFactor";
 import { FN_KEY, capRects, capsBounds, fnTakesWin, keyboardCaps, neighbour, standardCaps } from "./keyboardGeometry";
 import { capLegend, layoutCaps, type KeyCap } from "./keys";
 
-const SHAPES: Physical[] = ["ansi", "iso", "jis", "abnt"];
+const SHAPES: Physical[] = ["ansi", "iso", "jis", "abnt", "mixed"];
 
 function overlaps(caps: KeyCap[]): string[] {
   const rects = caps.flatMap((c) => capRects(c).map((r) => ({ ...r, usage: c.usage })));
@@ -118,5 +118,17 @@ describe("moving between keys with the arrow keys", () => {
     expect(neighbour(iso, iso.find((c) => c.usage === 0x32)!, "right")?.usage).toBe(0x28);
     expect(neighbour(iso, iso.find((c) => c.usage === 0x30)!, "right")?.usage).toBe(0x28);
     expect(neighbour(caps, key(0x29), "left")).toBeNull();
+  });
+});
+
+describe("ANSI + ISO", () => {
+  it("has ISO's two-row Enter and ANSI's wide left Shift, with no key beside it", () => {
+    for (const caps of [standardCaps("tkl", "mixed"), layoutCaps("mixed")]) {
+      const at = (usage: number) => caps.find((c) => c.usage === usage);
+      expect(at(0x28)?.lip).toBeGreaterThan(0);
+      expect(at(0xe1)?.w).toBe(2.25);
+      expect(at(0x32)).toBeDefined();
+      expect([at(0x31), at(0x64)]).toEqual([undefined, undefined]);
+    }
   });
 });

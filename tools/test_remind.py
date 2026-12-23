@@ -152,6 +152,22 @@ class Decide(unittest.TestCase):
     def test_never_an_issue_a_test_branch_or_a_pull_request_waits_for(self):
         self.assertIsNone(remind.decide(issue(number=85), thread(30, reminded=10), NOW, {85}))
 
+    def test_a_test_branch_holds_its_issue_only_until_a_newer_release_is_announced_on_it(self):
+        built = NOW - timedelta(days=20)
+        note = "0.17.0 has this\n\n<!-- perihub-release:0.17.0 -->"
+        held = lambda comments, pulls=set(): remind.waited_for(5, comments, pulls, {5: built})  # noqa: E731
+        self.assertEqual(held([]), {5})
+        self.assertEqual(held([comment(BOT, 21, note)]), {5}, "an older release does not have the build's work")
+        self.assertEqual(held([comment("tester", 19, note)]), {5}, "only the bot announces a release")
+        self.assertEqual(held([comment(BOT, 19, note)]), set())
+        self.assertEqual(held([comment(BOT, 19, note)], {5}), {5}, "an open pull request still waits for it")
+        self.assertEqual(remind.waited_for(6, [], set(), {5: built}), set())
+        # Released and still not answered: the reminder and the close as anywhere else.
+        import inspect
+        import notify
+        self.assertIn(remind.RELEASED, inspect.getsource(notify))
+        self.assertEqual(remind.decide(issue(), thread(7) + [comment(BOT, 5, note)], NOW, held([comment(BOT, 5, note)])), "remind")
+
     def test_never_the_maintainer_s_own_a_locked_or_a_closed_issue(self):
         old = thread(30, reminded=10)
         self.assertIsNone(remind.decide(issue(author=remind.MAINTAINER), old, NOW, set()))

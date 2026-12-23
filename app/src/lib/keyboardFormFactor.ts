@@ -46,6 +46,8 @@ export function sizeFromUsages(usages: readonly number[]): FormFactor | null {
 const NAME_RULES: [RegExp, FormFactor][] = [
   [/\bmx keys mini\b/, "75"],
   [/\bblackwidow v[34] mini\b|\bk65 pro mini\b|(^|\s)65%|\b68\b/, "65"],
+  // EVision ids of a Redragon K708 Pro, a 75% board (its owner, issue #429): cable and dongle.
+  [/\bkeyboard 320f 511[bc]\b/, "75"],
   [/(^|\s)75%|\bmakr 75\b|\bg316 x 75\b|\bk65 plus\b|\bjoro\b/, "75"],
   [/(^|\s)60%|\bmini\b|\bw60\b/, "60"],
   [/\btkl\b|tenkeyless|\btk\b|tournament edition|\bpro k\/da\b|\bpro x rapid\b|\bblackwidow lite\b|\bg pro\b/, "tkl"],

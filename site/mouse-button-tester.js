@@ -25,10 +25,48 @@
     { id: 4, label: "Forward button", short: "Button 4" },
   ];
 
-  function createMouseTesterState() {
+  function interpolate(text, values) {
+    return text.replace(/\{(\d)\}/g, (whole, i) => (i < values.length ? String(values[i]) : whole));
+  }
+
+  function defaultT(text, ...values) {
+    return interpolate(text, values);
+  }
+
+  function makeTranslator(strings) {
+    const table = strings && typeof strings === "object" && !Array.isArray(strings) ? strings : {};
+    return function t(text, ...values) {
+      const found = Object.hasOwn(table, text) && typeof table[text] === "string" ? table[text] : text;
+      return interpolate(found, values);
+    };
+  }
+
+  function loadStrings(doc) {
+    try {
+      const node = doc && typeof doc.getElementById === "function" ? doc.getElementById("tool-strings") : null;
+      const parsed = JSON.parse((node && node.textContent) || "{}");
+      return makeTranslator(parsed);
+    } catch {
+      return defaultT;
+    }
+  }
+
+  function buttonLabel(id, t) {
+    switch (id) {
+      case 0: return t("Left button");
+      case 1: return t("Middle button");
+      case 2: return t("Right button");
+      case 3: return t("Back button");
+      case 4: return t("Forward button");
+      default: return "";
+    }
+  }
+
+  function createMouseTesterState(translator) {
+    const t = typeof translator === "function" ? translator : defaultT;
     const buttons = BUTTON_DEFS.map((def) => ({
       id: def.id,
-      label: def.label,
+      label: buttonLabel(def.id, t),
       short: def.short,
       pressed: false,
       downCount: 0,
@@ -87,7 +125,7 @@
       entry.pressed = false;
       entry.upCount += 1;
       if (options && options.outside) {
-        lastNotice = `${entry.label} released outside the test area.`;
+        lastNotice = t("{0} released outside the test area.", entry.label);
       }
       return { handled: true, button };
     }
@@ -100,7 +138,7 @@
       }
       pressedSet.clear();
       cancelledCount += count;
-      lastNotice = reason || "Held buttons were released after focus changed.";
+      lastNotice = reason || t("Held buttons were released after focus changed.");
       return count;
     }
 
@@ -110,17 +148,17 @@
           pressedSet.delete(button);
           buttons[button].pressed = false;
           cancelledCount += 1;
-          lastNotice = reason || `${buttons[button].label} press was cancelled.`;
+          lastNotice = reason || t("{0} press was cancelled.", buttons[button].label);
           return 1;
         }
         cancelledCount += 1;
-        lastNotice = reason || "Pointer input was cancelled.";
+        lastNotice = reason || t("Pointer input was cancelled.");
         return 0;
       }
-      const released = releaseAll(reason || "Pointer input was cancelled.");
+      const released = releaseAll(reason || t("Pointer input was cancelled."));
       if (released === 0) {
         cancelledCount += 1;
-        lastNotice = reason || "Pointer input was cancelled.";
+        lastNotice = reason || t("Pointer input was cancelled.");
       }
       return released;
     }
@@ -155,7 +193,7 @@
       wheelState.lastDeltaY = 0;
       cancelledCount = 0;
       ignoredNonMouseCount = 0;
-      lastNotice = "Counters and button states cleared.";
+      lastNotice = t("Counters and button states cleared.");
     }
 
     function snapshot() {
@@ -165,7 +203,7 @@
           label: b.label,
           short: b.short,
           pressed: b.pressed,
-          stateText: b.pressed ? "Pressed" : "Released",
+          stateText: b.pressed ? t("Pressed") : t("Released"),
           downCount: b.downCount,
           upCount: b.upCount,
         })),
@@ -195,7 +233,7 @@
     return node;
   }
 
-  function ensureButtonCards(doc, container) {
+  function ensureButtonCards(doc, container, t) {
     const refs = new Map();
     if (!container) return refs;
     for (const def of BUTTON_DEFS) {
@@ -204,9 +242,9 @@
         card = el(doc, "div", "tester-button-card");
         card.dataset.mouseButton = String(def.id);
         card.append(
-          el(doc, "span", "tester-button-name", def.label),
-          el(doc, "span", "tester-button-state", "Released"),
-          el(doc, "span", "tester-button-counts", "Down: 0 / Up: 0")
+          el(doc, "span", "tester-button-name", buttonLabel(def.id, t)),
+          el(doc, "span", "tester-button-state", t("Released")),
+          el(doc, "span", "tester-button-counts", t("Down: {0} / Up: {1}", 0, 0))
         );
         container.append(card);
       }
@@ -223,6 +261,7 @@
     const rootEl = doc.getElementById("mouse-tester");
     if (!rootEl || rootEl.dataset.testerInit === "1") return null;
     rootEl.dataset.testerInit = "1";
+    const t = loadStrings(doc);
 
     const pad = doc.getElementById("mouse-test-pad") || rootEl.querySelector("[data-mouse-pad]");
     const resetBtn = doc.getElementById("mouse-test-reset") || rootEl.querySelector("[data-mouse-reset]");
@@ -238,8 +277,8 @@
 
     if (!pad) return null;
 
-    const state = createMouseTesterState();
-    const cardRefs = ensureButtonCards(doc, buttonsWrap);
+    const state = createMouseTesterState(t);
+    const cardRefs = ensureButtonCards(doc, buttonsWrap, t);
 
     function render(announceStatus) {
       const snap = state.snapshot();
@@ -249,14 +288,14 @@
         ref.card.classList.toggle("is-pressed", b.pressed);
         ref.card.dataset.pressed = b.pressed ? "true" : "false";
         if (ref.stateEl) ref.stateEl.textContent = b.stateText;
-        if (ref.countsEl) ref.countsEl.textContent = `Down: ${b.downCount} / Up: ${b.upCount}`;
+        if (ref.countsEl) ref.countsEl.textContent = t("Down: {0} / Up: {1}", b.downCount, b.upCount);
       }
       if (wheelUpEl) wheelUpEl.textContent = String(snap.wheel.up);
       if (wheelDownEl) wheelDownEl.textContent = String(snap.wheel.down);
       if (wheelLeftEl) wheelLeftEl.textContent = String(snap.wheel.left);
       if (wheelRightEl) wheelRightEl.textContent = String(snap.wheel.right);
       if (wheelEventsEl) wheelEventsEl.textContent = String(snap.wheel.events);
-      if (wheelDeltaEl) wheelDeltaEl.textContent = `X: ${Math.round(snap.wheel.lastDeltaX)} / Y: ${Math.round(snap.wheel.lastDeltaY)}`;
+      if (wheelDeltaEl) wheelDeltaEl.textContent = t("X: {0} / Y: {1}", Math.round(snap.wheel.lastDeltaX), Math.round(snap.wheel.lastDeltaY));
       if (cancelledEl) cancelledEl.textContent = String(snap.cancelledCount);
       if (announceStatus && statusEl && snap.lastNotice) {
         statusEl.textContent = snap.lastNotice;
@@ -293,7 +332,7 @@
     }
 
     function onCancel(event) {
-      state.cancel(event.button, "Pointer input was cancelled. Held buttons were released.");
+      state.cancel(event.button, t("Pointer input was cancelled. Held buttons were released."));
       render(true);
     }
 
@@ -323,13 +362,13 @@
 
     if (win) {
       win.addEventListener("blur", () => {
-        if (state.releaseAll("Window lost focus. Held buttons were released.") > 0) {
+        if (state.releaseAll(t("Window lost focus. Held buttons were released.")) > 0) {
           render(true);
         }
       });
     }
     doc.addEventListener("visibilitychange", () => {
-      if (doc.hidden && state.releaseAll("Tab switched. Held buttons were released.") > 0) {
+      if (doc.hidden && state.releaseAll(t("Tab switched. Held buttons were released.")) > 0) {
         render(true);
       }
     });

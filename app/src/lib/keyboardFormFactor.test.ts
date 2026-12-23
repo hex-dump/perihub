@@ -12,6 +12,8 @@ const NOT_FULL: Record<string, FormFactor> = {
   "K65 RGB MINI": "60",
   "K70 PRO MINI WIRELESS": "60",
   W60: "60",
+  "RGB keyboard 320f 511b": "75",
+  "RGB keyboard 320f 511c": "75",
   "BlackWidow V3 Mini HyperSpeed (Wired)": "65",
   "BlackWidow V3 Mini HyperSpeed (Wireless)": "65",
   "BlackWidow V4 Mini HyperSpeed": "65",
@@ -56,7 +58,7 @@ const NOT_FULL: Record<string, FormFactor> = {
 const keyboards = catalogue.brands.flatMap((b) => b.models.filter((m) => m.kind === "keyboard").map((m) => `${b.brand} ${m.name}`));
 
 describe("the size of a keyboard by its model name", () => {
-  it("is right for every keyboard in the catalogue (EVision and Artery boards have no size in their name: full size until they report their keys)", () => {
+  it("is right for every keyboard in the catalogue (EVision and Artery boards have no size in their name: full size until they report their keys, unless the id is of a known board)", () => {
     expect(keyboards.length).toBeGreaterThan(100);
     const wrong = keyboards.filter((name) => {
       const model = name.replace(/^\S+ /, "");
@@ -81,7 +83,7 @@ describe("the size of a keyboard by its model name", () => {
 describe("the size of a keyboard by the keys it reports", () => {
   it("is the size of each standard board, whatever its shape", () => {
     for (const size of FORM_FACTORS) {
-      for (const physical of ["ansi", "iso", "jis", "abnt"] as const) {
+      for (const physical of ["ansi", "iso", "jis", "abnt", "mixed"] as const) {
         const usages = standardCaps(size, physical).map((c) => c.usage);
         expect(sizeFromUsages(usages), `${size} ${physical}`).toBe(size);
       }

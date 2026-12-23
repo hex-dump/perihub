@@ -17,6 +17,14 @@ thiserror = "2"
 log = "0.4"
 dirs = "7"
 
+# Line numbers in backtraces, for PeriHub's crates only: with full debug symbols one build of the tests takes
+# 5.9 GB. For a debugger: CARGO_PROFILE_DEV_DEBUG=full cargo build.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # A smaller release binary (Linux 28.5 MB to 16.2 MB) for about 40% more build time. Behavior is the
 # same: no panic=abort, so the panics of device threads still unwind. "fat" would save 1 MB more for
 # a build three times as long as without LTO.

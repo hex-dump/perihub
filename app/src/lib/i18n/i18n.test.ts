@@ -12,6 +12,13 @@ const messagesOf = (code: string) => catalogues[`./locales/${code}/index.ts`].de
 const english = englishMessages as Record<string, string>;
 const bases = [...new Set(Object.keys(english).map(base))];
 const pluralBases = new Set(Object.keys(english).filter((key) => PLURAL.test(key)).map(base));
+// What every English variant of a message fills in, by its base key.
+const wantedPlaceholders = new Map<string, Set<string>>();
+for (const [key, message] of Object.entries(english)) {
+  const names = wantedPlaceholders.get(base(key)) ?? new Set<string>();
+  for (const name of placeholders(message)) names.add(name);
+  wantedPlaceholders.set(base(key), names);
+}
 
 describe("the English catalogue", () => {
   it("writes a plural message with an other variant", () => {
@@ -54,10 +61,7 @@ describe.each(codes)("the %s catalogue", (code) => {
   it("keeps the placeholders", () => {
     const wrong: string[] = [];
     for (const [key, message] of Object.entries(messages())) {
-      const wanted = new Set<string>();
-      for (const [englishKey, source] of Object.entries(english)) {
-        if (base(englishKey) === base(key)) for (const name of placeholders(source)) wanted.add(name);
-      }
+      const wanted = wantedPlaceholders.get(base(key)) ?? new Set<string>();
       const own = placeholders(message);
       const plain = !pluralBases.has(base(key));
       if ([...own].some((name) => !wanted.has(name)) || (plain && [...wanted].some((name) => !own.has(name)))) wrong.push(key);

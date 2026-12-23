@@ -25,6 +25,8 @@ const USAGE_PAGE: u16 = 0xFF00;
 const CMD_REPORT: u8 = 5;
 const CONFIG_SHORT: u8 = 4;
 const CONFIG_LONG: u8 = 6;
+/// The feature reports that hold the configuration block, for finding their collection on Windows.
+pub const CONFIG_REPORTS: &[u8] = &[CONFIG_SHORT, CONFIG_LONG];
 /// A short command, report number included.
 const CMD_SIZE: usize = 6;
 /// The block libratbag reads and writes with, report number included. An answer of this length
@@ -83,17 +85,19 @@ const READ_BACK_WAIT: Duration = Duration::from_millis(100);
 
 /// What a SinoWealth `0xFF00` collection declares in its report descriptor. On Windows each
 /// top-level collection has a device path of its own, so the short commands (report 5) and the
-/// configuration block (report 4 or 6) can live on separate handles (issues #348, #396).
+/// configuration block (report 4 or 6; 8 on the receiver of `sinowealth_receiver`) can live on separate handles
+/// (issues #348, #396).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CollectionReports {
     /// Declares feature report 5 (short commands).
     pub commands: bool,
-    /// Declares feature report 4 or 6 (the configuration block).
+    /// Declares a feature report that holds the configuration block.
     pub config: bool,
 }
 
-/// Which SinoWealth feature reports a collection's report descriptor declares.
-pub fn collection_reports(descriptor: &[u8]) -> CollectionReports {
+/// Which SinoWealth feature reports a collection's report descriptor declares; `config`: the numbers of the reports
+/// that hold the configuration block of this device.
+pub fn collection_reports(descriptor: &[u8], config: &[u8]) -> CollectionReports {
     let Some(top) = crate::hid_descriptor::summarize(descriptor) else {
         return CollectionReports::default();
     };
@@ -105,7 +109,7 @@ pub fn collection_reports(descriptor: &[u8]) -> CollectionReports {
         if report.id == CMD_REPORT {
             found.commands = true;
         }
-        if report.id == CONFIG_SHORT || report.id == CONFIG_LONG {
+        if config.contains(&report.id) {
             found.config = true;
         }
     }
@@ -113,7 +117,7 @@ pub fn collection_reports(descriptor: &[u8]) -> CollectionReports {
 }
 
 /// Picks the command collection (report 5) and, when it is a separate collection, the
-/// configuration-block collection (report 4 or 6) from the roles of a mouse's `0xFF00`
+/// configuration-block collection from the roles of a mouse's `0xFF00`
 /// collections. Returns `(main, second)` indices into `roles`, or `None` when `roles` is empty.
 pub fn pick_collections(roles: &[CollectionReports]) -> Option<(usize, Option<usize>)> {
     if roles.is_empty() {
@@ -839,13 +843,22 @@ mod tests {
             0x09, 0x01, 0x91, 0x02, 0xC0,
         ];
 
-        assert_eq!(collection_reports(&cmd_desc), CollectionReports { commands: true, config: false });
-        assert_eq!(collection_reports(&short_cfg_desc), CollectionReports { commands: false, config: true });
-        assert_eq!(collection_reports(&long_cfg_desc), CollectionReports { commands: false, config: true });
-        assert_eq!(collection_reports(&other_desc), CollectionReports { commands: false, config: false });
-        assert_eq!(collection_reports(&both_desc), CollectionReports { commands: true, config: true });
-        assert_eq!(collection_reports(&io_only), CollectionReports { commands: false, config: false });
-        assert_eq!(collection_reports(&[]), CollectionReports { commands: false, config: false });
+        assert_eq!(collection_reports(&cmd_desc, CONFIG_REPORTS), CollectionReports { commands: true, config: false });
+        assert_eq!(
+            collection_reports(&short_cfg_desc, CONFIG_REPORTS),
+            CollectionReports { commands: false, config: true }
+        );
+        assert_eq!(
+            collection_reports(&long_cfg_desc, CONFIG_REPORTS),
+            CollectionReports { commands: false, config: true }
+        );
+        assert_eq!(
+            collection_reports(&other_desc, CONFIG_REPORTS),
+            CollectionReports { commands: false, config: false }
+        );
+        assert_eq!(collection_reports(&both_desc, CONFIG_REPORTS), CollectionReports { commands: true, config: true });
+        assert_eq!(collection_reports(&io_only, CONFIG_REPORTS), CollectionReports { commands: false, config: false });
+        assert_eq!(collection_reports(&[], CONFIG_REPORTS), CollectionReports { commands: false, config: false });
 
         let cmd = CollectionReports { commands: true, config: false };
         let cfg = CollectionReports { commands: false, config: true };
@@ -987,7 +1000,7 @@ mod tests {
                 .map(|dev| {
                     let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
                     let n = dev.report_descriptor(&mut buf).unwrap();
-                    collection_reports(&buf[..n])
+                    collection_reports(&buf[..n], CONFIG_REPORTS)
                 })
                 .collect();
             let (cmd_idx, cfg_idx) = pick_collections(&roles).unwrap();

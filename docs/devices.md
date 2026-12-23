@@ -39,8 +39,11 @@ the same format.
 - [Cooler Master mice](#cooler-master-mice)
 - [EVGA mice](#evga-mice)
 - [YJX mice](#yjx-mice)
+- [Mice behind the SinoWealth receiver 258a:002f](#mice-behind-the-sinowealth-receiver-258a002f)
+- [MCHOSE receiver 3837:100b](#mchose-receiver-3837100b)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
+- [SinoWealth keyboards](#sinowealth-keyboards)
 - [Keyboards with QMK firmware (Vial, VIA)](#keyboards-with-qmk-firmware-vial-via)
 
 ## SteelSeries
@@ -294,7 +297,8 @@ offered, and the connection refuses anything but reads. The test report has ever
   G, M and MR keys to run software macros, all in the keyboard's RAM, behind the **No warranty** box, with the keys
   and the lights given back when PeriHub stops. Its onboard profiles are read, never written. The commands come from
   g810-led's notes of the G815 and the features of the G915. The full-size drawing includes the extra controls
-  for reference. On Linux the owner's report confirms that HID++ shares interface 1 with typing, as on the
+  for reference. The owner's report from Windows reads all of this; no change has been tried yet. That G815 refuses
+  the startup and shutdown effects and answers 0 for both light timers, so PeriHub does not offer to save them. On Linux the owner's report confirms that HID++ shares interface 1 with typing, as on the
   PRO K/DA. PeriHub reads only the descriptors from sysfs and leaves the node closed. Windows exposes separate
   paths for the collections. See [the interface reports](protocols/logitech-usb-hidpp.md) and
   [lighting protocol](protocols/logitech-keyboard-lighting.md).
@@ -333,6 +337,8 @@ HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). T
 - **Experimental lighting**, for the session only: one colour on every LED or key, at your own risk.
   The device goes back to its own settings when you turn it off, when PeriHub quits and as soon as
   anything fails. Nothing is written to its memory.
+- **K70 MAX** (`1b1c:1bc0`): the experimental lighting uses the resource and data format this keyboard has
+  (it refused the one the other models use, issues #449 and #450). Not tried on a real one with PeriHub yet.
 - With more than one device on the same receiver, PeriHub shows the first one only, for now.
 - Through a receiver PeriHub also reads the battery level.
 - **KATAR PRO WIRELESS** (receiver `1b1c:1b94`): read only, through its own receiver (it has no USB
@@ -861,7 +867,11 @@ changed, and wait for the next test.
   not being kept after an unplug, which nobody has checked yet.
 - **Never called**: firmware update (`00c2`), reset (`1802`), the hidden and internal features (`1e00`, `1eb0`, `1801`,
   `1806`), `1bc0` and `1821` (no public source says what they do), demo modes and the factory LED calibration of `8070`.
-- The layout code (1 on the keyboard of issue #40) is shown as a number until a test report says which layout gave it.
+- The layout code gives the shape and region only for a code a test report has named: 1 is US ANSI (issue #40), and
+  `0x37` is Slovenian / Croatian with a two-row Enter and a wide left Shift
+  ([issue #393](https://github.com/hex-dump/perihub/issues/393)). Any other code is shown as a number.
+- Other keyboards share the id. One that names itself `PRO Gaming Keyboard`
+  ([issue #365](https://github.com/hex-dump/perihub/issues/365)) or `PRO League of Legends` (#393) is shown by that name.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
   so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
@@ -1082,6 +1092,56 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 | mouse (YJX, on its cable) | `a8a4:2255` | interface 2 |
 <!-- end generated -->
 
+## Mice behind the SinoWealth receiver 258a:002f
+
+👁 Read-only, **on Windows only for now**: nobody has tried PeriHub on one yet. Wireless mice of several brands come with
+this 2.4 GHz receiver ([issue #332](https://github.com/hex-dump/perihub/issues/332)), and its USB id does not say which
+mouse is behind it. The protocol is described in [protocols/sinowealth-receiver.md](protocols/sinowealth-receiver.md) from
+the USB recordings [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0) publishes of two of them,
+a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: facts only, no code was copied.
+
+- PeriHub asks the mouse for its identifier, which tells the mice apart, whether it is connected to the receiver, and
+  its battery (shown only while the mouse is on: otherwise the receiver repeats the last level it knew).
+- On a **Redragon M690 PRO** (identifier `2945`) it also reads the DPI levels and the one in use, the polling rate, the
+  colour of each level and the lighting effect. A DPI level whose number the recordings do not explain is shown as a number.
+- On a **Cosmic Byte Kilonova 3335IC** (identifier `2315`) it also reads the DPI levels and the one in use, and the polling
+  rate as the number the mouse stores: nobody measured it.
+- On **any other mouse** the settings are not read. The identifier is in the test report: please send it, with a
+  recording of the official software if you can ([captures.md](captures.md)).
+- An answer that does not look as recorded is not shown, and the page says so.
+- Left out: every change, the buttons, macros, and the same mice on their cable (`258a:002e`).
+- **Not opened on Linux.** The vendor collections are on interface 1 together with a keyboard collection, and Linux has one
+  hidraw node per interface: a udev rule would give any program running as you what a keyboard behind that id types.
+
+<!-- generated: table sinowealth -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| wireless mouse 258a 002f | `258a:002f` | — |
+<!-- end generated -->
+## MCHOSE receiver 3837:100b
+
+👁 Read-only, **on Windows only for now**: nobody has tried PeriHub on one yet. The receiver was asked for in
+[issue #175](https://github.com/hex-dump/perihub/issues/175), where it calls itself "MCHOSE A7 V2 Ultra+". The protocol is
+described in [protocols/mchose-mice.md](protocols/mchose-mice.md), from recordings of another MCHOSE mouse, the L7 Pro+,
+published by [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0, facts only): no code was copied.
+
+- PeriHub first asks the receiver for its own USB id. If the answer is not `3837:100b`, it does not speak the recorded
+  protocol: the page says "unexpected answer" and nothing else is sent.
+- It shows the id of the mouse behind the receiver and the firmware versions of both. A mouse that is off or away from its
+  receiver does not answer: PeriHub asks again later.
+- The settings (DPI, polling rate, lift-off distance…) and the battery are not shown: the recordings cover another mouse,
+  and nothing shows that this one keeps them in the same place. PeriHub reads the settings only to put the answer in the
+  test report, which is what can settle it.
+- Left out: changing any setting, the profile names, buttons, lighting and macros.
+- On Linux it is not opened: its interface 2 also holds what looks like the firmware updater, and a rule would let any
+  program running as you reach it.
+
+<!-- generated: table mchose -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| mouse (receiver 100b) | `3837:100b` | — |
+<!-- end generated -->
+
 ## Wraith W60
 
 On Windows only for now: W60 remains experimental and W669 is supported (brightness write, restore and timed undo confirmed in [issue #301](https://github.com/hex-dump/perihub/issues/301)). Read on a real W60 (`2e3c:c368`, firmware V3.22.19, [issue #35](https://github.com/hex-dump/perihub/issues/35)) and on a W669 keyboard (`2e3c:c365`, model `YC75WproHEARGB`, firmware V3.22.02, [issue #254](https://github.com/hex-dump/perihub/issues/254)). `2e3c:c365` is the shared USB ID of other keyboards on the same Artery/W669 platform (such as the AULA WIN60 HE and the X68HE of [issue #123](https://github.com/hex-dump/perihub/issues/123)), whose configuration collection matches byte-for-byte. Described in [protocols/wraith-he.md](protocols/wraith-he.md)
@@ -1111,12 +1171,13 @@ These are keyboards on an EVision controller, which many brands use (the Surmen 
 [issue #80](https://github.com/hex-dump/perihub/issues/80) is a `320f:505b`). The protocol is described in
 [protocols/evision.md](protocols/evision.md) from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision
 controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision) (both GPL-2.0), a Windows app that tried it on
-a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists, and `320f:511c`, the 2.4 GHz dongle of a Redragon
-K708 Pro ([issue #429](https://github.com/hex-dump/perihub/issues/429)). Only `320f:505b`, `320f:5000` and `320f:5064` may be changed; `320f:511c`
-has answered the reads, but nothing has been written to it.
+a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists, and `320f:511b` and `320f:511c`, a Redragon K708 Pro
+on its cable ([issue #456](https://github.com/hex-dump/perihub/issues/456)) and its 2.4 GHz dongle ([issue #429](https://github.com/hex-dump/perihub/issues/429)).
+Only `320f:505b`, `320f:5000` and `320f:5064` may be changed; `320f:511b` and `320f:511c` have answered the reads, but
+nothing has been written to them.
 
 - PeriHub reads the lighting in use (mode, brightness, speed, direction, random colour, colour) and, on the older layout,
-  counts the key table for the test report. On `320f:5041` and `320f:511c`, which store three profiles, it reads the profile in use and
+  counts the key table for the test report. On `320f:5041`, `320f:511b` and `320f:511c`, which store three profiles, it reads the profile in use and
   its lighting. A value outside what OpenRGB documents leaves the keyboard read-only, with the reason. PeriHub reads
   the keyboard again every 5 seconds and the page asks for the latest reading every 5 seconds (the keyboard does not
   say when its Fn shortcuts change something), so such a change shows on the page after a few seconds, at most about 10.
@@ -1153,6 +1214,7 @@ has answered the reads, but nothing has been written to it.
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
+| RGB keyboard 320f 511b | `320f:511b` | — | 👁 Read-only |
 | RGB keyboard 320f 511c | `320f:511c` | — | 👁 Read-only |
 | RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
 | RGB keyboard 0c45 5104 | `0c45:5104` | — | 👁 Read-only |
@@ -1161,6 +1223,32 @@ has answered the reads, but nothing has been written to it.
 | RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
 | RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
 | RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
+<!-- end generated -->
+
+## SinoWealth keyboards
+
+👁 Read-only, **on Windows only for now**, and nobody has tried it with PeriHub yet. `258a:013b` is the id of a SinoWealth
+controller that several brands put in their keyboards: an AJAZZ AK820, a T-Dagger Bora Lite, an MK Star 61 and an NK68 all have
+it. PeriHub therefore names the keyboard by its id. The one read it makes is described in
+[protocols/sinowealth-keyboards.md](protocols/sinowealth-keyboards.md) from facts that [hideck](https://github.com/darel919/hideck) (MIT) and
+[T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense) found on real keyboards: no code was copied. The keyboard of
+[issue #361](https://github.com/hex-dump/perihub/issues/361) gave a report of the same shape.
+
+- PeriHub reads the lighting: the effect, as the keyboard's own number, the speed and the brightness. It reads them again every
+  5 seconds, so a change made with the Fn shortcuts shows after a few seconds.
+- The effects have no names: no source saw them on a keyboard and named them.
+- The NK68 is described with another order of the same bytes, and the report does not say which order a keyboard uses.
+  Where the two differ, PeriHub shows both values ("4, or 1 on an NK68").
+- An answer of any other shape is shown as "unexpected answer", without values. A keyboard with this id that does not declare
+  the lighting report is asked for nothing.
+- Nothing can be changed, and PeriHub sends no command: it only asks for that report.
+- **Not opened on Linux.** The lighting report is on interface 1 together with a keyboard collection, and Linux has one
+  hidraw node per interface: a udev rule would let any program running as you read what is typed.
+
+<!-- generated: table sinowealth-keyboard -->
+| Keyboard | USB ID | Opened on Linux |
+|---|---|---|
+| keyboard 258a 013b | `258a:013b` | — |
 <!-- end generated -->
 
 ## Keyboards with QMK firmware (Vial, VIA)

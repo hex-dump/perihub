@@ -40,6 +40,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       BRANCH: ${{ inputs.branch }}
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -58,21 +59,25 @@ jobs:
           if [ -s "$RUNNER_TEMP/behind" ]; then echo "todo=true" >> "$GITHUB_OUTPUT"; else echo "No confirmation pull request is behind main."; fi
         shell: bash
 
-      # cargo xtask gen builds perihub-core and links what the app links (libudev, xkbcommon...): the same
-      # packages as CI, so a new system library in main needs no change here.
+      # cargo xtask gen builds perihub-core: the packages it links are listed once, for CI too, so a new system
+      # library in main needs no change here.
       - name: System dependencies
         if: steps.find.outputs.todo == 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libxkbcommon-dev patchelf
+        uses: ./.github/actions/linux-packages
+        with:
+          set: core
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: steps.find.outputs.todo == 'true'
         with:
           toolchain: stable
 
+      # Shared by the workflows that build perihub-core and xtask only (auto-add, the refreshes); saved by main.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.find.outputs.todo == 'true'
+        with:
+          shared-key: core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Merge main into the pull requests that are behind
         if: steps.find.outputs.todo == 'true'

@@ -29,16 +29,47 @@
     "MetaRight",
   ];
 
-  const MODIFIER_LABELS = {
-    ControlLeft: "Left Ctrl",
-    ControlRight: "Right Ctrl",
-    ShiftLeft: "Left Shift",
-    ShiftRight: "Right Shift",
-    AltLeft: "Left Alt",
-    AltRight: "Right Alt",
-    MetaLeft: "Left Meta",
-    MetaRight: "Right Meta",
-  };
+  const MODIFIER_CODE_SET = new Set(MODIFIER_ORDER);
+
+  function interpolate(text, values) {
+    return text.replace(/\{(\d)\}/g, (whole, i) => (i < values.length ? String(values[i]) : whole));
+  }
+
+  function defaultT(text, ...values) {
+    return interpolate(text, values);
+  }
+
+  function makeTranslator(strings) {
+    const table = strings && typeof strings === "object" && !Array.isArray(strings) ? strings : {};
+    return function t(text, ...values) {
+      const found = Object.hasOwn(table, text) && typeof table[text] === "string" ? table[text] : text;
+      return interpolate(found, values);
+    };
+  }
+
+  function loadStrings(doc) {
+    try {
+      const node = doc && typeof doc.getElementById === "function" ? doc.getElementById("tool-strings") : null;
+      const parsed = JSON.parse((node && node.textContent) || "{}");
+      return makeTranslator(parsed);
+    } catch {
+      return defaultT;
+    }
+  }
+
+  function modifierLabel(code, t) {
+    switch (code) {
+      case "ControlLeft": return t("Left Ctrl");
+      case "ControlRight": return t("Right Ctrl");
+      case "ShiftLeft": return t("Left Shift");
+      case "ShiftRight": return t("Right Shift");
+      case "AltLeft": return t("Left Alt");
+      case "AltRight": return t("Right Alt");
+      case "MetaLeft": return t("Left Meta");
+      case "MetaRight": return t("Right Meta");
+      default: return "";
+    }
+  }
 
   const SCROLL_KEYS = new Set([
     " ",
@@ -52,18 +83,21 @@
     "PageDown",
   ]);
 
-  function formatKeyLabel(code, key, location) {
-    if (code && MODIFIER_LABELS[code]) return MODIFIER_LABELS[code];
+  function formatKeyLabel(code, key, location, translator) {
+    const t = typeof translator === "function" ? translator : defaultT;
+    const mod = code ? modifierLabel(code, t) : "";
+    if (mod) return mod;
     if ((!code || code === "Unidentified") && key) {
       if (key === "Control" || key === "Shift" || key === "Alt" || key === "Meta") {
-        const side = location === 1 ? "Left " : location === 2 ? "Right " : "";
-        const short = key === "Control" ? "Ctrl" : key;
-        return `${side}${short}`;
+        if (location === 1 || location === 2) {
+          return modifierLabel(`${key}${location === 1 ? "Left" : "Right"}`, t);
+        }
+        return key === "Control" ? "Ctrl" : key;
       }
-      if (key === "Unidentified") return "Unidentified key";
-      return `Unidentified (${key})`;
+      if (key === "Unidentified") return t("Unidentified key");
+      return t("Unidentified ({0})", key);
     }
-    if (!code || code === "Unidentified") return "Unidentified key";
+    if (!code || code === "Unidentified") return t("Unidentified key");
     return code;
   }
 
@@ -82,7 +116,8 @@
     return SCROLL_KEYS.has(event.key);
   }
 
-  function createKeyboardTesterState() {
+  function createKeyboardTesterState(translator) {
+    const t = typeof translator === "function" ? translator : defaultT;
     let active = false;
     const held = new Map();
     let freshPressCount = 0;
@@ -90,24 +125,24 @@
     let releaseCount = 0;
     let unidentifiedCount = 0;
     let lastEvent = null;
-    let lastNotice = "Keyboard test is stopped. Activate the test area to start.";
+    let lastNotice = t("Keyboard test is stopped. Activate the test area to start.");
 
     function start() {
       active = true;
-      lastNotice = "Keyboard test is active. Press Escape or Tab out to stop.";
+      lastNotice = t("Keyboard test is active. Press Escape or Tab out to stop.");
     }
 
     function stop(reason) {
       active = false;
       held.clear();
-      lastNotice = reason || "Keyboard test stopped.";
+      lastNotice = reason || t("Keyboard test stopped.");
     }
 
     function clearHeld(reason) {
       const count = held.size;
       if (count === 0) return 0;
       held.clear();
-      lastNotice = reason || "Held keys cleared after focus changed.";
+      lastNotice = reason || t("Held keys cleared after focus changed.");
       return count;
     }
 
@@ -120,17 +155,17 @@
       const repeat = Boolean(event.repeat);
 
       if (code === "Escape" || key === "Escape") {
-        stop("Keyboard test stopped with Escape.");
+        stop(t("Keyboard test stopped with Escape."));
         return { handled: true, exit: true };
       }
 
       const unidentified = !code || code === "Unidentified" || key === "Unidentified";
       const id = makeKeyId(code, key, location);
-      const displayName = formatKeyLabel(code, key, location);
+      const displayName = formatKeyLabel(code, key, location, t);
       const entry = {
         id,
-        code: code || "(empty)",
-        key: key || "(empty)",
+        code: code || t("(empty)"),
+        key: key || t("(empty)"),
         location,
         unidentified,
         displayName,
@@ -178,7 +213,7 @@
       releaseCount = 0;
       unidentifiedCount = 0;
       lastEvent = null;
-      lastNotice = "Keyboard counters cleared.";
+      lastNotice = t("Keyboard counters cleared.");
     }
 
     function snapshot() {
@@ -186,10 +221,10 @@
       const modifiers = [];
       const others = [];
       for (const modCode of MODIFIER_ORDER) {
-        if (held.has(modCode)) modifiers.push(MODIFIER_LABELS[modCode]);
+        if (held.has(modCode)) modifiers.push(modifierLabel(modCode, t));
       }
       for (const entry of heldKeys) {
-        if (!MODIFIER_LABELS[entry.id]) others.push(entry.displayName);
+        if (!MODIFIER_CODE_SET.has(entry.id)) others.push(entry.displayName);
       }
       return {
         active,
@@ -224,17 +259,18 @@
     return node;
   }
 
-  function formatLocation(loc) {
-    if (loc === 1) return "Left (1)";
-    if (loc === 2) return "Right (2)";
-    if (loc === 3) return "Numpad (3)";
-    return "Standard (0)";
+  function formatLocation(loc, t) {
+    if (loc === 1) return t("Left (1)");
+    if (loc === 2) return t("Right (2)");
+    if (loc === 3) return t("Numpad (3)");
+    return t("Standard (0)");
   }
 
   function init(doc) {
     const rootEl = doc.getElementById("keyboard-tester");
     if (!rootEl || rootEl.dataset.testerInit === "1") return null;
     rootEl.dataset.testerInit = "1";
+    const t = loadStrings(doc);
 
     const startBtn = doc.getElementById("keyboard-test-start") || rootEl.querySelector("[data-keyboard-start]");
     const resetBtn = doc.getElementById("keyboard-test-reset") || rootEl.querySelector("[data-keyboard-reset]");
@@ -255,19 +291,19 @@
 
     if (!zone || !startBtn) return null;
 
-    const state = createKeyboardTesterState();
+    const state = createKeyboardTesterState(t);
 
     function render(announceStatus) {
       const snap = state.snapshot();
       zone.classList.toggle("is-active", snap.active);
       zone.dataset.active = snap.active ? "true" : "false";
       startBtn.setAttribute("aria-pressed", String(snap.active));
-      startBtn.textContent = snap.active ? "Stop keyboard test" : "Start keyboard test";
+      startBtn.textContent = snap.active ? t("Stop keyboard test") : t("Start keyboard test");
 
       if (heldEl) {
         heldEl.replaceChildren();
         if (snap.heldKeys.length === 0) {
-          heldEl.append(el(doc, "span", "tester-empty", snap.active ? "No keys held right now." : "Inactive"));
+          heldEl.append(el(doc, "span", "tester-empty", snap.active ? t("No keys held right now.") : t("Inactive")));
         } else {
           for (const k of snap.heldKeys) {
             const chip = el(doc, "span", k.unidentified ? "key-chip is-unidentified" : "key-chip", k.displayName);
@@ -276,11 +312,11 @@
         }
       }
 
-      if (comboEl) comboEl.textContent = snap.activeCombo || "None";
-      if (lastCodeEl) lastCodeEl.textContent = snap.lastEvent ? snap.lastEvent.code : "None";
-      if (lastKeyEl) lastKeyEl.textContent = snap.lastEvent ? (snap.lastEvent.key === " " ? "Space" : snap.lastEvent.key) : "None";
-      if (lastLocEl) lastLocEl.textContent = snap.lastEvent ? formatLocation(snap.lastEvent.location) : "None";
-      if (lastRepeatEl) lastRepeatEl.textContent = snap.lastEvent ? (snap.lastEvent.repeat ? "Yes (repeat)" : "No (fresh)") : "None";
+      if (comboEl) comboEl.textContent = snap.activeCombo || t("None");
+      if (lastCodeEl) lastCodeEl.textContent = snap.lastEvent ? snap.lastEvent.code : t("None");
+      if (lastKeyEl) lastKeyEl.textContent = snap.lastEvent ? (snap.lastEvent.key === " " ? t("Space") : snap.lastEvent.key) : t("None");
+      if (lastLocEl) lastLocEl.textContent = snap.lastEvent ? formatLocation(snap.lastEvent.location, t) : t("None");
+      if (lastRepeatEl) lastRepeatEl.textContent = snap.lastEvent ? (snap.lastEvent.repeat ? t("Yes (repeat)") : t("No (fresh)")) : t("None");
       if (freshEl) freshEl.textContent = String(snap.freshPressCount);
       if (repeatEl) repeatEl.textContent = String(snap.repeatCount);
       if (releaseEl) releaseEl.textContent = String(snap.releaseCount);
@@ -293,7 +329,7 @@
           tile.dataset.pressed = pressed ? "true" : "false";
           tile.classList.toggle("is-pressed", pressed);
           const badge = tile.querySelector('[data-role="state"]');
-          if (badge) badge.textContent = pressed ? "Pressed" : "Released";
+          if (badge) badge.textContent = pressed ? t("Pressed") : t("Released");
         }
       }
 
@@ -304,7 +340,7 @@
 
     startBtn.addEventListener("click", () => {
       if (state.snapshot().active) {
-        state.stop("Keyboard test stopped.");
+        state.stop(t("Keyboard test stopped."));
         render(true);
       } else {
         state.start();
@@ -345,20 +381,20 @@
       if (next && (zone.contains(next) || next === startBtn || next === resetBtn)) {
         return;
       }
-      state.stop("Keyboard test stopped when focus left the test area.");
+      state.stop(t("Keyboard test stopped when focus left the test area."));
       render(true);
     });
 
     const win = doc.defaultView || (typeof window !== "undefined" ? window : null);
     if (win) {
       win.addEventListener("blur", () => {
-        if (state.clearHeld("Window lost focus. Held keys cleared.") > 0) {
+        if (state.clearHeld(t("Window lost focus. Held keys cleared.")) > 0) {
           render(true);
         }
       });
     }
     doc.addEventListener("visibilitychange", () => {
-      if (doc.hidden && state.clearHeld("Tab switched. Held keys cleared.") > 0) {
+      if (doc.hidden && state.clearHeld(t("Tab switched. Held keys cleared.")) > 0) {
         render(true);
       }
     });
