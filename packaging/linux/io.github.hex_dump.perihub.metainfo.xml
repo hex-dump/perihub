@@ -490,11 +490,6 @@
   </provides>
 
   <releases>
-    <release version="0.18.0" date="2026-12-23">
-      <description>
-        <p>PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB and the Razer Tartarus V2 are now confirmed by testers. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak.</p>
-      </description>
-    </release>
     <release version="0.17.0" date="2026-12-21">
       <description>
         <p>PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.</p>
