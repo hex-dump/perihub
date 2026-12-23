@@ -193,15 +193,20 @@ version is the USB device version (`bcdDevice`), not something the HID commands 
 From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 
 - Older controller (layout 1), vendor `320f`: `5000`, `502a`, `505b`, `5064`, `5078`, `5084`; vendor `0c45` (Sonix, whose
-  controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8520`. OpenRGB names none of them by
+  controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8513`, `8520`. OpenRGB names none of them by
   product. Only `320f:505b` (by OpenEVision), `320f:5000` and `320f:5064` (see below) have been seen answering the reads.
-- Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01) and `3299:0012` (the Endorfy
-  Omnis, another maker's id).
+- Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01), `320f:5055` (Ronin Hive Rainy in
+  OpenRGB's source; the Linux hardware database names it an X-Bows ergonomic keyboard, and the Wobkey Rainy 75 uses it),
+  `320f:50f6` (KeebMonkey WK870, added to OpenRGB on 2026-12-06, commit 5e0ac67) and `3299:0012` (the Endorfy Omnis,
+  another maker's id; OpenRGB gives it its own key layout, the same controller and reads). PeriHub only reads them.
+
+Not in OpenRGB's lists: `320f:511b`, a Redragon K708 Pro on its cable, and `320f:511c`, its 2.4 GHz dongle. They are
+here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard").
 
 ## What PeriHub does
 
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
-  on `320f:5041` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
+  on the layout 2 ids (`320f:5041`, `5055`, `50f6`, `511b`, `511c` and `3299:0012`) the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
   (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
 - On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the
@@ -250,6 +255,43 @@ mode 3 (colour wheel) and mode 1 (wave, short): OpenRGB issue #6128 captured tha
 two it is has not been answered by any keyboard yet: PeriHub now sends, once, the capabilities read (`03`) that
 OpenRGB's newer controller uses, and when it answers `aa 55` also the profile in use and its header, and lists every
 answer in the test report. Until then these keyboards are only read.
+
+A Redragon K708 Pro through its 2.4 GHz dongle, `320f:511c`, on Windows (issues #423, #424, #427 and #429, all from one
+tester, with their own fork of PeriHub; read only, the answers are in
+`crates/perihub-core/tests/fixtures/transcripts/evision-511c-k708-pro.json`). It has the vendor collection described above
+(usage page `ff1c`, usage `92`, report `04`) and answers the three reads of layout 2, each with status `00`:
+
+- capabilities (`03`): `aa 55 00 00 03 80 18`, so a key map of 128 and 24 blocks (3072 bytes) of macro memory, as OpenRGB
+  names those bytes;
+- the profile in use (`05`, 1 byte at `00`): 0;
+- its header (`05`, 8 bytes at `01`): `0a 05 03 00 01 ff ff ff`, that is mode 10 (starlight, fast), brightness 5, speed 3,
+  direction 0, random colour 1, colour #ffffff. The tester confirmed the brightness PeriHub shows for it, 100 %; the
+  other values were not asked about.
+
+The second reading in #424 has no such answers. An input report `04 0a 00 ff 07` was already waiting: the checksum and
+the size of a capabilities read, with `ff` where the command should be. The capabilities read sent after it got
+nothing. What `ff` means there is not known (the keyboard may have been asleep or out of reach, but nothing in the report
+says so). PeriHub does not take it for an answer, and shows "no answer yet" with no lighting until a read is answered.
+The "mode 254" in that report is not from the keyboard: it is a number the tester's fork uses for "the lighting could
+not be read".
+
+The same keyboard on its cable, `320f:511b` (issue #456, same tester and fork, on Windows, read only,
+`crates/perihub-core/tests/fixtures/transcripts/evision-511b-k708-pro.json`): the same collection, and the same three
+requests with byte for byte the same answers. The report does not name the interface; PeriHub opens interface 1, as on
+the other ids, and finds nothing if the collection is elsewhere.
+
+The owner says (issue #429) that it is an 81-key 75% board with a knob and a small screen, ANSI. PeriHub draws it as
+75% from its two ids; the shape (ANSI, ISO) is not something PeriHub reads from this keyboard, so it follows the
+system's layout until the user picks one.
+
+Not known about this keyboard: whether the profile and header change when
+its lighting is changed, whether the key table and the colours per key can be read (neither was asked), and whether
+the keyboard or the dongle answers a write.
+
+[Redragon-K708-signalrgb-plugin](https://github.com/Hamza-ELAKLY/Redragon-K708-signalrgb-plugin) (commit bc0ce62) drives
+the colours per key of this keyboard. Its author found which LED is under each key by lighting them on a K708AK, but
+its colour protocol is, in its own words, the one of SignalRGB's built-in EVision plugin, unchanged, and its MIT licence leaves
+that part out. Where SignalRGB has it from is not stated, so nothing from the plugin is used here.
 
 A Redragon K580 RGB, `320f:5000`, on Windows with PeriHub 0.9.7 (issue #117, read only): it answers the reads as
 documented. Header `14 04 00 00 00 …`: mode 20 (custom, per key), brightness 4, colour 0 (so the page shows #000000).

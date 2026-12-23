@@ -102,8 +102,14 @@
   async function keep() {
     confirmKeep = false;
     try {
-      await api.g300KeepChanges();
-      message = t("mouse.g300.kept");
+      if (await api.g300KeepChanges()) {
+        message = t("mouse.g300.kept");
+        return;
+      }
+      await run(t("mouse.page.readingProfiles"), async () => {
+        live = await api.g300Info();
+      });
+      error = [t("dialogs.keep.late"), error].filter(Boolean).join(" ");
     } catch (e) {
       error = t("mouse.page.keepFailed", { error: errorText(e) });
     }

@@ -33,7 +33,7 @@
 
   <launchable type="desktop-id">io.github.hex_dump.perihub.desktop</launchable>
 
-  <url type="homepage">https://hex-dump.github.io/perihub/</url>
+  <url type="homepage">https://perihub.eu/</url>
   <url type="bugtracker">https://github.com/hex-dump/perihub/issues</url>
   <url type="vcs-browser">https://github.com/hex-dump/perihub</url>
   <url type="help">https://github.com/hex-dump/perihub#readme</url>
@@ -132,6 +132,7 @@
     <modalias>usb:v046DpC098d*</modalias>
     <modalias>usb:v046DpC099d*</modalias>
     <modalias>usb:v046DpC09Ad*</modalias>
+    <modalias>usb:v046DpC09Bd*</modalias>
     <modalias>usb:v046DpC09Dd*</modalias>
     <modalias>usb:v046DpC0A0d*</modalias>
     <modalias>usb:v046DpC0A7d*</modalias>
@@ -157,27 +158,42 @@
     <modalias>usb:v0B05p1846d*</modalias>
     <modalias>usb:v0B05p1847d*</modalias>
     <modalias>usb:v0B05p1877d*</modalias>
+    <modalias>usb:v0B05p1898d*</modalias>
+    <modalias>usb:v0B05p18A0d*</modalias>
+    <modalias>usb:v0B05p18B1d*</modalias>
     <modalias>usb:v0B05p18B4d*</modalias>
     <modalias>usb:v0B05p18CDd*</modalias>
+    <modalias>usb:v0B05p18DDd*</modalias>
     <modalias>usb:v0B05p18E1d*</modalias>
     <modalias>usb:v0B05p18E3d*</modalias>
     <modalias>usb:v0B05p18E5d*</modalias>
+    <modalias>usb:v0B05p1906d*</modalias>
+    <modalias>usb:v0B05p1908d*</modalias>
+    <modalias>usb:v0B05p1910d*</modalias>
     <modalias>usb:v0B05p1947d*</modalias>
     <modalias>usb:v0B05p1949d*</modalias>
+    <modalias>usb:v0B05p1956d*</modalias>
     <modalias>usb:v0B05p1958d*</modalias>
     <modalias>usb:v0B05p195Cd*</modalias>
     <modalias>usb:v0B05p195Ed*</modalias>
     <modalias>usb:v0B05p1960d*</modalias>
     <modalias>usb:v0B05p1977d*</modalias>
     <modalias>usb:v0B05p1979d*</modalias>
+    <modalias>usb:v0B05p197Bd*</modalias>
+    <modalias>usb:v0B05p197Dd*</modalias>
+    <modalias>usb:v0B05p197Fd*</modalias>
+    <modalias>usb:v0B05p19D2d*</modalias>
     <modalias>usb:v0B05p1A03d*</modalias>
     <modalias>usb:v0B05p1A18d*</modalias>
     <modalias>usb:v0B05p1A1Ad*</modalias>
     <modalias>usb:v0B05p1A66d*</modalias>
     <modalias>usb:v0B05p1A68d*</modalias>
+    <modalias>usb:v0B05p1A70d*</modalias>
+    <modalias>usb:v0B05p1A72d*</modalias>
     <modalias>usb:v0B05p1A88d*</modalias>
     <modalias>usb:v0B05p1A92d*</modalias>
     <modalias>usb:v0B05p1A9Bd*</modalias>
+    <modalias>usb:v0B05p1B63d*</modalias>
     <modalias>usb:v0B05p1C56d*</modalias>
     <modalias>usb:v0B05p1C57d*</modalias>
     <modalias>usb:v1038p1362d*</modalias>
@@ -267,6 +283,7 @@
     <modalias>usb:v1532p001Fd*</modalias>
     <modalias>usb:v1532p0020d*</modalias>
     <modalias>usb:v1532p0024d*</modalias>
+    <modalias>usb:v1532p0025d*</modalias>
     <modalias>usb:v1532p002Ed*</modalias>
     <modalias>usb:v1532p002Fd*</modalias>
     <modalias>usb:v1532p0032d*</modalias>
@@ -276,11 +293,13 @@
     <modalias>usb:v1532p0038d*</modalias>
     <modalias>usb:v1532p0039d*</modalias>
     <modalias>usb:v1532p003Ed*</modalias>
+    <modalias>usb:v1532p003Fd*</modalias>
     <modalias>usb:v1532p0040d*</modalias>
     <modalias>usb:v1532p0041d*</modalias>
     <modalias>usb:v1532p0042d*</modalias>
     <modalias>usb:v1532p0043d*</modalias>
     <modalias>usb:v1532p0044d*</modalias>
+    <modalias>usb:v1532p0045d*</modalias>
     <modalias>usb:v1532p0046d*</modalias>
     <modalias>usb:v1532p0048d*</modalias>
     <modalias>usb:v1532p004Cd*</modalias>
@@ -289,6 +308,7 @@
     <modalias>usb:v1532p0053d*</modalias>
     <modalias>usb:v1532p0054d*</modalias>
     <modalias>usb:v1532p0059d*</modalias>
+    <modalias>usb:v1532p005Ad*</modalias>
     <modalias>usb:v1532p005Bd*</modalias>
     <modalias>usb:v1532p005Cd*</modalias>
     <modalias>usb:v1532p005Ed*</modalias>
@@ -300,35 +320,50 @@
     <modalias>usb:v1532p006Bd*</modalias>
     <modalias>usb:v1532p006Cd*</modalias>
     <modalias>usb:v1532p006Ed*</modalias>
+    <modalias>usb:v1532p006Fd*</modalias>
     <modalias>usb:v1532p0070d*</modalias>
     <modalias>usb:v1532p0071d*</modalias>
+    <modalias>usb:v1532p0072d*</modalias>
     <modalias>usb:v1532p0073d*</modalias>
     <modalias>usb:v1532p0078d*</modalias>
     <modalias>usb:v1532p007Ad*</modalias>
+    <modalias>usb:v1532p007Bd*</modalias>
     <modalias>usb:v1532p007Cd*</modalias>
+    <modalias>usb:v1532p007Dd*</modalias>
     <modalias>usb:v1532p0080d*</modalias>
+    <modalias>usb:v1532p0083d*</modalias>
     <modalias>usb:v1532p0084d*</modalias>
     <modalias>usb:v1532p0085d*</modalias>
     <modalias>usb:v1532p0086d*</modalias>
+    <modalias>usb:v1532p0088d*</modalias>
     <modalias>usb:v1532p008Ad*</modalias>
     <modalias>usb:v1532p008Cd*</modalias>
     <modalias>usb:v1532p008Dd*</modalias>
     <modalias>usb:v1532p008Fd*</modalias>
+    <modalias>usb:v1532p0090d*</modalias>
     <modalias>usb:v1532p0091d*</modalias>
     <modalias>usb:v1532p0096d*</modalias>
     <modalias>usb:v1532p0098d*</modalias>
     <modalias>usb:v1532p0099d*</modalias>
+    <modalias>usb:v1532p009Cd*</modalias>
     <modalias>usb:v1532p009Ed*</modalias>
     <modalias>usb:v1532p00A1d*</modalias>
     <modalias>usb:v1532p00A3d*</modalias>
     <modalias>usb:v1532p00A5d*</modalias>
+    <modalias>usb:v1532p00A6d*</modalias>
     <modalias>usb:v1532p00A7d*</modalias>
+    <modalias>usb:v1532p00A8d*</modalias>
     <modalias>usb:v1532p00AAd*</modalias>
+    <modalias>usb:v1532p00ABd*</modalias>
     <modalias>usb:v1532p00AFd*</modalias>
+    <modalias>usb:v1532p00B0d*</modalias>
     <modalias>usb:v1532p00B2d*</modalias>
     <modalias>usb:v1532p00B6d*</modalias>
     <modalias>usb:v1532p00B7d*</modalias>
+    <modalias>usb:v1532p00B8d*</modalias>
+    <modalias>usb:v1532p00B9d*</modalias>
     <modalias>usb:v1532p00BEd*</modalias>
+    <modalias>usb:v1532p00BFd*</modalias>
     <modalias>usb:v1532p00C0d*</modalias>
     <modalias>usb:v1532p00C1d*</modalias>
     <modalias>usb:v1532p00C2d*</modalias>
@@ -336,11 +371,16 @@
     <modalias>usb:v1532p00C4d*</modalias>
     <modalias>usb:v1532p00C5d*</modalias>
     <modalias>usb:v1532p00C7d*</modalias>
+    <modalias>usb:v1532p00C8d*</modalias>
     <modalias>usb:v1532p00CBd*</modalias>
     <modalias>usb:v1532p00CCd*</modalias>
+    <modalias>usb:v1532p00CDd*</modalias>
     <modalias>usb:v1532p00D0d*</modalias>
+    <modalias>usb:v1532p00D1d*</modalias>
     <modalias>usb:v1532p00D3d*</modalias>
     <modalias>usb:v1532p00D6d*</modalias>
+    <modalias>usb:v1532p00D7d*</modalias>
+    <modalias>usb:v1532p00DAd*</modalias>
     <modalias>usb:v1532p00DEd*</modalias>
     <modalias>usb:v1532p00DFd*</modalias>
     <modalias>usb:v1532p022Bd*</modalias>
@@ -388,6 +428,7 @@
     <modalias>usb:v1B1Cp1BC4d*</modalias>
     <modalias>usb:v1B1Cp1BC5d*</modalias>
     <modalias>usb:v1B1Cp1BC6d*</modalias>
+    <modalias>usb:v1B1Cp1BC7d*</modalias>
     <modalias>usb:v1B1Cp1BCFd*</modalias>
     <modalias>usb:v1B1Cp1BD3d*</modalias>
     <modalias>usb:v1B1Cp1BD4d*</modalias>
@@ -396,6 +437,7 @@
     <modalias>usb:v1B1Cp1BDBd*</modalias>
     <modalias>usb:v1B1Cp1BDCd*</modalias>
     <modalias>usb:v1B1Cp1BE3d*</modalias>
+    <modalias>usb:v1B1Cp1BEDd*</modalias>
     <modalias>usb:v1B1Cp1BF0d*</modalias>
     <modalias>usb:v1B1Cp1BF1d*</modalias>
     <modalias>usb:v1B1Cp1BF2d*</modalias>
@@ -450,6 +492,11 @@
   </provides>
 
   <releases>
+    <release version="0.18.0" date="2026-12-23">
+      <description>
+        <p>PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB, the Razer Tartarus V2 and the Razer Huntsman V2 Tenkeyless are now confirmed by testers, and the lights of the Logitech G915 X on its cable can be changed as an experimental feature. Ten more Razer keyboards can be changed, also as experimental, and more Logitech, Corsair and EVision keyboards are read. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak. Thanks to @allyourlulz-ops, who wrote much of the Razer, ASUS, Logitech, Corsair and EVision work in this version (#453, #454, #455, #457, #458, #459, #460, #461, #462, #463).</p>
+      </description>
+    </release>
     <release version="0.17.0" date="2026-12-21">
       <description>
         <p>PeriHub 0.17.0 adds experimental support for the SteelSeries Apex 9 TKL and Razer Tartarus V2, read-only support for the Corsair HARPOON RGB, Logitech G304 X LIGHTSPEED, G316 X 75 and Signature M650 L, and reading of YJX mice that use report number f0. It also fixes Windows split HID collections on Glorious SinoWealth mice and strengthens duplicate protection for in-app GitHub reports.</p>

@@ -39,6 +39,13 @@ def allowed_pids(path=ALLOW_FILE):
 ALLOWED = allowed_pids()
 
 
+def class_name(name):
+    words = re.findall(r"[A-Z0-9][a-z0-9]*", re.sub(r"^Razer", "", name))
+    if words and words[-1] in ("Receiver", "Wired", "Wireless"):
+        return " ".join(words[:-1]) + f" ({words[-1]})"
+    return " ".join(words)
+
+
 def defines(header):
     return {m[0]: int(m[1], 16) for m in re.findall(r"#define\s+(USB_DEVICE_ID_RAZER_\w+)\s+(0x[0-9A-Fa-f]+)", header)}
 
@@ -163,7 +170,9 @@ def daemon_mice(path):
                 except ValueError:
                     pass
         doc = ast.get_docstring(node) or ""
-        attrs["name"] = re.sub(r"^Class for the Razer ", "", doc.strip().splitlines()[0] if doc else node.name)
+        # A class without a docstring is named after the class: "RazerBasiliskUltimateReceiver" becomes
+        # "Basilisk Ultimate (Receiver)", as the docstrings name the others.
+        attrs["name"] = re.sub(r"^Class for the Razer ", "", doc.strip().splitlines()[0]) if doc else class_name(node.name)
         attrs["base"] = node.bases[0].id if node.bases and isinstance(node.bases[0], ast.Name) else None
         classes[node.name] = attrs
 
@@ -312,6 +321,12 @@ def main():
             frame_tid, fit = frames[define]
             frame = f"Some(Frame {{ tid: 0x{frame_tid:02X}, columns: {dims[1]}, fit: {str(fit).lower()} }})"
         name = m["name"].replace('"', "")
+        # A mouse's own receiver that the allow list lets in is named like the other wireless ids of the table: the
+        # mouse "(Wireless)" (OpenRazer calls it "(Receiver)"; "Receiver" in a name marks one left out). The suffix
+        # stays even when the mouse's name says Wireless, so its page never takes the one of another model
+        # ("Lancehead Wireless" would be the page of "Lancehead (Wireless)").
+        if pid in ALLOWED and name.endswith(" (Receiver)"):
+            name = name[: -len(" (Receiver)")] + " (Wireless)"
         out.append("    Model {")
         out.append("        vendor_id: 0x1532,")
         out.append(f"        product_ids: &[0x{pid:04X}],")
@@ -444,6 +459,10 @@ CHANGES = {
     0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
     # Ornata V3 (two ids), V3 X (two ids), V3 Tenkeyless, Cynosa V2
     0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+    # Read-only until now although OpenRazer builds them with the same commands as the families above (checked by this
+    # tool, issue #451): BlackWidow 2019, BlackWidow Elite, Cynosa Chroma, DeathStalker V2, V2 Pro (wired, receiver) and
+    # V2 Pro TKL (wired, receiver), Ornata Chroma and Ornata V2.
+    0x0241, 0x0228, 0x022A, 0x0295, 0x0292, 0x0290, 0x0298, 0x0296, 0x021E, 0x025D,
 }
 # Names PeriHub already used, kept so that settings saved with them still match.
 NAMES = {0x02B9: "BlackWidow V4 Mini HyperSpeed", 0x02BA: "BlackWidow V4 Mini HyperSpeed (wireless)"}

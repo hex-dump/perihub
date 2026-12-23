@@ -20,7 +20,7 @@
         "name": "Does it work on Linux?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "PeriHub runs on Linux and Windows. Both confirmed Corsair mice were tested on Windows; see each device page for its features and test status."
+          "text": "PeriHub runs on Windows and Linux. The Corsair mouse reports on this page cover Windows. Check your model for tested features."
         }
       },
       {
@@ -36,7 +36,7 @@
         "name": "How do I get my Corsair model confirmed?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Send a test report from Test my device in PeriHub. It only reads the device."
+          "text": "Open Test my device and review the report. You can skip the optional save test."
         }
       }
     ]
@@ -54,8 +54,9 @@
         </div>
         <div class="hero-cols">
           <div class="alt-text">
-            <h1>A free, open-source Corsair iCUE alternative for Windows and Linux</h1>
-            <p class="lead">PeriHub recognizes <b>%%CORSAIR_MICE%% Corsair mice, %%CORSAIR_KEYBOARDS%% Corsair keyboards</b> and %%CORSAIR_RECEIVERS%% receivers. The SCIMITAR ELITE WIRELESS SE and SCIMITAR RGB are confirmed on real hardware.</p>
+            <h1>Corsair iCUE alternative for Windows and Linux</h1>
+            <p class="lead">Change DPI on the SCIMITAR RGB, read DPI on the wired HARPOON RGB or try one colour on the SCIMITAR ELITE WIRELESS SE.</p>
+            <div class="brand-next"><a class="brand-jump" href="#models">%%FIND_MODEL%%</a><span>%%FREE_LABEL%%</span></div>
             <!--include get-->
           </div>
           <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/corsair-mouse.png" width="1160" height="780" alt="PeriHub showing an experimental Corsair M65 RGB ULTRA: what it read, and the experimental lighting"><figcaption>The page of an experimental Corsair mouse (example values)</figcaption></figure>
@@ -66,32 +67,44 @@
       <div class="wrap">
         <div class="board-head">
           <h2>Corsair devices in PeriHub</h2>
-          <p>Some of the models. All %%CORSAIR_MICE%% mice, %%CORSAIR_KEYBOARDS%% keyboards and %%CORSAIR_RECEIVERS%% receivers are on <a href="%%ROOT%%#devices">the device page</a>.</p>
+          <p>Each model has its own page with what PeriHub reads and changes on it.</p>
+        </div>
+        <div class="brand-filter" hidden>
+          <label for="brand-query" class="finder-label">%%FIND_MODEL%%</label>
+          <input type="search" id="brand-query" class="finder-input" placeholder="SCIMITAR RGB" autocomplete="off" spellcheck="false">
+          <p role="status" class="finder-status" data-empty="%%NO_MODEL%%"></p>
+          <p class="brand-fallback" hidden><a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a></p>
         </div>
         <ol class="levels" role="list">
           <li class="level lv-ok">
             <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
+            <span class="brand-total">%%TOTAL_SUPPORTED%%</span>
             <p class="level-means">Confirmed by an owner on real hardware.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/corsair-scimitar-elite-wireless-se.html">SCIMITAR ELITE WIRELESS SE</a></li>
-              <li><a href="%%ROOT%%devices/corsair-scimitar-rgb.html">SCIMITAR RGB</a></li>
+              %%LIST_SUPPORTED%%
             </ul>
-            <p class="level-note">Tested on Windows through its wireless receiver, in <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>: PeriHub read the firmware, polling rate, DPI, battery and its 4 LEDs, and the lighting took one colour and went back to the mouse's own when turned off. Nobody has tried it on Linux yet.</p>
+            <p class="level-note"><b>SCIMITAR ELITE WIRELESS SE</b> · Tested on Windows through its wireless receiver, in <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>: PeriHub read the firmware, polling rate, DPI, battery and its 4 LEDs, and the lighting took one colour and went back to the mouse's own when turned off. Nobody has tried it on Linux yet.</p>
           </li>
           <li class="level lv-test">
             <h3><span class="led test" aria-hidden="true"></span>Experimental</h3>
+            <span class="brand-total">%%TOTAL_EXPERIMENTAL%%</span>
             <p class="level-means">Nobody has tried them yet.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/corsair-m65-rgb-ultra.html">M65 RGB ULTRA</a></li>
-              <li><a href="%%ROOT%%devices/corsair-m75.html">M75</a></li>
-              <li><a href="%%ROOT%%devices/corsair-katar-pro.html">KATAR PRO</a></li>
-              <li><a href="%%ROOT%%devices/corsair-sabre-rgb-pro.html">SABRE RGB PRO</a></li>
-              <li><a href="%%ROOT%%devices/corsair-k70-pro.html">K70 PRO</a></li>
-              <li><a href="%%ROOT%%devices/corsair-k100-rgb.html">K100 RGB</a></li>
+              %%LIST_EXPERIMENTAL%%
+            </ul>
+          </li>
+          <li class="level lv-ro">
+            <h3><span class="led ro" aria-hidden="true"></span>Read-only</h3>
+            <span class="brand-total">%%TOTAL_READ_ONLY%%</span>
+            <p class="level-means">Shown, nothing changed.</p>
+            <ul class="models">
+              %%LIST_READ_ONLY%%
             </ul>
           </li>
         </ol>
-        <p class="board-foot">SCIMITAR RGB passed onboard DPI write, restoration and timed undo on Windows (issue #320). Reconnect persistence was not tested.</p>
+        <p class="board-foot">SCIMITAR RGB passed onboard DPI write, restoration and timed undo on Windows (<a href="%%ROOT%%field-reports.html#scimitar">field report</a>, issue #320). Reconnect persistence was not tested.</p>
+        <p class="level-note">Windows only shows a generic mouse name? <a href="%%ROOT%%usb-id-lookup.html">Look up the hardware ID</a>.</p>
+        <p><a href="%%ROOT%%#devices">All brands</a></p>
       </div>
     </section>
     <section class="alt-sec alt-why">
@@ -101,6 +114,7 @@
           <div class="why-text">
             <p>With Corsair devices next to other brands, you end up with one program per maker. PeriHub covers several brands in one small app, and its Corsair support is still early.</p>
             <p>Corsair support is written from the protocol described in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> and <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, in PeriHub's own words with no code copied.</p>
+            <p><a href="#get">Download options</a></p>
           </div>
         </div>
       </div>
@@ -123,7 +137,7 @@
         <ol class="step-row">
           <li><b>Download</b> PeriHub above, install it and quit iCUE.</li>
           <li>Connect the device and open <b>Test my device</b> in the sidebar.</li>
-          <li>Press <b>Open the form</b> and send the report. It only reads the device, and one report helps everyone with that model: <a href="%%ROOT%%help-test.html">Wanted: testers</a>.</li>
+          <li>Skip the save test for a read-only check. Review the report before sharing it. <a href="%%ROOT%%help-test.html">Test my device</a></li>
         </ol>
       </div>
     </section>
@@ -141,9 +155,9 @@
             <h2>Questions</h2>
             <div class="faq">
               <details><summary>Can PeriHub replace iCUE today?</summary><p>Not completely. Most Corsair models offer reads and session lighting; SCIMITAR RGB also supports onboard DPI changes.</p></details>
-              <details><summary>Does it work on Linux?</summary><p>PeriHub runs on Linux and Windows. Both confirmed Corsair mice were tested on Windows; see each device page for its features and test status.</p></details>
+              <details><summary>Does it work on Linux?</summary><p>PeriHub runs on Windows and Linux. The Corsair mouse reports on this page cover Windows. Check your model for tested features.</p></details>
               <details><summary>Can I run it next to iCUE, OpenRGB or ckb-next?</summary><p>The experimental lighting is switched off while iCUE, OpenRGB, ckb-next or OpenLinkHub is running, so two programs do not fight over one device.</p></details>
-              <details><summary>How do I get my Corsair model confirmed?</summary><p>Send a test report from Test my device in PeriHub. It only reads the device.</p></details>
+              <details><summary>How do I get my Corsair model confirmed?</summary><p>Open Test my device and review the report. You can skip the optional save test.</p></details>
             </div>
           </div>
         </div>

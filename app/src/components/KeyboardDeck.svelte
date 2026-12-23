@@ -12,6 +12,7 @@
   import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
+    g815?: boolean;
     /** Brand and model, for the drawing's name. */
     name: string;
     /** "vvvv:pppp": the layout chosen for the keyboard is kept under it. */
@@ -34,6 +35,7 @@
   }
 
   let {
+    g815 = false,
     name,
     deviceKey,
     device = null,
@@ -52,6 +54,8 @@
 
   const layout = $derived(keyboardLayout(deviceKey, device));
   const size = $derived(keyboardSize(deviceKey, detected));
+  const extras = $derived(g815 && size.size === "100");
+  const caption = $derived(extras ? [note, t("devices.kb.g815")].filter(Boolean).join(" ") : note);
   const drawn = $derived(keyboardCaps(size.size, layout.physical, undefined, fnForWin));
   $effect.pre(() => {
     caps = drawn;
@@ -64,7 +68,8 @@
     caps={drawn}
     legends={layout.legends}
     physical={layout.physical}
-    label={note && !onselect ? `${label}. ${note}` : label}
+    g815={extras}
+    label={caption && !onselect ? `${label}. ${caption}` : label}
     {led}
     {selected}
     {selectable}
@@ -72,7 +77,7 @@
     {disabled}
     {onselect}
   />
-  {#if note}<p class="small muted">{note}</p>{/if}
+  {#if caption}<p class="small muted">{caption}</p>{/if}
   {@render children?.()}
   <KeyboardLayout {deviceKey} {device} size={detected} />
 </section>

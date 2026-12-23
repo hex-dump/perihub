@@ -115,7 +115,7 @@ beforeEach(() => {
   api.saveProfile.mockImplementation(async () => state());
   api.setActiveProfile.mockImplementation(async () => ({ ...state(), active_profile: 2 }));
   api.appSettings.mockResolvedValue({ system: "linux x86_64" });
-  api.keepChanges.mockResolvedValue(undefined);
+  api.keepChanges.mockResolvedValue(true);
   api.undoLastWrite.mockImplementation(async () => ({ state: state(), profiles: [1], macros: false, directory: false }));
 });
 
@@ -351,6 +351,27 @@ describe("a device on a receiver that PeriHub does not support", () => {
     expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
   });
 
+  // Issue #379: the error, one report (the mouse's, not the receiver's), and no "nothing has answered".
+  it("offers the report of a mouse that could not be opened, also behind a receiver", async () => {
+    const link = { receiver_id: 0xc547, slot: 1, wireless_id: 0x4093 };
+    const lightspeed = { ...bolt, product_id: 0xc547, name: "LIGHTSPEED receiver", bolt: false, unsupported: [] };
+    const error = "G Pro X Superlight: refused (0x05), while reading the profile list (HID++ 0x8100 function 5)";
+    const mouse = {
+      product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link, error: "refused (0x05)",
+      step: "reading the profile list", request: "0x8100 function 5", transcript: "", message: error,
+    };
+    api.appSettings.mockResolvedValue({ system: "windows x86_64" });
+    api.openTestForm.mockResolvedValue(undefined);
+    render(Mouse, { props: { info: null, error, asleep: null, receivers: [lightspeed], unopened: [mouse] } });
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toBe(error);
+    expect(screen.getByText(/recognized your G Pro X Superlight but could not open it/)).toBeTruthy();
+    expect(screen.queryByText(/LIGHTSPEED receiver/)).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Open test form" }));
+    const url = new URL(api.openTestForm.mock.calls[0][0]);
+    expect(url.searchParams.get("report")).toContain("Mouse: G Pro X Superlight (not opened)");
+  });
+
   // Issue #4: a G502 on a POWERPLAY receiver, and PeriHub showed nothing at all.
   it("offers a report when a LIGHTSPEED receiver is reached but nothing answered", async () => {
     const lightspeed = {
@@ -389,6 +410,46 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info, error: null, asleep: null, receivers: [bolt] } });
     await wait(0);
     expect(screen.queryByText(/is paired with your/)).toBeNull();
+  });
+});
+
+describe("unsaved changes", () => {
+  const profile = (n: number) => screen.getByRole("button", { name: new RegExp(`^Profile ${n}`) });
+
+  it("are there again after looking at another profile, and only that one is saved", async () => {
+    await open();
+    await changeFirstLevel(1000);
+    await fireEvent.click(profile(2));
+    await wait(0);
+    expect(firstLevel().value).toBe("800");
+    expect(profile(1).textContent).toContain("Unsaved changes");
+    expect(profile(2).textContent).not.toContain("Unsaved changes");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+
+    await changeFirstLevel(1200);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledExactlyOnceWith(2, expect.objectContaining({ dpi_levels: [1200, 1600] }));
+
+    await fireEvent.click(profile(1));
+    await wait(0);
+    expect(firstLevel().value).toBe("1000");
+    await fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await fireEvent.click(profile(2));
+    await fireEvent.click(profile(1));
+    await wait(0);
+    expect(firstLevel().value).toBe("800");
+  });
+
+  it("are not carried over to a mouse that was opened again", async () => {
+    const page = await open();
+    await changeFirstLevel(1000);
+    await fireEvent.click(profile(2));
+    await wait(0);
+    await page.rerender({ info: null, error: null, asleep: null });
+    await page.rerender({ info: structuredClone(info), error: null, asleep: null });
+    await wait(0);
+    expect(profile(1).textContent).not.toContain("Unsaved changes");
   });
 });
 
@@ -580,6 +641,22 @@ describe("a memory format nobody has tested", () => {
       expect(api.undoLastWrite).not.toHaveBeenCalled();
     });
 
+    it("reads the mouse again and says so when the save was undone before it was kept", async () => {
+      api.keepChanges.mockResolvedValue(false);
+      const saved = { ...state() };
+      saved.profiles[0].settings.dpi_levels = [1000, 1600];
+      api.saveProfile.mockResolvedValue(saved);
+      await open(experimental);
+      await changeFirstLevel(1000);
+      await clickSave();
+      expect(firstLevel().value).toBe("1000");
+      await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+      await wait(0);
+      expect(api.mouseState).toHaveBeenCalledTimes(2);
+      expect(firstLevel().value).toBe("800");
+      expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
+    });
+
     it("says so when keeping the save fails, instead of staying silent", async () => {
       api.keepChanges.mockRejectedValue("the device did not respond in time");
       await open(experimental);
@@ -659,6 +736,25 @@ describe("a tested mouse", () => {
     expect(api.saveProfile).toHaveBeenCalledOnce();
   });
 
+  it("calls a model confirmed through its receiver supported, and keeps the box and the undo (issue #363)", async () => {
+    await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, experimental: true, receiver_confirmed: true });
+    expect(screen.getByText("Confirmed through the receiver.")).toBeTruthy();
+    expect(screen.queryByText("Experimental")).toBeNull();
+    expect(screen.queryByText(/Experimental: saving through the receiver/)).toBeNull();
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("A tester has saved to the G305 through a LIGHTSPEED receiver");
+    expect(dialog.textContent).not.toContain("never been tested");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
   // Issue #4: saves over the radio, as G HUB does, experimental on a tested memory format.
   it("saves through its receiver after the No warranty box, with the undo", async () => {
     await open({ ...info, product_id: 0xc08d, model: "G502 HERO Wireless", receiver: true, experimental: true });
@@ -669,7 +765,7 @@ describe("a tested mouse", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
     await wait(0);
     const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("through a LIGHTSPEED receiver only on");
+    expect(dialog.textContent).toContain("no tester has confirmed a save to this model through a LIGHTSPEED receiver");
     expect(dialog.textContent).not.toContain("saving through a LIGHTSPEED receiver");
     expect(api.saveProfile).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
@@ -746,7 +842,7 @@ describe("a tested mouse", () => {
 
   it("switches profiles through its receiver but does not save there", async () => {
     await open({ ...info, receiver: true, writable: false });
-    expect(screen.getByText(/it does not save: a write over the\s+radio has never been tried/)).toBeTruthy();
+    expect(screen.getByText(/but it does not save here/)).toBeTruthy();
     expect(firstLevel().matches(":disabled")).toBe(false);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
     // Issue #4: the tester was asked for a report from this page.

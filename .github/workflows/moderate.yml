@@ -1,0 +1,44 @@
+name: Moderate
+
+# Scans new and edited issues and issue/PR comments from untrusted accounts for ClickFix and
+# malware download-and-execute command patterns (tools/moderate.py). Matching comments are
+# deleted; matching issues have their title/body replaced, are closed as not_planned, and are
+# locked as spam. The run's summary keeps a defanged copy of the text, written before the removal.
+# Untrusted text is only read from $GITHUB_EVENT_PATH by Python and is never interpolated into
+# shell commands.
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+  contents: read
+
+jobs:
+  moderate:
+    if: >-
+      (github.event_name == 'issue_comment' &&
+        github.event.comment.user.type != 'Bot' &&
+        !endsWith(github.event.comment.user.login, '[bot]') &&
+        github.event.comment.author_association != 'OWNER' &&
+        github.event.comment.author_association != 'MEMBER' &&
+        github.event.comment.author_association != 'COLLABORATOR') ||
+      (github.event_name == 'issues' &&
+        github.event.issue.user.type != 'Bot' &&
+        !endsWith(github.event.issue.user.login, '[bot]') &&
+        github.event.issue.author_association != 'OWNER' &&
+        github.event.issue.author_association != 'MEMBER' &&
+        github.event.issue.author_association != 'COLLABORATOR')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: tools/moderate.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/moderate.py "$GITHUB_EVENT_PATH" --apply

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+  <script src="%%ROOT%%usb-id.js" defer></script>
+  <script src="%%ROOT%%usb-id-lookup.js" defer></script>
+%%JSON_LD%%
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="tool-page" tabindex="-1">
+    <section class="device-top tool-head">
+      <div class="wrap">
+%%CRUMBS%%
+        <h1>USB ID lookup</h1>
+        <p class="lead">Enter an ID such as <code>046d:c08b</code> to find a device and check what you can change.</p>
+        <p class="small tool-lang-note">The lookup runs in your browser. Leave out serial numbers.</p>
+      </div>
+    </section>
+
+    <section class="section tool-section" id="usb-id-lookup" data-root="%%ROOT%%" aria-labelledby="lookup-heading">
+      <div class="wrap">
+        <h2 id="lookup-heading" class="visually-hidden">Check a USB or hardware ID</h2>
+        <form class="tool-form" id="usb-id-form" novalidate>
+          <label class="finder-label" for="usb-id-input">Hardware ID or VID:PID</label>
+          <div class="tool-input-row">
+            <input type="search" id="usb-id-input" class="finder-input" placeholder="046d:c08b, VID_046D&amp;PID_C08B, or USB\VID_046D&amp;PID_C08B&amp;MI_01" autocomplete="off" spellcheck="false" aria-describedby="usb-id-hint">
+            <button type="submit" class="btn primary tool-submit">Check ID</button>
+            <button type="button" class="btn tool-reset" id="usb-id-clear">Clear</button>
+          </div>
+          <p class="small tool-hint" id="usb-id-hint">Accepted: <code>046d:c08b</code>, <code>046DC08B</code>, <code>VID_046D&amp;PID_C08B</code>, full <code>USB\</code> or <code>HID\</code> strings with <code>MI</code>/<code>REV</code>, or a 4-hex product ID. Only the vendor:product pair is used.</p>
+          <div class="tool-examples" id="usb-id-examples" role="group" aria-label="Example IDs">
+            <span class="small">Try:</span>
+            <button type="button" class="chip-btn" data-usb-example="046d:c08b">046d:c08b (G502 HERO)</button>
+            <button type="button" class="chip-btn" data-usb-example="VID_1038&amp;PID_1622">VID_1038&amp;PID_1622 (Apex 3 TKL)</button>
+            <button type="button" class="chip-btn" data-usb-example="046d:c539">046d:c539 (shared receiver)</button>
+            <button type="button" class="chip-btn" data-usb-example="046d:b024">046d:b024 (G604 Bluetooth)</button>
+          </div>
+        </form>
+
+        <noscript>
+          <div class="note warn">
+            <p><b>JavaScript is disabled.</b> Interactive ID parsing needs JavaScript. You can still browse every model and USB ID in the <a href="%%ROOT%%#devices">full device catalog</a> or check <a href="%%ROOT%%help-test.html">Wanted: testers</a>.</p>
+          </div>
+        </noscript>
+
+        <div id="usb-id-status" class="tool-status usb-lookup-status" role="status" aria-live="polite"></div>
+        <div id="usb-id-results" class="tool-results usb-lookup-results"></div>
+      </div>
+    </section>
+
+    <section class="section" id="how-to-find">
+      <div class="wrap tool-info-grid">
+        <div>
+          <h2>Where to find your USB ID</h2>
+          <ul class="steps">
+            <li><b>Windows:</b> Open Device Manager, select the device, open Properties, then Details, and choose <b>Hardware Ids</b>. Look for <code>VID_xxxx&amp;PID_xxxx</code>.</li>
+            <li><b>Linux:</b> Run <code>lsusb</code> in a terminal and copy the four-digit pair before and after the colon, such as <code>046d:c08b</code>.</li>
+            <li><b>Wireless receivers:</b> A receiver ID only identifies the dongle, not which mouse or keyboard is paired to it.</li>
+          </ul>
+          <h3>Windows only shows “HID-compliant mouse”</h3>
+          <p>Look under <b>Mice and other pointing devices</b> or <b>Human Interface Devices</b>. In <code>HID\VID_046D&amp;PID_C08B&amp;MI_00</code>, the four characters after VID identify the vendor and the four after PID identify the product. Enter <b>046d:c08b</b> to find the wired G502 HERO.</p>
+          <p>Leave out serial numbers and the rest of the device path. If several models appear, compare the name on the underside with the results. Bluetooth can use a different ID.</p>
+        </div>
+        <div>
+          <h2>Related links</h2>
+          <ul class="tool-link-list">
+            <li><a href="%%ROOT%%#devices">Search the full device catalog by name</a></li>
+            <li><a href="%%ROOT%%logitech-onboard-memory.html">Logitech onboard memory without G HUB</a></li>
+            <li><a href="%%ROOT%%help-test.html">Help test a device or report an issue</a></li>
+            <li><a href="https://github.com/hex-dump/perihub/issues/new?template=device_request.yml">Request support for an unlisted ID on GitHub</a></li>
+          </ul>
+          <p class="small">An ID missing from this catalog does not mean your hardware is incompatible. PeriHub only lists IDs already recognized in the current source.</p>
+          <div class="tool-back-links">
+            <a href="%%ROOT%%tools.html">All browser tools</a> · <a href="%%ROOT%%#download">Download PeriHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+%%LOOKUP_STRINGS%%  <script type="application/json" id="usb-catalog-data">%%LOOKUP_DATA%%</script>
+  <!--include footer-->
+</body>
+</html>

@@ -28,6 +28,7 @@ mod usb_record;
 mod window;
 
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use perihub_core::Manager;
 use perihub_core::app_profiles::AppProfileEngine;
@@ -69,6 +70,40 @@ fn starts_hidden(args: &[String], start_hidden_setting: bool) -> bool {
         return false;
     }
     start_hidden_setting || args.iter().any(|a| a == HIDDEN_ARG)
+}
+
+/// How long PeriHub waits at start for another process that uses the devices.
+const LOCK_WAIT: Duration = Duration::from_secs(30);
+
+/// Launching PeriHub again shows the window of the copy that runs.
+fn single_instance() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    let builder = tauri_plugin_single_instance::Builder::new().callback(|app, args, _cwd| {
+        if args.iter().any(|a| a == HIDDEN_ARG) {
+            log::info!("PeriHub started again by autostart: it stays in the tray");
+        } else {
+            log::info!("PeriHub started again: showing its window");
+            window::show(app, None);
+        }
+    });
+    #[cfg(target_os = "linux")]
+    if let Some(id) = flatpak::single_instance_id(flatpak::active()) {
+        return builder.dbus_id(id).build();
+    }
+    builder.build()
+}
+
+/// Another process still uses the devices: two at once would mix their requests, so this copy says so and ends.
+fn give_up(app: &AppHandle) -> ! {
+    use tauri_plugin_notification::NotificationExt;
+    log::error!("another PeriHub or perihub-cli still uses the devices after {} s: closing", LOCK_WAIT.as_secs());
+    let words = tray_text::words();
+    match app.notification().builder().title(words.busy_title).body(words.busy_body).show() {
+        // It is sent from another thread.
+        Ok(()) => std::thread::sleep(Duration::from_secs(2)),
+        Err(error) => log::warn!("cannot show a notification: {error}"),
+    }
+    app.cleanup_before_exit();
+    std::process::exit(1);
 }
 
 /// The first time the window is closed, a notification says that PeriHub is still running (the
@@ -120,14 +155,7 @@ fn main() {
         // Launching a second time brings the already open window to the front, except autostart's
         // launch, which comes after Windows has reopened a PeriHub left open at sign-out. The second
         // copy closes before `setup`, so only the copy that stays logs its start.
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if args.iter().any(|a| a == HIDDEN_ARG) {
-                log::info!("PeriHub started again by autostart: it stays in the tray");
-            } else {
-                log::info!("PeriHub started again: showing its window");
-                window::show(app, None);
-            }
-        }))
+        .plugin(single_instance())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -168,7 +196,14 @@ fn main() {
                 // perihub-cli is running: its commands take a few seconds.
                 Ok(None) => {
                     log::info!("waiting for perihub-cli to finish before opening the devices");
-                    config::lock_devices().map_err(|e| log::warn!("device lock: {e}")).ok()
+                    match config::lock_devices(LOCK_WAIT) {
+                        Ok(None) => give_up(app.handle()),
+                        Ok(lock) => lock,
+                        Err(e) => {
+                            log::warn!("device lock: {e}");
+                            None
+                        }
+                    }
                 }
                 Err(e) => {
                     log::warn!("device lock: {e}");
@@ -209,6 +244,7 @@ fn main() {
                     if let Some(tests) = handle.try_state::<save_test::SaveTests>() {
                         tests.wake(std::time::Duration::ZERO);
                     }
+                    commands::save_refreshed_controls(&handle);
                     let _ = handle.emit("devices-changed", status);
                     // The tray's quick actions follow the connected devices.
                     quick::refresh_mouse_choices(&handle);
@@ -244,6 +280,7 @@ fn main() {
                 game_lighting,
                 _devices: devices,
             });
+            commands::save_refreshed_controls(app.handle());
             // The devices found so far: a test PeriHub left unfinished goes back now.
             app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 

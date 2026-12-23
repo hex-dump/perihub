@@ -89,6 +89,7 @@ pub(crate) fn replay(t: &Transcript, name: &str) -> (Value, Replay) {
                 None => HidppDevice::new(main, model.device_index, true),
             };
             let task = dev
+                .map_err(crate::mouse::OpenFailure::connecting)
                 .and_then(|dev| crate::mouse::MouseTask::open(dev, model, true))
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
             (serde_json::to_value(&task.info).unwrap(), replay)
@@ -238,6 +239,13 @@ fn the_g515_ls_tkl_of_issue_253_can_have_its_lights_driven_and_its_lighting_memo
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     assert_eq!(ModeFeature::of(&features), Some(ModeFeature::ProfileManagement));
     let lighting = device.lighting.as_ref().unwrap();
+    // The keyboard names its own USB id among its transports (Bluetooth Low Energy, receiver, USB): on its cable it is
+    // the entry of the direct devices that gets the same lights.
+    let info = dev.device_info().unwrap();
+    assert_eq!(info[6], 0b1110);
+    assert_eq!(info[7..13], [0xB3, 0x89, 0x40, 0xB4, 0xC3, 0x55]);
+    let on_its_cable = crate::hidpp::direct::find(0xC355).unwrap();
+    assert!(on_its_cable.drive && device.name.as_deref() == Some(on_its_cable.name));
     // 95 keys have a colour of their own, and none is a G key.
     assert_eq!(lighting.keys.len(), 95);
     assert!(lighting.keys.iter().all(|k| !crate::hidpp::gkeys::G_KEY_IDS.contains(k)));

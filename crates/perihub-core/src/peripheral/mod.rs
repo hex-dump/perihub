@@ -10,6 +10,7 @@
 //! - an answer that does not look as documented leaves the device read-only.
 
 pub mod asus;
+pub mod attack_shark;
 pub mod coolermaster;
 pub mod corsair_legacy;
 pub mod corsair_legacy_mouse;
@@ -19,6 +20,7 @@ pub mod logitech_g213;
 pub mod logitech_g600;
 pub mod logitech_hidpp10;
 pub mod logitech_pro_kda;
+pub mod mchose;
 pub mod memory;
 pub mod nordic;
 pub mod pulsar;
@@ -31,6 +33,8 @@ pub mod razer_keyboard_models;
 pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
+pub mod sinowealth_keyboard;
+pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
 #[rustfmt::skip]
@@ -81,6 +85,7 @@ pub struct Command {
 #[derive(Debug, Clone, Copy)]
 pub enum Protocol {
     Asus(asus::Params),
+    AttackShark,
     CoolerMaster(coolermaster::Params),
     CorsairLegacy,
     CorsairLegacyMouse(corsair_legacy_mouse::Params),
@@ -90,6 +95,7 @@ pub enum Protocol {
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
     LogitechProKda,
+    Mchose,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
     Qmk(qmk::Params),
@@ -97,6 +103,8 @@ pub enum Protocol {
     RazerKeyboard(razer_keyboard::Params),
     Roccat(roccat::Params),
     Sinowealth(sinowealth::Params),
+    SinowealthReceiver,
+    SinowealthKeyboard,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -129,6 +137,8 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(razer_keyboard_models::MODELS)
         .chain(razer_keyboard::KEYPADS)
         .chain(sinowealth::MODELS)
+        .chain(sinowealth_receiver::MODELS)
+        .chain(sinowealth_keyboard::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -143,6 +153,8 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(evision::MODELS)
         .chain(yjx::MODELS)
         .chain(wraith::MODELS)
+        .chain(mchose::MODELS)
+        .chain(attack_shark::MODELS)
 }
 
 pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
@@ -152,11 +164,20 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
 /// PeriHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
-/// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213 and PRO K/DA, whose
-/// vendor collections are on interface 1 with keyboard collections.
+/// whose vendor collection shares its interface with a keyboard collection, the SinoWealth keyboards and the Logitech G213
+/// and PRO K/DA, whose vendor collections are on interface 1 with keyboard collections, the SinoWealth receiver, the
+/// same, whose id several products share, the MCHOSE receiver, whose interface also holds what looks like its
+/// firmware updater, and the Attack Shark X11, whose interface also has the report that restarts it in its bootloader.
 pub fn opened_on_linux(model: &Model) -> bool {
     match model.protocol {
-        Protocol::Wraith(_) | Protocol::Evision(_) | Protocol::LogitechG213 | Protocol::LogitechProKda => false,
+        Protocol::Wraith(_)
+        | Protocol::Evision(_)
+        | Protocol::LogitechG213
+        | Protocol::LogitechProKda
+        | Protocol::SinowealthKeyboard
+        | Protocol::SinowealthReceiver
+        | Protocol::Mchose
+        | Protocol::AttackShark => false,
         Protocol::RazerKeyboard(p) => p.linux,
         _ => true,
     }
@@ -409,6 +430,9 @@ pub struct Reading {
     pub details: Vec<(String, String)>,
     /// Something did not look as documented: nothing is changed on this device.
     pub problem: Option<String>,
+    /// The device has not let its settings be read yet, as a wireless mouse that is asleep: nothing is changed on it, and
+    /// no undo is tried, until a reading has them.
+    pub waiting: bool,
     /// A keyboard's physical layout, when its protocol has a read for it.
     pub layout: Option<crate::kblayout::DeviceLayout>,
 }
@@ -521,8 +545,9 @@ pub struct Io {
     hid: Box<dyn Hid>,
     /// A second collection of the same device, where Windows gives it a path of its own: the
     /// short HID++ collection of a Logitech HID++ 1.0 mouse, the very long one (report 0x12) of
-    /// the Logitech PRO K/DA, the answer interface of a Corsair mouse of the older protocol, or
-    /// the configuration-block collection of a SinoWealth mouse.
+    /// the Logitech PRO K/DA, the answer interface of a Corsair mouse of the older protocol,
+    /// the configuration-block collection of a SinoWealth mouse, or the one with the Attack Shark
+    /// X11's own reports.
     short: Option<Box<dyn Hid>>,
     commands: Vec<Command>,
     /// Commands that change something may be sent.
@@ -547,6 +572,11 @@ impl Io {
     pub fn with_device(mut self, name: String) -> Self {
         self.device = name;
         self
+    }
+
+    /// Names the device again, once it has said which model it is.
+    pub fn set_device(&mut self, name: String) {
+        self.device = name;
     }
 
     /// Adds the short HID++ collection, when it has a path of its own (Windows).
@@ -883,6 +913,20 @@ impl Io {
                 return Ok(());
             }
         }
+    }
+
+    /// The next input report, whatever it is, within `timeout`, or `None`: from the second collection when the
+    /// connection has one (Windows, where the Attack Shark X11 sends its own reports on a collection of its own), else
+    /// from the main one. Nothing is sent.
+    pub fn next_report_second(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>> {
+        let mut scratch = [0u8; 256];
+        let source = self.short.as_deref().unwrap_or(&*self.hid);
+        let n = source.read_timeout(&mut scratch, timeout.as_millis().min(1000) as i32)?;
+        if n == 0 {
+            return Ok(None);
+        }
+        self.note(format!("  ← {}", hex(&scratch[..n.min(16)])));
+        Ok(Some(scratch[..n].to_vec()))
     }
 
     /// Keeps a line for the test report.

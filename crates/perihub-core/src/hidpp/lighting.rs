@@ -68,7 +68,8 @@ pub struct RgbEffects {
     pub zones: Vec<EffectZone>,
     pub startup: Option<PowerEffect>,
     pub shutdown: Option<PowerEffect>,
-    /// After how long without use the lights dim, and turn off, in seconds (0x8071 function 7).
+    /// After how long without use the lights dim, and turn off, in seconds (0x8071 function 7). None when not
+    /// read, or when the keyboard answers 0.
     pub idle_s: Option<u16>,
     pub sleep_s: Option<u16>,
 }
@@ -191,8 +192,10 @@ impl Lighting {
             }
         }
         if let Some(r) = self.call(dev, feature::RGB_EFFECTS, 7, &[0])? {
-            effects.idle_s = Some(u16_at(&r, 3));
-            effects.sleep_s = Some(u16_at(&r, 5));
+            // A G815 answers 0 for both (issue #212). A timer is at least one second (0xFFFF: never), so 0 is
+            // no timer: nothing to show or save, and nothing an undo could write back.
+            effects.idle_s = Some(u16_at(&r, 3)).filter(|&s| s != 0);
+            effects.sleep_s = Some(u16_at(&r, 5)).filter(|&s| s != 0);
         }
         Ok(Some(effects))
     }
@@ -270,7 +273,12 @@ mod tests {
     ];
 
     fn keyboard() -> FakeDevice {
-        FakeDevice::new(|request| {
+        keyboard_timing(&[0, 0, 0, 0, 60, 1, 0x2C])
+    }
+
+    /// The same, answering 0x8071 function 7 with `timers`.
+    fn keyboard_timing(timers: &'static [u8]) -> FakeDevice {
+        FakeDevice::new(move |request| {
             let (index, function, p) = (request[2] as usize, request[3] >> 4, &request[4..]);
             let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
                 (Some(feature::ROOT), 1) => vec![4, 2, request[6]],
@@ -303,7 +311,7 @@ mod tests {
                     _ => return vec![error(request, 2)],
                 },
                 (Some(feature::RGB_EFFECTS), 5) => vec![0, 0],
-                (Some(feature::RGB_EFFECTS), 7) => vec![0, 0, 0, 0, 60, 1, 0x2C],
+                (Some(feature::RGB_EFFECTS), 7) => timers.to_vec(),
                 // Keys 4 to 7 and 9 on page 0, key 112 (the first of page 1) on page 1.
                 (Some(feature::PER_KEY_LIGHTING_V2), 0) => match p[1] {
                     0 => vec![0, 0, 0xF0, 0x02],
@@ -375,6 +383,16 @@ mod tests {
             };
             assert!(allowed, "feature index {index}, function {function}, first byte {first:#04x}");
         }
+    }
+
+    #[test]
+    fn timers_of_zero_are_no_timers() {
+        // The G815 of issue #212 answers function 7 with zeros.
+        let mut dev = HidppDevice::behind_receiver(keyboard_timing(&[0; 7]), None, 1, true).unwrap();
+        let lighting = UnsupportedDevice::read(&mut dev, 1).unwrap().lighting.unwrap();
+        let effects = lighting.effects.unwrap();
+        assert_eq!((effects.idle_s, effects.sleep_s), (None, None));
+        assert!(lighting.raw.iter().any(|r| r == "8071 7 (00): 00"), "{:?}", lighting.raw);
     }
 
     #[test]

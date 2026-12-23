@@ -395,7 +395,8 @@ GENERIC_DESKTOP, CONSUMER, TELEPHONY, DIGITIZER = 0x01, 0x0C, 0x0B, 0x0D
 MOUSE_KEYBOARD_USAGES = {0x02, 0x06, 0x07}  # mouse, keyboard, keypad (the generic desktop page)
 PLAIN_DESKTOP_USAGES = {0x00, 0x01, 0x02, 0x06, 0x07, 0x80}  # + pointer and system control: what a plain device lists
 OTHER_DESKTOP_USAGES = {0x04, 0x05}  # joystick, gamepad
-HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earphones?|earbuds?|microphones?)\b", re.I)
+# HyperX calls its headsets Cloud, without the word headset (issue #478).
+HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earphones?|earbuds?|microphones?|hyperx cloud)\b", re.I)
 OTHER_WORDS = re.compile(
     r"\b(audio|sound|speakers?|soundbar|dac|webcam|camera|video|storage|flash drive|card reader|gamepad|joystick|dualshock|dualsense)\b",
     re.I,
@@ -830,10 +831,10 @@ TROUBLE = re.compile(
 # The families whose form checkbox says what PeriHub shows matches the device.
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
-    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb",
+    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
 }
 SHOWS_OTHER = (
-    "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, "
+    "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
     "QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
 )
 SHOWS_CORSAIR = ("Firmware version", "Polling rate (report rate)")
@@ -1172,7 +1173,7 @@ def diagnose_mouse(
                 usb=uid,
             )
         )
-    if not fields_.get("Firmware"):
+    if fields_.get("Firmware", "not read") in ("", "not read"):
         reasons.append(_reason("missing_firmware", "Mouse report has no 'Firmware:' value.", usb=uid))
     if fields_.get("Features", "not read") == "not read":
         reasons.append(_reason("features_not_read", "Mouse report says 'Features' were not read.", usb=uid))

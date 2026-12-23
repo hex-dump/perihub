@@ -2,7 +2,8 @@
 
 How PeriHub talks to a Razer keyboard. **Only reads of one keyboard (a BlackWidow V4 X) have been tried with PeriHub.**
 PeriHub reads every keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed, the Tartarus V2 keypad and, from OpenRazer's facts alone,
-the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, as an experimental feature (see
+the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, and (since issue #451) the BlackWidow 2019
+and Elite, the Cynosa Chroma, the DeathStalker V2 family and the Ornata Chroma and V2, as an experimental feature (see
 "Changes", "The other keyboards PeriHub changes" and "Tartarus V2"). The
 transport is the one of the Razer mice (`razer-mice.md`): one 90-byte feature report, number 0, read back after a
 wait, with the status, transaction id, command class and id, arguments and an XOR checksum. The facts below were
@@ -248,8 +249,13 @@ and Linux (`70-perihub.rules`), while still checking the report descriptor for t
 
 **Left out for now on the Tartarus V2:** the three profile indicator LEDs (red `0c`, green `0d`, blue `0e`, read and
 written stored with `03 80` / `03 00` and transaction id `ff` in OpenRazer), key remapping, thumb D-pad and scroll
-wheel assignments, onboard profiles, macros, Hypershift and the ripple effect (which needs key presses). Nobody has
-tried PeriHub on a Tartarus V2 yet, so it ships as experimental.
+wheel assignments, onboard profiles, macros, Hypershift and the ripple effect (which needs key presses).
+
+**The first report** ([issue #436](https://github.com/hex-dump/perihub/issues/436), PeriHub 0.17.0 on Windows, firmware
+v1.0) confirms the brightness: read at 100 %, set to 99 % and read back, and put back, also by the timed undo. That
+keypad answered status `05` (not supported) to the stored reads of the game mode (`03 80 01 08`) and of the macro light
+(`03 80 01 07`), so PeriHub offers neither on it. Not known: whether other firmware versions take them, or this one
+without storage. The temporary colour was not part of the test, and nobody has tried the keypad on Linux.
 
 ## Left out for now
 
@@ -260,7 +266,9 @@ tried PeriHub on a Tartarus V2 yet, so it ships as experimental.
   the Hypershift layer and profiles are not described by any source PeriHub may use: they would need USB captures
   of Razer Synapse from a tester. OpenRazer gives the V4 Mini no polling rate, no idle time and no low-battery
   threshold.
-- Changes on the keyboards not listed above (the older Chroma models, the DeathStalker, Ornata V2, the Ornata and Cynosa
-  Chroma, the BlackWidow Elite and the rest): some are built with other commands (the standard matrix ones), others
-  use the same commands but were not added yet. They stay read-only; the Huntsman V3 Pro 8KHz and V3 HE because
+- Changes on the keyboards not listed above (the older Chroma models: the BlackWidow Chroma, Chroma V2, Tournament
+  Edition, Overwatch, X Chroma and X Tournament Edition, the DeathStalker Chroma and the Cynosa Lite): OpenRazer builds
+  their brightness or their custom frame with the standard commands, which `tools/openrazer_facts.py` refuses. The ones
+  that use the same commands as the families above (the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker
+  V2 family, the Ornata Chroma and Ornata V2) were added in issue #451, through the tool's checks. They stay read-only; the Huntsman V3 Pro 8KHz and V3 HE because
   OpenRazer picks their storage while it runs.

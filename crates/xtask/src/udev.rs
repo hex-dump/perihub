@@ -2,6 +2,8 @@
 
 use std::fmt::Write;
 
+use perihub_core::hidpp::receiver;
+
 use crate::catalog::{Access, Device, Level};
 
 pub const PATH: &str = "packaging/linux/70-perihub.rules";
@@ -45,6 +47,11 @@ to the user would let any program running as the user read that typing. PeriHub 
 optional 73-perihub-unifying.rules, with that warning, and reads them where another rule already
 opens them, such as Solaar's."#
         }
+        "nano" => {
+            r#"Nano receiver (c52f), for office mice such as the M325 (read only): its HID++ interface (01). Linux's
+hid-logitech-dj drives it as a receiver for a mouse only, and the collections of a test report (issue #428) show
+no keyboard there, only the consumer keys and HID++."#
+        }
         "g300" => {
             r#"Logitech G300 (read only): interface 1, which holds its profiles. It also has a keyboard collection,
 which sends only the keys assigned to the mouse's own buttons."#
@@ -87,7 +94,8 @@ keyboard, the mouse and the media keys, and the second vendor collection (interf
         "razer" => {
             r#"Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
 on some newer mice). Interface 0 also carries the mouse's movements and clicks, as on the Logitech mice
-above. Receivers and docks are left out: some can be shared with a keyboard."#
+above. Of receivers and docks, only those that OpenRazer documents as one mouse's own are here; some of those
+dongles can also pair a Razer keyboard. Only the interface named above is opened on them."#
         }
         "razer-keyboard" => {
             r#"Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
@@ -100,6 +108,18 @@ keyboards are left out on Linux for now: on most of them the interface OpenRazer
             r#"Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,
 which holds the vendor configuration collection and nothing else."#
         }
+        "mchose" => {
+            r#"MCHOSE receiver 3837:100b (read only, untested; facts from recordings of another MCHOSE mouse): not opened on
+Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
+and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
+Windows only for now."#
+        }
+        "attack-shark" => {
+            r#"Attack Shark X11 (experimental, untested; facts from USB recordings and tests of attack-shark-x11-driver and
+attack-shark-x11-windows): not opened on Linux. The collection with its settings also has the report that restarts the mouse
+in its bootloader, even when it is only read, and Linux has one hidraw node per interface: a rule that opened it would let any
+program running as the user do that. Windows only for now."#
+        }
         "wraith" => {
             r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
         }
@@ -109,12 +129,24 @@ collection (usage page ff1c) is on interface 1, which also holds a keyboard coll
 node per interface: a rule that opened it would let any program running as the user read what is typed. Windows
 only for now."#
         }
+        "sinowealth-keyboard" => {
+            r#"SinoWealth keyboards (258a:013b, an id several brands share; read only, untested; facts from hideck and T-Dagger
+Lighting Control Panel): not opened on Linux. Their vendor collections (usage page ff00) are on interface 1, which also
+holds a keyboard collection, and Linux has one hidraw node per interface: a rule that opened it would let any program
+running as the user read what is typed. Windows only for now."#
+        }
         "glorious" => {
             r#"Glorious mice (experimental, untested; protocol from libratbag): only the ids that belong to
 Glorious, not the generic SinoWealth ones, which other brands' devices share. No source names the
 interface, so the whole mouse is opened, as for the ASUS mice above. Besides the configuration,
 it carries the mouse's movements, clicks and the keys assigned to its own buttons, never what is
 typed on a keyboard."#
+        }
+        "sinowealth" => {
+            r#"Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+any program running as the user read what is typed. Windows only for now."#
         }
         "g213" => {
             r#"Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
@@ -173,7 +205,8 @@ fn rule(vendor_id: u16, product_id: u16, access: Access) -> Option<String> {
         Access::Whole => format!(r#"{start}, TAG+="uaccess""#),
         Access::ReceiverHidpp => {
             format!(
-                r#"KERNEL=="hidraw*", KERNELS=="0003:{vendor_id:04X}:{product_id:04X}.*", ENV{{ID_USB_INTERFACE_NUM}}=="02", TAG+="uaccess""#
+                r#"KERNEL=="hidraw*", KERNELS=="0003:{vendor_id:04X}:{product_id:04X}.*", ENV{{ID_USB_INTERFACE_NUM}}=="{:02}", TAG+="uaccess""#,
+                receiver::hidpp_interface(product_id)
             )
         }
         Access::Closed => return None,

@@ -5,7 +5,7 @@
 //
 // The same rules are in tools/triage.py (request_verdict): what the bot does with a request that arrives
 // anyway. Both are tested against tools/request-filter-cases.json (real reports of issues #260, #95, #93, #86,
-// #199, #175, #261 and #69, and made-up ones for the other cases): a change to one needs the other.
+// #199, #175, #261, #69 and #478, and made-up ones for the other cases): a change to one needs the other.
 import type { ReportDevice } from "./api";
 import seen from "../../../tools/upstream-seen.json";
 
@@ -34,8 +34,9 @@ const TELEPHONY = 0x0b;
 const DIGITIZER = 0x0d;
 const LOGITECH = "046d";
 
-/** A name that says the device is a headset or a microphone, whatever its collections are. */
-const HEADSET_WORDS = /\b(headsets?|headphones?|earphones?|earbuds?|microphones?)\b/i;
+/** A name that says the device is a headset or a microphone, whatever its collections are. HyperX calls its headsets
+ * Cloud, without the word headset (issue #478). */
+const HEADSET_WORDS = /\b(headsets?|headphones?|earphones?|earbuds?|microphones?|hyperx cloud)\b/i;
 /** A name that says it is audio, video, storage or a game controller: only counts when the device has no mouse or
  * keyboard collection, as "Audio" and "Controller" are in the names of some keyboards. */
 const OTHER_WORDS =

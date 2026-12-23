@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--include head-->
+%%JSON_LD%%
+</head>
+<body>
+  <!--include header-->
+
+  <main id="main" class="tool-page" tabindex="-1">
+    <section class="device-top tool-head">
+      <div class="wrap">
+%%CRUMBS%%
+        <h1>Browser tools</h1>
+        <p class="lead">Find your mouse or keyboard by its hardware ID, or check which clicks and keystrokes reach your browser.</p>
+        <p class="small tool-lang-note">You can run these tests here. To change device settings, open PeriHub.</p>
+      </div>
+    </section>
+
+    <section class="section" id="tool-list" aria-labelledby="tool-list-title">
+      <div class="wrap">
+        <h2 id="tool-list-title" class="visually-hidden">Available tools</h2>
+        <div class="tool-grid">
+%%TOOL_CARDS%%
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="next-steps">
+      <div class="wrap tool-next">
+        <div>
+          <h2>Looking for device support?</h2>
+          <p class="lead">Search the full list of recognized mice, keyboards and receivers, or check what still needs a hardware test report.</p>
+          <div class="buttons">
+            <a class="btn" href="%%ROOT%%#devices"><span class="btn-text"><span class="btn-title">Browse device catalog</span></span></a>
+            <a class="btn" href="%%ROOT%%help-test.html"><span class="btn-text"><span class="btn-title">Help test a device</span></span></a>
+          </div>
+        </div>
+        <div>
+          <h2>Download PeriHub</h2>
+          <p class="small">Free and open source for Windows and Linux. No account required, no telemetry.</p>
+          <!--include get-->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--include footer-->
+</body>
+</html>

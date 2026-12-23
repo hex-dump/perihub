@@ -101,12 +101,14 @@
   const rows = [...document.querySelectorAll(".brand-row")];
   const groups = document.querySelectorAll(".level-group");
   const empty = document.querySelector(".finder-empty");
-  // "G 703", "g703" and "G-703" find the same mouse.
-  const norm = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const usbId = globalThis.PeriHubUsbId;
+  if (!usbId) return;
+  // "G 703", "g703" and "G-703" find the same mouse (shared with usb-id-lookup.html via usb-id.js).
+  const norm = usbId.normText;
   const [catalogue, labels] = JSON.parse(finder.dataset.index || "[{},{}]");
   const links = finder.querySelector(".finder-links");
   const index = new Map(Object.entries(catalogue).map(([name, [brand, page, levels, aliases]]) => [
-    name, { page, full: norm(brand + name), aliases: aliases.map(norm), ids: Object.entries(levels) },
+    name, { name, page, full: norm(brand + name), aliases: aliases.map(norm), ids: Object.entries(levels) },
   ]));
   const devices = [...document.querySelectorAll(".dev")].map((el) => ({
     el,
@@ -116,20 +118,31 @@
   }));
   let announce;
 
+  function statusForInvalid(parsed) {
+    if (parsed.kind === "conflicting") {
+      return `Conflicting hardware IDs (${parsed.pairs.join(", ")}). Enter one ID at a time.`;
+    }
+    if (parsed.kind === "incomplete") return parsed.reason || "Incomplete hardware ID.";
+    if (parsed.kind === "malformed") return parsed.reason || "Malformed hardware ID.";
+    return "";
+  }
+
   function update() {
-    const query = norm(input.value);
-    const id = /^[a-f0-9]{8}$/.test(query) ? query.slice(0, 4) + ":" + query.slice(4) : /^[a-f0-9]{4}$/.test(query) ? query : "";
+    const parsed = usbId.parseQuery(input.value);
+    const hasQuery = parsed.kind !== "empty";
+    const invalidMsg = statusForInvalid(parsed);
+    const query = parsed.kind === "text" ? parsed.normalized : parsed.kind === "hex4" ? parsed.value : parsed.kind === "pair" ? parsed.key : "";
     const hits = new Map();
     let shown = 0;
     for (const d of devices) {
-      const models = query ? d.models.filter((name) => {
+      const models = hasQuery && !invalidMsg ? d.models.filter((name) => {
         const entry = index.get(name);
-        const variant = id && entry?.ids.find(([key]) => key.toLowerCase() === id || key.toLowerCase().endsWith(":" + id));
-        if (!variant && !norm(name).includes(query) && !entry?.full.includes(query) && !entry?.aliases.some((alias) => alias.includes(query))) return false;
-        if (entry) hits.set(name, { page: entry.page, variant });
+        const res = usbId.matchFinderEntry(entry, parsed);
+        if (!res.matched) return false;
+        if (entry) hits.set(name, { page: entry.page, variant: res.variant });
         return true;
       }) : [];
-      const visible = !query || models.length > 0 || d.text.includes(query);
+      const visible = !hasQuery || (!invalidMsg && (models.length > 0 || (parsed.kind === "text" && query && d.text.includes(query))));
       d.el.hidden = !visible;
       // Name the models of a family that match, so "G703" shows up inside "26 more G mice".
       const named = visible && models.length > 0 && !(d.models.length === 1 && models.length === 1);
@@ -145,7 +158,7 @@
     const exact = [...hits.values()].some((hit) => hit.variant);
     document.querySelector(".catalogue").hidden = exact;
     const summary = document.querySelector(".catalogue-summary");
-    if (summary) summary.hidden = !!query;
+    if (summary) summary.hidden = hasQuery;
     status.classList.toggle("visually-hidden", exact);
     links.hidden = !hits.size || (hits.size > 6 && !exact);
     if (!links.hidden) {
@@ -161,20 +174,28 @@
       const has = !!row.querySelector(".dev:not([hidden])");
       row.hidden = !has;
       brands += has;
-      if (query && has && !row.open) {
+      if (hasQuery && !invalidMsg && has && !row.open) {
         row.open = true;
         row.dataset.auto = "";
-      } else if ((!query || !has) && "auto" in row.dataset) {
+      } else if ((!hasQuery || invalidMsg || !has) && "auto" in row.dataset) {
         row.open = false;
         delete row.dataset.auto;
       }
     }
     groups.forEach((group) => (group.hidden = !group.querySelector(".brand-row:not([hidden])")));
-    empty.hidden = shown > 0;
+    empty.hidden = shown > 0 || Boolean(invalidMsg);
     // Said once the typing pauses, not at every key.
     clearTimeout(announce);
     announce = setTimeout(() => {
-      status.textContent = exact ? [...links.children].map((link) => link.textContent).join(", ") : !query ? "" : shown === 0 ? "No matches" : `${shown} ${shown === 1 ? "entry" : "entries"} in ${brands} ${brands === 1 ? "brand" : "brands"}, opened below`;
+      status.textContent = invalidMsg
+        ? invalidMsg
+        : exact
+          ? [...links.children].map((link) => link.textContent).join(", ")
+          : !hasQuery
+            ? ""
+            : shown === 0
+              ? "No matches"
+              : `${shown} ${shown === 1 ? "entry" : "entries"} in ${brands} ${brands === 1 ? "brand" : "brands"}, opened below`;
     }, 400);
   }
   input.addEventListener("input", update);
@@ -235,3 +256,42 @@ if (languages) {
     }
   });
 }
+
+// Keep every model link accessible when JavaScript is unavailable.
+(function () {
+  const box = document.querySelector(".brand-filter");
+  if (!box) return;
+  const input = box.querySelector("input");
+  const status = box.querySelector("[role=status]");
+  const fallback = box.querySelector(".brand-fallback");
+  const normalize = (s) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const groups = [...document.querySelectorAll("#models .level")].map((group) => ({
+    group,
+    count: group.querySelector(".brand-total"),
+    models: [...group.querySelectorAll("[data-names]")].map((el) => ({
+      el, names: el.dataset.names.split("|").map(normalize),
+    })),
+  }));
+  const size = groups.reduce((sum, group) => sum + group.models.length, 0);
+  function filter() {
+    const query = normalize(input.value);
+    let total = 0;
+    for (const { group, count, models } of groups) {
+      let matches = 0;
+      for (const { el, names } of models) {
+        el.hidden = !names.some((name) => name.includes(query));
+        if (!el.hidden) matches++;
+      }
+      group.hidden = !matches;
+      count.textContent = matches;
+      total += matches;
+    }
+    box.classList.toggle("filtering", Boolean(query));
+    fallback.hidden = total > 0;
+    status.textContent = !query ? "" : total ? total + " / " + size : status.dataset.empty;
+  }
+  input.addEventListener("input", filter);
+  window.addEventListener("pageshow", filter);
+  box.hidden = false;
+  filter();
+})();

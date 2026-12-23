@@ -71,6 +71,7 @@ struct State {
     mouse_product: Option<u16>,
     keyboard_connected: bool,
     mouse_connected: bool,
+    mouse_on_receiver: bool,
     /// When App profiles last asked the mouse anything (or it was opened behind its receiver), for
     /// [`MOUSE_SWITCH_GAP`].
     mouse_asked: Option<Instant>,
@@ -291,9 +292,12 @@ impl AppProfileEngine {
                 state.keyboard_connected = status.keyboard.is_some();
                 state.lighting = None;
             }
-            // Another mouse in its place (found in the same pass) starts from its own settings too.
-            let replaced =
-                status.mouse.as_ref().is_some_and(|m| state.mouse_product.is_some_and(|p| p != m.product_id));
+            // One scan can replace the cable with the receiver without ever reporting a missing mouse.
+            // Recheck the active profile on the new connection, but keep the return profile for the same model.
+            let replaced = status
+                .mouse
+                .as_ref()
+                .is_some_and(|m| state.mouse_product != Some(m.product_id) || state.mouse_on_receiver != m.receiver);
             if state.mouse_connected != status.mouse.is_some() || replaced {
                 changed = true;
                 // Lines a mouse that drops off its receiver up with the last switch (issue #124).
@@ -315,6 +319,7 @@ impl AppProfileEngine {
                         state.mouse_before = None;
                     }
                     state.mouse_product = Some(mouse.product_id);
+                    state.mouse_on_receiver = mouse.receiver;
                     // The pause of a mouse that did not answer outlasts its going away and coming back (issue
                     // #124: it drops off the receiver and is opened again ten seconds later); another mouse
                     // starts without it.
@@ -1180,6 +1185,32 @@ mod tests {
         assert!(engine.focus_changed(Some("a.exe".into())));
         std::thread::sleep(debounce + Duration::from_millis(200));
         assert_eq!(selected(), [[0, 2]], "the flip reached the mouse");
+    }
+
+    #[test]
+    fn rechecks_the_active_rule_when_the_same_mouse_moves_to_its_receiver() {
+        let (mut task, sim) = sim_mouse_on_receiver(&[true, true, true, true, false]);
+        task.info.product_id = crate::hidpp::models::G502_X_WIRELESS;
+        let manager = Manager::with_mouse_for_test(task);
+        let receiver = manager.status();
+        let mut cable = receiver.clone();
+        cable.mouse.as_mut().unwrap().receiver = false;
+        let engine = AppProfileEngine::with_timing(
+            manager,
+            two_rules(),
+            Vec::new(),
+            Duration::ZERO,
+            Duration::ZERO,
+            MOUSE_PAUSE,
+        );
+        engine.devices_changed(&cable);
+        assert!(engine.focus_changed(Some("a.exe".into())));
+
+        // The same scan loses the cable and finds the mouse on its receiver, now on profile 3.
+        sim.lock().unwrap().active = [0, 3];
+        engine.devices_changed(&receiver);
+        assert!(engine.focus_changed(None));
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 2], [0, 1]]);
     }
 
     /// The mouse sleeps (or drops off its receiver) while an app with a rule has the focus, and wakes on the profile

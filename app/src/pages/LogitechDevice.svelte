@@ -44,6 +44,8 @@
   const open = $derived(!!device && !!receiver && receiver.open_slots.includes(device.slot));
   /** A device on its own connection that PeriHub did not open, on purpose (its node carries typing): not a fault. */
   const closed = $derived(!!receiver && receiver.direct && !receiver.reachable && !open);
+  /** Closed because its HID++ shares a node with the typing: said as "Not opened (typing)", as in the sidebar. */
+  const sharedTyping = $derived(closed && !!device?.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing")));
   /** The DPI can be changed: adjustable DPI and no onboard profiles, whose active profile sets the DPI
    * (as in the core's `dpi_changeable`). */
   const changeable = $derived(!!device?.dpi && !device.onboard && !device.read_only);
@@ -51,12 +53,12 @@
   const drivable = $derived(!!device && lightsDrivable(device));
   /** PeriHub can get the keyboard's G keys and run software macros with them (experimental). */
   const hasGkeys = $derived(!!device && gkeysUsable(device));
+  let live = $state<LogitechLive | null>(null);
   /** Any experimental control is offered on this device. */
-  const experimental = $derived(changeable || drivable || hasGkeys);
+  const experimental = $derived(changeable || drivable || hasGkeys || !!live?.controls_changeable);
   /** The "No warranty" box is asked once per model. */
   const warrantyKey = $derived(`dpi:${name}`);
 
-  let live = $state<LogitechLive | null>(null);
   let dpi = $state<number | null>(null);
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
@@ -194,14 +196,14 @@
   status={device && receiver && found
     ? experimental
       ? { kind: "experimental", label: t("devices.peripheral.statusExperimental") }
-      : { kind: "readonly", label: t("devices.peripheral.statusReadOnly") }
+      : { kind: "readonly", label: closed ? t(sharedTyping ? "shell.status.closedTyping" : "shell.status.notOpened") : t("devices.peripheral.statusReadOnly") }
     : null}
   {metrics}
 />
 
 {#if device && receiver && found}
   <ExperimentalNotice
-    lead={experimental ? t("devices.peripheral.leadExperimental") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
+    lead={experimental ? t("devices.peripheral.leadExperimental") : closed ? t("devices.logitech.leadClosed") : receiver.direct ? t("devices.peripheral.leadReadOnly") : t("devices.logitech.leadNotSupported")}
     summary={experimental ? t("devices.peripheral.summaryEditable") : t(closed ? "devices.logitech.summaryClosed" : "devices.logitech.summaryReads")}
   >
     {#snippet actions()}
@@ -213,7 +215,9 @@
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
-    {:else if closed && device.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing"))}
+    {:else if live?.controls_changeable}
+      <b>{t("devices.peripheral.experimental")}</b> {t(live.fn_keys_only ? "devices.logitech.noticeFn" : "devices.logitech.noticeWheels", { name, kind })}
+    {:else if sharedTyping}
       {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}
       <b>{t("devices.logitech.readOnlyBold")}</b> {t("devices.logitech.noticeDirect", { name, receiver: receiver.name })}
@@ -230,6 +234,7 @@
       name={`Logitech ${name}`}
       deviceKey={logitechLayoutKey(receiver, device)}
       device={device.layout}
+      g815={receiver.direct && receiver.product_id === 0xc33f}
       detected={logitechSize(device)}
       led={shownLook ? keyLed : undefined}
       note={shownLook ? t("devices.kb.coloursShown") : t("devices.kb.coloursUnknown")}
@@ -358,6 +363,11 @@
           <dt>{t("devices.common.firmware")}</dt><dd>{device.firmware.join(", ") || t("devices.common.notRead")}</dd>
           <dt>HID++</dt><dd>{device.protocol}</dd>
           {#if device.dpi}<dt>{t("devices.logitech.dpiAccepts")}</dt><dd>{dpiText(device.dpi)}</dd>{/if}
+          {#if device.pointer}<dt>{t("devices.logitech.sensorResolution")}</dt><dd>{device.pointer.dpi} DPI</dd>{/if}
+          {#if device.scrolling}
+            <dt>{t("devices.logitech.scrollWheel")}</dt>
+            <dd>{t("devices.logitech.scrollWheelBody", { ratchets: device.scrolling.ratchets_per_turn, lines: device.scrolling.lines_per_step })}</dd>
+          {/if}
           {#if device.report_rates_hz?.length}
             <dt>{t("devices.logitech.pollingRates")}</dt><dd>{device.report_rates_hz.map((hz) => `${hz} Hz`).join(", ")}</dd>
           {:else if device.report_rates_ms.length}

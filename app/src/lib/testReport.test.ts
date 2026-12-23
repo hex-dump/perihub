@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", () => ({}));
 
-import type { CorsairInfo, MouseInfo, ReceiverReport } from "./api";
-import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport } from "./testReport";
+import type { CorsairInfo, MouseInfo, ReceiverReport, UnopenedMouse } from "./api";
+import { controlsLines, corsairTest, deviceTestFormUrl, ledZoneText, receiverTest, testFormUrl, testReport, unopenedTest } from "./testReport";
 
 const cable: MouseInfo = {
   product_id: 0xc08b,
@@ -116,6 +116,10 @@ describe("testReport", () => {
     );
     expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true })).toContain(
       "Support: experimental (saves through this receiver)",
+    );
+    // A model a tester saved to through its receiver: said as confirmed, not experimental.
+    expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true, receiver_confirmed: true })).toContain(
+      "Support: confirmed by a tester through this receiver",
     );
     expect(support({ ...cable, receiver: true, writable: false })).toContain(
       "Support: tested, no saves on this connection",
@@ -247,6 +251,50 @@ describe("a mouse with the extended DPI and polling rate features", () => {
     const url = testFormUrl(pro, "0.8.5", "windows x86_64");
     expect(url.length).toBeLessThan(5000);
     expect(new URL(url).searchParams.get("report")).toBe(testReport(pro, "0.8.5", "windows x86_64"));
+  });
+});
+
+describe("a mouse that could not be opened (issue #379)", () => {
+  const failed: UnopenedMouse = {
+    product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link: null,
+    error: "the mouse rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
+    request: "0x8100 function 5", transcript: '{\n  "format": "perihub-transcript"\n}\n', message: "",
+  };
+
+  it("says where the opening stopped, with the transcript up to there", () => {
+    const fields = unopenedTest(failed, "0.17.0", "windows x86_64");
+    expect(fields.model).toBe("Logitech G Pro X Superlight");
+    expect(fields.report.split("\n")).toEqual([
+      "PeriHub 0.17.0 on windows x86_64",
+      "Mouse: G Pro X Superlight (not opened)",
+      "USB ID: 046d:c094",
+      "Connection: USB cable",
+      "Not opened: the mouse rejected the command: Logitech internal error (0x05)",
+      "Stopped while: reading the profile list",
+      "Request: HID++ 0x8100 function 5",
+      "Why: not known",
+      "Transcript (every request and answer, for a replay test):",
+      "{",
+      '  "format": "perihub-transcript"',
+      "}",
+    ]);
+  });
+
+  it("names the receiver and the slot, and says when nothing was recorded", () => {
+    const link = { receiver_id: 0xc547, slot: 1, wireless_id: 0x4093 };
+    const { report } = unopenedTest({ ...failed, link, request: null, transcript: "" }, "0.17.0", "windows x86_64");
+    expect(report).toContain("USB ID: 046d:c547\nConnection: LIGHTSPEED receiver 046d:c547, slot 1, wireless id 4093\n");
+    expect(report).toContain("Request: not known\n");
+    expect(report).toContain("Transcript: nothing was recorded before it stopped");
+  });
+
+  it("lists what a mouse that did open refused to say", () => {
+    const read_errors = ["name (HID++ 0x0005 function 0): Logitech internal error (0x05)"];
+    const report = testReport({ ...cable, name: "", firmware: [], read_errors }, "0.17.0", "windows x86_64");
+    expect(report).toContain("Mouse: G502 HERO (name not read)");
+    expect(report).toContain("Firmware: not read");
+    expect(report).toContain("Could not read: name (HID++ 0x0005 function 0): Logitech internal error (0x05)");
+    expect(testReport(cable, "0.17.0", "windows x86_64")).not.toContain("Could not read");
   });
 });
 
@@ -474,6 +522,18 @@ describe("receiverTest", () => {
     expect(fields.report).toContain("PeriHub reaches its paired devices: no");
     expect(fields.report).toContain("Slots: not asked");
     expect(fields.report).toContain("Paired device: none answered");
+  });
+
+  // Issue #379: slot 1 answered HID++ 4.2 and the report said that none did.
+  it("does not say that none answered when a slot did", () => {
+    const line = (receiver: Partial<ReceiverReport>) =>
+      receiverTest({ ...bolt, unsupported: [], ...receiver }, null, "0.17.0", "windows x86_64").report.split("\n").at(-1);
+    const slots = ["slot 1: HID++ 4.2", "slot 2: no answer"];
+    expect(line({ slots })).toBe("Paired device: slot 1 answered (not described in this report)");
+    expect(line({ slots, unopened: ["slot 1: G Pro X Superlight: it stopped"] })).toBe(
+      "Paired device: answered and not opened: slot 1: G Pro X Superlight: it stopped",
+    );
+    expect(line({ slots: ["slot 1: no answer"], unopened: [] })).toBe("Paired device: none answered");
   });
 
   it("adds the DPI now and the DPI PeriHub sets, for a device that is open", () => {
@@ -738,6 +798,28 @@ describe("controlsLines (issue #179)", () => {
       "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific, 0 thumb wheel), Back (0053) does Forward (0056)",
       "Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
       "Wheel and button replies: 2110 function 0: 02 0a 0a",
+    ]);
+  });
+
+  it("reports the older scrolling switch, the Fn keys and what PeriHub changed of them", () => {
+    const nothing = { smartshift: null, hires_wheel: null, thumbwheel: null, controls: [], read_errors: [] };
+    const wanted = { smartshift: null, high_resolution: null, wheel_inverted: null, thumb_inverted: null, remaps: [] };
+    expect(controlsLines(
+      { ...nothing, fn_swap: { media_first: false, feature: 0x40a3, host: 1 }, replies: ["40a3 function 0 (01): 01 00 01 01"], read_errors: ["buttons (0x1b04): 41 controls"] },
+      { ...wanted, fn_original: true },
+    )).toEqual([
+      "F1-F12 (0x40a3, for computer 2): standard F keys first; before PeriHub changed it: media actions first",
+      "Wheels and buttons set by PeriHub at every connection: none",
+      "Wheels, buttons and F keys not read: buttons (0x1b04): 41 controls",
+      "Wheel and button replies: 40a3 function 0 (01): 01 00 01 01",
+    ]);
+    expect(controlsLines(
+      { ...nothing, hires_scrolling: true, fn_swap: { media_first: true, feature: 0x40a2, host: null }, replies: [] },
+      { ...wanted, hires_scrolling: true, fn_media_first: true },
+    )).toEqual([
+      "High-resolution scrolling (0x2120): on",
+      "F1-F12 (0x40a2): media actions first",
+      "Wheels and buttons set by PeriHub at every connection: high-resolution scrolling on, F1-F12 media actions first",
     ]);
   });
 });

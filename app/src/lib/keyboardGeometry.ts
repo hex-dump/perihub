@@ -1,5 +1,5 @@
 // Where the keys of a keyboard are, in key units (1 = the width of a letter key), for every size PeriHub draws
-// (60%, 65%, 75%, TKL, full size) and every shape (ANSI, ISO, JIS, ABNT2). Rows are built from the standard
+// (60%, 65%, 75%, TKL, full size) and every shape (ANSI, ISO, JIS, ABNT2, and ANSI + ISO: ISO's Enter with ANSI's left Shift). Rows are built from the standard
 // physical layouts; the Apex 3 TKL keeps its own drawing (keys.ts), which has no Print Screen, Scroll Lock and
 // Pause and has a SteelSeries key in its bottom row.
 import type { Physical } from "./api";
@@ -64,6 +64,7 @@ function typingBlock(physical: Physical, top: number, opts: { compact: boolean; 
   const shiftRows: Record<Physical, Item[]> = {
     ansi: [[SHIFT, 2.25], ...LETTERS_BOTTOM, [R_SHIFT, right]],
     iso: [[SHIFT, 1.25], 0x64, ...LETTERS_BOTTOM, [R_SHIFT, right]],
+    mixed: [[SHIFT, 2.25], ...LETTERS_BOTTOM, [R_SHIFT, right]],
     abnt: compact
       ? [[SHIFT, 1], 0x64, ...LETTERS_BOTTOM, 0x87, [R_SHIFT, 1]]
       : [[SHIFT, 1.25], 0x64, ...LETTERS_BOTTOM, 0x87, [R_SHIFT, right - 1]],

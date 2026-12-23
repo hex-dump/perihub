@@ -5,7 +5,7 @@ g-hub-alternatifi.html
 G HUB alternatifi, Windows ve Linux için | PeriHub
 
 @description g-hub-alternative.html
-Windows ve Linux için açık kaynaklı G HUB alternatifi: Logitech G farelerde DPI, tuşlar, aydınlatma ve makrolar, farenin kendisine kaydedilir. Hesap yok.
+G HUB olmadan Logitech G502 HERO'da DPI ayarlayın ve tuş atayın. PeriHub profili fareye kaydeder. Windows ve Linux için ücretsiz ve açık kaynaklı.
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternatifi.html
@@ -14,7 +14,7 @@ razer-synapse-alternatifi.html
 Razer Synapse alternatifi, Windows ve Linux için | PeriHub
 
 @description razer-synapse-alternative.html
-Windows ve Linux için açık kaynaklı Razer Synapse alternatifi: {razer_mice} fare ve {razer_keyboards} klavye tanınıyor, çoğu deneysel ya da salt okunur. Hesap gerekmez.
+Windows'ta Razer Synapse olmadan DeathAdder V3 Pro DPI'ını kablolu ya da kablosuz değiştirip geri yükleyin. Yeniden bağlanmada kalıcılığı doğrulanmadı.
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternatifi.html
@@ -23,7 +23,7 @@ steelseries-gg-alternatifi.html
 SteelSeries GG alternatifi, Windows ve Linux için | PeriHub
 
 @description steelseries-gg-alternative.html
-Windows ve Linux için açık kaynaklı SteelSeries GG alternatifi: Apex 3 TKL aydınlatması, tuş atama ve makrolar, test edildi. Hesap yok, telemetri yok.
+GG olmadan SteelSeries Apex 3 TKL tuşlarını ve ışıklarını ayarlayın. Tuş atamaları klavyede kalır; PeriHub yeniden bağlanınca renkleri yeniden uygular.
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternatifi.html
@@ -32,7 +32,7 @@ corsair-icue-alternatifi.html
 Corsair iCUE alternatifi, Windows ve Linux için | PeriHub
 
 @description corsair-icue-alternative.html
-Windows ve Linux için açık kaynaklı Corsair iCUE alternatifi: {corsair_mice} fare ve {corsair_keyboards} klavye okunuyor, çoğu henüz test edilmedi, bir renk denenebilir.
+Corsair farenizi veya klavyenizi bulun. iCUE'yi bırakmadan önce SCIMITAR RGB DPI düzenleme, HARPOON RGB salt okunur ve kablosuz ışıkları karşılaştırın.
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternatifi.html
@@ -178,9 +178,6 @@ Uygulama profilleri
 @739e465d The G502 HERO is tested on Windows and o
 G502 HERO, Windows'ta ve Linux'ta test edildi. Kullanıcılar G502 X Wireless'ı (kablosuyla) ve G300'ü kendi farelerinde Windows'ta doğruladı; Linux'ta henüz hiç kimse ikisine de kayıt yapmadı.
 
-@db33173a G213 Prodigy keyboard
-<a href="%%ROOT%%devices/logitech-g213-prodigy.html">G213 Prodigy klavye</a>
-
 @9ff98a9d Switching from G HUB
 G HUB'dan geçiş
 
@@ -199,8 +196,8 @@ Henüz olmayanlar
 @ce10eac3 G HUB supports many more devices and fea
 G HUB çok daha fazla cihazı ve özelliği destekler. G HUB'ın Lua betikleri PeriHub'ın kapsamı dışındadır.
 
-@0e707b5f Saving through a LIGHTSPEED receiver remai
-LIGHTSPEED alıcısı üzerinden kaydetme, test edilmiş bellek biçiminde bile deneyseldir.
+@b995cbbd Saving through a LIGHTSPEED receiver is exper
+LIGHTSPEED alıcısı üzerinden kaydetme, bir test kullanıcısının doğruladığı modeller (G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight ve G305) dışında deneyseldir.
 
 @cd5631c1 PeriHub does not run on macOS.
 PeriHub macOS'ta çalışmaz.
@@ -283,8 +280,8 @@ Deneysel bir Razer farenin sayfası (örnek değerler)
 @f7a1be67 What works, at your own risk
 Neler çalışıyor, kendi sorumluluğunuzda
 
-@0a43a62e Mice (79)
-Fareler (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Fareler (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 USB kablosuyla okunur, pili olan 31 farenin pil bilgisiyle. DPI, yoklama hızı (o kadar yükselebilenlerde 8000 Hz'e kadar) ve ışıkların parlaklığı farenin içine kaydedilebilir. Viper V3 Pro ve Pro SE, DeathAdder V3 Pro ve DeathAdder V3 HyperSpeed kendi dongle'larının arkasında da çalışır.
@@ -295,8 +292,8 @@ Tek renk
 @bd880616 On 27 mice one colour can be sent withou
 27 farede tek bir renk kaydedilmeden gönderilebilir; doğrulanamayacağı ve geri alınamayacağı belirten bir uyarıyla. Işık efektleri hiçbir zaman saklanmaz, çünkü fare onları geri bildiremez.
 
-@7152a68a Keyboards (69)
-Klavyeler (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Klavyeler (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Yalnızca okuma, Windows'ta: bellenim, düzen, arka aydınlatma parlaklığı, oyun modu ve pil. BlackWidow V3 ve V4 aileleri, Huntsman, Ornata V3 ve Cynosa V2 deneyseldir (parlaklık, oyun modu, makro ışığı, efektler ve tek bir renk, OpenRazer'ın verilerine göre), Windows'ta; BlackWidow V4 Mini HyperSpeed şimdilik PeriHub'ın Linux'ta açtığı tek Razer klavyesidir.
@@ -346,8 +343,8 @@ Bir Razer cihazım var. Nasıl yardım edebilirim?
 @01a4c9ff Install PeriHub, open Test my device and
 PeriHub'ı kurun, Test my device seçeneğini açın ve raporu gönderin. Yalnızca cihazınızı okur ve tek bir rapor, o modele sahip herkes için geçerli olur.
 
-@1b2c6aa9 A free, open-source SteelSeries GG alter
-Windows ve Linux için ücretsiz, açık kaynaklı bir SteelSeries GG alternatifi
+@482612f6 SteelSeries GG alternative for Windows and Linux
+SteelSeries GG alternatifi, Windows ve Linux için
 
 @835eb73e PeriHub fully supports the SteelSeries A
 PeriHub, <b>SteelSeries Apex 3 TKL</b>'yi tam olarak destekler: aydınlatma, parlaklık, tuş atama ve makrolar, gerçek donanımda test edildi. Diğer SteelSeries klavyeleri ve fareleri tanınır, aşağıdaki sınırlarla.
@@ -364,11 +361,11 @@ PeriHub, bir SteelSeries Apex 3 TKL'nin tuş atamasını gösteriyor
 @228bc6ed Apex 3 TKL: key remapping
 Apex 3 TKL: tuş atama
 
-@ef3f124d To light a keyboard or move a key you in
-Bir klavyeyi aydınlatmak ya da bir tuşu taşımak için SteelSeries GG kurarsınız. Ne GG ne de Logitech'in G HUB'ı Linux'ta var; PeriHub bunu bir Apex 3 TKL ve bir G502 HERO bulunan tek bir masa için çözmek üzere başladı.
+@da954414 On the Apex 3 TKL, key mappings stay on
+<a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a> tuş atamalarını saklar. Klavyeyi yeniden bağladığınızda renkleri geri yüklemek için PeriHub’ı sistem tepsisinde açık bırakın.
 
-@8d7ea916 Key remapping is saved in the keyboard, 
-Tuş atama klavyenin içine kaydedilir, bu yüzden PeriHub olmadan da çalışır. Apex 3 TKL'nin aydınlatmasını klavye saklamaz, GG ile de saklamaz; bu yüzden PeriHub klavyeyi görür görmez onu yeniden uygular ve pencere kapalıyken sistem tepsisinde bekler.
+@2f1d254d PeriHub controls the keyboard. You stil
+PeriHub klavyeyi yönetir. Sonar ile ses miksajı ve Moments ile oyun klipleri için hâlâ GG gerekir.
 
 @f19f5f60 8 zones: static, gradient, breathing, co
 8 bölge: sabit, gradyan, nefes alma, renk döngüsü, dalga, tepkisel (bastığınız her tuşun bölgesi yanar), yerleşik gökkuşağı veya kapalı.
@@ -421,8 +418,8 @@ Apex 3 TKL renkleri saklamaz, GG ile de saklamaz. PeriHub klavyeyi görür görm
 @93e54519 Yes, for the Apex 3 TKL. Reactive lighti
 Evet, Apex 3 TKL için. Tepkisel aydınlatma ve makro tuşları, PeriHub'ın kurmayı önerdiği isteğe bağlı bir udev kuralı gerektirir; neye izin verdiğine dair bir uyarıyla birlikte.
 
-@15a6f575 PeriHub recognizes %%CORSAIR_MICE%% Corsai
-PeriHub <b>%%CORSAIR_MICE%% Corsair fareyi, %%CORSAIR_KEYBOARDS%% Corsair klavyeyi</b> ve %%CORSAIR_RECEIVERS%% alıcıyı tanır. SCIMITAR ELITE WIRELESS SE ve SCIMITAR RGB gerçek donanımda doğrulandı.
+@889ed3f6 Change DPI on the SCIMITAR RGB, read D
+SCIMITAR RGB’de DPI ayarını değiştirin, kablolu HARPOON RGB’de DPI değerini okuyun veya SCIMITAR ELITE WIRELESS SE’de tek renk deneyin.
 
 @8a6b1574 PeriHub showing an experimental Corsair 
 PeriHub, deneysel bir Corsair M65 RGB ULTRA'yı gösteriyor: okuduğu bilgiler ve deneysel aydınlatma
@@ -430,8 +427,8 @@ PeriHub, deneysel bir Corsair M65 RGB ULTRA'yı gösteriyor: okuduğu bilgiler v
 @52222886 The page of an experimental Corsair mous
 Deneysel bir Corsair farenin sayfası (örnek değerler)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB Windows’ta dahili DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti (issue #320). Yeniden bağlanınca kalıcılık test edilmedi.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+SCIMITAR RGB Windows’ta dahili DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti (<a href="%%ROOT%%field-reports.html#scimitar">saha raporu (İngilizce)</a>, issue #320). Yeniden bağlanınca kalıcılık test edilmedi.
 
 @4ba83c42 Corsair support is written from the protoc
 Corsair desteği, <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> ve <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>'da anlatılan protokolden, PeriHub'ın kendi sözcükleriyle ve kod kopyalamadan yazılmıştır.
@@ -472,8 +469,8 @@ PeriHub'ı yukarıdan <b>indirin</b>, kurun ve iCUE'yi kapatın.
 @19d5655a Connect the device and open Test my devi
 Cihazı bağlayın ve kenar çubuğunda <b>Test my device</b> seçeneğini açın.
 
-@3ca335b1 Press Open the form and send the report.
-<b>Open the form</b> düğmesine basın ve raporu gönderin. Yalnızca cihazı okur ve tek bir rapor o modele sahip herkese yardımcı olur: <a href="%%ROOT%%help-test.html">Test edenler aranıyor</a>.
+@7b1dfbaa Skip the save test for a read-only che
+Yalnızca okuma için kayıt testini atlayın. Paylaşmadan önce raporu inceleyin. <a href="%%ROOT%%help-test.html">Test my device</a>
 
 @4c0c337e Can PeriHub replace iCUE today?
 PeriHub bugün iCUE'nin yerini alabilir mi?
@@ -481,8 +478,8 @@ PeriHub bugün iCUE'nin yerini alabilir mi?
 @5d75f6e5 Not completely. Most Corsair models offer
 Tamamen değil. Çoğu Corsair modeli okuma ve oturum aydınlatması sunar; SCIMITAR RGB dahili DPI değişikliklerini de destekler.
 
-@c1bd3602 PeriHub runs on Linux and Windows. Both co
-PeriHub Linux ve Windows üzerinde çalışır. Doğrulanan iki Corsair fare Windows’ta test edildi; özellikler ve test durumu için her cihazın sayfasına bakın.
+@d2582ed7 PeriHub runs on Windows and Linux. The
+PeriHub Windows ve Linux’ta çalışır. Bu sayfadaki Corsair fare testleri Windows’ta yapıldı. Modelinizde test edilen özellikleri inceleyin.
 
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 iCUE, OpenRGB veya ckb-next ile birlikte çalıştırabilir miyim?
@@ -493,8 +490,8 @@ iCUE, OpenRGB veya ckb-next ile birlikte çalıştırabilir miyim?
 @d4334bf7 How do I get my Corsair model confirmed?
 Corsair modelimin doğrulanmasını nasıl sağlarım?
 
-@31c77453 Send a test report from Test my device i
-PeriHub'da Test my device bölümünden bir test raporu gönderin. Yalnızca cihazı okur.
+@c7f4de2f Open Test my device and review the rep
+Test my device bölümünü açıp raporu inceleyin. İsteğe bağlı kayıt testini atlayabilirsiniz.
 
 @b6fbe264 A Logitech Gaming Software alternative f
 Eski G fareler için bir Logitech Gaming Software alternatifi
@@ -577,8 +574,8 @@ Okunur ve kullanımdaki DPI değiştirilebilir.
 @435cd0fe <a href="%%ROOT%%">PeriHub</a> / <a href
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%#devices">Tüm cihazlar</a>
 
-@ad7c10f0 A free, open-source G&nbsp;HUB alternati
-Windows ve Linux için ücretsiz, açık kaynaklı bir G&nbsp;HUB alternatifi
+@73210c45 G HUB alternative for Windows and Linux
+G HUB alternatifi, Windows ve Linux için
 
 @eb9d92ea PeriHub changes DPI, buttons, lighting a
 PeriHub, desteklenen <b>Logitech G farelerde</b> DPI'ı, tuşları, aydınlatmayı ve makroları değiştirir ve bunları farenin içine kaydeder; bu yüzden PeriHub kapalıyken de geçerli kalır. Hesap yok, telemetri yok.
@@ -592,48 +589,34 @@ PeriHub'daki Logitech cihazları
 @2f1451d2 Each Logitech model has its own page wit
 Her Logitech modelinin, PeriHub'ın onda neleri okuyup neleri değiştirdiğini gösteren kendi sayfası vardır.
 
-@d783618e <span class="led ok" aria-hidden="true">
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">3</span>
-
 @c9f6bcbb Tested on real hardware.
 Gerçek donanımda test edildi.
-
-@d4dba9fe Depends on the mouse 29
-<span class="led dep" aria-hidden="true"></span>Fareye bağlı <span class="count">29</span>
 
 @91a2845a Set by the memory format each mouse repo
 Her farenin bildirdiği bellek biçimine göre belirlenir.
 
-@d5df096c Supported 4
-<span class="led ok" aria-hidden="true"></span>Desteklenenler <span class="count">4</span>
-
 @1f3b0d02 A user confirmed the G213 Prodigy keyboa
 Bir kullanıcı G213 Prodigy klavyeyi Windows'ta doğruladı (<a href="https://github.com/hex-dump/perihub/issues/232">issue #232</a>). PeriHub aydınlatmasını gönderir: tüm klavye veya beş bölgesinin her biri için bir renk, kapalı, nefes alma, renk döngüsü ve dalgalar, efektlerin süresi ve parlaklığıyla birlikte. Klavye aydınlatmasını geri bildiremez ve PeriHub ona hiçbir şey kaydetmez: fişten çekildiğinde kendi aydınlatmasına döner. PeriHub onu Linux'ta henüz açmaz.
 
-@9e7ee8a7 Experimental 6
-<span class="led test" aria-hidden="true"></span>Deneysel <span class="count">6</span>
 @cc223e7d Recognized, nobody has tried it yet.
 Tanınıyor, henüz kimse denemedi.
 
 @a41bbe49 Devices on a Logi Bolt or Unifying recei
 Logi Bolt veya Unifying alıcısındaki cihazlar (MX Master, MX Anywhere, MX Keys) pil ve DPI içeren bir sayfa alır; yalnızca cihaz içi belleği olmayanların DPI'ı değiştirilebilir.
-@c7144b19 <span class="led ro" aria-hidden="true">
-<span class="led ro" aria-hidden="true"></span>Salt okunur <span class="count">3</span>
-
 @0dbefd26 Shown, nothing changed.
 Gösterilir, hiçbir şey değişmez.
 
 @7a812e85 On experimental devices, changes are at 
 Deneysel cihazlarda değişiklikler kendi sorumluluğunuzdadır: ekranda bir uyarı kalır ve ilk kayıttan önce bir <b>No warranty</b> kutusu gelir. Her kaydın yedeği alınır ve siz tutmazsanız 15 saniye sonra geri alınır. <a href="%%ROOT%%#devices">Her markanın her modeli</a>
 
-@3aac1405 Why leave G HUB
-G HUB'dan neden ayrılmalı
+@0344a06f PeriHub / G HUB
+PeriHub / G HUB
 
-@7132a4a4 G HUB covers many Logitech products, whi
-G HUB birçok Logitech ürününü kapsar; bu da onu bir DPI basamağını, bir tuşu ya da bir ışık rengini değiştirmek için büyük bir program yapar. Ayrıca başlarken ve her uyanmadan sonra fareyi kontrol altına alır; bu yüzden fare, kendi içinde saklı profilleri kullanmayı bırakır. Linux için de G HUB yoktur.
+@ff9fe289 On the G502 HERO, save DPI levels and b
+<a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a> modelinde DPI kademelerini ve tuş atamalarını fareye kaydedebilirsiniz. PeriHub kapandıktan sonra da çalışırlar.
 
-@4792c226 PeriHub writes your settings into the mo
-PeriHub ayarlarınızı cihaz içi profiller olarak farenin kendisine yazar. PeriHub'ı kapatın, ayarlar bu bilgisayarda da başka herhangi bir bilgisayarda da geçerli kalır. Windows yükleyicisi %%EXE_SIZE%% boyutundadır. Gerçek bir Windows 11 bilgisayarda PeriHub 0.8.2, sistem tepsisinde beklerken yaklaşık 4 MB bellek kullandı. Arka plan hizmeti yok, reklam yok, hesap yok; MIT lisansı.
+@3e1629f8 Keep PeriHub running to switch profiles
+Oyun başladığında profil değiştirmek için PeriHub açık kalmalı. Lua betikleri için hâlâ G HUB gerekir.
 
 @2350aec6 What you can change on the G502 HERO
 G502 HERO'da neleri değiştirebilirsiniz
@@ -695,26 +678,26 @@ Apex 7, 7 TKL ve 5'te parlaklık değiştirilebilir; ayrıca bir renk ve ekran i
 @d661c8f3 PeriHub sends it nothing yet.
 PeriHub ona henüz hiçbir şey göndermez.
 
-@c8210eab GG, Linux and the Apex 3 TKL
-GG, Linux ve Apex 3 TKL
+@2b3fc407 PeriHub / SteelSeries GG
+PeriHub / SteelSeries GG
 
 @8dbcd6ea What you can change on the Apex 3 TKL
 Apex 3 TKL'de neleri değiştirebilirsiniz
 
-@04417b99 A free, open-source Corsair iCUE alterna
-Windows ve Linux için ücretsiz, açık kaynaklı bir Corsair iCUE alternatifi
+@dbd67024 Corsair iCUE alternative for Windows and Linux
+Corsair iCUE alternatifi, Windows ve Linux için
 
 @8f15aad4 Corsair devices in PeriHub
 PeriHub'daki Corsair cihazları
 
-@c8672e10 Some of the models. All %%CORSAIR_MICE%%
-Modellerden bazıları. %%CORSAIR_MICE%% farenin, %%CORSAIR_KEYBOARDS%% klavyenin ve %%CORSAIR_RECEIVERS%% alıcının tümü <a href="%%ROOT%%#devices">cihaz sayfasında</a> yer alır.
+@aa5ac786 All brands
+<a href="%%ROOT%%#devices">Tüm markalar</a>
 
 @b9d123df Confirmed by an owner on real hardware.
 Bir sahibi tarafından gerçek donanımda doğrulandı.
 
-@092cab14 Tested on Windows through its wireless r
-Windows'ta kablosuz alıcısı üzerinden test edildi (<a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>): PeriHub ürün yazılımını, yoklama hızını, DPI'ı, pili ve 4 LED'ini okudu; aydınlatma tek bir renk aldı ve kapatılınca farenin kendi aydınlatmasına döndü. Linux'ta henüz kimse denemedi.
+@e6aa3df7 SCIMITAR ELITE WIRELESS SE
+<b>SCIMITAR ELITE WIRELESS SE</b> · Windows'ta kablosuz alıcısı üzerinden test edildi (<a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>): PeriHub ürün yazılımını, yoklama hızını, DPI'ı, pili ve 4 LED'ini okudu; aydınlatma tek bir renk aldı ve kapatılınca farenin kendi aydınlatmasına döndü. Linux'ta henüz kimse denemedi.
 @5bf6b78f Where Corsair support comes from
 Corsair desteği nereden geliyor
 
@@ -772,9 +755,60 @@ Naga Trinity <a href="https://github.com/hex-dump/perihub/issues/163">#163 numar
 @60b271e1 Razer support comes from facts in OpenRaze
 Razer desteği <a href="https://github.com/openrazer/openrazer">OpenRazer</a> verilerine dayanır; kod kopyalanmamıştır. Yukarıdaki desteklenen modeller sahipleri tarafından doğrulanmıştır.
 
-@3e929ac5 Five model entries are confirmed: Naga Tri
-Beş model kaydı doğrulandı: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) ve DeathAdder V3 Pro (kablolu ve kablosuz). Diğer Razer cihazları deneysel veya salt okunur.
+@ae355b3b Owners confirmed specific settings on Naga
+Kullanıcılar Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) ve DeathAdder V3 Pro (kablolu ve kablosuz) modellerinde belirli ayarları doğruladı. Tartarus V2 için Windows üzerinde yalnızca parlaklık ayarı doğrulandı. Cihaz, oyun modu ve makro ışığı değişikliklerini reddetti.
 
 
 @886f2015 The DeathAdder Essential (2021) and both D
 DeathAdder Essential (2021) ve iki DeathAdder V3 Pro bağlantısı Windows’ta DPI yazma, geri yükleme ve zamanlı geri alma testlerini geçti. Yeniden bağlanınca kalıcılık test edilmedi.
+
+@3f620227 Tools
+<a href="%%ROOT%%tools.html">Araçlar</a>
+
+@4fa8cc86 Tools
+Araçlar
+
+@b33072bb All tools
+<a href="%%ROOT%%tools.html">Tüm araçlar</a>
+
+@3125d180 USB ID lookup
+<a href="%%ROOT%%usb-id-lookup.html">USB kimliği sorgula (EN)</a>
+
+@1aa5d08a Mouse button tester
+<a href="%%ROOT%%mouse-button-tester.html">Fare tuş testi (EN)</a>
+
+@7fcf4525 Keyboard tester
+<a href="%%ROOT%%keyboard-tester.html">Klavye testi (EN)</a>
+
+@9c4051d3 Mouse polling rate tester
+<a href="%%ROOT%%mouse-polling-rate-tester.html">Fare polling testi (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Saha raporları (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Kullanıcıların G305 yeniden bağlanma ve G604 Bluetooth kayıt sonuçları: <a href="%%ROOT%%field-reports.html">fare profili saha raporları (İngilizce)</a>.
+
+@b00f88e3 Windows only shows a generic mouse n
+Windows fare için yalnızca genel bir ad mı gösteriyor? <a href="%%ROOT%%usb-id-lookup.html">Donanım kimliğini sorgulayın (İngilizce)</a>.
+
+@6dae1af3 A key can work with its light off. [
+Bir tuşun ışığı yanmasa da tuş çalışabilir. Profili değiştirmeden önce <a href="%%ROOT%%keyboard-tester.html">tuşu tarayıcıda deneyin (İngilizce)</a>.
+
+@d21f714f Why does the DPI of my G502 HERO change 
+G502 HERO faremin DPI'ı neden başka bir değere dönüyor?
+
+@edc4fa8a The level in use and the default level o
+Kullanılan seviye ile profilin varsayılan seviyesi farklı olabilir ve DPI Shift tuşu seviyeyi yalnızca basılı tuttuğunuz sürece değiştirir. Varsayılan seviyeyi ayarlayın, kaydedin ve kontrol etmek için fareyi yeniden bağlayın. DPI yalnızca bir oyun açıldığında değişiyorsa otomatik profil geçişine ve oyunun ayarlarına bakın.
+
+@find-model
+Modelini bul
+
+@no-model
+Model bulunamadı
+
+@free-label
+Ücretsiz ve açık kaynaklı
+
+@88efdb14 Download options
+<a href="#get">İndirme seçenekleri</a>

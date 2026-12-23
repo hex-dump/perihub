@@ -397,15 +397,50 @@
         {
           "name": "G515 LS TKL",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G915 X",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G910",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G512",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G512 RGB",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G610 Orion",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G810 Orion Spectrum",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G910 Orion Spark",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915 TKL",
           "kind": "keyboard",
           "level": "read_only"
         },
@@ -640,6 +675,11 @@
           "level": "experimental"
         },
         {
+          "name": "K60 RGB PRO TKL",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "K65 PLUS WIRELESS",
           "kind": "keyboard",
           "level": "experimental"
@@ -732,7 +772,7 @@
         {
           "name": "HARPOON RGB",
           "kind": "mouse",
-          "level": "read_only"
+          "level": "supported"
         }
       ]
     },
@@ -776,6 +816,16 @@
         },
         {
           "name": "ROG Harpe Wireless",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius III Wireless AimPoint",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Harpe Ace Mini",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -830,6 +880,56 @@
           "level": "experimental"
         },
         {
+          "name": "ROG Gladius II Origin COD",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Strix Impact II Electro Punk",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Strix Impact II Moonlight White",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius II Core",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius III",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius III Wireless",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius II Wireless",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Pugio II",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "TUF Gaming M3",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "TUF Gaming M5",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "TUF Gaming M3 Gen II",
           "kind": "mouse",
           "level": "experimental"
@@ -871,6 +971,11 @@
         },
         {
           "name": "Mamba 2012 (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba 2012 (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -920,6 +1025,11 @@
           "level": "experimental"
         },
         {
+          "name": "Naga Epic Chroma (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Naga 2014",
           "kind": "mouse",
           "level": "experimental"
@@ -941,6 +1051,11 @@
         },
         {
           "name": "Mamba Chroma (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba Chroma (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -981,6 +1096,11 @@
         },
         {
           "name": "Lancehead (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Lancehead (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1040,12 +1160,22 @@
           "level": "experimental"
         },
         {
+          "name": "Lancehead Wireless (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Lancehead Wireless (Wired)",
           "kind": "mouse",
           "level": "experimental"
         },
         {
           "name": "DeathAdder Essential (White Edition)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba Wireless (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1065,12 +1195,27 @@
           "level": "experimental"
         },
         {
+          "name": "Viper Ultimate (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "DeathAdder V2 Pro (Wired)",
           "kind": "mouse",
           "level": "experimental"
         },
         {
+          "name": "DeathAdder V2 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Pro Click (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk X HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1086,6 +1231,11 @@
         },
         {
           "name": "Basilisk Ultimate",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk Ultimate (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1110,6 +1260,11 @@
           "level": "experimental"
         },
         {
+          "name": "Naga Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Viper 8KHz",
           "kind": "mouse",
           "level": "experimental"
@@ -1126,6 +1281,11 @@
         },
         {
           "name": "Basilisk V3",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V2 X HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1150,7 +1310,17 @@
           "level": "experimental"
         },
         {
+          "name": "Viper V2 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Naga V2 Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Naga V2 Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1160,7 +1330,17 @@
           "level": "experimental"
         },
         {
+          "name": "Basilisk V3 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Cobra Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Cobra Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1180,7 +1360,22 @@
           "level": "supported"
         },
         {
+          "name": "Viper V3 HyperSpeed",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk V3 X HyperSpeed",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "DeathAdder V4 Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V4 Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1210,6 +1405,11 @@
           "level": "experimental"
         },
         {
+          "name": "Pro Click V2 Vertical Edition (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Basilisk V3 35K",
           "kind": "mouse",
           "level": "experimental"
@@ -1220,7 +1420,17 @@
           "level": "experimental"
         },
         {
+          "name": "Basilisk V3 Pro 35K (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Pro Click V2 (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Pro Click V2 (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1231,6 +1441,16 @@
         },
         {
           "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Cobra HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1327,7 +1547,7 @@
         {
           "name": "Ornata Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata",
@@ -1352,12 +1572,12 @@
         {
           "name": "BlackWidow Elite",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma Pro",
@@ -1382,7 +1602,7 @@
         {
           "name": "BlackWidow 2019",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Tournament Edition",
@@ -1417,7 +1637,7 @@
         {
           "name": "Ornata V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa V2",
@@ -1437,7 +1657,7 @@
         {
           "name": "Huntsman V2 Tenkeyless",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Huntsman V2",
@@ -1472,12 +1692,12 @@
         {
           "name": "DeathStalker V2 Pro (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 X",
@@ -1492,17 +1712,17 @@
         {
           "name": "DeathStalker V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3",
@@ -1592,7 +1812,7 @@
         {
           "name": "Tartarus V2",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         }
       ]
     },
@@ -1613,6 +1833,21 @@
           "name": "Model O Eternal",
           "kind": "mouse",
           "level": "experimental"
+        }
+      ]
+    },
+    {
+      "brand": "SinoWealth",
+      "models": [
+        {
+          "name": "wireless mouse 258a 002f",
+          "kind": "mouse",
+          "level": "read_only"
+        },
+        {
+          "name": "keyboard 258a 013b",
+          "kind": "keyboard",
+          "level": "read_only"
         }
       ]
     },
@@ -1775,6 +2010,31 @@
           "level": "read_only"
         },
         {
+          "name": "RGB keyboard 320f 5055",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 320f 50f6",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 3299 0012",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 320f 511b",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 320f 511c",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "RGB keyboard 0c45 5004",
           "kind": "keyboard",
           "level": "read_only"
@@ -1801,6 +2061,11 @@
         },
         {
           "name": "RGB keyboard 0c45 7698",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 0c45 8513",
           "kind": "keyboard",
           "level": "read_only"
         },
@@ -1843,6 +2108,26 @@
           "name": "W669 keyboard 2e3c c365",
           "kind": "keyboard",
           "level": "supported"
+        }
+      ]
+    },
+    {
+      "brand": "MCHOSE",
+      "models": [
+        {
+          "name": "mouse (receiver 100b)",
+          "kind": "mouse",
+          "level": "read_only"
+        }
+      ]
+    },
+    {
+      "brand": "Attack Shark",
+      "models": [
+        {
+          "name": "X11",
+          "kind": "mouse",
+          "level": "experimental"
         }
       ]
     }

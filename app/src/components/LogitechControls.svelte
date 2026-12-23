@@ -30,6 +30,8 @@
 
   const controls = $derived(live.controls!);
   const changeable = $derived(!!live.controls_changeable && open);
+  /** The wheels and buttons, which PeriHub never changes on a keyboard: there only its Fn keys. */
+  const wheels = $derived(changeable && !live.fn_keys_only);
   const saved = $derived(live.saved_controls);
   const anySaved = $derived(
     live.restore_available || !!saved &&
@@ -37,6 +39,8 @@
         saved.high_resolution !== null ||
         saved.wheel_inverted !== null ||
         saved.thumb_inverted !== null ||
+        (saved.hires_scrolling ?? null) !== null ||
+        (saved.fn_media_first ?? null) !== null ||
         saved.remaps.length > 0 || !!saved.actions?.length),
   );
   /** The "No warranty" box is asked once per model, apart from the DPI's. */
@@ -49,6 +53,10 @@
   let highRes = $state<boolean | null>(null);
   let wheelInverted = $state<boolean | null>(null);
   let thumbInverted = $state<boolean | null>(null);
+  // The older high-resolution scrolling switch (0x2120) and the Fn key swap of office devices.
+  let legacyHires = $state<boolean | null>(null);
+  /** F1–F12 give the standard F keys without Fn: the opposite of the device's "media first" bit. */
+  let standardF = $state<boolean | null>(null);
 
   $effect(() => {
     const s = controls.smartshift;
@@ -63,6 +71,8 @@
       wheelInverted = w.inverted;
     }
     if (controls.thumbwheel && thumbInverted === null) thumbInverted = controls.thumbwheel.inverted;
+    if (controls.hires_scrolling != null && legacyHires === null) legacyHires = controls.hires_scrolling;
+    if (controls.fn_swap && standardF === null) standardF = !controls.fn_swap.media_first;
   });
 
   let busy = $state<string | null>(null);
@@ -85,7 +95,7 @@
     }
     await changed();
     // Shown again from what the device reports now.
-    freeSpin = highRes = thumbInverted = null;
+    freeSpin = highRes = thumbInverted = legacyHires = standardF = null;
   }
 
   function guarded(task: () => void) {
@@ -126,6 +136,16 @@
     send({ kind: "thumbwheel", inverted: thumbInverted }, t("devices.mx.thumbSet"));
   }
 
+  function setLegacyHires() {
+    if (legacyHires === null) return;
+    send({ kind: "hires_scrolling", on: legacyHires }, t("devices.mx.legacyHiresSet"));
+  }
+
+  function setFnSwap() {
+    if (standardF === null) return;
+    send({ kind: "fn_swap", media_first: !standardF }, t("devices.mx.fnSet"));
+  }
+
   function remap(control: MouseControl, to: number) {
     const done = to === control.cid
       ? t("devices.mx.ownAgain", { control: controlName(control.cid) })
@@ -157,6 +177,8 @@
   </h2>
   {#if !open}
     <p class="muted">{t("devices.mx.asleep", { name })}</p>
+  {:else if live.controls_changeable && live.fn_keys_only}
+    <p class="small muted">{t((controls.fn_swap?.host ?? null) === null ? "devices.mx.fnAgain" : "devices.mx.fnKept")}</p>
   {:else if live.controls_changeable}
     <p class="small muted">{t("devices.mx.changeableNote", { kind })} {t("devices.mx.feedback")}</p>
   {:else}
@@ -175,7 +197,7 @@
         threshold: s.default_threshold,
       })}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <select bind:value={freeSpin} disabled={!!busy} aria-label={t("devices.mx.wheelMode")}>
           <option value={false}>{t("devices.mx.ratchet")}</option>
@@ -212,7 +234,7 @@
       {#if w.ratchet !== null}{t("devices.mx.ratchetSwitch", { state: t(w.ratchet ? "devices.mx.ratcheted" : "devices.mx.free") })}{/if}
       {#if w.diverted}{t("devices.mx.wheelDiverted")}{/if}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <label class="row inline"><input type="checkbox" bind:checked={highRes} disabled={!!busy} /> {t("devices.mx.highRes")}</label>
         {#if w.has_invert}
@@ -226,6 +248,32 @@
     {/if}
   {/if}
 
+  {#if controls.hires_scrolling != null}
+    <h3>{t("devices.mx.legacyHiresTitle")}</h3>
+    <p class="small muted">
+      {t("devices.mx.legacyHiresNow", { state: t(controls.hires_scrolling ? "devices.mx.on" : "devices.mx.off") })}
+    </p>
+    {#if wheels}
+      <div class="row field">
+        <label class="row inline"><input type="checkbox" bind:checked={legacyHires} disabled={!!busy} /> {t("devices.mx.highRes")}</label>
+        <button class="primary" disabled={!!busy || readOnly.on} onclick={setLegacyHires}>{t("devices.mx.setScrolling")}</button>
+      </div>
+    {/if}
+  {/if}
+
+  {#if controls.fn_swap}
+    <h3>{t("devices.mx.fnTitle")}</h3>
+    <p class="small muted">
+      {t(controls.fn_swap.media_first ? "devices.mx.fnMedia" : "devices.mx.fnStandard")}
+    </p>
+    {#if changeable}
+      <div class="row field">
+        <label class="row inline"><input type="checkbox" bind:checked={standardF} disabled={!!busy} /> {t("devices.mx.fnLabel")}</label>
+        <button class="primary" disabled={!!busy || readOnly.on} onclick={setFnSwap}>{t("devices.mx.fnApply")}</button>
+      </div>
+    {/if}
+  {/if}
+
   {#if controls.thumbwheel}
     {@const thumb = controls.thumbwheel}
     <h3>{t("devices.mx.thumbTitle")}</h3>
@@ -233,7 +281,7 @@
       {t("devices.mx.thumbNow", { direction: t(thumb.inverted ? "devices.mx.otherWay" : "devices.mx.normalDirection") })}
       {#if thumbTaken}{t("devices.mx.thumbTaken")}{:else if thumb.diverted}{t("devices.mx.thumbDiverted")}{/if}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <label class="row inline">
           <input type="checkbox" bind:checked={thumbInverted} disabled={!!busy} /> {t("devices.mx.scrollOtherWay")}
@@ -251,7 +299,7 @@
           <tr>
             <th scope="row">{controlName(control.cid)}</th>
             <td>
-              {#if changeable && control.targets.length}
+              {#if wheels && control.targets.length}
                 <select
                   aria-label={t("devices.mx.whatDoes", { control: controlName(control.cid) })}
                   value={control.mapped_to}
@@ -276,17 +324,17 @@
     <p class="small muted">{t("devices.mx.buttonsHint", { kind })}</p>
   {/if}
 
-  {#if changeable && live.actions_changeable}
+  {#if wheels && live.actions_changeable}
     <LogitechActions eligible={live.software_buttons ?? []} controls={controls.controls} rules={saved?.actions ?? []} taken={live.taken_buttons ?? []}
       disabled={!!busy || readOnly.on || !!pending} dpi={live.dpi !== null}
       thumb={!!controls.thumbwheel && (!controls.thumbwheel.diverted || thumbTaken)} save={saveRules} />
-  {:else if changeable}
+  {:else if wheels}
     <h3>{t("devices.mx.actionsTitle")} <Status kind="idle" label={t("devices.mx.needsReport")} chip /></h3>
     <p class="small muted">{t("devices.mx.actionsNeedReport", { kind })}</p>
   {/if}
   {#if live.buttons_waiting}<p role="status">{t("devices.mx.waiting", { reason: live.buttons_waiting })}</p>{/if}
   {#if live.controls_error}<p class="notice error" role="alert">{live.controls_error}</p>{/if}
-  {#each controls.read_errors as problem}<p class="notice error">{problem}</p>{/each}
+  {#each [...controls.read_errors, ...(controls.office_errors ?? [])] as problem}<p class="notice error">{problem}</p>{/each}
 
   {#if open && (changeable || live.restore_available) && anySaved}
     <div class="row end">
@@ -301,7 +349,11 @@
   {#if pending}
     <div class="ask col">
       <p>
-        <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
+        {#if live.fn_keys_only}
+          <b>{t("devices.mx.fnAsk", { name })}</b> {t("devices.mx.fnAskBody", { button: t("devices.mx.backToOwn") })}
+        {:else}
+          <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
+        {/if}
       </p>
       <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
       <div class="row end">

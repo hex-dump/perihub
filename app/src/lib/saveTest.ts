@@ -155,6 +155,7 @@ export type PlanResult = { plan: SaveTestPlan } | { none: MessageKey };
 /** Why a device has no save test. */
 const WHY = {
   readOnly: "settings.wizard.save.why.readOnly",
+  notOpened: "settings.wizard.save.why.notOpened",
   bluetooth: "settings.wizard.save.why.bluetooth",
   pending: "settings.wizard.save.why.pending",
   hostMode: "settings.wizard.save.why.hostMode",
@@ -435,6 +436,8 @@ function planFor(p: Probed): PlanResult {
   switch (tg.type) {
     case "mouse":
       return mousePlan(tg.mouse, p.mouseState);
+    case "unopened":
+      return { none: WHY.notOpened };
     case "g300":
       return g300Plan(tg.info);
     case "peripheral":
@@ -442,6 +445,7 @@ function planFor(p: Probed): PlanResult {
     case "logitech":
       return receiverPlan(tg, p);
     case "corsair":
+      if (tg.info.read_only) return { none: WHY.readOnly };
       if (tg.info.leds === 0) return { none: WHY.noValue };
       if (tg.info.lighting) return { none: WHY.lightingOn };
       return {
@@ -484,7 +488,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
       return !d.read_only && d.dpi && !d.onboard ? { save: true, replug: true, undo: false } : none;
     }
     case "corsair":
-      return tg.info.leds > 0 ? { save: true, replug: false, undo: true } : none;
+      return tg.info.leds > 0 && !tg.info.read_only ? { save: true, replug: false, undo: true } : none;
     default:
       return none;
   }
@@ -670,7 +674,9 @@ function device(c: Change, io: WriteTestApi): Device {
         read: async () => (await profile()).dpi_levels[c.level],
         write,
         restore: write,
-        keep: () => io.g300KeepChanges(),
+        keep: async () => {
+          await io.g300KeepChanges();
+        },
         undoNow: async () => {
           await io.g300UndoLastWrite();
         },
@@ -691,7 +697,9 @@ function device(c: Change, io: WriteTestApi): Device {
         read: async () => valueOf(await io.peripheralInfo(c.key)),
         write,
         restore: write,
-        keep: () => io.peripheralKeepChanges(c.key),
+        keep: async () => {
+          await io.peripheralKeepChanges(c.key);
+        },
         undoNow: async () => {
           await io.peripheralUndo(c.key);
         },

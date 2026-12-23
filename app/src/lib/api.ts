@@ -8,7 +8,7 @@ import type { Change, UnfinishedResult, UnfinishedTest } from "./saveTest";
 export type Rgb = string; // "#rrggbb"
 
 // Keyboard layouts (perihub-core kblayout.rs); app/src/lib/keyboardLayout.svelte.ts combines them.
-export type Physical = "ansi" | "iso" | "jis" | "abnt";
+export type Physical = "ansi" | "iso" | "jis" | "abnt" | "mixed";
 export type Legends = "us" | "uk" | "it" | "de" | "fr" | "es" | "pt" | "se" | "no" | "dk" | "jp" | "br";
 
 /** What a keyboard says about its own layout. */
@@ -445,6 +445,8 @@ export interface MouseInfo {
   bluetooth: number | null;
   /** A tester saved to this model over Bluetooth (the G604, issue #43): shown as confirmed, saves stay experimental. */
   bluetooth_confirmed?: boolean;
+  /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
+  receiver_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */
@@ -462,6 +464,8 @@ export interface MouseInfo {
   sw_leds?: SwLed[];
   /** The HID++ features the mouse lists, for test reports. */
   features: HidppFeature[];
+  /** What the mouse refused to say when it was opened and PeriHub does without: the value above is then empty. */
+  read_errors?: string[];
   onboard: {
     memory_model: number;
     profile_format: number;
@@ -549,11 +553,34 @@ export interface InterfaceDescriptor {
   collections: DescriptorCollection[] | null;
 }
 
+/** A Logitech mouse PeriHub recognized and could not open, for its test report (issue #379). */
+export interface UnopenedMouse {
+  product_id: number;
+  /** Model name from PeriHub's list. */
+  model: string;
+  /** The id it has over Bluetooth, when it is connected that way. */
+  bluetooth: number | null;
+  /** Which receiver and slot, when it is behind one. */
+  link: ReceiverLink | null;
+  /** The error as it came, without the step and the request. */
+  error: string;
+  /** What PeriHub was doing: "reading the profile list". */
+  step: string;
+  /** The request that failed, if it was one: "0x8100 function 5". */
+  request: string | null;
+  /** Every request and answer up to the failure, as MouseInfo.transcript. Empty: nothing was recorded. */
+  transcript: string;
+  /** The whole message, as in `mouse_error`. */
+  message: string;
+}
+
 export interface DeviceStatus {
   keyboard: KeyboardInfo | null;
   mouse: MouseInfo | null;
   keyboard_error: string | null;
   mouse_error: string | null;
+  /** Connected mice PeriHub recognized and could not open. */
+  mouse_unopened?: UnopenedMouse[];
   /** A wireless mouse paired with a connected receiver but turned off or asleep. */
   mouse_asleep: string | null;
   /** A keyboard PeriHub recognizes but does not support yet, such as "SteelSeries Apex 3". */
@@ -611,11 +638,16 @@ export interface UnsupportedReceiverDevice {
   lighting: HidppLighting | null;
   /** The zones of the older lighting feature (0x8070), with the effects each offers. */
   led_zones: LedZone[];
+  /** The sensor resolution of an older office mouse (0x2200), with the answer as it came. */
+  pointer?: { dpi: number; reply: string } | null;
+  /** The scroll wheel of an older office mouse (0x2100), with the answer as it came. */
+  scrolling?: { ratchets_per_turn: number; lines_per_step: number; reply: string } | null;
   /** Its battery when it was read, if it has a battery feature. */
   battery: Battery | null;
   /** The battery feature's reply as it came, such as "1004: 50 04 00 00". */
   battery_reply: string | null;
-  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet. */
+  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet, or one behind a
+   * receiver PeriHub only reads (the Nano receiver). */
   read_only: boolean;
   read_errors: string[];
   /** A keyboard's layout code (0x4540), if it has that feature. */
@@ -713,6 +745,8 @@ export interface LogitechLive {
   controls?: MouseControls | null;
   /** PeriHub may change its wheels and buttons (experimental). */
   controls_changeable?: boolean;
+  /** Of those, only the Fn key swap: an office keyboard. */
+  fn_keys_only?: boolean;
   /** What PeriHub sets on its wheels and buttons every time it connects. */
   saved_controls?: ControlsWanted;
   actions_changeable?: boolean;
@@ -790,9 +824,15 @@ export interface MouseControls {
   } | null;
   thumbwheel: { diverted: boolean; inverted: boolean } | null;
   controls: MouseControl[];
+  /** The older high-resolution scrolling switch (0x2120) of office mice. */
+  hires_scrolling?: boolean | null;
+  /** The Fn key swap (0x40a0, 0x40a2 or 0x40a3): media_first when F1–F12 do their media actions without Fn. */
+  fn_swap?: { media_first: boolean; feature: number; host?: number | null } | null;
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];
+  /** The same for `hires_scrolling` and `fn_swap`, which block nothing else. */
+  office_errors?: string[];
 }
 
 /** What PeriHub sets on a device's wheels and buttons every time it connects; null: the device's own. */
@@ -802,6 +842,12 @@ export interface ControlsWanted {
   wheel_inverted: boolean | null;
   thumb_inverted: boolean | null;
   remaps: { control: number; to: number }[];
+  hires_scrolling?: boolean | null;
+  fn_media_first?: boolean | null;
+  /** What the Fn key swap was before PeriHub first changed it, for "back to its own". */
+  fn_original?: boolean | null;
+  /** The same for the wheels and the remappings kept here, for "back to its own". */
+  originals?: Partial<Pick<ControlsWanted, "smartshift" | "high_resolution" | "wheel_inverted" | "thumb_inverted" | "remaps" | "hires_scrolling">>;
   actions?: ButtonRule[];
 }
 
@@ -829,7 +875,9 @@ export type ControlChange =
   | { kind: "smart_shift"; free_spin: boolean; threshold: number }
   | { kind: "hires_wheel"; high_resolution: boolean; inverted: boolean }
   | { kind: "thumbwheel"; inverted: boolean }
-  | { kind: "remap"; control: number; to: number };
+  | { kind: "remap"; control: number; to: number }
+  | { kind: "hires_scrolling"; on: boolean }
+  | { kind: "fn_swap"; media_first: boolean };
 
 export interface LightsLog {
   taken: number;
@@ -936,6 +984,8 @@ export interface ReceiverReport {
   slots: string[];
   /** Paired devices that answer and that PeriHub does not support yet. */
   unsupported: UnsupportedReceiverDevice[];
+  /** Paired devices that answer and that PeriHub could not open: "slot 1: " and what went wrong. */
+  unopened?: string[];
   /** Not a receiver: a device on its own USB connection. `name` says how it connects ("USB cable"),
    * `slots` what its HID++ collections answered, and `unsupported` holds the device itself (its "slot"
    * is the HID++ device index). */
@@ -1219,6 +1269,8 @@ export interface CorsairInfo {
   kind: "mouse" | "keyboard";
   /** A tester confirmed this model on real hardware (the core's confirmed.rs). */
   tested: boolean;
+  /** PeriHub only reads this model: its lighting is not offered. */
+  read_only?: boolean;
   /** Connected through its wireless receiver: the receiver's USB product id. */
   receiver: number | null;
   leds: number;
@@ -1456,8 +1508,9 @@ export const api = {
     invoke<void>("logitech_set_brightness", { receiverId, slot, value }),
   logitechSaveLightMemory: (receiverId: number, slot: number, change: LightMemory) =>
     invoke<LightMemoryLive>("logitech_save_light_memory", { receiverId, slot, change }),
+  /** `false`: too late, it was undone already. So are the other "keep" calls. */
   logitechKeepLightMemory: (receiverId: number, slot: number) =>
-    invoke<void>("logitech_keep_light_memory", { receiverId, slot }),
+    invoke<boolean>("logitech_keep_light_memory", { receiverId, slot }),
   logitechUndoLightMemory: (receiverId: number, slot: number) =>
     invoke<LightMemoryLive>("logitech_undo_light_memory", { receiverId, slot }),
   logitechSetGkeys: (receiverId: number, slot: number, settings: GKeySettings) =>
@@ -1489,7 +1542,7 @@ export const api = {
   /** Saves a G300 profile: undone unless kept. */
   g300Save: (number: number, settings: G300Settings) =>
     invoke<G300Info>("g300_save", { number, settings }),
-  g300KeepChanges: () => invoke<void>("g300_keep_changes"),
+  g300KeepChanges: () => invoke<boolean>("g300_keep_changes"),
   g300UndoLastWrite: () => invoke<G300Info>("g300_undo_last_write"),
   /** A device of another brand, read again now. */
   peripheralInfo: (key: string) =>
@@ -1509,7 +1562,7 @@ export const api = {
       profile,
     }),
   peripheralKeepChanges: (key: string) =>
-    invoke<void>("peripheral_keep_changes", { key }),
+    invoke<boolean>("peripheral_keep_changes", { key }),
   peripheralUndo: (key: string) =>
     invoke<PeripheralInfo>("peripheral_undo", { key }),
   /** Sends one setting to a device that cannot report its settings: not saved, not undone. */
@@ -1525,9 +1578,9 @@ export const api = {
     invoke<void>("corsair_lighting_off", { productId }),
   /** The mouse still works: the core stops counting down to give it back. */
   corsairKeepLighting: (productId: number) =>
-    invoke<void>("corsair_keep_lighting", { productId }),
+    invoke<boolean>("corsair_keep_lighting", { productId }),
   /** Keeps an experimental save: the core stops counting down to undo it. */
-  keepChanges: () => invoke<void>("mouse_keep_changes"),
+  keepChanges: () => invoke<boolean>("mouse_keep_changes"),
   /** Puts back the mouse memory saved before the last write. */
   undoLastWrite: () => invoke<MouseRestore>("mouse_undo_last_write"),
 
@@ -1649,12 +1702,23 @@ export function debounce<A extends unknown[]>(
   ms: number,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: A | undefined;
   const call = (...args: A) => {
     clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), ms);
+    pending = args;
+    timer = setTimeout(call.flush, ms);
   };
-  /** Cancels the pending call (e.g. when the component is destroyed). */
-  call.cancel = () => clearTimeout(timer);
+  /** Drops the pending call (e.g. a preview, when the component is destroyed). */
+  call.cancel = () => {
+    clearTimeout(timer);
+    pending = undefined;
+  };
+  /** Makes the pending call now, if there is one (e.g. a save, when the component is destroyed). */
+  call.flush = () => {
+    const args = pending;
+    call.cancel();
+    if (args) fn(...args);
+  };
   return call;
 }
 

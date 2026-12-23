@@ -35,7 +35,11 @@
       "intro": "EVision makes the controller inside keyboards sold by many brands, such as the Redragon K580 and the Glorious GMMK TKL. They work on Windows only for now: on Linux the controller shares its interface with what you type, so PeriHub leaves it closed.",
       "articles": []
     },
-    "Pulsar": {
+    "SinoWealth": {
+  "intro": "SinoWealth makes the controller inside keyboards of several brands that share one USB id, among them the AJAZZ AK820, the T-Dagger Bora Lite and the NK68. PeriHub reads their lighting on Windows and changes nothing; on Linux the controller shares its interface with what you type, so PeriHub leaves it closed. The Glorious mice, on another SinoWealth controller, have a page of their own.",
+  "articles": []
+ },
+ "Pulsar": {
       "intro": "Pulsar mice on a Sonix controller and the CrazyLight mice, from the MIT project <a href=\"https://github.com/packerlschupfer/pulsar-mouse-linux\">pulsar-mouse-linux</a>: DPI stages, polling rate, debounce time, angle snapping, ripple control and motion sync.",
       "articles": []
     },
@@ -55,8 +59,20 @@
       "intro": "The X12 can change the colour and brightness of its lights as an experimental feature. The X20 is read only on its cable, and its wireless receiver is left out.",
       "articles": []
     },
+    "SinoWealth": {
+      "intro": "SinoWealth makes the 2.4 GHz receiver that wireless mice of several brands share, such as the Redragon M690 PRO and the Cosmic Byte Kilonova 3335IC. PeriHub asks the mouse which one it is, reads its battery and, on those two, its DPI levels, and changes nothing. On Windows only for now: on Linux the receiver shares its interface with a keyboard, so PeriHub leaves it closed.",
+      "articles": []
+    },
     "YJX": {
       "intro": "YJX is a receiver id shared by many wireless mice, such as the MAMBASNAKE M4, the Rajin Blaze Claws and the EWEADN GS02 Pro. PeriHub reads the model, the DPI levels, the polling rate and the battery, and changes nothing.",
+      "articles": []
+    },
+    "MCHOSE": {
+      "intro": "The MCHOSE receiver 3837:100b, which calls itself A7 V2 Ultra+. PeriHub reads which mouse is behind it and the firmware versions, on Windows only for now. Its settings are not shown: the recordings PeriHub learned the protocol from are of another MCHOSE mouse, the L7 Pro+.",
+      "articles": []
+    },
+    "Attack Shark": {
+      "intro": "The Attack Shark X11, on its cable and through its 2.4 GHz receiver, from the recordings and tests of three MIT projects. DPI, lighting, debounce, angle snapping and ripple control can be changed as experimental features, on Windows only for now. Other Attack Shark mice share the receiver: PeriHub asks nothing of them.",
       "articles": []
     },
     "Lamzu": {
@@ -77,9 +93,9 @@
       "guide": {
         "title": "Change G502 HERO DPI without G HUB",
         "steps": [
-          "Connect the wired G502 HERO, quit G HUB and select the active onboard profile in PeriHub. Note the current DPI and the default level.",
-          "Choose a DPI level, adjust it and select Save to memory. If PeriHub offers a timed undo, test the change before keeping it.",
-          "Quit PeriHub from the system tray and reconnect the mouse. Check the same profile and DPI level. To restore your previous sensitivity, save the original value."
+          "Connect the wired G502 HERO. On Windows, quit G HUB. On Linux, if the pointer moves but PeriHub cannot open the mouse, check USB permissions below. Select the active onboard profile.",
+          "Release DPI Shift and note the active level and the default level. For a different starting sensitivity, change the default level and select Save to mouse. If a timer appears, keep the change only after testing it.",
+          "Quit PeriHub from the system tray and reconnect the mouse. Check the starting sensitivity, then reopen the same profile and compare the saved level. If sensitivity changes only when a game opens, check automatic profile switching and the game settings. To undo the test, save the original value."
         ]
       },
       "settings": {
@@ -112,7 +128,28 @@
         ],
         "after": "Everything in this table is written to the mouse's onboard memory."
       },
+      "after_quit": {
+        "title": "What stays after you quit PeriHub",
+        "rows": [
+          [
+            "Saved profile",
+            "Stays in the mouse: DPI levels, polling rate, buttons and light colour"
+          ],
+          [
+            "Active profile and DPI level",
+            "Stay as you left them"
+          ]
+        ],
+        "after": "Checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
+      },
       "notes": [
+        {
+          "title": "G502 HERO on Linux when only the pointer works",
+          "text": [
+            "The desktop can move the pointer even if PeriHub cannot read the mouse settings. Check for USB ID <code>046d:c08b</code> on this wired model. The G502 X PLUS and G502 LIGHTSPEED use different connections.",
+            "The .deb, .rpm and perihub-bin packages install the USB rule. If the AppImage or Flatpak reports a permission error, follow the <a href=\"https://github.com/hex-dump/perihub#usb-permissions\">USB permissions instructions</a> for your release, then reconnect the mouse."
+          ]
+        },
         {
           "title": "Saved in the mouse, without G HUB",
           "text": [
@@ -186,18 +223,25 @@
     },
     "Logitech G305": {
       "guide": {
-        "title": "Check a G305 profile before saving",
+        "title": "Change G305 DPI through the LIGHTSPEED receiver",
         "steps": [
-          "Connect the LIGHTSPEED receiver, quit G HUB and select the G305. Check the DPI and the memory format reported by your mouse.",
-          "If the mouse is read-only, stop here. A missing profile list can mean the mouse still uses its factory settings.",
-          "Saving through the receiver is experimental. PeriHub blocks writes below 15% battery. Record your original settings before testing a change."
+          "Plug in the paired receiver and wake the mouse. On Windows, quit G HUB. Select the G305 in PeriHub and note the current DPI. The wireless ID 4074 identifies the mouse, not the USB receiver.",
+          "Check the memory format and battery. If PeriHub shows read-only access, stop here. Saving requires a tested format and at least 15% battery.",
+          "If saving is available, adjust one DPI level and save. Test the pointer immediately. Keep the change within 15 seconds or let PeriHub undo it."
         ]
       },
       "notes": [
         {
+          "title": "Can I use a G305 on Linux?",
+          "text": [
+            "Use the paired LIGHTSPEED receiver. The G305 has no wired data mode. If Linux denies access, check the <a href=\"https://github.com/hex-dump/perihub#usb-permissions\">USB permissions for your package</a>.",
+            "The save and undo checks in <a href=\"https://github.com/hex-dump/perihub/issues/363\">issue #363</a> passed on Windows with PeriHub 0.17.0. That report does not verify wireless saves on Linux."
+          ]
+        },
+        {
           "title": "What to know about the G305",
           "text": [
-            "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, as an experimental feature that stops below 15% battery; with any other format it only reads.",
+            "It has no data cable, so PeriHub reaches it through its LIGHTSPEED receiver (wireless id <code>4074</code>). Through a receiver PeriHub saves only when the mouse reports a tested memory format, with the 15-second undo, and not below 15% battery; with any other format it only reads.",
             "libratbag found that a G305 refuses to read its profile list until something was saved to it. PeriHub reads that refusal as a mouse that was never saved to and shows its factory profiles. If the format is not a tested one, PeriHub does not create that list: save a profile once with G HUB or Logitech's Onboard Memory Manager first.",
             "PeriHub 0.16.0 fixes two issues when saving profiles on the G305. It can keep a 1 ms interval already in the profile and handle empty macro sectors during backup."
           ]
@@ -206,8 +250,8 @@
       "reports": [
         {
           "issue": 363,
-          "where": "PeriHub 0.15.0 on Windows, LIGHTSPEED receiver",
-          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0."
+          "where": "PeriHub 0.15.0 and 0.17.0 on Windows, LIGHTSPEED receiver",
+          "text": "This G305 reported profile format 3, with one profile and six 255-byte sectors. The save and undo tests failed on a 1 ms polling interval in 0.15.0; with 0.17.0 all five checks passed. <a href=\"../field-reports.html#g305\">Follow all five save checks</a>."
         }
       ]
     },
@@ -215,9 +259,9 @@
       "guide": {
         "title": "Set Apex 3 TKL lighting without SteelSeries GG",
         "steps": [
-          "Quit SteelSeries GG and connect the Apex 3 TKL. Select the keyboard in PeriHub and open Lighting.",
-          "Start with a fixed colour across all eight zones. Adjust brightness, then choose individual zone colours if you want a pattern.",
-          "Close the window and leave PeriHub running in the tray. It restores the colours when you reconnect. Key mappings stay on the keyboard even after you quit the app."
+          "Check the label for Apex 3 TKL. The full-size Apex 3 is a different model. Quit SteelSeries GG, select the TKL in PeriHub and open Lighting.",
+          "Set a fixed colour across the eight zones and raise brightness. For a pattern, change one zone at a time. A dark key can still send input.",
+          "Leave PeriHub in the tray for reactive effects and to restore colours after reconnecting. To check a remapped key, try its new action in the application where you use it."
         ]
       },
       "settings": {
@@ -241,11 +285,34 @@
           ]
         ]
       },
+      "after_quit": {
+        "title": "What stays after you quit PeriHub",
+        "rows": [
+          [
+            "Key remapping",
+            "Stays in the keyboard"
+          ],
+          [
+            "Brightness",
+            "Stays as you set it"
+          ],
+          [
+            "Fixed zone colours",
+            "Stay on the keys"
+          ],
+          [
+            "Moving and reactive effects",
+            "Need PeriHub in the tray, which draws them. The built-in rainbow does not"
+          ]
+        ],
+        "after": "Keys, brightness and fixed colours checked on 22 December 2026 with PeriHub 0.17.0 on Linux and a USB cable, by choosing Quit in the tray menu."
+      },
       "notes": [
         {
-          "title": "What the keyboard keeps without GG",
+          "title": "Why the rainbow returns after reconnecting",
           "text": [
-            "Key remapping is saved in the keyboard, so it works without PeriHub. The lighting is not stored by the keyboard, with GG too: PeriHub sends it again as soon as it sees the keyboard, and waits in the tray with its window closed. Software macros need PeriHub running."
+            "Quitting PeriHub and disconnecting USB are different tests. Fixed colours stayed on the connected keyboard after Quit. The keyboard does not save that lighting across power loss. Leave PeriHub running to reapply it when the keyboard reconnects.",
+            "Key mappings stay on the keyboard. Software macros need PeriHub running. If a key looks unlit, <a href=\"../keyboard-tester.html\">check the key in your browser</a> before editing the mapping."
           ]
         },
         {
@@ -390,22 +457,88 @@
           "where": "PeriHub 0.11.1 test build on Linux, USB cable",
           "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
         }
+      ],
+      "guide": {
+        "title": "Save G502 X PLUS DPI over USB on Linux",
+        "steps": [
+          "Connect the mouse with a USB data cable. Select the wired G502 X PLUS in PeriHub and check for USB ID 046d:c095. The wireless ID 4099 refers to the receiver connection.",
+          "Note your original DPI. The tested mouse reported format 5 with 255-byte sectors. If PeriHub shows read-only access, stop. Otherwise change one DPI level and save over the cable.",
+          "Switch back to the receiver and check the same profile. A Linux tester kept the saved DPI this way. Writing directly through the receiver remains experimental. To restore the original DPI, reconnect the cable and save the old value."
+        ]
+      }
+    },
+    "Corsair HARPOON RGB": {
+      "guide": {
+        "title": "Read HARPOON RGB DPI without iCUE",
+        "steps": [
+          "Check for USB ID 1b1c:1b3c on the wired mouse. HARPOON RGB WIRELESS is a different device.",
+          "Quit iCUE, select HARPOON RGB in PeriHub and check the firmware, polling rate and DPI levels stored on the mouse.",
+          "Compare the active DPI level with the other stored levels. This model is read-only in PeriHub. You cannot edit its DPI or lighting here."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 430,
+          "where": "Windows, wired USB, PeriHub 0.17.0",
+          "text": "The mouse reported firmware 3.08, five DPI levels and a polling rate of 1000 Hz. These are readings from one unit."
+        }
+      ]
+    },
+    "Corsair SCIMITAR RGB": {
+      "guide": {
+        "title": "Change SCIMITAR RGB DPI without iCUE",
+        "steps": [
+          "Check for USB ID 1b1c:1b1e. This guide covers the original SCIMITAR RGB. Quit iCUE and select the mouse in PeriHub.",
+          "Note the original DPI stage and value. Change just that stage and read the save prompt. Test the pointer before keeping the change.",
+          "To cancel during the countdown, let the timer expire. If you already kept the change, restore the original value and verify the reading. Persistence after reconnecting was not tested."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 320,
+          "where": "Windows, wired USB",
+          "text": "A tester confirmed writing and reading back onboard DPI, restoring the original setting and timed undo in one session. This test did not verify lighting or persistence after reconnecting. <a href=\"../field-reports.html#scimitar\">Compare undo with a reconnect test</a>."
+        }
+      ]
+    },
+    "Corsair SCIMITAR ELITE WIRELESS SE": {
+      "guide": {
+        "title": "Try SCIMITAR ELITE WIRELESS SE lighting via the receiver",
+        "steps": [
+          "Connect the paired receiver and quit iCUE. Select SCIMITAR ELITE WIRELESS SE in PeriHub. Check that the mouse reports its battery and DPI.",
+          "Choose one colour for this session. Keep PeriHub running while you use the colour. This does not save a new lighting profile to the mouse.",
+          "Turn off the lighting override in PeriHub to return to hardware lighting. The onboard DPI instructions for the original SCIMITAR RGB do not apply to this model."
+        ]
+      },
+      "reports": [
+        {
+          "issue": 239,
+          "where": "Windows, wireless receiver",
+          "text": "A tester read firmware, polling rate, DPI and battery, applied one colour and restored the hardware lighting."
+        }
       ]
     },
     "Logitech G604": {
       "guide": {
         "title": "Remap a G604 button without the USB receiver",
         "steps": [
-          "Pair the G604 with Windows over Bluetooth. Quit G HUB, open PeriHub and check the connection and memory format. Stop if your mouse is read-only.",
-          "Note the current assignment of one side button. Choose a new action and review the experimental save warning before writing to the mouse.",
-          "Test the button before keeping the change. Bluetooth tops out at about 133 Hz. For 1000 Hz you still need the LIGHTSPEED receiver."
+          "Without the LIGHTSPEED receiver, pair the G604 over Bluetooth in Windows. Quit G HUB, select the mouse in PeriHub and check the connection and memory format. Stop if the profile is read-only.",
+          "Note the active profile and the original action of one side button. Assign a shortcut you can check in an empty document. Read the experimental save warning before saving.",
+          "Try the shortcut before accepting the change. If it fails, let the timer undo the save. To reverse a change you kept, restore the original assignment in the same profile and save again."
         ]
       },
       "notes": [
         {
+          "title": "Why a G604 set to 1000 Hz reports about 133 Hz",
+          "text": [
+            "Bluetooth limits the G604 to about 133 Hz even when the profile stores 1000 Hz. For 1000 Hz use the LIGHTSPEED receiver. Changing the saved value cannot remove the Bluetooth limit.",
+            "The <a href=\"../mouse-polling-rate-tester.html\">browser polling test</a> estimates pointer events received by the browser. The result can be lower than the rate set on the mouse."
+          ]
+        },
+        {
           "title": "Confirmed test and remaining limits",
           "text": [
-            "Bluetooth saves have tester confirmation but retain the No warranty box, backup, read-back and timed undo. Bluetooth polling is limited to about 133 Hz."
+            "A Windows tester confirmed Bluetooth saves. PeriHub still asks you to acknowledge the experimental feature, makes a backup, reads back the changes and offers timed undo. The test did not cover enabling or disabling profiles."
           ]
         }
       ],
@@ -413,7 +546,7 @@
         {
           "issue": 43,
           "where": "PeriHub 0.13.0 on Windows, Bluetooth",
-          "text": "72 writes sent, none refused; the tester confirmed the settings took effect. Profile enable/disable was not tested."
+          "text": "72 writes sent, none refused; the tester confirmed the settings took effect. Profile enable/disable was not tested. <a href=\"../field-reports.html#g604\">See how Bluetooth affected the test</a>."
         }
       ]
     },

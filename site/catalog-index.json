@@ -2,10 +2,10 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 363,
-    "records": 394,
-    "usb_ids": 442,
-    "brands": 15
+    "models": 418,
+    "records": 453,
+    "usb_ids": 506,
+    "brands": 18
   },
   "models": [
     {
@@ -215,6 +215,46 @@
       ]
     },
     {
+      "id": "asus-rog-gladius-ii-core",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Core",
+      "full_name": "ASUS ROG Gladius II Core",
+      "aliases": [
+        "ROGGladiusIICore"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-core.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18dd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18dd"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "read-only (the sources disagree on its settings)"
+        }
+      ]
+    },
+    {
       "id": "asus-rog-gladius-ii-origin",
       "brand": "ASUS",
       "name": "ROG Gladius II Origin",
@@ -233,6 +273,45 @@
         {
           "usb_ids": [
             "0b05:1877"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-ii-origin-cod",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Origin COD",
+      "full_name": "ASUS ROG Gladius II Origin COD",
+      "aliases": [
+        "ROGGladiusIIOriginCOD"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-origin-cod.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18b1"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18b1"
           ],
           "transports": [
             "usb"
@@ -293,6 +372,170 @@
       ]
     },
     {
+      "id": "asus-rog-gladius-ii-wireless",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Wireless",
+      "full_name": "ASUS ROG Gladius II Wireless",
+      "aliases": [
+        "ROGGladiusIIWireless"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18a0"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18a0"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-iii",
+      "brand": "ASUS",
+      "name": "ROG Gladius III",
+      "full_name": "ASUS ROG Gladius III",
+      "aliases": [
+        "ROGGladiusIII"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:197b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:197b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "LED brightness kept as it is"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-iii-wireless",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless",
+      "full_name": "ASUS ROG Gladius III Wireless",
+      "aliases": [
+        "ROGGladiusIIIWireless"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:197d",
+        "0b05:197f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:197d",
+            "0b05:197f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "LED brightness kept as it is"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-iii-wireless-aimpoint",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless AimPoint",
+      "full_name": "ASUS ROG Gladius III Wireless AimPoint",
+      "aliases": [
+        "ROGGladiusIIIWirelessAimPoint"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii-wireless-aimpoint.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1a70",
+        "0b05:1a72"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1a70",
+            "0b05:1a72"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+        }
+      ]
+    },
+    {
       "id": "asus-rog-gx860-buzzard",
       "brand": "ASUS",
       "name": "ROG GX860 Buzzard",
@@ -328,6 +571,46 @@
             "restore": "unknown"
           },
           "note": "no lighting"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-harpe-ace-mini",
+      "brand": "ASUS",
+      "name": "ROG Harpe Ace Mini",
+      "full_name": "ASUS ROG Harpe Ace Mini",
+      "aliases": [
+        "ROGHarpeAceMini"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-harpe-ace-mini.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1b63"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1b63"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "no lighting; DPI shown, not changed (separate X and Y)"
         }
       ]
     },
@@ -530,6 +813,48 @@
       ]
     },
     {
+      "id": "asus-rog-pugio-ii",
+      "brand": "ASUS",
+      "name": "ROG Pugio II",
+      "full_name": "ASUS ROG Pugio II",
+      "aliases": [
+        "ROGPugioII"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-pugio-ii.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1906",
+        "0b05:1908"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1906",
+            "0b05:1908"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
+        }
+      ]
+    },
+    {
       "id": "asus-rog-spatha-x",
       "brand": "ASUS",
       "name": "ROG Spatha X",
@@ -688,6 +1013,86 @@
       ]
     },
     {
+      "id": "asus-rog-strix-impact-ii-electro-punk",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Electro Punk",
+      "full_name": "ASUS ROG Strix Impact II Electro Punk",
+      "aliases": [
+        "ROGStrixImpactIIElectroPunk"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-strix-impact-ii-electro-punk.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1956"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1956"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-strix-impact-ii-moonlight-white",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Moonlight White",
+      "full_name": "ASUS ROG Strix Impact II Moonlight White",
+      "aliases": [
+        "ROGStrixImpactIIMoonlightWhite"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-strix-impact-ii-moonlight-white.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:19d2"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:19d2"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
+        }
+      ]
+    },
+    {
       "id": "asus-rog-strix-impact-ii-wireless",
       "brand": "ASUS",
       "name": "ROG Strix Impact II Wireless",
@@ -764,6 +1169,46 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           }
+        }
+      ]
+    },
+    {
+      "id": "asus-tuf-gaming-m3",
+      "brand": "ASUS",
+      "name": "TUF Gaming M3",
+      "full_name": "ASUS TUF Gaming M3",
+      "aliases": [
+        "TUFGamingM3"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-tuf-gaming-m3.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1910"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1910"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
         }
       ]
     },
@@ -846,6 +1291,46 @@
       ]
     },
     {
+      "id": "asus-tuf-gaming-m5",
+      "brand": "ASUS",
+      "name": "TUF Gaming M5",
+      "full_name": "ASUS TUF Gaming M5",
+      "aliases": [
+        "TUFGamingM5"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-tuf-gaming-m5.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1898"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1898"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI shown, not changed (the sources disagree)"
+        }
+      ]
+    },
+    {
       "id": "asus-tuf-gaming-mini-wl-mouse-miku",
       "brand": "ASUS",
       "name": "TUF Gaming Mini WL Mouse Miku",
@@ -883,6 +1368,44 @@
             "restore": "unknown"
           },
           "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+        }
+      ]
+    },
+    {
+      "id": "attack-shark-x11",
+      "brand": "Attack Shark",
+      "name": "X11",
+      "full_name": "Attack Shark X11",
+      "aliases": [],
+      "kind": "mouse",
+      "family": "attack-shark",
+      "page": "devices/attack-shark-x11.html",
+      "level": "experimental",
+      "ids": [
+        "1d57:fa55",
+        "1d57:fa60"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1d57:fa55",
+            "1d57:fa60"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
         }
       ]
     },
@@ -1240,7 +1763,7 @@
       "kind": "mouse",
       "family": "scimitar-rgb",
       "page": "devices/corsair-harpoon-rgb.html",
-      "level": "read_only",
+      "level": "supported",
       "ids": [
         "1b1c:1b3c"
       ],
@@ -1256,9 +1779,16 @@
             "kind": "whole",
             "open_by_default": true
           },
-          "level": "read_only",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "itsABR4R",
+            "issue": 430,
+            "confirmed_ids": [
+              "1b1c:1b3c"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "not_applicable",
             "readback": "not_applicable",
             "persistence_after_replug": "not_applicable",
@@ -1953,6 +2483,67 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corsair-k60-rgb-pro-tkl",
+      "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "full_name": "Corsair K60 RGB PRO TKL",
+      "aliases": [
+        "K60RGBPROTKL"
+      ],
+      "kind": "keyboard",
+      "family": "corsair-keyboard",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "level": "read_only",
+      "ids": [
+        "1b1c:1bc7",
+        "1b1c:1bed"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1b1c:1bc7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "1b1c:1bed"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -3981,6 +4572,44 @@
       ]
     },
     {
+      "id": "evision-rgb-keyboard-0c45-8513",
+      "brand": "EVision",
+      "name": "RGB keyboard 0c45 8513",
+      "full_name": "EVision RGB keyboard 0c45 8513",
+      "aliases": [
+        "RGBkeyboard0c458513"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-0c45-8513.html",
+      "level": "read_only",
+      "ids": [
+        "0c45:8513"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0c45:8513"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "evision-rgb-keyboard-0c45-8520",
       "brand": "EVision",
       "name": "RGB keyboard 0c45 8520",
@@ -4113,6 +4742,44 @@
         {
           "usb_ids": [
             "320f:5041"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-5055",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 5055",
+      "full_name": "EVision RGB keyboard 320f 5055",
+      "aliases": [
+        "RGBkeyboard320f5055"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-5055.html",
+      "level": "read_only",
+      "ids": [
+        "320f:5055"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:5055"
           ],
           "transports": [
             "usb"
@@ -4272,6 +4939,158 @@
         {
           "usb_ids": [
             "320f:5084"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-50f6",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 50f6",
+      "full_name": "EVision RGB keyboard 320f 50f6",
+      "aliases": [
+        "RGBkeyboard320f50f6"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-50f6.html",
+      "level": "read_only",
+      "ids": [
+        "320f:50f6"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:50f6"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-511b",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 511b",
+      "full_name": "EVision RGB keyboard 320f 511b",
+      "aliases": [
+        "RGBkeyboard320f511b"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-511b.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-511c",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 511c",
+      "full_name": "EVision RGB keyboard 320f 511c",
+      "aliases": [
+        "RGBkeyboard320f511c"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-511c.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-3299-0012",
+      "brand": "EVision",
+      "name": "RGB keyboard 3299 0012",
+      "full_name": "EVision RGB keyboard 3299 0012",
+      "aliases": [
+        "RGBkeyboard32990012"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-3299-0012.html",
+      "level": "read_only",
+      "ids": [
+        "3299:0012"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "3299:0012"
           ],
           "transports": [
             "usb"
@@ -4581,11 +5400,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Kiyot4ka-rgb",
+            "issue": 350,
+            "confirmed_ids": [
+              "046d:4093"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -4945,11 +5771,18 @@
             "open_by_default": false
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "Migumifan393",
+            "issue": 363,
+            "confirmed_ids": [
+              "046d:4074"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -5340,11 +6173,18 @@
             "open_by_default": true
           },
           "level": "by_memory_format",
+          "confirmed_by": {
+            "login": "omeggga",
+            "issue": 28,
+            "confirmed_ids": [
+              "046d:407f"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
+            "read": "confirmed",
+            "write_observed": "confirmed",
+            "readback": "confirmed",
+            "persistence_after_replug": "confirmed",
             "restore": "unknown"
           }
         }
@@ -5560,24 +6400,22 @@
       ]
     },
     {
-      "id": "logitech-g515-ls-tkl",
+      "id": "logitech-g512",
       "brand": "Logitech",
-      "name": "G515 LS TKL",
-      "full_name": "Logitech G515 LS TKL",
-      "aliases": [
-        "G515LSTKL"
-      ],
+      "name": "G512",
+      "full_name": "Logitech G512",
+      "aliases": [],
       "kind": "keyboard",
       "family": "logitech-direct",
-      "page": "devices/logitech-g515-ls-tkl.html",
+      "page": "devices/logitech-g512.html",
       "level": "read_only",
       "ids": [
-        "046d:c355"
+        "046d:c342"
       ],
       "variants": [
         {
           "usb_ids": [
-            "046d:c355"
+            "046d:c342"
           ],
           "transports": [
             "usb"
@@ -5593,6 +6431,82 @@
             "readback": "not_applicable",
             "persistence_after_replug": "not_applicable",
             "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g512-rgb",
+      "brand": "Logitech",
+      "name": "G512 RGB",
+      "full_name": "Logitech G512 RGB",
+      "aliases": [
+        "G512RGB"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g512-rgb.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c33c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c33c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g515-ls-tkl",
+      "brand": "Logitech",
+      "name": "G515 LS TKL",
+      "full_name": "Logitech G515 LS TKL",
+      "aliases": [
+        "G515LSTKL"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g515-ls-tkl.html",
+      "level": "experimental",
+      "ids": [
+        "046d:c355"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c355"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]
@@ -5719,6 +6633,65 @@
             "readback": "confirmed",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g610-orion",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "full_name": "Logitech G610 Orion",
+      "aliases": [
+        "G610Orion"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g610-orion.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c333",
+        "046d:c338"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c333"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c338"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -5923,6 +6896,65 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g810-orion-spectrum",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "full_name": "Logitech G810 Orion Spectrum",
+      "aliases": [
+        "G810OrionSpectrum"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c331",
+        "046d:c337"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c331"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c337"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]
@@ -6167,6 +7199,118 @@
       ]
     },
     {
+      "id": "logitech-g910-orion-spark",
+      "brand": "Logitech",
+      "name": "G910 Orion Spark",
+      "full_name": "Logitech G910 Orion Spark",
+      "aliases": [
+        "G910OrionSpark"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g910-orion-spark.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c32b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c32b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915",
+      "brand": "Logitech",
+      "name": "G915",
+      "full_name": "Logitech G915",
+      "aliases": [],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c33e"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c33e"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g915-tkl",
+      "brand": "Logitech",
+      "name": "G915 TKL",
+      "full_name": "Logitech G915 TKL",
+      "aliases": [
+        "G915TKL"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g915-tkl.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c343"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c343"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-g915-x",
       "brand": "Logitech",
       "name": "G915 X",
@@ -6177,7 +7321,7 @@
       "kind": "keyboard",
       "family": "logitech-direct",
       "page": "devices/logitech-g915-x.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c359"
       ],
@@ -6194,13 +7338,13 @@
             "interface": 2,
             "open_by_default": true
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]
@@ -6602,6 +7746,65 @@
       ]
     },
     {
+      "id": "logitech-nano-receiver",
+      "brand": "Logitech",
+      "name": "Nano receiver",
+      "full_name": "Logitech Nano receiver",
+      "aliases": [
+        "Nanoreceiver"
+      ],
+      "kind": "receiver",
+      "family": "nano",
+      "page": "devices/logitech-nano-receiver.html",
+      "level": "read_only",
+      "ids": [
+        "046d:c52f",
+        "046d:c534"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c52f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "receiver_hidpp",
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c534"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "logitech-pro-2-lightspeed",
       "brand": "Logitech",
       "name": "PRO 2 LIGHTSPEED",
@@ -6697,18 +7900,22 @@
       "level": "by_memory_format",
       "ids": [
         "046d:40a9",
+        "046d:c09b",
         "40a9"
       ],
       "variants": [
         {
-          "usb_ids": [],
+          "usb_ids": [
+            "046d:c09b"
+          ],
           "wireless_id": "40a9",
           "transports": [
-            "lightspeed_receiver"
+            "lightspeed_receiver",
+            "usb"
           ],
           "linux": {
-            "kind": "closed",
-            "open_by_default": false
+            "kind": "whole",
+            "open_by_default": true
           },
           "level": "by_memory_format",
           "feature_evidence": {
@@ -6891,6 +8098,46 @@
             "open_by_default": false
           },
           "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mchose-mouse-receiver-100b",
+      "brand": "MCHOSE",
+      "name": "mouse (receiver 100b)",
+      "full_name": "MCHOSE mouse (receiver 100b)",
+      "aliases": [
+        "MCHOSE mouse",
+        "mouse",
+        "mousereceiver100b"
+      ],
+      "kind": "mouse",
+      "family": "mchose",
+      "page": "devices/mchose-mouse-receiver-100b.html",
+      "level": "read_only",
+      "ids": [
+        "3837:100b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "3837:100b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
           "feature_evidence": {
             "read": "supported_by_driver",
             "write_observed": "not_applicable",
@@ -7687,6 +8934,48 @@
       ]
     },
     {
+      "id": "razer-basilisk-ultimate-wireless",
+      "brand": "Razer",
+      "name": "Basilisk Ultimate (Wireless)",
+      "full_name": "Razer Basilisk Ultimate (Wireless)",
+      "aliases": [
+        "Basilisk Ultimate",
+        "BasiliskUltimateWireless",
+        "Razer Basilisk Ultimate"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-ultimate-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0088"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0088"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-basilisk-v2",
       "brand": "Razer",
       "name": "Basilisk V2",
@@ -7849,6 +9138,48 @@
       ]
     },
     {
+      "id": "razer-basilisk-v3-pro-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro",
+        "BasiliskV3ProWireless",
+        "Razer Basilisk V3 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00ab"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00ab"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-basilisk-v3-pro-35k-wired",
       "brand": "Razer",
       "name": "Basilisk V3 Pro 35K (Wired)",
@@ -7869,6 +9200,48 @@
         {
           "usb_ids": [
             "1532:00cc"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-v3-pro-35k-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro 35K (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro 35K",
+        "BasiliskV3Pro35KWireless",
+        "Razer Basilisk V3 Pro 35K"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-35k-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00cd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00cd"
           ],
           "transports": [
             "usb"
@@ -7933,6 +9306,128 @@
       ]
     },
     {
+      "id": "razer-basilisk-v3-pro-35k-phantom-green-edition-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro 35K Phantom Green Edition",
+        "BasiliskV3Pro35KPhantomGreenEditionWireless",
+        "Razer Basilisk V3 Pro 35K Phantom Green Edition"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-35k-phantom-green-edition-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00d7"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00d7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-v3-x-hyperspeed",
+      "brand": "Razer",
+      "name": "Basilisk V3 X HyperSpeed",
+      "full_name": "Razer Basilisk V3 X HyperSpeed",
+      "aliases": [
+        "BasiliskV3XHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b9"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b9"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 18000, polling rate; brightness of scroll wheel"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-x-hyperspeed",
+      "brand": "Razer",
+      "name": "Basilisk X HyperSpeed",
+      "full_name": "Razer Basilisk X HyperSpeed",
+      "aliases": [
+        "BasiliskXHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0083"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0083"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate"
+        }
+      ]
+    },
+    {
       "id": "razer-blackwidow-classic",
       "brand": "Razer",
       "name": "BlackWidow (Classic)",
@@ -7983,7 +9478,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-2019.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0241"
       ],
@@ -7999,14 +9494,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -8137,7 +9633,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-elite.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0228"
       ],
@@ -8153,14 +9649,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -9265,6 +10762,46 @@
       ]
     },
     {
+      "id": "razer-cobra-hyperspeed",
+      "brand": "Razer",
+      "name": "Cobra HyperSpeed",
+      "full_name": "Razer Cobra HyperSpeed",
+      "aliases": [
+        "CobraHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-cobra-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00da"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00da"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 26000, polling rate; brightness of logo; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-cobra-pro-wired",
       "brand": "Razer",
       "name": "Cobra Pro (Wired)",
@@ -9307,6 +10844,48 @@
       ]
     },
     {
+      "id": "razer-cobra-pro-wireless",
+      "brand": "Razer",
+      "name": "Cobra Pro (Wireless)",
+      "full_name": "Razer Cobra Pro (Wireless)",
+      "aliases": [
+        "Cobra Pro",
+        "CobraProWireless",
+        "Razer Cobra Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-cobra-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b0"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b0"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-cynosa-chroma",
       "brand": "Razer",
       "name": "Cynosa Chroma",
@@ -9317,7 +10896,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-cynosa-chroma.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:022a"
       ],
@@ -9333,14 +10912,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10000,6 +11580,88 @@
       ]
     },
     {
+      "id": "razer-deathadder-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "DeathAdder V2 Pro (Wireless)",
+      "full_name": "Razer DeathAdder V2 Pro (Wireless)",
+      "aliases": [
+        "DeathAdder V2 Pro",
+        "DeathAdderV2ProWireless",
+        "Razer DeathAdder V2 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:007d"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:007d"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-deathadder-v2-x-hyperspeed",
+      "brand": "Razer",
+      "name": "DeathAdder V2 X HyperSpeed",
+      "full_name": "Razer DeathAdder V2 X HyperSpeed",
+      "aliases": [
+        "DeathAdderV2XHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v2-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:009c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:009c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 14000, polling rate"
+        }
+      ]
+    },
+    {
       "id": "razer-deathadder-v3",
       "brand": "Razer",
       "name": "DeathAdder V3",
@@ -10310,6 +11972,48 @@
       ]
     },
     {
+      "id": "razer-deathadder-v4-pro-wireless",
+      "brand": "Razer",
+      "name": "DeathAdder V4 Pro (Wireless)",
+      "full_name": "Razer DeathAdder V4 Pro (Wireless)",
+      "aliases": [
+        "DeathAdder V4 Pro",
+        "DeathAdderV4ProWireless",
+        "Razer DeathAdder V4 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v4-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00bf"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00bf"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 45000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-deathstalker-chroma",
       "brand": "Razer",
       "name": "DeathStalker Chroma",
@@ -10396,7 +12100,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0295"
       ],
@@ -10412,14 +12116,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10436,7 +12141,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-wired.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0292"
       ],
@@ -10452,14 +12157,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10476,7 +12182,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-wireless.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0290"
       ],
@@ -10492,14 +12198,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10516,7 +12223,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wired.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0298"
       ],
@@ -10532,14 +12239,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10556,7 +12264,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wireless.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0296"
       ],
@@ -10572,14 +12280,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10982,7 +12691,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-huntsman-v2-tenkeyless.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:026b"
       ],
@@ -10998,9 +12707,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "locos11",
+            "issue": 479,
+            "confirmed_ids": [
+              "1532:026b"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -11322,6 +13038,48 @@
       ]
     },
     {
+      "id": "razer-lancehead-wireless",
+      "brand": "Razer",
+      "name": "Lancehead (Wireless)",
+      "full_name": "Razer Lancehead (Wireless)",
+      "aliases": [
+        "Lancehead",
+        "LanceheadWireless",
+        "Razer Lancehead"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-lancehead-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:005a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:005a"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-lancehead-tournament-edition",
       "brand": "Razer",
       "name": "Lancehead Tournament Edition",
@@ -11404,6 +13162,48 @@
       ]
     },
     {
+      "id": "razer-lancehead-wireless-wireless",
+      "brand": "Razer",
+      "name": "Lancehead Wireless (Wireless)",
+      "full_name": "Razer Lancehead Wireless (Wireless)",
+      "aliases": [
+        "Lancehead Wireless",
+        "LanceheadWirelessWireless",
+        "Razer Lancehead Wireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-lancehead-wireless-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:006f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:006f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-mamba-2012-wired",
       "brand": "Razer",
       "name": "Mamba 2012 (Wired)",
@@ -11446,6 +13246,48 @@
       ]
     },
     {
+      "id": "razer-mamba-2012-wireless",
+      "brand": "Razer",
+      "name": "Mamba 2012 (Wireless)",
+      "full_name": "Razer Mamba 2012 (Wireless)",
+      "aliases": [
+        "Mamba 2012",
+        "Mamba2012Wireless",
+        "Razer Mamba 2012"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-2012-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0025"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0025"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 6400, polling rate; brightness of scroll wheel; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-mamba-chroma-wired",
       "brand": "Razer",
       "name": "Mamba Chroma (Wired)",
@@ -11466,6 +13308,48 @@
         {
           "usb_ids": [
             "1532:0044"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate shown; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-mamba-chroma-wireless",
+      "brand": "Razer",
+      "name": "Mamba Chroma (Wireless)",
+      "full_name": "Razer Mamba Chroma (Wireless)",
+      "aliases": [
+        "Mamba Chroma",
+        "MambaChromaWireless",
+        "Razer Mamba Chroma"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-chroma-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0045"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0045"
           ],
           "transports": [
             "usb"
@@ -11588,6 +13472,48 @@
         {
           "usb_ids": [
             "1532:0073"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-mamba-wireless-wireless",
+      "brand": "Razer",
+      "name": "Mamba Wireless (Wireless)",
+      "full_name": "Razer Mamba Wireless (Wireless)",
+      "aliases": [
+        "Mamba Wireless",
+        "MambaWirelessWireless",
+        "Razer Mamba Wireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-wireless-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0072"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0072"
           ],
           "transports": [
             "usb"
@@ -11850,6 +13776,48 @@
       ]
     },
     {
+      "id": "razer-naga-epic-chroma-wireless",
+      "brand": "Razer",
+      "name": "Naga Epic Chroma (Wireless)",
+      "full_name": "Razer Naga Epic Chroma (Wireless)",
+      "aliases": [
+        "Naga Epic Chroma",
+        "NagaEpicChromaWireless",
+        "Razer Naga Epic Chroma"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-epic-chroma-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:003f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:003f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 8200, polling rate; brightness of scroll wheel and backlight; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-naga-hex",
       "brand": "Razer",
       "name": "Naga Hex",
@@ -12054,6 +14022,48 @@
       ]
     },
     {
+      "id": "razer-naga-pro-wireless",
+      "brand": "Razer",
+      "name": "Naga Pro (Wireless)",
+      "full_name": "Razer Naga Pro (Wireless)",
+      "aliases": [
+        "Naga Pro",
+        "NagaProWireless",
+        "Razer Naga Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0090"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0090"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-naga-trinity",
       "brand": "Razer",
       "name": "Naga Trinity",
@@ -12121,6 +14131,48 @@
         {
           "usb_ids": [
             "1532:00a7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-naga-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "Naga V2 Pro (Wireless)",
+      "full_name": "Razer Naga V2 Pro (Wireless)",
+      "aliases": [
+        "Naga V2 Pro",
+        "NagaV2ProWireless",
+        "Razer Naga V2 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00a8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00a8"
           ],
           "transports": [
             "usb"
@@ -12229,7 +14281,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-ornata-chroma.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:021e"
       ],
@@ -12245,14 +14297,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -12267,7 +14320,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-ornata-v2.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:025d"
       ],
@@ -12283,14 +14336,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -12738,6 +14792,48 @@
       ]
     },
     {
+      "id": "razer-pro-click-v2-wireless",
+      "brand": "Razer",
+      "name": "Pro Click V2 (Wireless)",
+      "full_name": "Razer Pro Click V2 (Wireless)",
+      "aliases": [
+        "Pro Click V2",
+        "ProClickV2Wireless",
+        "Razer Pro Click V2"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-pro-click-v2-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00d1"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00d1"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-pro-click-v2-vertical-edition-wired",
       "brand": "Razer",
       "name": "Pro Click V2 Vertical Edition (Wired)",
@@ -12758,6 +14854,48 @@
         {
           "usb_ids": [
             "1532:00c7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-pro-click-v2-vertical-edition-wireless",
+      "brand": "Razer",
+      "name": "Pro Click V2 Vertical Edition (Wireless)",
+      "full_name": "Razer Pro Click V2 Vertical Edition (Wireless)",
+      "aliases": [
+        "Pro Click V2 Vertical Edition",
+        "ProClickV2VerticalEditionWireless",
+        "Razer Pro Click V2 Vertical Edition"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-pro-click-v2-vertical-edition-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00c8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00c8"
           ],
           "transports": [
             "usb"
@@ -12828,7 +14966,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-tartarus-v2.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:022b"
       ],
@@ -12845,9 +14983,16 @@
             "interface": 2,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "H3xx1st",
+            "issue": 436,
+            "confirmed_ids": [
+              "1532:022b"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -13060,6 +15205,48 @@
       ]
     },
     {
+      "id": "razer-viper-ultimate-wireless",
+      "brand": "Razer",
+      "name": "Viper Ultimate (Wireless)",
+      "full_name": "Razer Viper Ultimate (Wireless)",
+      "aliases": [
+        "Razer Viper Ultimate",
+        "Viper Ultimate",
+        "ViperUltimateWireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-ultimate-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:007b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:007b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-viper-v2-pro-wired",
       "brand": "Razer",
       "name": "Viper V2 Pro (Wired)",
@@ -13098,6 +15285,88 @@
             "restore": "unknown"
           },
           "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-viper-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "Viper V2 Pro (Wireless)",
+      "full_name": "Razer Viper V2 Pro (Wireless)",
+      "aliases": [
+        "Razer Viper V2 Pro",
+        "Viper V2 Pro",
+        "ViperV2ProWireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00a6"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00a6"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-viper-v3-hyperspeed",
+      "brand": "Razer",
+      "name": "Viper V3 HyperSpeed",
+      "full_name": "Razer Viper V3 HyperSpeed",
+      "aliases": [
+        "ViperV3HyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-v3-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b8"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate"
         }
       ]
     },
@@ -13376,6 +15645,82 @@
             "kind": "interface",
             "interface": 0,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-keyboard-258a-013b",
+      "brand": "SinoWealth",
+      "name": "keyboard 258a 013b",
+      "full_name": "SinoWealth keyboard 258a 013b",
+      "aliases": [
+        "keyboard258a013b"
+      ],
+      "kind": "keyboard",
+      "family": "sinowealth-keyboard",
+      "page": "devices/sinowealth-keyboard-258a-013b.html",
+      "level": "read_only",
+      "ids": [
+        "258a:013b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:013b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-wireless-mouse-258a-002f",
+      "brand": "SinoWealth",
+      "name": "wireless mouse 258a 002f",
+      "full_name": "SinoWealth wireless mouse 258a 002f",
+      "aliases": [
+        "wirelessmouse258a002f"
+      ],
+      "kind": "mouse",
+      "family": "sinowealth",
+      "page": "devices/sinowealth-wireless-mouse-258a-002f.html",
+      "level": "read_only",
+      "ids": [
+        "258a:002f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:002f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

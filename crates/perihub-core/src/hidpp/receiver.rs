@@ -1,4 +1,4 @@
-//! LIGHTSPEED, Logi Bolt and Unifying receivers. A wireless mouse is reached through the receiver,
+//! LIGHTSPEED, Logi Bolt, Unifying and Nano receivers. A wireless mouse is reached through the receiver,
 //! with the receiver's slot (1–6) as the HID++ device index.
 //!
 //! PeriHub only talks to the mice behind a receiver, with the same rules as for a mouse on a
@@ -16,12 +16,27 @@ use serde::Serialize;
 use super::lighting::Lighting;
 use super::{
     Battery, DpiCapabilities, FeatureEntry, FirmwareEntity, HIDPP10_ERROR, HidppDevice, LedZone, OnboardInfo,
-    REPORT_LONG, REPORT_SHORT, SHORT_LEN, SOFTWARE_ID, Transport, feature, unreachable_code,
+    PointerInfo, REPORT_LONG, REPORT_SHORT, SHORT_LEN, SOFTWARE_ID, ScrollingInfo, Transport, feature,
+    unreachable_code,
 };
 use crate::error::{Error, Result};
 
-pub const RECEIVERS: &[u16] =
-    &[0xC539, 0xC53A, 0xC53D, 0xC53F, 0xC541, 0xC543, 0xC545, 0xC547, 0xC54D, BOLT, UNIFYING[0], UNIFYING[1]];
+pub const RECEIVERS: &[u16] = &[
+    0xC539,
+    0xC53A,
+    0xC53D,
+    0xC53F,
+    0xC541,
+    0xC543,
+    0xC545,
+    0xC547,
+    0xC54D,
+    BOLT,
+    UNIFYING[0],
+    UNIFYING[1],
+    NANO,
+    NANO_2,
+];
 
 /// Unifying receivers, for the MX, M and K mice and keyboards (ids from Linux's hid-logitech-dj).
 /// On Linux their HID++ interface also carries what is typed on the keyboards paired with them
@@ -32,6 +47,20 @@ pub const UNIFYING: [u16; 2] = [0xC52B, 0xC532];
 /// The Logi Bolt receiver, for the MX and other office mice and keyboards. The devices behind it are read
 /// by their features (see [`UnsupportedDevice`] and `crate::logitech`): issues #17 and #179.
 pub const BOLT: u16 = 0xC548;
+
+/// The Nano receiver sold with office mice such as the M325 (issues #425, #426 and #428): HID++ on interface 1,
+/// not 2 (Solaar's receiver table and the collections of the reports), and Linux's hid-logitech-dj drives it as
+/// a receiver for a mouse only, so no keyboard's typing shares its node. PeriHub only reads what is paired with
+/// it (see [`reads_only`]).
+pub const NANO: u16 = 0xC52F;
+
+/// The other HID++ Nano receiver, sold with office mice such as the M220 and with keyboard and mouse sets: HID++ on
+/// interface 1 like [`NANO`], two slots (Solaar's receiver table, `NANO_RECEIVER_C534`). Linux's hid-logitech-dj
+/// drives it as a HID++ receiver that may carry a keyboard ("Nano (non DJ) receiver"); the kernel log of Ubuntu bug
+/// 2151217 shows a paired keyboard typing through interface 1. So PeriHub's udev rule does not open it (see
+/// [`closed_on_linux`]): it is read where the system lets PeriHub open it, such as on Windows. Only read, like
+/// [`NANO`]. The M220 behind it has wireless id 0x4091 (same bug) and names itself "Wireless Mouse".
+pub const NANO_2: u16 = 0xC534;
 
 /// Slots a receiver can have. LIGHTSPEED receivers use the first one or two.
 pub const SLOTS: RangeInclusive<u8> = 1..=6;
@@ -73,10 +102,33 @@ pub fn is_unifying(product_id: u16) -> bool {
     UNIFYING.contains(&product_id)
 }
 
+/// The USB interface of the receiver's HID++ collections.
+pub fn hidpp_interface(product_id: u16) -> u8 {
+    if is_nano(product_id) { 1 } else { 2 }
+}
+
+/// Nothing is changed on a device behind this receiver, whatever features it lists.
+pub fn reads_only(product_id: u16) -> bool {
+    is_nano(product_id)
+}
+
+/// A Nano receiver ([`NANO`] or [`NANO_2`]).
+pub fn is_nano(product_id: u16) -> bool {
+    product_id == NANO || product_id == NANO_2
+}
+
+/// PeriHub's udev rule leaves it closed on Linux on purpose: a keyboard's typing may come through its HID++
+/// interface ([`UNIFYING`], [`NANO_2`]).
+pub fn closed_on_linux(product_id: u16) -> bool {
+    is_unifying(product_id) || product_id == NANO_2
+}
+
 /// What the receiver is called in messages and test reports.
 pub fn name(product_id: u16) -> &'static str {
     if product_id == BOLT {
         "Logi Bolt receiver"
+    } else if is_nano(product_id) {
+        "Nano receiver"
     } else if is_unifying(product_id) {
         "Unifying receiver"
     } else {
@@ -201,12 +253,18 @@ pub struct UnsupportedDevice {
     pub lighting: Option<Lighting>,
     /// The zones of the older lighting feature (0x8070) and the effects each offers, if it has it.
     pub led_zones: Vec<LedZone>,
+    /// The sensor resolution of an older office mouse (0x2200), if it has that feature.
+    pub pointer: Option<PointerInfo>,
+    /// What its scroll wheel is made of (0x2100), if it has that feature. Read for a test report only (see
+    /// [`Self::read_recorded`]).
+    pub scrolling: Option<ScrollingInfo>,
     /// Its battery when it was read, if it has a battery feature.
     pub battery: Option<Battery>,
     /// The battery feature's reply as it came, such as "1004: 50 04 00 00", to check what it means.
     pub battery_reply: Option<String>,
     /// PeriHub only reads it, whatever features it has: a device on its own USB connection that
-    /// nobody has tested yet (see [`super::direct`]). No DPI change and no driving of its lights.
+    /// nobody has tested yet (see [`super::direct`]), or one behind a receiver PeriHub only reads
+    /// (see [`reads_only`]). No DPI change and no driving of its lights.
     pub read_only: bool,
     /// What could not be read.
     pub read_errors: Vec<String>,
@@ -226,6 +284,16 @@ impl UnsupportedDevice {
     /// the test report. `receiver_id`: the receiver's USB product id.
     pub fn read_recorded(dev: &mut HidppDevice, slot: u8, receiver_id: u16) -> Result<Self> {
         let mut device = Self::read(dev, slot)?;
+        device.read_only = reads_only(receiver_id);
+        // Asked here and not in [`Self::read`]: no report has recorded an answer to 0x2100 yet, so the replay of
+        // the M325's report (issue #428), which plays `read`, has nothing to answer it with.
+        if device.features.iter().any(|f| f.id == feature::VERTICAL_SCROLLING) {
+            match dev.scrolling_info() {
+                Ok(scrolling) => device.scrolling = Some(scrolling),
+                Err(Error::Unreachable) => return Err(Error::Unreachable),
+                Err(error) => device.read_errors.push(format!("vertical scrolling (0x2100): {error}")),
+            }
+        }
         let ids = crate::replay::Device {
             vendor_id: "046d".into(),
             product_id: format!("{receiver_id:04x}"),
@@ -256,6 +324,8 @@ impl UnsupportedDevice {
             onboard: None,
             lighting: None,
             led_zones: Vec::new(),
+            pointer: None,
+            scrolling: None,
             battery: None,
             battery_reply: None,
             read_only: false,
@@ -282,8 +352,7 @@ impl UnsupportedDevice {
                 let hex = bytes.map(|(i, b)| if (1..5).contains(&i) { "xx".into() } else { format!("{b:02x}") });
                 device.device_info = Some(hex.collect::<Vec<_>>().join(" "));
                 device.wireless_id = super::wireless_id_from_device_info(&info);
-                let unit = [info[1], info[2], info[3], info[4]];
-                device.unit_id = (unit != [0; 4] && unit != [0xFF; 4]).then_some(unit);
+                device.unit_id = super::unit_id_from_device_info(&info);
             }
             Err(error) => failed("device info", error)?,
         }
@@ -345,6 +414,12 @@ impl UnsupportedDevice {
             match dev.led_zones() {
                 Ok(zones) => device.led_zones = zones,
                 Err(error) => failed("LED zones", error)?,
+            }
+        }
+        if has(feature::MOUSE_POINTER) {
+            match dev.pointer_info() {
+                Ok(pointer) => device.pointer = Some(pointer),
+                Err(error) => failed("pointer (0x2200)", error)?,
             }
         }
         match dev.battery_reading() {
@@ -584,6 +659,114 @@ mod tests {
             assert_eq!(name(id), "Unifying receiver");
         }
         assert!(!is_unifying(0xC539) && !is_unifying(BOLT));
+    }
+
+    #[test]
+    fn a_device_behind_the_nano_receiver_is_only_read() {
+        use super::super::feature;
+        const FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_NAME,
+            feature::MOUSE_POINTER,
+            feature::VERTICAL_SCROLLING,
+            feature::ADJUSTABLE_DPI,
+        ];
+        // A mouse with a DPI PeriHub could change behind any other receiver. The values are made up.
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4] as usize);
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![2, 0, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param].to_be_bytes();
+                    vec![high, low]
+                }
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                (Some(feature::MOUSE_POINTER), 0) => vec![0x04, 0x00, 0x01],
+                (Some(feature::VERTICAL_SCROLLING), 0) => vec![0x01, 24, 3],
+                (Some(feature::ADJUSTABLE_DPI), 1) => vec![0, 0x00, 0xC8, 0xE0, 0x32, 0x0F, 0xA0],
+                _ => vec![0],
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let device = UnsupportedDevice::read_recorded(&mut dev, 1, NANO).unwrap();
+        assert!(device.read_only);
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+        assert_eq!(device.pointer.as_ref().map(|p| p.dpi), Some(1024));
+        let wheel = device.scrolling.as_ref().unwrap();
+        assert_eq!((wheel.ratchets_per_turn, wheel.lines_per_step, wheel.reply.as_str()), (24, 3, "01 18 03"));
+        // Of 0x2200 (index 3) and 0x2100 (index 4), only function 0.
+        for request in written.lock().unwrap().iter() {
+            assert!(!matches!(request[2], 3 | 4) || request[3] >> 4 == 0, "{request:?}");
+        }
+        assert_eq!((name(NANO), hidpp_interface(NANO), hidpp_interface(BOLT)), ("Nano receiver", 1, 2));
+        assert!(is_receiver(NANO) && !is_unifying(NANO) && !reads_only(0xC539));
+    }
+
+    #[test]
+    fn the_second_nano_receiver_is_only_read_and_closed_on_linux() {
+        assert!(is_receiver(NANO_2) && reads_only(NANO_2) && !is_unifying(NANO_2));
+        assert_eq!((name(NANO_2), hidpp_interface(NANO_2)), ("Nano receiver", 1));
+        assert!(
+            closed_on_linux(NANO_2) && closed_on_linux(UNIFYING[0]) && !closed_on_linux(NANO) && !closed_on_linux(BOLT)
+        );
+    }
+
+    #[test]
+    fn the_m220_behind_the_second_nano_receiver_is_only_read_and_named_by_its_wireless_id() {
+        use super::super::feature;
+        // From Ubuntu bug 2151217: wireless id 4091, HID++ 4.5, in slot 2 of a c534, named "Wireless Mouse" (the
+        // kernel adds "Logitech "). Its features and unit id are not known: the ones here are made up.
+        const FEATURES: &[u16] = &[feature::ROOT, feature::FEATURE_SET, feature::DEVICE_INFO, feature::DEVICE_NAME];
+        const NAME: &[u8] = b"Wireless Mouse";
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4] as usize);
+            if request[1] != 2 {
+                return vec![receiver_error(request, 0x08)];
+            }
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param].to_be_bytes();
+                    vec![high, low]
+                }
+                // Behind a receiver only (transport bit 2): its wireless id.
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0, 0x04, 0x40, 0x91],
+                (Some(feature::DEVICE_NAME), 0) => vec![NAME.len() as u8],
+                (Some(feature::DEVICE_NAME), 1) => NAME[param..(param + 16).min(NAME.len())].to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                _ => vec![0],
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut dev = HidppDevice::behind_receiver(fake, None, 2, true).unwrap();
+        assert_eq!(dev.wireless_id().unwrap(), Some(0x4091));
+        // Not a LIGHTSPEED model PeriHub could write to: it is known by its features.
+        assert!(super::super::models::find_wireless(0x4091).is_none());
+        let device = UnsupportedDevice::read_recorded(&mut dev, 2, NANO_2).unwrap();
+        assert!(device.read_only);
+        assert_eq!(device.protocol, "4.5");
+        assert_eq!(device.wireless_id, Some(0x4091));
+        assert_eq!(device.label(), "Wireless Mouse (4091)");
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+        // Only read functions, all to the mouse in slot 2.
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(request[1], 2);
+            assert!(request[2] <= 3, "feature index {}", request[2]);
+        }
     }
 
     #[test]

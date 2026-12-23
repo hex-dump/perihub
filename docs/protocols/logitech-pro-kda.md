@@ -14,6 +14,10 @@ The Windows transcript from [#365](https://github.com/hex-dump/perihub/issues/36
 as #40, but feature `0x0005` returns `PRO Gaming Keyboard`. PeriHub uses that exact name for this variant.
 The report rate read returned 1 ms (1000 Hz). The tester disputed the rate, so the actual rate remains unconfirmed.
 
+The Windows transcript from [#393](https://github.com/hex-dump/perihub/issues/393) is a third keyboard with this id and
+firmware: `0x0005` returns `PRO League of Legends`, which PeriHub shows as its name, and `0x4540` returns `0x37` (see
+[keyboard-layouts.md](keyboard-layouts.md)). `logitech-pro-league-of-legends.json` replays it.
+
 ## Sources
 
 - **The keyboard itself** ([issue #40](https://github.com/hex-dump/perihub/issues/40), PeriHub test builds on Windows,
@@ -239,7 +243,7 @@ the keyboard is plugged in, so PeriHub takes it that it does not, and never offe
 
 ## 0x4540 layout
 
-Function 0, byte 0. The K/DA answers `01` **(K/DA)**, and its tester confirmed the keyboard is US ANSI (issue #40). Solaar reads 1 as ANSI, but the German G915 X LS of issue #30
+Function 0, byte 0. The codes PeriHub names are in [keyboard-layouts.md](keyboard-layouts.md). The K/DA answers `01` **(K/DA)**, and its tester confirmed the keyboard is US ANSI (issue #40). Solaar reads 1 as ANSI, but the German G915 X LS of issue #30
 answers 4 where Solaar says AZERTY, so PeriHub names the code only once a test report says which keyboard gave it.
 
 ## What the next test report should show

@@ -23,8 +23,10 @@ use crate::error::{Error, Result};
 
 /// The SmartShift threshold that keeps the wheel ratcheted at any speed.
 pub const ALWAYS_RATCHET: u8 = 0xFF;
-/// At most this many controls are read: the device says how many it has.
-const MAX_CONTROLS: u8 = 32;
+/// A device that says it has more controls than this is not believed, and none is read: a part of the list would
+/// offer remappings from incomplete groups. The most known is 41, on the MX Mechanical (the 131 device files of Solaar,
+/// facts only); each control takes two calls and about 95 characters of the test report, so 64 stay under 6,500.
+const MAX_CONTROLS: u8 = 64;
 /// The left button: never remapped, whatever the device says.
 pub const LEFT_BUTTON: u16 = 0x0050;
 
@@ -47,14 +49,43 @@ pub mod reporting_flag {
     pub const RAW_XY_DIVERTED: u16 = 0x0010;
 }
 
-/// The features this module reads.
-pub const FEATURES: [u16; 5] = [
+/// The features this module reads. The last four are for the office mice and keyboards: the older high-resolution
+/// scrolling switch (0x2120) and the Fn key swap (0x40A0, 0x40A2, 0x40A3). Their layout: Solaar (facts only), see
+/// `docs/protocols/logitech-mouse-controls.md`.
+pub const FEATURES: [u16; 9] = [
     feature::SMART_SHIFT,
     feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
     feature::REPROG_CONTROLS_V4,
+    feature::HIRES_SCROLLING,
+    feature::FN_INVERSION,
+    feature::NEW_FN_INVERSION,
+    feature::K375S_FN_INVERSION,
 ];
+
+/// The Fn key swap of an office keyboard, and the feature it is read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct FnSwap {
+    /// Bit 0 of the feature's state: set, the F1–F12 keys do their media (special) actions and Fn gives the standard
+    /// F keys; clear, the other way round (Solaar's `FnSwap`, `NewFnSwap` and `K375sFnSwap`).
+    pub media_first: bool,
+    pub feature: u16,
+    /// 0x40A3 only: the computer (Easy-Switch slot, from 0) whose state this is. The keyboard keeps one for each.
+    pub host: Option<u8>,
+}
+
+impl FnSwap {
+    /// The keyboard keeps the state itself, one for each computer (0x40A3): PeriHub sets it when asked and never again,
+    /// so the keyboard's own Fn Lock key goes on working. The older ones may forget it, and get it at every connection.
+    pub fn kept_by_keyboard(&self) -> bool {
+        self.host.is_some()
+    }
+}
+
+/// The computer 0x40A3 is asked about when the keyboard does not say which one it is on (no 0x1814): the current one.
+/// Not used otherwise: an MX Keys S answers it with a fixed state and ignores a change sent with it.
+const CURRENT_HOST: u8 = 0xFF;
 
 /// The wheel's ratchet (0x2110): what PeriHub sets, and keeps to set again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,10 +189,17 @@ pub struct MouseControls {
     pub hires_wheel: Option<HiresWheel>,
     pub thumbwheel: Option<Thumbwheel>,
     pub controls: Vec<Control>,
+    /// The older high-resolution scrolling switch (0x2120): on or off.
+    pub hires_scrolling: Option<bool>,
+    /// The Fn key swap of an office keyboard (0x40A0, 0x40A2 or 0x40A3).
+    pub fn_swap: Option<FnSwap>,
     /// Every answer as it came, such as "2110 function 0: 02 0a 0a", for test reports.
     pub replies: Vec<String>,
     /// What could not be read.
     pub read_errors: Vec<String>,
+    /// The same for the older high-resolution scrolling switch and the Fn key swap, apart: they stand alone, and one
+    /// that does not answer takes nothing away from the wheels and buttons.
+    pub office_errors: Vec<String>,
 }
 
 /// A remapping PeriHub keeps: control `control` does what `to` does.
@@ -181,8 +219,35 @@ pub struct ControlsWanted {
     pub wheel_inverted: Option<bool>,
     pub thumb_inverted: Option<bool>,
     pub remaps: Vec<Remap>,
+    /// The older high-resolution scrolling switch (0x2120).
+    pub hires_scrolling: Option<bool>,
+    /// The Fn key swap, on a keyboard that may forget it (see [`FnSwap::kept_by_keyboard`]).
+    pub fn_media_first: Option<bool>,
+    /// What the Fn key swap was before PeriHub first changed it: a keyboard that keeps PeriHub's state reports that at the
+    /// next connection, not its own. Nothing is set from this until the user asks for the keyboard's own.
+    pub fn_original: Option<bool>,
     /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
     pub actions: Vec<ButtonRule>,
+    /// What the settings above were before PeriHub first changed them (see [`own_before`]). Never set on the device
+    /// until the user asks for its own settings.
+    pub originals: Originals,
+}
+
+/// The device's own value of each wheel setting and remapping that [`ControlsWanted`] has (the Fn key swap has
+/// [`ControlsWanted::fn_original`]). Settings saved by PeriHub 0.17 and earlier have none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Originals {
+    pub smartshift: Option<SmartShift>,
+    pub high_resolution: Option<bool>,
+    pub wheel_inverted: Option<bool>,
+    pub thumb_inverted: Option<bool>,
+    pub hires_scrolling: Option<bool>,
+    pub remaps: Vec<Remap>,
+}
+
+fn remap_in(remaps: &[Remap], control: u16) -> Option<u16> {
+    remaps.iter().find(|r| r.control == control).map(|r| r.to)
 }
 
 impl ControlsWanted {
@@ -192,7 +257,31 @@ impl ControlsWanted {
 
     /// The remapping of `control` kept here, if any.
     pub fn remap_of(&self, control: u16) -> Option<u16> {
-        self.remaps.iter().find(|r| r.control == control).map(|r| r.to)
+        remap_in(&self.remaps, control)
+    }
+
+    /// Keeps the device's own values, from `own`, of the settings wanted here, and forgets those of the others. One
+    /// that `own` does not have (it could not be read) stays as it was kept.
+    pub fn keep_originals(&mut self, own: &ControlsWanted) {
+        let old = std::mem::take(&mut self.originals);
+        self.originals = Originals {
+            smartshift: self.smartshift.and(own.smartshift.or(old.smartshift)),
+            high_resolution: self.high_resolution.and(own.high_resolution.or(old.high_resolution)),
+            wheel_inverted: self.wheel_inverted.and(own.wheel_inverted.or(old.wheel_inverted)),
+            thumb_inverted: self.thumb_inverted.and(own.thumb_inverted.or(old.thumb_inverted)),
+            hires_scrolling: self.hires_scrolling.and(own.hires_scrolling.or(old.hires_scrolling)),
+            remaps: self
+                .remaps
+                .iter()
+                .filter_map(|r| {
+                    let to = own.remap_of(r.control).or(remap_in(&old.remaps, r.control))?;
+                    Some(Remap { control: r.control, to })
+                })
+                .collect(),
+        };
+        if self.fn_media_first.is_some() {
+            self.fn_original = own.fn_media_first.or(self.fn_original);
+        }
     }
 }
 
@@ -200,10 +289,29 @@ impl ControlsWanted {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ControlChange {
-    SmartShift { free_spin: bool, threshold: u8 },
-    HiresWheel { high_resolution: bool, inverted: bool },
-    Thumbwheel { inverted: bool },
-    Remap { control: u16, to: u16 },
+    SmartShift {
+        free_spin: bool,
+        threshold: u8,
+    },
+    HiresWheel {
+        high_resolution: bool,
+        inverted: bool,
+    },
+    Thumbwheel {
+        inverted: bool,
+    },
+    Remap {
+        control: u16,
+        to: u16,
+    },
+    /// 0x2120 on or off.
+    HiresScrolling {
+        on: bool,
+    },
+    /// The Fn key swap.
+    FnSwap {
+        media_first: bool,
+    },
 }
 
 impl ControlChange {
@@ -216,6 +324,8 @@ impl ControlChange {
                 wanted.wheel_inverted = Some(inverted);
             }
             Self::Thumbwheel { inverted } => wanted.thumb_inverted = Some(inverted),
+            Self::HiresScrolling { on } => wanted.hires_scrolling = Some(on),
+            Self::FnSwap { media_first } => wanted.fn_media_first = Some(media_first),
             Self::Remap { control, to } => {
                 wanted.remaps.retain(|r| r.control != control);
                 if to != control {
@@ -239,7 +349,8 @@ pub fn any(features: &[u16]) -> bool {
 
 impl MouseControls {
     /// Reads the features of [`FEATURES`] that `features` lists, with read calls only. A device that
-    /// went away gives the error; anything else that fails is kept in [`Self::read_errors`].
+    /// went away gives the error; anything else that fails is kept in [`Self::read_errors`] or
+    /// [`Self::office_errors`].
     pub fn read(dev: &mut HidppDevice, features: &[u16]) -> Result<Self> {
         let mut out = Self::default();
         let has = |id: u16| features.contains(&id);
@@ -259,11 +370,21 @@ impl MouseControls {
             let read = out.read_controls(dev);
             out.controls = out.keep("buttons (0x1b04)", read)?.unwrap_or_default();
         }
+        if has(feature::HIRES_SCROLLING) && !has(feature::HIRES_WHEEL) {
+            let read = out.hires_scrolling_read(dev);
+            out.hires_scrolling = out.keep_office("high-resolution scrolling (0x2120)", read)?;
+        }
+        if let Some(&id) =
+            [feature::K375S_FN_INVERSION, feature::NEW_FN_INVERSION, feature::FN_INVERSION].iter().find(|&&id| has(id))
+        {
+            let read = fn_host(dev, id, has(feature::CHANGE_HOST)).and_then(|host| out.fn_swap_read(dev, id, host));
+            out.fn_swap = out.keep_office("Fn key swap", read)?;
+        }
         Ok(out)
     }
 
-    /// Reads the wheels again, which the device's own buttons can change (the button under the wheel
-    /// switches between ratchet and free spin), as for [`Self::read`].
+    /// Reads the wheels and the Fn key swap again, which the device's own buttons and keys can change (the button
+    /// under the wheel switches between ratchet and free spin), as for [`Self::read`].
     pub fn refresh_wheels(&mut self, dev: &mut HidppDevice) -> Result<()> {
         if let Some(before) = self.smartshift {
             let read = self.smartshift(dev, before.enhanced);
@@ -283,17 +404,37 @@ impl MouseControls {
                 self.thumbwheel = Some(now);
             }
         }
+        if self.hires_scrolling.is_some() {
+            let read = self.hires_scrolling_read(dev);
+            if let Some(now) = self.keep_office("high-resolution scrolling (0x2120)", read)? {
+                self.hires_scrolling = Some(now);
+            }
+        }
+        if let Some(before) = self.fn_swap {
+            let read = self.fn_swap_read(dev, before.feature, before.host);
+            if let Some(now) = self.keep_office("Fn key swap", read)? {
+                self.fn_swap = Some(now);
+            }
+        }
         Ok(())
     }
 
     fn keep<T>(&mut self, what: &str, read: Result<T>) -> Result<Option<T>> {
+        Self::keep_in(&mut self.read_errors, what, read)
+    }
+
+    fn keep_office<T>(&mut self, what: &str, read: Result<T>) -> Result<Option<T>> {
+        Self::keep_in(&mut self.office_errors, what, read)
+    }
+
+    fn keep_in<T>(errors: &mut Vec<String>, what: &str, read: Result<T>) -> Result<Option<T>> {
         match read {
             Ok(value) => Ok(Some(value)),
             Err(e @ (Error::Unreachable | Error::Hid(_))) => Err(e),
             Err(error) => {
                 let line = format!("{what}: {error}");
-                if !self.read_errors.contains(&line) {
-                    self.read_errors.push(line);
+                if !errors.contains(&line) {
+                    errors.push(line);
                 }
                 Ok(None)
             }
@@ -349,6 +490,22 @@ impl MouseControls {
             diverted: mode & 0x01 != 0,
             ratchet,
         })
+    }
+
+    fn hires_scrolling_read(&mut self, dev: &mut HidppDevice) -> Result<bool> {
+        Ok(self.call(dev, feature::HIRES_SCROLLING, 0, &[], 2)?[0] & 0x01 != 0)
+    }
+
+    fn fn_swap_read(&mut self, dev: &mut HidppDevice, id: u16, host: Option<u8>) -> Result<FnSwap> {
+        let media_first = match host {
+            Some(host) => {
+                let r = self.call(dev, id, 0, &[host], 4)?;
+                verify(r[0] == host, "Fn key swap computer")?;
+                r[1] & 0x01 != 0
+            }
+            None => self.call(dev, id, 0, &[], 2)?[0] & 0x01 != 0,
+        };
+        Ok(FnSwap { media_first, feature: id, host })
     }
 
     fn thumb(&mut self, dev: &mut HidppDevice) -> Result<Thumbwheel> {
@@ -448,6 +605,41 @@ pub fn set_hires_wheel(dev: &mut HidppDevice, now: &HiresWheel, high_resolution:
     let mode = (current & !0x06) | (u8::from(high_resolution) << 1) | (u8::from(inverted) << 2);
     dev.call(feature::HIRES_WHEEL, 2, &[mode])?;
     verify(dev.call(feature::HIRES_WHEEL, 1, &[])?[0] == mode, "scroll wheel")
+}
+
+/// Switches the older high-resolution scrolling (0x2120 function 1), then reads it back.
+pub fn set_hires_scrolling(dev: &mut HidppDevice, on: bool) -> Result<()> {
+    dev.call(feature::HIRES_SCROLLING, 1, &[u8::from(on)])?;
+    verify((dev.call(feature::HIRES_SCROLLING, 0, &[])?[0] & 0x01 != 0) == on, "high-resolution scrolling")
+}
+
+/// The computer to name in the calls of 0x40A3: the one the keyboard says it is on (0x1814 function 0). `None` for the
+/// other Fn swap features, which have one state.
+fn fn_host(dev: &mut HidppDevice, id: u16, easy_switch: bool) -> Result<Option<u8>> {
+    if id != feature::K375S_FN_INVERSION {
+        return Ok(None);
+    }
+    if !easy_switch {
+        return Ok(Some(CURRENT_HOST));
+    }
+    let now = dev.easy_switch()?;
+    if now.current >= now.hosts {
+        return Err(Error::Protocol(format!("computer {} of {}", now.current, now.hosts)));
+    }
+    Ok(Some(now.current))
+}
+
+/// Sets the Fn key swap (function 1 of the feature it was read from), then reads it back.
+pub fn set_fn_swap(dev: &mut HidppDevice, now: &FnSwap, media_first: bool) -> Result<()> {
+    let v = u8::from(media_first);
+    if let Some(host) = now.host {
+        dev.call(now.feature, 1, &[host, v])?;
+        let r = dev.call(now.feature, 0, &[host])?;
+        verify(r[0] == host && (r[1] & 0x01 != 0) == media_first, "Fn key swap")
+    } else {
+        dev.call(now.feature, 1, &[v])?;
+        verify((dev.call(now.feature, 0, &[])?[0] & 0x01 != 0) == media_first, "Fn key swap")
+    }
 }
 
 /// Sets the thumb wheel's direction, keeping its reporting mode as `now` has it.
@@ -557,7 +749,43 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
             .filter(|c| c.remappable())
             .map(|c| Remap { control: c.cid, to: c.mapped_to })
             .collect(),
+        hires_scrolling: now.hires_scrolling,
+        fn_media_first: now.fn_swap.map(|f| f.media_first),
+        fn_original: None,
         actions: Vec::new(),
+        originals: Originals::default(),
+    }
+}
+
+/// The device's own settings, when it has just connected with `now` (see [`own`]) and PeriHub had set `saved` on it.
+///
+/// They are in the device's RAM: turned off and on it has its own again, while one that stayed on, as when only PeriHub
+/// started again, still has PeriHub's. Nothing the device says tells the two apart, so each setting is judged by itself:
+/// one that still has the value PeriHub set gives the original kept for it; any other value is the device's own now (it
+/// started again, or another program set it), and an older original is not put back over it.
+pub fn own_before(now: ControlsWanted, saved: &ControlsWanted) -> ControlsWanted {
+    fn before<T: PartialEq>(now: Option<T>, set: Option<T>, original: Option<T>) -> Option<T> {
+        if now.is_some() && now == set { original.or(now) } else { now }
+    }
+    let kept = &saved.originals;
+    // By the threshold alone: the button under the wheel switches between ratchet and free spin at any time.
+    let still_set = now.smartshift.map(|s| s.threshold) == saved.smartshift.map(|s| s.threshold);
+    ControlsWanted {
+        smartshift: now.smartshift.map(|s| kept.smartshift.filter(|_| still_set).unwrap_or(s)),
+        high_resolution: before(now.high_resolution, saved.high_resolution, kept.high_resolution),
+        wheel_inverted: before(now.wheel_inverted, saved.wheel_inverted, kept.wheel_inverted),
+        thumb_inverted: before(now.thumb_inverted, saved.thumb_inverted, kept.thumb_inverted),
+        hires_scrolling: before(now.hires_scrolling, saved.hires_scrolling, kept.hires_scrolling),
+        fn_media_first: before(now.fn_media_first, saved.fn_media_first, saved.fn_original),
+        remaps: now
+            .remaps
+            .iter()
+            .map(|r| {
+                let to = before(Some(r.to), saved.remap_of(r.control), remap_in(&kept.remaps, r.control));
+                Remap { control: r.control, to: to.unwrap_or(r.to) }
+            })
+            .collect(),
+        ..now
     }
 }
 
@@ -598,6 +826,12 @@ pub fn apply(dev: &mut HidppDevice, now: &MouseControls, wanted: &ControlsWanted
     for r in &wanted.remaps {
         check(format!("control {:#06x}", r.control), remap(dev, &now.controls, r.control, r.to))?;
     }
+    if let (Some(on), Some(_)) = (wanted.hires_scrolling, now.hires_scrolling) {
+        check("high-resolution scrolling".into(), set_hires_scrolling(dev, on))?;
+    }
+    if let (Some(media_first), Some(f)) = (wanted.fn_media_first, now.fn_swap) {
+        check("Fn key swap".into(), set_fn_swap(dev, &f, media_first))?;
+    }
     Ok(failed)
 }
 
@@ -619,6 +853,17 @@ pub(crate) mod tests {
         pub thumb: [u8; 2],
         /// (cid, task, flags, group, group mask, remapped to, reporting flags)
         pub controls: Vec<(u16, u16, u16, u8, u8, u16, u8)>,
+        /// 0x2120: on or off.
+        pub hires_scrolling: u8,
+        /// 0x40A0 and 0x40A2: media keys first or not.
+        pub fn_state: u8,
+        /// 0x40A3: the same for each computer, and the computer the device is on (0x1814).
+        pub fn_hosts: [u8; 3],
+        pub host: u8,
+        /// A feature that answers every call with an error.
+        pub no_answer: Option<u16>,
+        /// How many times a control was asked about (0x1B04 functions 1 and 2).
+        pub control_reads: usize,
         pub sent: Vec<Vec<u8>>,
         /// The feature at each index: [`MX_MASTER_3S`] unless a test changes it.
         pub features: Vec<u16>,
@@ -650,6 +895,12 @@ pub(crate) mod tests {
                     (0x00C3, 0x00A9, 0x131, 4, 0x04, 0, 0x01),
                     (0x00C4, 0x00AA, 0x31, 4, 0x04, 0, 0),
                 ],
+                hires_scrolling: 0,
+                fn_state: 0,
+                fn_hosts: [0; 3],
+                host: 0,
+                no_answer: None,
+                control_reads: 0,
                 sent: Vec::new(),
                 features: MX_MASTER_3S.to_vec(),
             }
@@ -658,6 +909,12 @@ pub(crate) mod tests {
         pub(crate) fn answer(&mut self, request: &[u8]) -> Option<Vec<u8>> {
             let (index, function) = (request[2] as usize, request[3] >> 4);
             let p = &request[4..];
+            if self.no_answer.is_some_and(|id| self.features.get(index) == Some(&id)) {
+                return None;
+            }
+            if self.features.get(index) == Some(&0x1B04) && matches!(function, 1 | 2) {
+                self.control_reads += 1;
+            }
             let payload: Vec<u8> = match (self.features.get(index).copied()?, function) {
                 (0x0000, 0) => {
                     let id = u16::from_be_bytes([p[0], p[1]]);
@@ -718,7 +975,30 @@ pub(crate) mod tests {
                     }
                     p[..5].to_vec()
                 }
-                (0x1814, 0) => vec![3, 0, 0],
+                (0x1814, 0) => vec![3, self.host, 0],
+                (0x2120, 0) => vec![self.hires_scrolling, 8],
+                (0x2120, 1) => {
+                    self.sent.push(request.to_vec());
+                    self.hires_scrolling = p[0];
+                    vec![p[0]]
+                }
+                (0x40A0 | 0x40A2, 0) => vec![self.fn_state, 1],
+                (0x40A0 | 0x40A2, 1) => {
+                    self.sent.push(request.to_vec());
+                    self.fn_state = p[0];
+                    vec![p[0], 1]
+                }
+                // As the MX Keys S of Solaar's issue 2280: computer ff always answers 0, and a change sent to it is
+                // answered and ignored; each computer has its own state, by its number.
+                (0x40A3, function @ (0 | 1)) => {
+                    if function == 1 {
+                        self.sent.push(request.to_vec());
+                        if let Some(state) = self.fn_hosts.get_mut(p[0] as usize) {
+                            *state = p[1];
+                        }
+                    }
+                    vec![p[0], self.fn_hosts.get(p[0] as usize).copied().unwrap_or(0), 1, 1]
+                }
                 // Battery and DPI as the report read them: 80 %, charging; 1000 DPI.
                 (0x1004, 1) => vec![80, 0x08, 0x01, 0x01],
                 (0x2201, 2) => vec![0, self.dpi.to_be_bytes()[0], self.dpi.to_be_bytes()[1], 0x03, 0xE8],
@@ -784,6 +1064,26 @@ pub(crate) mod tests {
                 index == 0 || super::super::is_read_call(feature, function, &request[4..]),
                 "{feature:#06x} function {function}"
             );
+        }
+    }
+
+    /// `count` keys that only say what they are, as most of a keyboard's.
+    pub(crate) fn keys(count: u16) -> Vec<(u16, u16, u16, u8, u8, u16, u8)> {
+        (0..count).map(|i| (0x00C7 + i, 0x00A0 + i, 0x20, 0, 0, 0, 0)).collect()
+    }
+
+    #[test]
+    fn all_the_controls_of_a_large_keyboard_are_read_and_fit_a_test_report() {
+        // The MX Mechanical lists 41.
+        for (count, all) in [(41, true), (u16::from(MAX_CONTROLS), true), (u16::from(MAX_CONTROLS) + 1, false)] {
+            let mut keyboard = SimMouse::new();
+            keyboard.controls = keys(count);
+            let (mut dev, sim, _) = open(keyboard, true);
+            let read = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+            assert_eq!(read.read_errors.is_empty(), all, "{count}: {:?}", read.read_errors);
+            assert_eq!(read.controls.len(), if all { usize::from(count) } else { 0 });
+            assert_eq!(sim.lock().unwrap().control_reads, 2 * read.controls.len());
+            assert!(read.replies.join("; ").len() < 6_500, "{count}: {}", read.replies.join("; ").len());
         }
     }
 
@@ -994,5 +1294,64 @@ pub(crate) mod tests {
         set_diversion(&mut dev, 0x01a0, false, true).unwrap();
         let sent: Vec<_> = state.lock().unwrap().sent.iter().map(|s| s[2..9].to_vec()).collect();
         assert_eq!(sent, [vec![9, 0x3B, 0x01, 0xA0, 0x33, 0, 0], vec![9, 0x3B, 0x01, 0xA0, 0x22, 0, 0]]);
+    }
+
+    /// What the simulated keyboard lists, with `fn_feature` for its Fn key swap.
+    fn office_keyboard(fn_feature: u16) -> SimMouse {
+        SimMouse { features: vec![0x0000, 0x0001, 0x1814, fn_feature], ..SimMouse::new() }
+    }
+
+    #[test]
+    fn the_fn_keys_of_a_multi_computer_keyboard_are_read_and_set_for_the_computer_it_is_on() {
+        let keyboard = SimMouse { host: 2, fn_hosts: [0, 0, 1], ..office_keyboard(0x40A3) };
+        let features = keyboard.features.clone();
+        let (mut dev, sim, _) = open(keyboard, false);
+        let now = MouseControls::read(&mut dev, &features).unwrap().fn_swap.unwrap();
+        assert_eq!(now, FnSwap { media_first: true, feature: 0x40A3, host: Some(2) });
+        set_fn_swap(&mut dev, &now, false).unwrap();
+        set_fn_swap(&mut dev, &now, true).unwrap();
+        set_fn_swap(&mut dev, &now, false).unwrap();
+        assert_eq!(sim.lock().unwrap().fn_hosts, [0, 0, 0]);
+        let sent: Vec<_> = sim.lock().unwrap().sent.iter().map(|s| s[2..6].to_vec()).collect();
+        assert_eq!(sent, [[3, 0x1B, 2, 0], [3, 0x1B, 2, 1], [3, 0x1B, 2, 0]]);
+    }
+
+    #[test]
+    fn the_fn_keys_of_the_older_keyboards_have_one_state() {
+        for id in [0x40A0, 0x40A2] {
+            let keyboard = office_keyboard(id);
+            let features = keyboard.features.clone();
+            let (mut dev, sim, _) = open(keyboard, false);
+            let now = MouseControls::read(&mut dev, &features).unwrap().fn_swap.unwrap();
+            assert_eq!(now, FnSwap { media_first: false, feature: id, host: None });
+            set_fn_swap(&mut dev, &now, true).unwrap();
+            assert_eq!(sim.lock().unwrap().fn_state, 1);
+        }
+    }
+
+    #[test]
+    fn office_options_are_kept() {
+        let wanted = ControlChange::FnSwap { media_first: true }.into_wanted(ControlsWanted::default());
+        assert_eq!(wanted.fn_media_first, Some(true));
+        let wanted = ControlChange::HiresScrolling { on: false }.into_wanted(wanted);
+        assert_eq!(wanted.hires_scrolling, Some(false));
+        assert!(!wanted.is_empty());
+        // The page sends them by these names.
+        let c: ControlChange = serde_json::from_str(r#"{"kind":"fn_swap","media_first":true}"#).unwrap();
+        assert_eq!(c, ControlChange::FnSwap { media_first: true });
+        let c: ControlChange = serde_json::from_str(r#"{"kind":"hires_scrolling","on":true}"#).unwrap();
+        assert_eq!(c, ControlChange::HiresScrolling { on: true });
+        // Settings saved before these options still load.
+        let old: ControlsWanted = serde_json::from_str(r#"{"high_resolution":true}"#).unwrap();
+        assert_eq!((old.fn_media_first, old.hires_scrolling), (None, None));
+        // own() carries what was read.
+        let now = MouseControls {
+            hires_scrolling: Some(true),
+            fn_swap: Some(FnSwap { media_first: false, feature: feature::K375S_FN_INVERSION, host: Some(0) }),
+            ..Default::default()
+        };
+        let own = own(&now);
+        assert_eq!((own.hires_scrolling, own.fn_media_first), (Some(true), Some(false)));
+        assert!(any(&[feature::NEW_FN_INVERSION]) && any(&[feature::HIRES_SCROLLING]));
     }
 }

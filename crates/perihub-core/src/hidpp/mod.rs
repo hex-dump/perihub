@@ -82,7 +82,17 @@ pub mod feature {
     /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
     pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
     pub const HIRES_WHEEL: u16 = 0x2121;
+    /// The older high-resolution scrolling switch of office mice (on or off).
+    pub const HIRES_SCROLLING: u16 = 0x2120;
+    /// The Fn key swap of office keyboards (F1–F12 first or media keys first).
+    pub const FN_INVERSION: u16 = 0x40A0;
+    pub const NEW_FN_INVERSION: u16 = 0x40A2;
+    pub const K375S_FN_INVERSION: u16 = 0x40A3;
     pub const THUMBWHEEL: u16 = 0x2150;
+    /// The wheel of older office mice: what kind it is, its ratchets and lines. Only read.
+    pub const VERTICAL_SCROLLING: u16 = 0x2100;
+    /// The sensor resolution of older office mice, which have no 0x2201. Only read.
+    pub const MOUSE_POINTER: u16 = 0x2200;
 }
 
 /// Opens the device's HID connection again (see [`HidppDevice::reopen_with`]).
@@ -142,6 +152,12 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
+    feature::HIRES_SCROLLING,
+    feature::FN_INVERSION,
+    feature::NEW_FN_INVERSION,
+    feature::K375S_FN_INVERSION,
+    feature::VERTICAL_SCROLLING,
+    feature::MOUSE_POINTER,
 ];
 
 /// The only (feature, function) pairs allowed on a read-only device: they read state and
@@ -220,6 +236,15 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 0),
     (feature::REPROG_CONTROLS_V4, 1),
     (feature::REPROG_CONTROLS_V4, 2),
+    // The older high-resolution scrolling switch and the Fn key swap of the office devices: function 0 reads them
+    // (0x40A3 asks with the number of the computer).
+    (feature::HIRES_SCROLLING, 0),
+    (feature::FN_INVERSION, 0),
+    (feature::NEW_FN_INVERSION, 0),
+    (feature::K375S_FN_INVERSION, 0),
+    // Function 0 of the older office mice's wheel and pointer (docs/protocols/logitech-mouse-controls.md).
+    (feature::VERTICAL_SCROLLING, 0),
+    (feature::MOUSE_POINTER, 0),
 ];
 
 /// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
@@ -319,6 +344,24 @@ pub(crate) fn is_read_request(feature: u16, function: u8, params: &[u8]) -> bool
 
 /// Mouse memory sectors reserved for the factory profiles (read-only).
 pub const ROM_SECTOR_BASE: u16 = 0x0100;
+
+/// 0x2200 function 0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PointerInfo {
+    /// The sensor's resolution in DPI (bytes 0 and 1).
+    pub dpi: u16,
+    /// The answer's first three bytes as they came, for test reports: byte 2 holds flags.
+    pub reply: String,
+}
+
+/// 0x2100 function 0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ScrollingInfo {
+    pub ratchets_per_turn: u8,
+    pub lines_per_step: u8,
+    /// The answer's first three bytes as they came, for test reports: byte 0 is the kind of wheel.
+    pub reply: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DpiCapabilities {
@@ -673,6 +716,13 @@ fn wireless_id_from_device_info(r: &[u8; 16]) -> Option<u16> {
     Some(u16::from_be_bytes([r[at], r[at + 1]]))
 }
 
+/// 0x0003 function 0: the unit id, which tells one unit from another of the same model and is the same on its cable,
+/// behind a receiver and over Bluetooth. `None` when the device has none (all 00 or FF).
+pub(crate) fn unit_id_from_device_info(r: &[u8; 16]) -> Option<[u8; 4]> {
+    let unit = [r[1], r[2], r[3], r[4]];
+    (unit != [0; 4] && unit != [0xFF; 4]).then_some(unit)
+}
+
 /// `error`, or [`Error::InUse`] if it says that the device does not answer and `other_program` is set (see
 /// [`HidppDevice::other_program_flag`]).
 pub fn in_use_or(error: Error, other_program: &std::sync::atomic::AtomicBool) -> Error {
@@ -788,6 +838,8 @@ pub struct HidppDevice {
     trace_until: Option<Instant>,
     /// When the device last answered a request (an error it sends back counts: it answered).
     last_answer: Option<Instant>,
+    /// The last request, if it failed (see [`Self::failed_request`]).
+    failed_request: Option<String>,
     /// Over Bluetooth: set when something showed that another program has the device (see
     /// [`Self::other_program_flag`]).
     other_program: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -871,6 +923,7 @@ impl HidppDevice {
             bus,
             trace_until: None,
             last_answer: None,
+            failed_request: None,
             other_program: Default::default(),
         };
         let (major, _) = device.protocol_version().map_err(|e| device.in_use_or(e))?;
@@ -966,6 +1019,12 @@ impl HidppDevice {
         self.last_answer.map(|at| at.elapsed())
     }
 
+    /// The last request sent, if it got an error or no answer: "0x8100 function 5", for the message of a mouse that
+    /// could not be opened. `None` once a later request was answered.
+    pub fn failed_request(&self) -> Option<&str> {
+        self.failed_request.as_deref()
+    }
+
     /// The feature at `index`, for the log: its number, or the index if PeriHub did not look it up.
     fn feature_at(&self, index: u8) -> String {
         if index == 0 {
@@ -1041,6 +1100,11 @@ impl HidppDevice {
         if matches!(result, Ok(_) | Err(Error::Hidpp(_))) {
             self.last_answer = Some(Instant::now());
         }
+        self.failed_request = result.is_err().then(|| match (index, function, params) {
+            // The root feature: which feature PeriHub was looking for.
+            (0, 0, &[hi, lo, ..]) => format!("0x0000 function 0, looking up 0x{hi:02x}{lo:02x}"),
+            _ => format!("{} function {function}", self.feature_at(index)),
+        });
         if self.tracing_requests() {
             let outcome = match &result {
                 Ok(_) => "answered".to_string(),
@@ -1350,9 +1414,14 @@ impl HidppDevice {
     }
 
     pub fn firmware(&mut self) -> Result<Vec<FirmwareEntity>> {
-        let count = self.call(feature::DEVICE_INFO, 0, &[])?[0];
+        let info = self.device_info()?;
+        self.firmware_of(&info)
+    }
+
+    /// The firmware entities `info`, the answer of [`Self::device_info`], counts.
+    pub fn firmware_of(&mut self, info: &[u8; 16]) -> Result<Vec<FirmwareEntity>> {
         let mut out = Vec::new();
-        for entity in 0..count {
+        for entity in 0..info[0] {
             let r = self.call(feature::DEVICE_INFO, 1, &[entity])?;
             if let Some(entity) = firmware_entity(&r) {
                 out.push(entity);
@@ -1407,6 +1476,18 @@ impl HidppDevice {
     /// codes a tester confirmed are named (see [`crate::kblayout::logitech`]).
     pub fn keyboard_layout_code(&mut self) -> Result<u8> {
         Ok(self.call(feature::KEYBOARD_LAYOUT, 0, &[])?[0])
+    }
+
+    // ---- 0x2200 pointer and 0x2100 vertical scrolling (read only) ----
+
+    pub fn pointer_info(&mut self) -> Result<PointerInfo> {
+        let r = self.call(feature::MOUSE_POINTER, 0, &[])?;
+        Ok(PointerInfo { dpi: u16::from_be_bytes([r[0], r[1]]), reply: crate::peripheral::hex(&r[..3]) })
+    }
+
+    pub fn scrolling_info(&mut self) -> Result<ScrollingInfo> {
+        let r = self.call(feature::VERTICAL_SCROLLING, 0, &[])?;
+        Ok(ScrollingInfo { ratchets_per_turn: r[1], lines_per_step: r[2], reply: crate::peripheral::hex(&r[..3]) })
     }
 
     // ---- 0x8060 polling rate ----

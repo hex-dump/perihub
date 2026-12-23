@@ -206,7 +206,9 @@ logi-ghub-linux), and a key never written shows white: PeriHub always sends ever
 Function 0, no parameters: byte 0 is the layout. Solaar reads 1 as ANSI; 2, 5, 8, 0x0b, 0x0d–0x0f, 0x16, 0x1d,
 0x21, 0x24 as ISO; 3 and 7 as ISO QWERTZ; 4 as ISO AZERTY; 9 and 0x3e as JIS. Real keyboards disagree with that table
 for 4: they answered 1 = US ANSI (PRO K/DA, issue #40), 4 = German ISO, QWERTZ (G915 X LS, issue #30) and
-5 = French ISO, AZERTY (G915 X LS TKL, issue #152). PeriHub names only these three codes.
+5 = French ISO, AZERTY (G915 X LS TKL, issue #152), 0x37 = Slovenian / Croatian with a two-row Enter and a wide left
+Shift (G PRO on its cable, issue #393; see [keyboard-layouts.md](keyboard-layouts.md)). PeriHub names only these four
+codes.
 
 ## What a G915 X LS answered (issue #30, 2026-11-15, Windows, through its c547 receiver)
 
@@ -231,10 +233,16 @@ breathing is colour, sync and period, 7691 ms; `dc e1 00 1e` for the wave is six
 in logi-ghub-linux reports the same. With G HUB closed the keys went back to the keyboard's own effect (a fixed colour)
 at the brightness set before.
 
+**The G915 X on its cable** (`046d:c359`, issue #476, 2026-12-23, Windows, firmware U1 68.00.0007) lists the same
+lighting features and answers the same: 8040 0, every 8071 0 reply (zones, effects, capabilities) and the three pages of
+8081 0. Three things differ: its startup effect is on (`00 00 01 01 …`), it turns off 300 s after dimming
+(`3c 01 2c`), and `4540` answers `01` (US ANSI). PeriHub drives its lights as those of the G915 X LS; nobody has tried
+that on one yet.
+
 ## What a G515 LS TKL answered (issue #253, 2026-12-10, Windows, through its c547 receiver)
 
-The G515 LS TKL (wireless id `40b4`; OpenRGB's list of Logitech ids, GPL-2.0, facts only, gives `046d:c355` for it on its
-cable and `40b4` behind a LIGHTSPEED receiver) lists the same features as the G915 X LS: 8071 v4, 8081 v0, 8040 v0, 8101 v0,
+The G515 LS TKL (wireless id `40b4`; its answer to `0x0003` function 0 names `b389` over Bluetooth Low Energy, `40b4`
+behind a receiver and `c355` on its cable, the last two also in OpenRGB's list of Logitech ids, GPL-2.0, facts only) lists the same features as the G915 X LS: 8071 v4, 8081 v0, 8040 v0, 8101 v0,
 4523 v1, 4540 v1, 1b05 v1, 1b10 v0, 8051 v0, and no 0x8010, 0x8020, 0x8030 or onboard profiles, so it has no G keys. The test
 report is kept as `tests/fixtures/transcripts/logitech-g515-ls-tkl-receiver.json`.
 
@@ -263,7 +271,8 @@ No warranty box (asked once per model, with its own words) and with the 15-secon
 - **Startup (capability 0x0001) and shutdown (0x0040) effect**: function 3 with `01`, the capability (two bytes, big-endian),
   `01` on or `02` off, and two colours (6 bytes), the layout of "Table 13" of the specification. Read back with function 3
   and `00`. A disabled effect is compared by its state only.
-- **Light timers**: function 7 with `01`, the flags (`00 00`: none are defined, and PeriHub refuses to write timers whose
+- **Light timers** (not offered when the keyboard answers 0, which is no timer and could not be written back):
+  function 7 with `01`, the flags (`00 00`: none are defined, and PeriHub refuses to write timers whose
   flags are not zero), the seconds before dimming and the seconds from dimming to off, big-endian, `ffff` for never. The two
   timers are written together, so PeriHub reads them first and sends the one the user did not change as it was. Read back
   with function 7 and `00`.
@@ -364,9 +373,9 @@ zone is not confirmed yet.
 ## The G815 on its cable (issue #212)
 
 The Logitech G815 (`046d:c33f`, USB cable only) is listed by libratbag (`data/devices/logitech-g815.device`, MIT: a
-HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). No test report or capture of one has reached
-PeriHub yet: everything below comes from the commands g810-led (GPL-3.0, facts only; it drives the G815 as its
-`g815` model, `src/classes/Keyboard.cpp`) sends, over interface 1 of the keyboard. They are the same features as the
+HID++ 2.0 keyboard, no device index of its own, so PeriHub asks at `ff`). The Linux report in #212 confirms the interfaces.
+The commands below come from g810-led (GPL-3.0, facts only), which drives its `g815` model over
+interface 1 of the keyboard. They are the same features as the
 G915's, so PeriHub gives the G815 what it gives the G915, as experimental, with the same cautions:
 
 | What g810-led sends (long report `11 ff`) | Feature | Meaning |
@@ -380,18 +389,32 @@ G915's, so PeriHub gives the G815 what it gives the G915, as experimental, with 
 The effect order is the G915's own list (see above), so the layouts and ids PeriHub keeps for the G915 (`0x03`, `0x04`
 and `0x0b` for the cycle, the wave and the ripple) are the ones it expects. The feature indexes are those g810-led
 addresses; PeriHub never assumes them and asks the keyboard for them (root function 0). The tests simulate a G815 at
-exactly those indexes. What the real keyboard lists is not known: any zone or effect it does not list is simply not
+exactly those indexes; what one real keyboard lists is below. Any zone or effect a keyboard does not list is simply not
 offered, and an answer that does not look as documented leaves the keyboard read-only with the reason.
 
-Open points, for a test report to settle: the version of 0x8071 and 0x8081 it lists, the number of M keys (a G815 has
-M1–M3 and MR, five G keys), whether the claim `01 03 06` is accepted as `01 03 03` is, whether `0x8040` brightness is
-there, and what exactly its interface 1 holds. A public Linux log of a G815 shows a keyboard input device on that interface
-(see logitech-usb-hidpp.md), so the typing shares its hidraw node: PeriHub keeps it closed on Linux, as for the PRO
-K/DA, and opens the HID++ collection only on Windows, where it has a path of its own. Linux can only open it with a
-change that tells the HID++ collection from the typing, which needs the descriptor: the test report of a device on its
-own connection therefore carries the report descriptor of each of its interfaces, read from sysfs without opening
-anything.
+Open point, for a test report to settle: whether the claim `01 03 06` is accepted as `01 03 03` is (the versions, the M
+keys and the brightness are answered below). The [Linux descriptor](logitech-usb-hidpp.md) confirms typing on interface 1. PeriHub keeps
+that node closed on Linux, as for the PRO K/DA. On Windows the HID++ collection has its own path.
 
 What a G815 listed to Solaar (issue pwr-Solaar/Solaar#2968, the user's `solaar config` output, facts only): onboard
 profiles (3), two LED zones (logo and primary), brightness control, per-key lighting with G1–G5 and the logo, G key
 diversion, M1–M3 LEDs and the MR LED. That is what PeriHub drives here.
+
+### What a G815 answered (issue #212, 2026-12-22, Windows, on its cable)
+
+PeriHub 0.17.0, firmware U1 31.02.0018 and BOT 84.00.0003, HID++ 4.2 at index `ff`. Reads only: no change was tried.
+
+| Call | Reply or reading | Compared with the above |
+|---|---|---|
+| features | 0x8010, 0x8020, 0x8030, 0x8040, 0x8071 v0, 0x8081 v2, 0x8100 | the features of g810-led's table are there |
+| 8040 0 | `00 64 05 03` | maximum 100, 5 levels |
+| 8071 0 `00 ff 00`, `01 ff 00` | zone 0 location 2 (logo), 4 effects; zone 1 location 1 (keys), 7 effects | g810-led's zone order |
+| 8071 effects | logo: off, 0x01, 0x03, 0x0a; keys: off, 0x01, 0x0a, 0x03, 0x04, 0x0b, 0x0c | g810-led's effect indexes; 0x0c is not offered |
+| 8071 3 `00 00 01`, `00 00 40` | error 2 (invalid argument) | no startup or shutdown effect, as the G915 of issue #157 |
+| 8071 7 `00` | all zeros | no light timers: PeriHub neither shows nor saves them, and uses its own 270 s from dimming to off |
+| 8081 0 pages 0–2 | 122 keys: 1–111, 153, 155–158, 180–184 (G1–G5), 210 (logo) | |
+| 8010 | 5 G keys, 3 M keys, MR | answers the open point above |
+| 8100 | profile format 4, 16 sectors of 256 bytes, 3 profiles, mode 1 (its own) | |
+| 4540 0 | `04` | the code of a German G915 X LS; the system layout on Linux was German. The owner was not asked the shape |
+
+Still open: whether the claim `01 03 06`, host mode, the effects, the colours per key and the G keys work on it.

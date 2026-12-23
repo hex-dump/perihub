@@ -19,6 +19,7 @@
                 <li><a href="#facts">Facts</a></li>
                 <li><a href="#tested">What is tested</a></li>
                 <li><a href="#different">What is different</a></li>
+                <li><a href="#field-reports">Field reports</a></li>
                 <li><a href="#pictures">Pictures</a></li>
                 <li><a href="#author">Contact</a></li>
               </ul>
@@ -88,7 +89,7 @@
           </dd></div>
           <div><dt>Account and data</dt><dd>No account required, no ads, no telemetry. The <a href="privacy.html">privacy policy</a> says what the site and the app handle.</dd></div>
           <div><dt>Built with</dt><dd>Rust, Tauri and Svelte.</dd></div>
-          <div><dt>Website</dt><dd><a href="./">hex-dump.github.io/perihub</a></dd></div>
+          <div><dt>Website</dt><dd><a href="./">perihub.eu</a> · <a href="tools.html">Browser tools</a></dd></div>
         </dl>
       </div>
     </section>
@@ -136,38 +137,53 @@
       </div>
     </section>
 
+    <section class="section" id="field-reports">
+      <div class="wrap capabilities">
+        <h2>What mouse owners found</h2>
+        <div>
+          <p><a href="field-reports.html">Compare the G305, G604 and SCIMITAR RGB reports</a> with the original measurements and the limits of each test.</p>
+          <h3>Undo on the original SCIMITAR RGB</h3>
+          <p>On Windows, a <a href="https://github.com/hex-dump/perihub/issues/320">SCIMITAR RGB owner</a> read back 900 DPI after a write. Both restore and timed undo returned the mouse to 800 DPI. The test did not cover unplugging it.</p>
+          <h3>A G604 without its receiver</h3>
+          <p>A Windows user <a href="https://github.com/hex-dump/perihub/issues/43">tested a G604 over Bluetooth</a>. The mouse accepted all 72 writes in that test. Saving remains experimental. The <a href="devices/logitech-g604.html#setup">Bluetooth connection</a> tops out at about 133 Hz even if the profile says 1000 Hz.</p>
+          <h3>Why a G305 profile could fail to save</h3>
+          <p>A <a href="https://github.com/hex-dump/perihub/issues/363">G305 report</a> exposed a mismatch. The receiver listed an 8 ms interval while the profile already stored 1 ms. <a href="https://github.com/hex-dump/perihub/releases/tag/v0.16.0">PeriHub 0.16.0</a> added handling for that mismatch and unused macro storage. On Windows, the owner passed all five save checks through the receiver with PeriHub 0.17.0, including undo and reconnecting the mouse. That version still labels wireless saves experimental. <a href="https://github.com/hex-dump/perihub/pull/435">PR #435 records the G305 as tested in builds that include the change.</a></p>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="pictures">
       <div class="wrap">
         <h2>Pictures</h2>
-        <p class="sec-intro">Screenshots of PeriHub's own interface, drawn with sample devices. Each link opens the full-size PNG. You may use them, and the logo, in articles and videos about PeriHub.</p>
+        <p class="sec-intro">Screenshots of PeriHub's own interface, drawn with simulated sample devices (SteelSeries Apex 3 TKL and Logitech G502 HERO), not live captures of every supported model. Download the full-size PNGs locally or open the originals on the <code>assets</code> branch. You may use them, and the logo, in articles and videos about PeriHub.</p>
         <div class="press-shots">
           <figure class="press-shot">
-            <img src="screenshots/hero.png" width="1500" height="990" loading="lazy" alt="The lit keyboard of a SteelSeries Apex 3 TKL, with the profiles and DPI levels of a Logitech G502 HERO in front of it">
-            <figcaption><span>Keyboard and mouse together</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png">PNG, 1500 × 990</a></figcaption>
+            <img src="screenshots/hero.png" width="1500" height="990" loading="lazy" alt="Simulated interface preview showing the lit keyboard of a SteelSeries Apex 3 TKL with the profiles and DPI levels of a Logitech G502 HERO">
+            <figcaption><span>Keyboard and mouse together (simulated)</span> <span class="press-files"><a href="screenshots/hero.png" download="perihub-hero.png">Download PNG, 1500 × 990</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
-            <img src="screenshots/keyboard-lighting.png" width="1160" height="780" loading="lazy" alt="The keyboard lighting page, with the drawn keyboard showing the wave effect">
-            <figcaption><span>Keyboard lighting</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-lighting.png">PNG, 1160 × 780</a></figcaption>
+            <img src="screenshots/keyboard-lighting.png" width="1160" height="780" loading="lazy" alt="Simulated keyboard lighting page showing the wave effect">
+            <figcaption><span>Keyboard lighting (simulated)</span> <span class="press-files"><a href="screenshots/keyboard-lighting.png" download="perihub-keyboard-lighting.png">Download PNG, 1160 × 780</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-lighting.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
-            <img src="screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="The key remapping page of the keyboard">
-            <figcaption><span>Key remapping</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-keys.png">PNG, 1160 × 780</a></figcaption>
+            <img src="screenshots/keyboard-keys.png" width="1160" height="780" loading="lazy" alt="Simulated key remapping page of the keyboard">
+            <figcaption><span>Key remapping (simulated)</span> <span class="press-files"><a href="screenshots/keyboard-keys.png" download="perihub-keyboard-keys.png">Download PNG, 1160 × 780</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/keyboard-keys.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
-            <img src="screenshots/mouse-dpi.png" width="1160" height="780" loading="lazy" alt="The DPI levels and polling rate of a mouse profile">
-            <figcaption><span>DPI and polling rate</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-dpi.png">PNG, 1160 × 780</a></figcaption>
+            <img src="screenshots/mouse-dpi.png" width="1160" height="780" loading="lazy" alt="Simulated DPI levels and polling rate of a mouse profile">
+            <figcaption><span>DPI and polling rate (simulated)</span> <span class="press-files"><a href="screenshots/mouse-dpi.png" download="perihub-mouse-dpi.png">Download PNG, 1160 × 780</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-dpi.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
-            <img src="screenshots/mouse-buttons.png" width="1160" height="780" loading="lazy" alt="The buttons of a mouse profile and what each one does">
-            <figcaption><span>Mouse buttons</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-buttons.png">PNG, 1160 × 780</a></figcaption>
+            <img src="screenshots/mouse-buttons.png" width="1160" height="780" loading="lazy" alt="Simulated buttons of a mouse profile and what each one does">
+            <figcaption><span>Mouse buttons (simulated)</span> <span class="press-files"><a href="screenshots/mouse-buttons.png" download="perihub-mouse-buttons.png">Download PNG, 1160 × 780</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-buttons.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
-            <img src="screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="The lighting of a mouse profile">
-            <figcaption><span>Mouse lighting</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-lighting.png">PNG, 1160 × 780</a></figcaption>
+            <img src="screenshots/mouse-lighting.png" width="1160" height="780" loading="lazy" alt="Simulated lighting of a mouse profile">
+            <figcaption><span>Mouse lighting (simulated)</span> <span class="press-files"><a href="screenshots/mouse-lighting.png" download="perihub-mouse-lighting.png">Download PNG, 1160 × 780</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/mouse-lighting.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot">
             <img src="social-preview.png" width="1280" height="640" loading="lazy" alt="PeriHub banner with the app and its name">
-            <figcaption><span>Banner</span> <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/social-preview.png">PNG, 1280 × 640</a></figcaption>
+            <figcaption><span>Banner (simulated)</span> <span class="press-files"><a href="social-preview.png" download="perihub-banner.png">Download PNG, 1280 × 640</a> · <a href="https://raw.githubusercontent.com/hex-dump/perihub/assets/social-preview.png">assets branch</a></span></figcaption>
           </figure>
           <figure class="press-shot press-logo">
             <div class="logo-tile"><img src="press/perihub-logo.svg" width="160" height="160" alt="PeriHub logo"></div>

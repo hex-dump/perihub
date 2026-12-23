@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PeriHub | Mouse and keyboard settings for Windows and Linux</title>
   <meta name="description" content="Check your model or USB ID, then set mouse DPI, buttons and keyboard lighting on Windows or Linux. Free and open source. No account required.">
-  <link rel="canonical" href="https://hex-dump.github.io/perihub/">
+  <link rel="canonical" href="https://perihub.eu/">
   <meta name="google-site-verification" content="KVLvAEzYk0dIyE8OSqlv4WGCeTM5UA_0ox9jzblj8tQ">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
@@ -14,18 +14,29 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="PeriHub: one app for gaming mice and keyboards">
   <meta property="og:description" content="Open source, for Windows and Linux, instead of G HUB, GG, iCUE and Synapse. No account required, no telemetry.">
-  <meta property="og:url" content="https://hex-dump.github.io/perihub/">
-  <meta property="og:image" content="https://hex-dump.github.io/perihub/social-preview.png?v=3">
+  <meta property="og:url" content="https://perihub.eu/">
+  <meta property="og:image" content="https://perihub.eu/social-preview.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
+  <script src="usb-id.js" defer></script>
   <script src="main.js" defer></script>
+  <!-- The name Google shows above the results of the whole site: read only on the home page, at the root of the domain. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "PeriHub",
+    "alternateName": "perihub.eu",
+    "url": "https://perihub.eu/"
+  }
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PeriHub",
     "description": "Free, open-source app to configure gaming keyboards and mice on Windows and Linux, instead of SteelSeries GG, Logitech G HUB, Corsair iCUE and Razer Synapse.",
-    "url": "https://hex-dump.github.io/perihub/",
-    "image": "https://hex-dump.github.io/perihub/social-preview.png?v=3",
+    "url": "https://perihub.eu/",
+    "image": "https://perihub.eu/social-preview.png?v=3",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11, Linux",
     "softwareVersion": "%%VERSION%%",
@@ -64,6 +75,7 @@
         <ul id="site-menu" class="site-menu" popover>
           <li><a href="#features">Features</a></li>
           <li><a href="#devices">Devices</a></li>
+          <li><a href="tools.html">Tools</a></li>
           <li><a href="help-test.html">Help test</a></li>
           <li><a href="#download">Download</a></li>
           <li><a href="#support">Support</a></li>
@@ -79,9 +91,9 @@
         <div class="hero-text">
           <p class="eyebrow">Free and open source · Windows and Linux</p>
           <h1>One app for gaming mice and keyboards across brands</h1>
-          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized</a>.</p>
-          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized</a>.</p>
-          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands are recognized</a>.</p>
+          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands are recognized</a>.</p>
+          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands are recognized</a>.</p>
+          <p class="lead">Instead of <b>G HUB</b>, <b>GG</b>, <b>iCUE</b> and <b>Synapse</b>: lighting, DPI, buttons, key remapping and macros, on Windows and Linux. No account, no telemetry. <a href="#devices"><!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands are recognized</a>.</p>
 
           <div class="get" id="get">
             <div class="buttons os-buttons">
@@ -142,7 +154,7 @@
         <img class="desk" src="desk.webp" width="1536" height="1024" fetchpriority="high" alt="">
       </div>
       <div class="wrap coverage">
-        <span><!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands</span>
+        <span><!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands</span>
         <a href="#devices">Browse devices <span aria-hidden="true">↗</span></a>
       </div>
     </section>
@@ -179,10 +191,10 @@
         <div class="section-head">
           <p class="kicker">Compatibility</p>
           <h2>Devices</h2>
-          <p class="lead">PeriHub recognizes <!-- generated: count all -->363<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count experimental -->249<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
-          <p class="lead">PeriHub recognizes <!-- generated: count all -->363<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->15<!-- end generated --> brands. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count experimental -->249<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
-          <p class="lead">PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus the <!-- generated: count receiver -->9<!-- end generated --> wireless receivers some of them connect through. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count mouse:experimental+keyboard:experimental -->240<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
-          <p class="lead">PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus the <!-- generated: count receiver -->9<!-- end generated --> wireless receivers some of them connect through. <!-- generated: count supported -->16<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count mouse:experimental+keyboard:experimental -->240<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
+          <p class="lead">PeriHub recognizes <!-- generated: count all -->418<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->18<!-- end generated --> brands. <!-- generated: count supported -->19<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count experimental -->296<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
+          <p class="lead">PeriHub recognizes <!-- generated: count all -->418<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->18<!-- end generated --> brands. <!-- generated: count supported -->19<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count experimental -->296<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
+          <p class="lead">PeriHub recognizes <!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands, plus the <!-- generated: count receiver -->10<!-- end generated --> wireless receivers some of them connect through. <!-- generated: count supported -->19<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
+          <p class="lead">PeriHub recognizes <!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands, plus the <!-- generated: count receiver -->10<!-- end generated --> wireless receivers some of them connect through. <!-- generated: count supported -->19<!-- end generated --> are tested on real hardware, with the Logitech G mice whose memory format was tested; on <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> more, settings can already be changed as an experimental feature, until someone with one sends a report. PeriHub talks only to the devices on this page.</p>
           <h2>Find your device</h2>
         </div>
 
@@ -194,7 +206,7 @@
         </div>
 
         <div class="catalogue">
-          <p class="small catalogue-summary">PeriHub recognizes <!-- generated: count mouse+keyboard -->354<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->15<!-- end generated --> brands, plus the <!-- generated: count receiver -->9<!-- end generated --> wireless receivers. <!-- generated: count supported -->16<!-- end generated --> models have hardware confirmation. Logitech G mice can also qualify by memory format. Another <!-- generated: count mouse:experimental+keyboard:experimental -->240<!-- end generated --> mice and keyboards allow experimental changes.</p>
+          <p class="small catalogue-summary">PeriHub recognizes <!-- generated: count mouse+keyboard -->408<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands, plus the <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->19<!-- end generated --> models have hardware confirmation. Logitech G mice can also qualify by memory format. Another <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> mice and keyboards allow experimental changes.</p>
           <div class="level-group" data-group="ok">
             <div class="level-head">
               <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
@@ -216,7 +228,7 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">Corsair</span><span class="brand-peek">SCIMITAR ELITE WIRELESS SE, SCIMITAR RGB</span></summary>
+                <summary><span class="brand-name">Corsair</span><span class="brand-peek">SCIMITAR ELITE WIRELESS SE, SCIMITAR RGB, HARPOON RGB</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Corsair, supported</caption>
@@ -228,6 +240,10 @@
                       <tr class="dev" data-models="SCIMITAR RGB" data-keys="scimitar rgb mouse corsair">
                         <th scope="row"><span class="dev-name"><!-- generated: link SCIMITAR RGB --><a href="devices/corsair-scimitar-rgb.html">SCIMITAR RGB</a><!-- end generated --></span><span class="dev-sub">Mouse</span></th>
                         <td><span class="dev-does">Onboard DPI stages, including read-back, restoration and timed undo, tested on Windows. Reconnect persistence was not tested. Five-zone lighting is available but not confirmed by that test.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                      <tr class="dev" data-models="HARPOON RGB" data-keys="harpoon rgb mouse corsair">
+                        <th scope="row"><span class="dev-name"><!-- generated: link HARPOON RGB --><a href="devices/corsair-harpoon-rgb.html">HARPOON RGB</a><!-- end generated --></span><span class="dev-sub">Mouse</span></th>
+                        <td><span class="dev-does">Firmware, polling rate and the DPI settings of the mouse's own memory, checked on a real mouse on Windows. Nothing is changed.</span><span class="dev-match" hidden></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -274,7 +290,7 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">Razer</span><span class="brand-peek">Naga Trinity, DeathAdder Chroma, DeathAdder V3 Pro (Wired), DeathAdder Essential (2021), DeathAdder V3 Pro (Wireless)</span></summary>
+                <summary><span class="brand-name">Razer</span><span class="brand-peek">Naga Trinity, DeathAdder Chroma, DeathAdder V3 Pro (Wired), DeathAdder Essential (2021), DeathAdder V3 Pro (Wireless), Tartarus V2, Huntsman V2 Tenkeyless</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Razer, supported</caption>
@@ -298,6 +314,14 @@
                       <tr class="dev" data-models="DeathAdder V3 Pro (Wireless)" data-keys="deathadder v3 pro (wireless) mouse razer">
                         <th scope="row"><span class="dev-name"><!-- generated: link DeathAdder V3 Pro (Wireless) --><a href="devices/razer-deathadder-v3-pro-wireless.html">DeathAdder V3 Pro (Wireless)</a><!-- end generated --></span><span class="dev-sub">Mouse</span></th>
                         <td><span class="dev-does">DPI write/read-back, restoration and timed undo tested on Windows through its own dongle (1532:00b7). Other receiver IDs and reconnect persistence were not tested.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                      <tr class="dev" data-models="Tartarus V2" data-keys="tartarus v2 keyboard razer">
+                        <th scope="row"><span class="dev-name"><!-- generated: link Tartarus V2 --><a href="devices/razer-tartarus-v2.html">Tartarus V2</a><!-- end generated --></span><span class="dev-sub">Keypad, on its cable</span></th>
+                        <td><span class="dev-does">Brightness changed, read back and restored on a real keypad, on Windows. That keypad refused game mode and the macro light; one colour, not saved, was not part of the test.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                      <tr class="dev" data-models="Huntsman V2 Tenkeyless" data-keys="huntsman v2 tenkeyless keyboard razer">
+                        <th scope="row"><span class="dev-name"><!-- generated: link Huntsman V2 Tenkeyless --><a href="devices/razer-huntsman-v2-tenkeyless.html">Huntsman V2 Tenkeyless</a><!-- end generated --></span><span class="dev-sub">Keyboard</span></th>
+                        <td><span class="dev-does">Tested on a real keyboard.</span><span class="dev-match" hidden></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -334,16 +358,16 @@
             </div>
             <div class="brand-rows">
               <details class="brand-row">
-                <summary><span class="brand-name">ASUS</span><span class="brand-peek"><!-- generated: count asus -->21<!-- end generated --> ROG and TUF mice</span></summary>
+                <summary><span class="brand-name">ASUS</span><span class="brand-peek"><!-- generated: count asus -->33<!-- end generated --> ROG and TUF mice</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">ASUS, experimental</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="ASUS:experimental" data-models="ROG GX860 Buzzard|ROG Chakram Core|ROG Chakram|ROG Chakram X|ROG Gladius II|ROG Gladius II Origin|ROG Gladius II Origin PNK LTD|ROG Harpe Wireless|ROG Keris|ROG Keris Wireless AimPoint|ROG Keris Wireless|ROG Pugio|ROG Spatha X|ROG Strix Carry|ROG Strix Impact II|ROG Strix Impact II Wireless|ROG Strix Impact III|ROG Strix Impact|TUF Gaming M3 Gen II|TUF Gaming M4 Air|TUF Gaming Mini WL Mouse Miku" data-keys="">
-                        <th scope="row"><span class="dev-name"><!-- generated: count asus -->21<!-- end generated --> ROG and TUF mice</span><span class="dev-sub">Chakram, Gladius II, Keris, Spatha X, Strix Impact, TUF Gaming M3 and more, with a cable or their own receiver</span></th>
+                      <tr class="dev" data-catalog="ASUS:experimental" data-models="ROG GX860 Buzzard|ROG Chakram Core|ROG Chakram|ROG Chakram X|ROG Gladius II|ROG Gladius II Origin|ROG Gladius II Origin PNK LTD|ROG Harpe Wireless|ROG Gladius III Wireless AimPoint|ROG Harpe Ace Mini|ROG Keris|ROG Keris Wireless AimPoint|ROG Keris Wireless|ROG Pugio|ROG Spatha X|ROG Strix Carry|ROG Strix Impact II|ROG Strix Impact II Wireless|ROG Strix Impact III|ROG Strix Impact|ROG Gladius II Origin COD|ROG Strix Impact II Electro Punk|ROG Strix Impact II Moonlight White|ROG Gladius II Core|ROG Gladius III|ROG Gladius III Wireless|ROG Gladius II Wireless|ROG Pugio II|TUF Gaming M3|TUF Gaming M5|TUF Gaming M3 Gen II|TUF Gaming M4 Air|TUF Gaming Mini WL Mouse Miku" data-keys="">
+                        <th scope="row"><span class="dev-name"><!-- generated: count asus -->33<!-- end generated --> ROG and TUF mice</span><span class="dev-sub">Chakram, Gladius II, Keris, Spatha X, Strix Impact, TUF Gaming M3 and more, with a cable or their own receiver</span></th>
                         <td><span class="dev-does">DPI, polling rate, button response, angle snapping and lighting.</span><span class="dev-match" hidden></span>
                           <details class="models-list">
-                            <summary>The <!-- generated: count ASUS:experimental -->21<!-- end generated --> models</summary>
+                            <summary>The <!-- generated: count ASUS:experimental -->33<!-- end generated --> models</summary>
                             <ul class="models">
                               <!-- generated: list ASUS:experimental -->
                               <li><a href="devices/asus-rog-gx860-buzzard.html">ROG GX860 Buzzard</a></li>
@@ -354,6 +378,8 @@
                               <li><a href="devices/asus-rog-gladius-ii-origin.html">ROG Gladius II Origin</a></li>
                               <li><a href="devices/asus-rog-gladius-ii-origin-pnk-ltd.html">ROG Gladius II Origin PNK LTD</a></li>
                               <li><a href="devices/asus-rog-harpe-wireless.html">ROG Harpe Wireless</a></li>
+                              <li><a href="devices/asus-rog-gladius-iii-wireless-aimpoint.html">ROG Gladius III Wireless AimPoint</a></li>
+                              <li><a href="devices/asus-rog-harpe-ace-mini.html">ROG Harpe Ace Mini</a></li>
                               <li><a href="devices/asus-rog-keris.html">ROG Keris</a></li>
                               <li><a href="devices/asus-rog-keris-wireless-aimpoint.html">ROG Keris Wireless AimPoint</a></li>
                               <li><a href="devices/asus-rog-keris-wireless.html">ROG Keris Wireless</a></li>
@@ -364,6 +390,16 @@
                               <li><a href="devices/asus-rog-strix-impact-ii-wireless.html">ROG Strix Impact II Wireless</a></li>
                               <li><a href="devices/asus-rog-strix-impact-iii.html">ROG Strix Impact III</a></li>
                               <li><a href="devices/asus-rog-strix-impact.html">ROG Strix Impact</a></li>
+                              <li><a href="devices/asus-rog-gladius-ii-origin-cod.html">ROG Gladius II Origin COD</a></li>
+                              <li><a href="devices/asus-rog-strix-impact-ii-electro-punk.html">ROG Strix Impact II Electro Punk</a></li>
+                              <li><a href="devices/asus-rog-strix-impact-ii-moonlight-white.html">ROG Strix Impact II Moonlight White</a></li>
+                              <li><a href="devices/asus-rog-gladius-ii-core.html">ROG Gladius II Core</a></li>
+                              <li><a href="devices/asus-rog-gladius-iii.html">ROG Gladius III</a></li>
+                              <li><a href="devices/asus-rog-gladius-iii-wireless.html">ROG Gladius III Wireless</a></li>
+                              <li><a href="devices/asus-rog-gladius-ii-wireless.html">ROG Gladius II Wireless</a></li>
+                              <li><a href="devices/asus-rog-pugio-ii.html">ROG Pugio II</a></li>
+                              <li><a href="devices/asus-tuf-gaming-m3.html">TUF Gaming M3</a></li>
+                              <li><a href="devices/asus-tuf-gaming-m5.html">TUF Gaming M5</a></li>
                               <li><a href="devices/asus-tuf-gaming-m3-gen-ii.html">TUF Gaming M3 Gen II</a></li>
                               <li><a href="devices/asus-tuf-gaming-m4-air.html">TUF Gaming M4 Air</a></li>
                               <li><a href="devices/asus-tuf-gaming-mini-wl-mouse-miku.html">TUF Gaming Mini WL Mouse Miku</a></li>
@@ -371,6 +407,20 @@
                             </ul>
                           </details>
                         </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <details class="brand-row">
+                <summary><span class="brand-name">Attack Shark</span><span class="brand-peek">X11</span></summary>
+                <div class="brand-body">
+                  <table class="dev-table">
+                    <caption class="visually-hidden">Attack Shark, experimental</caption>
+                    <tbody>
+                      <tr class="dev" data-catalog="attack-shark" data-models="X11" data-keys="attackshark 1d57:fa60 1d57:fa55 2.4g receiver dongle">
+                        <th scope="row"><span class="dev-name"><!-- generated: link X11 --><a href="devices/attack-shark-x11.html">X11</a><!-- end generated --></span><span class="dev-sub">On its cable and through its receiver. On Windows only for now</span></th>
+                        <td><span class="dev-does">DPI and the colour of each level, lighting, debounce, angle snapping and ripple control, and the polling rate through the receiver, saved in the mouse. Buttons and sleep times are shown.</span><span class="dev-match" hidden></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -448,7 +498,7 @@
                     </ul>
                     <h4 class="models-title">Keyboards</h4>
                     <ul class="models">
-                      <!-- generated: list Corsair:keyboard -->
+                      <!-- generated: list Corsair:keyboard:experimental -->
                       <li><a href="devices/corsair-k55-pro-rgb.html">K55 PRO RGB</a></li>
                       <li><a href="devices/corsair-k55-rgb-pro-xt.html">K55 RGB PRO XT</a></li>
                       <li><a href="devices/corsair-k55-core-rgb.html">K55 CORE RGB</a></li>
@@ -543,15 +593,17 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">Logitech</span><span class="brand-peek">G815, G600, G500s, G700s, Devices on a Logi Bolt or Unifying receiver</span></summary>
+                <summary><span class="brand-name">Logitech</span><span class="brand-peek">G815, G515 LS TKL, G915 X, G600, G500s, G700s, Devices on a Logi Bolt or Unifying receiver</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Logitech, experimental</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="g815 keyboard">
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g815 keyboard">
                         <th scope="row"><span class="dev-name"><!-- generated: link G815 --><a href="devices/logitech-g815.html">G815</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th>
                         <td><span class="dev-does">The lighting of each zone and of each key, and the G, M and MR keys for software macros, kept in the keyboard's memory until it is turned off, after the No warranty box. Its onboard profiles are only read.</span><span class="dev-match" hidden></span></td>
                       </tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g515 ls tkl keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G515 LS TKL --><a href="devices/logitech-g515-ls-tkl.html">G515 LS TKL</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">The lighting of each zone and of each key and the brightness, kept in the keyboard's memory until it is turned off, after the No warranty box. The same through its LIGHTSPEED receiver.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g915 x keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G915 X --><a href="devices/logitech-g915-x.html">G915 X</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">The lighting of each zone and of each key and the brightness, kept in the keyboard's memory until it is turned off, after the No warranty box.</span><span class="dev-match" hidden></span></td></tr>
                       <tr class="dev" data-catalog="logitech-pro-kda" data-models="PRO K/DA" data-keys="pro k/da kda g pro keyboard">
                         <th scope="row"><span class="dev-name"><!-- generated: link PRO K/DA --><a href="devices/logitech-pro-k-da.html">PRO K/DA</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th>
                         <td><span class="dev-does">The effect and colour of the keys and the logo, saved in the keyboard if you choose, colours per key, polling rate, Fn inversion, startup effect, and the keys game mode turns off.</span><span class="dev-match" hidden></span></td>
@@ -625,16 +677,16 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">Razer</span><span class="brand-peek"><!-- generated: count razer:experimental -->74<!-- end generated --> mice with a cable, and <!-- generated: count razer-keyboard:experimental -->35<!-- end generated --> keyboards</span></summary>
+                <summary><span class="brand-name">Razer</span><span class="brand-peek"><!-- generated: count razer:experimental -->98<!-- end generated --> mice with a cable, and <!-- generated: count razer-keyboard:experimental -->43<!-- end generated --> keyboards</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Razer, experimental</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="razer:experimental" data-models="Orochi 2011|Naga|Naga Epic|Abyssus 1800|Mamba 2012 (Wired)|Naga 2012|Imperator 2012|Ouroboros|Taipan|Naga Hex (Red)|DeathAdder 2013|DeathAdder 1800|Orochi 2013|Naga Epic Chroma (Wired)|Naga 2014|Naga Hex|Abyssus|Mamba Chroma (Wired)|Mamba Tournament Edition|Orochi (Wired)|Diamondback Chroma|DeathAdder 2000|Naga Hex V2|Naga Chroma|DeathAdder 3500|Lancehead (Wired)|Abyssus V2|DeathAdder Elite|Abyssus 2000|Lancehead Tournament Edition|Basilisk|Basilisk Essential|Abyssus Elite (D.Va Edition)|Abyssus Essential|Mamba Elite|DeathAdder Essential|Lancehead Wireless (Wired)|DeathAdder Essential (White Edition)|Mamba Wireless (Wired)|Viper|Viper Ultimate (Wired)|DeathAdder V2 Pro (Wired)|Pro Click (Wired)|DeathAdder V2|Basilisk V2|Basilisk Ultimate|Viper Mini|DeathAdder V2 Mini|Naga Left Handed Edition 2020|Naga Pro (Wired)|Viper 8KHz|Naga X|Basilisk V3|Viper Mini SE (Wired)|DeathAdder V2 Lite|Cobra|Viper V2 Pro (Wired)|Naga V2 Pro (Wired)|Basilisk V3 Pro (Wired)|Cobra Pro (Wired)|DeathAdder V3|DeathAdder V4 Pro (Wired)|Viper V3 Pro (Wired)|Viper V3 Pro (Wireless)|DeathAdder V3 HyperSpeed (Wired)|DeathAdder V3 HyperSpeed (Wireless)|Pro Click V2 Vertical Edition (Wired)|Basilisk V3 35K|Basilisk V3 Pro 35K (Wired)|Pro Click V2 (Wired)|Basilisk Mobile (Wired)|Basilisk V3 Pro 35K Phantom Green Edition (Wired)|Viper V3 Pro SE (Wired)|Viper V3 Pro SE (Wireless)" data-keys="">
-                        <th scope="row"><span class="dev-name"><!-- generated: count razer:experimental -->74<!-- end generated --> mice with a cable</span><span class="dev-sub">DeathAdder, Viper, Basilisk, Naga, Orochi and more</span></th>
-                        <td><span class="dev-does">DPI, polling rate and the brightness of the lights, saved in the mouse; on <!-- generated: count colour -->27<!-- end generated --> of them one colour, not saved.</span><span class="dev-match" hidden></span>
+                      <tr class="dev" data-catalog="razer:experimental" data-models="Orochi 2011|Naga|Naga Epic|Abyssus 1800|Mamba 2012 (Wired)|Mamba 2012 (Wireless)|Naga 2012|Imperator 2012|Ouroboros|Taipan|Naga Hex (Red)|DeathAdder 2013|DeathAdder 1800|Orochi 2013|Naga Epic Chroma (Wired)|Naga Epic Chroma (Wireless)|Naga 2014|Naga Hex|Abyssus|Mamba Chroma (Wired)|Mamba Chroma (Wireless)|Mamba Tournament Edition|Orochi (Wired)|Diamondback Chroma|DeathAdder 2000|Naga Hex V2|Naga Chroma|DeathAdder 3500|Lancehead (Wired)|Lancehead (Wireless)|Abyssus V2|DeathAdder Elite|Abyssus 2000|Lancehead Tournament Edition|Basilisk|Basilisk Essential|Abyssus Elite (D.Va Edition)|Abyssus Essential|Mamba Elite|DeathAdder Essential|Lancehead Wireless (Wireless)|Lancehead Wireless (Wired)|DeathAdder Essential (White Edition)|Mamba Wireless (Wireless)|Mamba Wireless (Wired)|Viper|Viper Ultimate (Wired)|Viper Ultimate (Wireless)|DeathAdder V2 Pro (Wired)|DeathAdder V2 Pro (Wireless)|Pro Click (Wired)|Basilisk X HyperSpeed|DeathAdder V2|Basilisk V2|Basilisk Ultimate|Basilisk Ultimate (Wireless)|Viper Mini|DeathAdder V2 Mini|Naga Left Handed Edition 2020|Naga Pro (Wired)|Naga Pro (Wireless)|Viper 8KHz|Naga X|Basilisk V3|DeathAdder V2 X HyperSpeed|Viper Mini SE (Wired)|DeathAdder V2 Lite|Cobra|Viper V2 Pro (Wired)|Viper V2 Pro (Wireless)|Naga V2 Pro (Wired)|Naga V2 Pro (Wireless)|Basilisk V3 Pro (Wired)|Basilisk V3 Pro (Wireless)|Cobra Pro (Wired)|Cobra Pro (Wireless)|DeathAdder V3|Viper V3 HyperSpeed|Basilisk V3 X HyperSpeed|DeathAdder V4 Pro (Wired)|DeathAdder V4 Pro (Wireless)|Viper V3 Pro (Wired)|Viper V3 Pro (Wireless)|DeathAdder V3 HyperSpeed (Wired)|DeathAdder V3 HyperSpeed (Wireless)|Pro Click V2 Vertical Edition (Wired)|Pro Click V2 Vertical Edition (Wireless)|Basilisk V3 35K|Basilisk V3 Pro 35K (Wired)|Basilisk V3 Pro 35K (Wireless)|Pro Click V2 (Wired)|Pro Click V2 (Wireless)|Basilisk Mobile (Wired)|Basilisk V3 Pro 35K Phantom Green Edition (Wired)|Basilisk V3 Pro 35K Phantom Green Edition (Wireless)|Cobra HyperSpeed|Viper V3 Pro SE (Wired)|Viper V3 Pro SE (Wireless)" data-keys="">
+                        <th scope="row"><span class="dev-name"><!-- generated: count razer:experimental -->98<!-- end generated --> mice with a cable</span><span class="dev-sub">DeathAdder, Viper, Basilisk, Naga, Orochi and more</span></th>
+                        <td><span class="dev-does">DPI, polling rate and the brightness of the lights, saved in the mouse; on <!-- generated: count colour -->38<!-- end generated --> of them one colour, not saved.</span><span class="dev-match" hidden></span>
                           <details class="models-list">
-                            <summary>The <!-- generated: count razer:experimental -->74<!-- end generated --> models</summary>
+                            <summary>The <!-- generated: count razer:experimental -->98<!-- end generated --> models</summary>
                             <ul class="models">
                               <!-- generated: list razer:experimental -->
                               <li><a href="devices/razer-orochi-2011.html">Orochi 2011</a></li>
@@ -642,6 +694,7 @@
                               <li><a href="devices/razer-naga-epic.html">Naga Epic</a></li>
                               <li><a href="devices/razer-abyssus-1800.html">Abyssus 1800</a></li>
                               <li><a href="devices/razer-mamba-2012-wired.html">Mamba 2012 (Wired)</a></li>
+                              <li><a href="devices/razer-mamba-2012-wireless.html">Mamba 2012 (Wireless)</a></li>
                               <li><a href="devices/razer-naga-2012.html">Naga 2012</a></li>
                               <li><a href="devices/razer-imperator-2012.html">Imperator 2012</a></li>
                               <li><a href="devices/razer-ouroboros.html">Ouroboros</a></li>
@@ -651,10 +704,12 @@
                               <li><a href="devices/razer-deathadder-1800.html">DeathAdder 1800</a></li>
                               <li><a href="devices/razer-orochi-2013.html">Orochi 2013</a></li>
                               <li><a href="devices/razer-naga-epic-chroma-wired.html">Naga Epic Chroma (Wired)</a></li>
+                              <li><a href="devices/razer-naga-epic-chroma-wireless.html">Naga Epic Chroma (Wireless)</a></li>
                               <li><a href="devices/razer-naga-2014.html">Naga 2014</a></li>
                               <li><a href="devices/razer-naga-hex.html">Naga Hex</a></li>
                               <li><a href="devices/razer-abyssus.html">Abyssus</a></li>
                               <li><a href="devices/razer-mamba-chroma-wired.html">Mamba Chroma (Wired)</a></li>
+                              <li><a href="devices/razer-mamba-chroma-wireless.html">Mamba Chroma (Wireless)</a></li>
                               <li><a href="devices/razer-mamba-tournament-edition.html">Mamba Tournament Edition</a></li>
                               <li><a href="devices/razer-orochi-wired.html">Orochi (Wired)</a></li>
                               <li><a href="devices/razer-diamondback-chroma.html">Diamondback Chroma</a></li>
@@ -663,6 +718,7 @@
                               <li><a href="devices/razer-naga-chroma.html">Naga Chroma</a></li>
                               <li><a href="devices/razer-deathadder-3500.html">DeathAdder 3500</a></li>
                               <li><a href="devices/razer-lancehead-wired.html">Lancehead (Wired)</a></li>
+                              <li><a href="devices/razer-lancehead-wireless.html">Lancehead (Wireless)</a></li>
                               <li><a href="devices/razer-abyssus-v2.html">Abyssus V2</a></li>
                               <li><a href="devices/razer-deathadder-elite.html">DeathAdder Elite</a></li>
                               <li><a href="devices/razer-abyssus-2000.html">Abyssus 2000</a></li>
@@ -673,42 +729,62 @@
                               <li><a href="devices/razer-abyssus-essential.html">Abyssus Essential</a></li>
                               <li><a href="devices/razer-mamba-elite.html">Mamba Elite</a></li>
                               <li><a href="devices/razer-deathadder-essential.html">DeathAdder Essential</a></li>
+                              <li><a href="devices/razer-lancehead-wireless-wireless.html">Lancehead Wireless (Wireless)</a></li>
                               <li><a href="devices/razer-lancehead-wireless-wired.html">Lancehead Wireless (Wired)</a></li>
                               <li><a href="devices/razer-deathadder-essential-white-edition.html">DeathAdder Essential (White Edition)</a></li>
+                              <li><a href="devices/razer-mamba-wireless-wireless.html">Mamba Wireless (Wireless)</a></li>
                               <li><a href="devices/razer-mamba-wireless-wired.html">Mamba Wireless (Wired)</a></li>
                               <li><a href="devices/razer-viper.html">Viper</a></li>
                               <li><a href="devices/razer-viper-ultimate-wired.html">Viper Ultimate (Wired)</a></li>
+                              <li><a href="devices/razer-viper-ultimate-wireless.html">Viper Ultimate (Wireless)</a></li>
                               <li><a href="devices/razer-deathadder-v2-pro-wired.html">DeathAdder V2 Pro (Wired)</a></li>
+                              <li><a href="devices/razer-deathadder-v2-pro-wireless.html">DeathAdder V2 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-pro-click-wired.html">Pro Click (Wired)</a></li>
+                              <li><a href="devices/razer-basilisk-x-hyperspeed.html">Basilisk X HyperSpeed</a></li>
                               <li><a href="devices/razer-deathadder-v2.html">DeathAdder V2</a></li>
                               <li><a href="devices/razer-basilisk-v2.html">Basilisk V2</a></li>
                               <li><a href="devices/razer-basilisk-ultimate.html">Basilisk Ultimate</a></li>
+                              <li><a href="devices/razer-basilisk-ultimate-wireless.html">Basilisk Ultimate (Wireless)</a></li>
                               <li><a href="devices/razer-viper-mini.html">Viper Mini</a></li>
                               <li><a href="devices/razer-deathadder-v2-mini.html">DeathAdder V2 Mini</a></li>
                               <li><a href="devices/razer-naga-left-handed-edition-2020.html">Naga Left Handed Edition 2020</a></li>
                               <li><a href="devices/razer-naga-pro-wired.html">Naga Pro (Wired)</a></li>
+                              <li><a href="devices/razer-naga-pro-wireless.html">Naga Pro (Wireless)</a></li>
                               <li><a href="devices/razer-viper-8khz.html">Viper 8KHz</a></li>
                               <li><a href="devices/razer-naga-x.html">Naga X</a></li>
                               <li><a href="devices/razer-basilisk-v3.html">Basilisk V3</a></li>
+                              <li><a href="devices/razer-deathadder-v2-x-hyperspeed.html">DeathAdder V2 X HyperSpeed</a></li>
                               <li><a href="devices/razer-viper-mini-se-wired.html">Viper Mini SE (Wired)</a></li>
                               <li><a href="devices/razer-deathadder-v2-lite.html">DeathAdder V2 Lite</a></li>
                               <li><a href="devices/razer-cobra.html">Cobra</a></li>
                               <li><a href="devices/razer-viper-v2-pro-wired.html">Viper V2 Pro (Wired)</a></li>
+                              <li><a href="devices/razer-viper-v2-pro-wireless.html">Viper V2 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-naga-v2-pro-wired.html">Naga V2 Pro (Wired)</a></li>
+                              <li><a href="devices/razer-naga-v2-pro-wireless.html">Naga V2 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-basilisk-v3-pro-wired.html">Basilisk V3 Pro (Wired)</a></li>
+                              <li><a href="devices/razer-basilisk-v3-pro-wireless.html">Basilisk V3 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-cobra-pro-wired.html">Cobra Pro (Wired)</a></li>
+                              <li><a href="devices/razer-cobra-pro-wireless.html">Cobra Pro (Wireless)</a></li>
                               <li><a href="devices/razer-deathadder-v3.html">DeathAdder V3</a></li>
+                              <li><a href="devices/razer-viper-v3-hyperspeed.html">Viper V3 HyperSpeed</a></li>
+                              <li><a href="devices/razer-basilisk-v3-x-hyperspeed.html">Basilisk V3 X HyperSpeed</a></li>
                               <li><a href="devices/razer-deathadder-v4-pro-wired.html">DeathAdder V4 Pro (Wired)</a></li>
+                              <li><a href="devices/razer-deathadder-v4-pro-wireless.html">DeathAdder V4 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-viper-v3-pro-wired.html">Viper V3 Pro (Wired)</a></li>
                               <li><a href="devices/razer-viper-v3-pro-wireless.html">Viper V3 Pro (Wireless)</a></li>
                               <li><a href="devices/razer-deathadder-v3-hyperspeed-wired.html">DeathAdder V3 HyperSpeed (Wired)</a></li>
                               <li><a href="devices/razer-deathadder-v3-hyperspeed-wireless.html">DeathAdder V3 HyperSpeed (Wireless)</a></li>
                               <li><a href="devices/razer-pro-click-v2-vertical-edition-wired.html">Pro Click V2 Vertical Edition (Wired)</a></li>
+                              <li><a href="devices/razer-pro-click-v2-vertical-edition-wireless.html">Pro Click V2 Vertical Edition (Wireless)</a></li>
                               <li><a href="devices/razer-basilisk-v3-35k.html">Basilisk V3 35K</a></li>
                               <li><a href="devices/razer-basilisk-v3-pro-35k-wired.html">Basilisk V3 Pro 35K (Wired)</a></li>
+                              <li><a href="devices/razer-basilisk-v3-pro-35k-wireless.html">Basilisk V3 Pro 35K (Wireless)</a></li>
                               <li><a href="devices/razer-pro-click-v2-wired.html">Pro Click V2 (Wired)</a></li>
+                              <li><a href="devices/razer-pro-click-v2-wireless.html">Pro Click V2 (Wireless)</a></li>
                               <li><a href="devices/razer-basilisk-mobile-wired.html">Basilisk Mobile (Wired)</a></li>
                               <li><a href="devices/razer-basilisk-v3-pro-35k-phantom-green-edition-wired.html">Basilisk V3 Pro 35K Phantom Green Edition (Wired)</a></li>
+                              <li><a href="devices/razer-basilisk-v3-pro-35k-phantom-green-edition-wireless.html">Basilisk V3 Pro 35K Phantom Green Edition (Wireless)</a></li>
+                              <li><a href="devices/razer-cobra-hyperspeed.html">Cobra HyperSpeed</a></li>
                               <li><a href="devices/razer-viper-v3-pro-se-wired.html">Viper V3 Pro SE (Wired)</a></li>
                               <li><a href="devices/razer-viper-v3-pro-se-wireless.html">Viper V3 Pro SE (Wireless)</a></li>
                               <!-- end generated -->
@@ -716,33 +792,42 @@
                           </details>
                         </td>
                       </tr>
-                      <tr class="dev" data-catalog="razer-keyboard:experimental" data-models="Huntsman Elite|Huntsman|Huntsman Tournament Edition|BlackWidow V3|Huntsman Mini|BlackWidow V3 Mini HyperSpeed (Wired)|BlackWidow V3 Pro Wired|BlackWidow V3 Pro 2.4 Ghz Wireless|Cynosa V2|Huntsman V2 Analog|Huntsman Mini JP|Huntsman V2 Tenkeyless|Huntsman V2|BlackWidow V3 Mini HyperSpeed (Wireless)|Huntsman Mini Analog|BlackWidow V4|BlackWidow V4 Pro|Ornata V3 (Alternate)|BlackWidow V4 X|Ornata V3 X|Ornata V3|Ornata V3 X (Alternate)|Ornata V3 Tenkeyless|BlackWidow V4 75%|Huntsman V3 Pro|Huntsman V3 Pro TKL|Huntsman V3 Pro Mini|BlackWidow V4 Mini HyperSpeed|BlackWidow V4 Mini HyperSpeed (wireless)|BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)|BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)|BlackWidow V4 Tenkeyless HyperSpeed (Wireless)|BlackWidow V4 Tenkeyless HyperSpeed (Wired)|BlackWidow V3 TK|Tartarus V2" data-keys="synapse">
+                      <tr class="dev" data-catalog="razer-keyboard:experimental" data-models="Ornata Chroma|Huntsman Elite|Huntsman|BlackWidow Elite|Cynosa Chroma|BlackWidow 2019|Huntsman Tournament Edition|BlackWidow V3|Huntsman Mini|BlackWidow V3 Mini HyperSpeed (Wired)|BlackWidow V3 Pro Wired|BlackWidow V3 Pro 2.4 Ghz Wireless|Ornata V2|Cynosa V2|Huntsman V2 Analog|Huntsman Mini JP|Huntsman V2|BlackWidow V3 Mini HyperSpeed (Wireless)|Huntsman Mini Analog|BlackWidow V4|BlackWidow V4 Pro|Ornata V3 (Alternate)|DeathStalker V2 Pro (Wireless)|DeathStalker V2 Pro (Wired)|BlackWidow V4 X|Ornata V3 X|DeathStalker V2|DeathStalker V2 Pro TKL (Wireless)|DeathStalker V2 Pro TKL (Wired)|Ornata V3|Ornata V3 X (Alternate)|Ornata V3 Tenkeyless|BlackWidow V4 75%|Huntsman V3 Pro|Huntsman V3 Pro TKL|Huntsman V3 Pro Mini|BlackWidow V4 Mini HyperSpeed|BlackWidow V4 Mini HyperSpeed (wireless)|BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)|BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)|BlackWidow V4 Tenkeyless HyperSpeed (Wireless)|BlackWidow V4 Tenkeyless HyperSpeed (Wired)|BlackWidow V3 TK" data-keys="synapse">
                         <th scope="row"><span class="dev-name">BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2</span><span class="dev-sub">On its cable and through its receiver; on Windows, and the V4 Mini HyperSpeed on Linux too</span></th>
                         <td><span class="dev-does">Firmware, battery, backlight brightness, game mode, macro light and lighting effects, saved in the keyboard; one colour, not saved.</span><span class="dev-match" hidden></span>
                           <details class="models-list">
-                            <summary>The <!-- generated: count razer-keyboard:experimental -->35<!-- end generated --> models</summary>
+                            <summary>The <!-- generated: count razer-keyboard:experimental -->43<!-- end generated --> models</summary>
                             <ul class="models">
                               <!-- generated: list razer-keyboard:experimental -->
+                              <li><a href="devices/razer-ornata-chroma.html">Ornata Chroma</a></li>
                               <li><a href="devices/razer-huntsman-elite.html">Huntsman Elite</a></li>
                               <li><a href="devices/razer-huntsman.html">Huntsman</a></li>
+                              <li><a href="devices/razer-blackwidow-elite.html">BlackWidow Elite</a></li>
+                              <li><a href="devices/razer-cynosa-chroma.html">Cynosa Chroma</a></li>
+                              <li><a href="devices/razer-blackwidow-2019.html">BlackWidow 2019</a></li>
                               <li><a href="devices/razer-huntsman-tournament-edition.html">Huntsman Tournament Edition</a></li>
                               <li><a href="devices/razer-blackwidow-v3.html">BlackWidow V3</a></li>
                               <li><a href="devices/razer-huntsman-mini.html">Huntsman Mini</a></li>
                               <li><a href="devices/razer-blackwidow-v3-mini-hyperspeed-wired.html">BlackWidow V3 Mini HyperSpeed (Wired)</a></li>
                               <li><a href="devices/razer-blackwidow-v3-pro-wired.html">BlackWidow V3 Pro Wired</a></li>
                               <li><a href="devices/razer-blackwidow-v3-pro-2-4-ghz-wireless.html">BlackWidow V3 Pro 2.4 Ghz Wireless</a></li>
+                              <li><a href="devices/razer-ornata-v2.html">Ornata V2</a></li>
                               <li><a href="devices/razer-cynosa-v2.html">Cynosa V2</a></li>
                               <li><a href="devices/razer-huntsman-v2-analog.html">Huntsman V2 Analog</a></li>
                               <li><a href="devices/razer-huntsman-mini-jp.html">Huntsman Mini JP</a></li>
-                              <li><a href="devices/razer-huntsman-v2-tenkeyless.html">Huntsman V2 Tenkeyless</a></li>
                               <li><a href="devices/razer-huntsman-v2.html">Huntsman V2</a></li>
                               <li><a href="devices/razer-blackwidow-v3-mini-hyperspeed-wireless.html">BlackWidow V3 Mini HyperSpeed (Wireless)</a></li>
                               <li><a href="devices/razer-huntsman-mini-analog.html">Huntsman Mini Analog</a></li>
                               <li><a href="devices/razer-blackwidow-v4.html">BlackWidow V4</a></li>
                               <li><a href="devices/razer-blackwidow-v4-pro.html">BlackWidow V4 Pro</a></li>
                               <li><a href="devices/razer-ornata-v3-alternate.html">Ornata V3 (Alternate)</a></li>
+                              <li><a href="devices/razer-deathstalker-v2-pro-wireless.html">DeathStalker V2 Pro (Wireless)</a></li>
+                              <li><a href="devices/razer-deathstalker-v2-pro-wired.html">DeathStalker V2 Pro (Wired)</a></li>
                               <li><a href="devices/razer-blackwidow-v4-x.html">BlackWidow V4 X</a></li>
                               <li><a href="devices/razer-ornata-v3-x.html">Ornata V3 X</a></li>
+                              <li><a href="devices/razer-deathstalker-v2.html">DeathStalker V2</a></li>
+                              <li><a href="devices/razer-deathstalker-v2-pro-tkl-wireless.html">DeathStalker V2 Pro TKL (Wireless)</a></li>
+                              <li><a href="devices/razer-deathstalker-v2-pro-tkl-wired.html">DeathStalker V2 Pro TKL (Wired)</a></li>
                               <li><a href="devices/razer-ornata-v3.html">Ornata V3</a></li>
                               <li><a href="devices/razer-ornata-v3-x-alternate.html">Ornata V3 X (Alternate)</a></li>
                               <li><a href="devices/razer-ornata-v3-tenkeyless.html">Ornata V3 Tenkeyless</a></li>
@@ -757,7 +842,6 @@
                               <li><a href="devices/razer-blackwidow-v4-tenkeyless-hyperspeed-wireless.html">BlackWidow V4 Tenkeyless HyperSpeed (Wireless)</a></li>
                               <li><a href="devices/razer-blackwidow-v4-tenkeyless-hyperspeed-wired.html">BlackWidow V4 Tenkeyless HyperSpeed (Wired)</a></li>
                               <li><a href="devices/razer-blackwidow-v3-tk.html">BlackWidow V3 TK</a></li>
-                              <li><a href="devices/razer-tartarus-v2.html">Tartarus V2</a></li>
                               <!-- end generated -->
                             </ul>
                           </details>
@@ -899,7 +983,7 @@
                     <h4 class="logi-title">Which Logitech G mice are supported?</h4>
                     <p>The <b>G502 HERO</b> and the <b>G502 X Wireless</b> are supported on the memory formats tested for them (a firmware update that moves a mouse to another format, such as profile format 10 on newer G502 X Wireless firmware, stays read-only until it is added). For the other <!-- generated: count logitech-onboard:by-memory-format -->31<!-- end generated --> Logitech G mice with onboard memory, what counts is the format of the memory the mouse reports, not the model. PeriHub reads it every time the mouse is plugged in, and the mouse page shows the level.</p>
                     %%MEMORY_MATRIX%%
-                    <p class="small">Experimental saves need the <b>No warranty</b> box, and each one is undone after 15 seconds unless you keep it. Through a LIGHTSPEED receiver, a supported memory is saved as an experimental feature, as G HUB does; otherwise PeriHub only reads. Format 4 was confirmed with the wired G502 X (<a href="https://github.com/hex-dump/perihub/issues/315">#315</a>), format 5 with the wired G502 X PLUS (<a href="https://github.com/hex-dump/perihub/issues/149">#149</a>). The G604 was confirmed over Bluetooth (<a href="https://github.com/hex-dump/perihub/issues/43">#43</a>); wireless saves still use the experimental safeguards. <a href="logitech-onboard-memory.html">How PeriHub reads and saves onboard memory</a></p>
+                    <p class="small">Experimental saves need the <b>No warranty</b> box, and each one is undone after 15 seconds unless you keep it. Through a LIGHTSPEED receiver, a supported memory is saved as G HUB does, as an experimental feature except on the models a tester confirmed that way; otherwise PeriHub only reads. Format 4 was confirmed with the wired G502 X (<a href="https://github.com/hex-dump/perihub/issues/315">#315</a>), format 5 with the wired G502 X PLUS (<a href="https://github.com/hex-dump/perihub/issues/149">#149</a>). The G604 was confirmed over Bluetooth (<a href="https://github.com/hex-dump/perihub/issues/43">#43</a>); wireless saves still use the experimental safeguards. <a href="logitech-onboard-memory.html">How PeriHub reads and saves onboard memory</a></p>
                     <details class="models-list">
                       <summary>The <!-- generated: count logitech-onboard -->33<!-- end generated --> Logitech G mice PeriHub recognizes</summary>
                       <h5 class="models-title">With a USB cable</h5>
@@ -932,6 +1016,7 @@
                         <li><a href="devices/logitech-mx518.html">MX518</a></li>
                         <li><a href="devices/logitech-pro-2-lightspeed.html">PRO 2 LIGHTSPEED</a></li>
                         <li><a href="devices/logitech-pro-x-2-dex.html">PRO X 2 DEX</a></li>
+                        <li><a href="devices/logitech-pro-x-2.html">PRO X 2</a></li>
                         <li><a href="devices/logitech-g304-x-lightspeed.html">G304 X LIGHTSPEED</a></li>
                         <!-- end generated -->
                       </ul>
@@ -975,14 +1060,14 @@
             </div>
             <div class="brand-rows">
               <details class="brand-row">
-                <summary><span class="brand-name">Corsair</span><span class="brand-peek">HARPOON RGB</span></summary>
+                <summary><span class="brand-name">Corsair</span><span class="brand-peek">K60 RGB PRO TKL</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Corsair, read-only</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="Corsair:read-only" data-models="HARPOON RGB" data-keys="harpoon rgb mouse corsair">
-                        <th scope="row"><span class="dev-name"><!-- generated: link HARPOON RGB --><a href="devices/corsair-harpoon-rgb.html">HARPOON RGB</a><!-- end generated --></span><span class="dev-sub">Mouse, with its cable</span></th>
-                        <td><span class="dev-does">Firmware, polling interval and the DPI settings of the mouse's own memory. Nothing is changed.</span><span class="dev-match" hidden></span></td>
+                      <tr class="dev" data-catalog="Corsair:read-only" data-models="K60 RGB PRO TKL" data-keys="icue keyboard">
+                        <th scope="row"><span class="dev-name"><!-- generated: link K60 RGB PRO TKL --><a href="devices/corsair-k60-rgb-pro-tkl.html">K60 RGB PRO TKL</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th>
+                        <td><span class="dev-does">Firmware, polling rate and layout. Nothing is changed.</span><span class="dev-match" hidden></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -1003,28 +1088,34 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">EVision</span><span class="brand-peek">RGB keyboards, 12 more ids</span></summary>
+                <summary><span class="brand-name">EVision</span><span class="brand-peek">RGB keyboards, <!-- generated: count EVision:read-only -->17<!-- end generated --> more ids</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">EVision, read-only</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="EVision:read-only" data-models="RGB keyboard 320f 502a|RGB keyboard 320f 5078|RGB keyboard 320f 5084|RGB keyboard 320f 5041|RGB keyboard 0c45 5004|RGB keyboard 0c45 5104|RGB keyboard 0c45 5204|RGB keyboard 0c45 652f|RGB keyboard 0c45 7672|RGB keyboard 0c45 7698|RGB keyboard 0c45 8520" data-keys="evision sonix redragon ajazz tecware glorious">
-                        <th scope="row"><span class="dev-name">RGB keyboards with an EVision controller</span><span class="dev-sub">The ids OpenRGB lists for them. On Windows only for now</span></th>
+                      <tr class="dev" data-catalog="EVision:read-only" data-models="RGB keyboard 320f 502a|RGB keyboard 320f 5078|RGB keyboard 320f 5084|RGB keyboard 320f 5041|RGB keyboard 320f 5055|RGB keyboard 320f 50f6|RGB keyboard 3299 0012|RGB keyboard 320f 511b|RGB keyboard 320f 511c|RGB keyboard 0c45 5004|RGB keyboard 0c45 5104|RGB keyboard 0c45 5204|RGB keyboard 0c45 652f|RGB keyboard 0c45 7672|RGB keyboard 0c45 7698|RGB keyboard 0c45 8513|RGB keyboard 0c45 8520" data-keys="evision sonix redragon k708 pro ajazz tecware glorious">
+                        <th scope="row"><span class="dev-name">RGB keyboards with an EVision controller</span><span class="dev-sub">The ids OpenRGB lists for them, and a Redragon K708 Pro on its cable (320f 511b) or 2.4 GHz dongle (320f 511c). On Windows only for now</span></th>
                         <td><span class="dev-does">The lighting mode, brightness, speed and colour in use, and a count of the key table.</span><span class="dev-match" hidden></span>
                           <details class="models-list">
-                            <summary>The <!-- generated: count EVision:read-only -->11<!-- end generated --> models</summary>
+                            <summary>The <!-- generated: count EVision:read-only -->17<!-- end generated --> models</summary>
                             <ul class="models">
                               <!-- generated: list EVision:read-only -->
                               <li><a href="devices/evision-rgb-keyboard-320f-502a.html">RGB keyboard 320f 502a</a></li>
                               <li><a href="devices/evision-rgb-keyboard-320f-5078.html">RGB keyboard 320f 5078</a></li>
                               <li><a href="devices/evision-rgb-keyboard-320f-5084.html">RGB keyboard 320f 5084</a></li>
                               <li><a href="devices/evision-rgb-keyboard-320f-5041.html">RGB keyboard 320f 5041</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-320f-5055.html">RGB keyboard 320f 5055</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-320f-50f6.html">RGB keyboard 320f 50f6</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-3299-0012.html">RGB keyboard 3299 0012</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-320f-511b.html">RGB keyboard 320f 511b</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-320f-511c.html">RGB keyboard 320f 511c</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-5004.html">RGB keyboard 0c45 5004</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-5104.html">RGB keyboard 0c45 5104</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-5204.html">RGB keyboard 0c45 5204</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-652f.html">RGB keyboard 0c45 652f</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-7672.html">RGB keyboard 0c45 7672</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-7698.html">RGB keyboard 0c45 7698</a></li>
+                              <li><a href="devices/evision-rgb-keyboard-0c45-8513.html">RGB keyboard 0c45 8513</a></li>
                               <li><a href="devices/evision-rgb-keyboard-0c45-8520.html">RGB keyboard 0c45 8520</a></li>
                               <!-- end generated -->
                             </ul>
@@ -1055,13 +1146,18 @@
                   <table class="dev-table">
                     <caption class="visually-hidden">Logitech, read-only</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="pro x rapid keyboard"><th scope="row"><span class="dev-name"><!-- generated: link PRO X RAPID --><a href="devices/logitech-pro-x-rapid.html">PRO X RAPID</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery if it has one, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="mx keys mini keyboard bluetooth"><th scope="row"><span class="dev-name"><!-- generated: link MX Keys Mini --><a href="devices/logitech-mx-keys-mini.html">MX Keys Mini</a><!-- end generated --></span><span class="dev-sub">Keyboard, over Bluetooth. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery, its backlight and the computers it switches between. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="g515 ls tkl keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G515 LS TKL --><a href="devices/logitech-g515-ls-tkl.html">G515 LS TKL</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery and its lighting. Nothing is changed. Through its LIGHTSPEED receiver it is experimental.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="g915 x keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G915 X --><a href="devices/logitech-g915-x.html">G915 X</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery if it has one, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="g910 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G910 --><a href="devices/logitech-g910.html">G910</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="g316 x 75 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G316 X 75 --><a href="devices/logitech-g316-x-75.html">G316 X 75</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery if it has one, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
-                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|Signature M650 L" data-keys="signature m650 l logi_m650_l mouse bluetooth"><th scope="row"><span class="dev-name"><!-- generated: link Signature M650 L --><a href="devices/logitech-signature-m650-l.html">Signature M650 L</a><!-- end generated --></span><span class="dev-sub">Mouse, over Bluetooth</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery and DPI range if reported. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="pro x rapid keyboard"><th scope="row"><span class="dev-name"><!-- generated: link PRO X RAPID --><a href="devices/logitech-pro-x-rapid.html">PRO X RAPID</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery if it has one, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="mx keys mini keyboard bluetooth"><th scope="row"><span class="dev-name"><!-- generated: link MX Keys Mini --><a href="devices/logitech-mx-keys-mini.html">MX Keys Mini</a><!-- end generated --></span><span class="dev-sub">Keyboard, over Bluetooth. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery, its backlight and the computers it switches between. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g910 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G910 --><a href="devices/logitech-g910.html">G910</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g512 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G512 --><a href="devices/logitech-g512.html">G512</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g512 g513 rgb keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G512 RGB --><a href="devices/logitech-g512-rgb.html">G512 RGB</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g610 orion keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G610 Orion --><a href="devices/logitech-g610-orion.html">G610 Orion</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g810 orion spectrum keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G810 Orion Spectrum --><a href="devices/logitech-g810-orion-spectrum.html">G810 Orion Spectrum</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g910 orion spark keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G910 Orion Spark --><a href="devices/logitech-g910-orion-spark.html">G910 Orion Spark</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g915 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G915 --><a href="devices/logitech-g915.html">G915</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g915 tkl keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G915 TKL --><a href="devices/logitech-g915-tkl.html">G915 TKL</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable. On Windows only for now</span></th><td><span class="dev-does">Name, firmware, the features it lists, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="g316 x 75 keyboard"><th scope="row"><span class="dev-name"><!-- generated: link G316 X 75 --><a href="devices/logitech-g316-x-75.html">G316 X 75</a><!-- end generated --></span><span class="dev-sub">Keyboard, with its cable</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery if it has one, and its lighting. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
+                      <tr class="dev" data-catalog="logitech-direct" data-models="PRO X RAPID|G316 X 75|MX Keys Mini|G815|G515 LS TKL|G915 X|G910|G512|G512 RGB|G610 Orion|G810 Orion Spectrum|G910 Orion Spark|G915|G915 TKL|Signature M650 L" data-keys="signature m650 l logi_m650_l mouse bluetooth"><th scope="row"><span class="dev-name"><!-- generated: link Signature M650 L --><a href="devices/logitech-signature-m650-l.html">Signature M650 L</a><!-- end generated --></span><span class="dev-sub">Mouse, over Bluetooth</span></th><td><span class="dev-does">Name, firmware, the features it lists, its battery and DPI range if reported. Nothing is changed.</span><span class="dev-match" hidden></span></td></tr>
                       <tr class="dev" data-catalog="logitech-hidpp10:read-only" data-models="G9|G9x|G9x (Call of Duty MW3 Edition)|G500|G700" data-keys="logitech gaming software lgs">
                         <th scope="row"><span class="dev-name">G9, G9x, G500, G700</span><span class="dev-sub">With the cable. Logitech no longer offers their software</span></th>
                         <td><span class="dev-does">DPI in use, polling rate, and the profile in use as the mouse stores it: DPI levels and buttons.</span><span class="dev-match" hidden></span>
@@ -1084,16 +1180,44 @@
                 </div>
               </details>
               <details class="brand-row">
-                <summary><span class="brand-name">Razer</span><span class="brand-peek"><!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> keyboards</span></summary>
+                <summary><span class="brand-name">Logitech</span><span class="brand-peek">Nano receiver</span></summary>
+                <div class="brand-body">
+                  <table class="dev-table">
+                    <caption class="visually-hidden">Logitech, read-only</caption>
+                    <tbody>
+                      <tr class="dev" data-catalog="nano" data-models="Nano receiver" data-keys="nano receiver wireless mouse m325 logitech">
+                        <th scope="row"><span class="dev-name"><a href="devices/logitech-nano-receiver.html">Nano receiver</a></span><span class="dev-sub">Receiver, with a Wireless Mouse M325</span></th>
+                        <td><span class="dev-does">Name, firmware, battery, sensor resolution and scroll wheel of the mouse paired with it. Nothing is changed.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <details class="brand-row">
+                <summary><span class="brand-name">MCHOSE</span><span class="brand-peek">Receiver 3837:100b (A7 V2 Ultra+)</span></summary>
+                <div class="brand-body">
+                  <table class="dev-table">
+                    <caption class="visually-hidden">MCHOSE, read-only</caption>
+                    <tbody>
+                      <tr class="dev" data-catalog="mchose" data-models="mouse (receiver 100b)" data-keys="a7 v2 ultra+ ultra plus 3837:100b">
+                        <th scope="row"><span class="dev-name"><!-- generated: link mouse (receiver 100b) --><a href="devices/mchose-mouse-receiver-100b.html">mouse (receiver 100b)</a><!-- end generated --></span><span class="dev-sub">The receiver that calls itself MCHOSE A7 V2 Ultra+. On Windows only for now</span></th>
+                        <td><span class="dev-does">The id of the mouse behind the receiver and the firmware versions. Its settings and battery are not shown yet.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <details class="brand-row">
+                <summary><span class="brand-name">Razer</span><span class="brand-peek"><!-- generated: count razer-keyboard:read-only -->25<!-- end generated --> keyboards</span></summary>
                 <div class="brand-body">
                   <table class="dev-table">
                     <caption class="visually-hidden">Razer, read-only</caption>
                     <tbody>
-                      <tr class="dev" data-catalog="razer-keyboard:read-only" data-models="BlackWidow Ultimate 2012|BlackWidow Stealth Edition|Anansi|DeathStalker/DeathStalker Essential|BlackWidow Ultimate 2013|BlackWidow (Classic)|BlackWidow Tournament Edition 2014|DeathStalker Expert|BlackWidow Chroma|DeathStalker Chroma|BlackWidow Tournament Edition Chroma|BlackWidow Chroma (Overwatch)|BlackWidow Ultimate 2016|BlackWidow X Chroma|BlackWidow X Ultimate|BlackWidow X Tournament Edition Chroma|Ornata Chroma|Ornata|BlackWidow Chroma V2|BlackWidow Elite|Cynosa Chroma|Cynosa Chroma Pro|BlackWidow Lite|BlackWidow Essential|Cynosa Lite|BlackWidow 2019|Ornata V2|DeathStalker V2 Pro (Wireless)|DeathStalker V2 Pro (Wired)|DeathStalker V2|DeathStalker V2 Pro TKL (Wireless)|DeathStalker V2 Pro TKL (Wired)|Joro|Huntsman V3 Pro 8KHz|Huntsman V3 HE Magnetic Tenkeyless 8KHz" data-keys="synapse">
-                        <th scope="row"><span class="dev-name"><!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> keyboards</span><span class="dev-sub">BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker and more. Not opened on Linux for now</span></th>
+                      <tr class="dev" data-catalog="razer-keyboard:read-only" data-models="BlackWidow Ultimate 2012|BlackWidow Stealth Edition|Anansi|DeathStalker/DeathStalker Essential|BlackWidow Ultimate 2013|BlackWidow (Classic)|BlackWidow Tournament Edition 2014|DeathStalker Expert|BlackWidow Chroma|DeathStalker Chroma|BlackWidow Tournament Edition Chroma|BlackWidow Chroma (Overwatch)|BlackWidow Ultimate 2016|BlackWidow X Chroma|BlackWidow X Ultimate|BlackWidow X Tournament Edition Chroma|Ornata|BlackWidow Chroma V2|Cynosa Chroma Pro|BlackWidow Lite|BlackWidow Essential|Cynosa Lite|Joro|Huntsman V3 Pro 8KHz|Huntsman V3 HE Magnetic Tenkeyless 8KHz" data-keys="synapse">
+                        <th scope="row"><span class="dev-name"><!-- generated: count razer-keyboard:read-only -->25<!-- end generated --> keyboards</span><span class="dev-sub">BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker and more. Not opened on Linux for now</span></th>
                         <td><span class="dev-does">Firmware, layout, backlight brightness and game mode; battery on the wireless ones.</span><span class="dev-match" hidden></span>
                           <details class="models-list">
-                            <summary>The <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> models</summary>
+                            <summary>The <!-- generated: count razer-keyboard:read-only -->25<!-- end generated --> models</summary>
                             <ul class="models">
                               <!-- generated: list razer-keyboard:read-only -->
                               <li><a href="devices/razer-blackwidow-ultimate-2012.html">BlackWidow Ultimate 2012</a></li>
@@ -1112,22 +1236,12 @@
                               <li><a href="devices/razer-blackwidow-x-chroma.html">BlackWidow X Chroma</a></li>
                               <li><a href="devices/razer-blackwidow-x-ultimate.html">BlackWidow X Ultimate</a></li>
                               <li><a href="devices/razer-blackwidow-x-tournament-edition-chroma.html">BlackWidow X Tournament Edition Chroma</a></li>
-                              <li><a href="devices/razer-ornata-chroma.html">Ornata Chroma</a></li>
                               <li><a href="devices/razer-ornata.html">Ornata</a></li>
                               <li><a href="devices/razer-blackwidow-chroma-v2.html">BlackWidow Chroma V2</a></li>
-                              <li><a href="devices/razer-blackwidow-elite.html">BlackWidow Elite</a></li>
-                              <li><a href="devices/razer-cynosa-chroma.html">Cynosa Chroma</a></li>
                               <li><a href="devices/razer-cynosa-chroma-pro.html">Cynosa Chroma Pro</a></li>
                               <li><a href="devices/razer-blackwidow-lite.html">BlackWidow Lite</a></li>
                               <li><a href="devices/razer-blackwidow-essential.html">BlackWidow Essential</a></li>
                               <li><a href="devices/razer-cynosa-lite.html">Cynosa Lite</a></li>
-                              <li><a href="devices/razer-blackwidow-2019.html">BlackWidow 2019</a></li>
-                              <li><a href="devices/razer-ornata-v2.html">Ornata V2</a></li>
-                              <li><a href="devices/razer-deathstalker-v2-pro-wireless.html">DeathStalker V2 Pro (Wireless)</a></li>
-                              <li><a href="devices/razer-deathstalker-v2-pro-wired.html">DeathStalker V2 Pro (Wired)</a></li>
-                              <li><a href="devices/razer-deathstalker-v2.html">DeathStalker V2</a></li>
-                              <li><a href="devices/razer-deathstalker-v2-pro-tkl-wireless.html">DeathStalker V2 Pro TKL (Wireless)</a></li>
-                              <li><a href="devices/razer-deathstalker-v2-pro-tkl-wired.html">DeathStalker V2 Pro TKL (Wired)</a></li>
                               <li><a href="devices/razer-joro.html">Joro</a></li>
                               <li><a href="devices/razer-huntsman-v3-pro-8khz.html">Huntsman V3 Pro 8KHz</a></li>
                               <li><a href="devices/razer-huntsman-v3-he-magnetic-tenkeyless-8khz.html">Huntsman V3 HE Magnetic Tenkeyless 8KHz</a></li>
@@ -1160,6 +1274,24 @@
                             </ul>
                           </details>
                         </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <details class="brand-row">
+                <summary><span class="brand-name">SinoWealth</span><span class="brand-peek">Keyboards 258a:013b, mice with the receiver 258a:002f</span></summary>
+                <div class="brand-body">
+                  <table class="dev-table">
+                    <caption class="visually-hidden">SinoWealth, read-only</caption>
+                    <tbody>
+                      <tr class="dev" data-catalog="sinowealth-keyboard" data-models="keyboard 258a 013b" data-keys="258a:013b sino wealth ajazz ak820 t-dagger bora lite mk star 61 nk68">
+                        <th scope="row"><span class="dev-name"><!-- generated: link keyboard 258a 013b --><a href="devices/sinowealth-keyboard-258a-013b.html">keyboard 258a 013b</a><!-- end generated --></span><span class="dev-sub">Keyboards of several brands share this id, among them the AJAZZ AK820, T-Dagger Bora Lite, MK Star 61 and NK68. Windows only for now</span></th>
+                        <td><span class="dev-does">The lighting: effect number, speed and brightness.</span><span class="dev-match" hidden></span></td>
+                      </tr>
+                      <tr class="dev" data-catalog="sinowealth" data-models="wireless mouse 258a 002f" data-keys="sino wealth redragon m690 pro cosmic byte kilonova 3335ic 2.4g receiver dongle">
+                        <th scope="row"><span class="dev-name"><!-- generated: link wireless mouse 258a 002f --><a href="devices/sinowealth-wireless-mouse-258a-002f.html">wireless mouse 258a 002f</a><!-- end generated --></span><span class="dev-sub">The receiver of the Redragon M690 PRO, the Cosmic Byte Kilonova 3335IC and mice of other brands. On Windows only for now</span></th>
+                        <td><span class="dev-does">The mouse's identifier, its connection and battery. On the two mice named here also the DPI levels and the one in use, and on the M690 PRO the polling rate, the colour of each level and the lighting effect.</span><span class="dev-match" hidden></span></td>
                       </tr>
                     </tbody>
                   </table>
@@ -1276,8 +1408,8 @@
           <div class="note mobile-note" hidden>
             <p><b>PeriHub runs on Windows and Linux PCs.</b> Open this page on your computer to download it:</p>
             <div class="copy-row">
-              <code class="url">hex-dump.github.io/perihub</code>
-              <button type="button" class="copy" data-copy="https://hex-dump.github.io/perihub/">Copy link</button>
+              <code class="url">perihub.eu</code>
+              <button type="button" class="copy" data-copy="https://perihub.eu/">Copy link</button>
               <span class="copy-status" role="status"></span>
             </div>
           </div>
@@ -1380,8 +1512,8 @@
         <div class="limits-box" id="limits">
           <h2>Current limits</h2>
           <ul class="limits">
-            <li>Only <!-- generated: count supported -->16<!-- end generated --> models are tested on real hardware, plus the Logitech G mice whose memory format was tested on another mouse. The others are <a href="#devices">experimental or read-only</a> until someone with one sends a report.</li>
-            <li>Saving a Logitech mouse through its LIGHTSPEED receiver is experimental: one mouse has tried it so far.</li>
+            <li>Only <!-- generated: count supported -->19<!-- end generated --> models are tested on real hardware, plus the Logitech G mice whose memory format was tested on another mouse. The others are <a href="#devices">experimental or read-only</a> until someone with one sends a report.</li>
+            <li>Saving a Logitech mouse through its LIGHTSPEED receiver is experimental, except on the models a tester confirmed: G502 LIGHTSPEED, G502 X Wireless, G Pro X Superlight and G305.</li>
             <li>Most Corsair changes are experimental. The SCIMITAR RGB can save DPI to onboard memory.</li>
             <li>No macOS.</li>
             <li>The Windows installer is not code-signed yet, so SmartScreen warns you. PeriHub from the <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> is signed by Microsoft.</li>
@@ -1442,9 +1574,16 @@
             <li><a href="corsair-icue-alternative.html">Corsair iCUE alternative</a></li>
             <li><a href="steelseries-gg-alternative.html">SteelSeries GG alternative</a></li>
           </ul>
+          <ul aria-label="Tools">
+            <li><a href="tools.html">All tools</a></li>
+            <li><a href="usb-id-lookup.html">USB ID lookup</a></li>
+            <li><a href="mouse-button-tester.html">Mouse button tester</a></li>
+            <li><a href="keyboard-tester.html">Keyboard tester</a></li>
+            <!--if TOOL_POLLING--><li><a href="mouse-polling-rate-tester.html">Mouse polling rate tester</a></li><!--end TOOL_POLLING-->
+          </ul>
         </nav>
       </div>
-      <p class="small disclaimer">PeriHub is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery or YJX. SteelSeries GG, Logitech G HUB, Corsair iCUE, Razer Synapse and the product names belong to their respective owners and are used only to describe compatibility.</p>
+      <p class="small disclaimer">PeriHub is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX, SinoWealth, MCHOSE or Attack Shark. SteelSeries GG, Logitech G HUB, Corsair iCUE, Razer Synapse and the product names belong to their respective owners and are used only to describe compatibility.</p>
     </div>
   </footer>
 </body>

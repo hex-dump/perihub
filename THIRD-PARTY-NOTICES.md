@@ -247,6 +247,126 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### attack-shark-x11-driver
+
+<https://github.com/HarukaYamamoto0/attack-shark-x11-driver> (commit 247eda6), MIT license: the report descriptors of the
+Attack Shark X11, how its reports are asked for and answered, and what its recordings of the official software and its author's
+tests on the mouse show of the DPI, lighting, polling rate, profile and button reports. What the project took from the maker's
+program or firmware was left out. Written in Rust in `crates/perihub-core/src/peripheral/attack_shark.rs` (see
+`docs/protocols/attack-shark-x11.md`).
+
+```
+MIT License
+
+Copyright (c) 2026 HarukaYamamoto0
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### attack-shark-x11-windows
+
+<https://github.com/omarbhl/attack-shark-x11-windows> (commit 2ce5a58), MIT license: its author's tests on an Attack Shark X11,
+which show that its settings can be read back and which changes hold, how a lost answer is settled, and the bytes the mouse
+answered (`src/settings_read_tests.rs`), used in PeriHub's tests. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 omarbhl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### OpenSharkX11
+
+<https://github.com/clevim/OpenSharkX11> (commit 7a4c5d3), MIT license: its tests of the Attack Shark X11's lighting modes and
+speed, of the colours of the DPI levels, and of a report that must not be sent. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 Clevs
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### mouse-battery-tray
+
+<https://github.com/incconutwo/mouse-battery-tray> (commit c1c6059), MIT license: which USB ids belong to which Attack Shark
+mice, and that several of them share the receiver's id. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 incconu_two
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ### AulaControl
 
 <https://github.com/sgtflixy/AulaControl> (commit 9a526ee), Apache License 2.0: the configuration collection,
@@ -555,11 +675,24 @@ These projects are under the GPL. PeriHub took only facts from them (commands, b
 interface numbers), described in its own words in `docs/protocols`, and wrote its own code. No code
 was copied.
 
+- [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: facts
+  only. Its device tables were compared with PeriHub's to find missing ids (Razer wireless mice, then added from
+  OpenRazer's facts through `tools/auto-add.json`; the PRO X 2 cable id; two ASUS mice). It is also where PeriHub
+  learned that the ROG Harpe Ace Mini numbers its only lighting zone differently from what the other sources say (so
+  that lighting is left alone) and gives the ROG Gladius II Core two DPI levels (so that mouse is only read). No code
+  was copied.
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), for the ROG Gladius III Wireless AimPoint and ROG Harpe Ace
+  Mini: facts only, see `docs/protocols/asus-rog.md`.
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0), its device dump `docs/devices/PRO X 2 40A9.text`, and the
+  [Linux kernel](https://github.com/torvalds/linux) (GPL-2.0), `drivers/hid/hid-logitech-hidpp.c`: the PRO X 2 cable id
+  `046d:c09b`. No code was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Apex 8-zone lighting
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and
   that a reading right after a write is incomplete, and the interface and usage page of the Logitech
-  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (see `docs/protocols/corsair-bragi.md`), and
+  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS and of the black and white K60 RGB PRO TKL (see
+  `docs/protocols/corsair-bragi.md`), and
   the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (see
   `docs/protocols/keyboard-layouts.md`), and the Logitech G213's USB id, the collection that takes its lighting commands,
   its five lighting areas, the bytes of its lighting commands and that its answer is read after each (see
@@ -572,7 +705,9 @@ was copied.
   the effect packet with its storage byte, and the startup effect (see `docs/protocols/logitech-pro-kda.md`),
   and, for the Logitech G815: that it is driven on its USB interface 1, the zones it lights (the logo and the keys) and
   the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of
-  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`).
+  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`); on master, its
+  list of keyboard ids (`src/classes/Keyboard.h`): the G512, G513, G610, G810 and both G910 ids (see
+  `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its unified Logitech HID++ 2.0 controller
   (`Controllers/LogitechController/LogitechHIDPP20Controller`, master of 2026-11) and its merge requests 3360, 3485, 3547
   and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a
@@ -580,7 +715,17 @@ was copied.
   of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
-  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`).
+  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`); at release
+  0.9, the ids of the G512, G512 RGB, G610, G810 and the G910 Orion Spark and the interface and usage page its G810 and
+  G910 controllers opened them on, and on master the G915 and G915 TKL cable ids and their interface (see
+  `docs/protocols/logitech-usb-hidpp.md`).
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of ASUS mice
+  (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h` and its detector, master of
+  2026-12): the ids of the ASUS mice libratbag does not have, and the interface of each one's configuration collection
+  (see `docs/protocols/asus-rog.md`).
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), its mouse models (`app/Peripherals/Mouse/Models`, master of
+  2026-12): for those ASUS mice, how many DPI levels, profiles and lighting zones each has, the DPI range and step, the top
+  of the brightness, the interface, and which are editions of another mouse (see `docs/protocols/asus-rog.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).
@@ -599,7 +744,7 @@ was copied.
   (`Controllers/EVisionKeyboardController`, commit 91714d1): the EVision keyboards' USB ids, interface and usage page,
   report format and checksum, the configuration read and write commands, the lighting header and its modes, and the
   layout of the newer controller's profiles; at commit 6b681e3, the older controller's colours per key (126 LEDs, their
-  map, 54 bytes per request) (see `docs/protocols/evision.md`).
+  map, 54 bytes per request); at commit 5e0ac67, the newer controller's id `320f:50f6` (see `docs/protocols/evision.md`).
 - [OpenEVision](https://github.com/iefedev/OpenEVision) (GPL-2.0), commit 1cca304 (`docs/PROTOCOL.md`): what it checked on
   a `320f:505b`: the reads and writes of the configuration memory, the layout of the lighting header and of the key table,
   the regions it never writes, and that every program with the collection open receives every answer; and in
@@ -609,7 +754,7 @@ was copied.
   through their boot mouse interface (`drivers/hid/hid-roccat-konepure.c`, `hid-roccat-koneplus.c`), and the
   product ids of the Logitech receivers (`drivers/hid/hid-logitech-dj.c`), and how a HID++ 2.0 request and an error answer are laid
   out (`drivers/hid/hid-logitech-hidpp.c`, see `docs/protocols/logitech-g213.md`).
-- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, the Fn key swap, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
   onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (see
   `docs/protocols/logitech-onboard-profiles.md`); that a Logitech device on Bluetooth Low Energy is asked on device index
   0xFF and may answer on 0x00 (`base.py`, same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak
@@ -643,15 +788,27 @@ was copied.
   by `tools/openrazer_facts.py` (see `docs/protocols/razer-mice.md`); per keyboard its USB interface, waits
   and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and
   for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman,
-  the Ornata V3, the Cynosa V2 and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
+  the Ornata V3, the Cynosa V2, the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker V2 family, the Ornata
+  Chroma and V2, and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
   light, those that set its lighting effects (with their values, speeds, storage and each keyboard's transaction ids
   and effects) and draw a custom frame, and the size of its matrix (see `docs/protocols/razer-keyboards.md`); the keyboard layout read and its region codes (see
   `docs/protocols/keyboard-layouts.md`).
 - [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), its K-Snake driver
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
-  `docs/protocols/yjx-mice.md`).
+  `docs/protocols/yjx-mice.md`); and its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC (commit
+  f9aa90b): the reads of the SinoWealth receiver `258a:002f` and the layout of the settings of those two mice (see
+  `docs/protocols/sinowealth-receiver.md`). Its recordings of the traffic between MCHOSE's web page and an L7 Pro+
+  (`captures/mchose-l7-pro-plus`, commit f9aa90b): how the requests and answers are laid out, and the reads of the ids,
+  the firmware versions and the settings (see `docs/protocols/mchose-mice.md`). No code was copied.
+- [hideck](https://github.com/darel919/hideck) (MIT) and
+  [T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense):
+  what they saw on an AJAZZ AK820 and a T-Dagger Bora Lite: the lighting report of the SinoWealth keyboards `258a:013b`, its
+  effect, speed and brightness bytes and its fixed bytes. The same three bytes on an MK Star 61, from
+  [mk-star-61-rgb](https://github.com/JanGunar/mk-star-61-rgb) (no license given). That the NK68 has them in another order,
+  from [nk68_ctl](https://github.com/ehfz/nk68_ctl) (MIT). The commits are in `docs/protocols/sinowealth-keyboards.md`.
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
-  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol; from ckb-next also the
+  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol, with the
+  K70 MAX's lighting resource and data format (see `docs/protocols/corsair-bragi.md`); from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its
   [corsair-protocol](https://github.com/ckb-next/corsair-protocol) notes (CC BY-SA 4.0, facts only, none of the text
   reproduced), the older protocol of the Corsair K55 RGB: the identification, the two switches and the zone colours

@@ -379,6 +379,7 @@ export default {
   "settings.wizard.save.skip": "Pomiń test",
   "settings.wizard.save.readOnlyMode": "Tryb tylko do odczytu jest włączony, więc test zapisu się nie zacznie. Wyłącz go w Ustawieniach lub w menu zasobnika, jeśli chcesz go wykonać; reszta raportu działa bez zmian.",
   "settings.wizard.save.why.readOnly": "PeriHub tylko go odczytuje przez to połączenie.",
+  "settings.wizard.save.why.notOpened": "PeriHub nie mógł go otworzyć.",
   "settings.wizard.save.why.bluetooth": "przez Bluetooth PeriHub tylko go odczytuje.",
   "settings.wizard.save.why.pending": "wcześniejsza zmiana wciąż czeka na cofnięcie. Najpierw otwórz jego stronę.",
   "settings.wizard.save.why.hostMode": "inny program steruje nim w tej chwili.",

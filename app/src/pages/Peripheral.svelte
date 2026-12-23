@@ -163,9 +163,18 @@
   async function keep() {
     confirmKeep = false;
     identifying = false;
+    if (!info) return;
+    const key = info.key;
     try {
-      if (info) await api.peripheralKeepChanges(info.key);
-      message = t("devices.peripheral.kept");
+      if (await api.peripheralKeepChanges(key)) {
+        message = t("devices.peripheral.kept");
+        return;
+      }
+      await run(t("devices.peripheral.puttingBack"), async () => {
+        live = await api.peripheralInfo(key);
+        draft = null;
+      });
+      error = [t("dialogs.keep.late"), error].filter(Boolean).join(" ");
     } catch (e) {
       error = t("devices.peripheral.keepFailed", { error: errorText(e) });
     }

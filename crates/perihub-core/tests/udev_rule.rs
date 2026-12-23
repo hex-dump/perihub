@@ -1,7 +1,7 @@
 //! The Linux udev rule must grant access to exactly the mice and receivers PeriHub recognizes.
 
 use perihub_core::hidpp::models::MODELS;
-use perihub_core::hidpp::receiver::{RECEIVERS, UNIFYING};
+use perihub_core::hidpp::receiver::{RECEIVERS, UNIFYING, closed_on_linux};
 
 const RULE: &str = include_str!("../../../packaging/linux/70-perihub.rules");
 
@@ -62,10 +62,13 @@ fn udev_rule_opens_a_mouse_over_bluetooth_by_the_hid_device_the_kernel_names_for
 fn udev_rule_opens_only_the_hidpp_interface_of_the_receivers() {
     let lines: Vec<&str> = RULE.lines().filter(|line| line.contains(r#"KERNELS=="0003:046D:"#)).collect();
     for line in &lines {
-        assert!(line.contains(r#"ENV{ID_USB_INTERFACE_NUM}=="02""#), "{line}");
+        let id = u16::from_str_radix(&line.split("0003:046D:").nth(1).unwrap()[..4], 16).unwrap();
+        // The Nano receiver's HID++ collections are on interface 1, the others' on interface 2.
+        let interface = if id == 0xC52F { "01" } else { "02" };
+        assert!(line.contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{interface}""#)), "{line}");
     }
     let in_rule = lines.iter().map(|line| line.split("0003:046D:").nth(1).unwrap()[..4].to_lowercase()).collect();
-    let in_list = RECEIVERS.iter().filter(|id| !UNIFYING.contains(id)).map(|id| format!("{id:04x}")).collect();
+    let in_list = RECEIVERS.iter().filter(|id| !closed_on_linux(**id)).map(|id| format!("{id:04x}")).collect();
     assert_eq!(sorted(in_rule), sorted(in_list));
 }
 
@@ -232,6 +235,16 @@ fn udev_rule_never_opens_an_evision_keyboard() {
 }
 
 #[test]
+fn udev_rule_never_opens_the_sinowealth_keyboard() {
+    // Its vendor collections share interface 1 with a keyboard collection (issue #361): one hidraw node carries both.
+    use perihub_core::peripheral::{find, opened_on_linux};
+    assert!(!opened_on_linux(find(0x258A, 0x013B).unwrap()));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idProduct}=="013b""#), "{line}");
+    }
+}
+
+#[test]
 fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // Interface 1 is the vendor collection (usage page ffc0); interfaces 0, 2 and 3 carry the keyboard, the mouse and the
     // media keys, and interface 4 a second vendor collection that PeriHub never uses.
@@ -264,6 +277,17 @@ fn udev_rule_never_opens_the_logitech_g213() {
 }
 
 #[test]
+fn udev_rule_never_opens_the_sinowealth_receiver() {
+    // Its vendor collections share interface 1 with a keyboard collection (issue #332), and several products share the id.
+    let receiver = perihub_core::peripheral::find(0x258A, 0x002F).expect("a model");
+    assert_eq!(receiver.interface, Some(1));
+    assert!(!perihub_core::peripheral::opened_on_linux(receiver));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="258a", ATTRS{idProduct}=="002f""#), "{line}");
+    }
+}
+
+#[test]
 fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
     use perihub_core::peripheral::{Protocol, models, opened_on_linux};
     let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::RazerKeyboard(_))).collect();
@@ -276,5 +300,28 @@ fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
             // Only the BlackWidow V4 Mini HyperSpeed (interface 3, issue #24) and Tartarus V2 (interface 2, issue #347).
             assert_eq!(opened, matches!(id, 0x02B9 | 0x02BA | 0x022B), "{} {id:04x}", model.name);
         }
+    }
+}
+
+#[test]
+fn udev_rule_never_opens_the_mchose_receiver() {
+    // Its interface 2 holds the vendor collection PeriHub asks (ff01) and the firmware updater (ff0b): one hidraw node
+    // carries both.
+    let receiver = perihub_core::peripheral::find(0x3837, 0x100B).expect("a model");
+    assert!(!perihub_core::peripheral::opened_on_linux(receiver));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="3837""#), "{line}");
+    }
+}
+
+#[test]
+fn udev_rule_never_opens_the_attack_shark_x11() {
+    // The collection PeriHub asks also has report 10, which restarts the mouse in its bootloader even when it is only read.
+    for id in [0xFA60, 0xFA55] {
+        let mouse = perihub_core::peripheral::find(0x1D57, id).expect("a model");
+        assert!(!perihub_core::peripheral::opened_on_linux(mouse));
+    }
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="1d57""#), "{line}");
     }
 }

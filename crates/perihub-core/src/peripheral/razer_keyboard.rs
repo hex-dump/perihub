@@ -1038,10 +1038,11 @@ mod tests {
     }
 
     /// The keyboards PeriHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2, the V4 Mini and Tartarus V2.
-    const CHANGED: [u16; 35] = [
+    const CHANGED: [u16; 45] = [
         0x02B9, 0x02BA, 0x022B, 0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271, 0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2,
         0x02D4, 0x02D5, 0x02D7, 0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7,
-        0x02B0, 0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+        0x02B0, 0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E, 0x0241, 0x0228, 0x022A, 0x0295, 0x0292, 0x0290, 0x0298,
+        0x0296, 0x021E, 0x025D,
     ];
 
     fn params(id: u16) -> Params {
@@ -1189,19 +1190,19 @@ mod tests {
 
     #[test]
     fn a_keyboard_that_is_only_read_never_sends_a_change_even_on_a_connection_that_may() {
-        // A keyboard with every read but no change (the BlackWidow Elite): an answer for each, and nothing but reads
+        // A keyboard with every read but no change (the Cynosa Lite): an answer for each, and nothing but reads
         // goes out.
         let state = board();
-        let model = find(0x1532, 0x0228).unwrap();
+        let model = find(0x1532, 0x023F).unwrap();
         let mut task =
-            start_for_test(Box::new(fake_with(state.clone(), 0x02, 0x1F)), model, 0x0228, true, temp("elite")).unwrap();
+            start_for_test(Box::new(fake_with(state.clone(), 0x02, 0x3F)), model, 0x023F, true, temp("lite")).unwrap();
         assert!(!task.info.editable && task.info.blind.is_empty());
         assert!(task.set_blind(COLOR, &BlindValue::Color(Rgb::WHITE)).is_err());
         let wanted = task.info.settings.clone();
         assert!(task.change(&wanted, false, None).is_err());
         assert!(state.lock().unwrap().sent.iter().all(|r| r[7] & 0x80 != 0), "reads only");
         let _ = std::fs::remove_dir_all(task.backups());
-        assert!(RazerKeyboard::new(params(0x0228)).blind_settings().is_empty());
+        assert!(RazerKeyboard::new(params(0x023F)).blind_settings().is_empty());
     }
 
     #[test]
@@ -2447,7 +2448,7 @@ mod tests {
         assert!(!changes(&params(0x02A7)).unwrap().contains(&"backlight brightness".to_owned()));
         assert!(changes(&params(0x026C)).unwrap().contains(&"game mode".to_owned()));
         // The keyboards that are only read list nothing.
-        assert!(changes(&params(0x0228)).is_none() && changes(&params(0x02CF)).is_none());
+        assert!(changes(&params(0x023F)).is_none() && changes(&params(0x02CF)).is_none());
     }
 
     /// Strict simulated Tartarus V2: accepts only the exact LED ids and transaction ids documented in

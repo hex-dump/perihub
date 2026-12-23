@@ -87,13 +87,17 @@ const APEX_INTERFACE: i32 = 1;
 pub fn family(protocol: &Protocol) -> Option<&'static str> {
     Some(match protocol {
         Protocol::Asus(_) => "asus",
+        Protocol::AttackShark => "attack-shark",
         Protocol::SteelSeries(_) => "steelseries-mice",
         Protocol::SteelSeriesApex(_) => "steelseries-apex",
         Protocol::Razer(_) => "razer",
         Protocol::RazerKeyboard(_) => "razer-keyboard",
+        Protocol::Mchose => "mchose",
         Protocol::Yjx(_) => "yjx",
         Protocol::Wraith(_) => "wraith",
         Protocol::Sinowealth(_) => "glorious",
+        Protocol::SinowealthReceiver => "sinowealth",
+        Protocol::SinowealthKeyboard => "sinowealth-keyboard",
         Protocol::CorsairLegacy => "k55-rgb",
         Protocol::CorsairLegacyMouse(_) => "scimitar-rgb",
         Protocol::LogitechG213 => "g213",
@@ -171,7 +175,15 @@ pub fn page(brand: &str, name: &str) -> String {
 /// The catalogue, with `confirmed(vendor, product)` saying which USB ids testers confirmed.
 pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
     let mut list = Vec::new();
-    let corsair_level = |id: u16| if confirmed(CORSAIR, id) { Level::Supported } else { Level::Experimental };
+    let corsair_level = |id: u16| {
+        if confirmed(CORSAIR, id) {
+            Level::Supported
+        } else if corsair::reads_only(id) {
+            Level::ReadOnly
+        } else {
+            Level::Experimental
+        }
+    };
 
     list.push(device(
         "apex",
@@ -243,6 +255,10 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
     for &id in receiver::RECEIVERS {
         let (family, name, access) = if id == receiver::BOLT {
             ("bolt", "Logi Bolt receiver", Access::ReceiverHidpp)
+        } else if id == receiver::NANO {
+            ("nano", "Nano receiver", Access::ReceiverHidpp)
+        } else if id == receiver::NANO_2 {
+            ("nano", "Nano receiver", Access::Closed)
         } else if receiver::UNIFYING.contains(&id) {
             ("unifying", "Unifying receiver", Access::Closed)
         } else {
@@ -255,7 +271,7 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
             Kind::Receiver,
             LOGITECH,
             vec![id],
-            Level::Experimental,
+            if receiver::reads_only(id) { Level::ReadOnly } else { Level::Experimental },
             access,
             Source::Receiver,
         ));

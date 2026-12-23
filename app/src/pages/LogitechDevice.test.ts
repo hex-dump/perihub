@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   logitechDriveLights: vi.fn(),
   logitechGiveBackLights: vi.fn(),
   logitechSetBrightness: vi.fn(),
+  logitechSaveLightMemory: vi.fn(),
+  logitechKeepLightMemory: vi.fn(),
   logitechSetGkeys: vi.fn(),
   softMacros: vi.fn(async () => ({
     macros: [{ key: 0x6e, name: "Launch", mode: { type: "once" }, steps: [{ type: "text", text: "hi" }] }],
@@ -137,13 +139,27 @@ describe("a Logitech keyboard's lighting", () => {
     expect(card.querySelectorAll("button:not(.note-chip), input, select").length).toBe(0);
   });
 
-  it.each([[0xc33f, "G815"], [0xc339, "PRO K/DA"]] as const)("keeps mixed interface %i closed even with a partial listing", async (product_id, name) => {
+  it.each([[0xc33f, "G815"], [0xc339, "PRO K/DA"]] as const)("keeps mixed interface %i closed and shows only model-specific controls", async (product_id, name) => {
     const usb = { ...keyboard, name, lighting: null, slot: 0xff, read_only: true,
       read_errors: ["its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it"] };
     await open({ device: usb, receiver: { ...receiver, product_id, direct: true, reachable: false, open_slots: [], unsupported: [usb] } });
     expect(screen.getByText(/only shows information from the system/)).toBeTruthy();
     expect(screen.getByText(/protect what you type/)).toBeTruthy();
+    // The heading and the notice say what the sidebar says, not "Read-only": PeriHub reads nothing from it.
+    expect(screen.getByText("Not opened (typing)")).toBeTruthy();
+    expect(screen.getByText("Not opened:")).toBeTruthy();
+    expect(screen.queryByText(/^Read-only/)).toBeNull();
     expect(api.logitechLive).not.toHaveBeenCalled();
+    const board = screen.getByRole("img", { name: /Logitech/ });
+    expect(board.querySelectorAll(".g815 [data-usage], .g815 button")).toHaveLength(0);
+    if (product_id === 0xc33f) {
+      expect(board.getAttribute("aria-label")).toContain("volume wheel");
+      expect(board.querySelector(".g815")?.textContent?.replace(/\s/g, "")).toBe("G1G2G3G4G5M1M2M3MR");
+      expect(board.querySelectorAll(".g815 svg")).toHaveLength(6);
+      expect(board.querySelector(".roller")).toBeTruthy();
+    } else {
+      expect(board.querySelector(".g815")).toBeNull();
+    }
   });
 
   it("shows extended rates for a read-only USB keyboard (#146)", async () => {
@@ -269,6 +285,30 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
     } finally {
       readOnly.on = false;
     }
+  });
+
+  it("reads the keyboard's lighting memory again and says so when a save was undone before it was kept", async () => {
+    acceptNoWarranty("lights-memory:G915 X LS");
+    const memory = (idle_s: number, pending_undo: boolean) => ({ current: { startup: null, shutdown: null, idle_s, sleep_s: null }, pending_undo });
+    live = { ...live, light_memory: memory(60, false) };
+    api.logitechSaveLightMemory.mockImplementation(async () => {
+      live = { ...live, light_memory: memory(600, true) };
+      return live.light_memory;
+    });
+    api.logitechKeepLightMemory.mockImplementation(async () => {
+      live = { ...live, light_memory: memory(60, false) };
+      return false;
+    });
+    await open(props);
+    const dim = () => screen.getByRole("spinbutton", { name: /dim/i }) as HTMLInputElement;
+    expect(dim().value).toBe("1");
+    await fireEvent.input(dim(), { target: { value: "10" } });
+    await fireEvent.click(screen.getByRole("button", { name: /Save to the keyboard/ }));
+    await wait(0);
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(dim().value).toBe("1");
+    expect(screen.getByText(/PeriHub had already started to undo it/)).toBeTruthy();
   });
 
   it("takes the lights over after the No warranty box, with a fixed colour on each zone", async () => {
@@ -703,6 +743,28 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Set the thumb wheel" }));
     await wait(0);
     expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "thumbwheel", inverted: true });
+  });
+
+  it("offers only the Fn keys on an office keyboard", async () => {
+    acceptNoWarranty("controls:MX Keys");
+    const keyboard = { ...mx, name: "MX Keys", kind: 0, dpi: null };
+    live = {
+      ...live, dpi: null, actions_changeable: false, fn_keys_only: true,
+      controls: { ...controls(), hires_scrolling: false, fn_swap: { media_first: true, feature: 0x40a3, host: 0 } },
+    };
+    await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
+    // Not the texts for the wheels: this keyboard keeps the setting, and PeriHub does not set it again.
+    expect(card().textContent).toContain("PeriHub sets it once, for this computer");
+    expect(card().textContent).not.toContain("sets them again every time it connects");
+    expect(document.body.textContent).toContain("It can change what the F1–F12 keys do without Fn");
+    expect(document.body.textContent).not.toContain("PeriHub only reads this device.");
+    expect(screen.queryByRole("combobox", { name: "What Back does" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set scrolling" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set the ratchet" })).toBeNull();
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Use F1–F12 as standard function keys" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Set the F keys" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "fn_swap", media_first: false });
   });
 
   it("explains per-app actions before confirmation and shows a failed save", async () => {
