@@ -470,6 +470,7 @@ impl Driver for Asus {
             buttons,
             details: Vec::new(),
             problem: (!problems.is_empty()).then(|| format!("unexpected answer: {}", problems.join(", "))),
+            waiting: false,
             layout: None,
         })
     }

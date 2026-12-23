@@ -2,10 +2,10 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 369,
-    "records": 401,
-    "usb_ids": 449,
-    "brands": 17
+    "models": 370,
+    "records": 402,
+    "usb_ids": 451,
+    "brands": 18
   },
   "models": [
     {
@@ -883,6 +883,44 @@
             "restore": "unknown"
           },
           "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+        }
+      ]
+    },
+    {
+      "id": "attack-shark-x11",
+      "brand": "Attack Shark",
+      "name": "X11",
+      "full_name": "Attack Shark X11",
+      "aliases": [],
+      "kind": "mouse",
+      "family": "attack-shark",
+      "page": "devices/attack-shark-x11.html",
+      "level": "experimental",
+      "ids": [
+        "1d57:fa55",
+        "1d57:fa60"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1d57:fa55",
+            "1d57:fa60"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
         }
       ]
     },

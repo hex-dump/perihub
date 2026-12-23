@@ -87,6 +87,7 @@ const APEX_INTERFACE: i32 = 1;
 pub fn family(protocol: &Protocol) -> Option<&'static str> {
     Some(match protocol {
         Protocol::Asus(_) => "asus",
+        Protocol::AttackShark => "attack-shark",
         Protocol::SteelSeries(_) => "steelseries-mice",
         Protocol::SteelSeriesApex(_) => "steelseries-apex",
         Protocol::Razer(_) => "razer",
