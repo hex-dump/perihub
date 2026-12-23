@@ -294,7 +294,8 @@ offered, and the connection refuses anything but reads. The test report has ever
   G, M and MR keys to run software macros, all in the keyboard's RAM, behind the **No warranty** box, with the keys
   and the lights given back when PeriHub stops. Its onboard profiles are read, never written. The commands come from
   g810-led's notes of the G815 and the features of the G915. The full-size drawing includes the extra controls
-  for reference. On Linux the owner's report confirms that HID++ shares interface 1 with typing, as on the
+  for reference. The owner's report from Windows reads all of this; no change has been tried yet. That G815 refuses
+  the startup and shutdown effects and answers 0 for both light timers, so PeriHub does not offer to save them. On Linux the owner's report confirms that HID++ shares interface 1 with typing, as on the
   PRO K/DA. PeriHub reads only the descriptors from sysfs and leaves the node closed. Windows exposes separate
   paths for the collections. See [the interface reports](protocols/logitech-usb-hidpp.md) and
   [lighting protocol](protocols/logitech-keyboard-lighting.md).
@@ -861,7 +862,11 @@ changed, and wait for the next test.
   not being kept after an unplug, which nobody has checked yet.
 - **Never called**: firmware update (`00c2`), reset (`1802`), the hidden and internal features (`1e00`, `1eb0`, `1801`,
   `1806`), `1bc0` and `1821` (no public source says what they do), demo modes and the factory LED calibration of `8070`.
-- The layout code (1 on the keyboard of issue #40) is shown as a number until a test report says which layout gave it.
+- The layout code gives the shape and region only for a code a test report has named: 1 is US ANSI (issue #40), and
+  `0x37` is Slovenian / Croatian with a two-row Enter and a wide left Shift
+  ([issue #393](https://github.com/hex-dump/perihub/issues/393)). Any other code is shown as a number.
+- Other keyboards share the id. One that names itself `PRO Gaming Keyboard`
+  ([issue #365](https://github.com/hex-dump/perihub/issues/365)) or `PRO League of Legends` (#393) is shown by that name.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
   so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as

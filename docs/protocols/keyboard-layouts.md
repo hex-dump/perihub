@@ -3,7 +3,7 @@
 How PeriHub tells which layout a keyboard has, so that it draws the right keys (an ISO Enter, the key next to the
 left Shift, the JIS keys) with the right legends. Two halves, from two places:
 
-- **The physical layout** (ANSI, ISO, JIS, ABNT2): read from the keyboard, where its protocol has a read for it, with
+- **The physical layout** (ANSI, ISO, JIS, ABNT2, ANSI + ISO): read from the keyboard, where its protocol has a read for it, with
   a command that is already in that driver's list of reads. PeriHub never sends anything to a keyboard to find out its
   layout. Where there is no read, the shape the system's layout usually goes with is used.
 - **The logical layout** (what each key types, so the legends to draw): read from the system, as the user, without
@@ -61,10 +61,14 @@ answers status `05` (not supported) leaves the layout to the system.
 Feature `0x4540` (Keyboard International Layouts, in Logitech's public feature list), function 0, no parameters:
 the first byte of the answer is a layout code. Solaar and OpenRGB both read it this way. PeriHub names a code
 only when a tester's report confirms it on a real keyboard: **1** is US ANSI (Logitech PRO K/DA, issue #40), **4**
-is German ISO, QWERTZ (G915 X LS, issue #30) and **5** is French ISO, AZERTY (G915 X LS TKL, issue #152). For every other code the two projects disagree (Solaar has 1 ANSI, 2 ISO, 3 German, 4 French; OpenRGB has 1 US,
+is German ISO, QWERTZ (G915 X LS, issue #30), **5** is French ISO, AZERTY (G915 X LS TKL, issue #152) and **55**
+(`0x37`) is Slovenian / Croatian QWERTZ on a G PRO (`046d:c339`, issue #393). Its owner describes a two-row Enter
+together with ANSI's wide left Shift, with no key between it and Y: PeriHub calls that shape **ANSI + ISO** and draws
+it as such. PeriHub has no Slovenian or Croatian legends, so the legends still come from the system or the fallback
+below. For every other code the two projects disagree (Solaar has 1 ANSI, 2 ISO, 3 German, 4 French; OpenRGB has 1 US,
 2 international, 3 UK, 4 German, 5 French) and OpenRGB says its table comes from Logitech's own software, which PeriHub
-takes no facts from. So PeriHub reads the code only on a Logitech keyboard paired with a receiver that it describes
-for a test report, and puts it in the report next to the system's layout. For the three confirmed codes the region and
+takes no facts from. So PeriHub reads the code on a Logitech keyboard it describes by its features (behind a receiver
+or on its own cable) and on the PRO K/DA's driver, and puts it in the report next to the system's layout. For the four confirmed codes the region and
 the shape come from the keyboard; for any other code the shape comes from the system until test reports tell what it means.
 
 ### No read

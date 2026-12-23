@@ -20,6 +20,8 @@ export const PHYSICALS: { id: Physical; label: string }[] = [
   { id: "iso", label: "ISO" },
   { id: "jis", label: "JIS" },
   { id: "abnt", label: "ABNT2" },
+  // ISO's Enter with ANSI's left Shift, named as in the key map editor.
+  { id: "mixed", label: "ANSI + ISO" },
 ];
 
 const LEGEND_KEYS: Record<Legends, MessageKey> = {

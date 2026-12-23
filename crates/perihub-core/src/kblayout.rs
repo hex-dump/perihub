@@ -18,9 +18,12 @@ pub enum Physical {
     Jis,
     /// ISO with one more key next to the right Shift (Brazil).
     Abnt,
+    /// Two-row Enter, and ANSI's wide left Shift with no key beside it (the Slovenian and Croatian keyboard of
+    /// issue #393).
+    Mixed,
 }
 
-use Physical::{Abnt, Ansi, Iso, Jis};
+use Physical::{Abnt, Ansi, Iso, Jis, Mixed};
 
 /// What a keyboard says about its own layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -81,6 +84,9 @@ pub fn logitech(code: u8) -> DeviceLayout {
         // Logitech G915 X LS TKL behind a c547 receiver, issue #152: the tester said it is a
         // French AZERTY keyboard.
         0x05 => (Some("French"), Some(Iso)),
+        // Logitech G PRO on its cable (046d:c339), issue #393: the owner says it is a Slovenian / Croatian QWERTZ
+        // keyboard with a two-row Enter and a wide left Shift, with no key between it and Y.
+        0x37 => (Some("Slovenian / Croatian"), Some(Mixed)),
         _ => (None, None),
     };
     DeviceLayout { physical, region, read: format!("Logitech HID++ 0x4540 = {code:02x}") }
@@ -462,6 +468,8 @@ mod tests {
         let de = logitech(0x04);
         assert_eq!((de.region, de.physical), (Some("German"), Some(Iso)));
         // Solaar and OpenRGB disagree on the other codes.
+        let mixed = logitech(0x37);
+        assert_eq!((mixed.region, mixed.physical), (Some("Slovenian / Croatian"), Some(Mixed)));
         for code in [0x00, 0x02, 0x03, 0x06, 0x1a] {
             let read =
                 DeviceLayout { physical: None, region: None, read: format!("Logitech HID++ 0x4540 = {code:02x}") };
