@@ -1617,7 +1617,7 @@
         {
           "name": "Huntsman V2 Tenkeyless",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Huntsman V2",

@@ -5363,13 +5363,17 @@
       "brand": "Razer",
       "name": "Huntsman V2 Tenkeyless",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-huntsman-v2-tenkeyless.html",
       "usb_ids": [
         "1532:026b"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "locos11",
+        "issue": 479
       },
       "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
