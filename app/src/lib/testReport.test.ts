@@ -800,4 +800,26 @@ describe("controlsLines (issue #179)", () => {
       "Wheel and button replies: 2110 function 0: 02 0a 0a",
     ]);
   });
+
+  it("reports the older scrolling switch, the Fn keys and what PeriHub changed of them", () => {
+    const nothing = { smartshift: null, hires_wheel: null, thumbwheel: null, controls: [], read_errors: [] };
+    const wanted = { smartshift: null, high_resolution: null, wheel_inverted: null, thumb_inverted: null, remaps: [] };
+    expect(controlsLines(
+      { ...nothing, fn_swap: { media_first: false, feature: 0x40a3, host: 1 }, replies: ["40a3 function 0 (01): 01 00 01 01"], read_errors: ["buttons (0x1b04): 41 controls"] },
+      { ...wanted, fn_original: true },
+    )).toEqual([
+      "F1-F12 (0x40a3, for computer 2): standard F keys first; before PeriHub changed it: media actions first",
+      "Wheels and buttons set by PeriHub at every connection: none",
+      "Wheels, buttons and F keys not read: buttons (0x1b04): 41 controls",
+      "Wheel and button replies: 40a3 function 0 (01): 01 00 01 01",
+    ]);
+    expect(controlsLines(
+      { ...nothing, hires_scrolling: true, fn_swap: { media_first: true, feature: 0x40a2, host: null }, replies: [] },
+      { ...wanted, hires_scrolling: true, fn_media_first: true },
+    )).toEqual([
+      "High-resolution scrolling (0x2120): on",
+      "F1-F12 (0x40a2): media actions first",
+      "Wheels and buttons set by PeriHub at every connection: high-resolution scrolling on, F1-F12 media actions first",
+    ]);
+  });
 });
