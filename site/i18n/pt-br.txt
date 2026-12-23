@@ -5,7 +5,7 @@ alternativa-g-hub.html
 Alternativa ao G HUB para Windows e Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa de código aberto ao G HUB para Windows e Linux: DPI, botões, iluminação e macros em mouses Logitech G, salvos no próprio mouse. Sem conta.
+Ajuste o DPI e remapeie botões no Logitech G502 HERO sem o G HUB. O PeriHub salva o perfil no mouse. Grátis e de código aberto para Windows e Linux.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
@@ -14,7 +14,7 @@ alternativa-razer-synapse.html
 Alternativa ao Razer Synapse para Windows e Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa de código aberto ao Razer Synapse para Windows e Linux: {razer_mice} mouses e {razer_keyboards} teclados reconhecidos, quase todos experimentais ou somente leitura.
+Altere e restaure o DPI do DeathAdder V3 Pro sem o Razer Synapse no Windows, com fio ou sem fio. Não foi verificado se o DPI permanece ao reconectar.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
@@ -23,7 +23,7 @@ alternativa-steelseries-gg.html
 Alternativa ao SteelSeries GG para Windows e Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternativa de código aberto ao SteelSeries GG para Windows e Linux: iluminação, remapeamento de teclas e macros do Apex 3 TKL, testados. Sem conta.
+Remapeie teclas e defina a luz do SteelSeries Apex 3 TKL sem o GG. Os mapeamentos ficam no teclado; o PeriHub reaplica as cores ao reconectar.
 
 @slug corsair-icue-alternative.html
 alternativa-corsair-icue.html
@@ -32,7 +32,7 @@ alternativa-corsair-icue.html
 Alternativa ao Corsair iCUE para Windows e Linux | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · Ajuste o DPI do SCIMITAR RGB, consulte o DPI do HARPOON RGB com fio ou teste uma cor no SCIMITAR ELITE WIRELESS SE.
+Encontre seu mouse ou teclado Corsair. Compare edição de DPI no SCIMITAR RGB, somente leitura no HARPOON RGB e luz sem fio antes de substituir o iCUE.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
@@ -41,7 +41,7 @@ alternativa-logitech-gaming-software.html
 Alternativa ao Logitech Gaming Software para mouses G | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Perdeu o Logitech Gaming Software? O PeriHub lê os antigos G9, G500 e G700, muda o DPI do G500s e do G700s e trata os mouses G mais novos. Grátis, sem conta.
+Perdeu o Logitech Gaming Software? PeriHub lê os antigos G9, G500 e G700, muda o DPI de G500s e G700s e gerencia mouses G novos. Grátis, sem conta.
 
 @switch
 Idioma
@@ -280,8 +280,8 @@ A página de um mouse Razer experimental (valores de exemplo)
 @f7a1be67 What works, at your own risk
 O que funciona, por sua conta e risco
 
-@0a43a62e Mice (79)
-Mouses (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Mouses (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 Lidos pelo cabo USB, com a bateria em 31 que a têm. DPI, taxa de polling (até 8000 Hz nos que chegam a tanto) e o brilho das luzes podem ser salvos no mouse. O Viper V3 Pro e o Pro SE, o DeathAdder V3 Pro e o DeathAdder V3 HyperSpeed também funcionam atrás do próprio dongle.
@@ -292,8 +292,8 @@ Uma cor
 @bd880616 On 27 mice one colour can be sent withou
 Em 27 mouses dá para enviar uma cor sem salvá-la, sob um aviso de que ela não pode ser verificada nem desfeita. Os efeitos de iluminação nunca são guardados, porque o mouse não consegue informá-los de volta.
 
-@7152a68a Keyboards (69)
-Teclados (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Teclados (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Somente leitura, no Windows: firmware, layout, brilho da luz de fundo, modo de jogo e bateria. As famílias BlackWidow V3 e V4, a Huntsman, a Ornata V3 e a Cynosa V2 são experimentais (brilho, modo de jogo, luz de macros, efeitos e uma cor, com os dados do OpenRazer), no Windows; a BlackWidow V4 Mini HyperSpeed é por enquanto o único teclado Razer que o PeriHub abre no Linux.
@@ -427,8 +427,8 @@ O PeriHub mostrando um Corsair M65 RGB ULTRA experimental: o que ele leu e a ilu
 @52222886 The page of an experimental Corsair mous
 A página de um mouse Corsair experimental (valores de exemplo)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB passou nos testes de gravação de DPI na memória, restauração e desfazer temporizado no Windows (issue #320). A persistência após reconectar não foi testada.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+SCIMITAR RGB passou nos testes de gravação de DPI na memória, restauração e desfazer temporizado no Windows (<a href="%%ROOT%%field-reports.html#scimitar">relatório de campo (em inglês)</a>, issue #320). A persistência após reconectar não foi testada.
 
 @4ba83c42 Corsair support is written from the protoc
 O suporte à Corsair foi escrito a partir do protocolo descrito no <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e no <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, com palavras próprias do PeriHub e sem copiar código.
@@ -755,8 +755,8 @@ O Naga Trinity na <a href="https://github.com/hex-dump/perihub/issues/163">issue
 @60b271e1 Razer support comes from facts in OpenRaze
 O suporte a Razer vem de informações do <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sem copiar código. Os proprietários confirmaram os modelos compatíveis acima.
 
-@3e929ac5 Five model entries are confirmed: Naga Tri
-Cinco entradas de modelos foram confirmadas: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) e DeathAdder V3 Pro (com e sem fio). Os outros dispositivos Razer continuam experimentais ou somente leitura.
+@ae355b3b Owners confirmed specific settings on Naga
+Os usuários confirmaram ajustes específicos no Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) e DeathAdder V3 Pro (com e sem fio). No Tartarus V2, apenas o ajuste de brilho foi confirmado no Windows. O dispositivo rejeitou alterações no modo de jogo e no indicador de macros.
 
 
 @886f2015 The DeathAdder Essential (2021) and both D
@@ -782,6 +782,12 @@ Ferramentas
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Teste polling rate (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Relatórios de campo (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Resultados de proprietários ao reconectar o G305 e salvar via Bluetooth no G604: <a href="%%ROOT%%field-reports.html">relatórios de perfis de mouse (em inglês)</a>.
 
 @b00f88e3 Windows only shows a generic mouse n
 O Windows só mostra um nome genérico para o mouse? <a href="%%ROOT%%usb-id-lookup.html">Consulte o ID de hardware (em inglês)</a>.

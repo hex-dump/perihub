@@ -5,7 +5,7 @@ alternativa-g-hub.html
 Alternativa a G HUB para Windows y Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa de código abierto a G HUB para Windows y Linux: DPI, botones, iluminación y macros en ratones (mouse) Logitech G, guardados en el ratón. Sin cuenta.
+Ajusta los DPI y reasigna botones en un Logitech G502 HERO sin G HUB. PeriHub guarda el perfil en el ratón. Gratis y de código abierto para Windows y Linux.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
@@ -14,7 +14,7 @@ alternativa-razer-synapse.html
 Alternativa a Razer Synapse para Windows y Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa de código abierto a Razer Synapse para Windows y Linux: {razer_mice} ratones y {razer_keyboards} teclados reconocidos, casi todos experimentales o de solo lectura.
+Cambia y restaura los DPI del DeathAdder V3 Pro sin Razer Synapse en Windows, con cable o inalámbrico. No se verificó si se mantienen al reconectar.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
@@ -23,7 +23,7 @@ alternativa-steelseries-gg.html
 Alternativa a SteelSeries GG para Windows y Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternativa de código abierto a SteelSeries GG para Windows y Linux: iluminación, reasignación de teclas y macros del Apex 3 TKL, probados. Sin cuenta.
+Reasigna teclas y ajusta la iluminación del SteelSeries Apex 3 TKL sin GG. Las asignaciones quedan en el teclado; PeriHub reaplica el color al reconectar.
 
 @slug corsair-icue-alternative.html
 alternativa-corsair-icue.html
@@ -32,7 +32,7 @@ alternativa-corsair-icue.html
 Alternativa a Corsair iCUE para Windows y Linux | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · Ajusta los DPI del SCIMITAR RGB, consulta los del HARPOON RGB con cable o prueba un color en el SCIMITAR ELITE WIRELESS SE.
+Encuentra tu ratón o teclado Corsair. Compara edición de DPI en SCIMITAR RGB, solo lectura en HARPOON RGB y luces inalámbricas antes de reemplazar iCUE.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
@@ -280,8 +280,8 @@ La página de un ratón Razer experimental (valores de ejemplo)
 @f7a1be67 What works, at your own risk
 Qué funciona, por tu cuenta y riesgo
 
-@0a43a62e Mice (79)
-Ratones (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Ratones (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 Se leen por su cable USB, con la batería en 31 que la tienen. Los DPI, la frecuencia de sondeo (hasta 8000 Hz en los que llegan a tanto) y el brillo de las luces se pueden guardar en el ratón. El Viper V3 Pro y el Pro SE, el DeathAdder V3 Pro y el DeathAdder V3 HyperSpeed también funcionan detrás de su propio dongle.
@@ -292,8 +292,8 @@ Un color
 @bd880616 On 27 mice one colour can be sent withou
 En 27 ratones se puede enviar un color sin guardarlo, con un aviso de que no se puede comprobar ni deshacer. Los efectos de iluminación nunca se guardan, porque el ratón no puede informar de ellos al leerlo.
 
-@7152a68a Keyboards (69)
-Teclados (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Teclados (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Solo lectura, en Windows: firmware, distribución, brillo de la retroiluminación, modo juego y batería. Las familias BlackWidow V3 y V4, la Huntsman, la Ornata V3 y la Cynosa V2 son experimentales (brillo, modo juego, luz de macros, efectos y un color, con los datos de OpenRazer), en Windows; la BlackWidow V4 Mini HyperSpeed es por ahora el único teclado Razer que PeriHub abre en Linux.
@@ -427,8 +427,8 @@ PeriHub mostrando un Corsair M65 RGB ULTRA experimental: lo que ha leído y la i
 @52222886 The page of an experimental Corsair mous
 La página de un ratón Corsair experimental (valores de ejemplo)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB superó la escritura de DPI en memoria, la restauración y la reversión temporizada en Windows (issue #320). No se probó la persistencia tras reconectar.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+SCIMITAR RGB superó la escritura de DPI en memoria, la restauración y la reversión temporizada en Windows (<a href="%%ROOT%%field-reports.html#scimitar">informe de pruebas (en inglés)</a>, issue #320). No se probó la persistencia tras reconectar.
 
 @4ba83c42 Corsair support is written from the protoc
 El soporte de Corsair está escrito a partir del protocolo descrito en <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> y <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con palabras propias de PeriHub y sin copiar código.
@@ -755,8 +755,8 @@ El Naga Trinity en la <a href="https://github.com/hex-dump/perihub/issues/163">i
 @60b271e1 Razer support comes from facts in OpenRaze
 La compatibilidad con Razer se basa en los datos de <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sin copiar código. Los propietarios han confirmado los modelos compatibles indicados arriba.
 
-@3e929ac5 Five model entries are confirmed: Naga Tri
-Cinco entradas de modelo están confirmadas: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) y DeathAdder V3 Pro (cable e inalámbrico). Los demás dispositivos Razer siguen siendo experimentales o de solo lectura.
+@ae355b3b Owners confirmed specific settings on Naga
+Los usuarios confirmaron ajustes concretos en Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) y DeathAdder V3 Pro (con cable e inalámbrico). En el Tartarus V2 solo se confirmó el ajuste de brillo en Windows. El dispositivo rechazó los cambios del modo de juego y del indicador de macros.
 
 
 @886f2015 The DeathAdder Essential (2021) and both D
@@ -782,6 +782,12 @@ Herramientas
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Test tasa polling (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Informes de pruebas (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Resultados de usuarios al reconectar el G305 y al guardar por Bluetooth en el G604: <a href="%%ROOT%%field-reports.html">informes de perfiles de ratón (en inglés)</a>.
 
 @b00f88e3 Windows only shows a generic mouse n
 ¿Windows solo muestra un nombre genérico para el ratón? <a href="%%ROOT%%usb-id-lookup.html">Busca el identificador de hardware (en inglés)</a>.

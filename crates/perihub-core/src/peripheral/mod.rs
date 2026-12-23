@@ -19,6 +19,7 @@ pub mod logitech_g213;
 pub mod logitech_g600;
 pub mod logitech_hidpp10;
 pub mod logitech_pro_kda;
+pub mod mchose;
 pub mod memory;
 pub mod nordic;
 pub mod pulsar;
@@ -31,6 +32,8 @@ pub mod razer_keyboard_models;
 pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
+pub mod sinowealth_keyboard;
+pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
 #[rustfmt::skip]
@@ -90,6 +93,7 @@ pub enum Protocol {
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
     LogitechProKda,
+    Mchose,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
     Qmk(qmk::Params),
@@ -97,6 +101,8 @@ pub enum Protocol {
     RazerKeyboard(razer_keyboard::Params),
     Roccat(roccat::Params),
     Sinowealth(sinowealth::Params),
+    SinowealthReceiver,
+    SinowealthKeyboard,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -129,6 +135,8 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(razer_keyboard_models::MODELS)
         .chain(razer_keyboard::KEYPADS)
         .chain(sinowealth::MODELS)
+        .chain(sinowealth_receiver::MODELS)
+        .chain(sinowealth_keyboard::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -143,6 +151,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(evision::MODELS)
         .chain(yjx::MODELS)
         .chain(wraith::MODELS)
+        .chain(mchose::MODELS)
 }
 
 pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
@@ -152,11 +161,19 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
 /// PeriHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
-/// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213 and PRO K/DA, whose
-/// vendor collections are on interface 1 with keyboard collections.
+/// whose vendor collection shares its interface with a keyboard collection, the SinoWealth keyboards and the Logitech G213
+/// and PRO K/DA, whose vendor collections are on interface 1 with keyboard collections, the SinoWealth receiver, the
+/// same, whose id several products share, and the MCHOSE receiver, whose interface also holds what looks like its
+/// firmware updater.
 pub fn opened_on_linux(model: &Model) -> bool {
     match model.protocol {
-        Protocol::Wraith(_) | Protocol::Evision(_) | Protocol::LogitechG213 | Protocol::LogitechProKda => false,
+        Protocol::Wraith(_)
+        | Protocol::Evision(_)
+        | Protocol::LogitechG213
+        | Protocol::LogitechProKda
+        | Protocol::SinowealthKeyboard
+        | Protocol::SinowealthReceiver
+        | Protocol::Mchose => false,
         Protocol::RazerKeyboard(p) => p.linux,
         _ => true,
     }

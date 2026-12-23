@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = ROOT / ".github" / "workflows"
+ACTIONS_DIR = ROOT / ".github" / "actions"
 TOOLS_DIR = ROOT / "tools"
 CHECK_SH = TOOLS_DIR / "check.sh"
 
@@ -441,6 +442,11 @@ class TestCiAndCheckShFilters(unittest.TestCase):
                 self.assertIsNotNone(self.ci_gen_re.search(path))
                 self.assertIsNotNone(self.sh_gen_re.search(path))
 
+    def test_a_change_to_the_shared_action_runs_the_rust_suite(self) -> None:
+        path = ".github/actions/linux-packages/action.yml"
+        self.assertIsNotNone(self.ci_rust_re.search(path))
+        self.assertIsNotNone(self.sh_rust_re.search(path))
+
     def test_docs_and_site_generated_outputs_do_not_trigger_full_rust_suite(self) -> None:
         non_rust_generated = [
             "README.md",
@@ -480,23 +486,28 @@ class TestCiAndCheckShFilters(unittest.TestCase):
         self.assertEqual(self.ci_spec.jobs["licenses"].name, "Licenses and advisories")
         self.assertEqual(self.ci_spec.jobs["site"].name, "Website builds")
         self.assertEqual(self.ci_spec.jobs["test"].name, "Test (${{ matrix.os }})")
-        self.assertIn("os: [ubuntu-22.04, windows-latest]", self.ci_text)
+        # Two required checks, "Test (ubuntu-22.04)" and "Test (windows-latest)", stand for the jobs that do the work.
+        gate = self.ci_text[self.ci_text.index("\n  test:\n") :]
+        self.assertIn("os: [ubuntu-22.04, windows-latest]", gate)
+        self.assertIn("needs: [frontend, rust]", gate)
+        self.assertIn("if: always()", gate)
+        self.assertIn('[ "$FRONTEND" = success ] && [ "$RUST" = success ]', gate)
 
-    def test_ci_runs_xtask_check_and_toolchain_for_generated_on_linux(self) -> None:
+    def test_ci_runs_xtask_check_and_always_has_rust_on_linux(self) -> None:
         self.assertIn('echo "generated=true" >> "$GITHUB_OUTPUT"', self.ci_text)
         self.assertIn("name: Generated files (xtask check)", self.ci_text)
         self.assertIn("run: cargo xtask check", self.ci_text)
         self.assertRegex(
             self.ci_text,
-            r"name: System dependencies \(Linux\)\n\s+if:[^\n]*steps\.changes\.outputs\.generated == 'true'",
+            r"name: System dependencies \(Linux\)\n\s+if: runner\.os == 'Linux'\n",
         )
         self.assertRegex(
             self.ci_text,
-            r"dtolnay/rust-toolchain@[0-9a-f]{40}[^\n]*\n\s+if:[^\n]*steps\.changes\.outputs\.generated == 'true'",
+            r"dtolnay/rust-toolchain@[0-9a-f]{40}[^\n]*\n\s+if: runner\.os == 'Linux' \|\|",
         )
         self.assertRegex(
             self.ci_text,
-            r"Swatinem/rust-cache@[0-9a-f]{40}[^\n]*\n\s+if:[^\n]*steps\.changes\.outputs\.generated == 'true'",
+            r"Swatinem/rust-cache@[0-9a-f]{40}[^\n]*\n\s+if: runner\.os == 'Linux' \|\|",
         )
 
     def test_check_sh_runs_xtask_check_when_run_generated(self) -> None:
@@ -618,8 +629,12 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
     def test_all_external_uses_are_40_char_sha_pinned(self) -> None:
         sha_re = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}$")
         unpinned: list[str] = []
-        for wf in self.workflows.values():
-            for lineno, raw in enumerate(wf.text.splitlines(), 1):
+        actions = sorted(ACTIONS_DIR.glob("*/action.yml"))
+        self.assertTrue(actions)
+        texts = {wf.filename: wf.text for wf in self.workflows.values()}
+        texts.update({str(p.relative_to(ROOT)): p.read_text(encoding="utf-8") for p in actions})
+        for filename, text in texts.items():
+            for lineno, raw in enumerate(text.splitlines(), 1):
                 cleaned = _strip_comment(raw)
                 m = re.search(r"\buses:\s*([^\s]+)", cleaned)
                 if not m:
@@ -628,8 +643,27 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
                 if ref.startswith("./"):
                     continue
                 if not sha_re.match(ref):
-                    unpinned.append(f"{wf.filename}:{lineno}: {ref}")
+                    unpinned.append(f"{filename}:{lineno}: {ref}")
         self.assertEqual(unpinned, [], "Unpinned actions found:\n" + "\n".join(unpinned))
+
+    def test_caches_stay_within_the_repository_s_10_gb(self) -> None:
+        """54 copies of the same apt packages, one per run, once filled the quota and pushed the Rust caches out."""
+        texts = {wf.filename: wf.text for wf in self.workflows.values()}
+        texts.update({p.parent.name: p.read_text(encoding="utf-8") for p in ACTIONS_DIR.glob("*/action.yml")})
+        for name, text in texts.items():
+            with self.subTest(file=name):
+                self.assertNotRegex(text, r"key:[^\n]*github\.run_id", "a cache per run is never read again")
+                for step in re.split(r"\n\s+- ", text):
+                    if "uses: Swatinem/rust-cache@" in step or step.startswith("uses: Swatinem/rust-cache@"):
+                        self.assertRegex(step, r"save-if: \$\{\{ github\.ref == 'refs/heads/main'|refs/heads/store/")
+        self.assertNotIn("Swatinem/rust-cache", self.workflows["release.yml"].text)
+
+    def test_main_builds_test_apps_only_to_make_a_missing_cache(self) -> None:
+        text = self.workflows["test-build.yml"].text
+        need = "if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'"
+        self.assertEqual(text.count("lookup-only: ${{ github.ref == 'refs/heads/main' }}"), 2)
+        for step in ("Build the installer", "Build the AppImage and the .deb"):
+            self.assertRegex(text, r"- name: " + re.escape(step) + r"\n\s+" + re.escape(need))
 
     def test_every_non_caller_job_has_timeout_and_callers_do_not(self) -> None:
         self.assertEqual(len(self.workflows), 26)

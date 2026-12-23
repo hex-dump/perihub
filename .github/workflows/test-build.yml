@@ -9,16 +9,18 @@ name: Test build
 # and the branch's earlier comment is deleted (tools/notify.py).
 #
 # A new test/… branch has no Rust cache of its own, and GitHub lets a branch read only its own caches and
-# those of main: so every push to main builds the Windows and Linux apps too, only to save the cache that
-# the next test branch starts from (nothing is uploaded, no Flatpak). Test builds also skip the release's
-# link-time optimisation, which takes most of the time and changes nothing a tester sees.
+# those of main: so main builds the Windows and Linux apps too, only to save the cache that the next test
+# branch starts from (nothing is uploaded, no Flatpak), and only when there is none yet for its Cargo.lock and
+# Rust version: a push to main that changes neither ends at the cache lookup. Test builds also skip all of the
+# release's link-time optimisation, which takes most of the time and changes nothing a tester sees: "off", since
+# "false" still optimises each crate across its own parts.
 on:
   push:
     branches: ["test/**", "main"]
   workflow_dispatch:
 
 env:
-  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_LTO: "off"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
 # A newer push to the same branch replaces the build in progress.
@@ -52,17 +54,21 @@ jobs:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        id: cache
         with:
-          # Saved by main only, where every test branch can read it.
+          # Saved by main only, where every test branch can read it. Main itself only asks whether it is there.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          lookup-only: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Build the installer
+        if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'
         working-directory: app
         run: |
           npm ci
@@ -92,38 +98,30 @@ jobs:
           branch=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._/-' '-')
           echo "PERIHUB_BUILD=$branch@$(printf '%.7s' "$SHA")" >> "$GITHUB_ENV"
 
-      # Same package cache as the release workflow.
-      - name: Downloaded system packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-ubuntu-22.04-${{ github.run_id }}
-          restore-keys: apt-ubuntu-22.04-
-
-      - name: System dependencies
-        run: |
-          mkdir -p ~/apt-archives
-          sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/ 2>/dev/null || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf
-          cp /var/cache/apt/archives/*.deb ~/apt-archives/
-
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        id: cache
         with:
-          # Saved by main only, where every test branch can read it.
+          # Saved by main only, where every test branch can read it. Main itself only asks whether it is there.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          lookup-only: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: System dependencies
+        if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/linux-packages
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Build the AppImage and the .deb
+        if: github.ref != 'refs/heads/main' || steps.cache.outputs.cache-hit != 'true'
         working-directory: app
         run: |
           npm ci

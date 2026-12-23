@@ -312,7 +312,39 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/OpenMouse-Project/mouse-protocol",
         license: "AGPL-3.0",
         notes: [
-          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). " + NO_CODE,
+          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). From its recordings of an MCHOSE L7 Pro+ (captures/mchose-l7-pro-plus): how the requests and answers of the MCHOSE receiver are laid out and the reads of the ids, firmware versions and settings (docs/protocols/mchose-mice.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "hideck",
+        link: "https://github.com/darel919/hideck",
+        license: "MIT",
+        notes: [
+          "The lighting report of the SinoWealth keyboards 258a:013b, its effect, speed and brightness bytes and its fixed bytes, as seen on an AJAZZ AK820 (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "T-Dagger Lighting Control Panel",
+        link: "https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel",
+        license: "Unlicense",
+        notes: [
+          "The same lighting report, read before and after each change on a T-Dagger Bora Lite (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "mk-star-61-rgb",
+        link: "https://github.com/JanGunar/mk-star-61-rgb",
+        license: "no license given",
+        notes: [
+          "The effect, speed and brightness bytes of the same report on an MK Star 61 (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "nk68_ctl",
+        link: "https://github.com/ehfz/nk68_ctl",
+        license: "MIT",
+        notes: [
+          "That the NK68, with the same USB id, has the effect and speed in another order (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
         ],
       },
       {

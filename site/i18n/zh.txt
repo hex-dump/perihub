@@ -5,7 +5,7 @@ g-hub-alternative.html
 适用于 Windows 和 Linux 的 G HUB 开源替代方案 | PeriHub
 
 @description g-hub-alternative.html
-适用于 Windows 和 Linux 的 G HUB 开源替代方案：可设置罗技 G 鼠标的 DPI、按键、灯光和宏并保存在鼠标中。无需账户。
+无需 G HUB 即可设置 Logitech G502 HERO 的 DPI 并重映射按键。PeriHub 将配置保存在鼠标中。免费开源，支持 Windows 和 Linux。
 
 @slug razer-synapse-alternative.html
 razer-synapse-alternative.html
@@ -14,7 +14,7 @@ razer-synapse-alternative.html
 适用于 Windows 和 Linux 的 Razer Synapse 开源替代方案 | PeriHub
 
 @description razer-synapse-alternative.html
-适用于 Windows 和 Linux 的 Razer Synapse 开源替代方案：已识别 {razer_mice} 款鼠标和 {razer_keyboards} 款键盘，多数为实验性或只读。
+在 Windows 上无需 Razer Synapse 即可有线或无线更改并恢复 DeathAdder V3 Pro 的 DPI。重新连接后是否保留尚未验证。
 
 @slug steelseries-gg-alternative.html
 steelseries-gg-alternative.html
@@ -23,7 +23,7 @@ steelseries-gg-alternative.html
 适用于 Windows 和 Linux 的 SteelSeries GG 开源替代方案 | PeriHub
 
 @description steelseries-gg-alternative.html
-适用于 Windows 和 Linux 的 SteelSeries GG 开源替代方案：Apex 3 TKL 的灯光、按键重映射和宏，已测试。无需账户。
+无需 GG 即可重映射 SteelSeries Apex 3 TKL 按键并设置灯光。按键映射保存在键盘中，重新连接后 PeriHub 会重新应用颜色。
 
 @slug corsair-icue-alternative.html
 corsair-icue-alternative.html
@@ -32,7 +32,7 @@ corsair-icue-alternative.html
 适用于 Windows 和 Linux 的 Corsair iCUE 开源替代方案 | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · 调整 SCIMITAR RGB 的 DPI，读取有线 HARPOON RGB 的 DPI，或在 SCIMITAR ELITE WIRELESS SE 上试用单色灯光。
+查找你的 Corsair 鼠标或键盘。在替换 iCUE 前，对比 SCIMITAR RGB 的 DPI 修改、HARPOON RGB 的只读访问和无线灯光。
 
 @slug logitech-gaming-software-alternative.html
 logitech-gaming-software-alternative.html
@@ -412,8 +412,8 @@ Razer 支持源自 <a href="https://github.com/openrazer/openrazer">OpenRazer</a
 @f7a1be67
 哪些功能可用（风险自负）
 
-@0a43a62e
-鼠标（79）
+@3fa97ea5
+鼠标（%%RAZER_MICE%%）
 
 @486e345c
 可通过 USB 线读取，其中 31 款带电池的鼠标可读取电量。DPI、回报率（最高支持 8000 Hz 的型号可达此值）和灯光亮度可以保存到鼠标中。Viper V3 Pro 和 Pro SE、DeathAdder V3 Pro 以及 DeathAdder V3 HyperSpeed 也可以在其自带的接收器下工作。
@@ -424,8 +424,8 @@ Razer 支持源自 <a href="https://github.com/openrazer/openrazer">OpenRazer</a
 @bd880616
 在 27 款鼠标上，可以在不保存的情况下发送一种颜色，但会附带无法检查或撤销的警告。灯效从不存储，因为鼠标无法回报它们。
 
-@7152a68a
-键盘（69）
+@be015028
+键盘（%%RAZER_KEYBOARDS%%）
 
 @e1e52abd
 在 Windows 上只读：固件、布局、背光亮度、游戏模式和电池。BlackWidow V3 和 V4 系列、Huntsman、Ornata V3 和 Cynosa V2 在 Windows 上为实验性（亮度、游戏模式、宏灯、灯效和单一颜色，来自 OpenRazer 的事实）；BlackWidow V4 Mini HyperSpeed 是目前唯一一款 PeriHub 在 Linux 上打开的 Razer 键盘。
@@ -454,8 +454,8 @@ Razer 支持源自 <a href="https://github.com/openrazer/openrazer">OpenRazer</a
 @dba0a479
 PeriHub 完全支持任何 Razer 设备吗？
 
-@3e929ac5
-五个型号条目已确认：Naga Trinity、DeathAdder Chroma、DeathAdder Essential (2021) 以及 DeathAdder V3 Pro（有线和无线）。其他 Razer 设备仍为实验性或只读。
+@ae355b3b Owners confirmed specific settings on Naga
+用户已在 Naga Trinity、DeathAdder Chroma、DeathAdder Essential (2021) 和 DeathAdder V3 Pro（有线和无线）上验证了部分设置。Tartarus V2 在 Windows 上仅确认可调节亮度。该设备拒绝了对游戏模式和宏指示灯的更改。
 
 @ea0038e0
 我可以让 Razer Synapse 继续运行吗？
@@ -595,8 +595,8 @@ PeriHub 中的 Corsair 设备
 @e6aa3df7 SCIMITAR ELITE WIRELESS SE
 <b>SCIMITAR ELITE WIRELESS SE</b> · 在 Windows 上通过其无线接收器测试，见 <a href="https://github.com/hex-dump/perihub/issues/239">issue #239</a>：PeriHub 读取了固件、回报率、DPI、电池及其 4 个 LED，灯光接受单一颜色并在关闭后恢复为鼠标自身的灯光。还没有人在 Linux 上尝试过。
 
-@00249c6e
-SCIMITAR RGB 在 Windows 上通过了板载 DPI 写入、恢复和定时撤销测试（issue #320）。尚未测试重新连接后的持久性。
+@a13c404c
+SCIMITAR RGB 在 Windows 上通过了板载 DPI 写入、恢复和定时撤销测试（<a href="%%ROOT%%field-reports.html#scimitar">实测报告（英文）</a>，issue #320）。尚未测试重新连接后的持久性。
 
 @5bf6b78f
 Corsair 支持的来源
@@ -783,6 +783,12 @@ PeriHub 能在 Linux 上运行吗？
 
 @9c4051d3
 <a href="%%ROOT%%mouse-polling-rate-tester.html">鼠标轮询率测试 (EN)</a>
+
+@c28ad46e
+<a href="%%ROOT%%field-reports.html">实测报告 (EN)</a>
+
+@44e499e6
+用户对 G305 重连和 G604 蓝牙保存的实测结果：<a href="%%ROOT%%field-reports.html">鼠标配置实测报告（英文）</a>。
 
 @b00f88e3 Windows only shows a generic mouse n
 Windows 只显示通用鼠标名称？<a href="%%ROOT%%usb-id-lookup.html">查询硬件 ID（英文）</a>。

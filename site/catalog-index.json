@@ -2,10 +2,10 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 397,
-    "usb_ids": 445,
-    "brands": 15
+    "models": 369,
+    "records": 401,
+    "usb_ids": 449,
+    "brands": 17
   },
   "models": [
     {
@@ -4299,6 +4299,44 @@
       ]
     },
     {
+      "id": "evision-rgb-keyboard-320f-511b",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 511b",
+      "full_name": "EVision RGB keyboard 320f 511b",
+      "aliases": [
+        "RGBkeyboard320f511b"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-511b.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "evision-rgb-keyboard-320f-511c",
       "brand": "EVision",
       "name": "RGB keyboard 320f 511c",
@@ -7016,6 +7054,46 @@
             "open_by_default": false
           },
           "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mchose-mouse-receiver-100b",
+      "brand": "MCHOSE",
+      "name": "mouse (receiver 100b)",
+      "full_name": "MCHOSE mouse (receiver 100b)",
+      "aliases": [
+        "MCHOSE mouse",
+        "mouse",
+        "mousereceiver100b"
+      ],
+      "kind": "mouse",
+      "family": "mchose",
+      "page": "devices/mchose-mouse-receiver-100b.html",
+      "level": "read_only",
+      "ids": [
+        "3837:100b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "3837:100b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
           "feature_evidence": {
             "read": "supported_by_driver",
             "write_observed": "not_applicable",
@@ -13508,6 +13586,82 @@
             "kind": "interface",
             "interface": 0,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-keyboard-258a-013b",
+      "brand": "SinoWealth",
+      "name": "keyboard 258a 013b",
+      "full_name": "SinoWealth keyboard 258a 013b",
+      "aliases": [
+        "keyboard258a013b"
+      ],
+      "kind": "keyboard",
+      "family": "sinowealth-keyboard",
+      "page": "devices/sinowealth-keyboard-258a-013b.html",
+      "level": "read_only",
+      "ids": [
+        "258a:013b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:013b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-wireless-mouse-258a-002f",
+      "brand": "SinoWealth",
+      "name": "wireless mouse 258a 002f",
+      "full_name": "SinoWealth wireless mouse 258a 002f",
+      "aliases": [
+        "wirelessmouse258a002f"
+      ],
+      "kind": "mouse",
+      "family": "sinowealth",
+      "page": "devices/sinowealth-wireless-mouse-258a-002f.html",
+      "level": "read_only",
+      "ids": [
+        "258a:002f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:002f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

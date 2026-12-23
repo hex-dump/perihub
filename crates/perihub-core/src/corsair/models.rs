@@ -3,6 +3,8 @@
 
 use serde::Serialize;
 
+use super::LightingFormat;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
@@ -19,18 +21,25 @@ pub struct CorsairModel {
     pub leds: u8,
     /// Packet size in bytes: 64 on most mice, up to 1024 on keyboards.
     pub packet: usize,
+    /// How it takes its lighting.
+    pub lighting: LightingFormat,
 }
 
 const fn model(product_id: u16, name: &'static str, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: super::PACKET }
+    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: super::PACKET, lighting: LightingFormat::Planar }
 }
 
 const fn big(product_id: u16, name: &'static str, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: 128 }
+    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: 128, lighting: LightingFormat::Planar }
 }
 
 const fn keyboard(product_id: u16, name: &'static str, packet: usize, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Keyboard, leds, packet }
+    CorsairModel { product_id, name, kind: Kind::Keyboard, leds, packet, lighting: LightingFormat::Planar }
+}
+
+/// A keyboard that refuses the usual lighting resource (status 0x06) and takes the interleaved one.
+const fn interleaved(product_id: u16, name: &'static str, packet: usize, leds: u8) -> CorsairModel {
+    CorsairModel { product_id, name, kind: Kind::Keyboard, leds, packet, lighting: LightingFormat::Interleaved }
 }
 
 pub const MODELS: &[CorsairModel] = &[
@@ -85,7 +94,7 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x2B0A, "K70 CORE RGB", 64, 123),
     keyboard(0x2B01, "K70 CORE TKL", 64, 125),
     keyboard(0x2B02, "K70 CORE TKL WIRELESS", 64, 123),
-    keyboard(0x1BC0, "K70 MAX", 128, 142),
+    interleaved(0x1BC0, "K70 MAX", 128, 142),
     keyboard(0x1BB3, "K70 PRO", 1024, 142),
     keyboard(0x1BC4, "K70 PRO", 1024, 142),
     keyboard(0x1BC6, "K70 PRO", 1024, 142),
@@ -118,10 +127,7 @@ pub const RECEIVERS: &[(u16, &str)] = &[
 /// Mice sold with a receiver of their own and no USB data cable: what answers behind that receiver
 /// is always this mouse, whatever product id it reports. No lighting until one is tested: PeriHub
 /// only reads them.
-pub const OWN_RECEIVER_MICE: &[(u16, CorsairModel)] = &[(
-    0x1B94,
-    CorsairModel { product_id: 0x1B94, name: "KATAR PRO WIRELESS", kind: Kind::Mouse, leds: 0, packet: super::PACKET },
-)];
+pub const OWN_RECEIVER_MICE: &[(u16, CorsairModel)] = &[(0x1B94, model(0x1B94, "KATAR PRO WIRELESS", 0))];
 
 /// The mouse behind `receiver`, if that receiver belongs to one mouse only.
 pub fn behind_own_receiver(receiver: u16) -> Option<&'static CorsairModel> {
@@ -148,6 +154,18 @@ mod tests {
         assert_eq!(ids.len(), MODELS.len());
         assert!(MODELS.iter().all(|m| matches!(m.packet, 64 | 128 | 256 | 512 | 1024)));
         assert!(MODELS.iter().filter(|m| m.kind == Kind::Mouse).all(|m| m.leds <= 15));
+    }
+
+    #[test]
+    fn only_the_models_the_page_names_take_the_interleaved_lighting() {
+        let page = include_str!("../../../../docs/protocols/corsair-bragi.md");
+        let ids: Vec<String> = MODELS
+            .iter()
+            .filter(|m| m.lighting == LightingFormat::Interleaved)
+            .map(|m| format!("`{:04x}`", m.product_id))
+            .collect();
+        let line = format!("PeriHub writes resource `0x22` on: {}.", ids.join(", "));
+        assert!(page.contains(&line), "missing from the page: {line}");
     }
 
     #[test]

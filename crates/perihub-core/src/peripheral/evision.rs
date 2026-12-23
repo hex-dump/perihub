@@ -4,8 +4,8 @@
 //! has answered the reads with PeriHub 0.9.7 as documented. A `320f:505b` with other firmware (issues #220 and #341: a
 //! mode no source names, the key table in a second form) is only read, its key table is counted by what its entries
 //! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report. A Redragon
-//! K708 Pro through its 2.4 GHz dongle (`320f:511c`, issues #423, #424, #427 and #429) answers the reads of that newer
-//! controller; it is only read.
+//! K708 Pro, on its cable (`320f:511b`, issue #456) and through its 2.4 GHz dongle (`320f:511c`, issues #423, #424,
+//! #427 and #429), answers the reads of that newer controller; it is only read.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
 //! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
@@ -152,8 +152,8 @@ const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static st
     }
 }
 
-/// OpenRGB's detection lists, and `320f:511c` from a keyboard's own answers (issue #429), one model per id so that a
-/// confirmation confirms only that id.
+/// OpenRGB's detection lists, and `320f:511b` and `320f:511c` from a keyboard's own answers (issues #456 and #429),
+/// one model per id so that a confirmation confirms only that id.
 pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x505B], "RGB keyboard 320f 505b", OPENEVISION),
     keyboard(0x320F, &[0x5000], "RGB keyboard 320f 5000", EDIT),
@@ -162,7 +162,9 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x5078], "RGB keyboard 320f 5078", READ),
     keyboard(0x320F, &[0x5084], "RGB keyboard 320f 5084", READ),
     keyboard(0x320F, &[0x5041], "RGB keyboard 320f 5041", PROFILED),
-    // The 2.4 GHz dongle of a Redragon K708 Pro, which OpenRGB does not list: it answered the reads of the newer layout.
+    // A Redragon K708 Pro on its cable (511b) and its 2.4 GHz dongle (511c), neither in OpenRGB's lists: both answered
+    // the reads of the newer layout.
+    keyboard(0x320F, &[0x511B], "RGB keyboard 320f 511b", PROFILED),
     keyboard(0x320F, &[0x511C], "RGB keyboard 320f 511c", PROFILED),
     keyboard(0x0C45, &[0x5004], "RGB keyboard 0c45 5004", READ),
     keyboard(0x0C45, &[0x5104], "RGB keyboard 0c45 5104", READ),

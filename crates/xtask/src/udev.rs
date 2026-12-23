@@ -107,6 +107,12 @@ keyboards are left out on Linux for now: on most of them the interface OpenRazer
             r#"Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,
 which holds the vendor configuration collection and nothing else."#
         }
+        "mchose" => {
+            r#"MCHOSE receiver 3837:100b (read only, untested; facts from recordings of another MCHOSE mouse): not opened on
+Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
+and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
+Windows only for now."#
+        }
         "wraith" => {
             r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
         }
@@ -116,12 +122,24 @@ collection (usage page ff1c) is on interface 1, which also holds a keyboard coll
 node per interface: a rule that opened it would let any program running as the user read what is typed. Windows
 only for now."#
         }
+        "sinowealth-keyboard" => {
+            r#"SinoWealth keyboards (258a:013b, an id several brands share; read only, untested; facts from hideck and T-Dagger
+Lighting Control Panel): not opened on Linux. Their vendor collections (usage page ff00) are on interface 1, which also
+holds a keyboard collection, and Linux has one hidraw node per interface: a rule that opened it would let any program
+running as the user read what is typed. Windows only for now."#
+        }
         "glorious" => {
             r#"Glorious mice (experimental, untested; protocol from libratbag): only the ids that belong to
 Glorious, not the generic SinoWealth ones, which other brands' devices share. No source names the
 interface, so the whole mouse is opened, as for the ASUS mice above. Besides the configuration,
 it carries the mouse's movements, clicks and the keys assigned to its own buttons, never what is
 typed on a keyboard."#
+        }
+        "sinowealth" => {
+            r#"Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+any program running as the user read what is typed. Windows only for now."#
         }
         "g213" => {
             r#"Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
