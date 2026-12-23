@@ -649,6 +649,11 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0033", TAG+="uacc
 # Glorious Model O Eternal
 KERNEL=="hidraw*", ATTRS{idVendor}=="3794", ATTRS{idProduct}=="a000", TAG+="uaccess"
 
+# Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+# not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+# collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+# any program running as the user read what is typed. Windows only for now.
+
 # Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
 # opened on Linux. Its HID++ collection (usage page ff43) is on interface 1, which also holds two keyboard collections,
 # and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user read

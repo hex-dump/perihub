@@ -650,7 +650,9 @@ was copied.
   `docs/protocols/keyboard-layouts.md`).
 - [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), its K-Snake driver
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
-  `docs/protocols/yjx-mice.md`).
+  `docs/protocols/yjx-mice.md`); and its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC (commit
+  f9aa90b): the reads of the SinoWealth receiver `258a:002f` and the layout of the settings of those two mice (see
+  `docs/protocols/sinowealth-receiver.md`).
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
   [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol, with the
   K70 MAX's lighting resource and data format (see `docs/protocols/corsair-bragi.md`); from ckb-next also the

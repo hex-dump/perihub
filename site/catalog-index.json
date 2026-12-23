@@ -2,10 +2,10 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 366,
-    "records": 397,
-    "usb_ids": 445,
-    "brands": 15
+    "models": 367,
+    "records": 398,
+    "usb_ids": 446,
+    "brands": 16
   },
   "models": [
     {
@@ -13525,6 +13525,44 @@
             "kind": "interface",
             "interface": 0,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-wireless-mouse-258a-002f",
+      "brand": "SinoWealth",
+      "name": "wireless mouse 258a 002f",
+      "full_name": "SinoWealth wireless mouse 258a 002f",
+      "aliases": [
+        "wirelessmouse258a002f"
+      ],
+      "kind": "mouse",
+      "family": "sinowealth",
+      "page": "devices/sinowealth-wireless-mouse-258a-002f.html",
+      "level": "read_only",
+      "ids": [
+        "258a:002f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:002f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

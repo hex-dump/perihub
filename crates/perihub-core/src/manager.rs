@@ -324,12 +324,12 @@ type HidPair = (Box<dyn peripheral::Hid>, Option<Box<dyn peripheral::Hid>>);
 /// Opens a SinoWealth mouse: on a single node (Linux) just that node; when the system splits its
 /// `0xFF00` collections into separate paths (Windows), opens them, reads each one's report
 /// descriptor to tell which holds the commands (report 5) and which holds the configuration block
-/// (report 4 or 6), and returns `(commands, Some(config))` when they differ.
-fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo) -> Result<HidPair> {
+/// (one of the reports `config`), and returns `(commands, Some(config))` when they differ.
+fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo, config: &[u8]) -> Result<HidPair> {
     let first = device.open_device(api)?;
     #[cfg(not(windows))]
     {
-        let _ = devices;
+        let _ = (devices, config);
         Ok((Box::new(first), None))
     }
     #[cfg(windows)]
@@ -357,7 +357,7 @@ fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo) ->
             .map(|dev| {
                 dev.get_report_descriptor(&mut buf)
                     .ok()
-                    .map(|n| peripheral::sinowealth::collection_reports(&buf[..n.min(buf.len())]))
+                    .map(|n| peripheral::sinowealth::collection_reports(&buf[..n.min(buf.len())], config))
                     .unwrap_or_default()
             })
             .collect();
@@ -2157,8 +2157,13 @@ impl Manager {
             let mut who = if is_qmk { qmk_identity(&device, model) } else { Identity::of(model, device.product_id()) };
             let unit = unit_serial(device.vendor_id(), device.product_id(), device.serial_number());
             who.unit = unit.clone();
-            let result = if matches!(model.protocol, Protocol::Sinowealth(_)) {
-                open_sinowealth(api, &devices, &device)
+            let sinowealth_block = match model.protocol {
+                Protocol::Sinowealth(_) => Some(peripheral::sinowealth::CONFIG_REPORTS),
+                Protocol::SinowealthReceiver => Some(peripheral::sinowealth_receiver::BLOCK_REPORTS),
+                _ => None,
+            };
+            let result = if let Some(config) = sinowealth_block {
+                open_sinowealth(api, &devices, &device, config)
                     .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
             } else {
                 let short = match model.protocol {

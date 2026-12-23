@@ -55,6 +55,10 @@
       "intro": "The X12 can change the colour and brightness of its lights as an experimental feature. The X20 is read only on its cable, and its wireless receiver is left out.",
       "articles": []
     },
+    "SinoWealth": {
+      "intro": "SinoWealth makes the 2.4 GHz receiver that wireless mice of several brands share, such as the Redragon M690 PRO and the Cosmic Byte Kilonova 3335IC. PeriHub asks the mouse which one it is, reads its battery and, on those two, its DPI levels, and changes nothing. On Windows only for now: on Linux the receiver shares its interface with a keyboard, so PeriHub leaves it closed.",
+      "articles": []
+    },
     "YJX": {
       "intro": "YJX is a receiver id shared by many wireless mice, such as the MAMBASNAKE M4, the Rajin Blaze Claws and the EWEADN GS02 Pro. PeriHub reads the model, the DPI levels, the polling rate and the battery, and changes nothing.",
       "articles": []

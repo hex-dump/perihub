@@ -267,6 +267,17 @@ fn udev_rule_never_opens_the_logitech_g213() {
 }
 
 #[test]
+fn udev_rule_never_opens_the_sinowealth_receiver() {
+    // Its vendor collections share interface 1 with a keyboard collection (issue #332), and several products share the id.
+    let receiver = perihub_core::peripheral::find(0x258A, 0x002F).expect("a model");
+    assert_eq!(receiver.interface, Some(1));
+    assert!(!perihub_core::peripheral::opened_on_linux(receiver));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="258a", ATTRS{idProduct}=="002f""#), "{line}");
+    }
+}
+
+#[test]
 fn udev_rule_never_opens_a_razer_keyboard_whose_interface_may_carry_typing() {
     use perihub_core::peripheral::{Protocol, models, opened_on_linux};
     let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::RazerKeyboard(_))).collect();

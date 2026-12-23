@@ -312,7 +312,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/OpenMouse-Project/mouse-protocol",
         license: "AGPL-3.0",
         notes: [
-          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). " + NO_CODE,
+          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). " + NO_CODE,
         ],
       },
       {
