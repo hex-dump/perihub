@@ -13,6 +13,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - Razer Tartarus V2 confirmed on real hardware by a tester ([#436](https://github.com/hex-dump/perihub/issues/436)): now supported.
 
 ### Added
+- **Logitech office devices: high-resolution scrolling (`0x2120`) and the Fn key swap (`0x40a0`, `0x40a2`, `0x40a3`), experimental**: read on every device that lists them, and changed, after the No warranty box, where PeriHub already changes the wheels and buttons; an office keyboard with an Fn key swap behind a receiver PeriHub does not only read is now offered that one setting. Each change is read back, set again at every connection and put back by **Back to the device's own wheels and buttons**, like the other wheel settings. From Solaar (facts only). Not tried on a device yet. See `docs/protocols/logitech-mouse-controls.md`.
 - The full-size G815 preview shows the G and M keys, MR, Game Mode, brightness, media keys and volume wheel for reference ([#212](https://github.com/hex-dump/perihub/issues/212)).
 
 ### Changed
