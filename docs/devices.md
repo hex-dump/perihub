@@ -1111,12 +1111,13 @@ These are keyboards on an EVision controller, which many brands use (the Surmen 
 [issue #80](https://github.com/hex-dump/perihub/issues/80) is a `320f:505b`). The protocol is described in
 [protocols/evision.md](protocols/evision.md) from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision
 controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision) (both GPL-2.0), a Windows app that tried it on
-a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists, and `320f:511c`, the 2.4 GHz dongle of a Redragon
-K708 Pro ([issue #429](https://github.com/hex-dump/perihub/issues/429)). Only `320f:505b`, `320f:5000` and `320f:5064` may be changed; `320f:511c`
-has answered the reads, but nothing has been written to it.
+a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists, and `320f:511b` and `320f:511c`, a Redragon K708 Pro
+on its cable ([issue #456](https://github.com/hex-dump/perihub/issues/456)) and its 2.4 GHz dongle ([issue #429](https://github.com/hex-dump/perihub/issues/429)).
+Only `320f:505b`, `320f:5000` and `320f:5064` may be changed; `320f:511b` and `320f:511c` have answered the reads, but
+nothing has been written to them.
 
 - PeriHub reads the lighting in use (mode, brightness, speed, direction, random colour, colour) and, on the older layout,
-  counts the key table for the test report. On `320f:5041` and `320f:511c`, which store three profiles, it reads the profile in use and
+  counts the key table for the test report. On `320f:5041`, `320f:511b` and `320f:511c`, which store three profiles, it reads the profile in use and
   its lighting. A value outside what OpenRGB documents leaves the keyboard read-only, with the reason. PeriHub reads
   the keyboard again every 5 seconds and the page asks for the latest reading every 5 seconds (the keyboard does not
   say when its Fn shortcuts change something), so such a change shows on the page after a few seconds, at most about 10.
@@ -1153,6 +1154,7 @@ has answered the reads, but nothing has been written to it.
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
+| RGB keyboard 320f 511b | `320f:511b` | — | 👁 Read-only |
 | RGB keyboard 320f 511c | `320f:511c` | — | 👁 Read-only |
 | RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
 | RGB keyboard 0c45 5104 | `0c45:5104` | — | 👁 Read-only |
