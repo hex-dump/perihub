@@ -677,9 +677,10 @@
     flex: 1 1 0;
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 12px;
     padding: 10px 12px;
     text-align: left;
     background: var(--panel);
@@ -691,11 +692,11 @@
   .profile.active { box-shadow: inset 0 -3px var(--ok); }
   .profile.selected { background: var(--selection); border-color: var(--accent); }
   .profile.disabled strong { color: var(--faint); }
-  .marks { min-height: 20px; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+  .marks { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
   .editing { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-2); }
   .editing path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 
-  .profile-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; }
+  .profile-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0; }
   .profile-bar input[type="text"] { width: 200px; }
 
   .enabled {
@@ -708,7 +709,7 @@
     margin-bottom: 14px;
   }
 
-  .mouse-workspace { padding: 12px 0 24px; flex: 1 0 auto; }
+  .mouse-workspace { padding: 8px 0 16px; flex: 1 0 auto; }
 
   .sub-pane {
     padding-top: 20px;

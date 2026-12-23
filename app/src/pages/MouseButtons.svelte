@@ -55,6 +55,7 @@
   );
 
   let picked = $state(3);
+  let side = $state<HTMLElement>();
   let hovered = $state<number | null>(null);
   // Without a position until the drawing is there.
   let spots = $state<Spot[]>(untrack(() => place(settings.buttons.map(() => null))));
@@ -72,6 +73,12 @@
     }
   }
 
+  function pick(button: number) {
+    picked = button;
+    // In a narrow window the editor is under the drawing, maybe out of sight.
+    side?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+  }
+
   function update(i: number, action: ButtonAction) {
     if (layer === "normal") settings.buttons[i] = action;
     else settings.gshift_buttons[i] = action;
@@ -84,7 +91,7 @@
       {@const name = mouseButtonName(info.product_id, spot.button)}
       {@const action = describe(list[spot.button])}
       <button style="top: {spot.y}px" class="label" class:on={spot.button === shown} class:off={list[spot.button].type === "disabled"}
-        aria-pressed={spot.button === shown} onclick={() => (picked = spot.button)}
+        aria-pressed={spot.button === shown} onclick={() => pick(spot.button)}
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
         <strong title={action}>{action}</strong>
         {#if name !== action}<span>{name}</span>{/if}
@@ -94,24 +101,24 @@
 {/snippet}
 
 <div class="bench">
-  <div class="stage">
-    {#if showLayers}
+  {#if showLayers}
+    <div class="layers">
       <div class="segmented">
         <button class:active={layer === "normal"} onclick={() => (layer = "normal")}>{t("mouse.buttons.normal")}</button>
         <button class:active={layer === "gshift"} onclick={() => (layer = "gshift")} title={GLOSSARY.gshift}>G-Shift</button>
       </div>
-    {/if}
-    {#if layer === "gshift"}
-      <span class="muted small">{t("mouse.buttons.gshiftHint")}
-        {#if !hasGShiftButton}<b class="warn">{t("mouse.buttons.noGshift")}</b>{/if}</span>
-    {/if}
-    <div class="view">
-      {@render labels("left")}
-      <MouseDrawing productId={info.product_id} count={list.length} bind:spots selected={shown} {hovered} onpick={(n) => (picked = n)} onhover={(n) => (hovered = n)} />
-      {@render labels("right")}
+      {#if layer === "gshift"}
+        <span class="muted small">{t("mouse.buttons.gshiftHint")}
+          {#if !hasGShiftButton}<b class="warn">{t("mouse.buttons.noGshift")}</b>{/if}</span>
+      {/if}
     </div>
+  {/if}
+  <div class="view">
+    {@render labels("left")}
+    <MouseDrawing productId={info.product_id} count={list.length} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
+    {@render labels("right")}
   </div>
-  <fieldset class="side" disabled={readOnly}>
+  <fieldset class="side" disabled={readOnly} bind:this={side}>
     <section>
       <h2>{mouseButtonName(info.product_id, shown)}</h2>
       {#key shown + layer}
@@ -129,21 +136,17 @@
 
   .bench {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 296px;
-    gap: 28px;
+    grid-template: "view layers" auto "view side" 1fr / minmax(0, 1fr) 296px;
+    gap: 14px 28px;
     align-items: start;
   }
 
-  .stage {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-  }
+  .layers { grid-area: layers; display: flex; flex-direction: column; gap: 8px; }
+  .layers .segmented button { flex: 1; }
 
   .view {
-    width: 100%;
+    grid-area: view;
+    min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
@@ -164,16 +167,14 @@
     gap: 1px;
     background: transparent;
     border-color: transparent;
-    line-height: 1.15;
+    line-height: 1.25;
     text-align: right;
   }
 
   .right .label { text-align: left; }
-  .label strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .label span {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--faint);
+  .label strong { font-size: 14px; font-weight: 600; }
+  .label span { font-size: 12px; font-weight: 400; color: var(--faint); }
+  .label strong, .label span {
     overflow: hidden;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -183,13 +184,17 @@
   .label.off strong { color: var(--faint); font-weight: 500; }
   .label.on { background: var(--selection); border-color: var(--accent); }
 
-  .side { display: flex; flex-direction: column; }
-  .side :global(section) { padding: 18px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
-  .side > :global(section:first-child) { border-top: none; padding-top: 0; min-height: 118px; }
+  .side { grid-area: side; display: flex; flex-direction: column; }
+  .side :global(section) { padding: 14px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+  .side > :global(section:first-child) { border-top: none; padding-top: 0; min-height: 112px; }
   .side :global(h2) { font-size: 15px; }
   .warn { color: var(--warn); }
 
   @media (max-width: 1150px) {
-    .bench { grid-template-columns: minmax(0, 1fr); }
+    .bench { grid-template: "layers" "view" "side" / minmax(0, 1fr); }
+    .layers { align-items: center; }
+    .side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+    .side > :global(section:first-child) { grid-row: 1 / 9; }
+    .side > :global(section:nth-child(2)) { border-top: none; padding-top: 0; }
   }
 </style>

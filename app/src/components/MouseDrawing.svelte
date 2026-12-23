@@ -133,6 +133,8 @@
     overflow: visible;
   }
   .lit { filter: url(#mouse-volume); }
+  /* On a pale mouse that shading turns into dirty edges. */
+  :global([data-theme="light"]) .lit { filter: drop-shadow(0 8px 12px rgb(20 20 18 / .22)); }
   .art { stroke: var(--kb-plate); stroke-width: 2; stroke-linejoin: round; }
   .art :global(.m-body) { fill: var(--m-body); }
   .art :global(.m-shell) { fill: var(--m-shell); }
