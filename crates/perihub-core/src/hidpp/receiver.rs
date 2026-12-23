@@ -56,9 +56,10 @@ pub const NANO: u16 = 0xC52F;
 
 /// The other HID++ Nano receiver, sold with office mice such as the M220 and with keyboard and mouse sets: HID++ on
 /// interface 1 like [`NANO`], two slots (Solaar's receiver table, `NANO_RECEIVER_C534`). Linux's hid-logitech-dj
-/// drives it as a HID++ receiver that may carry a keyboard ("Nano (non DJ) receiver"), and no report has shown its
-/// interfaces yet, so PeriHub's udev rule does not open it (see [`closed_on_linux`]): it is read where the system
-/// lets PeriHub open it, such as on Windows. Only read, like [`NANO`].
+/// drives it as a HID++ receiver that may carry a keyboard ("Nano (non DJ) receiver"); the kernel log of Ubuntu bug
+/// 2151217 shows a paired keyboard typing through interface 1. So PeriHub's udev rule does not open it (see
+/// [`closed_on_linux`]): it is read where the system lets PeriHub open it, such as on Windows. Only read, like
+/// [`NANO`]. The M220 behind it has wireless id 0x4091 (same bug) and names itself "Wireless Mouse".
 pub const NANO_2: u16 = 0xC534;
 
 /// Slots a receiver can have. LIGHTSPEED receivers use the first one or two.
@@ -716,6 +717,56 @@ mod tests {
         assert!(
             closed_on_linux(NANO_2) && closed_on_linux(UNIFYING[0]) && !closed_on_linux(NANO) && !closed_on_linux(BOLT)
         );
+    }
+
+    #[test]
+    fn the_m220_behind_the_second_nano_receiver_is_only_read_and_named_by_its_wireless_id() {
+        use super::super::feature;
+        // From Ubuntu bug 2151217: wireless id 4091, HID++ 4.5, in slot 2 of a c534, named "Wireless Mouse" (the
+        // kernel adds "Logitech "). Its features and unit id are not known: the ones here are made up.
+        const FEATURES: &[u16] = &[feature::ROOT, feature::FEATURE_SET, feature::DEVICE_INFO, feature::DEVICE_NAME];
+        const NAME: &[u8] = b"Wireless Mouse";
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4] as usize);
+            if request[1] != 2 {
+                return vec![receiver_error(request, 0x08)];
+            }
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param].to_be_bytes();
+                    vec![high, low]
+                }
+                // Behind a receiver only (transport bit 2): its wireless id.
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0, 0x04, 0x40, 0x91],
+                (Some(feature::DEVICE_NAME), 0) => vec![NAME.len() as u8],
+                (Some(feature::DEVICE_NAME), 1) => NAME[param..(param + 16).min(NAME.len())].to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                _ => vec![0],
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut dev = HidppDevice::behind_receiver(fake, None, 2, true).unwrap();
+        assert_eq!(dev.wireless_id().unwrap(), Some(0x4091));
+        // Not a LIGHTSPEED model PeriHub could write to: it is known by its features.
+        assert!(super::super::models::find_wireless(0x4091).is_none());
+        let device = UnsupportedDevice::read_recorded(&mut dev, 2, NANO_2).unwrap();
+        assert!(device.read_only);
+        assert_eq!(device.protocol, "4.5");
+        assert_eq!(device.wireless_id, Some(0x4091));
+        assert_eq!(device.label(), "Wireless Mouse (4091)");
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+        // Only read functions, all to the mouse in slot 2.
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(request[1], 2);
+            assert!(request[2] <= 3, "feature index {}", request[2]);
+        }
     }
 
     #[test]

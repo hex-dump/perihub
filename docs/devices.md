@@ -187,6 +187,10 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   adjustable DPI (0x2201) and no onboard memory. Read on Windows by the fork of the tester who sent the reports;
   not tried yet with an official build, and not on Linux, where PeriHub's udev rule opens the receiver's HID++
   interface (1).
+- 👁 **The other Nano receiver** (`046d:c534`), sold with office mice such as the **M220** (wireless id `4091`,
+  which names itself "Wireless Mouse"; [Ubuntu bug 2151217](https://bugs.launchpad.net/ubuntu/+bug/2151217)), is read
+  only the same way. Not tried yet. On Linux PeriHub's udev rule leaves it closed: a keyboard paired with it types
+  through its HID++ interface.
 - **On Linux PeriHub's udev rule does not open the Unifying receivers.** Linux puts them in DJ mode,
   where what is typed on the keyboards paired with them arrives on the same interface as HID++:
   opening it would let any program running as the user read that typing. The mouse page explains
