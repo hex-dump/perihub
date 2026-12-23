@@ -8,7 +8,7 @@ import type { Change, UnfinishedResult, UnfinishedTest } from "./saveTest";
 export type Rgb = string; // "#rrggbb"
 
 // Keyboard layouts (perihub-core kblayout.rs); app/src/lib/keyboardLayout.svelte.ts combines them.
-export type Physical = "ansi" | "iso" | "jis" | "abnt";
+export type Physical = "ansi" | "iso" | "jis" | "abnt" | "mixed";
 export type Legends = "us" | "uk" | "it" | "de" | "fr" | "es" | "pt" | "se" | "no" | "dk" | "jp" | "br";
 
 /** What a keyboard says about its own layout. */

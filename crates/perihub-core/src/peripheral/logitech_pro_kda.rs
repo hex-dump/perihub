@@ -1351,9 +1351,10 @@ impl Driver for ProKda {
     }
 
     fn model_variant(&self) -> Option<&'static str> {
-        // Both models use c339. Only substitute the exact name seen in #365.
+        // Several models use c339. Only substitute the exact names seen in #365 and #393.
         match self.probe.as_ref()?.name.as_deref() {
             Some("PRO Gaming Keyboard") => Some("PRO Gaming Keyboard"),
+            Some("PRO League of Legends") => Some("PRO League of Legends"),
             _ => None,
         }
     }

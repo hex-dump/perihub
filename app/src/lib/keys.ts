@@ -201,6 +201,18 @@ const TKL_ISO: KeyCap[] = [
   ...BOTTOM_ROW,
 ];
 
+/** TKL ANSI + ISO: ISO's two-row Enter, ANSI's wide left Shift. */
+const TKL_MIXED: KeyCap[] = [
+  ...FUNCTION_ROW,
+  ...NUMBER_ROW,
+  ...row(2.25, [[0x2b, 1.5], ...LETTERS_TOP]),
+  TALL_ENTER,
+  ...NAV_ROW,
+  ...row(3.25, [[0x39, 1.75], ...LETTERS_HOME, 0x32]),
+  ...row(4.25, [[0xe1, 2.25], ...LETTERS_BOTTOM, [0xe5, 2.75], { gap: 1.25 }, 0x52]),
+  ...BOTTOM_ROW,
+];
+
 /** TKL ABNT2: ISO with one more key (0x87) before a shorter right Shift. */
 const TKL_ABNT: KeyCap[] = [
   ...FUNCTION_ROW,
@@ -228,7 +240,7 @@ const TKL_JIS: KeyCap[] = [
     [0xe7, 1.25], [0xf0, 1.25], [0xe4, 1.25], { gap: 0.25 }, 0x50, 0x51, 0x4f]),
 ];
 
-const CAPS: Record<Physical, KeyCap[]> = { ansi: TKL_ANSI, iso: TKL_ISO, jis: TKL_JIS, abnt: TKL_ABNT };
+const CAPS: Record<Physical, KeyCap[]> = { ansi: TKL_ANSI, iso: TKL_ISO, jis: TKL_JIS, abnt: TKL_ABNT, mixed: TKL_MIXED };
 
 export function layoutCaps(physical: Physical): KeyCap[] {
   return CAPS[physical];
