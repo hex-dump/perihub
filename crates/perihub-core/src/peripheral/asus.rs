@@ -1,6 +1,7 @@
 //! ASUS ROG and TUF mice. The protocol is in `docs/protocols/asus-rog.md`. The table below comes
 //! from libratbag's `data/devices/asus-*.device` (MIT, see `THIRD-PARTY-NOTICES.md`), and each
-//! mouse's interface from OpenRGB's detector (a fact, no code). None has been tried with PeriHub.
+//! mouse's interface from OpenRGB's detector (a fact, no code); the mice libratbag has no file for take their figures
+//! from G-Helper's mouse models (GPL-3.0, facts only, no code). None has been tried with PeriHub.
 
 use std::time::Duration;
 
@@ -20,12 +21,19 @@ const USAGE_PAGE: u16 = 0xFF01;
 
 pub const DOUBLE_DPI: u16 = 1 << 0;
 pub const STRIX_PROFILE: u16 = 1 << 1;
+/// The DPI is shown, never changed: the sources disagree on whether this mouse stores half the DPI.
+pub const DPI_UNSETTLED: u16 = 1 << 2;
 pub const RAW_BRIGHTNESS: u16 = 1 << 3;
 pub const SEPARATE_XY_DPI: u16 = 1 << 4;
 pub const SEPARATE_LEDS: u16 = 1 << 5;
 pub const BUTTONS_SECONDARY: u16 = 1 << 6;
+/// Only read: the sources disagree on how many DPI levels the mouse holds, which places every other setting.
+pub const LAYOUT_UNSETTLED: u16 = 1 << 7;
 pub const LED_V2: u16 = 1 << 8;
 pub const SETTINGS_V2: u16 = 1 << 9;
+
+/// The quirks of the mice whose DPI PeriHub never writes.
+const DPI_NOT_CHANGED: u16 = SEPARATE_XY_DPI | DPI_UNSETTLED | LAYOUT_UNSETTLED;
 
 const GET_PROFILE: [u8; 2] = [0x12, 0x00];
 const GET_LEDS: [u8; 2] = [0x12, 0x03];
@@ -115,7 +123,8 @@ const fn with_buttons(mut p: Params, map: &'static [u8], map2: &'static [u8]) ->
     p
 }
 
-/// libratbag's ASUS mice, except the ROG Omni receiver and the mice that use it.
+/// libratbag's ASUS mice, except the ROG Omni receiver and the mice that use it, then the mice of OpenRGB's list that
+/// libratbag does not have, with G-Helper's figures.
 pub const MODELS: &[Model] = &[
     mouse(&[0x1816], "ROG GX860 Buzzard", None, params(3, 2, (100, 8200, 100), 0, 10, 0)),
     mouse(&[0x1958], "ROG Chakram Core", Some(0), params(3, 4, (100, 16000, 100), 3, 5, DOUBLE_DPI | STRIX_PROFILE)),
@@ -150,6 +159,18 @@ pub const MODELS: &[Model] = &[
     mouse(&[0x1877], "ROG Gladius II Origin", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
     mouse(&[0x18CD], "ROG Gladius II Origin PNK LTD", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
     mouse(&[0x1A92], "ROG Harpe Wireless", None, params(5, 4, (100, 36000, 50), 1, 5, 0)),
+    // The ROG Gladius III Wireless AimPoint (cable 1a70, 2.4 GHz 1a72) and the ROG Harpe Ace Mini on its cable (1b63;
+    // its Omni receiver id is left out like the other Omni mice), facts only, see docs/protocols/asus-rog.md. G-Helper
+    // reads their DPI from the X and Y block and sends a colour with each level, so their DPI is not changed, and
+    // their brightness goes to 100. The AimPoint has one zone (OpenRGB). The Harpe Ace Mini's lighting is left alone:
+    // the sources number its only zone differently. Not tried with PeriHub.
+    mouse(
+        &[0x1A70, 0x1A72],
+        "ROG Gladius III Wireless AimPoint",
+        Some(0),
+        params(5, 4, (100, 36000, 50), 1, 7, SEPARATE_XY_DPI | RAW_BRIGHTNESS),
+    ),
+    mouse(&[0x1B63], "ROG Harpe Ace Mini", Some(0), params(5, 4, (100, 42000, 50), 0, 5, SEPARATE_XY_DPI)),
     mouse(&[0x195C], "ROG Keris", Some(0), params(3, 4, (100, 16000, 100), 2, 8, DOUBLE_DPI)),
     mouse(&[0x1A66, 0x1A68], "ROG Keris Wireless AimPoint", Some(0), params(5, 4, (100, 36000, 50), 1, 7, 0)),
     mouse(&[0x195E, 0x1960], "ROG Keris Wireless", Some(0), params(3, 4, (100, 16000, 100), 2, 8, DOUBLE_DPI)),
@@ -181,6 +202,56 @@ pub const MODELS: &[Model] = &[
     mouse(&[0x1947, 0x1949], "ROG Strix Impact II Wireless", Some(0), params(3, 4, (100, 16000, 100), 3, 8, 0)),
     mouse(&[0x1A88], "ROG Strix Impact III", Some(0), params(3, 4, (100, 12000, 50), 2, 8, LED_V2 | SETTINGS_V2)),
     mouse(&[0x1847], "ROG Strix Impact", Some(2), params(1, 2, (100, 5000, 100), 1, 6, 0)),
+    // From OpenRGB's ASUS mouse list (GPL-2.0, facts only: the ids, and the interface of the configuration collection)
+    // and G-Helper's mouse models (GPL-3.0, facts only: the number of DPI levels, profiles and lighting zones, the DPI
+    // range and step), see docs/protocols/asus-rog.md. libratbag has no file for them. None has been tried with PeriHub:
+    // experimental, like every ASUS mouse here.
+    //
+    // Editions of mice above: the same figures as the mouse they are an edition of (G-Helper makes each a copy of it).
+    mouse(&[0x18B1], "ROG Gladius II Origin COD", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
+    // libratbag and G-Helper disagree on how the Strix Impact II stores its DPI, so its editions' DPI is not changed.
+    mouse(&[0x1956], "ROG Strix Impact II Electro Punk", Some(0), params(3, 4, (200, 6200, 100), 3, 8, DPI_UNSETTLED)),
+    mouse(
+        &[0x19D2],
+        "ROG Strix Impact II Moonlight White",
+        Some(0),
+        params(3, 4, (200, 6200, 100), 3, 8, DPI_UNSETTLED),
+    ),
+    // G-Helper makes the Gladius II Core a Strix Impact II with two lighting zones (logo and scroll wheel) and four DPI
+    // levels; OpenMouse gives it two levels and says it borrowed the figure from another mouse. Only read.
+    mouse(
+        &[0x18DD],
+        "ROG Gladius II Core",
+        Some(0),
+        params(3, 4, (100, 6200, 100), 2, 8, DOUBLE_DPI | LAYOUT_UNSETTLED),
+    ),
+    // G-Helper's own figures. Its DPI step of 50 is libratbag's plain coding; its brightness goes to 100, which
+    // PeriHub keeps as it is (RAW_BRIGHTNESS). Cable-only Gladius III (197b); Gladius III Wireless on its cable (197d)
+    // and through its receiver (197f). G-Helper asks them for one lighting zone at a time (SEPARATE_LEDS).
+    mouse(&[0x197B], "ROG Gladius III", Some(0), params(5, 4, (100, 26000, 50), 3, 8, RAW_BRIGHTNESS | SEPARATE_LEDS)),
+    mouse(
+        &[0x197D, 0x197F],
+        "ROG Gladius III Wireless",
+        Some(0),
+        params(5, 4, (100, 26000, 50), 3, 8, RAW_BRIGHTNESS | SEPARATE_LEDS),
+    ),
+    // G-Helper's figures with a DPI step of 100: it codes a level as (DPI - 100) / 100, which is libratbag's DOUBLE_DPI.
+    // On some mice that both describe, libratbag and G-Helper disagree on this, and for these only G-Helper says it:
+    // their DPI is shown, not changed, until a test report.
+    mouse(
+        &[0x18A0],
+        "ROG Gladius II Wireless",
+        Some(2),
+        params(1, 2, (100, 16000, 100), 2, 8, DOUBLE_DPI | DPI_UNSETTLED),
+    ),
+    mouse(
+        &[0x1906, 0x1908],
+        "ROG Pugio II",
+        Some(0),
+        params(3, 4, (100, 16000, 100), 3, 8, DOUBLE_DPI | DPI_UNSETTLED),
+    ),
+    mouse(&[0x1910], "TUF Gaming M3", Some(1), params(1, 4, (100, 7000, 100), 1, 8, DOUBLE_DPI | DPI_UNSETTLED)),
+    mouse(&[0x1898], "TUF Gaming M5", Some(2), params(3, 2, (100, 6200, 100), 1, 8, DOUBLE_DPI | DPI_UNSETTLED)),
     mouse(&[0x1A9B], "TUF Gaming M3 Gen II", Some(2), params(3, 4, (100, 8000, 100), 1, 8, 0)),
     mouse(&[0x1A03], "TUF Gaming M4 Air", None, params(3, 4, (100, 16000, 100), 0, 6, 0)),
     mouse(
@@ -442,8 +513,21 @@ impl Driver for Asus {
             leds,
             ..Default::default()
         };
+        let mut details = Vec::new();
+        if self.has(DPI_UNSETTLED | LAYOUT_UNSETTLED) {
+            details.push((
+                "DPI".to_string(),
+                "the sources disagree on how this mouse stores it: the numbers shown may be twice or half the real ones"
+                    .to_string(),
+            ));
+        }
+        let problem =
+            (!problems.is_empty()).then(|| format!("unexpected answer: {}", problems.join(", "))).or_else(|| {
+                self.has(LAYOUT_UNSETTLED)
+                    .then(|| "the sources disagree on how this mouse lays out its settings: it is only read".into())
+            });
         let limits = Limits {
-            dpi: (!self.has(SEPARATE_XY_DPI)).then_some(DpiLimits {
+            dpi: (!self.has(DPI_NOT_CHANGED)).then_some(DpiLimits {
                 min: self.p.dpi_min,
                 max: self.p.dpi_max,
                 step: self.p.dpi_step,
@@ -468,8 +552,9 @@ impl Driver for Asus {
             settings,
             limits,
             buttons,
-            details: Vec::new(),
-            problem: (!problems.is_empty()).then(|| format!("unexpected answer: {}", problems.join(", "))),
+            details,
+            problem,
+            waiting: false,
             layout: None,
         })
     }
@@ -478,7 +563,7 @@ impl Driver for Asus {
         let dpis = self.p.dpis;
         for (i, (&new, &old)) in to.dpi_levels.iter().zip(&from.dpi_levels).enumerate() {
             if new != old {
-                if self.has(SEPARATE_XY_DPI) {
+                if self.has(DPI_NOT_CHANGED) {
                     return Err(Error::Invalid("the DPI of this mouse is not changed".into()));
                 }
                 let [lo, hi] = self.dpi_to(new).to_le_bytes();
@@ -575,6 +660,13 @@ mod tests {
                     r[11] = 2;
                     r[13..16].copy_from_slice(&[0x03, 0x02, 0x01]);
                 }
+                // Separate X and Y: four pairs.
+                GET_SETTINGS if req[2] == 2 => {
+                    for i in 0..n {
+                        r[4 + 4 * i..6 + 4 * i].copy_from_slice(&m.dpi[i].to_le_bytes());
+                        r[6 + 4 * i..8 + 4 * i].copy_from_slice(&m.dpi[i].to_le_bytes());
+                    }
+                }
                 GET_SETTINGS => {
                     for i in 0..n {
                         r[4 + 2 * i..6 + 2 * i].copy_from_slice(&m.dpi[i].to_le_bytes());
@@ -584,6 +676,8 @@ mod tests {
                     r[at + 2..at + 4].copy_from_slice(&m.debounce.to_le_bytes());
                     r[at + 4..at + 6].copy_from_slice(&m.snapping.to_le_bytes());
                 }
+                // LED 0 (or all of them): every LED in one answer. Another one asked alone: that one, first.
+                GET_LEDS if req[2] > 0 => r[4..9].copy_from_slice(&m.leds[req[2] as usize]),
                 GET_LEDS => {
                     for (i, l) in m.leds.iter().enumerate() {
                         r[4 + 5 * i..9 + 5 * i].copy_from_slice(l);
@@ -996,6 +1090,73 @@ mod tests {
         wanted.dpi_levels[0] += 100;
         assert!(task.change(&wanted, false, None).is_err());
         let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn a_dpi_the_sources_disagree_on_is_shown_but_never_written() {
+        for id in [0x1956, 0x19D2, 0x18A0, 0x1906, 0x1910, 0x1898] {
+            let model = find(VENDOR, id).unwrap();
+            let Protocol::Asus(p) = model.protocol else { panic!("{}", model.name) };
+            let hid = fake(standard(), p.dpis == 2);
+            let mut task = start_for_test(Box::new(hid.clone()), model, id, true, temp("unsettled")).unwrap();
+            assert!(task.info.limits.dpi.is_none(), "{}", model.name);
+            assert!(task.info.editable, "{}: {:?}", model.name, task.info.problem);
+            assert_eq!(task.info.details[0].0, "DPI");
+            let mut wanted = task.info.settings.clone();
+            wanted.dpi_levels[0] += 100;
+            assert!(task.change(&wanted, false, None).is_err(), "{}", model.name);
+            assert!(hid.sent().iter().all(|r| r[0] == 0x12), "{}: nothing but reads", model.name);
+            let mut wanted = task.info.settings.clone();
+            wanted.polling_hz = Some(500);
+            task.change(&wanted, false, None).unwrap();
+            assert!(hid.sent().iter().any(|r| r[..3] == [0x51, 0x31, p.dpis]), "{}: polling field", model.name);
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
+    }
+
+    #[test]
+    fn a_layout_the_sources_disagree_on_is_only_read() {
+        let core = find(VENDOR, 0x18DD).unwrap();
+        let hid = fake(standard(), false);
+        let mut task = start_for_test(Box::new(hid.clone()), core, 0x18DD, true, temp("layout")).unwrap();
+        assert!(!task.info.editable);
+        assert!(task.info.problem.as_deref().unwrap().contains("only read"), "{:?}", task.info.problem);
+        let mut wanted = task.info.settings.clone();
+        wanted.polling_hz = Some(500);
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(hid.sent().iter().all(|r| r[0] == 0x12));
+    }
+
+    #[test]
+    fn a_gladius_iii_asks_for_its_lights_one_at_a_time() {
+        let mouse = standard();
+        let hid = fake(mouse.clone(), false);
+        let gladius = find(VENDOR, 0x197B).unwrap();
+        let mut task = start_for_test(Box::new(hid.clone()), gladius, 0x197B, true, temp("separate")).unwrap();
+        assert_eq!(task.info.settings.leds[1].color, Rgb::new(0, 0, 255), "the second zone, not zeros");
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[1].color = Rgb::new(0, 255, 0);
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(mouse.lock().unwrap().leds[1], [1, 2, 0, 255, 0], "its brightness is kept");
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn the_dpi_of_the_aimpoint_and_the_harpe_mini_is_read_from_x_and_y_and_not_changed() {
+        for (id, lights) in [(0x1A70, 1), (0x1A72, 1), (0x1B63, 0)] {
+            let model = find(VENDOR, id).unwrap();
+            let hid = fake(standard(), false);
+            let mut task = start_for_test(Box::new(hid.clone()), model, id, true, temp("xy-new")).unwrap();
+            assert_eq!(task.info.settings.dpi_levels, [200, 400, 800, 1600], "{}", model.name);
+            assert!(task.info.limits.dpi.is_none());
+            assert_eq!(task.info.settings.leds.len(), lights);
+            assert_eq!(hid.sent().iter().any(|r| r[..2] == GET_LEDS), lights > 0);
+            let mut wanted = task.info.settings.clone();
+            wanted.dpi_levels[0] = 600;
+            assert!(task.change(&wanted, false, None).is_err());
+            assert!(hid.sent().iter().all(|r| r[0] == 0x12), "nothing but reads");
+            let _ = std::fs::remove_dir_all(task.backups());
+        }
     }
 
     #[test]

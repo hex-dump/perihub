@@ -235,8 +235,8 @@ at the brightness set before.
 
 ## What a G515 LS TKL answered (issue #253, 2026-12-10, Windows, through its c547 receiver)
 
-The G515 LS TKL (wireless id `40b4`; OpenRGB's list of Logitech ids, GPL-2.0, facts only, gives `046d:c355` for it on its
-cable and `40b4` behind a LIGHTSPEED receiver) lists the same features as the G915 X LS: 8071 v4, 8081 v0, 8040 v0, 8101 v0,
+The G515 LS TKL (wireless id `40b4`; its answer to `0x0003` function 0 names `b389` over Bluetooth Low Energy, `40b4`
+behind a receiver and `c355` on its cable, the last two also in OpenRGB's list of Logitech ids, GPL-2.0, facts only) lists the same features as the G915 X LS: 8071 v4, 8081 v0, 8040 v0, 8101 v0,
 4523 v1, 4540 v1, 1b05 v1, 1b10 v0, 8051 v0, and no 0x8010, 0x8020, 0x8030 or onboard profiles, so it has no G keys. The test
 report is kept as `tests/fixtures/transcripts/logitech-g515-ls-tkl-receiver.json`.
 

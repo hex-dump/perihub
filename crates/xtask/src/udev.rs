@@ -94,7 +94,8 @@ keyboard, the mouse and the media keys, and the second vendor collection (interf
         "razer" => {
             r#"Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
 on some newer mice). Interface 0 also carries the mouse's movements and clicks, as on the Logitech mice
-above. Receivers and docks are left out: some can be shared with a keyboard."#
+above. Of receivers and docks, only those that OpenRazer documents as one mouse's own are here; some of those
+dongles can also pair a Razer keyboard. Only the interface named above is opened on them."#
         }
         "razer-keyboard" => {
             r#"Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
@@ -112,6 +113,12 @@ which holds the vendor configuration collection and nothing else."#
 Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
 and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
 Windows only for now."#
+        }
+        "attack-shark" => {
+            r#"Attack Shark X11 (experimental, untested; facts from USB recordings and tests of attack-shark-x11-driver and
+attack-shark-x11-windows): not opened on Linux. The collection with its settings also has the report that restarts the mouse
+in its bootloader, even when it is only read, and Linux has one hidraw node per interface: a rule that opened it would let any
+program running as the user do that. Windows only for now."#
         }
         "wraith" => {
             r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#

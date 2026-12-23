@@ -53,12 +53,12 @@
   const drivable = $derived(!!device && lightsDrivable(device));
   /** PeriHub can get the keyboard's G keys and run software macros with them (experimental). */
   const hasGkeys = $derived(!!device && gkeysUsable(device));
+  let live = $state<LogitechLive | null>(null);
   /** Any experimental control is offered on this device. */
-  const experimental = $derived(changeable || drivable || hasGkeys);
+  const experimental = $derived(changeable || drivable || hasGkeys || !!live?.controls_changeable);
   /** The "No warranty" box is asked once per model. */
   const warrantyKey = $derived(`dpi:${name}`);
 
-  let live = $state<LogitechLive | null>(null);
   let dpi = $state<number | null>(null);
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
@@ -215,6 +215,8 @@
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeLights", { name, kind })}
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
+    {:else if live?.controls_changeable}
+      <b>{t("devices.peripheral.experimental")}</b> {t(live.fn_keys_only ? "devices.logitech.noticeFn" : "devices.logitech.noticeWheels", { name, kind })}
     {:else if sharedTyping}
       {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}

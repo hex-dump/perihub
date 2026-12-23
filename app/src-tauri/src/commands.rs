@@ -531,6 +531,24 @@ fn save_logitech_controls(state: &AppState, key: String, wanted: ControlsWanted)
     config.save().map_err(|e| e.to_string())
 }
 
+/// Saves what changed in the kept wheel and button settings as devices connected. On its own thread: the listener of
+/// the device thread calls it, and a command may hold the settings while it waits for a device.
+pub(crate) fn save_refreshed_controls(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // Not there yet while PeriHub starts: called again once it is.
+        let Some(state) = app.try_state::<AppState>() else { return };
+        let mut config = state.config.lock().unwrap();
+        let mut changed = false;
+        for refreshed in state.manager.take_refreshed_controls() {
+            changed |= refreshed.store(&mut config.logitech_controls);
+        }
+        if changed && let Err(error) = config.save() {
+            log::warn!("saving the devices' own wheel and button settings: {error}");
+        }
+    });
+}
+
 pub(crate) fn save_logitech_dpi(state: &AppState, key: String, dpi: Option<u16>) -> CmdResult<()> {
     let mut config = state.config.lock().unwrap();
     match dpi {

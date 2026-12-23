@@ -247,6 +247,126 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### attack-shark-x11-driver
+
+<https://github.com/HarukaYamamoto0/attack-shark-x11-driver> (commit 247eda6), MIT license: the report descriptors of the
+Attack Shark X11, how its reports are asked for and answered, and what its recordings of the official software and its author's
+tests on the mouse show of the DPI, lighting, polling rate, profile and button reports. What the project took from the maker's
+program or firmware was left out. Written in Rust in `crates/perihub-core/src/peripheral/attack_shark.rs` (see
+`docs/protocols/attack-shark-x11.md`).
+
+```
+MIT License
+
+Copyright (c) 2026 HarukaYamamoto0
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### attack-shark-x11-windows
+
+<https://github.com/omarbhl/attack-shark-x11-windows> (commit 2ce5a58), MIT license: its author's tests on an Attack Shark X11,
+which show that its settings can be read back and which changes hold, how a lost answer is settled, and the bytes the mouse
+answered (`src/settings_read_tests.rs`), used in PeriHub's tests. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 omarbhl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### OpenSharkX11
+
+<https://github.com/clevim/OpenSharkX11> (commit 7a4c5d3), MIT license: its tests of the Attack Shark X11's lighting modes and
+speed, of the colours of the DPI levels, and of a report that must not be sent. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 Clevs
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### mouse-battery-tray
+
+<https://github.com/incconutwo/mouse-battery-tray> (commit c1c6059), MIT license: which USB ids belong to which Attack Shark
+mice, and that several of them share the receiver's id. See `docs/protocols/attack-shark-x11.md`.
+
+```
+MIT License
+
+Copyright (c) 2026 incconu_two
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ### AulaControl
 
 <https://github.com/sgtflixy/AulaControl> (commit 9a526ee), Apache License 2.0: the configuration collection,
@@ -556,6 +676,17 @@ interface numbers), described in its own words in `docs/protocols`, and wrote it
 was copied.
 
 - [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: facts
+  only. Its device tables were compared with PeriHub's to find missing ids (Razer wireless mice, then added from
+  OpenRazer's facts through `tools/auto-add.json`; the PRO X 2 cable id; two ASUS mice). It is also where PeriHub
+  learned that the ROG Harpe Ace Mini numbers its only lighting zone differently from what the other sources say (so
+  that lighting is left alone) and gives the ROG Gladius II Core two DPI levels (so that mouse is only read). No code
+  was copied.
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), for the ROG Gladius III Wireless AimPoint and ROG Harpe Ace
+  Mini: facts only, see `docs/protocols/asus-rog.md`.
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0), its device dump `docs/devices/PRO X 2 40A9.text`, and the
+  [Linux kernel](https://github.com/torvalds/linux) (GPL-2.0), `drivers/hid/hid-logitech-hidpp.c`: the PRO X 2 cable id
+  `046d:c09b`. No code was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Apex 8-zone lighting
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and
@@ -582,6 +713,13 @@ was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
   on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`).
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of ASUS mice
+  (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h` and its detector, master of
+  2026-12): the ids of the ASUS mice libratbag does not have, and the interface of each one's configuration collection
+  (see `docs/protocols/asus-rog.md`).
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), its mouse models (`app/Peripherals/Mouse/Models`, master of
+  2026-12): for those ASUS mice, how many DPI levels, profiles and lighting zones each has, the DPI range and step, the top
+  of the brightness, the interface, and which are editions of another mouse (see `docs/protocols/asus-rog.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).
@@ -610,7 +748,7 @@ was copied.
   through their boot mouse interface (`drivers/hid/hid-roccat-konepure.c`, `hid-roccat-koneplus.c`), and the
   product ids of the Logitech receivers (`drivers/hid/hid-logitech-dj.c`), and how a HID++ 2.0 request and an error answer are laid
   out (`drivers/hid/hid-logitech-hidpp.c`, see `docs/protocols/logitech-g213.md`).
-- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, the Fn key swap, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
   onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (see
   `docs/protocols/logitech-onboard-profiles.md`); that a Logitech device on Bluetooth Low Energy is asked on device index
   0xFF and may answer on 0x00 (`base.py`, same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak

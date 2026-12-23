@@ -71,6 +71,10 @@
       "intro": "The MCHOSE receiver 3837:100b, which calls itself A7 V2 Ultra+. PeriHub reads which mouse is behind it and the firmware versions, on Windows only for now. Its settings are not shown: the recordings PeriHub learned the protocol from are of another MCHOSE mouse, the L7 Pro+.",
       "articles": []
     },
+    "Attack Shark": {
+      "intro": "The Attack Shark X11, on its cable and through its 2.4 GHz receiver, from the recordings and tests of three MIT projects. DPI, lighting, debounce, angle snapping and ripple control can be changed as experimental features, on Windows only for now. Other Attack Shark mice share the receiver: PeriHub asks nothing of them.",
+      "articles": []
+    },
     "Lamzu": {
       "intro": "The Lamzu Atlantis speaks the same protocol as the Pulsar CrazyLight. It is read only: its vendor id is shared by mice of other brands, and only one small project has tried writing to it.",
       "articles": []

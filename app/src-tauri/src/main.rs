@@ -244,6 +244,7 @@ fn main() {
                     if let Some(tests) = handle.try_state::<save_test::SaveTests>() {
                         tests.wake(std::time::Duration::ZERO);
                     }
+                    commands::save_refreshed_controls(&handle);
                     let _ = handle.emit("devices-changed", status);
                     // The tray's quick actions follow the connected devices.
                     quick::refresh_mouse_choices(&handle);
@@ -279,6 +280,7 @@ fn main() {
                 game_lighting,
                 _devices: devices,
             });
+            commands::save_refreshed_controls(app.handle());
             // The devices found so far: a test PeriHub left unfinished goes back now.
             app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 

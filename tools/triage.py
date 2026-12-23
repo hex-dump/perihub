@@ -830,10 +830,10 @@ TROUBLE = re.compile(
 # The families whose form checkbox says what PeriHub shows matches the device.
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
-    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb",
+    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
 }
 SHOWS_OTHER = (
-    "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, "
+    "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
     "QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
 )
 SHOWS_CORSAIR = ("Firmware version", "Polling rate (report rate)")

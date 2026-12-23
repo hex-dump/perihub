@@ -41,6 +41,7 @@ the same format.
 - [YJX mice](#yjx-mice)
 - [Mice behind the SinoWealth receiver 258a:002f](#mice-behind-the-sinowealth-receiver-258a002f)
 - [MCHOSE receiver 3837:100b](#mchose-receiver-3837100b)
+- [Attack Shark X11](#attack-shark-x11)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
 - [SinoWealth keyboards](#sinowealth-keyboards)
@@ -150,7 +151,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     ratchet (ratchet or free spin, and the SmartShift threshold), high-resolution scrolling and its direction, the
     thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
-    back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
+    back what it had before PeriHub changed it, and the **No warranty** box comes first. The Easy-Switch computer it is on
     (0x1814) is shown, never changed: switching would take it away from this computer. Not tried on a
     real device yet, except that a tester tried some of it on an MX Master 3S For Business through a Logi Bolt receiver ([issue #179](https://github.com/hex-dump/perihub/issues/179)): a software action on the Gesture button (Ctrl-Shift-V) worked, the thumb wheel set to volume instead of sideways scroll worked, and PeriHub put the settings back after the mouse was turned off and on. The thumb wheel set to zoom also worked, **Back to the device's own wheels and buttons** removed the button assignments (the mouse's own behaviour came back), and closing PeriHub handed the controls back to the mouse, with opening it again setting them again. Everything else is still experimental. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
     Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these
@@ -231,7 +232,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | MX518 | `046d:c08e` | whole mouse | depends on its memory format |  |
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
-| PRO X 2 | wireless only | through a receiver | depends on its memory format | `40a9` |
+| PRO X 2 | `046d:c09b` | whole mouse | depends on its memory format | `40a9` |
 | G304 X LIGHTSPEED | `046d:c0a7` | whole mouse | depends on its memory format | `40bc` |
 | G309 LIGHTSPEED | wireless only, Bluetooth `046d:b03c` | through a receiver, or its Bluetooth node (whole mouse) | depends on its memory format | `40b1` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
@@ -286,12 +287,12 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech devices on their own connection
 
-👁 Read-only (🧪 experimental for the G815, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815 and the G515 LS TKL, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Nobody has tried PeriHub on one yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815): the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815 and the G515 LS TKL): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): it was read this way until it got a page of its own, below ([Logitech PRO K/DA](#logitech-pro-kda)).
@@ -306,6 +307,10 @@ offered, and the connection refuses anything but reads. The test report has ever
   PRO K/DA. PeriHub reads only the descriptors from sysfs and leaves the node closed. Windows exposes separate
   paths for the collections. See [the interface reports](protocols/logitech-usb-hidpp.md) and
   [lighting protocol](protocols/logitech-keyboard-lighting.md).
+- **G515 LS TKL** keyboard on its cable (`046d:c355`): 🧪 experimental, as the G815: the same keyboard already has its
+  lights driven behind its LIGHTSPEED receiver ([issue #253](https://github.com/hex-dump/perihub/issues/253)), by the
+  features it lists, and gets the same on its cable, behind the **No warranty** box. No report from its cable yet: kept
+  closed on Linux until a descriptor shows what interface 1 carries.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -325,7 +330,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G316 X 75 | `046d:c36a` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
-| G515 LS TKL | `046d:c355` | — | 👁 Read-only |
+| G515 LS TKL | `046d:c355` | — | 🧪 Experimental |
 | G915 X | `046d:c359` | interface 2 | 👁 Read-only |
 | G910 | `046d:c335` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
@@ -433,10 +438,11 @@ Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?tem
 
 ## ASUS
 
-🧪 Experimental: <!-- generated: count asus -->21<!-- end generated --> ASUS ROG and TUF mice, on their USB cable and through their own wireless
+🧪 Experimental: <!-- generated: count asus -->33<!-- end generated --> ASUS ROG and TUF mice, on their USB cable and through their own wireless
 receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
 [libratbag](https://github.com/libratbag/libratbag) (MIT), and is described in
-[protocols/asus-rog.md](protocols/asus-rog.md).
+[protocols/asus-rog.md](protocols/asus-rog.md). The mice libratbag does not have come from OpenRGB's list, with
+the figures of G-Helper (facts only, see the same page).
 
 - PeriHub reads the active profile, firmware, DPI levels, polling rate, button response, angle
   snapping, lighting and what each button does.
@@ -461,6 +467,8 @@ receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
 | ROG Gladius II Origin | `0b05:1877` | interface 2 | — |
 | ROG Gladius II Origin PNK LTD | `0b05:18cd` | interface 2 | — |
 | ROG Harpe Wireless | `0b05:1a92` | whole mouse | — |
+| ROG Gladius III Wireless AimPoint | `0b05:1a70`, `0b05:1a72` | interface 0 | DPI shown, not changed (separate X and Y); LED brightness kept as it is |
+| ROG Harpe Ace Mini | `0b05:1b63` | interface 0 | no lighting; DPI shown, not changed (separate X and Y) |
 | ROG Keris | `0b05:195c` | interface 0 | — |
 | ROG Keris Wireless AimPoint | `0b05:1a66`, `0b05:1a68` | interface 0 | — |
 | ROG Keris Wireless | `0b05:195e`, `0b05:1960` | interface 0 | — |
@@ -471,6 +479,16 @@ receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
 | ROG Strix Impact II Wireless | `0b05:1947`, `0b05:1949` | interface 0 | — |
 | ROG Strix Impact III | `0b05:1a88` | interface 0 | — |
 | ROG Strix Impact | `0b05:1847` | interface 2 | — |
+| ROG Gladius II Origin COD | `0b05:18b1` | interface 2 | — |
+| ROG Strix Impact II Electro Punk | `0b05:1956` | interface 0 | DPI shown, not changed (the sources disagree) |
+| ROG Strix Impact II Moonlight White | `0b05:19d2` | interface 0 | DPI shown, not changed (the sources disagree) |
+| ROG Gladius II Core | `0b05:18dd` | interface 0 | read-only (the sources disagree on its settings) |
+| ROG Gladius III | `0b05:197b` | interface 0 | LED brightness kept as it is |
+| ROG Gladius III Wireless | `0b05:197d`, `0b05:197f` | interface 0 | LED brightness kept as it is |
+| ROG Gladius II Wireless | `0b05:18a0` | interface 2 | DPI shown, not changed (the sources disagree) |
+| ROG Pugio II | `0b05:1906`, `0b05:1908` | interface 0 | DPI shown, not changed (the sources disagree) |
+| TUF Gaming M3 | `0b05:1910` | interface 1 | DPI shown, not changed (the sources disagree) |
+| TUF Gaming M5 | `0b05:1898` | interface 2 | DPI shown, not changed (the sources disagree) |
 | TUF Gaming M3 Gen II | `0b05:1a9b` | interface 2 | — |
 | TUF Gaming M4 Air | `0b05:1a03` | whole mouse | no lighting |
 | TUF Gaming Mini WL Mouse Miku | `0b05:1c56`, `0b05:1c57` | whole mouse | DPI shown, not changed (separate X and Y); LED brightness kept as it is |
@@ -566,7 +584,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-<!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
+<!-- generated: count razer -->103<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -576,7 +594,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
   first time. These mice store every change by themselves, the way OpenRazer sends it, so there is
   no change that lasts only until they are unplugged: PeriHub saves the settings first, reads them
   back, and puts them back after 15 seconds unless you keep the change.
-- **One colour, not saved** (<!-- generated: count colour -->27<!-- end generated --> mice): **Send** shows one colour on every column of the mouse's custom
+- **One colour, not saved** (<!-- generated: count colour -->38<!-- end generated --> mice): **Send** shows one colour on every column of the mouse's custom
   frame, sent the way OpenRazer sends it, without saving it to the mouse's memory. Which lights the frame
   covers has not been checked: on some mice OpenRazer gives it fewer columns than they have lights. The lighting effect of
   these mice cannot be read back, so PeriHub cannot show it, check the colour or put the effect from
@@ -593,6 +611,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga Epic | `1532:001f` | interface 0 | 🧪 Experimental | polling rate; brightness of scroll wheel; battery shown |
 | Abyssus 1800 | `1532:0020` | interface 0 | 🧪 Experimental | polling rate |
 | Mamba 2012 (Wired) | `1532:0024` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of scroll wheel; battery shown |
+| Mamba 2012 (Wireless) | `1532:0025` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of scroll wheel; battery shown |
 | Naga 2012 | `1532:002e` | interface 0 | 🧪 Experimental | polling rate |
 | Imperator 2012 | `1532:002f` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate |
 | Ouroboros | `1532:0032` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel; battery shown |
@@ -602,11 +621,13 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | DeathAdder 1800 | `1532:0038` | interface 0 | 🧪 Experimental | polling rate |
 | Orochi 2013 | `1532:0039` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate |
 | Naga Epic Chroma (Wired) | `1532:003e` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel and backlight; battery shown |
+| Naga Epic Chroma (Wireless) | `1532:003f` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel and backlight; battery shown |
 | Naga 2014 | `1532:0040` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate |
 | Naga Hex | `1532:0041` | interface 0 | 🧪 Experimental | polling rate |
 | Abyssus | `1532:0042` | interface 0 | 🧪 Experimental | polling rate |
 | DeathAdder Chroma | `1532:0043` | interface 0 | ✅ Supported | DPI up to 10000, polling rate; brightness of logo and scroll wheel |
 | Mamba Chroma (Wired) | `1532:0044` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate shown; battery shown |
+| Mamba Chroma (Wireless) | `1532:0045` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate shown; battery shown |
 | Mamba Tournament Edition | `1532:0046` | interface 0 | 🧪 Experimental | DPI up to 16000; brightness of backlight |
 | Orochi (Wired) | `1532:0048` | interface 0 | 🧪 Experimental | DPI up to 8200, polling rate; brightness of scroll wheel |
 | Diamondback Chroma | `1532:004c` | interface 0 | 🧪 Experimental | DPI up to 16000; brightness of backlight |
@@ -615,6 +636,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Naga Chroma | `1532:0053` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel and backlight; one colour, not saved |
 | DeathAdder 3500 | `1532:0054` | interface 0 | 🧪 Experimental | DPI up to 3500, polling rate; brightness of logo and scroll wheel |
 | Lancehead (Wired) | `1532:0059` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
+| Lancehead (Wireless) | `1532:005a` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | Abyssus V2 | `1532:005b` | interface 0 | 🧪 Experimental | DPI up to 5000, polling rate; brightness of logo and scroll wheel |
 | DeathAdder Elite | `1532:005c` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Abyssus 2000 | `1532:005e` | interface 0 | 🧪 Experimental | DPI up to 2000, polling rate |
@@ -626,35 +648,50 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Abyssus Essential | `1532:006b` | interface 0 | 🧪 Experimental | DPI up to 7200, polling rate; brightness of logo |
 | Mamba Elite | `1532:006c` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved |
 | DeathAdder Essential | `1532:006e` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of logo and scroll wheel |
+| Lancehead Wireless (Wireless) | `1532:006f` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | Lancehead Wireless (Wired) | `1532:0070` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | DeathAdder Essential (White Edition) | `1532:0071` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of logo and scroll wheel |
+| Mamba Wireless (Wireless) | `1532:0072` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Mamba Wireless (Wired) | `1532:0073` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Viper | `1532:0078` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo; one colour, not saved |
 | Viper Ultimate (Wired) | `1532:007a` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown |
+| Viper Ultimate (Wireless) | `1532:007b` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown |
 | DeathAdder V2 Pro (Wired) | `1532:007c` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown |
+| DeathAdder V2 Pro (Wireless) | `1532:007d` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown |
 | Pro Click (Wired) | `1532:0080` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; battery shown |
+| Basilisk X HyperSpeed | `1532:0083` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate |
 | DeathAdder V2 | `1532:0084` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V2 | `1532:0085` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk Ultimate | `1532:0086` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
+| Basilisk Ultimate (Wireless) | `1532:0088` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | Viper Mini | `1532:008a` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
 | DeathAdder V2 Mini | `1532:008c` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
 | Naga Left Handed Edition 2020 | `1532:008d` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo, scroll wheel and right side; one colour, not saved |
 | Naga Pro (Wired) | `1532:008f` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
+| Naga Pro (Wireless) | `1532:0090` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Viper 8KHz | `1532:0091` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo |
 | Naga X | `1532:0096` | interface 3 | 🧪 Experimental | DPI up to 18000, polling rate; brightness of scroll wheel and left side; one colour, not saved |
 | DeathAdder Essential (2021) | `1532:0098` | interface 0 | ✅ Supported | DPI up to 6400, polling rate; brightness of logo |
 | Basilisk V3 | `1532:0099` | interface 3 | 🧪 Experimental | DPI up to 26000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
+| DeathAdder V2 X HyperSpeed | `1532:009c` | interface 0 | 🧪 Experimental | DPI up to 14000, polling rate |
 | Viper Mini SE (Wired) | `1532:009e` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | DeathAdder V2 Lite | `1532:00a1` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
 | Cobra | `1532:00a3` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo |
 | Viper V2 Pro (Wired) | `1532:00a5` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
+| Viper V2 Pro (Wireless) | `1532:00a6` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Naga V2 Pro (Wired) | `1532:00a7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo; one colour, not saved; battery shown |
+| Naga V2 Pro (Wireless) | `1532:00a8` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo; one colour, not saved; battery shown |
 | Basilisk V3 Pro (Wired) | `1532:00aa` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
+| Basilisk V3 Pro (Wireless) | `1532:00ab` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Cobra Pro (Wired) | `1532:00af` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
+| Cobra Pro (Wireless) | `1532:00b0` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown |
 | DeathAdder V3 | `1532:00b2` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
 | DeathAdder V3 Pro (Wired) | `1532:00b6` | interface 0 | ✅ Supported | DPI up to 35000, polling rate; battery shown |
 | DeathAdder V3 Pro (Wireless) | `1532:00b7` | interface 0 | ✅ Supported | DPI up to 35000, polling rate; battery shown |
+| Viper V3 HyperSpeed | `1532:00b8` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate |
+| Basilisk V3 X HyperSpeed | `1532:00b9` | interface 0 | 🧪 Experimental | DPI up to 18000, polling rate; brightness of scroll wheel |
 | DeathAdder V4 Pro (Wired) | `1532:00be` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
+| DeathAdder V4 Pro (Wireless) | `1532:00bf` | interface 0 | 🧪 Experimental | DPI up to 45000, polling rate; battery shown |
 | Viper V3 Pro (Wired) | `1532:00c0` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro (Wireless) | `1532:00c1` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; what the dongle light shows; battery shown |
 | DeathAdder V3 Pro (Wired) | `1532:00c2` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
@@ -662,11 +699,16 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | DeathAdder V3 HyperSpeed (Wired) | `1532:00c4` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | DeathAdder V3 HyperSpeed (Wireless) | `1532:00c5` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
+| Pro Click V2 Vertical Edition (Wireless) | `1532:00c8` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Basilisk V3 35K | `1532:00cb` | interface 3 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V3 Pro 35K (Wired) | `1532:00cc` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
+| Basilisk V3 Pro 35K (Wireless) | `1532:00cd` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Pro Click V2 (Wired) | `1532:00d0` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
+| Pro Click V2 (Wireless) | `1532:00d1` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Basilisk Mobile (Wired) | `1532:00d3` | interface 0 | 🧪 Experimental | DPI up to 18000, polling rate |
 | Basilisk V3 Pro 35K Phantom Green Edition (Wired) | `1532:00d6` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown |
+| Basilisk V3 Pro 35K Phantom Green Edition (Wireless) | `1532:00d7` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown |
+| Cobra HyperSpeed | `1532:00da` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; brightness of logo; battery shown |
 | Viper V3 Pro SE (Wired) | `1532:00de` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 | Viper V3 Pro SE (Wireless) | `1532:00df` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; battery shown |
 <!-- end generated -->
@@ -1144,6 +1186,38 @@ published by [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (A
 | Mouse | USB ID | Opened on Linux |
 |---|---|---|
 | mouse (receiver 100b) | `3837:100b` | — |
+<!-- end generated -->
+
+## Attack Shark X11
+
+🧪 Experimental, **on Windows only for now**: nobody has tried PeriHub on one yet. Asked for in
+[issue #335](https://github.com/hex-dump/perihub/issues/335). The protocol is described in
+[protocols/attack-shark-x11.md](protocols/attack-shark-x11.md), from the USB recordings and the tests on real mice of
+[attack-shark-x11-driver](https://github.com/HarukaYamamoto0/attack-shark-x11-driver),
+[attack-shark-x11-windows](https://github.com/omarbhl/attack-shark-x11-windows) and
+[OpenSharkX11](https://github.com/clevim/OpenSharkX11) (all MIT). No code was copied.
+
+- The receiver's USB id is shared with other Attack Shark mice, such as the R1. PeriHub waits until the mouse says by itself
+  which model it is, and sends nothing before that: turn the mouse on and move it. Another model is not asked anything, and its
+  page shows the number it gave.
+- It reads the profile in use, the DPI levels that are on, their colours and the one in use, the polling rate, the lighting (mode,
+  colour, brightness, speed), what the light does when the DPI level changes, the debounce time, angle snapping, ripple control,
+  the sleep times, the buttons and the battery. Every report is checked before anything of it is shown.
+- **Save to memory** changes the DPI (50 to 22000), the colours, the lighting, the debounce time, angle snapping and ripple
+  control, after the No warranty box the first time, with backup, read-back and the 15-second undo. The polling rate is changed
+  only through the receiver. The mouse stores every change by itself. Above 10000 DPI it takes steps of 100, above 20000 steps
+  of 200: PeriHub rounds down.
+- To let the mouse sleep, its settings are read again only before and after a change and when the mouse says that its DPI level or
+  profile changed. What another program changes in the meantime is not shown until then.
+- Shown and not changed: the buttons, the sleep times, the profile, which DPI levels are on. The tests of those projects had
+  trouble putting them back, or did not try.
+- **Not opened on Linux.** The collection with the settings also has a report that restarts the mouse in its bootloader, even when
+  it is only read, and Linux has one hidraw node per interface: a udev rule would let any program running as you do it.
+
+<!-- generated: table attack-shark -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| X11 | `1d57:fa60`, `1d57:fa55` | — |
 <!-- end generated -->
 
 ## Wraith W60

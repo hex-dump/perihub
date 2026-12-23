@@ -313,3 +313,15 @@ fn udev_rule_never_opens_the_mchose_receiver() {
         assert!(!line.contains(r#"ATTRS{idVendor}=="3837""#), "{line}");
     }
 }
+
+#[test]
+fn udev_rule_never_opens_the_attack_shark_x11() {
+    // The collection PeriHub asks also has report 10, which restarts the mouse in its bootloader even when it is only read.
+    for id in [0xFA60, 0xFA55] {
+        let mouse = perihub_core::peripheral::find(0x1D57, id).expect("a model");
+        assert!(!perihub_core::peripheral::opened_on_linux(mouse));
+    }
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="1d57""#), "{line}");
+    }
+}

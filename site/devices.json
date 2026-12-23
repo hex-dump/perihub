@@ -482,10 +482,12 @@
       "kind": "mouse",
       "level": "by_memory_format",
       "page": "devices/logitech-pro-x-2.html",
-      "usb_ids": [],
+      "usb_ids": [
+        "046d:c09b"
+      ],
       "wireless_id": "40a9",
       "linux": {
-        "kind": "closed"
+        "kind": "whole"
       }
     },
     {
@@ -624,7 +626,7 @@
       "brand": "Logitech",
       "name": "G515 LS TKL",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/logitech-g515-ls-tkl.html",
       "usb_ids": [
         "046d:c355"
@@ -2101,6 +2103,39 @@
     {
       "family": "asus",
       "brand": "ASUS",
+      "name": "ROG Gladius III Wireless AimPoint",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-iii-wireless-aimpoint.html",
+      "usb_ids": [
+        "0b05:1a70",
+        "0b05:1a72"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Harpe Ace Mini",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-harpe-ace-mini.html",
+      "usb_ids": [
+        "0b05:1b63"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "no lighting; DPI shown, not changed (separate X and Y)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
       "name": "ROG Keris",
       "kind": "mouse",
       "level": "experimental",
@@ -2251,6 +2286,167 @@
         "kind": "interface",
         "interface": 2
       }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Origin COD",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-origin-cod.html",
+      "usb_ids": [
+        "0b05:18b1"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Electro Punk",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-strix-impact-ii-electro-punk.html",
+      "usb_ids": [
+        "0b05:1956"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Moonlight White",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-strix-impact-ii-moonlight-white.html",
+      "usb_ids": [
+        "0b05:19d2"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Core",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-core.html",
+      "usb_ids": [
+        "0b05:18dd"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "read-only (the sources disagree on its settings)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius III",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-iii.html",
+      "usb_ids": [
+        "0b05:197b"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "LED brightness kept as it is"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-iii-wireless.html",
+      "usb_ids": [
+        "0b05:197d",
+        "0b05:197f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "LED brightness kept as it is"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Wireless",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-wireless.html",
+      "usb_ids": [
+        "0b05:18a0"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Pugio II",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-pugio-ii.html",
+      "usb_ids": [
+        "0b05:1906",
+        "0b05:1908"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "TUF Gaming M3",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-tuf-gaming-m3.html",
+      "usb_ids": [
+        "0b05:1910"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "TUF Gaming M5",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-tuf-gaming-m5.html",
+      "usb_ids": [
+        "0b05:1898"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -3002,6 +3198,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Mamba 2012 (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-mamba-2012-wireless.html",
+      "usb_ids": [
+        "1532:0025"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 6400, polling rate; brightness of scroll wheel; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Naga 2012",
       "kind": "mouse",
       "level": "experimental",
@@ -3146,6 +3358,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Naga Epic Chroma (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-naga-epic-chroma-wireless.html",
+      "usb_ids": [
+        "1532:003f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 8200, polling rate; brightness of scroll wheel and backlight; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Naga 2014",
       "kind": "mouse",
       "level": "experimental",
@@ -3220,6 +3448,22 @@
       "page": "devices/razer-mamba-chroma-wired.html",
       "usb_ids": [
         "1532:0044"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate shown; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Mamba Chroma (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-mamba-chroma-wireless.html",
+      "usb_ids": [
+        "1532:0045"
       ],
       "linux": {
         "kind": "interface",
@@ -3348,6 +3592,22 @@
       "page": "devices/razer-lancehead-wired.html",
       "usb_ids": [
         "1532:0059"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Lancehead (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-lancehead-wireless.html",
+      "usb_ids": [
+        "1532:005a"
       ],
       "linux": {
         "kind": "interface",
@@ -3538,6 +3798,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Lancehead Wireless (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-lancehead-wireless-wireless.html",
+      "usb_ids": [
+        "1532:006f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Lancehead Wireless (Wired)",
       "kind": "mouse",
       "level": "experimental",
@@ -3566,6 +3842,22 @@
         "interface": 0
       },
       "note": "DPI up to 6400, polling rate; brightness of logo and scroll wheel"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Mamba Wireless (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-mamba-wireless-wireless.html",
+      "usb_ids": [
+        "1532:0072"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
     },
     {
       "family": "razer",
@@ -3618,12 +3910,44 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Viper Ultimate (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-viper-ultimate-wireless.html",
+      "usb_ids": [
+        "1532:007b"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "DeathAdder V2 Pro (Wired)",
       "kind": "mouse",
       "level": "experimental",
       "page": "devices/razer-deathadder-v2-pro-wired.html",
       "usb_ids": [
         "1532:007c"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "DeathAdder V2 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v2-pro-wireless.html",
+      "usb_ids": [
+        "1532:007d"
       ],
       "linux": {
         "kind": "interface",
@@ -3646,6 +3970,22 @@
         "interface": 0
       },
       "note": "DPI up to 16000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Basilisk X HyperSpeed",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-x-hyperspeed.html",
+      "usb_ids": [
+        "1532:0083"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate"
     },
     {
       "family": "razer",
@@ -3688,6 +4028,22 @@
       "page": "devices/razer-basilisk-ultimate.html",
       "usb_ids": [
         "1532:0086"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Basilisk Ultimate (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-ultimate-wireless.html",
+      "usb_ids": [
+        "1532:0088"
       ],
       "linux": {
         "kind": "interface",
@@ -3752,6 +4108,22 @@
       "page": "devices/razer-naga-pro-wired.html",
       "usb_ids": [
         "1532:008f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Naga Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-naga-pro-wireless.html",
+      "usb_ids": [
+        "1532:0090"
       ],
       "linux": {
         "kind": "interface",
@@ -3830,6 +4202,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "DeathAdder V2 X HyperSpeed",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v2-x-hyperspeed.html",
+      "usb_ids": [
+        "1532:009c"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 14000, polling rate"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Viper Mini SE (Wired)",
       "kind": "mouse",
       "level": "experimental",
@@ -3894,12 +4282,44 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Viper V2 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-viper-v2-pro-wireless.html",
+      "usb_ids": [
+        "1532:00a6"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Naga V2 Pro (Wired)",
       "kind": "mouse",
       "level": "experimental",
       "page": "devices/razer-naga-v2-pro-wired.html",
       "usb_ids": [
         "1532:00a7"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; brightness of logo; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Naga V2 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-naga-v2-pro-wireless.html",
+      "usb_ids": [
+        "1532:00a8"
       ],
       "linux": {
         "kind": "interface",
@@ -3926,12 +4346,44 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Basilisk V3 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-v3-pro-wireless.html",
+      "usb_ids": [
+        "1532:00ab"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Cobra Pro (Wired)",
       "kind": "mouse",
       "level": "experimental",
       "page": "devices/razer-cobra-pro-wired.html",
       "usb_ids": [
         "1532:00af"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Cobra Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-cobra-pro-wireless.html",
+      "usb_ids": [
+        "1532:00b0"
       ],
       "linux": {
         "kind": "interface",
@@ -3998,12 +4450,60 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Viper V3 HyperSpeed",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-viper-v3-hyperspeed.html",
+      "usb_ids": [
+        "1532:00b8"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Basilisk V3 X HyperSpeed",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-v3-x-hyperspeed.html",
+      "usb_ids": [
+        "1532:00b9"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 18000, polling rate; brightness of scroll wheel"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "DeathAdder V4 Pro (Wired)",
       "kind": "mouse",
       "level": "experimental",
       "page": "devices/razer-deathadder-v4-pro-wired.html",
       "usb_ids": [
         "1532:00be"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 45000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "DeathAdder V4 Pro (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-deathadder-v4-pro-wireless.html",
+      "usb_ids": [
+        "1532:00bf"
       ],
       "linux": {
         "kind": "interface",
@@ -4126,6 +4626,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Pro Click V2 Vertical Edition (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-pro-click-v2-vertical-edition-wireless.html",
+      "usb_ids": [
+        "1532:00c8"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Basilisk V3 35K",
       "kind": "mouse",
       "level": "experimental",
@@ -4158,12 +4674,44 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-v3-pro-35k-wireless.html",
+      "usb_ids": [
+        "1532:00cd"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Pro Click V2 (Wired)",
       "kind": "mouse",
       "level": "experimental",
       "page": "devices/razer-pro-click-v2-wired.html",
       "usb_ids": [
         "1532:00d0"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 30000, polling rate; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Pro Click V2 (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-pro-click-v2-wireless.html",
+      "usb_ids": [
+        "1532:00d1"
       ],
       "linux": {
         "kind": "interface",
@@ -4202,6 +4750,38 @@
         "interface": 0
       },
       "note": "DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-v3-pro-35k-phantom-green-edition-wireless.html",
+      "usb_ids": [
+        "1532:00d7"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Cobra HyperSpeed",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-cobra-hyperspeed.html",
+      "usb_ids": [
+        "1532:00da"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 26000, polling rate; brightness of logo; battery shown"
     },
     {
       "family": "razer",
@@ -6115,6 +6695,21 @@
       "page": "devices/mchose-mouse-receiver-100b.html",
       "usb_ids": [
         "3837:100b"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "attack-shark",
+      "brand": "Attack Shark",
+      "name": "X11",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/attack-shark-x11.html",
+      "usb_ids": [
+        "1d57:fa60",
+        "1d57:fa55"
       ],
       "linux": {
         "kind": "closed"

@@ -69,6 +69,7 @@ export const creditGroups: CreditGroup[] = [
           "The HID++ 1.0 registers, memory pages and profile layouts of the Logitech G9, G9x, G500, G500s, G700 and G700s (Copyright © 2015-2017 Red Hat, Inc.), rewritten in Rust (docs/protocols/logitech-hidpp10.md).",
           "That the Logitech G815 (046d:c33f, data/devices/logitech-g815.device) is a HID++ 2.0 keyboard with no device index of its own (docs/protocols/logitech-keyboard-lighting.md).",
           "The extended DPI (0x2202) and polling rate (0x8061) features and the layout of Logitech profile format 7, from libratbag's open pull requests #1676 (Nathan Rossi) and #1806 (nt-slug), contributed under the project's MIT license (docs/protocols/logitech-onboard-profiles.md).",
+          "The time the Attack Shark X11 needs between two writes and its debounce range, from the notes of the tester of the open pull request #1822 (docs/protocols/attack-shark-x11.md).",
           "The functions of the HID++ 2.0 RGB effects feature 0x8071 and the layout of its zone and effect information (docs/protocols/logitech-keyboard-lighting.md); that Logitech profile format 4 has the layout of formats 2 and 3 (issue #774, pull request #777), the 0x8071 zones of a G903 HERO (pull request #778), and how it ties a profile's LED blocks to the lighting zones (docs/protocols/logitech-onboard-profiles.md).",
         ],
       },
@@ -92,6 +93,34 @@ export const creditGroups: CreditGroup[] = [
         license: "MIT license",
         copyright: ["Copyright (c) 2026 yudhis"],
         notes: ["(commit f31692d) That some mice of the YJX platform number their reports (f0), the bytes of the reads sent with it, and the battery command (docs/protocols/yjx-mice.md)."],
+      },
+      {
+        name: "attack-shark-x11-driver",
+        link: "https://github.com/HarukaYamamoto0/attack-shark-x11-driver",
+        license: "MIT license",
+        copyright: ["Copyright (c) 2026 HarukaYamamoto0"],
+        notes: ["(commit 247eda6) The report descriptors of the Attack Shark X11, how its reports are asked for and answered, and what its recordings of the official software and its author's tests show of the DPI, lighting, polling rate, profile and button reports (docs/protocols/attack-shark-x11.md)."],
+      },
+      {
+        name: "attack-shark-x11-windows",
+        link: "https://github.com/omarbhl/attack-shark-x11-windows",
+        license: "MIT license",
+        copyright: ["Copyright (c) 2026 omarbhl"],
+        notes: ["(commit 2ce5a58) Its author's tests on an Attack Shark X11: that its settings can be read back, which changes hold, how a lost answer is settled, and the bytes the mouse answered (docs/protocols/attack-shark-x11.md)."],
+      },
+      {
+        name: "OpenSharkX11",
+        link: "https://github.com/clevim/OpenSharkX11",
+        license: "MIT license",
+        copyright: ["Copyright (c) 2026 Clevs"],
+        notes: ["(commit 7a4c5d3) Its tests of the Attack Shark X11's lighting modes and speed, of the colours of the DPI levels, and of a report that must not be sent (docs/protocols/attack-shark-x11.md)."],
+      },
+      {
+        name: "mouse-battery-tray",
+        link: "https://github.com/incconutwo/mouse-battery-tray",
+        license: "MIT license",
+        copyright: ["Copyright (c) 2026 incconu_two"],
+        notes: ["(commit c1c6059) Which USB ids belong to which Attack Shark mice, and that several of them share the receiver's id (docs/protocols/attack-shark-x11.md)."],
       },
       {
         name: "AulaControl",
@@ -182,7 +211,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md), and that the Logitech G815's HID++ collections are on interface 1, usage page ff43, usages 0602 (20-byte reports) and 0604 (64-byte reports) (docs/protocols/logitech-usb-hidpp.md), and the Corsair K55 RGB's interface and usage page, its zone lighting packet and the feature report fallback of its identification (docs/protocols/corsair-legacy.md), and the Corsair SCIMITAR RGB's and HARPOON RGB's interface, usage page and legacy controller detection, and the SCIMITAR RGB's lighting switch (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
+          "The Apex 8-zone lighting protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and that a reading right after a write is incomplete, and the interface and usage page of the Logitech G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (docs/protocols/corsair-bragi.md), and the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (docs/protocols/keyboard-layouts.md), and the Logitech G213's USB id, the collection that takes its lighting commands, its five lighting areas, the bytes of its lighting commands and that its answer is read after each (docs/protocols/logitech-g213.md), and that the Logitech G815's HID++ collections are on interface 1, usage page ff43, usages 0602 (20-byte reports) and 0604 (64-byte reports) (docs/protocols/logitech-usb-hidpp.md), and the Corsair K55 RGB's interface and usage page, its zone lighting packet and the feature report fallback of its identification (docs/protocols/corsair-legacy.md), and the Corsair SCIMITAR RGB's and HARPOON RGB's interface, usage page and legacy controller detection, and the SCIMITAR RGB's lighting switch (docs/protocols/corsair-legacy-mouse.md), and the ids and interfaces of the ASUS mice libratbag does not have (docs/protocols/asus-rog.md). " + NO_CODE,
         ],
       },
       {
@@ -312,7 +341,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/OpenMouse-Project/mouse-protocol",
         license: "AGPL-3.0",
         notes: [
-          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). From its recordings of an MCHOSE L7 Pro+ (captures/mchose-l7-pro-plus): how the requests and answers of the MCHOSE receiver are laid out and the reads of the ids, firmware versions and settings (docs/protocols/mchose-mice.md). " + NO_CODE,
+          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). From its recordings of an MCHOSE L7 Pro+ (captures/mchose-l7-pro-plus): how the requests and answers of the MCHOSE receiver are laid out and the reads of the ids, firmware versions and settings (docs/protocols/mchose-mice.md). Its device tables, to find ids PeriHub was missing, and what it says about the lighting zone of the ROG Harpe Ace Mini and the DPI levels of the ROG Gladius II Core (docs/protocols/asus-rog.md). " + NO_CODE,
         ],
       },
       {
@@ -345,6 +374,14 @@ export const creditGroups: CreditGroup[] = [
         license: "MIT",
         notes: [
           "That the NK68, with the same USB id, has the effect and speed in another order (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "G-Helper",
+        link: "https://github.com/seerge/g-helper",
+        license: "GPL-3.0",
+        notes: [
+          "For the ASUS mice libratbag does not have: how many DPI levels, profiles and lighting zones each has, its DPI range and step, the top of its brightness, its interface, and which are editions of another mouse; and for the ROG Gladius III Wireless AimPoint and Harpe Ace Mini the DPI range, profiles and that they keep separate X and Y DPI with a colour per level (docs/protocols/asus-rog.md). " + NO_CODE,
         ],
       },
       {

@@ -25,7 +25,11 @@ This page says what PeriHub sends to each, in its own words. The code is `crates
   `settings_templates.py`: `ScrollRatchet`, `SmartShift`, `HiresSmoothInvert`, `HiresSmoothResolution`,
   `HiresMode`, `ThumbMode`, `ThumbInvert`, `ChangeHost`, `ReprogrammableKeys`), and the names of the controls
   (`special_keys.py`, `CONTROL`). Solaar's comments point to Logitech's own feature documents for `0x1b04`.
-  Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
+  Also from Solaar (`settings_templates.py`, `HiResScroll`, `FnSwap`, `NewFnSwap`, `K375sFnSwap`): `0x2120` and the Fn
+  key swap features `0x40a0`, `0x40a2` and `0x40a3` are read with function 0 and set with function 1, as one byte
+  whose value 1 means high resolution on, or F1–F12 doing their special function; `0x40a3` puts the host byte first
+  both ways. The answers of a real MX Keys S are in
+  [Solaar issue 2280](https://github.com/pwr-Solaar/Solaar/issues/2280). Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
   function 2, the bytes of `0x2110`), `_setCidReporting` and `MappingFlag` (each reporting flag comes with a
   "valid" bit just above it, and a remap of 0 keeps the current one), and `RawXYProcessing` and the rule engine
   (`settings.py`, `diversion.py`): the two notifications of a diverted control, described below.
@@ -56,12 +60,23 @@ All of these are in `READ_ONLY_CALLS` (`crates/perihub-core/src/hidpp/mod.rs`) a
   raw XY. **Function 2** with a control id: bytes 0-1 the id again, 2 its reporting flags (low byte), 3-4 the
   control whose action it does now (0: its own), 5 its reporting flags (high byte). Reporting flags: `0x01`
   diverted, `0x04` persistently diverted, `0x10` raw XY diverted, all set by a program, such as Options+.
-  PeriHub reads at most 32 controls.
+  PeriHub reads up to 64 controls; a device that says it has more gets an error and none is read, since a part of
+  the list would give wrong remapping targets. The most in Solaar's device files is 41, on the MX Mechanical.
 - **`0x1814` function 0**: byte 0 how many computers the device can be paired with, byte 1 the one it is on
   (from 0). A count of 0, or a current one past the count, is read as an error.
 - **`0x2111` function 1**: the same three bytes as `0x2110` function 0. Function 0 says what the wheel can do
   (bit `0x01` of byte 0: its torque can be tuned); PeriHub does not ask it and leaves the torque alone.
 - `0x1815` is not asked: it holds the names of the paired computers, which a public test report must not carry.
+- **`0x2120` function 0** (older high-resolution scrolling, office mice; asked only when the device has no
+  `0x2121`): bit `0x01` of byte 0, high resolution on.
+- **Fn key swap of office keyboards**, function 0: `0x40a0` and `0x40a2` answer the state in byte 0. `0x40a3` keeps
+  one state for each computer of the Easy-Switch: it is asked with the computer's number (from 0), and answers that
+  number, the state, the default state and whether a key combination of the keyboard changes it too. The number is
+  the current computer of `0x1814` function 0; the number `ff` means the current one, but the MX Keys S of Solaar's
+  issue 2280 always answered state 0 to it, whatever the real states were, so PeriHub sends `ff` only to a keyboard
+  without `0x1814`. Bit `0x01` set: F1–F12 do their
+  media (special) actions and Fn gives the standard F keys; clear: the other way round. When a device lists more
+  than one, PeriHub uses `0x40a3`, then `0x40a2`, then `0x40a0`.
 
 A control can be remapped to the control ids of every group its mask has (a control of group *g* is in mask bit
 *g* - 1), and to its own id, which gives its own action back; PeriHub offers nothing for a control without the
@@ -81,11 +96,34 @@ lights PeriHub does not drive (`controls_changeable` in `logitech.rs`), after th
 - **`0x2150` function 2**, `[diverted, inverted]`: the diverted byte sent back as it was read.
 - **`0x1b04` function 3**, `[control id, 0, target id]`: the reporting flags byte is always 0, which changes no
   flag; only the remapping is sent, and only to a target of the control's own list.
+- **`0x2120` function 1**, `[on]` (1 or 0), then function 0 again to check it.
+- **Fn key swap**, function 1 of the feature it was read from (the only setting of this page PeriHub changes on a
+  keyboard, whatever else it lists): `[state]` on `0x40a0` and `0x40a2`,
+  `[computer, state]` on `0x40a3`, with the same number as for reading (the MX Keys S answers a change sent to `ff`
+  and ignores it), then function 0 again to check it. Offered on a mouse as above, and on a keyboard
+  (kind 0) behind such a receiver that lists one of the three features and that PeriHub does not only read.
 
 Solaar calls a remapping temporary, and sets its settings again every time a device connects. PeriHub does the
 same: what the user chose is kept in PeriHub's settings by the device's
-settings key and set again every time the device connects or wakes up. **Back to the device's own** sends what the
-device had when it connected, before PeriHub set anything, for what PeriHub changed, and stops setting them.
+settings key and set again every time the device connects or wakes up. The Fn key swap of `0x40a3` is the exception:
+the MX Keys S of Solaar's issue 2280 kept a state for each of its computers, also those it was not on, so the keyboard
+holds it itself. PeriHub sets it once and never again, or it would undo each press of the keyboard's Fn Lock key at the
+next connection (as in [Solaar issue 2918](https://github.com/pwr-Solaar/Solaar/issues/2918)). Whether the keyboard
+also keeps it while turned off has not been tried. `0x40a2` is set again: a K400 Plus went back to its own state after a
+while ([Solaar issue 430](https://github.com/pwr-Solaar/Solaar/issues/430)). `0x40a0` is treated the same way, without
+a report. For all three PeriHub keeps in its settings what the state was before its first change, because at a later
+connection the keyboard may answer with PeriHub's.
+
+PeriHub keeps the same for the wheels and the remappings (`originals`), because a mouse that stayed on while PeriHub
+started again still has PeriHub's values. They are in the mouse's RAM, so one that was turned off and on has its own
+again, and nothing it answers tells the two cases apart. At each connection PeriHub therefore judges each setting by
+itself (`own_before` in `controls.rs`): one that still has the value PeriHub set keeps its original; any other value is
+the mouse's own now, also when another program set it, and becomes the original. SmartShift goes by its threshold,
+since the button under the wheel changes the mode at any time. One case stays open: a mouse turned off and on whose own
+value has become exactly the one PeriHub set gets the older original. Settings saved by PeriHub 0.17 and earlier have
+no original: until the mouse is turned off and on, what it has when it connects is taken for its own, as before.
+
+**Back to the device's own** sends the original of what PeriHub changed, and stops setting them.
 Nobody has tried any of this on a real device yet; whether the device keeps them while asleep is what the test
 report asks.
 
