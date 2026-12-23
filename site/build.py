@@ -693,6 +693,12 @@ def lead(m: dict) -> str:
     return lead_text(m) + (f" {credit(m)}." if credit(m) else "")
 
 
+def systems(m: dict) -> str:
+    """Where PeriHub opens the model: a page of a model closed on Linux must not promise it there."""
+    closed = bool(m["linux"]) and all(item["kind"] == "closed" for item in m["linux"])
+    return "on Windows only for now" if closed else "on Windows and on Linux"
+
+
 def lead_text(m: dict) -> str:
     full, kind = esc(full_name(m)), m["kind"]
     if m["level"] == "supported":
@@ -711,10 +717,10 @@ def lead_text(m: dict) -> str:
     if m["level"] == "read_only" and m["page"] in IDENTIFIED_ONLY:
         return f"PeriHub recognizes the {full}, {IDENTIFIED_ONLY[m['page']]}. Nobody has tried it with PeriHub yet."
     if m["level"] == "read_only":
-        return f"PeriHub recognizes the {full}, a {kind}, on Windows and on Linux. It shows its settings and changes nothing."
+        return f"PeriHub recognizes the {full}, a {kind}, {systems(m)}. It shows its settings and changes nothing."
     if m["level"] == "recognized":
         return f"PeriHub recognizes the {full}, a {kind}, but sends nothing to it yet."
-    return f"PeriHub recognizes the {full}, a {kind}, on Windows and on Linux. Nobody has tried it with PeriHub yet."
+    return f"PeriHub recognizes the {full}, a {kind}, {systems(m)}. Nobody has tried it with PeriHub yet."
 
 
 def vendor_app(m: dict) -> str | None:
