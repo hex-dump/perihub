@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="255 105 300 500">
+<path class="m-body" d="M448 115L505 148Q514 158 519 180L534 248Q542 280 541 330L540 372C549 402 549 446 540 486Q531 528 518 542L508 545Q504 568 482 580Q455 595 425 595Q385 594 357 566Q340 548 326 512Q314 482 296 467L272 450Q262 444 264 425L276 340Q278 326 291 318L292 290L311 190Q318 156 330 146L398 124Z"/>
+<path class="m-body" d="M291 318L276 340L264 425Q262 444 272 450L296 467Q312 480 322 500L330 458L311 382L300 338Z"/>
+<path class="m-seam" d="M283 345L275 436M291 358L284 446M299 376L294 456"/>
+<path class="m-body" d="M311 382L400 352L402 374Q403 381 410 380L449 373Q456 371 456 363V335L531 310Q535 360 524 415L499 476Q495 487 483 488Q440 491 398 483Q352 474 331 456Z"/>
+<path class="m-seam" d="M331 456Q352 484 400 494Q445 502 484 499Q497 497 499 484L528 412"/>
+<path class="m-seam" d="M491 498Q506 520 505 556"/>
+<path id="button0" class="m-shell" d="M398 124L342 143Q336 200 331 240L317 378L400 351Z"/>
+<path id="button1" class="m-shell" d="M448 115L503 149Q512 162 517 188L529 250Q532 280 531 309L456 334Z"/>
+<path class="m-body" d="M398 124L448 115L456 335V363Q456 371 449 373L410 380Q403 381 402 374Z"/>
+<path class="m-shell" d="M401 126L445 118L445 132L402 138Z"/>
+<path class="m-dots" d="M416 165L434 162"/>
+<rect class="m-gap" x="408" y="192" width="37" height="82" rx="13"/>
+<g id="button2"><rect class="m-key-top" x="414" y="195" width="25" height="76" rx="11"/><path class="m-ridges" d="M419 203.8h15M419 208.8h15M419 213.8h15M419 218.8h15M419 223.8h15M419 228.8h15M419 233.8h15M419 238.8h15M419 243.8h15M419 248.8h15M419 253.8h15M419 258.8h15M419 263.8h15"/></g>
+<path id="button6" class="m-key-top" d="M404 226V240L395 233Z"/>
+<path id="button7" class="m-key-top" d="M449 226V240L458 233Z"/>
+<rect class="m-gap" x="414" y="282" width="27" height="74" rx="9"/>
+<path class="m-shell" d="M418 294Q418 287 425 287H431Q437 287 437 294V311L418 316Z"/>
+<path id="button8" class="m-key-top" d="M418 330L437 324V344Q437 351 431 351H425Q418 351 418 344Z"/>
+<path id="button9" class="m-key-top" d="M327 150L341 144L332 223L311 226Q313 182 327 150Z"/>
+<path id="button10" class="m-key-top" d="M309 233L330 229L317 338L299 308Q298 298 301 278Z"/>
+<path id="button4" class="m-key-top" d="M297 262L304 236L297 306L290 312Q286 284 297 262Z"/>
+<path id="button5" class="m-key-top" d="M298 312L316 342L313 376L303 350Z"/>
+<path id="button3" class="m-key-top" d="M301 352L312 382L331 455L321 446Q310 400 301 352Z"/>
+<path class="m-logo" transform="translate(340.5 382.13) scale(1.13)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<circle id="button0-at" class="m-at" cx="358" cy="160" r="1"/>
+<circle id="button1-at" class="m-at" cx="490" cy="194" r="1"/>
+<circle id="button2-at" class="m-at" cx="427" cy="208" r="1"/>
+<circle id="button5-at" class="m-at" cx="307" cy="344" r="1"/>
+<circle id="button10-at" class="m-at" cx="314" cy="249" r="1"/>
+</svg>
