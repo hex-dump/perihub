@@ -30,13 +30,13 @@
 </p>
 
 <p align="center">
-  <a href="https://hex-dump.github.io/perihub/">🌐 Website</a> ·
+  <a href="https://perihub.eu/">🌐 Website</a> ·
   <a href="docs/devices.md">🖱️ Devices</a> ·
-  <a href="https://hex-dump.github.io/perihub/tools.html">🧰 Browser tools</a> ·
+  <a href="https://perihub.eu/tools.html">🧰 Browser tools</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
   <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
   <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
-  <a href="https://hex-dump.github.io/perihub/press.html">📰 Press kit</a>
+  <a href="https://perihub.eu/press.html">📰 Press kit</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
@@ -81,7 +81,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->359<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->71<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->359<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->239<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->71<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -94,7 +94,7 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 ## Help test your device
 
-Three ways to help: [test a device you own](https://hex-dump.github.io/perihub/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
+Three ways to help: [test a device you own](https://perihub.eu/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
 
 If you own a device marked 🧪 or 👁:
 
@@ -102,7 +102,7 @@ If you own a device marked 🧪 or 👁:
 2. Open **Test my device** in the sidebar and follow the steps, or press **Open test form** on the device's page. It opens a report on GitHub with what PeriHub read already filled in: no key presses, apps or log lines.
 3. Check that what PeriHub shows matches your device, and send it. You need a free GitHub account.
 
-The models that need a test, each with its own page, are on [Wanted: testers](https://hex-dump.github.io/perihub/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
+The models that need a test, each with its own page, are on [Wanted: testers](https://perihub.eu/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
 
 Which device should come next? Vote for yours, or add it, in [this discussion](https://github.com/hex-dump/perihub/discussions/147).
 

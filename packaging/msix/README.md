@@ -56,7 +56,7 @@ in it, which the project does not have, so the workflow has no submit job. For e
 2. In Partner Center, open PeriHub (product `9PP9VPW4F327`) and start a new submission. Under Packages, remove
    the old package and upload `PeriHub_X.Y.Z_x64.msix`. The listing, screenshots and answers stay those of
    the last submission; each submission needs the privacy policy
-   (`https://hex-dump.github.io/perihub/privacy.html`), the age rating questionnaire, screenshots and the
+   (`https://perihub.eu/privacy.html`), the age rating questionnaire, screenshots and the
    description.
 3. Submit it. Microsoft certifies it, usually within a day, and then the Store updates the installed copies by itself.
 

@@ -42,7 +42,7 @@ pub struct RecorderInfo {
 /// Why PeriHub from the Microsoft Store does not record: it would install USBPcap, a driver that is
 /// not Microsoft's, and the Store's policies (10.2.4) do not allow that.
 const NOT_FROM_STORE: &str = "PeriHub from the Microsoft Store cannot install the USB capture driver a recording needs. \
-     PeriHub from its website (hex-dump.github.io/perihub) can record";
+     PeriHub from its website (perihub.eu) can record";
 
 #[tauri::command]
 pub fn usb_record_info() -> RecorderInfo {
@@ -289,7 +289,7 @@ mod tests {
         keys.sort_unstable();
         assert_eq!(keys, ["available", "leftover", "reason", "reason_code", "tool", "windows"]);
         // It says what is wrong and where the way out is.
-        assert!(NOT_FROM_STORE.contains("Microsoft Store") && NOT_FROM_STORE.contains("hex-dump.github.io/perihub"));
+        assert!(NOT_FROM_STORE.contains("Microsoft Store") && NOT_FROM_STORE.contains("perihub.eu"));
     }
 
     #[test]
