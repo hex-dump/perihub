@@ -687,11 +687,13 @@ impl MouseTask {
         let dpi = dev.any_dpi_capabilities().step("reading its DPI range")?;
         let report_rates_ms = missing_as_empty(dev.report_rates()).step("reading its polling rates")?;
         // Without its zones no light of a profile can be changed (see `MouseTask::check_led_slots`).
+        let errors_before_zones = read_errors.len();
         let color_led_zones = optional(dev, "lighting zones", &mut read_errors, |dev| match dev.led_zones() {
             Err(Error::FeatureMissing(_)) => Ok(None),
             other => other.map(Some),
         })
         .step("reading its lighting zones")?;
+        let zones_refused = read_errors.len() > errors_before_zones;
         // For the test report and the lighting zones: a list that cannot be read leaves it empty.
         let features = match dev.feature_table() {
             Ok(features) => features,
@@ -702,6 +704,13 @@ impl MouseTask {
                 Vec::new()
             }
         };
+        // A mouse without lights can still list 0x8070, hidden, and refuse it (a G Pro X Superlight with
+        // firmware BL1 25.01.0018, issue #379): nothing is missing then.
+        let hidden_zones =
+            features.iter().any(|f| f.id == feature::COLOR_LED_EFFECTS && f.kind & FeatureEntry::HIDDEN != 0);
+        if zones_refused && hidden_zones {
+            read_errors.remove(errors_before_zones);
+        }
         let mut led_zones =
             read_led_zones(dev, color_led_zones, &features, &mut read_errors).step("reading its lighting zones")?;
         for zone in led_zones.iter_mut().filter(|z| z.feature == feature::COLOR_LED_EFFECTS) {
