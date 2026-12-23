@@ -305,8 +305,15 @@ function g502ButtonNames(): string[] {
   ];
 }
 
+/** The G502 X keeps its buttons in another order than the G502 HERO, as its factory profile shows. */
+function g502xButtonNames(): string[] {
+  const hero = g502ButtonNames();
+  return [0, 1, 2, 3, 5, 4, 10, 9, 8, 7, 6].map((i) => hero[i]);
+}
+
 /** Labels of the models that have a list; the other models get generic names. */
 function modelButtonNames(productId: number): string[] | undefined {
+  if (productId === G502_X_WIRELESS) return g502xButtonNames();
   if (isG502(productId)) return g502ButtonNames();
   if (productId === G604) return g604ButtonNames();
   return undefined;

@@ -17,7 +17,9 @@ describe("mouseButtonName", () => {
     expect(mouseButtonName(G502_HERO, 0)).toBe("Left click");
     expect(mouseButtonName(G502_HERO, 5)).toBe("Sniper (DPI Shift)");
     expect(mouseButtonName(G502_X_WIRELESS, 0)).toBe("Left click");
-    expect(mouseButtonName(G502_X_WIRELESS, 5)).toBe("Sniper (DPI Shift)");
+    // Its factory profile: DPI Shift in slot 5, tilts in 7 and 8, DPI up and down in 10 and 11.
+    expect([4, 5, 6, 7, 9, 10].map((i) => mouseButtonName(G502_X_WIRELESS, i)))
+      .toEqual(["Sniper (DPI Shift)", "Forward", "Wheel tilt left", "Wheel tilt right", "DPI +", "DPI –"]);
     expect(mouseButtonName(0xc08f, 0)).toBe("Button 1");
   });
 });
