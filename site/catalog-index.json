@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 388,
+    "records": 420,
+    "usb_ids": 470,
     "brands": 15
   },
   "models": [
@@ -293,6 +293,47 @@
       ]
     },
     {
+      "id": "asus-rog-gladius-iii-wireless-aimpoint",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless AimPoint",
+      "full_name": "ASUS ROG Gladius III Wireless AimPoint",
+      "aliases": [
+        "ROGGladiusIIIWirelessAimPoint"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii-wireless-aimpoint.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1a70",
+        "0b05:1a72"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1a70",
+            "0b05:1a72"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "asus-rog-gx860-buzzard",
       "brand": "ASUS",
       "name": "ROG GX860 Buzzard",
@@ -328,6 +369,44 @@
             "restore": "unknown"
           },
           "note": "no lighting"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-harpe-ace-mini",
+      "brand": "ASUS",
+      "name": "ROG Harpe Ace Mini",
+      "full_name": "ASUS ROG Harpe Ace Mini",
+      "aliases": [
+        "ROGHarpeAceMini"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-harpe-ace-mini.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1b63"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1b63"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
         }
       ]
     },
@@ -4655,6 +4734,7 @@
       "level": "by_memory_format",
       "ids": [
         "046d:c084",
+        "046d:c089",
         "046d:c092",
         "046d:c09d"
       ],
@@ -4662,6 +4742,26 @@
         {
           "usb_ids": [
             "046d:c084"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        },
+        {
+          "usb_ids": [
+            "046d:c089"
           ],
           "transports": [
             "usb"
@@ -6801,18 +6901,22 @@
       "level": "by_memory_format",
       "ids": [
         "046d:40a9",
+        "046d:c09b",
         "40a9"
       ],
       "variants": [
         {
-          "usb_ids": [],
+          "usb_ids": [
+            "046d:c09b"
+          ],
           "wireless_id": "40a9",
           "transports": [
-            "lightspeed_receiver"
+            "lightspeed_receiver",
+            "usb"
           ],
           "linux": {
-            "kind": "closed",
-            "open_by_default": false
+            "kind": "whole",
+            "open_by_default": true
           },
           "level": "by_memory_format",
           "feature_evidence": {
@@ -7953,6 +8057,48 @@
       ]
     },
     {
+      "id": "razer-basilisk-v3-pro-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro",
+        "BasiliskV3ProWireless",
+        "Razer Basilisk V3 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00ab"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00ab"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-basilisk-v3-pro-35k-wired",
       "brand": "Razer",
       "name": "Basilisk V3 Pro 35K (Wired)",
@@ -7973,6 +8119,48 @@
         {
           "usb_ids": [
             "1532:00cc"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-v3-pro-35k-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro 35K (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro 35K",
+        "BasiliskV3Pro35KWireless",
+        "Razer Basilisk V3 Pro 35K"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-35k-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00cd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00cd"
           ],
           "transports": [
             "usb"
@@ -8033,6 +8221,128 @@
             "restore": "unknown"
           },
           "note": "DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-v3-pro-35k-phantom-green-edition-wireless",
+      "brand": "Razer",
+      "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+      "full_name": "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+      "aliases": [
+        "Basilisk V3 Pro 35K Phantom Green Edition",
+        "BasiliskV3Pro35KPhantomGreenEditionWireless",
+        "Razer Basilisk V3 Pro 35K Phantom Green Edition"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-pro-35k-phantom-green-edition-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00d7"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00d7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 35000, polling rate; brightness of scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-v3-x-hyperspeed",
+      "brand": "Razer",
+      "name": "Basilisk V3 X HyperSpeed",
+      "full_name": "Razer Basilisk V3 X HyperSpeed",
+      "aliases": [
+        "BasiliskV3XHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-v3-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b9"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b9"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 18000, polling rate; brightness of scroll wheel"
+        }
+      ]
+    },
+    {
+      "id": "razer-basilisk-x-hyperspeed",
+      "brand": "Razer",
+      "name": "Basilisk X HyperSpeed",
+      "full_name": "Razer Basilisk X HyperSpeed",
+      "aliases": [
+        "BasiliskXHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0083"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0083"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate"
         }
       ]
     },
@@ -9369,6 +9679,46 @@
       ]
     },
     {
+      "id": "razer-cobra-hyperspeed",
+      "brand": "Razer",
+      "name": "Cobra HyperSpeed",
+      "full_name": "Razer Cobra HyperSpeed",
+      "aliases": [
+        "CobraHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-cobra-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00da"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00da"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 26000, polling rate; brightness of logo; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-cobra-pro-wired",
       "brand": "Razer",
       "name": "Cobra Pro (Wired)",
@@ -9389,6 +9739,48 @@
         {
           "usb_ids": [
             "1532:00af"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo and scroll wheel; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-cobra-pro-wireless",
+      "brand": "Razer",
+      "name": "Cobra Pro (Wireless)",
+      "full_name": "Razer Cobra Pro (Wireless)",
+      "aliases": [
+        "Cobra Pro",
+        "CobraProWireless",
+        "Razer Cobra Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-cobra-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b0"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b0"
           ],
           "transports": [
             "usb"
@@ -10104,6 +10496,88 @@
       ]
     },
     {
+      "id": "razer-deathadder-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "DeathAdder V2 Pro (Wireless)",
+      "full_name": "Razer DeathAdder V2 Pro (Wireless)",
+      "aliases": [
+        "DeathAdder V2 Pro",
+        "DeathAdderV2ProWireless",
+        "Razer DeathAdder V2 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:007d"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:007d"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-deathadder-v2-x-hyperspeed",
+      "brand": "Razer",
+      "name": "DeathAdder V2 X HyperSpeed",
+      "full_name": "Razer DeathAdder V2 X HyperSpeed",
+      "aliases": [
+        "DeathAdderV2XHyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v2-x-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:009c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:009c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 14000, polling rate"
+        }
+      ]
+    },
+    {
       "id": "razer-deathadder-v3",
       "brand": "Razer",
       "name": "DeathAdder V3",
@@ -10392,6 +10866,48 @@
         {
           "usb_ids": [
             "1532:00be"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 45000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-deathadder-v4-pro-wireless",
+      "brand": "Razer",
+      "name": "DeathAdder V4 Pro (Wireless)",
+      "full_name": "Razer DeathAdder V4 Pro (Wireless)",
+      "aliases": [
+        "DeathAdder V4 Pro",
+        "DeathAdderV4ProWireless",
+        "Razer DeathAdder V4 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-deathadder-v4-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00bf"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00bf"
           ],
           "transports": [
             "usb"
@@ -11426,6 +11942,48 @@
       ]
     },
     {
+      "id": "razer-lancehead-wireless",
+      "brand": "Razer",
+      "name": "Lancehead (Wireless)",
+      "full_name": "Razer Lancehead (Wireless)",
+      "aliases": [
+        "Lancehead",
+        "LanceheadWireless",
+        "Razer Lancehead"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-lancehead-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:005a"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:005a"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-lancehead-tournament-edition",
       "brand": "Razer",
       "name": "Lancehead Tournament Edition",
@@ -11550,6 +12108,48 @@
       ]
     },
     {
+      "id": "razer-mamba-2012-wireless",
+      "brand": "Razer",
+      "name": "Mamba 2012 (Wireless)",
+      "full_name": "Razer Mamba 2012 (Wireless)",
+      "aliases": [
+        "Mamba 2012",
+        "Mamba2012Wireless",
+        "Razer Mamba 2012"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-2012-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0025"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0025"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 6400, polling rate; brightness of scroll wheel; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-mamba-chroma-wired",
       "brand": "Razer",
       "name": "Mamba Chroma (Wired)",
@@ -11570,6 +12170,48 @@
         {
           "usb_ids": [
             "1532:0044"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate shown; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-mamba-chroma-wireless",
+      "brand": "Razer",
+      "name": "Mamba Chroma (Wireless)",
+      "full_name": "Razer Mamba Chroma (Wireless)",
+      "aliases": [
+        "Mamba Chroma",
+        "MambaChromaWireless",
+        "Razer Mamba Chroma"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-chroma-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0045"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0045"
           ],
           "transports": [
             "usb"
@@ -11954,6 +12596,48 @@
       ]
     },
     {
+      "id": "razer-naga-epic-chroma-wireless",
+      "brand": "Razer",
+      "name": "Naga Epic Chroma (Wireless)",
+      "full_name": "Razer Naga Epic Chroma (Wireless)",
+      "aliases": [
+        "Naga Epic Chroma",
+        "NagaEpicChromaWireless",
+        "Razer Naga Epic Chroma"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-epic-chroma-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:003f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:003f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 8200, polling rate; brightness of scroll wheel and backlight; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-naga-hex",
       "brand": "Razer",
       "name": "Naga Hex",
@@ -12158,6 +12842,48 @@
       ]
     },
     {
+      "id": "razer-naga-pro-wireless",
+      "brand": "Razer",
+      "name": "Naga Pro (Wireless)",
+      "full_name": "Razer Naga Pro (Wireless)",
+      "aliases": [
+        "Naga Pro",
+        "NagaProWireless",
+        "Razer Naga Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0090"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0090"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-naga-trinity",
       "brand": "Razer",
       "name": "Naga Trinity",
@@ -12225,6 +12951,48 @@
         {
           "usb_ids": [
             "1532:00a7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-naga-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "Naga V2 Pro (Wireless)",
+      "full_name": "Razer Naga V2 Pro (Wireless)",
+      "aliases": [
+        "Naga V2 Pro",
+        "NagaV2ProWireless",
+        "Razer Naga V2 Pro"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-naga-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00a8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00a8"
           ],
           "transports": [
             "usb"
@@ -12842,6 +13610,48 @@
       ]
     },
     {
+      "id": "razer-pro-click-v2-wireless",
+      "brand": "Razer",
+      "name": "Pro Click V2 (Wireless)",
+      "full_name": "Razer Pro Click V2 (Wireless)",
+      "aliases": [
+        "Pro Click V2",
+        "ProClickV2Wireless",
+        "Razer Pro Click V2"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-pro-click-v2-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00d1"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00d1"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-pro-click-v2-vertical-edition-wired",
       "brand": "Razer",
       "name": "Pro Click V2 Vertical Edition (Wired)",
@@ -12862,6 +13672,48 @@
         {
           "usb_ids": [
             "1532:00c7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-pro-click-v2-vertical-edition-wireless",
+      "brand": "Razer",
+      "name": "Pro Click V2 Vertical Edition (Wireless)",
+      "full_name": "Razer Pro Click V2 Vertical Edition (Wireless)",
+      "aliases": [
+        "Pro Click V2 Vertical Edition",
+        "ProClickV2VerticalEditionWireless",
+        "Razer Pro Click V2 Vertical Edition"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-pro-click-v2-vertical-edition-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00c8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00c8"
           ],
           "transports": [
             "usb"
@@ -13171,6 +14023,48 @@
       ]
     },
     {
+      "id": "razer-viper-ultimate-wireless",
+      "brand": "Razer",
+      "name": "Viper Ultimate (Wireless)",
+      "full_name": "Razer Viper Ultimate (Wireless)",
+      "aliases": [
+        "Razer Viper Ultimate",
+        "Viper Ultimate",
+        "ViperUltimateWireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-ultimate-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:007b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:007b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-viper-v2-pro-wired",
       "brand": "Razer",
       "name": "Viper V2 Pro (Wired)",
@@ -13209,6 +14103,88 @@
             "restore": "unknown"
           },
           "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-viper-v2-pro-wireless",
+      "brand": "Razer",
+      "name": "Viper V2 Pro (Wireless)",
+      "full_name": "Razer Viper V2 Pro (Wireless)",
+      "aliases": [
+        "Razer Viper V2 Pro",
+        "Viper V2 Pro",
+        "ViperV2ProWireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-v2-pro-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00a6"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00a6"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-viper-v3-hyperspeed",
+      "brand": "Razer",
+      "name": "Viper V3 HyperSpeed",
+      "full_name": "Razer Viper V3 HyperSpeed",
+      "aliases": [
+        "ViperV3HyperSpeed"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-viper-v3-hyperspeed.html",
+      "level": "experimental",
+      "ids": [
+        "1532:00b8"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:00b8"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 30000, polling rate"
         }
       ]
     },
