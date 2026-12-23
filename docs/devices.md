@@ -39,6 +39,7 @@ the same format.
 - [Cooler Master mice](#cooler-master-mice)
 - [EVGA mice](#evga-mice)
 - [YJX mice](#yjx-mice)
+- [Mice behind the SinoWealth receiver 258a:002f](#mice-behind-the-sinowealth-receiver-258a002f)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
 - [Keyboards with QMK firmware (Vial, VIA)](#keyboards-with-qmk-firmware-vial-via)
@@ -1080,6 +1081,33 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 |---|---|---|
 | mouse (YJX receiver) | `a8a5:2255` | interface 2 |
 | mouse (YJX, on its cable) | `a8a4:2255` | interface 2 |
+<!-- end generated -->
+
+## Mice behind the SinoWealth receiver 258a:002f
+
+👁 Read-only, **on Windows only for now**: nobody has tried PeriHub on one yet. Wireless mice of several brands come with
+this 2.4 GHz receiver ([issue #332](https://github.com/hex-dump/perihub/issues/332)), and its USB id does not say which
+mouse is behind it. The protocol is described in [protocols/sinowealth-receiver.md](protocols/sinowealth-receiver.md) from
+the USB recordings [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0) publishes of two of them,
+a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: facts only, no code was copied.
+
+- PeriHub asks the mouse for its identifier, which tells the mice apart, whether it is connected to the receiver, and
+  its battery (shown only while the mouse is on: otherwise the receiver repeats the last level it knew).
+- On a **Redragon M690 PRO** (identifier `2945`) it also reads the DPI levels and the one in use, the polling rate, the
+  colour of each level and the lighting effect. A DPI level whose number the recordings do not explain is shown as a number.
+- On a **Cosmic Byte Kilonova 3335IC** (identifier `2315`) it also reads the DPI levels and the one in use, and the polling
+  rate as the number the mouse stores: nobody measured it.
+- On **any other mouse** the settings are not read. The identifier is in the test report: please send it, with a
+  recording of the official software if you can ([captures.md](captures.md)).
+- An answer that does not look as recorded is not shown, and the page says so.
+- Left out: every change, the buttons, macros, and the same mice on their cable (`258a:002e`).
+- **Not opened on Linux.** The vendor collections are on interface 1 together with a keyboard collection, and Linux has one
+  hidraw node per interface: a udev rule would give any program running as you what a keyboard behind that id types.
+
+<!-- generated: table sinowealth -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| wireless mouse 258a 002f | `258a:002f` | — |
 <!-- end generated -->
 
 ## Wraith W60

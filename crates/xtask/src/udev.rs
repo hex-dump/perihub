@@ -123,6 +123,12 @@ interface, so the whole mouse is opened, as for the ASUS mice above. Besides the
 it carries the mouse's movements, clicks and the keys assigned to its own buttons, never what is
 typed on a keyboard."#
         }
+        "sinowealth" => {
+            r#"Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+any program running as the user read what is typed. Windows only for now."#
+        }
         "g213" => {
             r#"Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
 opened on Linux. Its HID++ collection (usage page ff43) is on interface 1, which also holds two keyboard collections,
