@@ -537,6 +537,11 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
   arrows, number pad, modifiers, the other keys), sent as one frame of the 112 keys OpenRGB lists (`3a` in 642 bytes on the first-generation models; `40` in 512 bytes on the Apex 9 TKL, preceded by `4b` on firmware `1.19.7` and newer), and **back to the keyboard's own
   lighting** (`3b`, or `41` on Apex 9 TKL firmware `1.19.7` and newer). The keyboard cannot report what it shows, so these are sent one at a time under a warning, cannot be read back or
   undone, and last until the keyboard is told to go back or is unplugged.
+- **Colours per key** (🧪 experimental, made for the Apex 7 TKL, first-generation models only): a "Per key (PeriHub)" lighting mode with
+  a colour for each key on a full-size grid (the keyboard lights the keys it has), sent as the same 112-key frame, and back to the
+  keyboard's own lighting with the other mode. A backup, the read-back of what was sent and the 15-second undo, like the brightness.
+  PeriHub keeps the colours in its settings folder and sends them again once when the keyboard is connected again: nothing is
+  stored in the keyboard. No built-in effects: the sources document none for this generation.
 - **The display** (OLED, first-generation models only; the Apex 9 TKL has no display): clear it, light every pixel, or a test pattern.
 - Left out, waiting for a recording of SteelSeries GG made by a tester (docs/captures.md): per-key actuation points (OmniPoint / OptiPoint),
   key remapping, macros, onboard profiles and the lighting effects of the keyboard's own profiles, which no public source documents,

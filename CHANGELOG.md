@@ -13,6 +13,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - Razer Tartarus V2 confirmed on real hardware by a tester ([#436](https://github.com/hex-dump/perihub/issues/436)): now supported.
 
 ### Added
+- **SteelSeries Apex 7 TKL colours per key, experimental**: a "Per key (PeriHub)" lighting mode with a colour for each key, next to the brightness, with backup, read-back and 15-second undo, sent again once when the keyboard is connected again and never stored in it. Also on the Apex Pro, Apex 7 and Apex 5, which share the protocol; the Apex 9 TKL is unchanged. It sends the same `3a` frame and `3b` command as before (OpenRGB, facts only); no built-in effects, which no source documents. Not tried on a keyboard yet. See `docs/protocols/steelseries-apex.md`.
 - The full-size G815 preview shows the G and M keys, MR, Game Mode, brightness, media keys and volume wheel for reference ([#212](https://github.com/hex-dump/perihub/issues/212)).
 
 ### Changed
