@@ -755,8 +755,8 @@ La Naga Trinity dans l'<a href="https://github.com/hex-dump/perihub/issues/163">
 @60b271e1 Razer support comes from facts in OpenRaze
 La prise en charge de Razer repose sur les données d’<a href="https://github.com/openrazer/openrazer">OpenRazer</a>, sans copie de code. Les propriétaires ont depuis confirmé les modèles pris en charge ci-dessus.
 
-@3e929ac5 Five model entries are confirmed: Naga Tri
-Cinq entrées de modèle sont confirmées : Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) et DeathAdder V3 Pro (filaire et sans fil). Les autres appareils Razer restent expérimentaux ou en lecture seule.
+@ae355b3b Owners confirmed specific settings on Naga
+Les utilisateurs ont validé certains réglages sur les Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) et DeathAdder V3 Pro (avec et sans fil). Sur le Tartarus V2, seul le réglage de la luminosité a été confirmé sous Windows. Le clavier a refusé les modifications du mode jeu et du voyant de macros.
 
 
 @886f2015 The DeathAdder Essential (2021) and both D

@@ -348,8 +348,8 @@ def field_reports_json_ld(rendered_html: str, description_text: str, rel: str, c
         "mainEntityOfPage": BASE_URL + rel,
         "image": f"{BASE_URL}social-preview.png",
         "inLanguage": code,
-        "datePublished": "2026-12-22",
-        "dateModified": "2026-12-22",
+        # Only the English publication date is documented (PR #448).
+        **({"datePublished": "2026-12-22"} if code == "en" else {}),
         "author": {"@type": "Organization", "name": "PeriHub", "url": BASE_URL},
         "publisher": {
             "@type": "Organization",

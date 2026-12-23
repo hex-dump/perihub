@@ -454,8 +454,8 @@ Razer 支持源自 <a href="https://github.com/openrazer/openrazer">OpenRazer</a
 @dba0a479
 PeriHub 完全支持任何 Razer 设备吗？
 
-@3e929ac5
-五个型号条目已确认：Naga Trinity、DeathAdder Chroma、DeathAdder Essential (2021) 以及 DeathAdder V3 Pro（有线和无线）。其他 Razer 设备仍为实验性或只读。
+@ae355b3b Owners confirmed specific settings on Naga
+用户已在 Naga Trinity、DeathAdder Chroma、DeathAdder Essential (2021) 和 DeathAdder V3 Pro（有线和无线）上验证了部分设置。Tartarus V2 在 Windows 上仅确认可调节亮度。该设备拒绝了对游戏模式和宏指示灯的更改。
 
 @ea0038e0
 我可以让 Razer Synapse 继续运行吗？

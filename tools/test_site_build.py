@@ -383,6 +383,19 @@ class SiteBuildPhase5Test(unittest.TestCase):
         self.assertEqual(re.findall(r'property="og:locale" content="([^"]+)"', privacy), ["en_US"])
         self.assertEqual(re.findall(r'property="og:locale:alternate"', privacy), [])
 
+    def test_razer_examples_match_catalog(self) -> None:
+        source = (ROOT / "site" / "razer-synapse-alternative.html").read_text()
+        models = json.loads((ROOT / "site" / "catalog-index.json").read_text())["models"]
+        levels = {m["page"]: m["level"] for m in models if m["brand"] == "Razer"}
+        for label, level in (("ok", "supported"), ("test", "experimental"), ("ro", "read_only")):
+            group = source.split(f'class="level lv-{label}"')[1].split("</ul>")[0]
+            pages = set(re.findall(r'href="%%ROOT%%(devices/[^"]+)"', group))
+            self.assertTrue(pages)
+            for page in pages:
+                self.assertEqual(levels[page], level, page)
+            if level == "supported":
+                self.assertEqual(pages, {p for p, status in levels.items() if status == level})
+
     def test_field_reports_json_ld_localized(self) -> None:
         source = (ROOT / "site" / "field-reports.html").read_text()
         en_h1 = re.search(r"<h1>(.*?)</h1>", source, re.S).group(1)
@@ -399,7 +412,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
         self.assertEqual(en_article["url"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["mainEntityOfPage"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["datePublished"], "2026-12-22")
-        self.assertEqual(en_article["dateModified"], "2026-12-22")
+        self.assertNotIn("dateModified", en_article)
 
         for code in ("de", "pl"):
             tr = self.build.load_language(code)
@@ -414,6 +427,8 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertEqual(trail["itemListElement"][1]["item"], self.build.BASE_URL + "help-test.html")
             self.assertIn("(EN)", trail["itemListElement"][1]["name"])
             self.assertEqual(article["@type"], "TechArticle")
+            self.assertNotIn("datePublished", article)
+            self.assertNotIn("dateModified", article)
             self.assertEqual(article["inLanguage"], code)
             self.assertNotIn(en_h1, article["headline"])
             self.assertEqual(article["description"], desc)
