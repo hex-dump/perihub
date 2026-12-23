@@ -334,6 +334,8 @@ HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). T
 - **Experimental lighting**, for the session only: one colour on every LED or key, at your own risk.
   The device goes back to its own settings when you turn it off, when PeriHub quits and as soon as
   anything fails. Nothing is written to its memory.
+- **K70 MAX** (`1b1c:1bc0`): the experimental lighting uses the resource and data format this keyboard has
+  (it refused the one the other models use, issues #449 and #450). Not tried on a real one with PeriHub yet.
 - With more than one device on the same receiver, PeriHub shows the first one only, for now.
 - Through a receiver PeriHub also reads the battery level.
 - **KATAR PRO WIRELESS** (receiver `1b1c:1b94`): read only, through its own receiver (it has no USB

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::models::CorsairModel;
-use super::{BragiDevice, MODE_HARDWARE, MODE_SOFTWARE, property};
+use super::{BragiDevice, LightingFormat, MODE_HARDWARE, MODE_SOFTWARE, property};
 use crate::color::Rgb;
 use crate::error::{Error, Result};
 use crate::worker::DeviceTask;
@@ -57,6 +57,8 @@ pub struct CorsairInfo {
 pub struct CorsairTask {
     dev: BragiDevice,
     pub info: CorsairInfo,
+    /// How this model takes its lighting.
+    format: LightingFormat,
     last_keep_alive: Instant,
     /// When lighting is turned off unless the user confirms that the device still works.
     confirm_by: Option<Instant>,
@@ -181,6 +183,7 @@ impl CorsairTask {
         Ok(Self {
             dev,
             info,
+            format: model.lighting,
             last_keep_alive: Instant::now(),
             confirm_by: None,
             channel: None,
@@ -225,7 +228,7 @@ impl CorsairTask {
         let first = self.info.lighting.is_none();
         let result = (|| {
             if first {
-                self.dev.set_lighting_allowed(true);
+                self.dev.set_lighting_allowed(Some(self.format));
                 self.dev.set_mode(MODE_SOFTWARE)?;
                 self.dev.open_lighting()?;
                 self.last_keep_alive = Instant::now();
@@ -278,11 +281,11 @@ impl CorsairTask {
                 Err(e) => log::warn!("Corsair {}: switching back to hardware mode failed: {e}", self.info.model),
             }
         }
-        self.dev.set_lighting_allowed(false);
+        self.dev.set_lighting_allowed(None);
     }
 
     fn dev_lighting_allowed(&self) -> bool {
-        self.dev.lighting
+        self.dev.lighting.is_some()
     }
 
     /// Before the manager drops the device: give it back, then stop the thread.
@@ -424,7 +427,7 @@ mod tests {
         assert!(matches!(task.set_lighting(Rgb { r: 255, g: 0, b: 0 }), Err(Error::ReadOnly)));
         assert!(task.info.lighting.is_none());
         // Below the task, the connection itself refuses every change.
-        task.dev.set_lighting_allowed(true);
+        task.dev.set_lighting_allowed(Some(LightingFormat::Planar));
         assert!(matches!(task.dev.set_mode(MODE_SOFTWARE), Err(Error::ReadOnly)));
         assert!(matches!(task.dev.open_lighting(), Err(Error::ReadOnly)));
         assert!(matches!(task.dev.write_lighting(&[Rgb { r: 1, g: 2, b: 3 }]), Err(Error::ReadOnly)));
@@ -434,7 +437,7 @@ mod tests {
         let kinds: Vec<&str> = log.iter().map(|e| e.kind.as_str()).collect();
         assert_eq!(kinds, ["set mode", "open lighting", "write lighting", "keep-alive"]);
         drop(read_only);
-        task.dev.set_lighting_allowed(false);
+        task.dev.set_lighting_allowed(None);
     }
 
     #[test]
@@ -494,6 +497,92 @@ mod tests {
         assert!(task.info.lighting.is_none());
         // Nothing but reads can reach the mouse any more.
         assert!(task.dev.set_mode(MODE_SOFTWARE).is_err());
+    }
+
+    /// A keyboard that has only the interleaved lighting resource, as the K70 MAX of issues #449 and #450 answered:
+    /// status 0x06 to opening resource 0x01, and to closing a handle that is not open.
+    #[derive(Clone, Default)]
+    struct FakeInterleaved {
+        fake: FakeMouse,
+        open: Arc<Mutex<bool>>,
+    }
+
+    impl Transport for FakeInterleaved {
+        fn write(&self, data: &[u8]) -> Result<()> {
+            assert_eq!(data.len(), 129, "report number and 128 bytes");
+            self.fake.write(data)
+        }
+
+        fn read_timeout(&self, buf: &mut [u8], millis: i32) -> Result<usize> {
+            self.fake.read_timeout(buf, millis)?;
+            let last = self.fake.sent.lock().unwrap().last().unwrap().clone();
+            let mut open = self.open.lock().unwrap();
+            let ok = match last[1] {
+                0x0D => {
+                    *open = last[3] == 0x22;
+                    *open
+                }
+                0x05 => std::mem::take(&mut *open),
+                0x06 | 0x07 => *open,
+                _ => true,
+            };
+            if !ok {
+                buf[2] = 0x06;
+            }
+            Ok(128)
+        }
+    }
+
+    impl FakeInterleaved {
+        fn open_as(&self, model: &'static CorsairModel) -> CorsairTask {
+            let task = CorsairTask::open(BragiDevice::new(self.clone(), 128), model).unwrap();
+            self.fake.sent.lock().unwrap().clear();
+            task
+        }
+    }
+
+    #[test]
+    fn the_k70_max_is_lit_through_the_interleaved_resource() {
+        let keyboard = FakeInterleaved::default();
+        let mut task = keyboard.open_as(models::find(0x1BC0).unwrap());
+        assert_eq!(task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap().lighting, Some(Rgb { r: 1, g: 2, b: 3 }));
+        assert!(task.confirm_by.is_some(), "given back unless the user confirms");
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(sent.len(), 6, "software mode, open, and a frame of four packets");
+        assert_eq!(&sent[0][..6], &[0x08, 0x01, 0x03, 0x00, 0x02, 0x00]);
+        assert_eq!(&sent[1][..5], &[0x08, 0x0D, 0x00, 0x22, 0x00]);
+        // 2 + 3 x 142 bytes.
+        assert_eq!(&sent[2][..7], &[0x08, 0x06, 0x00, 0xAC, 0x01, 0x00, 0x00]);
+        assert!(sent[3..].iter().all(|p| p[..3] == [0x08, 0x07, 0x00]));
+        let mut data = sent[2][7..].to_vec();
+        data.extend(sent[3..].iter().flat_map(|p| p[3..].to_vec()));
+        assert_eq!(data[..2], [0x12, 0x00]);
+        assert!(data[2..428].chunks(3).all(|led| led == [1, 2, 3]));
+        assert!(data[428..].iter().all(|&b| b == 0));
+        // Not confirmed in time: given back, handle closed first.
+        task.confirm_by = Some(Instant::now());
+        task.tick().unwrap();
+        assert!(task.info.lighting.is_none());
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(&sent[6][..4], &[0x08, 0x05, 0x01, 0x00]);
+        assert_eq!(&sent[7][..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
+        assert_eq!(sent.len(), 8);
+    }
+
+    #[test]
+    fn a_refused_lighting_resource_gives_the_keyboard_back_without_trying_another() {
+        let keyboard = FakeInterleaved::default();
+        // The K70 MAX as PeriHub 0.17.0 knew it, on resource 0x01: what issues #449 and #450 saw.
+        let model = CorsairModel { lighting: LightingFormat::Planar, ..*models::find(0x1BC0).unwrap() };
+        let mut task = keyboard.open_as(Box::leak(Box::new(model)));
+        let error = task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap_err().to_string();
+        assert!(error.contains("opening the lighting failed with status 0x06"), "{error}");
+        assert!(task.info.lighting.is_none());
+        assert_eq!(keyboard.fake.commands(), [(0x01, 0x03), (0x0D, 0x00), (0x05, 0x01), (0x01, 0x03)]);
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(&sent[1][..5], &[0x08, 0x0D, 0x00, 0x01, 0x00]);
+        assert_eq!(&sent[3][..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
+        assert!(task.dev.set_mode(MODE_SOFTWARE).is_err(), "nothing but reads any more");
     }
 
     #[test]
