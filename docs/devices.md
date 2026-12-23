@@ -1153,6 +1153,9 @@ has answered the reads, but nothing has been written to it.
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
+| RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
+| RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |
+| RGB keyboard 3299 0012 | `3299:0012` | — | 👁 Read-only |
 | RGB keyboard 320f 511c | `320f:511c` | — | 👁 Read-only |
 | RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
 | RGB keyboard 0c45 5104 | `0c45:5104` | — | 👁 Read-only |
@@ -1160,6 +1163,7 @@ has answered the reads, but nothing has been written to it.
 | RGB keyboard 0c45 652f | `0c45:652f` | — | 👁 Read-only |
 | RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
 | RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
+| RGB keyboard 0c45 8513 | `0c45:8513` | — | 👁 Read-only |
 | RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
 <!-- end generated -->
 

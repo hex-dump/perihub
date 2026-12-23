@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 369,
+    "records": 400,
+    "usb_ids": 448,
     "brands": 15
   },
   "models": [
@@ -3988,6 +3988,44 @@
       ]
     },
     {
+      "id": "evision-rgb-keyboard-0c45-8513",
+      "brand": "EVision",
+      "name": "RGB keyboard 0c45 8513",
+      "full_name": "EVision RGB keyboard 0c45 8513",
+      "aliases": [
+        "RGBkeyboard0c458513"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-0c45-8513.html",
+      "level": "read_only",
+      "ids": [
+        "0c45:8513"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0c45:8513"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "evision-rgb-keyboard-0c45-8520",
       "brand": "EVision",
       "name": "RGB keyboard 0c45 8520",
@@ -4120,6 +4158,44 @@
         {
           "usb_ids": [
             "320f:5041"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-320f-5055",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 5055",
+      "full_name": "EVision RGB keyboard 320f 5055",
+      "aliases": [
+        "RGBkeyboard320f5055"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-5055.html",
+      "level": "read_only",
+      "ids": [
+        "320f:5055"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:5055"
           ],
           "transports": [
             "usb"
@@ -4299,6 +4375,44 @@
       ]
     },
     {
+      "id": "evision-rgb-keyboard-320f-50f6",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 50f6",
+      "full_name": "EVision RGB keyboard 320f 50f6",
+      "aliases": [
+        "RGBkeyboard320f50f6"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-320f-50f6.html",
+      "level": "read_only",
+      "ids": [
+        "320f:50f6"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:50f6"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "evision-rgb-keyboard-320f-511c",
       "brand": "EVision",
       "name": "RGB keyboard 320f 511c",
@@ -4317,6 +4431,44 @@
         {
           "usb_ids": [
             "320f:511c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-rgb-keyboard-3299-0012",
+      "brand": "EVision",
+      "name": "RGB keyboard 3299 0012",
+      "full_name": "EVision RGB keyboard 3299 0012",
+      "aliases": [
+        "RGBkeyboard32990012"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-rgb-keyboard-3299-0012.html",
+      "level": "read_only",
+      "ids": [
+        "3299:0012"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "3299:0012"
           ],
           "transports": [
             "usb"

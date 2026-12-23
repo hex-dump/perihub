@@ -5879,6 +5879,48 @@
     {
       "family": "evision",
       "brand": "EVision",
+      "name": "RGB keyboard 320f 5055",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-320f-5055.html",
+      "usb_ids": [
+        "320f:5055"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 50f6",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-320f-50f6.html",
+      "usb_ids": [
+        "320f:50f6"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 3299 0012",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-3299-0012.html",
+      "usb_ids": [
+        "3299:0012"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
       "name": "RGB keyboard 320f 511c",
       "kind": "keyboard",
       "level": "read_only",
@@ -5969,6 +6011,20 @@
       "page": "devices/evision-rgb-keyboard-0c45-7698.html",
       "usb_ids": [
         "0c45:7698"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 0c45 8513",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-0c45-8513.html",
+      "usb_ids": [
+        "0c45:8513"
       ],
       "linux": {
         "kind": "closed"

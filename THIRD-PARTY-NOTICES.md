@@ -600,7 +600,7 @@ was copied.
   (`Controllers/EVisionKeyboardController`, commit 91714d1): the EVision keyboards' USB ids, interface and usage page,
   report format and checksum, the configuration read and write commands, the lighting header and its modes, and the
   layout of the newer controller's profiles; at commit 6b681e3, the older controller's colours per key (126 LEDs, their
-  map, 54 bytes per request) (see `docs/protocols/evision.md`).
+  map, 54 bytes per request); at commit 5e0ac67, the newer controller's id `320f:50f6` (see `docs/protocols/evision.md`).
 - [OpenEVision](https://github.com/iefedev/OpenEVision) (GPL-2.0), commit 1cca304 (`docs/PROTOCOL.md`): what it checked on
   a `320f:505b`: the reads and writes of the configuration memory, the layout of the lighting header and of the key table,
   the regions it never writes, and that every program with the collection open receives every answer; and in
