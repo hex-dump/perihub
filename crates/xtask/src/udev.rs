@@ -107,6 +107,12 @@ keyboards are left out on Linux for now: on most of them the interface OpenRazer
             r#"Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,
 which holds the vendor configuration collection and nothing else."#
         }
+        "mchose" => {
+            r#"MCHOSE receiver 3837:100b (read only, untested; facts from recordings of another MCHOSE mouse): not opened on
+Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
+and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
+Windows only for now."#
+        }
         "wraith" => {
             r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
         }

@@ -650,7 +650,9 @@ was copied.
   `docs/protocols/keyboard-layouts.md`).
 - [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), its K-Snake driver
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
-  `docs/protocols/yjx-mice.md`).
+  `docs/protocols/yjx-mice.md`). Its recordings of the traffic between MCHOSE's web page and an L7 Pro+
+  (`captures/mchose-l7-pro-plus`, commit f9aa90b): how the requests and answers are laid out, and the reads of the ids,
+  the firmware versions and the settings (see `docs/protocols/mchose-mice.md`). No code was copied.
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
   [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol; from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use super::{
     BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus,
     check_settings, coolermaster, corsair_legacy, corsair_legacy_mouse, evga, evision, logitech_g213, logitech_g600,
-    logitech_hidpp10, logitech_pro_kda, memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth,
+    logitech_hidpp10, logitech_pro_kda, mchose, memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth,
     steelseries, steelseries_apex, wraith, yjx,
 };
 use crate::config;
@@ -112,6 +112,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::Nordic(params) => Box::new(nordic::Nordic::new(params)),
         Protocol::Evga(params) => Box::new(evga::Evga::new(params)),
         Protocol::Evision(params) => Box::new(evision::Evision::new(params)),
+        Protocol::Mchose => Box::new(mchose::Mchose::default()),
         Protocol::Yjx(params) => Box::new(yjx::Yjx::new(params)),
         Protocol::Wraith(params) => Box::new(wraith::Wraith::new(params)),
     }

@@ -235,6 +235,17 @@ fn udev_rule_never_opens_an_evision_keyboard() {
 }
 
 #[test]
+fn udev_rule_never_opens_the_mchose_receiver() {
+    // Its interface 2 holds the vendor collection PeriHub asks (ff01) and the firmware updater (ff0b): one hidraw node
+    // carries both.
+    let receiver = perihub_core::peripheral::find(0x3837, 0x100B).expect("a model");
+    assert!(!perihub_core::peripheral::opened_on_linux(receiver));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idVendor}=="3837""#), "{line}");
+    }
+}
+
+#[test]
 fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // Interface 1 is the vendor collection (usage page ffc0); interfaces 0, 2 and 3 carry the keyboard, the mouse and the
     // media keys, and interface 4 a second vendor collection that PeriHub never uses.

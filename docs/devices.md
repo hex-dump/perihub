@@ -39,6 +39,7 @@ the same format.
 - [Cooler Master mice](#cooler-master-mice)
 - [EVGA mice](#evga-mice)
 - [YJX mice](#yjx-mice)
+- [MCHOSE receiver 3837:100b](#mchose-receiver-3837100b)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
 - [Keyboards with QMK firmware (Vial, VIA)](#keyboards-with-qmk-firmware-vial-via)
@@ -1080,6 +1081,30 @@ from [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) and
 |---|---|---|
 | mouse (YJX receiver) | `a8a5:2255` | interface 2 |
 | mouse (YJX, on its cable) | `a8a4:2255` | interface 2 |
+<!-- end generated -->
+
+## MCHOSE receiver 3837:100b
+
+👁 Read-only, **on Windows only for now**: nobody has tried PeriHub on one yet. The receiver was asked for in
+[issue #175](https://github.com/hex-dump/perihub/issues/175), where it calls itself "MCHOSE A7 V2 Ultra+". The protocol is
+described in [protocols/mchose-mice.md](protocols/mchose-mice.md), from recordings of another MCHOSE mouse, the L7 Pro+,
+published by [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0, facts only): no code was copied.
+
+- PeriHub first asks the receiver for its own USB id. If the answer is not `3837:100b`, it does not speak the recorded
+  protocol: the page says "unexpected answer" and nothing else is sent.
+- It shows the id of the mouse behind the receiver and the firmware versions of both. A mouse that is off or away from its
+  receiver does not answer: PeriHub asks again later.
+- The settings (DPI, polling rate, lift-off distance…) and the battery are not shown: the recordings cover another mouse,
+  and nothing shows that this one keeps them in the same place. PeriHub reads the settings only to put the answer in the
+  test report, which is what can settle it.
+- Left out: changing any setting, the profile names, buttons, lighting and macros.
+- On Linux it is not opened: its interface 2 also holds what looks like the firmware updater, and a rule would let any
+  program running as you reach it.
+
+<!-- generated: table mchose -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| mouse (receiver 100b) | `3837:100b` | — |
 <!-- end generated -->
 
 ## Wraith W60

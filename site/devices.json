@@ -6049,6 +6049,20 @@
         "login": "bandai223",
         "issue": 301
       }
+    },
+    {
+      "family": "mchose",
+      "brand": "MCHOSE",
+      "name": "mouse (receiver 100b)",
+      "kind": "mouse",
+      "level": "read_only",
+      "page": "devices/mchose-mouse-receiver-100b.html",
+      "usb_ids": [
+        "3837:100b"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
     }
   ]
 }

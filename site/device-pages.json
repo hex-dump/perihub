@@ -59,6 +59,10 @@
       "intro": "YJX is a receiver id shared by many wireless mice, such as the MAMBASNAKE M4, the Rajin Blaze Claws and the EWEADN GS02 Pro. PeriHub reads the model, the DPI levels, the polling rate and the battery, and changes nothing.",
       "articles": []
     },
+    "MCHOSE": {
+      "intro": "The MCHOSE receiver 3837:100b, which calls itself A7 V2 Ultra+. PeriHub reads which mouse is behind it and the firmware versions, on Windows only for now. Its settings are not shown: the recordings PeriHub learned the protocol from are of another MCHOSE mouse, the L7 Pro+.",
+      "articles": []
+    },
     "Lamzu": {
       "intro": "The Lamzu Atlantis speaks the same protocol as the Pulsar CrazyLight. It is read only: its vendor id is shared by mice of other brands, and only one small project has tried writing to it.",
       "articles": []

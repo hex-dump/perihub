@@ -91,6 +91,7 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::SteelSeriesApex(_) => "steelseries-apex",
         Protocol::Razer(_) => "razer",
         Protocol::RazerKeyboard(_) => "razer-keyboard",
+        Protocol::Mchose => "mchose",
         Protocol::Yjx(_) => "yjx",
         Protocol::Wraith(_) => "wraith",
         Protocol::Sinowealth(_) => "glorious",

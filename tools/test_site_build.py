@@ -51,6 +51,15 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn('href="#get"', guide)
             self.assertNotIn("DPI", self.build.model_title(dict(model, level="read_only")))
 
+    def test_an_identified_only_model_does_not_claim_its_settings_or_linux(self):
+        for page in self.build.IDENTIFIED_ONLY:
+            model = next(m for m in self.all_models if m["page"] == page)
+            self.assertEqual(model["level"], "read_only")
+            for text in (self.build.lead_text(model), self.build.description(model, None)):
+                self.assertNotIn("shows its settings", text)
+                self.assertNotIn("on Linux", text)
+                self.assertIn("on Windows only", text)
+
     def test_model_guides_distinguish_connection_and_persistence(self):
         pages = self.build.load_device_pages(self.all_models)["models"]
         for slug, limit in [
