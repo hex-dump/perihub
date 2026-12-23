@@ -21,8 +21,22 @@ use super::{
 };
 use crate::error::{Error, Result};
 
-pub const RECEIVERS: &[u16] =
-    &[0xC539, 0xC53A, 0xC53D, 0xC53F, 0xC541, 0xC543, 0xC545, 0xC547, 0xC54D, BOLT, UNIFYING[0], UNIFYING[1], NANO];
+pub const RECEIVERS: &[u16] = &[
+    0xC539,
+    0xC53A,
+    0xC53D,
+    0xC53F,
+    0xC541,
+    0xC543,
+    0xC545,
+    0xC547,
+    0xC54D,
+    BOLT,
+    UNIFYING[0],
+    UNIFYING[1],
+    NANO,
+    NANO_2,
+];
 
 /// Unifying receivers, for the MX, M and K mice and keyboards (ids from Linux's hid-logitech-dj).
 /// On Linux their HID++ interface also carries what is typed on the keyboards paired with them
@@ -39,6 +53,13 @@ pub const BOLT: u16 = 0xC548;
 /// a receiver for a mouse only, so no keyboard's typing shares its node. PeriHub only reads what is paired with
 /// it (see [`reads_only`]).
 pub const NANO: u16 = 0xC52F;
+
+/// The other HID++ Nano receiver, sold with office mice such as the M220 and with keyboard and mouse sets: HID++ on
+/// interface 1 like [`NANO`], two slots (Solaar's receiver table, `NANO_RECEIVER_C534`). Linux's hid-logitech-dj
+/// drives it as a HID++ receiver that may carry a keyboard ("Nano (non DJ) receiver"), and no report has shown its
+/// interfaces yet, so PeriHub's udev rule does not open it (see [`closed_on_linux`]): it is read where the system
+/// lets PeriHub open it, such as on Windows. Only read, like [`NANO`].
+pub const NANO_2: u16 = 0xC534;
 
 /// Slots a receiver can have. LIGHTSPEED receivers use the first one or two.
 pub const SLOTS: RangeInclusive<u8> = 1..=6;
@@ -82,19 +103,30 @@ pub fn is_unifying(product_id: u16) -> bool {
 
 /// The USB interface of the receiver's HID++ collections.
 pub fn hidpp_interface(product_id: u16) -> u8 {
-    if product_id == NANO { 1 } else { 2 }
+    if is_nano(product_id) { 1 } else { 2 }
 }
 
 /// Nothing is changed on a device behind this receiver, whatever features it lists.
 pub fn reads_only(product_id: u16) -> bool {
-    product_id == NANO
+    is_nano(product_id)
+}
+
+/// A Nano receiver ([`NANO`] or [`NANO_2`]).
+pub fn is_nano(product_id: u16) -> bool {
+    product_id == NANO || product_id == NANO_2
+}
+
+/// PeriHub's udev rule leaves it closed on Linux on purpose: a keyboard's typing may come through its HID++
+/// interface ([`UNIFYING`], [`NANO_2`]).
+pub fn closed_on_linux(product_id: u16) -> bool {
+    is_unifying(product_id) || product_id == NANO_2
 }
 
 /// What the receiver is called in messages and test reports.
 pub fn name(product_id: u16) -> &'static str {
     if product_id == BOLT {
         "Logi Bolt receiver"
-    } else if product_id == NANO {
+    } else if is_nano(product_id) {
         "Nano receiver"
     } else if is_unifying(product_id) {
         "Unifying receiver"
@@ -675,6 +707,15 @@ mod tests {
         }
         assert_eq!((name(NANO), hidpp_interface(NANO), hidpp_interface(BOLT)), ("Nano receiver", 1, 2));
         assert!(is_receiver(NANO) && !is_unifying(NANO) && !reads_only(0xC539));
+    }
+
+    #[test]
+    fn the_second_nano_receiver_is_only_read_and_closed_on_linux() {
+        assert!(is_receiver(NANO_2) && reads_only(NANO_2) && !is_unifying(NANO_2));
+        assert_eq!((name(NANO_2), hidpp_interface(NANO_2)), ("Nano receiver", 1));
+        assert!(
+            closed_on_linux(NANO_2) && closed_on_linux(UNIFYING[0]) && !closed_on_linux(NANO) && !closed_on_linux(BOLT)
+        );
     }
 
     #[test]

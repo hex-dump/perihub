@@ -1,7 +1,7 @@
 //! The Linux udev rule must grant access to exactly the mice and receivers PeriHub recognizes.
 
 use perihub_core::hidpp::models::MODELS;
-use perihub_core::hidpp::receiver::{RECEIVERS, UNIFYING};
+use perihub_core::hidpp::receiver::{RECEIVERS, UNIFYING, closed_on_linux};
 
 const RULE: &str = include_str!("../../../packaging/linux/70-perihub.rules");
 
@@ -68,7 +68,7 @@ fn udev_rule_opens_only_the_hidpp_interface_of_the_receivers() {
         assert!(line.contains(&format!(r#"ENV{{ID_USB_INTERFACE_NUM}}=="{interface}""#)), "{line}");
     }
     let in_rule = lines.iter().map(|line| line.split("0003:046D:").nth(1).unwrap()[..4].to_lowercase()).collect();
-    let in_list = RECEIVERS.iter().filter(|id| !UNIFYING.contains(id)).map(|id| format!("{id:04x}")).collect();
+    let in_list = RECEIVERS.iter().filter(|id| !closed_on_linux(**id)).map(|id| format!("{id:04x}")).collect();
     assert_eq!(sorted(in_rule), sorted(in_list));
 }
 

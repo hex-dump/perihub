@@ -165,6 +165,14 @@ node. Slot 1 holds the mouse; slots 2 to 6 answer HID++ 1.0 error `0x08` (nothin
 in the report of #425, sent by the same build that read the mouse in #426: the receiver's answer for a device that
 is off or asleep, as for the other receivers. PeriHub never sends the receiver's own registers.
 
+**The other Nano receiver, `046d:c534`** (sold with office mice such as the M220 and with keyboard and mouse sets):
+no report yet. Solaar lists it as a Nano receiver with its HID++ collections on interface 1 and two slots
+(`base_usb.py`, `NANO_RECEIVER_C534`); the Linux kernel's `hid-logitech-dj` (`hid-ids.h`,
+`USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_2`) drives it as a HID++ receiver that is not only for a mouse, so a keyboard's
+typing may share the node. PeriHub treats it like `c52f`, only reading what is paired with it, where the system lets
+it open the receiver, such as on Windows; on Linux its udev rule leaves it closed until a report shows its
+interfaces.
+
 **The mouse.** It lists no `0x2201` (adjustable DPI), no `0x8100` (onboard profiles) and `0x1b00`, an older version of
 the reprogrammable controls that PeriHub does not use. Battery: `0x1000`. Two more features are read, function 0
 only, and never written (bytes as Solaar reads them, `get_mouse_pointer_info` and `get_vertical_scrolling_info`;

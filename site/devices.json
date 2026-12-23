@@ -860,6 +860,20 @@
       }
     },
     {
+      "family": "nano",
+      "brand": "Logitech",
+      "name": "Nano receiver",
+      "kind": "receiver",
+      "level": "read_only",
+      "page": "devices/logitech-nano-receiver.html",
+      "usb_ids": [
+        "046d:c534"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "g300",
       "brand": "Logitech",
       "name": "G300",
