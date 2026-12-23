@@ -25,6 +25,14 @@ def load_build_module():
     return mod
 
 
+def ld_payload(tag: str) -> dict:
+    """The JSON inside one JSON-LD script element, as json_ld writes it."""
+    start, end = '<script type="application/ld+json">', "</script>"
+    tag = tag.strip()
+    assert tag.startswith(start) and tag.endswith(end), tag[:80]
+    return json.loads(tag[len(start) : -len(end)])
+
+
 class SiteBuildPhase5Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -411,7 +419,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
         counts = self.build.article_counts(self.all_models)
         en_desc = self.build.ARTICLES["field-reports.html"][1].format_map(counts)
         en_ld_raw = self.build.field_reports_json_ld(source, en_desc, "field-reports.html", "en")
-        en_ld = json.loads(re.search(r"<script[^>]*>(.*)</script>", en_ld_raw, re.S).group(1))
+        en_ld = ld_payload(en_ld_raw)
         en_trail, en_article = en_ld["@graph"]
         self.assertEqual(en_trail["@type"], "BreadcrumbList")
         self.assertEqual(en_article["@type"], "TechArticle")
@@ -430,7 +438,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
             rel = f"{code}/{tr['slug field-reports.html']}"
             desc = tr["description field-reports.html"].format_map(counts)
             ld_raw = self.build.field_reports_json_ld(rendered, desc, rel, code)
-            ld = json.loads(re.search(r"<script[^>]*>(.*)</script>", ld_raw, re.S).group(1))
+            ld = ld_payload(ld_raw)
             trail, article = ld["@graph"]
             self.assertEqual(trail["@type"], "BreadcrumbList")
             self.assertEqual(trail["itemListElement"][1]["item"], self.build.BASE_URL + "help-test.html")
