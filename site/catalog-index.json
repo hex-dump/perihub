@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 368,
+    "records": 399,
+    "usb_ids": 447,
     "brands": 15
   },
   "models": [
@@ -7791,6 +7791,48 @@
       ]
     },
     {
+      "id": "razer-basilisk-ultimate-wireless",
+      "brand": "Razer",
+      "name": "Basilisk Ultimate (Wireless)",
+      "full_name": "Razer Basilisk Ultimate (Wireless)",
+      "aliases": [
+        "Basilisk Ultimate",
+        "BasiliskUltimateWireless",
+        "Razer Basilisk Ultimate"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-basilisk-ultimate-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0088"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0088"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-basilisk-v2",
       "brand": "Razer",
       "name": "Basilisk V2",
@@ -11508,6 +11550,48 @@
       ]
     },
     {
+      "id": "razer-lancehead-wireless-wireless",
+      "brand": "Razer",
+      "name": "Lancehead Wireless (Wireless)",
+      "full_name": "Razer Lancehead Wireless (Wireless)",
+      "aliases": [
+        "Lancehead Wireless",
+        "LanceheadWirelessWireless",
+        "Razer Lancehead Wireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-lancehead-wireless-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:006f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:006f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
       "id": "razer-mamba-2012-wired",
       "brand": "Razer",
       "name": "Mamba 2012 (Wired)",
@@ -11692,6 +11776,48 @@
         {
           "usb_ids": [
             "1532:0073"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "razer-mamba-wireless-wireless",
+      "brand": "Razer",
+      "name": "Mamba Wireless (Wireless)",
+      "full_name": "Razer Mamba Wireless (Wireless)",
+      "aliases": [
+        "Mamba Wireless",
+        "MambaWirelessWireless",
+        "Razer Mamba Wireless"
+      ],
+      "kind": "mouse",
+      "family": "razer",
+      "page": "devices/razer-mamba-wireless-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0072"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0072"
           ],
           "transports": [
             "usb"

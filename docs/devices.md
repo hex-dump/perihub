@@ -556,7 +556,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-<!-- generated: count razer -->79<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
+<!-- generated: count razer -->82<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -566,7 +566,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
   first time. These mice store every change by themselves, the way OpenRazer sends it, so there is
   no change that lasts only until they are unplugged: PeriHub saves the settings first, reads them
   back, and puts them back after 15 seconds unless you keep the change.
-- **One colour, not saved** (<!-- generated: count colour -->27<!-- end generated --> mice): **Send** shows one colour on every column of the mouse's custom
+- **One colour, not saved** (<!-- generated: count colour -->30<!-- end generated --> mice): **Send** shows one colour on every column of the mouse's custom
   frame, sent the way OpenRazer sends it, without saving it to the mouse's memory. Which lights the frame
   covers has not been checked: on some mice OpenRazer gives it fewer columns than they have lights. The lighting effect of
   these mice cannot be read back, so PeriHub cannot show it, check the colour or put the effect from
@@ -616,8 +616,10 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Abyssus Essential | `1532:006b` | interface 0 | 🧪 Experimental | DPI up to 7200, polling rate; brightness of logo |
 | Mamba Elite | `1532:006c` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved |
 | DeathAdder Essential | `1532:006e` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of logo and scroll wheel |
+| Lancehead Wireless (Wireless) | `1532:006f` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | Lancehead Wireless (Wired) | `1532:0070` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | DeathAdder Essential (White Edition) | `1532:0071` | interface 0 | 🧪 Experimental | DPI up to 6400, polling rate; brightness of logo and scroll wheel |
+| Mamba Wireless (Wireless) | `1532:0072` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Mamba Wireless (Wired) | `1532:0073` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Viper | `1532:0078` | interface 0 | 🧪 Experimental | DPI up to 16000, polling rate; brightness of logo; one colour, not saved |
 | Viper Ultimate (Wired) | `1532:007a` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo; one colour, not saved; battery shown |
@@ -626,6 +628,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | DeathAdder V2 | `1532:0084` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V2 | `1532:0085` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk Ultimate | `1532:0086` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
+| Basilisk Ultimate (Wireless) | `1532:0088` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown |
 | Viper Mini | `1532:008a` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
 | DeathAdder V2 Mini | `1532:008c` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
 | Naga Left Handed Edition 2020 | `1532:008d` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo, scroll wheel and right side; one colour, not saved |
