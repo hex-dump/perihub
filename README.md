@@ -81,7 +81,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->395<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->275<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->71<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->395<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->276<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->70<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 

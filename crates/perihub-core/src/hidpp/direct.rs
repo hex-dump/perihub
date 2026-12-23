@@ -111,10 +111,12 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: true,
     },
-    // The G515 LS TKL on its USB cable: the id (0xC355) comes from OpenRGB's list of Logitech devices (a #define only,
-    // GPL-2.0, facts only); no report or capture of one on a cable has reached PeriHub. Its LIGHTSPEED id is 0x40b4 (issue
-    // #253). Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so the keyboard is only
-    // read, and its test report says what its interfaces hold.
+    // The G515 LS TKL on its USB cable: the keyboard of issue #253 gave this id itself, behind its receiver (0x0003
+    // function 0: Bluetooth Low Energy b389, receiver 40b4, USB c355), and OpenRGB's list of Logitech devices has it (a
+    // #define only, GPL-2.0, facts only). No report or capture of one on a cable has reached PeriHub. Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so it stays closed on Linux,
+    // and its test report says what its interfaces hold. Behind its receiver the same keyboard already gets its lights
+    // driven by its features (issue #253, the G915 X LS's set); on its cable it gets the same, experimental, as the
+    // G815 does (issue #451). A collection that does not answer leaves it unread, nothing is sent.
     DirectModel {
         product_id: 0xC355,
         name: "G515 LS TKL",
@@ -123,7 +125,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: true,
         bluetooth: false,
-        drive: false,
+        drive: true,
     },
     // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it.
@@ -462,9 +464,9 @@ mod tests {
         // Issue #212: the G815's HID++ collections are on interface 1; its Linux descriptor confirms typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
-        // Issue #253: the G515 LS TKL on its cable (the id is OpenRGB's): read only, on the G815's layout.
+        // Issue #253: the G515 LS TKL on its cable, on the G815's layout.
         let g515 = find(0xC355).unwrap();
-        assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, false));
+        assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, true));
         // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
         let g915x = find(0xC359).unwrap();
         assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, false));
@@ -520,9 +522,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_g815_is_driven_every_other_direct_device_is_only_read() {
+    fn only_the_g815_and_the_g515_ls_tkl_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL"]);
     }
 
     #[test]
