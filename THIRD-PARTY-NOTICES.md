@@ -652,7 +652,8 @@ was copied.
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
   `docs/protocols/yjx-mice.md`).
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
-  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol; from ckb-next also the
+  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol, with the
+  K70 MAX's lighting resource and data format (see `docs/protocols/corsair-bragi.md`); from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its
   [corsair-protocol](https://github.com/ckb-next/corsair-protocol) notes (CC BY-SA 4.0, facts only, none of the text
   reproduced), the older protocol of the Corsair K55 RGB: the identification, the two switches and the zone colours
