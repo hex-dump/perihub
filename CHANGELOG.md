@@ -4,7 +4,7 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## 0.18.0 — 2026-12-23
+## Unreleased
 
 PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB and the Razer Tartarus V2 are now confirmed by testers. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak.
 
