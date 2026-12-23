@@ -175,7 +175,15 @@ pub fn page(brand: &str, name: &str) -> String {
 /// The catalogue, with `confirmed(vendor, product)` saying which USB ids testers confirmed.
 pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
     let mut list = Vec::new();
-    let corsair_level = |id: u16| if confirmed(CORSAIR, id) { Level::Supported } else { Level::Experimental };
+    let corsair_level = |id: u16| {
+        if confirmed(CORSAIR, id) {
+            Level::Supported
+        } else if corsair::reads_only(id) {
+            Level::ReadOnly
+        } else {
+            Level::Experimental
+        }
+    };
 
     list.push(device(
         "apex",

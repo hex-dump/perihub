@@ -83,7 +83,8 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x1BA0, "K60 RGB PRO", 64, 123),
     keyboard(0x1BAD, "K60 RGB PRO LP", 64, 123),
     // ckb-next counts 1bc7 among its K60 RGB PRO keyboards; OpenRGB lists it and the white one (1bed, also seen in a
-    // user's lsusb) with the K60 RGB PRO LP's lighting zone. Packet and LEDs as the K60 RGB PRO, not checked on one.
+    // user's lsusb) with the K60 RGB PRO LP's lighting zone. Packet and LEDs as the K60 RGB PRO, not checked on one, so
+    // they are only read (see READ_ONLY).
     keyboard(0x1BC7, "K60 RGB PRO TKL", 64, 123),
     keyboard(0x1BED, "K60 RGB PRO TKL", 64, 123),
     keyboard(0x2B10, "K65 PLUS WIRELESS", 64, 123),
@@ -115,6 +116,15 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x1BAB, "K100 AIR WIRELESS", 1024, 137),
     keyboard(0x2B04, "MAKR 75", 512, 137),
 ];
+
+/// Keyboards PeriHub only reads: added from other projects' lists while no keyboard of this protocol is confirmed by a
+/// tester yet (CONTRIBUTING.md, "New devices"). Once one is, their lighting can be opened as experimental.
+pub const READ_ONLY: &[u16] = &[0x1BC7, 0x1BED];
+
+/// Whether PeriHub only reads this model.
+pub fn reads_only(product_id: u16) -> bool {
+    READ_ONLY.contains(&product_id)
+}
 
 /// Wireless receivers (Slipstream and older ones of the same generation), from the protocol page.
 pub const RECEIVERS: &[(u16, &str)] = &[
@@ -158,6 +168,15 @@ mod tests {
         assert_eq!(ids.len(), MODELS.len());
         assert!(MODELS.iter().all(|m| matches!(m.packet, 64 | 128 | 256 | 512 | 1024)));
         assert!(MODELS.iter().filter(|m| m.kind == Kind::Mouse).all(|m| m.leds <= 15));
+    }
+
+    #[test]
+    fn the_models_only_read_are_known_and_named_on_the_page() {
+        let page = include_str!("../../../../docs/protocols/corsair-bragi.md");
+        assert!(READ_ONLY.iter().all(|&id| find(id).is_some()));
+        let ids: Vec<String> = READ_ONLY.iter().map(|id| format!("`{id:04x}`")).collect();
+        let line = format!("PeriHub only reads: {}.", ids.join(", "));
+        assert!(page.contains(&line), "missing from the page: {line}");
     }
 
     #[test]

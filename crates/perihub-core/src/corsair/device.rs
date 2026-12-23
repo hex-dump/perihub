@@ -33,6 +33,8 @@ pub struct CorsairInfo {
     pub kind: super::models::Kind,
     /// A tester confirmed this model on real hardware (see `confirmed`).
     pub tested: bool,
+    /// PeriHub only reads this model (see `models::READ_ONLY`): its lighting is not offered, and refused if asked for.
+    pub read_only: bool,
     /// Connected through its wireless receiver: the receiver's USB product id.
     pub receiver: Option<u16>,
     pub leds: u8,
@@ -152,6 +154,7 @@ impl CorsairTask {
             model: model.name.into(),
             kind: model.kind,
             tested: crate::confirmed::usb_confirmed(super::CORSAIR, model.product_id),
+            read_only: super::models::reads_only(model.product_id),
             receiver: None,
             leds: model.leds,
             firmware,
@@ -213,6 +216,9 @@ impl CorsairTask {
     /// software mode. If anything fails the device is given back at once.
     pub fn set_lighting(&mut self, color: Rgb) -> Result<CorsairInfo> {
         crate::writes::refuse_if_read_only()?;
+        if self.info.read_only {
+            return Err(Error::Invalid(format!("PeriHub only reads the {} for now", self.info.model)));
+        }
         if self.info.leds == 0 {
             return Err(Error::Invalid(format!("the {} has no lighting", self.info.model)));
         }
@@ -465,6 +471,18 @@ mod tests {
         let mouse = FakeMouse::default();
         assert_eq!(open(&mouse).info.layout, None);
         assert!(!mouse.commands().contains(&(0x02, 0x41)));
+    }
+
+    #[test]
+    fn a_model_that_is_only_read_refuses_the_lighting() {
+        for &id in models::READ_ONLY {
+            let fake = FakeMouse::default();
+            let mut task = CorsairTask::open(BragiDevice::new(fake.clone(), 64), models::find(id).unwrap()).unwrap();
+            assert!(task.info.read_only);
+            assert!(task.set_lighting(Rgb::WHITE).is_err());
+            task.close().unwrap();
+            assert!(fake.commands().iter().all(|&(c, _)| c == 0x02), "reads only: {:?}", fake.commands());
+        }
     }
 
     #[test]

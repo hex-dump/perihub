@@ -677,7 +677,7 @@
         {
           "name": "K60 RGB PRO TKL",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "read_only"
         },
         {
           "name": "K65 PLUS WIRELESS",

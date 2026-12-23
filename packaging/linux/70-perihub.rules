@@ -204,9 +204,9 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b6e", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1ba0", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 # Corsair K60 RGB PRO LP
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bad", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
-# Corsair K60 RGB PRO TKL
+# Corsair K60 RGB PRO TKL (read only)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc7", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
-# Corsair K60 RGB PRO TKL
+# Corsair K60 RGB PRO TKL (read only)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bed", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 # Corsair K65 PLUS WIRELESS
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b10", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"

@@ -1269,6 +1269,8 @@ export interface CorsairInfo {
   kind: "mouse" | "keyboard";
   /** A tester confirmed this model on real hardware (the core's confirmed.rs). */
   tested: boolean;
+  /** PeriHub only reads this model: its lighting is not offered. */
+  read_only?: boolean;
   /** Connected through its wireless receiver: the receiver's USB product id. */
   receiver: number | null;
   leds: number;

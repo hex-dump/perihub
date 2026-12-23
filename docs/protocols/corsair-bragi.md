@@ -238,6 +238,9 @@ and writes 428 bytes: four packets.
 
 PeriHub writes resource `0x22` on: `1bc0`.
 
+PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
+keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
+
 The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
 RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
 K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL, K70 RGB TKL, K70 RGB TKL CS,

@@ -54,6 +54,7 @@ const NOT_FULL: Record<string, FormFactor> = {
   "Huntsman V3 HE Magnetic Tenkeyless 8KHz": "tkl",
   "BlackWidow V3 TK": "tkl",
   "G915 TKL": "tkl",
+  "K60 RGB PRO TKL": "tkl",
 };
 
 const keyboards = catalogue.brands.flatMap((b) => b.models.filter((m) => m.kind === "keyboard").map((m) => `${b.brand} ${m.name}`));
