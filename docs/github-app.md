@@ -24,7 +24,7 @@ forms, as before.
 2. **GitHub App name**: `PeriHub` (or `PeriHub reports` if taken; at most 34 characters, unique on GitHub).
 3. **Description** (optional, shown when authorizing): "Sends PeriHub test reports and device requests to
    hex-dump/perihub as issues in your name."
-4. **Homepage URL**: `https://hex-dump.github.io/perihub`.
+4. **Homepage URL**: `https://perihub.eu`.
 5. **Callback URL**: leave empty (the device flow does not use it).
 6. **Expire user authorization tokens**: leave it **ticked** (GitHub's recommendation). Tokens then last 8 hours
    and PeriHub renews them with the refresh token (6 months), without a client secret: GitHub's page "Refreshing

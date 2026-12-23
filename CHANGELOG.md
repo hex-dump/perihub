@@ -24,6 +24,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **A Logitech G PRO that names itself PRO League of Legends** (`046d:c339`) is shown by that name instead of PRO K/DA, and its layout code 55 is recognized as Slovenian / Croatian with a two-row Enter and a wide left Shift ([#393](https://github.com/hex-dump/perihub/issues/393)). The keyboard drawing has this shape as **ANSI + ISO**, which you can also choose for any keyboard. The legends still follow the system: PeriHub has no Slovenian or Croatian ones.
 
 ### Changed
+- **The website moved to [perihub.eu](https://perihub.eu/)**: links to the old address, `hex-dump.github.io/perihub`, lead to the new one.
 - **Saving through a LIGHTSPEED receiver: confirmed on four models** ([#28](https://github.com/hex-dump/perihub/issues/28), [#350](https://github.com/hex-dump/perihub/issues/350), [#363](https://github.com/hex-dump/perihub/issues/363), [#385](https://github.com/hex-dump/perihub/issues/385)): testers saved to a G502 LIGHTSPEED, a G Pro X Superlight, a G305 and a G502 X Wireless through their receiver. On these, with a tested memory format, the mouse page, **Test my device**, the test report and the catalogue now call that connection supported or confirmed instead of experimental. The safeguards are the same as before: the No warranty box, the backup, the read-back, the 15-second undo and no save below 15% battery, and the command line still does not save over the radio. Every other model stays experimental through a receiver.
 
 ### Fixed

@@ -1,6 +1,6 @@
 name: Website
 
-# Publishes site/ to GitHub Pages (https://hex-dump.github.io/perihub/), with the
+# Publishes site/ to GitHub Pages (https://perihub.eu/), with the
 # download links and sizes of the latest release (see site/build.py). The screenshots workflow
 # starts it again after it commits new pictures to the assets branch.
 on:

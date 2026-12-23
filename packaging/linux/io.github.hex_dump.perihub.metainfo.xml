@@ -33,7 +33,7 @@
 
   <launchable type="desktop-id">io.github.hex_dump.perihub.desktop</launchable>
 
-  <url type="homepage">https://hex-dump.github.io/perihub/</url>
+  <url type="homepage">https://perihub.eu/</url>
   <url type="bugtracker">https://github.com/hex-dump/perihub/issues</url>
   <url type="vcs-browser">https://github.com/hex-dump/perihub</url>
   <url type="help">https://github.com/hex-dump/perihub#readme</url>

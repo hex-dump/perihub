@@ -25,7 +25,7 @@ from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-BASE_URL = "https://hex-dump.github.io/perihub/"
+BASE_URL = "https://perihub.eu/"
 
 # Placeholder → end of the asset name. File names contain the version, so the
 # releases/latest/download/<name> links cannot be written by hand.
@@ -2352,8 +2352,9 @@ def main() -> None:
     for name, source in PRESS_FILES.items():
         (out / name).parent.mkdir(exist_ok=True)
         shutil.copy(ROOT / source, out / name)
-    # robots.txt is read only at the root of hex-dump.github.io, outside this site, so there is none here.
-    # The sitemap is submitted by hand in Google Search Console and Bing Webmaster Tools.
+    # The site is at the root of its own domain, where crawlers read robots.txt. The sitemap is also submitted by hand
+    # in Google Search Console and Bing Webmaster Tools.
+    (out / "robots.txt").write_text(f"User-agent: *\nDisallow:\n\nSitemap: {BASE_URL}sitemap.xml\n")
     webp = make_webp(out / "screenshots")
     group = {f"{code.lower()}/{slugs[code][page]}": (code, page) for code in LANGS for page in translated_into(code)}
     group.update({page: ("en", page) for page in [*TRANSLATED, *SELECTIVE_TRANSLATIONS]})
