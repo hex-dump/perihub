@@ -1730,7 +1730,7 @@ def with_pictures(text: str, webp: set) -> str:
 
 def with_social_tags(text: str, page: str) -> str:
     """og:image and the Twitter card on a page that has neither (privacy.html writes its own head),
-    plus og:locale and og:locale:alternate on every page."""
+    plus og:site_name, og:locale and og:locale:alternate on every page."""
     if 'property="og:image"' not in text:
         title = re.search(r"<title>(.*?)</title>", text, re.S).group(1)
         description = re.search(r'<meta name="description" content="([^"]*)">', text).group(1)
@@ -1744,6 +1744,9 @@ def with_social_tags(text: str, page: str) -> str:
             '  <meta name="twitter:card" content="summary_large_image">\n'
         )
         text = re.sub(r'(  <link rel="canonical"[^\n]*\n)', lambda m: m.group(1) + tags, text, count=1)
+    if 'property="og:site_name"' not in text:
+        site_name = '  <meta property="og:site_name" content="PeriHub">\n'
+        text = re.sub(r'([ \t]*<meta property="og:type"[^>]*>\n)', lambda m: m.group(1) + site_name, text, count=1)
     if 'property="og:locale"' not in text:
         m_lang = re.search(r'<html lang="([^"]+)"', text)
         lang = m_lang.group(1) if m_lang else "en"
