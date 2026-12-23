@@ -316,6 +316,38 @@ export const creditGroups: CreditGroup[] = [
         ],
       },
       {
+        name: "hideck",
+        link: "https://github.com/darel919/hideck",
+        license: "MIT",
+        notes: [
+          "The lighting report of the SinoWealth keyboards 258a:013b, its effect, speed and brightness bytes and its fixed bytes, as seen on an AJAZZ AK820 (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "T-Dagger Lighting Control Panel",
+        link: "https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel",
+        license: "Unlicense",
+        notes: [
+          "The same lighting report, read before and after each change on a T-Dagger Bora Lite (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "mk-star-61-rgb",
+        link: "https://github.com/JanGunar/mk-star-61-rgb",
+        license: "no license given",
+        notes: [
+          "The effect, speed and brightness bytes of the same report on an MK Star 61 (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "nk68_ctl",
+        link: "https://github.com/ehfz/nk68_ctl",
+        license: "MIT",
+        notes: [
+          "That the NK68, with the same USB id, has the effect and speed in another order (docs/protocols/sinowealth-keyboards.md). " + NO_CODE,
+        ],
+      },
+      {
         name: "ckb-next",
         link: "https://github.com/ckb-next/ckb-next",
         license: "GPL-2.0-only",

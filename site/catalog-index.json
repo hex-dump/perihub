@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 367,
-    "records": 398,
-    "usb_ids": 446,
+    "models": 368,
+    "records": 399,
+    "usb_ids": 447,
     "brands": 16
   },
   "models": [
@@ -13525,6 +13525,44 @@
             "kind": "interface",
             "interface": 0,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-keyboard-258a-013b",
+      "brand": "SinoWealth",
+      "name": "keyboard 258a 013b",
+      "full_name": "SinoWealth keyboard 258a 013b",
+      "aliases": [
+        "keyboard258a013b"
+      ],
+      "kind": "keyboard",
+      "family": "sinowealth-keyboard",
+      "page": "devices/sinowealth-keyboard-258a-013b.html",
+      "level": "read_only",
+      "ids": [
+        "258a:013b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:013b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

@@ -116,6 +116,12 @@ collection (usage page ff1c) is on interface 1, which also holds a keyboard coll
 node per interface: a rule that opened it would let any program running as the user read what is typed. Windows
 only for now."#
         }
+        "sinowealth-keyboard" => {
+            r#"SinoWealth keyboards (258a:013b, an id several brands share; read only, untested; facts from hideck and T-Dagger
+Lighting Control Panel): not opened on Linux. Their vendor collections (usage page ff00) are on interface 1, which also
+holds a keyboard collection, and Linux has one hidraw node per interface: a rule that opened it would let any program
+running as the user read what is typed. Windows only for now."#
+        }
         "glorious" => {
             r#"Glorious mice (experimental, untested; protocol from libratbag): only the ids that belong to
 Glorious, not the generic SinoWealth ones, which other brands' devices share. No source names the

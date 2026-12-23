@@ -42,6 +42,7 @@ the same format.
 - [Mice behind the SinoWealth receiver 258a:002f](#mice-behind-the-sinowealth-receiver-258a002f)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
+- [SinoWealth keyboards](#sinowealth-keyboards)
 - [Keyboards with QMK firmware (Vial, VIA)](#keyboards-with-qmk-firmware-vial-via)
 
 ## SteelSeries
@@ -1198,6 +1199,32 @@ nothing has been written to them.
 | RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
 | RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
 | RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
+<!-- end generated -->
+
+## SinoWealth keyboards
+
+👁 Read-only, **on Windows only for now**, and nobody has tried it with PeriHub yet. `258a:013b` is the id of a SinoWealth
+controller that several brands put in their keyboards: an AJAZZ AK820, a T-Dagger Bora Lite, an MK Star 61 and an NK68 all have
+it. PeriHub therefore names the keyboard by its id. The one read it makes is described in
+[protocols/sinowealth-keyboards.md](protocols/sinowealth-keyboards.md) from facts that [hideck](https://github.com/darel919/hideck) (MIT) and
+[T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense) found on real keyboards: no code was copied. The keyboard of
+[issue #361](https://github.com/hex-dump/perihub/issues/361) gave a report of the same shape.
+
+- PeriHub reads the lighting: the effect, as the keyboard's own number, the speed and the brightness. It reads them again every
+  5 seconds, so a change made with the Fn shortcuts shows after a few seconds.
+- The effects have no names: no source saw them on a keyboard and named them.
+- The NK68 is described with another order of the same bytes, and the report does not say which order a keyboard uses.
+  Where the two differ, PeriHub shows both values ("4, or 1 on an NK68").
+- An answer of any other shape is shown as "unexpected answer", without values. A keyboard with this id that does not declare
+  the lighting report is asked for nothing.
+- Nothing can be changed, and PeriHub sends no command: it only asks for that report.
+- **Not opened on Linux.** The lighting report is on interface 1 together with a keyboard collection, and Linux has one
+  hidraw node per interface: a udev rule would let any program running as you read what is typed.
+
+<!-- generated: table sinowealth-keyboard -->
+| Keyboard | USB ID | Opened on Linux |
+|---|---|---|
+| keyboard 258a 013b | `258a:013b` | — |
 <!-- end generated -->
 
 ## Keyboards with QMK firmware (Vial, VIA)

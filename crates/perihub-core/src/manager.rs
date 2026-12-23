@@ -321,6 +321,61 @@ fn take_collection_pair<T>(mut items: Vec<T>, main: usize, second: Option<usize>
 /// Main HID collection and optional second collection for a peripheral with split Windows collections.
 type HidPair = (Box<dyn peripheral::Hid>, Option<Box<dyn peripheral::Hid>>);
 
+/// `first`, opened from `device`, and the other collections of the same usage page and interface of the same unit: on
+/// Windows each top-level collection has a path of its own.
+#[cfg(windows)]
+fn sibling_collections(
+    api: &HidApi,
+    devices: &[DeviceInfo],
+    device: &DeviceInfo,
+    first: hidapi::HidDevice,
+) -> Vec<hidapi::HidDevice> {
+    let container = container_id(&first);
+    let mut opened = vec![first];
+    for info in devices {
+        if info.vendor_id() != device.vendor_id()
+            || info.product_id() != device.product_id()
+            || info.usage_page() != device.usage_page()
+            || info.path() == device.path()
+            || info.interface_number() != device.interface_number()
+        {
+            continue;
+        }
+        if let Ok(dev) = info.open_device(api)
+            && same_container(container, container_id(&dev))
+        {
+            opened.push(dev);
+        }
+    }
+    opened
+}
+
+/// Opens the collection of a SinoWealth keyboard that declares its lighting report: five of them have the same usage
+/// page and usage on Windows. If none does, the first one is opened: the driver sees it in its descriptor, asks the
+/// keyboard for nothing and says so.
+fn open_sinowealth_keyboard(
+    api: &HidApi,
+    devices: &[DeviceInfo],
+    device: &DeviceInfo,
+) -> Result<Box<dyn peripheral::Hid>> {
+    let first = device.open_device(api)?;
+    #[cfg(not(windows))]
+    {
+        let _ = devices;
+        Ok(Box::new(first))
+    }
+    #[cfg(windows)]
+    {
+        let mut opened = sibling_collections(api, devices, device, first);
+        let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
+        let lighting = opened.iter().position(|dev| {
+            dev.get_report_descriptor(&mut buf)
+                .is_ok_and(|n| peripheral::sinowealth_keyboard::has_lighting_report(&buf[..n.min(buf.len())]))
+        });
+        Ok(Box::new(opened.swap_remove(lighting.unwrap_or(0))))
+    }
+}
+
 /// Opens a SinoWealth mouse: on a single node (Linux) just that node; when the system splits its
 /// `0xFF00` collections into separate paths (Windows), opens them, reads each one's report
 /// descriptor to tell which holds the commands (report 5) and which holds the configuration block
@@ -334,23 +389,7 @@ fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo, co
     }
     #[cfg(windows)]
     {
-        let container = container_id(&first);
-        let mut opened = vec![first];
-        for info in devices {
-            if info.vendor_id() != device.vendor_id()
-                || info.product_id() != device.product_id()
-                || info.usage_page() != device.usage_page()
-                || info.path() == device.path()
-                || info.interface_number() != device.interface_number()
-            {
-                continue;
-            }
-            if let Ok(dev) = info.open_device(api)
-                && same_container(container, container_id(&dev))
-            {
-                opened.push(dev);
-            }
-        }
+        let opened = sibling_collections(api, devices, device, first);
         let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
         let roles: Vec<_> = opened
             .iter()
@@ -2165,6 +2204,9 @@ impl Manager {
             let result = if let Some(config) = sinowealth_block {
                 open_sinowealth(api, &devices, &device, config)
                     .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
+            } else if matches!(model.protocol, Protocol::SinowealthKeyboard) {
+                open_sinowealth_keyboard(api, &devices, &device)
+                    .and_then(|dev| PeripheralTask::open(dev, None, model, who, changes))
             } else {
                 let short = match model.protocol {
                     Protocol::LogitechHidpp10(_) => {

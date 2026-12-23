@@ -5300,6 +5300,20 @@
       }
     },
     {
+      "family": "sinowealth-keyboard",
+      "brand": "SinoWealth",
+      "name": "keyboard 258a 013b",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/sinowealth-keyboard-258a-013b.html",
+      "usb_ids": [
+        "258a:013b"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
       "family": "g213",
       "brand": "Logitech",
       "name": "G213 Prodigy",

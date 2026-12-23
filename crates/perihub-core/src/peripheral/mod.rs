@@ -31,6 +31,7 @@ pub mod razer_keyboard_models;
 pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
+pub mod sinowealth_keyboard;
 pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
@@ -99,6 +100,7 @@ pub enum Protocol {
     Roccat(roccat::Params),
     Sinowealth(sinowealth::Params),
     SinowealthReceiver,
+    SinowealthKeyboard,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -132,6 +134,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(razer_keyboard::KEYPADS)
         .chain(sinowealth::MODELS)
         .chain(sinowealth_receiver::MODELS)
+        .chain(sinowealth_keyboard::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -155,9 +158,9 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
 /// PeriHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
-/// whose vendor collection shares its interface with a keyboard collection, the Logitech G213 and PRO K/DA, whose
-/// vendor collections are on interface 1 with keyboard collections, and the SinoWealth receiver, the same, whose id
-/// several products share.
+/// whose vendor collection shares its interface with a keyboard collection, the SinoWealth keyboards and the Logitech G213
+/// and PRO K/DA, whose vendor collections are on interface 1 with keyboard collections, and the SinoWealth receiver, the
+/// same, whose id several products share.
 pub fn opened_on_linux(model: &Model) -> bool {
     match model.protocol {
         Protocol::Wraith(_)
@@ -165,6 +168,7 @@ pub fn opened_on_linux(model: &Model) -> bool {
         | Protocol::LogitechG213
         | Protocol::LogitechProKda
         | Protocol::SinowealthReceiver => false,
+        Protocol::SinowealthKeyboard | Protocol::LogitechG213 | Protocol::LogitechProKda => false,
         Protocol::RazerKeyboard(p) => p.linux,
         _ => true,
     }

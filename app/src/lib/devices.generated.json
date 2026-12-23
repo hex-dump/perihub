@@ -1623,6 +1623,11 @@
           "name": "wireless mouse 258a 002f",
           "kind": "mouse",
           "level": "read_only"
+        },
+        {
+          "name": "keyboard 258a 013b",
+          "kind": "keyboard",
+          "level": "read_only"
         }
       ]
     },
