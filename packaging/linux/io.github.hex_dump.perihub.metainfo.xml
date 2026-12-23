@@ -159,19 +159,31 @@
     <modalias>usb:v0B05p1846d*</modalias>
     <modalias>usb:v0B05p1847d*</modalias>
     <modalias>usb:v0B05p1877d*</modalias>
+    <modalias>usb:v0B05p1898d*</modalias>
+    <modalias>usb:v0B05p18A0d*</modalias>
+    <modalias>usb:v0B05p18B1d*</modalias>
     <modalias>usb:v0B05p18B4d*</modalias>
     <modalias>usb:v0B05p18CDd*</modalias>
+    <modalias>usb:v0B05p18DDd*</modalias>
     <modalias>usb:v0B05p18E1d*</modalias>
     <modalias>usb:v0B05p18E3d*</modalias>
     <modalias>usb:v0B05p18E5d*</modalias>
+    <modalias>usb:v0B05p1906d*</modalias>
+    <modalias>usb:v0B05p1908d*</modalias>
+    <modalias>usb:v0B05p1910d*</modalias>
     <modalias>usb:v0B05p1947d*</modalias>
     <modalias>usb:v0B05p1949d*</modalias>
+    <modalias>usb:v0B05p1956d*</modalias>
     <modalias>usb:v0B05p1958d*</modalias>
     <modalias>usb:v0B05p195Cd*</modalias>
     <modalias>usb:v0B05p195Ed*</modalias>
     <modalias>usb:v0B05p1960d*</modalias>
     <modalias>usb:v0B05p1977d*</modalias>
     <modalias>usb:v0B05p1979d*</modalias>
+    <modalias>usb:v0B05p197Bd*</modalias>
+    <modalias>usb:v0B05p197Dd*</modalias>
+    <modalias>usb:v0B05p197Fd*</modalias>
+    <modalias>usb:v0B05p19D2d*</modalias>
     <modalias>usb:v0B05p1A03d*</modalias>
     <modalias>usb:v0B05p1A18d*</modalias>
     <modalias>usb:v0B05p1A1Ad*</modalias>

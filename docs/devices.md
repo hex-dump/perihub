@@ -433,10 +433,11 @@ Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?tem
 
 ## ASUS
 
-🧪 Experimental: <!-- generated: count asus -->23<!-- end generated --> ASUS ROG and TUF mice, on their USB cable and through their own wireless
+🧪 Experimental: <!-- generated: count asus -->33<!-- end generated --> ASUS ROG and TUF mice, on their USB cable and through their own wireless
 receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
 [libratbag](https://github.com/libratbag/libratbag) (MIT), and is described in
-[protocols/asus-rog.md](protocols/asus-rog.md).
+[protocols/asus-rog.md](protocols/asus-rog.md). The mice libratbag does not have come from OpenRGB's list, with
+the figures of G-Helper (facts only, see the same page).
 
 - PeriHub reads the active profile, firmware, DPI levels, polling rate, button response, angle
   snapping, lighting and what each button does.
@@ -473,6 +474,16 @@ receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
 | ROG Strix Impact II Wireless | `0b05:1947`, `0b05:1949` | interface 0 | — |
 | ROG Strix Impact III | `0b05:1a88` | interface 0 | — |
 | ROG Strix Impact | `0b05:1847` | interface 2 | — |
+| ROG Gladius II Origin COD | `0b05:18b1` | interface 2 | — |
+| ROG Strix Impact II Electro Punk | `0b05:1956` | interface 0 | — |
+| ROG Strix Impact II Moonlight White | `0b05:19d2` | interface 0 | — |
+| ROG Gladius II Core | `0b05:18dd` | interface 0 | — |
+| ROG Gladius III | `0b05:197b` | interface 0 | LED brightness kept as it is |
+| ROG Gladius III Wireless | `0b05:197d`, `0b05:197f` | interface 0 | LED brightness kept as it is |
+| ROG Gladius II Wireless | `0b05:18a0` | interface 2 | — |
+| ROG Pugio II | `0b05:1906`, `0b05:1908` | interface 0 | — |
+| TUF Gaming M3 | `0b05:1910` | interface 1 | — |
+| TUF Gaming M5 | `0b05:1898` | interface 2 | — |
 | TUF Gaming M3 Gen II | `0b05:1a9b` | interface 2 | — |
 | TUF Gaming M4 Air | `0b05:1a03` | whole mouse | no lighting |
 | TUF Gaming Mini WL Mouse Miku | `0b05:1c56`, `0b05:1c57` | whole mouse | DPI shown, not changed (separate X and Y); LED brightness kept as it is |

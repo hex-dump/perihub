@@ -1,6 +1,7 @@
 //! ASUS ROG and TUF mice. The protocol is in `docs/protocols/asus-rog.md`. The table below comes
 //! from libratbag's `data/devices/asus-*.device` (MIT, see `THIRD-PARTY-NOTICES.md`), and each
-//! mouse's interface from OpenRGB's detector (a fact, no code). None has been tried with PeriHub.
+//! mouse's interface from OpenRGB's detector (a fact, no code); the mice libratbag has no file for take their figures
+//! from G-Helper's mouse models (GPL-3.0, facts only, no code). None has been tried with PeriHub.
 
 use std::time::Duration;
 
@@ -115,7 +116,8 @@ const fn with_buttons(mut p: Params, map: &'static [u8], map2: &'static [u8]) ->
     p
 }
 
-/// libratbag's ASUS mice, except the ROG Omni receiver and the mice that use it.
+/// libratbag's ASUS mice, except the ROG Omni receiver and the mice that use it, then the mice of OpenRGB's list that
+/// libratbag does not have, with G-Helper's figures.
 pub const MODELS: &[Model] = &[
     mouse(&[0x1816], "ROG GX860 Buzzard", None, params(3, 2, (100, 8200, 100), 0, 10, 0)),
     mouse(&[0x1958], "ROG Chakram Core", Some(0), params(3, 4, (100, 16000, 100), 3, 5, DOUBLE_DPI | STRIX_PROFILE)),
@@ -188,6 +190,28 @@ pub const MODELS: &[Model] = &[
     mouse(&[0x1947, 0x1949], "ROG Strix Impact II Wireless", Some(0), params(3, 4, (100, 16000, 100), 3, 8, 0)),
     mouse(&[0x1A88], "ROG Strix Impact III", Some(0), params(3, 4, (100, 12000, 50), 2, 8, LED_V2 | SETTINGS_V2)),
     mouse(&[0x1847], "ROG Strix Impact", Some(2), params(1, 2, (100, 5000, 100), 1, 6, 0)),
+    // From OpenRGB's ASUS mouse list (GPL-2.0, facts only: the ids, and the interface of the configuration collection)
+    // and G-Helper's mouse models (GPL-3.0, facts only: the number of DPI levels, profiles and lighting zones, the DPI
+    // range and step), see docs/protocols/asus-rog.md. libratbag has no file for them. None has been tried with PeriHub:
+    // experimental, like every ASUS mouse here.
+    //
+    // Editions of mice above: the same figures as the mouse they are an edition of (G-Helper makes each a copy of it).
+    mouse(&[0x18B1], "ROG Gladius II Origin COD", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
+    mouse(&[0x1956], "ROG Strix Impact II Electro Punk", Some(0), params(3, 4, (200, 6200, 100), 3, 8, 0)),
+    mouse(&[0x19D2], "ROG Strix Impact II Moonlight White", Some(0), params(3, 4, (200, 6200, 100), 3, 8, 0)),
+    // G-Helper makes the Gladius II Core a Strix Impact II with two lighting zones (logo and scroll wheel).
+    mouse(&[0x18DD], "ROG Gladius II Core", Some(0), params(3, 4, (200, 6200, 100), 2, 8, 0)),
+    // G-Helper's own figures. Its DPI step of 50 is libratbag's plain coding; its brightness goes to 100, which
+    // PeriHub keeps as it is (RAW_BRIGHTNESS). Cable-only Gladius III (197b); Gladius III Wireless on its cable (197d)
+    // and through its receiver (197f).
+    mouse(&[0x197B], "ROG Gladius III", Some(0), params(5, 4, (100, 26000, 50), 3, 8, RAW_BRIGHTNESS)),
+    mouse(&[0x197D, 0x197F], "ROG Gladius III Wireless", Some(0), params(5, 4, (100, 26000, 50), 3, 8, RAW_BRIGHTNESS)),
+    // G-Helper's figures with a DPI step of 100: it codes a level as (DPI - 100) / 100, which is libratbag's DOUBLE_DPI.
+    // On some mice that both describe, libratbag and G-Helper disagree on this; for these only G-Helper says it.
+    mouse(&[0x18A0], "ROG Gladius II Wireless", Some(2), params(1, 2, (100, 16000, 100), 2, 8, DOUBLE_DPI)),
+    mouse(&[0x1906, 0x1908], "ROG Pugio II", Some(0), params(3, 4, (100, 16000, 100), 3, 8, DOUBLE_DPI)),
+    mouse(&[0x1910], "TUF Gaming M3", Some(1), params(1, 4, (100, 7000, 100), 1, 8, DOUBLE_DPI)),
+    mouse(&[0x1898], "TUF Gaming M5", Some(2), params(3, 2, (100, 6200, 100), 1, 8, DOUBLE_DPI)),
     mouse(&[0x1A9B], "TUF Gaming M3 Gen II", Some(2), params(3, 4, (100, 8000, 100), 1, 8, 0)),
     mouse(&[0x1A03], "TUF Gaming M4 Air", None, params(3, 4, (100, 16000, 100), 0, 6, 0)),
     mouse(
