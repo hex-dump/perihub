@@ -214,7 +214,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | G Pro | `046d:c085`, `046d:c08c` | whole mouse | depends on its memory format |  |
 | G Pro Wireless | `046d:c088` | whole mouse | depends on its memory format | `4079` |
 | G Pro X Superlight | `046d:c094` | whole mouse | depends on its memory format | `4093` |
-| G102/G103/G203 | `046d:c084`, `046d:c092`, `046d:c09d`, `046d:c089` | whole mouse | depends on its memory format |  |
+| G102/G103/G203 | `046d:c084`, `046d:c092`, `046d:c09d` | whole mouse | depends on its memory format |  |
 | G302 | `046d:c07f` | whole mouse | depends on its memory format |  |
 | G303 | `046d:c080` | whole mouse | depends on its memory format |  |
 | G303 Shroud Edition | `046d:c097` | whole mouse | depends on its memory format | `409e` |

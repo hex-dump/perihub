@@ -244,20 +244,6 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
-      "name": "G102/G103/G203",
-      "kind": "mouse",
-      "level": "by_memory_format",
-      "page": "devices/logitech-g102-g103-g203.html",
-      "usb_ids": [
-        "046d:c089"
-      ],
-      "linux": {
-        "kind": "whole"
-      }
-    },
-    {
-      "family": "logitech-onboard",
-      "brand": "Logitech",
       "name": "G302",
       "kind": "mouse",
       "level": "by_memory_format",

@@ -3,8 +3,8 @@
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
     "models": 405,
-    "records": 438,
-    "usb_ids": 490,
+    "records": 437,
+    "usb_ids": 489,
     "brands": 17
   },
   "models": [
@@ -5168,7 +5168,6 @@
       "level": "by_memory_format",
       "ids": [
         "046d:c084",
-        "046d:c089",
         "046d:c092",
         "046d:c09d"
       ],
@@ -5176,26 +5175,6 @@
         {
           "usb_ids": [
             "046d:c084"
-          ],
-          "transports": [
-            "usb"
-          ],
-          "linux": {
-            "kind": "whole",
-            "open_by_default": true
-          },
-          "level": "by_memory_format",
-          "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "unknown",
-            "readback": "unknown",
-            "persistence_after_replug": "unknown",
-            "restore": "unknown"
-          }
-        },
-        {
-          "usb_ids": [
-            "046d:c089"
           ],
           "transports": [
             "usb"

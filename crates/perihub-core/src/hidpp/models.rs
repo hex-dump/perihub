@@ -70,9 +70,6 @@ pub const MODELS: &[MouseModel] = &[
     model(0xC084, "G102/G103/G203"),
     model(0xC092, "G102/G103/G203"),
     model(0xC09D, "G102/G103/G203"),
-    // Another G102 LIGHTSYNC id, from OpenMouse's device table (a fact only; AGPL, no code). Its level follows its
-    // memory format like the others.
-    model(0xC089, "G102/G103/G203"),
     model(0xC07F, "G302"),
     model(0xC080, "G303"),
     // Wireless id from a test report (issue #34); libratbag lists the cable id only.
@@ -96,7 +93,8 @@ pub const MODELS: &[MouseModel] = &[
     // Issue #207: the PRO X 2 (not the DEX) through a c54d receiver, format 7 as the two above. Its cable id was
     // not in the report, so it is known by its wireless id only until a report from a cable tells it.
     // Its cable id c09b: Solaar's device dump of this mouse ("PRO X 2 40A9.text", Model ID 40A9C09B0000, transport
-    // usbid C09B; GPL, a fact only) and OpenMouse's device table ("PRO X SUPERLIGHT 2", AGPL, a fact only).
+    // usbid C09B; GPL, a fact only) and the Linux kernel, which lists c09b as the "G Pro X Superlight 2" over USB
+    // (hid-logitech-hidpp; GPL, a fact only).
     wireless(0xC09B, 0x40A9, "PRO X 2"),
     // Issue #353: the G304 X LIGHTSPEED through a c547 receiver, profile format 7 as the three above, which
     // PeriHub only reads. Its device info (0x0003) gives both its wireless id 0x40BC and its cable id 0xC0A7.
