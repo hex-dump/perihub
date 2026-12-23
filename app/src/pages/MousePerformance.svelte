@@ -58,70 +58,42 @@
   // Logarithmic slider scale: more precision at low DPI, the values people actually use.
   const toSlider = (dpi: number) => Math.log(dpi / caps.min) / Math.log(caps.max / caps.min);
   const fromSlider = (x: number) => caps.min * Math.pow(caps.max / caps.min, x);
+  let picked = $state<number | null>(null);
+  const shown = $derived(Math.min(picked ?? activeLevel ?? settings.default_dpi_index, settings.dpi_levels.length - 1));
   onDestroy(() => preview.cancel());
 </script>
 
-<div class="sections">
-  <section class="section">
-    <div class="section-head">
-      <h2><Term term="dpi">{t("mouse.perf.dpiLevels")}</Term></h2>
-      <span class="muted small mono">{t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step })}</span>
-    </div>
-    <p class="muted small section-desc">
-      {t("mouse.perf.desc")}
-    </p>
-
-    <div class="dpi-head">
-      <span class="small muted">{t("mouse.perf.stage")}</span>
-      <span class="small muted">{t("mouse.perf.dpi")}</span>
-      <span></span>
-      <span class="small muted center">{t("mouse.perf.default")}</span>
-      <span class="small muted center"><Term term="sniper">{t("mouse.perf.sniper")}</Term></span>
-      <span></span>
-    </div>
-    <div class="dpi-list">
-      {#each settings.dpi_levels as dpi, i (i)}
-        <div class="dpi-row" class:current={i === activeLevel}>
-          <span class="level" class:current={i === activeLevel}>
-            <strong>{i + 1}</strong>
-            {#if i === activeLevel}<span class="small">{t("mouse.perf.now")}</span>{/if}
-          </span>
-          <input
-            type="number"
-            class="mono"
-            min={caps.min}
-            max={caps.max}
-            step={caps.step || 1}
-            value={dpi}
-            onchange={(e) => setLevel(i, Number((e.target as HTMLInputElement).value))}
-          />
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.001"
-            value={toSlider(dpi)}
-            oninput={(e) => setLevel(i, fromSlider(Number((e.target as HTMLInputElement).value)))}
-          />
-          <input class="center" type="radio" name="default-dpi" checked={settings.default_dpi_index === i}
-            onchange={() => (settings.default_dpi_index = i)} />
-          <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
-            disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
-        </div>
-      {/each}
-    </div>
-    <div class="add-row">
-      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
-      <span class="muted small">{t("mouse.perf.pollingSub")}</span>
-    </div>
-    <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
+<section>
+  <h2><Term term="dpi">DPI</Term></h2>
+  <div class="levels">
+    {#each settings.dpi_levels as dpi, i (i)}
+      <button class="level mono" class:on={i === shown} aria-pressed={i === shown} onclick={() => (picked = i)}>
+        {dpi}
+        <span>{i === settings.default_dpi_index ? "●" : i === settings.shift_dpi_index && info.onboard.has_dpi_shift ? "◎" : ""}</span>
+      </button>
+    {/each}
+    {#if settings.dpi_levels.length < MAX_LEVELS}
+      <button class="level" onclick={addLevel} aria-label={t("mouse.perf.add")} title={t("mouse.perf.add")}>+</button>
+    {/if}
+  </div>
+  <div class="tune">
+    <input type="range" min="0" max="1" step="0.001" aria-label="DPI" value={toSlider(settings.dpi_levels[shown])}
+      oninput={(e) => setLevel(shown, fromSlider(Number((e.target as HTMLInputElement).value)))} />
+    <input type="number" class="mono" aria-label="DPI" min={caps.min} max={caps.max} step={caps.step || 1} value={settings.dpi_levels[shown]}
+      onchange={(e) => setLevel(shown, Number((e.target as HTMLInputElement).value))} />
+  </div>
+  <div class="roles small">
+    <label><input type="radio" name="default-dpi" checked={settings.default_dpi_index === shown} onchange={() => (settings.default_dpi_index = shown)} />
+      {t("mouse.perf.default")} <span class="mark">●</span></label>
+    {#if info.onboard.has_dpi_shift}
+      <label><input type="radio" name="shift-dpi" checked={settings.shift_dpi_index === shown} onchange={() => (settings.shift_dpi_index = shown)} />
+        {t("mouse.perf.sniper")} <span class="mark">◎</span></label>
+    {/if}
+    <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(shown)} aria-label={t("mouse.perf.remove")} title={t("mouse.perf.remove")}>✕</button>
+  </div>
+</section>
+<section>
+  <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
     {#if typeof info.bluetooth === "number"}
       <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
     {/if}
@@ -139,111 +111,22 @@
         {#if settings.report_rate_hz}{t("mouse.perf.pollingUses", { hz: settings.report_rate_hz })}{/if}
       </div>
     {/if}
-  </section>
-</div>
+</section>
 
 <style>
-  .sections {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .section {
-    padding: 16px 0;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .section:first-child {
-    padding-top: 0;
-  }
-
-  .section:last-child {
-    border-bottom: none;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .section-desc {
-    margin-bottom: 4px;
-  }
-
-  .mono {
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .dpi-head,
-  .dpi-row {
-    display: grid;
-    /* The slider takes what is left: with a plain 1fr its own minimum width pushed the radio buttons and the
-       remove button out of the row, away from their headings. */
-    grid-template-columns: 48px 88px minmax(60px, 1fr) 56px 56px 28px;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .dpi-head {
-    padding: 0 12px;
-  }
-
-  .dpi-list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .dpi-row {
-    padding: 8px 12px;
-    border-top: 1px solid var(--line);
-  }
-
-  .dpi-row.current {
-    background: var(--selection);
-  }
-
-  .level {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-  }
-
-  .level.current {
-    flex-wrap: wrap;
-    gap: 0 4px;
-    line-height: 1.15;
-    color: var(--accent);
-  }
-
-  .level.current .small { white-space: nowrap; font-size: 11px; }
-
-  .dpi-row input[type="number"] {
-    width: 100%;
-    text-align: right;
-  }
-
-  .dpi-row input[type="range"] {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .center {
-    justify-self: center;
-    text-align: center;
-  }
-
-  .add-row {
-    margin-top: 4px;
-  }
-
-  .segmented {
-    align-self: flex-start;
-  }
+  .mono { font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .levels { display: flex; gap: 4px; }
+  .level { flex: 1; min-width: 0; padding: 7px 0 3px; font-size: 13px; line-height: 1.2; }
+  .level span { display: block; height: 14px; font-size: 10px; color: var(--accent-2); }
+  .level.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .level.on span { color: inherit; }
+  .tune { display: flex; align-items: center; gap: 12px; }
+  .tune input[type="range"] { flex: 1; min-width: 0; }
+  .tune input[type="number"] { width: 84px; text-align: right; }
+  .roles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .roles label { display: flex; align-items: center; gap: 6px; }
+  .roles .ghost { margin-left: auto; padding: 3px 8px; }
+  .mark { color: var(--accent-2); font-size: 10px; }
+  .segmented { align-self: stretch; }
+  .segmented button { flex: 1; padding-inline: 4px; }
 </style>

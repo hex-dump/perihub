@@ -167,6 +167,7 @@ describe("pending previews", () => {
     await open();
     await changeFirstLevel(1000);
 
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Make active" }));
     await wait(PREVIEW_WAIT);
 
@@ -484,7 +485,8 @@ describe("enabling and disabling profiles", () => {
   it("puts the box back when the mouse refuses the change", async () => {
     api.setProfileEnabled.mockRejectedValue("at least one profile must stay enabled");
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
     await wait(0);
@@ -500,10 +502,11 @@ describe("enabling and disabling profiles", () => {
       return next;
     });
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     await fireEvent.click(box);
     await wait(0);
-    expect((screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1].checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement).checked).toBe(false);
   });
 });
 
