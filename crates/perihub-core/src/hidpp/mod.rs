@@ -560,6 +560,11 @@ pub struct FeatureEntry {
     pub version: u8,
 }
 
+impl FeatureEntry {
+    /// The bit of [`FeatureEntry::kind`] that marks a hidden feature.
+    pub const HIDDEN: u8 = 0x40;
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BatteryState {
