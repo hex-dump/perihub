@@ -5,7 +5,7 @@ alternativa-g-hub.html
 Alternativa a G HUB per Windows e Linux | PeriHub
 
 @description g-hub-alternative.html
-Alternativa open source a G HUB per Windows e Linux: DPI, tasti, illuminazione e macro sui mouse Logitech G, salvati nel mouse. Senza account.
+Imposta DPI e rimappa i tasti sul Logitech G502 HERO senza G HUB: PeriHub salva il profilo nel mouse. Gratis e open source per Windows e Linux.
 
 @slug razer-synapse-alternative.html
 alternativa-razer-synapse.html
@@ -14,7 +14,7 @@ alternativa-razer-synapse.html
 Alternativa a Razer Synapse per Windows e Linux | PeriHub
 
 @description razer-synapse-alternative.html
-Alternativa open source a Razer Synapse per Windows e Linux: {razer_mice} mouse e {razer_keyboards} tastiere riconosciuti, quasi tutti sperimentali o in sola lettura.
+Cambia e ripristina i DPI del DeathAdder V3 Pro senza Razer Synapse su Windows, cablato o wireless. Non è verificato se restano dopo la riconnessione.
 
 @slug steelseries-gg-alternative.html
 alternativa-steelseries-gg.html
@@ -23,7 +23,7 @@ alternativa-steelseries-gg.html
 Alternativa a SteelSeries GG per Windows e Linux | PeriHub
 
 @description steelseries-gg-alternative.html
-Alternativa open source a SteelSeries GG per Windows e Linux: illuminazione, rimappatura dei tasti e macro della Apex 3 TKL, testate. Senza account.
+Rimappa i tasti e imposta le luci della SteelSeries Apex 3 TKL senza GG. Le mappature restano sulla tastiera; PeriHub riapplica i colori alla riconnessione.
 
 @slug corsair-icue-alternative.html
 alternativa-corsair-icue.html
@@ -32,7 +32,7 @@ alternativa-corsair-icue.html
 Alternativa a Corsair iCUE per Windows e Linux | PeriHub
 
 @description corsair-icue-alternative.html
-PeriHub / iCUE · Modifica i DPI dello SCIMITAR RGB, leggi quelli dell’HARPOON RGB cablato o prova un colore sullo SCIMITAR ELITE WIRELESS SE.
+Trova il tuo mouse o tastiera Corsair. Confronta modifica DPI su SCIMITAR RGB, sola lettura su HARPOON RGB e luci wireless prima di sostituire iCUE.
 
 @slug logitech-gaming-software-alternative.html
 alternativa-logitech-gaming-software.html
@@ -41,7 +41,7 @@ alternativa-logitech-gaming-software.html
 Alternativa a Logitech Gaming Software per mouse G | PeriHub
 
 @description logitech-gaming-software-alternative.html
-Hai perso Logitech Gaming Software? PeriHub legge i vecchi G9, G500 e G700, cambia i DPI di G500s e G700s e gestisce i mouse G recenti. Gratis, senza account.
+Senza Logitech Gaming Software? PeriHub legge i vecchi G9, G500 e G700, cambia DPI a G500s e G700s e gestisce mouse G recenti. Gratis, senza account.
 
 @switch
 Lingua
@@ -280,8 +280,8 @@ La pagina di un mouse Razer sperimentale (valori di esempio)
 @f7a1be67 What works, at your own risk
 Cosa funziona, a proprio rischio
 
-@0a43a62e Mice (79)
-Mouse (79)
+@3fa97ea5 Mice (%%RAZER_MICE%%)
+Mouse (%%RAZER_MICE%%)
 
 @486e345c Read on their USB cable, with the batter
 Letti tramite il cavo USB, con la batteria su 31 che ne hanno una. DPI, frequenza di polling (fino a 8000 Hz su quelli che arrivano a tanto) e luminosità delle luci si possono salvare nel mouse. Il Viper V3 Pro e il Pro SE, il DeathAdder V3 Pro e il DeathAdder V3 HyperSpeed funzionano anche attraverso il loro dongle.
@@ -292,8 +292,8 @@ Un colore
 @bd880616 On 27 mice one colour can be sent withou
 Su 27 mouse si può inviare un colore senza salvarlo, con un avviso che non si può né verificare né annullare. Gli effetti di luce non vengono mai memorizzati, perché il mouse non può rileggerli.
 
-@7152a68a Keyboards (69)
-Tastiere (69)
+@be015028 Keyboards (%%RAZER_KEYBOARDS%%)
+Tastiere (%%RAZER_KEYBOARDS%%)
 
 @e1e52abd Read only, on Windows: firmware, layout,
 Sola lettura, su Windows: firmware, layout, luminosità della retroilluminazione, modalità gioco e batteria. Le famiglie BlackWidow V3 e V4, la Huntsman, la Ornata V3 e la Cynosa V2 sono sperimentali (luminosità, modalità gioco, luce delle macro, effetti e un colore, dai dati di OpenRazer), su Windows; la BlackWidow V4 Mini HyperSpeed è per ora l'unica tastiera Razer che PeriHub apre su Linux.
@@ -427,8 +427,8 @@ PeriHub mostra un Corsair M65 RGB ULTRA sperimentale: cosa ha letto e l'illumina
 @52222886 The page of an experimental Corsair mous
 La pagina di un mouse Corsair sperimentale (valori di esempio)
 
-@00249c6e SCIMITAR RGB passed onboard DPI write, res
-SCIMITAR RGB ha superato la scrittura dei DPI in memoria, il ripristino e l’annullamento temporizzato su Windows (issue #320). La persistenza dopo la riconnessione non è stata provata.
+@a13c404c SCIMITAR RGB passed onboard DPI write, r
+SCIMITAR RGB ha superato la scrittura dei DPI in memoria, il ripristino e l’annullamento temporizzato su Windows (<a href="%%ROOT%%field-reports.html#scimitar">report sul campo (in inglese)</a>, issue #320). La persistenza dopo la riconnessione non è stata provata.
 
 @4ba83c42 Corsair support is written from the protoc
 Il supporto Corsair è scritto a partire dal protocollo descritto in <a href="https://github.com/ckb-next/ckb-next">ckb-next</a> e <a href="https://github.com/jurkovic-nikola/OpenLinkHub">OpenLinkHub</a>, con parole proprie di PeriHub e senza copiare codice.
@@ -755,8 +755,8 @@ Il Naga Trinity nella <a href="https://github.com/hex-dump/perihub/issues/163">i
 @60b271e1 Razer support comes from facts in OpenRaze
 Il supporto Razer nasce dai dati di <a href="https://github.com/openrazer/openrazer">OpenRazer</a>, senza copiare codice. I modelli supportati sopra sono stati poi confermati dai proprietari.
 
-@3e929ac5 Five model entries are confirmed: Naga Tri
-Cinque voci di modello sono confermate: Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) e DeathAdder V3 Pro (cavo e wireless). Gli altri dispositivi Razer restano sperimentali o in sola lettura.
+@ae355b3b Owners confirmed specific settings on Naga
+I proprietari hanno verificato singole impostazioni su Naga Trinity, DeathAdder Chroma, DeathAdder Essential (2021) e DeathAdder V3 Pro (via cavo e wireless). Sul Tartarus V2 è stata verificata solo la luminosità su Windows. Il dispositivo ha rifiutato le modifiche alla modalità gioco e alla spia delle macro.
 
 
 @886f2015 The DeathAdder Essential (2021) and both D
@@ -782,6 +782,12 @@ Strumenti
 
 @9c4051d3 Mouse polling rate tester
 <a href="%%ROOT%%mouse-polling-rate-tester.html">Test polling rate mouse (EN)</a>
+
+@c28ad46e Field reports
+<a href="%%ROOT%%field-reports.html">Report sul campo (EN)</a>
+
+@44e499e6 Owner results for G305 reconnecting an
+Risultati degli utenti per la riconnessione del G305 e il salvataggio Bluetooth del G604: <a href="%%ROOT%%field-reports.html">report sui profili mouse (in inglese)</a>.
 
 @b00f88e3 Windows only shows a generic mouse n
 Windows mostra solo un nome generico per il mouse? <a href="%%ROOT%%usb-id-lookup.html">Cerca l’ID hardware (in inglese)</a>.

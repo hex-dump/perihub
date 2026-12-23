@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <!--include head-->
+%%JSON_LD%%
 </head>
 <body>
   <!--include header-->
@@ -40,14 +41,14 @@
             <li>A manual restore brought it back to <b>800 DPI</b>.</li>
             <li>Timed undo also restored <b>800 DPI</b>.</li>
           </ol>
-          <p>The result covers this Windows setup and memory format. On another G305, check the reported format before saving.</p>
+          <p>The result covers this Windows setup and memory format. On another G305, check the reported format before saving. If Windows shows only a generic name, start with the <a href="%%ROOT%%usb-id-lookup.html">USB ID lookup</a>.</p>
           <p><a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Read the five checks</a> · <a href="%%ROOT%%devices/logitech-g305.html#setup">G305 setup</a></p>
         </section>
 
         <section id="g604">
           <h2>G604 · Could the owner save over Bluetooth?</h2>
           <p>The owner connected a G604 to Windows without its LIGHTSPEED receiver. In a single PeriHub 0.13.0 session the mouse accepted <b>72 of 72 writes</b>. The owner confirmed that the settings took effect.</p>
-          <p>Bluetooth still limited the mouse to about 133 Hz, even with 1000 Hz selected in the profile. The test did not cover enabling or disabling profiles. Bluetooth saves still use the experimental safeguards.</p>
+          <p>Bluetooth still limited the mouse to about 133 Hz, even with 1000 Hz selected in the profile. You can check browser event rate with the <a href="%%ROOT%%mouse-polling-rate-tester.html">polling rate tester</a> as an estimate, not a USB measurement. The test did not cover enabling or disabling profiles. Bluetooth saves still use the experimental safeguards.</p>
           <p><a href="https://github.com/hex-dump/perihub/issues/43#issuecomment-7659498595">Read the Bluetooth findings</a> · <a href="%%ROOT%%devices/logitech-g604.html#setup">G604 setup</a></p>
         </section>
 
