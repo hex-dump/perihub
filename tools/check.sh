@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Local mirror of .github/workflows/ci.yml: run it before pushing, so GitHub CI has nothing left to find.
-# It runs every step (no stop at the first failure), so one run shows every problem, then exits non-zero.
+# It runs every step (no stop at the first failure), so one run shows every problem, then exits non-zero. The
+# frontend and the tools tests run beside the cargo steps; their output is printed at the end.
 #   tools/check.sh              steps for what differs from origin/main
 #   tools/check.sh --all        every step, whatever changed
 #   tools/check.sh --no-frontend  skip npm
@@ -27,7 +28,7 @@ run_generated=1
 if [ "$all" -eq 0 ] && git rev-parse --verify -q origin/main > /dev/null; then
     changed=$( { git diff --name-only origin/main; git ls-files --others --exclude-standard; } | sort -u)
     if [ -n "$changed" ]; then
-        echo "$changed" | grep -E '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/workflows/ci\.yml$)' > /dev/null || run_rust=0
+        echo "$changed" | grep -E '^(Cargo\.(toml|lock)|rustfmt\.toml|\.cargo/|crates/|app/src-tauri/|packaging/|docs/protocols/|\.github/actions/|\.github/workflows/ci\.yml$)' > /dev/null || run_rust=0
         echo "$changed" | grep -v '^app/src-tauri/' | grep -E '^(app/|\.github/workflows/ci\.yml$)' > /dev/null || run_frontend=0
         echo "$changed" | grep -E '^(Cargo\.(toml|lock)$|crates/|README\.md$|docs/devices\.md$|site/(index\.html|devices\.json|catalog-index\.json)$|app/src/lib/devices\.generated\.json$|app/preview/catalog\.generated\.ts$|packaging/linux/(70-perihub\.rules|io\.github\.hex_dump\.perihub\.metainfo\.xml)$|\.github/workflows/ci\.yml$)' > /dev/null || run_generated=0
     fi
@@ -52,6 +53,40 @@ step() {
     fi
 }
 
+# beside NAME CMD...: like step, in the background; finish_beside waits for them and prints what they said.
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+beside_names=()
+beside_pids=()
+beside() {
+    local name=$1 log="$logs/${#beside_names[@]}"; shift
+    echo; echo "==> $name (in the background)"
+    (
+        start=$SECONDS rc=0
+        "$@" > "$log" 2>&1 || rc=$?
+        echo "$((SECONDS - start))" > "$log.time"
+        exit "$rc"
+    ) &
+    beside_names+=("$name")
+    beside_pids+=($!)
+}
+
+finish_beside() {
+    local i rc
+    for i in "${!beside_names[@]}"; do
+        rc=0
+        wait "${beside_pids[$i]}" || rc=$?
+        echo; echo "==> ${beside_names[$i]}"
+        cat "$logs/$i"
+        if [ "$rc" -eq 0 ]; then
+            summary+=("ok       $(cat "$logs/$i.time")s  ${beside_names[$i]}")
+        else
+            summary+=("FAILED   $(cat "$logs/$i.time" 2> /dev/null || echo '?')s  ${beside_names[$i]}")
+            failed+=("${beside_names[$i]}")
+        fi
+    done
+}
+
 skip() {
     echo; echo "==> $1: skipped ($2)"
     summary+=("skipped  -     $1 ($2)")
@@ -68,8 +103,19 @@ frontend_steps() {
     if [ ! -d app/node_modules ] || [ app/package-lock.json -nt app/node_modules ]; then
         (cd app && npm ci) || return 1
     fi
-    (cd app && npm run check && npm test && npm run build)
+    # Not into app/dist, which the cargo steps read at the same time.
+    (cd app && npm run check && npm test && npm run build -- --outDir "$logs/dist" --emptyOutDir)
 }
+
+if [ "$run_frontend" -eq 1 ]; then
+    beside "frontend (npm ci/check/test/build)" frontend_steps
+else
+    skip "frontend" "nothing under app/ changed or --no-frontend, use --all"
+fi
+beside "tools tests" python3 -I -m unittest discover -s tools -p "test_*.py"
+
+# Many tests only wait for a timeout: more of them at once than there are cores, as in ci.yml.
+export RUST_TEST_THREADS="${RUST_TEST_THREADS:-$(($(nproc) * 2 > 16 ? $(nproc) * 2 : 16))}"
 
 if [ "$run_rust" -eq 1 ]; then
     # Tauri's generate_context! expects frontendDist (app/dist) to exist when compiling app/src-tauri.
@@ -97,13 +143,7 @@ else
 fi
 
 step "CHANGELOG lint" python3 tools/release.py lint
-step "tools tests" python3 -I -m unittest discover -s tools -p "test_*.py"
-
-if [ "$run_frontend" -eq 1 ]; then
-    step "frontend (npm ci/check/test/build)" frontend_steps
-else
-    skip "frontend" "nothing under app/ changed or --no-frontend, use --all"
-fi
+finish_beside
 
 echo; echo "==> Summary"
 printf '%s\n' "${summary[@]}"

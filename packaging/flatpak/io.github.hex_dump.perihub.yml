@@ -61,7 +61,8 @@ modules:
           - packaging/flatpak/shared-modules
     build-commands:
       - npm ci --prefix app
-      - npm run --prefix app tauri build -- --no-bundle -- --locked
+      # A test build (build-local.sh leaves .perihub-build) skips the link-time optimisation, as test-build.yml does.
+      - if [ -e .perihub-build ]; then export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16; fi; npm run --prefix app tauri build -- --no-bundle -- --locked
       - install -Dm755 target/release/perihub /app/bin/perihub
       - install -Dm644 -t /app/share/applications packaging/linux/io.github.hex_dump.perihub.desktop
       - install -Dm644 -t /app/share/metainfo packaging/linux/io.github.hex_dump.perihub.metainfo.xml
