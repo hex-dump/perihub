@@ -310,6 +310,9 @@ function smartShiftText(s: { free_spin: boolean; threshold: number }): string {
   return s.threshold === 255 ? "ratchet, always" : `ratchet, free spin past ${s.threshold}`;
 }
 
+/** What F1–F12 do without Fn, in words. */
+const fnKeysText = (mediaFirst: boolean) => (mediaFirst ? "media actions first" : "standard F keys first");
+
 /** What PeriHub sets on the wheels and buttons at every connection, in words. */
 export function wantedControlsText(w: ControlsWanted | undefined): string {
   if (!w) return "none";
@@ -318,6 +321,8 @@ export function wantedControlsText(w: ControlsWanted | undefined): string {
   if (w.high_resolution !== null) parts.push(`high resolution ${w.high_resolution ? "on" : "off"}`);
   if (w.wheel_inverted !== null) parts.push(`wheel ${w.wheel_inverted ? "inverted" : "not inverted"}`);
   if (w.thumb_inverted !== null) parts.push(`thumb wheel ${w.thumb_inverted ? "inverted" : "not inverted"}`);
+  if ((w.hires_scrolling ?? null) !== null) parts.push(`high-resolution scrolling ${w.hires_scrolling ? "on" : "off"}`);
+  if ((w.fn_media_first ?? null) !== null) parts.push(`F1-F12 ${fnKeysText(w.fn_media_first!)}`);
   if (w.actions?.length) parts.push(`${w.actions.length} software button rule${w.actions.length === 1 ? "" : "s"} (${w.actions.filter(r => r.gesture).length} gesture, ${w.actions.filter(r => r.app).length} app-specific, ${w.actions.filter(r => r.control === 0x2150).length} thumb wheel)`);
   for (const r of w.remaps) parts.push(`${cidText(r.control)} does ${cidText(r.to)}`);
   return parts.join(", ") || "none";
@@ -339,6 +344,14 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
   if (c.thumbwheel) {
     lines.push(`Thumb wheel (0x2150): ${c.thumbwheel.inverted ? "inverted" : "not inverted"}${c.thumbwheel.diverted ? ", diverted to a program" : ""}`);
   }
+  if ((c.hires_scrolling ?? null) !== null) lines.push(`High-resolution scrolling (0x2120): ${c.hires_scrolling ? "on" : "off"}`);
+  if (c.fn_swap) {
+    const f = c.fn_swap;
+    const computer = (f.host ?? null) === null ? "" : `, for computer ${f.host === 0xff ? "ff (the current one)" : f.host! + 1}`;
+    const original = saved?.fn_original ?? null;
+    const before = original === null ? "" : `; before PeriHub changed it: ${fnKeysText(original)}`;
+    lines.push(`F1-F12 (0x${f.feature.toString(16)}${computer}): ${fnKeysText(f.media_first)}${before}`);
+  }
   if (c.controls.length) {
     const text = c.controls.map((k) => {
       const remapped = k.mapped_to !== k.cid ? ` does ${cidText(k.mapped_to)}` : "";
@@ -350,6 +363,8 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
   }
   lines.push(`Wheels and buttons set by PeriHub at every connection: ${wantedControlsText(saved)}`);
   if (saved?.actions?.length) lines.push("Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.");
+  const unread = [...c.read_errors, ...(c.office_errors ?? [])];
+  if (unread.length) lines.push(`Wheels, buttons and F keys not read: ${unread.join("; ")}`);
   if (c.replies.length) lines.push(`Wheel and button replies: ${c.replies.join("; ")}`);
   return lines;
 }

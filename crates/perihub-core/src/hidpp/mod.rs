@@ -82,6 +82,12 @@ pub mod feature {
     /// SmartShift, newer version: the same settings, read with function 1 and set with function 2.
     pub const SMART_SHIFT_ENHANCED: u16 = 0x2111;
     pub const HIRES_WHEEL: u16 = 0x2121;
+    /// The older high-resolution scrolling switch of office mice (on or off).
+    pub const HIRES_SCROLLING: u16 = 0x2120;
+    /// The Fn key swap of office keyboards (F1–F12 first or media keys first).
+    pub const FN_INVERSION: u16 = 0x40A0;
+    pub const NEW_FN_INVERSION: u16 = 0x40A2;
+    pub const K375S_FN_INVERSION: u16 = 0x40A3;
     pub const THUMBWHEEL: u16 = 0x2150;
     /// The wheel of older office mice: what kind it is, its ratchets and lines. Only read.
     pub const VERTICAL_SCROLLING: u16 = 0x2100;
@@ -146,6 +152,10 @@ const ALLOWED_FEATURES: &[u16] = &[
     feature::SMART_SHIFT_ENHANCED,
     feature::HIRES_WHEEL,
     feature::THUMBWHEEL,
+    feature::HIRES_SCROLLING,
+    feature::FN_INVERSION,
+    feature::NEW_FN_INVERSION,
+    feature::K375S_FN_INVERSION,
     feature::VERTICAL_SCROLLING,
     feature::MOUSE_POINTER,
 ];
@@ -226,6 +236,12 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 0),
     (feature::REPROG_CONTROLS_V4, 1),
     (feature::REPROG_CONTROLS_V4, 2),
+    // The older high-resolution scrolling switch and the Fn key swap of the office devices: function 0 reads them
+    // (0x40A3 asks with the number of the computer).
+    (feature::HIRES_SCROLLING, 0),
+    (feature::FN_INVERSION, 0),
+    (feature::NEW_FN_INVERSION, 0),
+    (feature::K375S_FN_INVERSION, 0),
     // Function 0 of the older office mice's wheel and pointer (docs/protocols/logitech-mouse-controls.md).
     (feature::VERTICAL_SCROLLING, 0),
     (feature::MOUSE_POINTER, 0),
