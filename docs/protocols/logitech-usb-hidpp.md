@@ -107,7 +107,8 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
 
-**The G815 is the one exception** (`DirectModel::drive`, issue #212): it is read first with these reads, and then
+**The G815 and the G515 LS TKL are the exceptions** (`DirectModel::drive`, issues #212 and #451; the G515 LS TKL gets
+on its cable what it already gets behind its receiver, issue #253): each is read first with these reads, and then
 gets what a G915 behind its receiver gets, as experimental: the lights in host mode and the G, M and MR keys (see
 [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). The connection opens
 read-only, and only the Host access of a keyboard whose features allow it lifts that, after the No warranty box.
