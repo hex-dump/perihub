@@ -556,6 +556,11 @@ interface numbers), described in its own words in `docs/protocols`, and wrote it
 was copied.
 
 - [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: USB ids
+  and figures only: the Logitech G102 LIGHTSYNC id `046d:c089` and the PRO X SUPERLIGHT 2 cable id `046d:c09b`, the ASUS
+  ROG Gladius III Wireless AimPoint (`0b05:1a70`, `1a72`) and ROG Harpe Ace Mini (`0b05:1b63`) with their DPI ranges and
+  number of profiles, and the list of Razer wireless mice it drives, which were then added through OpenRazer's facts and
+  `tools/auto-add.json`. No code was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Apex 8-zone lighting
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and

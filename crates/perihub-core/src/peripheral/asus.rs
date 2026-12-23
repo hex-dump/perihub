@@ -150,6 +150,13 @@ pub const MODELS: &[Model] = &[
     mouse(&[0x1877], "ROG Gladius II Origin", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
     mouse(&[0x18CD], "ROG Gladius II Origin PNK LTD", Some(2), params(3, 2, (100, 12000, 100), 3, 8, DOUBLE_DPI)),
     mouse(&[0x1A92], "ROG Harpe Wireless", None, params(5, 4, (100, 36000, 50), 1, 5, 0)),
+    // From OpenMouse's ASUS table (mouse-protocol, AGPL-3.0: ids and figures only, no code): the ROG Gladius III
+    // Wireless AimPoint (P711, cable 1a70, 2.4 GHz 1a72), which OpenMouse drives like the Harpe Ace Aim Lab with one
+    // zone, given here the figures of the Keris Wireless AimPoint of the same generation; and the ROG Harpe Ace Mini
+    // on its cable (1b63, up to 42000 DPI; its Omni receiver id is left out like the other Omni mice). Not tried with
+    // PeriHub: experimental, like every ASUS mouse here.
+    mouse(&[0x1A70, 0x1A72], "ROG Gladius III Wireless AimPoint", Some(0), params(5, 4, (100, 36000, 50), 1, 7, 0)),
+    mouse(&[0x1B63], "ROG Harpe Ace Mini", None, params(5, 4, (100, 42000, 50), 1, 5, 0)),
     mouse(&[0x195C], "ROG Keris", Some(0), params(3, 4, (100, 16000, 100), 2, 8, DOUBLE_DPI)),
     mouse(&[0x1A66, 0x1A68], "ROG Keris Wireless AimPoint", Some(0), params(5, 4, (100, 36000, 50), 1, 7, 0)),
     mouse(&[0x195E, 0x1960], "ROG Keris Wireless", Some(0), params(3, 4, (100, 16000, 100), 2, 8, DOUBLE_DPI)),
