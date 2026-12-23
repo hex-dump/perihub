@@ -1070,12 +1070,22 @@
           "level": "experimental"
         },
         {
+          "name": "Lancehead Wireless (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Lancehead Wireless (Wired)",
           "kind": "mouse",
           "level": "experimental"
         },
         {
           "name": "DeathAdder Essential (White Edition)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba Wireless (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1131,6 +1141,11 @@
         },
         {
           "name": "Basilisk Ultimate",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk Ultimate (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },

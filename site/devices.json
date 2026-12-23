@@ -3648,6 +3648,22 @@
     {
       "family": "razer",
       "brand": "Razer",
+      "name": "Lancehead Wireless (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-lancehead-wireless-wireless.html",
+      "usb_ids": [
+        "1532:006f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
       "name": "Lancehead Wireless (Wired)",
       "kind": "mouse",
       "level": "experimental",
@@ -3676,6 +3692,22 @@
         "interface": 0
       },
       "note": "DPI up to 6400, polling rate; brightness of logo and scroll wheel"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Mamba Wireless (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-mamba-wireless-wireless.html",
+      "usb_ids": [
+        "1532:0072"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 16000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown"
     },
     {
       "family": "razer",
@@ -3846,6 +3878,22 @@
       "page": "devices/razer-basilisk-ultimate.html",
       "usb_ids": [
         "1532:0086"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "DPI up to 20000, polling rate shown; brightness of logo, scroll wheel, left side and right side; one colour, not saved; battery shown"
+    },
+    {
+      "family": "razer",
+      "brand": "Razer",
+      "name": "Basilisk Ultimate (Wireless)",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/razer-basilisk-ultimate-wireless.html",
+      "usb_ids": [
+        "1532:0088"
       ],
       "linux": {
         "kind": "interface",

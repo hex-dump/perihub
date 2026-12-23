@@ -555,10 +555,14 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006b", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder Essential
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead Wireless (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Lancehead Wireless (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0070", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder Essential (White Edition)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0071", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Wireless (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0072", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Mamba Wireless (Wired)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0073", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Viper
@@ -581,6 +585,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0084", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0085", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Basilisk Ultimate
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0086", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk Ultimate (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0088", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Viper Mini
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="008a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer DeathAdder V2 Mini

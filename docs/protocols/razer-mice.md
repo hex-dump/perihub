@@ -78,6 +78,11 @@ unless the user keeps the change.
   use the commands of the mouse on its cable, and the wait OpenRazer gives them (59.9 ms for the Viper V3 Pro, 31 ms
   for the others). The HyperPolling Wireless Dongle (`1532:00b3`) is left out: it pairs with different mice, so
   the DPI limit of what is behind it is not known.
+  Three more such dongles, which OpenRGB lists and OpenRazer documents as the mouse's own receiver, are on the allow
+  list `tools/auto-add.json`: the Lancehead Wireless (`1532:006f`), Mamba Wireless (`0072`) and Basilisk Ultimate
+  (`0088`) receivers, with OpenRazer's facts for them at the same commit. Not tried with PeriHub.
+  Razer ids that OpenRGB lists but OpenRazer does not (the BlackWidow V4 Pro 75% `02b3`/`02b4`, the Mamba Hyperflux
+  `0069`, the Naga Classic `0093`) are left out: PeriHub's Razer tables are made from OpenRazer's facts only.
 - Mice whose DPI or polling rate OpenRazer reads with another command (a one-byte DPI, the 8000 Hz polling of newer
   mice): shown where PeriHub can read them, not changed.
 - DPI stages, lighting effects other than one colour, buttons and battery.
