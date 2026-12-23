@@ -287,12 +287,12 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech devices on their own connection
 
-👁 Read-only (🧪 experimental for the G815 and the G515 LS TKL, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, the G515 LS TKL and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
-([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Nobody has tried PeriHub on one yet.
+([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Owners have sent reports of what PeriHub reads on some of them; no change has been tried yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815 and the G515 LS TKL): the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL and the G915 X): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): it was read this way until it got a page of its own, below ([Logitech PRO K/DA](#logitech-pro-kda)).
@@ -311,6 +311,12 @@ offered, and the connection refuses anything but reads. The test report has ever
   lights driven behind its LIGHTSPEED receiver ([issue #253](https://github.com/hex-dump/perihub/issues/253)), by the
   features it lists, and gets the same on its cable, behind the **No warranty** box. No report from its cable yet: kept
   closed on Linux until a descriptor shows what interface 1 carries.
+- **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
+  [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
+  its name, firmware and brightness, and its lighting answers are those of the G915 X LS, so PeriHub can drive its lights
+  the same way (an effect per zone, colours per key, brightness, dimming when idle), behind the **No warranty** box. No
+  change has been tried on one yet. It lists no G key feature, so its G keys run no software macros. Interface 2 carries only
+  HID++, so it is opened on Linux too.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -331,7 +337,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 🧪 Experimental |
-| G915 X | `046d:c359` | interface 2 | 👁 Read-only |
+| G915 X | `046d:c359` | interface 2 | 🧪 Experimental |
 | G910 | `046d:c335` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
@@ -715,7 +721,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->33<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
 👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
@@ -794,7 +800,7 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | Cynosa V2 | `1532:025e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V2 Analog | `1532:0266` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini JP | `1532:0269` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| Huntsman V2 Tenkeyless | `1532:026b` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| Huntsman V2 Tenkeyless | `1532:026b` | — | ✅ Supported | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V2 | `1532:026c` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Mini HyperSpeed (Wireless) | `1532:0271` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini Analog | `1532:0282` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |

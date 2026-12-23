@@ -36,7 +36,7 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
 | G815 keyboard, on its cable (#212) | `046d:c33f` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0006` (keyboard), `0001/0002` (mouse), `000c/0001`, `ff43/0602`, `ff43/0604` |
-| G915 X keyboard, on its cable (#377, Linux) | `046d:c359` | 0 | `0001/0006` (keyboard) |
+| G915 X keyboard, on its cable (#377, Linux; #476, Windows) | `046d:c359` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
 | G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); Linux typing status unconfirmed, so kept closed on Linux |
@@ -107,8 +107,8 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
 
-**The G815 and the G515 LS TKL are the exceptions** (`DirectModel::drive`, issues #212 and #451; the G515 LS TKL gets
-on its cable what it already gets behind its receiver, issue #253): each is read first with these reads, and then
+**The G815, the G515 LS TKL and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451 and #476; the
+G515 LS TKL gets on its cable what it already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
 gets what a G915 behind its receiver gets, as experimental: the lights in host mode and the G, M and MR keys (see
 [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). The connection opens
 read-only, and only the Host access of a keyboard whose features allow it lifts that, after the No warranty box.

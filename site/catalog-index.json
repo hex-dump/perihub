@@ -6804,7 +6804,7 @@
       "kind": "keyboard",
       "family": "logitech-direct",
       "page": "devices/logitech-g915-x.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c359"
       ],
@@ -6821,13 +6821,13 @@
             "interface": 2,
             "open_by_default": true
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]
@@ -12166,7 +12166,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-huntsman-v2-tenkeyless.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:026b"
       ],
@@ -12182,9 +12182,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "locos11",
+            "issue": 479,
+            "confirmed_ids": [
+              "1532:026b"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",

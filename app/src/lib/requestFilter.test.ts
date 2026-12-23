@@ -69,11 +69,11 @@ describe("what a request for a device can be", () => {
 
   it("gives the real requests the same verdict with the real lists of the projects (tools/upstream-seen.json)", () => {
     const real = all.filter((c) => c.issue !== null);
-    expect(real.map((c) => c.issue)).toEqual([260, 95, 93, 86, 199, 175, 261, 69]);
+    expect(real.map((c) => c.issue)).toEqual([260, 95, 93, 86, 199, 175, 261, 69, 478]);
     for (const c of real) expect(requestVerdict(deviceOf(c.saw), upstreamSeen).kind, "#" + c.issue).toBe(c.verdict);
   });
 
-  it("table of the eight issues: only the audio card is turned away, and the plain ones can still be asked for", () => {
+  it("table of the real issues: only the audio card and the headset are turned away, and the plain ones can still be asked for", () => {
     const byIssue = new Map(all.filter((c) => c.issue !== null).map((c) => [c.issue, requestVerdict(deviceOf(c.saw), upstreamSeen).kind]));
     expect(Object.fromEntries(byIssue)).toEqual({
       260: "not-input",
@@ -84,6 +84,7 @@ describe("what a request for a device can be", () => {
       175: "ask",
       261: "no-channel",
       69: "ask",
+      478: "not-input",
     });
   });
 

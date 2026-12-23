@@ -1510,8 +1510,8 @@ class StandardInterfacesOnly(unittest.TestCase):
 
 class RequestFilter(unittest.TestCase):
     """What a request for a device can be (request_verdict): the cases of tools/request-filter-cases.json, which
-    app/src/lib/requestFilter.test.ts runs against the app's own rules. The first eight are real requests (#260, #95, #93,
-    #86, #199, #175, #261, #69) with the blocks the app sent."""
+    app/src/lib/requestFilter.test.ts runs against the app's own rules. The ones with an issue number are real requests (#260, #95, #93,
+    #86, #199, #175, #261, #69, #478) with the blocks the app sent."""
 
     cases = json.loads((ROOT / "tools/request-filter-cases.json").read_text())["cases"]
     devices = StandardInterfacesOnly.devices

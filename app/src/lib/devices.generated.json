@@ -402,7 +402,7 @@
         {
           "name": "G915 X",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G910",
@@ -1617,7 +1617,7 @@
         {
           "name": "Huntsman V2 Tenkeyless",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Huntsman V2",
