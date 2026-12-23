@@ -1,0 +1,75 @@
+name: Linux system packages
+description: Installs the development packages PeriHub builds with on an Ubuntu runner, the one list for every workflow.
+
+# "app": everything the Tauri app links. "core": only what perihub-core and xtask link (hidapi, xkbcommon).
+#
+# Ubuntu's mirror is sometimes very slow (10 minutes for CodeQL's packages on 2026-12-22), so the downloaded
+# packages of "app" are cached. One cache per Ubuntu version and week, saved by main only, where every branch
+# and tag can read it: with one per run, 54 copies (3.6 GB) had filled the repository's 10 GB and pushed the Rust
+# caches out. apt still checks each package against Ubuntu's signed index and downloads the ones that changed.
+inputs:
+  set:
+    description: app or core
+    default: app
+
+runs:
+  using: composite
+  steps:
+    - name: Package list
+      id: list
+      shell: bash
+      env:
+        SET: ${{ inputs.set }}
+      run: |
+        case "$SET" in
+          core) packages="libudev-dev libxkbcommon-dev" ;;
+          app) packages="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libxkbcommon-dev patchelf" ;;
+          *) echo "::error::Unknown package set: $SET"; exit 1 ;;
+        esac
+        prefix="apt-$SET-$(. /etc/os-release && echo "$VERSION_ID")-"
+        {
+          echo "packages=$packages"
+          echo "prefix=$prefix"
+          echo "key=$prefix$(date -u +%G-W%V)"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Downloaded packages
+      id: cache
+      if: inputs.set == 'app'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/apt-archives
+        key: ${{ steps.list.outputs.key }}
+        restore-keys: ${{ steps.list.outputs.prefix }}
+
+    # The runner is thrown away afterwards: other vendors' package lists, the manual pages' index and syncing each
+    # file to disk are only time.
+    - name: Install
+      shell: bash
+      env:
+        PACKAGES: ${{ steps.list.outputs.packages }}
+      run: |
+        mkdir -p ~/apt-archives
+        sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/ 2> /dev/null || true
+        sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu*' -delete
+        sudo rm -f /var/lib/man-db/auto-update
+        options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dpkg::Options::=--force-unsafe-io)
+        sudo apt-get "${options[@]}" update
+        read -ra packages <<< "$PACKAGES"
+        sudo apt-get "${options[@]}" install -y "${packages[@]}"
+
+    # Without the versions Ubuntu has replaced, so the cache does not grow.
+    - name: Packages to keep
+      if: inputs.set == 'app' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get autoclean
+        rm -f ~/apt-archives/*.deb
+        cp /var/cache/apt/archives/*.deb ~/apt-archives/
+
+    - name: Save the downloaded packages
+      if: inputs.set == 'app' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/apt-archives
+        key: ${{ steps.list.outputs.key }}

@@ -33,7 +33,7 @@ Quick checks before every commit (formatting, generated files, CHANGELOG section
 git config core.hooksPath .githooks   # once per clone; git commit --no-verify skips them
 ```
 
-Run `tools/check.sh` before pushing: it mirrors CI (fmt, clippy on Linux and the Windows target, tests, xtask, CHANGELOG, tools tests, frontend), runs every step and lists what failed; steps for paths you did not touch are skipped (`--all` runs everything, `--no-frontend` skips npm). The Windows clippy needs `mingw-w64-gcc` and `rustup target add x86_64-pc-windows-gnu`. The same steps by hand (CI runs them on Linux and Windows):
+Run `tools/check.sh` before pushing: it mirrors CI (fmt, clippy on Linux and the Windows target, tests, xtask, CHANGELOG, tools tests, frontend), runs every step and lists what failed; steps for paths you did not touch are skipped (`--all` runs everything, `--no-frontend` skips npm). The Windows clippy needs `mingw-w64-gcc` and `rustup target add x86_64-pc-windows-gnu`. The frontend and the tools tests run beside the cargo steps. The same steps by hand (CI runs them on Linux and Windows):
 
 ```sh
 cargo fmt --all                 # formatting
@@ -293,9 +293,9 @@ where `DIR` holds the five installers of the release.
 
 | Workflow | When | What it does |
 |---|---|---|
-| CI | every push and pull request | tests, formatting, clippy, generated files, CHANGELOG sections; dependency licenses and advisories (`deny.toml`, `tools/check_npm_licenses.py`) |
+| CI | every push and pull request | tests, formatting, clippy, generated files, CHANGELOG sections; dependency licenses and advisories (`deny.toml`, `tools/check_npm_licenses.py`). The work is in the Frontend and Rust jobs, side by side; "Test (ubuntu-22.04)" and "Test (windows-latest)", the names main's ruleset requires, only say whether they all passed |
 | Changelog | pull requests (not `bot/*` or `confirm/*`) | a change to what PeriHub does needs a CHANGELOG line, or the `no changelog` label |
-| Test build | every push to `test/…`, or by hand; for early testing, nothing waits for it | Windows installer, AppImage, .deb and Flatpak as run artifacts, which know their branch and commit (`PERIHUB_BUILD`, shown in the test report's first line; the Flatpak build tries twice); then one comment with the run link on each open issue the branch's commits name (`#30`), unless one already has it |
+| Test build | every push to `test/…`, or by hand; for early testing, nothing waits for it. On main it only makes the Rust cache the test branches start from, when Cargo.lock or Rust changed | Windows installer, AppImage, .deb and Flatpak as run artifacts, which know their branch and commit (`PERIHUB_BUILD`, shown in the test report's first line; the Flatpak build tries twice); then one comment with the run link on each open issue the branch's commits name (`#30`), unless one already has it |
 | Tag a release | by hand, on main | tags the version once CI is green, starts Release |
 | Release | the tag | builds without the signing key, signs the update files in a separate job (see The signing key), draft release, signature and `latest.json` checks, `SHA256SUMS.txt`, notes from CHANGELOG.md; publishing opens an Announcements discussion; calls Microsoft Store package |
 | Microsoft Store package | called by Release (once per release), a push to `store/…`, or by hand | the MSIX package of the commit as a run artifact, to upload in Partner Center by hand (`packaging/msix/README.md`); it submits nothing |

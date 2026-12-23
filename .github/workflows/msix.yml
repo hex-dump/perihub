@@ -31,7 +31,9 @@ jobs:
         with:
           toolchain: stable
 
+      # Only for the tries on a store/… branch: a release's tag never finds a cache, and no later run could read its own.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: startsWith(github.ref, 'refs/heads/store/')
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
