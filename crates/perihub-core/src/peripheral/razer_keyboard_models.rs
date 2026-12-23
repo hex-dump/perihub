@@ -293,7 +293,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {
@@ -378,7 +378,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x1F) }), brightness: Some(0x1F), game_unstored: None }),
         }),
     },
     Model {
@@ -395,7 +395,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 0] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {
@@ -480,7 +480,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {
@@ -599,7 +599,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x1F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x1F, show_tid: 0x1F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x1F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Unstored(0x3F) }), brightness: Some(0x1F), game_unstored: None }),
         }),
     },
     Model {
@@ -786,7 +786,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x9F), game_unstored: None }),
         }),
     },
     Model {
@@ -803,7 +803,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {
@@ -854,7 +854,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 22, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {
@@ -871,7 +871,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x9F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x9F, show_tid: 0x9F, rows: 6, columns: 17, answers: true }, effects: Effects { tid: 0x9F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x9F), game_unstored: None }),
         }),
     },
     Model {
@@ -888,7 +888,7 @@ pub const MODELS: &[Model] = &[
             brightness: Some(Brightness { standard: false, led: 0x05, tid: 0x3F }),
             game: Some(0xFF),
             linux: false,
-            change: None,
+            change: Some(Change { frame: Frame { tid: 0x3F, show_tid: 0x3F, rows: 6, columns: 17, answers: true }, effects: Effects { tid: 0x3F, other_tids: &[], offered: 0xFFF, wave: [1, 2] }, macro_light: Some(MacroLight { effect: MacroEffect::Stored(0xFF) }), brightness: Some(0x3F), game_unstored: None }),
         }),
     },
     Model {

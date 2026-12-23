@@ -4450,14 +4450,15 @@
       "brand": "Razer",
       "name": "Ornata Chroma",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-chroma.html",
       "usb_ids": [
         "1532:021e"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4522,28 +4523,30 @@
       "brand": "Razer",
       "name": "BlackWidow Elite",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-elite.html",
       "usb_ids": [
         "1532:0228"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Cynosa Chroma",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-cynosa-chroma.html",
       "usb_ids": [
         "1532:022a"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4606,14 +4609,15 @@
       "brand": "Razer",
       "name": "BlackWidow 2019",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-2019.html",
       "usb_ids": [
         "1532:0241"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4710,14 +4714,15 @@
       "brand": "Razer",
       "name": "Ornata V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v2.html",
       "usb_ids": [
         "1532:025d"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4874,28 +4879,30 @@
       "brand": "Razer",
       "name": "DeathStalker V2 Pro (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-wireless.html",
       "usb_ids": [
         "1532:0290"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-wired.html",
       "usb_ids": [
         "1532:0292"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -4932,42 +4939,45 @@
       "brand": "Razer",
       "name": "DeathStalker V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2.html",
       "usb_ids": [
         "1532:0295"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro TKL (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wireless.html",
       "usb_ids": [
         "1532:0296"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro TKL (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wired.html",
       "usb_ids": [
         "1532:0298"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",

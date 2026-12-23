@@ -2,7 +2,8 @@
 
 How PeriHub talks to a Razer keyboard. **Only reads of one keyboard (a BlackWidow V4 X) have been tried with PeriHub.**
 PeriHub reads every keyboard below; it also changes the BlackWidow V4 Mini HyperSpeed, the Tartarus V2 keypad and, from OpenRazer's facts alone,
-the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, as an experimental feature (see
+the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, and (since issue #451) the BlackWidow 2019
+and Elite, the Cynosa Chroma, the DeathStalker V2 family and the Ornata Chroma and V2, as an experimental feature (see
 "Changes", "The other keyboards PeriHub changes" and "Tartarus V2"). The
 transport is the one of the Razer mice (`razer-mice.md`): one 90-byte feature report, number 0, read back after a
 wait, with the status, transaction id, command class and id, arguments and an XOR checksum. The facts below were
@@ -265,7 +266,9 @@ without storage. The temporary colour was not part of the test, and nobody has t
   the Hypershift layer and profiles are not described by any source PeriHub may use: they would need USB captures
   of Razer Synapse from a tester. OpenRazer gives the V4 Mini no polling rate, no idle time and no low-battery
   threshold.
-- Changes on the keyboards not listed above (the older Chroma models, the DeathStalker, Ornata V2, the Ornata and Cynosa
-  Chroma, the BlackWidow Elite and the rest): some are built with other commands (the standard matrix ones), others
-  use the same commands but were not added yet. They stay read-only; the Huntsman V3 Pro 8KHz and V3 HE because
+- Changes on the keyboards not listed above (the older Chroma models: the BlackWidow Chroma, Chroma V2, Tournament
+  Edition, Overwatch, X Chroma and X Tournament Edition, the DeathStalker Chroma and the Cynosa Lite): OpenRazer builds
+  their brightness or their custom frame with the standard commands, which `tools/openrazer_facts.py` refuses. The ones
+  that use the same commands as the families above (the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker
+  V2 family, the Ornata Chroma and Ornata V2) were added in issue #451, through the tool's checks. They stay read-only; the Huntsman V3 Pro 8KHz and V3 HE because
   OpenRazer picks their storage while it runs.

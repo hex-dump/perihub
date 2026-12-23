@@ -1327,7 +1327,7 @@
         {
           "name": "Ornata Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata",
@@ -1352,12 +1352,12 @@
         {
           "name": "BlackWidow Elite",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma Pro",
@@ -1382,7 +1382,7 @@
         {
           "name": "BlackWidow 2019",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Tournament Edition",
@@ -1417,7 +1417,7 @@
         {
           "name": "Ornata V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa V2",
@@ -1472,12 +1472,12 @@
         {
           "name": "DeathStalker V2 Pro (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 X",
@@ -1492,17 +1492,17 @@
         {
           "name": "DeathStalker V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3",

@@ -8087,7 +8087,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-2019.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0241"
       ],
@@ -8103,14 +8103,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -8241,7 +8242,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-elite.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0228"
       ],
@@ -8257,14 +8258,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -9421,7 +9423,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-cynosa-chroma.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:022a"
       ],
@@ -9437,14 +9439,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10500,7 +10503,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0295"
       ],
@@ -10516,14 +10519,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10540,7 +10544,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-wired.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0292"
       ],
@@ -10556,14 +10560,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10580,7 +10585,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-wireless.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0290"
       ],
@@ -10596,14 +10601,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10620,7 +10626,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wired.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0298"
       ],
@@ -10636,14 +10642,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -10660,7 +10667,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wireless.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:0296"
       ],
@@ -10676,14 +10683,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -12333,7 +12341,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-ornata-chroma.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:021e"
       ],
@@ -12349,14 +12357,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },
@@ -12371,7 +12380,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-ornata-v2.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "1532:025d"
       ],
@@ -12387,14 +12396,15 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
         }
       ]
     },

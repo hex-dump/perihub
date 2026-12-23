@@ -663,8 +663,8 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->34<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
-👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->44<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, and the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker V2 family and the Ornata Chroma and V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->25<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
 OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tartarus, Orbweaver, Nostromo) are left out.
@@ -720,25 +720,25 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow X Chroma | `1532:0216` | — | 👁 Read-only | — |
 | BlackWidow X Ultimate | `1532:0217` | — | 👁 Read-only | — |
 | BlackWidow X Tournament Edition Chroma | `1532:021a` | — | 👁 Read-only | — |
-| Ornata Chroma | `1532:021e` | — | 👁 Read-only | — |
+| Ornata Chroma | `1532:021e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata | `1532:021f` | — | 👁 Read-only | — |
 | BlackWidow Chroma V2 | `1532:0221` | — | 👁 Read-only | — |
 | Huntsman Elite | `1532:0226` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman | `1532:0227` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| BlackWidow Elite | `1532:0228` | — | 👁 Read-only | — |
-| Cynosa Chroma | `1532:022a` | — | 👁 Read-only | — |
+| BlackWidow Elite | `1532:0228` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| Cynosa Chroma | `1532:022a` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Cynosa Chroma Pro | `1532:022c` | — | 👁 Read-only | — |
 | BlackWidow Lite | `1532:0235` | — | 👁 Read-only | — |
 | BlackWidow Essential | `1532:0237` | — | 👁 Read-only | — |
 | Cynosa Lite | `1532:023f` | — | 👁 Read-only | — |
-| BlackWidow 2019 | `1532:0241` | — | 👁 Read-only | — |
+| BlackWidow 2019 | `1532:0241` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Tournament Edition | `1532:0243` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 | `1532:024e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini | `1532:0257` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Mini HyperSpeed (Wired) | `1532:0258` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Pro Wired | `1532:025a` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Pro 2.4 Ghz Wireless | `1532:025c` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| Ornata V2 | `1532:025d` | — | 👁 Read-only | — |
+| Ornata V2 | `1532:025d` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Cynosa V2 | `1532:025e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V2 Analog | `1532:0266` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini JP | `1532:0269` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
@@ -749,13 +749,13 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow V4 | `1532:0287` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V4 Pro | `1532:028d` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 (Alternate) | `1532:028f` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| DeathStalker V2 Pro (Wireless) | `1532:0290` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro (Wired) | `1532:0292` | — | 👁 Read-only | — |
+| DeathStalker V2 Pro (Wireless) | `1532:0290` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro (Wired) | `1532:0292` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V4 X | `1532:0293` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 X | `1532:0294` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| DeathStalker V2 | `1532:0295` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro TKL (Wireless) | `1532:0296` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro TKL (Wired) | `1532:0298` | — | 👁 Read-only | — |
+| DeathStalker V2 | `1532:0295` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro TKL (Wireless) | `1532:0296` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro TKL (Wired) | `1532:0298` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 | `1532:02a1` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 X (Alternate) | `1532:02a2` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 Tenkeyless | `1532:02a3` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |

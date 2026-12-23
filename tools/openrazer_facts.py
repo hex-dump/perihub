@@ -444,6 +444,10 @@ CHANGES = {
     0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
     # Ornata V3 (two ids), V3 X (two ids), V3 Tenkeyless, Cynosa V2
     0x028F, 0x02A1, 0x0294, 0x02A2, 0x02A3, 0x025E,
+    # Read-only until now although OpenRazer builds them with the same commands as the families above (checked by this
+    # tool, issue #451): BlackWidow 2019, BlackWidow Elite, Cynosa Chroma, DeathStalker V2, V2 Pro (wired, receiver) and
+    # V2 Pro TKL (wired, receiver), Ornata Chroma and Ornata V2.
+    0x0241, 0x0228, 0x022A, 0x0295, 0x0292, 0x0290, 0x0298, 0x0296, 0x021E, 0x025D,
 }
 # Names PeriHub already used, kept so that settings saved with them still match.
 NAMES = {0x02B9: "BlackWidow V4 Mini HyperSpeed", 0x02BA: "BlackWidow V4 Mini HyperSpeed (wireless)"}
