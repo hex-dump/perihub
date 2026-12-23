@@ -165,6 +165,23 @@ node. Slot 1 holds the mouse; slots 2 to 6 answer HID++ 1.0 error `0x08` (nothin
 in the report of #425, sent by the same build that read the mouse in #426: the receiver's answer for a device that
 is off or asleep, as for the other receivers. PeriHub never sends the receiver's own registers.
 
+**The other Nano receiver, `046d:c534`** (sold with office mice such as the M220 and with keyboard and mouse sets):
+no PeriHub report yet. Solaar lists it as a Nano receiver with its HID++ collections on interface 1 and two slots
+(`base_usb.py`, `NANO_RECEIVER_C534`); the Linux kernel's `hid-logitech-dj` (`hid-ids.h`,
+`USB_DEVICE_ID_LOGITECH_NANO_RECEIVER_2`) drives it as a HID++ receiver that is not only for a mouse. The kernel log
+attached to [Ubuntu bug 2151217](https://bugs.launchpad.net/ubuntu/+bug/2151217) (`CurrentDmesg.txt`, a `c534`
+with a keyboard and an M220) shows it: interface 0 is a keyboard, interface 1 the mouse, consumer and system
+controls with the paired devices behind it, and the keyboard in slot 1 (wireless id `4023`) types through
+interface 1, the node of HID++. PeriHub treats it like `c52f`, only reading what is paired with it, where the system
+lets it open the receiver, such as on Windows; on Linux its udev rule leaves it closed.
+
+**The Wireless Mouse M220** behind it, from the same bug (facts only, no PeriHub report yet): wireless id **`4091`**
+("Logitech Wireless Mouse PID:4091 (M220), HID++ 4.5" in the bug's description; in slot 2 of the `c534` in its
+kernel log, where `hid-logitech-hidpp` reports "HID++ 4.5 device connected"). It names itself "Wireless Mouse":
+the kernel shows "Logitech Wireless Mouse", and `hid-logitech-hidpp` puts "Logitech " in front of the name a device
+gives (`hidpp_prefix_name`). With no model in its name, PeriHub's test report and log call it "Wireless Mouse (4091)":
+`4091` is the M220. PeriHub knows it by its features, as the M325, and only reads it; its features are not known yet.
+
 **The mouse.** It lists no `0x2201` (adjustable DPI), no `0x8100` (onboard profiles) and `0x1b00`, an older version of
 the reprogrammable controls that PeriHub does not use. Battery: `0x1000`. Two more features are read, function 0
 only, and never written (bytes as Solaar reads them, `get_mouse_pointer_info` and `get_vertical_scrolling_info`;

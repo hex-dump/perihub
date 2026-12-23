@@ -248,6 +248,8 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
             ("bolt", "Logi Bolt receiver", Access::ReceiverHidpp)
         } else if id == receiver::NANO {
             ("nano", "Nano receiver", Access::ReceiverHidpp)
+        } else if id == receiver::NANO_2 {
+            ("nano", "Nano receiver", Access::Closed)
         } else if receiver::UNIFYING.contains(&id) {
             ("unifying", "Unifying receiver", Access::Closed)
         } else {
