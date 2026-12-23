@@ -745,6 +745,23 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "thumbwheel", inverted: true });
   });
 
+  it("offers only the Fn keys on an office keyboard", async () => {
+    acceptNoWarranty("controls:MX Keys");
+    const keyboard = { ...mx, name: "MX Keys", kind: 0, dpi: null };
+    live = {
+      ...live, dpi: null, actions_changeable: false, fn_keys_only: true,
+      controls: { ...controls(), hires_scrolling: false, fn_swap: { media_first: true, feature: 0x40a3, host: 0 } },
+    };
+    await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
+    expect(screen.queryByRole("combobox", { name: "What Back does" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set scrolling" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set the ratchet" })).toBeNull();
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Use F1–F12 as standard function keys" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Set the F keys" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "fn_swap", media_first: false });
+  });
+
   it("explains per-app actions before confirmation and shows a failed save", async () => {
     // A different warranty key so an earlier test cannot accept this prompt.
     const mouse = { ...mx, name: "MX rule test" };

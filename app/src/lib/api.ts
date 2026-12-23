@@ -745,6 +745,8 @@ export interface LogitechLive {
   controls?: MouseControls | null;
   /** PeriHub may change its wheels and buttons (experimental). */
   controls_changeable?: boolean;
+  /** Of those, only the Fn key swap: an office keyboard. */
+  fn_keys_only?: boolean;
   /** What PeriHub sets on its wheels and buttons every time it connects. */
   saved_controls?: ControlsWanted;
   actions_changeable?: boolean;

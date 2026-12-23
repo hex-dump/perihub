@@ -179,6 +179,8 @@ pub struct LogitechLive {
     pub controls: Option<MouseControls>,
     /// PeriHub may change its wheels and buttons (see [`controls_changeable`]).
     pub controls_changeable: bool,
+    /// Of those, only the Fn key swap (see [`fn_keys_only`]).
+    pub fn_keys_only: bool,
     pub actions_changeable: bool,
     pub software_buttons: Vec<u16>,
     pub restore_available: bool,
@@ -324,20 +326,23 @@ pub fn dpi_changeable(device: &UnsupportedDevice) -> bool {
 /// whose lights PeriHub drives (host mode allows nothing else). Never on a device PeriHub only reads.
 pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
-    // An office keyboard (kind 0) with the Fn key swap, the only setting of this module a keyboard has.
-    let keyboard_fn = device.kind == Some(0)
-        && [
-            crate::hidpp::feature::FN_INVERSION,
-            crate::hidpp::feature::NEW_FN_INVERSION,
-            crate::hidpp::feature::K375S_FN_INVERSION,
-        ]
-        .iter()
-        .any(|f| features.contains(f));
-    (device.kind == Some(3) || keyboard_fn)
+    (device.kind == Some(3) || fn_keys_only(device))
         && !device.read_only
         && device.onboard.is_none()
         && !lights_drivable(device)
         && controls::any(&features)
+}
+
+/// An office keyboard (kind 0) with an Fn key swap: the one setting of [`crate::hidpp::controls`] PeriHub changes on a
+/// keyboard, whatever else it lists (an MX Keys has reprogrammable keys, a K400 has 0x2120 for its touchpad). Not one
+/// whose G keys PeriHub gets, which has only host mode's calls.
+fn fn_keys_only(device: &UnsupportedDevice) -> bool {
+    device.kind == Some(0)
+        && !gkeys_usable(device)
+        && device
+            .features
+            .iter()
+            .any(|f| matches!(f.id, feature::FN_INVERSION | feature::NEW_FN_INVERSION | feature::K375S_FN_INVERSION))
 }
 
 /// Why nothing of [`controls_changeable`] is changed now: something PeriHub would have to put back could not be read. A
@@ -1077,6 +1082,7 @@ impl LogitechTask {
             controls: self.controls.clone(),
             controls_changeable: controls_changeable(&self.device)
                 && self.controls.as_ref().is_some_and(|c| controls_blocked(&self.device, c).is_none()),
+            fn_keys_only: fn_keys_only(&self.device),
             saved_controls: self.wanted_controls.clone(),
             actions_changeable: actions_changeable(&self.device),
             software_buttons: self
@@ -1167,6 +1173,9 @@ impl LogitechTask {
     pub fn set_control(&mut self, change: ControlChange) -> Result<(String, ControlsWanted)> {
         if !controls_changeable(&self.device) {
             return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+        }
+        if fn_keys_only(&self.device) && !matches!(change, ControlChange::FnSwap { .. }) {
+            return Err(Error::Invalid("PeriHub changes only the Fn keys of this keyboard".into()));
         }
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
         crate::writes::refuse_if_read_only()?;
@@ -2068,6 +2077,27 @@ mod tests {
         // The keyboard's own Fn Lock key.
         keyboard.lock().unwrap().fn_hosts[0] = 0;
         assert!(!task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+    }
+
+    #[test]
+    fn only_the_fn_keys_of_an_office_keyboard_are_changed() {
+        // A keyboard that also lists keys to remap and 0x2120.
+        let sim = office_sim(&[0x0000, 0x0001, 0x1004, 0x1B04, 0x2120, 0x40A2]);
+        let mut task = open_office(&sim, 0, ControlsWanted::default());
+        assert!(task.set_control(ControlChange::Remap { control: 0x53, to: 0x56 }).is_err());
+        assert!(task.set_control(ControlChange::HiresScrolling { on: true }).is_err());
+        assert!(sim.lock().unwrap().sent.is_empty());
+        let live = task.live().unwrap();
+        assert!(live.controls_changeable && live.fn_keys_only);
+        task.set_control(ControlChange::FnSwap { media_first: true }).unwrap();
+        assert_eq!(sim.lock().unwrap().fn_state, 1);
+
+        // Never behind a receiver PeriHub only reads, nor with G keys PeriHub gets.
+        let read_only = UnsupportedDevice { read_only: true, ..task.device.clone() };
+        assert!(!controls_changeable(&read_only));
+        let mut g_keys = task.device.clone();
+        g_keys.features.push(crate::hidpp::FeatureEntry { id: feature::GKEY, kind: 0, version: 0 });
+        assert!(!controls_changeable(&g_keys));
     }
 
     #[test]

@@ -30,6 +30,8 @@
 
   const controls = $derived(live.controls!);
   const changeable = $derived(!!live.controls_changeable && open);
+  /** The wheels and buttons, which PeriHub never changes on a keyboard: there only its Fn keys. */
+  const wheels = $derived(changeable && !live.fn_keys_only);
   const saved = $derived(live.saved_controls);
   const anySaved = $derived(
     live.restore_available || !!saved &&
@@ -193,7 +195,7 @@
         threshold: s.default_threshold,
       })}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <select bind:value={freeSpin} disabled={!!busy} aria-label={t("devices.mx.wheelMode")}>
           <option value={false}>{t("devices.mx.ratchet")}</option>
@@ -230,7 +232,7 @@
       {#if w.ratchet !== null}{t("devices.mx.ratchetSwitch", { state: t(w.ratchet ? "devices.mx.ratcheted" : "devices.mx.free") })}{/if}
       {#if w.diverted}{t("devices.mx.wheelDiverted")}{/if}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <label class="row inline"><input type="checkbox" bind:checked={highRes} disabled={!!busy} /> {t("devices.mx.highRes")}</label>
         {#if w.has_invert}
@@ -249,7 +251,7 @@
     <p class="small muted">
       {t("devices.mx.legacyHiresNow", { state: t(controls.hires_scrolling ? "devices.mx.on" : "devices.mx.off") })}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <label class="row inline"><input type="checkbox" bind:checked={legacyHires} disabled={!!busy} /> {t("devices.mx.highRes")}</label>
         <button class="primary" disabled={!!busy || readOnly.on} onclick={setLegacyHires}>{t("devices.mx.setScrolling")}</button>
@@ -277,7 +279,7 @@
       {t("devices.mx.thumbNow", { direction: t(thumb.inverted ? "devices.mx.otherWay" : "devices.mx.normalDirection") })}
       {#if thumbTaken}{t("devices.mx.thumbTaken")}{:else if thumb.diverted}{t("devices.mx.thumbDiverted")}{/if}
     </p>
-    {#if changeable}
+    {#if wheels}
       <div class="row field">
         <label class="row inline">
           <input type="checkbox" bind:checked={thumbInverted} disabled={!!busy} /> {t("devices.mx.scrollOtherWay")}
@@ -295,7 +297,7 @@
           <tr>
             <th scope="row">{controlName(control.cid)}</th>
             <td>
-              {#if changeable && control.targets.length}
+              {#if wheels && control.targets.length}
                 <select
                   aria-label={t("devices.mx.whatDoes", { control: controlName(control.cid) })}
                   value={control.mapped_to}
@@ -320,11 +322,11 @@
     <p class="small muted">{t("devices.mx.buttonsHint", { kind })}</p>
   {/if}
 
-  {#if changeable && live.actions_changeable}
+  {#if wheels && live.actions_changeable}
     <LogitechActions eligible={live.software_buttons ?? []} controls={controls.controls} rules={saved?.actions ?? []} taken={live.taken_buttons ?? []}
       disabled={!!busy || readOnly.on || !!pending} dpi={live.dpi !== null}
       thumb={!!controls.thumbwheel && (!controls.thumbwheel.diverted || thumbTaken)} save={saveRules} />
-  {:else if changeable}
+  {:else if wheels}
     <h3>{t("devices.mx.actionsTitle")} <Status kind="idle" label={t("devices.mx.needsReport")} chip /></h3>
     <p class="small muted">{t("devices.mx.actionsNeedReport", { kind })}</p>
   {/if}
