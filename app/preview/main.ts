@@ -1,6 +1,7 @@
 import { mount } from "svelte";
 import App from "../src/App.svelte";
 import "../src/styles.css";
+import { loadLanguage } from "../src/lib/i18n/index.svelte";
 import { initTheme, setAccent, setCorners, setTheme } from "../src/lib/prefs.svelte";
 
 // The dark theme with the orange accent whatever the colors of the computer taking the screenshots,
@@ -17,6 +18,15 @@ if (query.has("settle")) {
   const hold = document.createElement("script");
   hold.src = "settle.js";
   document.head.append(hold);
+}
+
+// ?lang=es and ?edit=3: the language, and the profile to open on the mouse page.
+await loadLanguage((query.get("lang") ?? "en") as Parameters<typeof loadLanguage>[0]);
+if (query.get("edit")) {
+  const timer = setInterval(() => {
+    const cards = document.querySelectorAll<HTMLElement>(".profile");
+    if (cards.length) (cards[Number(query.get("edit")) - 1]?.click(), clearInterval(timer));
+  }, 50);
 }
 
 mount(App, { target: document.getElementById("app")! });
