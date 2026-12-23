@@ -2010,6 +2010,55 @@ mod tests {
         (task, pending, pressed)
     }
 
+    /// An office mouse or keyboard (`kind`) behind a receiver PeriHub does not only read, with the features of `sim`.
+    fn open_office(
+        sim: &Arc<Mutex<crate::hidpp::controls::tests::SimMouse>>,
+        kind: u8,
+        saved: ControlsWanted,
+    ) -> LogitechTask {
+        let mut device = mx_master_3s_from_its_report();
+        device.name = Some("Office device".into());
+        device.kind = Some(kind);
+        device.dpi = None;
+        let ids = sim.lock().unwrap().features.clone();
+        device.features = ids.into_iter().map(|id| crate::hidpp::FeatureEntry { id, kind: 0, version: 0 }).collect();
+        let state = sim.clone();
+        let fake = FakeDevice::new(move |request| match state.lock().unwrap().answer(request) {
+            Some(answer) => vec![answer],
+            // A function it does not have: HID++ 2.0 error 7.
+            None => {
+                let mut error = vec![0u8; 20];
+                error[..7].copy_from_slice(&[0x11, request[1], 0xFF, request[2], request[3], 0x07, 0]);
+                vec![error]
+            }
+        });
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default(), KeysLink::default())
+            .unwrap()
+    }
+
+    fn office_sim(features: &[u16]) -> Arc<Mutex<crate::hidpp::controls::tests::SimMouse>> {
+        let mut sim = crate::hidpp::controls::tests::SimMouse::new();
+        sim.features = features.to_vec();
+        Arc::new(Mutex::new(sim))
+    }
+
+    #[test]
+    fn office_settings_are_shown_as_the_device_has_them_after_a_change() {
+        let mouse = office_sim(&[0x0000, 0x0001, 0x1004, 0x2120]);
+        let mut task = open_office(&mouse, 3, ControlsWanted::default());
+        task.set_control(ControlChange::HiresScrolling { on: true }).unwrap();
+        assert_eq!(task.live().unwrap().controls.unwrap().hires_scrolling, Some(true));
+
+        let keyboard = office_sim(&[0x0000, 0x0001, 0x1004, 0x1814, 0x40A3]);
+        let mut task = open_office(&keyboard, 0, ControlsWanted::default());
+        task.set_control(ControlChange::FnSwap { media_first: true }).unwrap();
+        assert!(task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+        // The keyboard's own Fn Lock key.
+        keyboard.lock().unwrap().fn_hosts[0] = 0;
+        assert!(!task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+    }
+
     /// The app in focus for [`a_button_for_one_app_is_taken_only_while_it_is_in_focus`].
     static FOCUS: Mutex<Option<String>> = Mutex::new(None);
 

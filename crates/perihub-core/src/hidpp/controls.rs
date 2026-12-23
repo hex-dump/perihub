@@ -310,7 +310,7 @@ impl MouseControls {
             out.controls = out.keep("buttons (0x1b04)", read)?.unwrap_or_default();
         }
         if has(feature::HIRES_SCROLLING) && !has(feature::HIRES_WHEEL) {
-            let read = out.call(dev, feature::HIRES_SCROLLING, 0, &[], 1).map(|r| r[0] & 0x01 != 0);
+            let read = out.hires_scrolling_read(dev);
             out.hires_scrolling = out.keep("high-resolution scrolling (0x2120)", read)?;
         }
         if let Some(&id) =
@@ -322,8 +322,8 @@ impl MouseControls {
         Ok(out)
     }
 
-    /// Reads the wheels again, which the device's own buttons can change (the button under the wheel
-    /// switches between ratchet and free spin), as for [`Self::read`].
+    /// Reads the wheels and the Fn key swap again, which the device's own buttons and keys can change (the button
+    /// under the wheel switches between ratchet and free spin), as for [`Self::read`].
     pub fn refresh_wheels(&mut self, dev: &mut HidppDevice) -> Result<()> {
         if let Some(before) = self.smartshift {
             let read = self.smartshift(dev, before.enhanced);
@@ -341,6 +341,18 @@ impl MouseControls {
             let read = self.thumb(dev);
             if let Some(now) = self.keep("thumb wheel (0x2150)", read)? {
                 self.thumbwheel = Some(now);
+            }
+        }
+        if self.hires_scrolling.is_some() {
+            let read = self.hires_scrolling_read(dev);
+            if let Some(now) = self.keep("high-resolution scrolling (0x2120)", read)? {
+                self.hires_scrolling = Some(now);
+            }
+        }
+        if let Some(before) = self.fn_swap {
+            let read = self.fn_swap_read(dev, before.feature, before.host);
+            if let Some(now) = self.keep("Fn key swap", read)? {
+                self.fn_swap = Some(now);
             }
         }
         Ok(())
@@ -409,6 +421,10 @@ impl MouseControls {
             diverted: mode & 0x01 != 0,
             ratchet,
         })
+    }
+
+    fn hires_scrolling_read(&mut self, dev: &mut HidppDevice) -> Result<bool> {
+        Ok(self.call(dev, feature::HIRES_SCROLLING, 0, &[], 2)?[0] & 0x01 != 0)
     }
 
     fn fn_swap_read(&mut self, dev: &mut HidppDevice, id: u16, host: Option<u8>) -> Result<FnSwap> {
