@@ -1122,7 +1122,11 @@ impl LogitechTask {
             return Ok(());
         }
         let Some(now) = self.controls.clone() else { return Ok(()) };
-        if crate::writes::read_only() {
+        // Whatever happens next, the way back to the keyboard's own Fn keys is there.
+        self.restore.fn_media_first = self.wanted_controls.fn_original.filter(|_| now.fn_swap.is_some());
+        let nothing_to_set =
+            ControlsWanted { fn_original: None, ..self.wanted_controls.clone() } == ControlsWanted::default();
+        if crate::writes::read_only() || nothing_to_set {
             return Ok(());
         }
         if let Some(blocked) = controls_blocked(&self.device, &now) {
@@ -1138,7 +1142,8 @@ impl LogitechTask {
             thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
             remaps: own.remaps.into_iter().filter(|r| wanted.remap_of(r.control).is_some()).collect(),
             hires_scrolling: wanted.hires_scrolling.and(own.hires_scrolling),
-            fn_media_first: wanted.fn_media_first.and(own.fn_media_first),
+            fn_media_first: self.restore.fn_media_first,
+            fn_original: None,
             actions: Vec::new(),
         };
         match controls::apply(&mut self.dev, &now, &self.wanted_controls) {
@@ -1211,8 +1216,8 @@ impl LogitechTask {
                     Some(own.hires_scrolling.ok_or(Error::FeatureMissing(feature::HIRES_SCROLLING))?)
             }
             ControlChange::FnSwap { .. } => {
-                self.restore.fn_media_first =
-                    Some(own.fn_media_first.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?)
+                let own = own.fn_media_first.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?;
+                self.restore.fn_media_first = Some(self.wanted_controls.fn_original.unwrap_or(own))
             }
         }
         let result = match change {
@@ -1245,6 +1250,12 @@ impl LogitechTask {
         self.controls_error = None;
         log::info!("{}: {change:?}", self.device.label());
         self.wanted_controls = change.into_wanted(std::mem::take(&mut self.wanted_controls));
+        if matches!(change, ControlChange::FnSwap { .. }) {
+            self.wanted_controls.fn_original = self.restore.fn_media_first;
+            if now.fn_swap.is_some_and(|f| f.kept_by_keyboard()) {
+                self.wanted_controls.fn_media_first = None;
+            }
+        }
         self.reread_controls(matches!(change, ControlChange::Remap { .. }))?;
         Ok((self.device.settings_key(), self.wanted_controls.clone()))
     }
@@ -2077,6 +2088,54 @@ mod tests {
         // The keyboard's own Fn Lock key.
         keyboard.lock().unwrap().fn_hosts[0] = 0;
         assert!(!task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+    }
+
+    #[test]
+    fn a_keyboard_that_keeps_its_fn_keys_is_set_once_and_gets_its_own_back_later() {
+        let sim = office_sim(&[0x0000, 0x0001, 0x1004, 0x1814, 0x40A3]);
+        sim.lock().unwrap().fn_hosts = [1, 1, 1];
+        let mut task = open_office(&sim, 0, ControlsWanted::default());
+        let (_, saved) = task.set_control(ControlChange::FnSwap { media_first: false }).unwrap();
+        assert_eq!((saved.fn_media_first, saved.fn_original), (None, Some(true)));
+        assert_eq!(sim.lock().unwrap().fn_hosts, [0, 1, 1]);
+        drop(task);
+
+        // The user presses the Fn Lock key, then the keyboard sleeps and comes back: PeriHub sends nothing.
+        sim.lock().unwrap().fn_hosts[0] = 1;
+        sim.lock().unwrap().sent.clear();
+        let task = open_office(&sim, 0, saved.clone());
+        assert!(sim.lock().unwrap().sent.is_empty());
+        drop(task);
+
+        // Connected again with PeriHub's state still in it, also while read-only mode was on: "back to its own" is the
+        // state from before PeriHub, not the one it connected with.
+        sim.lock().unwrap().fn_hosts[0] = 0;
+        let mut task = {
+            let _read_only = crate::writes::test::read_only_mode();
+            open_office(&sim, 0, saved)
+        };
+        assert!(task.live().unwrap().restore_available);
+        let (_, wanted) = task.set_control(ControlChange::FnSwap { media_first: false }).unwrap();
+        assert_eq!(wanted.fn_original, Some(true));
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert_eq!(sim.lock().unwrap().fn_hosts, [1, 1, 1]);
+        assert!(task.live().unwrap().saved_controls.is_empty());
+    }
+
+    #[test]
+    fn a_keyboard_that_may_forget_its_fn_keys_gets_them_again_and_its_own_back() {
+        let sim = office_sim(&[0x0000, 0x0001, 0x1004, 0x40A2]);
+        let mut task = open_office(&sim, 0, ControlsWanted::default());
+        let (_, saved) = task.set_control(ControlChange::FnSwap { media_first: true }).unwrap();
+        assert_eq!((saved.fn_media_first, saved.fn_original), (Some(true), Some(false)));
+        drop(task);
+        sim.lock().unwrap().fn_state = 0;
+        drop(open_office(&sim, 0, saved.clone()));
+        assert_eq!(sim.lock().unwrap().fn_state, 1, "set again");
+        // PeriHub starts again while the keyboard stayed on, with PeriHub's state.
+        let mut task = open_office(&sim, 0, saved);
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert_eq!(sim.lock().unwrap().fn_state, 0);
     }
 
     #[test]

@@ -844,6 +844,8 @@ export interface ControlsWanted {
   remaps: { control: number; to: number }[];
   hires_scrolling?: boolean | null;
   fn_media_first?: boolean | null;
+  /** What the Fn key swap was before PeriHub first changed it, for "back to its own". */
+  fn_original?: boolean | null;
   actions?: ButtonRule[];
 }
 

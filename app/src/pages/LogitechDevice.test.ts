@@ -753,6 +753,11 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
       controls: { ...controls(), hires_scrolling: false, fn_swap: { media_first: true, feature: 0x40a3, host: 0 } },
     };
     await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
+    // Not the texts for the wheels: this keyboard keeps the setting, and PeriHub does not set it again.
+    expect(card().textContent).toContain("PeriHub sets it once, for this computer");
+    expect(card().textContent).not.toContain("sets them again every time it connects");
+    expect(document.body.textContent).toContain("It can change what the F1–F12 keys do without Fn");
+    expect(document.body.textContent).not.toContain("PeriHub only reads this device.");
     expect(screen.queryByRole("combobox", { name: "What Back does" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Set scrolling" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Set the ratchet" })).toBeNull();

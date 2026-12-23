@@ -73,6 +73,14 @@ pub struct FnSwap {
     pub host: Option<u8>,
 }
 
+impl FnSwap {
+    /// The keyboard keeps the state itself, one for each computer (0x40A3): PeriHub sets it when asked and never again,
+    /// so the keyboard's own Fn Lock key goes on working. The older ones may forget it, and get it at every connection.
+    pub fn kept_by_keyboard(&self) -> bool {
+        self.host.is_some()
+    }
+}
+
 /// The computer 0x40A3 is asked about when the keyboard does not say which one it is on (no 0x1814): the current one.
 /// Not used otherwise: an MX Keys S answers it with a fixed state and ignores a change sent with it.
 const CURRENT_HOST: u8 = 0xFF;
@@ -211,8 +219,11 @@ pub struct ControlsWanted {
     pub remaps: Vec<Remap>,
     /// The older high-resolution scrolling switch (0x2120).
     pub hires_scrolling: Option<bool>,
-    /// The Fn key swap.
+    /// The Fn key swap, on a keyboard that may forget it (see [`FnSwap::kept_by_keyboard`]).
     pub fn_media_first: Option<bool>,
+    /// What the Fn key swap was before PeriHub first changed it: a keyboard that keeps PeriHub's state reports that at the
+    /// next connection, not its own. Nothing is set from this until the user asks for the keyboard's own.
+    pub fn_original: Option<bool>,
     /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
     pub actions: Vec<ButtonRule>,
 }
@@ -694,6 +705,7 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
             .collect(),
         hires_scrolling: now.hires_scrolling,
         fn_media_first: now.fn_swap.map(|f| f.media_first),
+        fn_original: None,
         actions: Vec::new(),
     }
 }

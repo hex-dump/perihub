@@ -177,6 +177,8 @@
   </h2>
   {#if !open}
     <p class="muted">{t("devices.mx.asleep", { name })}</p>
+  {:else if live.controls_changeable && live.fn_keys_only}
+    <p class="small muted">{t((controls.fn_swap?.host ?? null) === null ? "devices.mx.fnAgain" : "devices.mx.fnKept")}</p>
   {:else if live.controls_changeable}
     <p class="small muted">{t("devices.mx.changeableNote", { kind })} {t("devices.mx.feedback")}</p>
   {:else}
@@ -347,7 +349,11 @@
   {#if pending}
     <div class="ask col">
       <p>
-        <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
+        {#if live.fn_keys_only}
+          <b>{t("devices.mx.fnAsk", { name })}</b> {t("devices.mx.fnAskBody", { button: t("devices.mx.backToOwn") })}
+        {:else}
+          <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
+        {/if}
       </p>
       <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
       <div class="row end">

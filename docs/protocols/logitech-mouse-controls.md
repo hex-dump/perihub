@@ -96,14 +96,22 @@ lights PeriHub does not drive (`controls_changeable` in `logitech.rs`), after th
 - **`0x1b04` function 3**, `[control id, 0, target id]`: the reporting flags byte is always 0, which changes no
   flag; only the remapping is sent, and only to a target of the control's own list.
 - **`0x2120` function 1**, `[on]` (1 or 0), then function 0 again to check it.
-- **Fn key swap**, function 1 of the feature it was read from: `[state]` on `0x40a0` and `0x40a2`,
+- **Fn key swap**, function 1 of the feature it was read from (the only setting of this page PeriHub changes on a
+  keyboard, whatever else it lists): `[state]` on `0x40a0` and `0x40a2`,
   `[computer, state]` on `0x40a3`, with the same number as for reading (the MX Keys S answers a change sent to `ff`
   and ignores it), then function 0 again to check it. Offered on a mouse as above, and on a keyboard
   (kind 0) behind such a receiver that lists one of the three features and that PeriHub does not only read.
 
 Solaar calls a remapping temporary, and sets its settings again every time a device connects. PeriHub does the
 same: what the user chose is kept in PeriHub's settings by the device's
-settings key and set again every time the device connects or wakes up. **Back to the device's own** sends what the
+settings key and set again every time the device connects or wakes up. The Fn key swap of `0x40a3` is the exception:
+the MX Keys S of Solaar's issue 2280 kept a state for each of its computers, also those it was not on, so the keyboard
+holds it itself. PeriHub sets it once and never again, or it would undo each press of the keyboard's Fn Lock key at the
+next connection (as in [Solaar issue 2918](https://github.com/pwr-Solaar/Solaar/issues/2918)). Whether the keyboard
+also keeps it while turned off has not been tried. `0x40a2` is set again: a K400 Plus went back to its own state after a
+while ([Solaar issue 430](https://github.com/pwr-Solaar/Solaar/issues/430)). `0x40a0` is treated the same way, without
+a report. For all three PeriHub keeps in its settings what the state was before its first change, because at a later
+connection the keyboard may answer with PeriHub's. **Back to the device's own** sends what the
 device had when it connected, before PeriHub set anything, for what PeriHub changed, and stops setting them.
 Nobody has tried any of this on a real device yet; whether the device keeps them while asleep is what the test
 report asks.
