@@ -198,13 +198,13 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 - Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01) and `3299:0012` (the Endorfy
   Omnis, another maker's id).
 
-Not in OpenRGB's lists: `320f:511c`, the 2.4 GHz dongle of a Redragon K708 Pro. It is here because the keyboard itself
-answered the reads of layout 2 (see "Seen on a keyboard").
+Not in OpenRGB's lists: `320f:511b`, a Redragon K708 Pro on its cable, and `320f:511c`, its 2.4 GHz dongle. They are
+here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard").
 
 ## What PeriHub does
 
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
-  on `320f:5041` and `320f:511c` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
+  on `320f:5041`, `320f:511b` and `320f:511c` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
   (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
 - On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the
@@ -273,9 +273,18 @@ says so). PeriHub does not take it for an answer, and shows "no answer yet" with
 The "mode 254" in that report is not from the keyboard: it is a number the tester's fork uses for "the lighting could
 not be read".
 
-Not known about this keyboard: its USB id on the cable as a report shows it, whether the profile and header change when
+The same keyboard on its cable, `320f:511b` (issue #456, same tester and fork, on Windows, read only,
+`crates/perihub-core/tests/fixtures/transcripts/evision-511b-k708-pro.json`): the same collection, and the same three
+requests with byte for byte the same answers. The report does not name the interface; PeriHub opens interface 1, as on
+the other ids, and finds nothing if the collection is elsewhere.
+
+The owner says (issue #429) that it is an 81-key 75% board with a knob and a small screen, ANSI. PeriHub draws it as
+75% from its two ids; the shape (ANSI, ISO) is not something PeriHub reads from this keyboard, so it follows the
+system's layout until the user picks one.
+
+Not known about this keyboard: whether the profile and header change when
 its lighting is changed, whether the key table and the colours per key can be read (neither was asked), and whether
-the dongle answers a write.
+the keyboard or the dongle answers a write.
 
 [Redragon-K708-signalrgb-plugin](https://github.com/Hamza-ELAKLY/Redragon-K708-signalrgb-plugin) (commit bc0ce62) drives
 the colours per key of this keyboard. Its author found which LED is under each key by lighting them on a K708AK, but
