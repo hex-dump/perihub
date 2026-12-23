@@ -10,12 +10,22 @@ Sources:
   `crates/perihub-core/src/peripheral/asus.rs` is taken from those files (see `THIRD-PARTY-NOTICES.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), `AsusAuraMouseControllerDetect.cpp`
   and `AsusAuraMouseController.cpp`: only facts were taken, no code. These are the interface number and usage page
-  of each mouse's configuration collection, and the 65-byte write (a report number 0, then 64 bytes).
+  of each mouse's configuration collection, and the 65-byte write (a report number 0, then 64 bytes). Its list of ASUS
+  mice (`AsusAuraMouseDevices.h`, master of 2026-12) also gives the ids of the mice in "Mice libratbag does not have"
+  below.
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), `app/Peripherals/Mouse/Models/*.cs`, master of 2026-12:
+  only facts were taken, no code. For the mice libratbag has no file for: how many DPI levels, profiles and lighting
+  zones each has, its DPI range and step, the top of its brightness, the interface it opens (its `mi_0N` path),
+  which mice are editions of another one, and which read DPI from the X and Y block and give each level a colour.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: only
+  facts, for the points named below about the Gladius II Core, the AimPoint and the Harpe Ace Mini.
 
 ## Transport
 
 - The mouse's configuration collection has the vendor usage page `0xFF01`. It is on USB interface 0 on most mice,
-  and on interface 2 on the Gladius II, Pugio, Strix Impact and TUF Gaming M3 Gen II (OpenRGB).
+  on interface 2 on the Gladius II (also the Origin, its editions and the Gladius II Wireless), Pugio, Strix Impact,
+  TUF Gaming M5 and TUF Gaming M3 Gen II, and on interface 1 on the TUF Gaming M3 (OpenRGB; G-Helper agrees for the
+  mice it has).
 - PeriHub sends an **output report** of 64 bytes with no report number (through hidapi: `00` followed by the 64
   bytes) and reads the answer, a 64-byte **input report**. OpenRGB drops any answer left waiting before it sends.
   PeriHub does the same.
@@ -99,9 +109,49 @@ the mouse is turned off, but nobody has confirmed it. PeriHub therefore treats *
 it saves a backup first, reads the settings back after the change, and puts the backup back after 15 seconds unless
 the user keeps the change. **Save to the mouse's memory** (`50 03`) comes only after the No warranty box.
 
+## Mice libratbag does not have
+
+OpenRGB lists more ASUS mice than libratbag. PeriHub adds those for which G-Helper gives the figures above, each with
+the interface OpenRGB and G-Helper give. **None has been tried.** Where the sources disagree, or only one of them
+speaks about something that would be written, PeriHub does not write it until a test report tells.
+
+- **Editions of a mouse PeriHub has**, with that mouse's figures: the ROG Gladius II Origin COD (`18b1`, as the Gladius
+  II Origin), and the ROG Strix Impact II Electro Punk (`1956`) and Moonlight White (`19d2`, as the Strix Impact II).
+  libratbag and G-Helper agree on how the Gladius II Origin stores its DPI, so the COD's is changed. They disagree for
+  the Strix Impact II, so the DPI of its two editions is shown, not changed. G-Helper gives the COD one profile where
+  libratbag gives the Origin three: PeriHub never switches profiles, so only the number shown depends on it.
+- **The ROG Gladius III** (`197b`) and **Gladius III Wireless** (`197d` on its cable, `197f` through its receiver):
+  4 DPI levels from 100 to 26000 in steps of 50, 5 profiles, 3 lighting zones. Their brightness goes to 100, so
+  PeriHub treats them as `RAW_BRIGHTNESS` mice and keeps it as it is. G-Helper asks them for one zone at a time, as
+  `SEPARATE_LEDS` does.
+- **The ROG Gladius II Wireless** (`18a0`; 2 levels up to 16000, 1 profile, 2 zones), **ROG Pugio II** (`1906` on its
+  cable, `1908` through its receiver; 4 levels up to 16000, 3 profiles, 3 zones), **TUF Gaming M3** (`1910`; 4 levels
+  up to 7000, 1 profile, 1 zone) and **TUF Gaming M5** (`1898`; 2 levels up to 6200, 3 profiles, 1 zone). G-Helper
+  steps their DPI by 100 and codes a level as `(DPI − 100) / 100`, which is what libratbag calls `DOUBLE_DPI`. On
+  some mice that both describe (the Gladius II, Strix Impact II and TUF Gaming M4 Air), libratbag and G-Helper disagree
+  on it, and a wrong choice would store half or twice the DPI asked for, with a read-back that still matches. **Their
+  DPI is shown, not changed.** The number shown may itself be twice or half the real one.
+- **The ROG Gladius II Core** (`18dd`) is **only read**. G-Helper treats it as a Strix Impact II with two lighting
+  zones and four DPI levels; OpenMouse gives it two levels and says it borrowed that from another mouse. The number of
+  levels decides where every other setting is written.
+- **The ROG Gladius III Wireless AimPoint** (`1a70` on its cable, `1a72` through its receiver; 4 levels from 100 to
+  36000 in steps of 50, 5 profiles) and **ROG Harpe Ace Mini** (`1b63`, on its cable; up to 42000). G-Helper reads
+  their DPI from the X and Y block (`12 04 02`) and writes a colour with each level. PeriHub writes no colour, so
+  **their DPI is shown, not changed**. Their brightness goes to 100 and is kept as it is. The AimPoint has one lighting
+  zone for OpenRGB and OpenMouse (G-Helper lists three): PeriHub offers the one. The Harpe Ace Mini has one zone for
+  everyone, but libratbag numbers the only zone of its sibling Harpe Wireless 0, while OpenMouse, which tried the Mini,
+  uses 1: **PeriHub leaves its lighting alone**.
+- No source used here counts their buttons: PeriHub shows the first bindings of the default map.
+
+Left out: `189e`, which OpenRGB gives both to a Gladius II Wireless (interface 1, usage page `ff13`) and to a Strix
+Impact II Gundam; the Gladius III Core (`1c8d`), for which no source gives the figures; the Bluetooth ids of the
+Gladius III Wireless (`1981`) and Keris Wireless (`1962`), since PeriHub does not reach ASUS mice over Bluetooth; and
+the Harpe Ace Mini behind the ROG Omni receiver.
+
 ## What PeriHub leaves out
 
 - The ROG Omni receiver (`0b05:1ace`) and the mice that use it (Strix Impact III Wireless): it is shared by several
   devices, uses report number 3, and may carry a keyboard's typing.
-- Switching profiles, button bindings, DPI on mice with separate X and Y DPI, and brightness on `RAW_BRIGHTNESS` mice.
+- Switching profiles, button bindings, DPI on mice with separate X and Y DPI or whose sources disagree, and
+  brightness on `RAW_BRIGHTNESS` mice.
 - Battery: libratbag does not read it.

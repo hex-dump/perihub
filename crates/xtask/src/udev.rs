@@ -94,7 +94,8 @@ keyboard, the mouse and the media keys, and the second vendor collection (interf
         "razer" => {
             r#"Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
 on some newer mice). Interface 0 also carries the mouse's movements and clicks, as on the Logitech mice
-above. Receivers and docks are left out: some can be shared with a keyboard."#
+above. Of receivers and docks, only those that OpenRazer documents as one mouse's own are here; some of those
+dongles can also pair a Razer keyboard. Only the interface named above is opened on them."#
         }
         "razer-keyboard" => {
             r#"Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's

@@ -780,6 +780,16 @@
           "level": "experimental"
         },
         {
+          "name": "ROG Gladius III Wireless AimPoint",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Harpe Ace Mini",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "ROG Keris",
           "kind": "mouse",
           "level": "experimental"
@@ -830,6 +840,56 @@
           "level": "experimental"
         },
         {
+          "name": "ROG Gladius II Origin COD",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Strix Impact II Electro Punk",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Strix Impact II Moonlight White",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius II Core",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius III",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius III Wireless",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Gladius II Wireless",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "ROG Pugio II",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "TUF Gaming M3",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "TUF Gaming M5",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "TUF Gaming M3 Gen II",
           "kind": "mouse",
           "level": "experimental"
@@ -871,6 +931,11 @@
         },
         {
           "name": "Mamba 2012 (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba 2012 (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -920,6 +985,11 @@
           "level": "experimental"
         },
         {
+          "name": "Naga Epic Chroma (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Naga 2014",
           "kind": "mouse",
           "level": "experimental"
@@ -941,6 +1011,11 @@
         },
         {
           "name": "Mamba Chroma (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba Chroma (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -981,6 +1056,11 @@
         },
         {
           "name": "Lancehead (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Lancehead (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1040,12 +1120,22 @@
           "level": "experimental"
         },
         {
+          "name": "Lancehead Wireless (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Lancehead Wireless (Wired)",
           "kind": "mouse",
           "level": "experimental"
         },
         {
           "name": "DeathAdder Essential (White Edition)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Mamba Wireless (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1065,12 +1155,27 @@
           "level": "experimental"
         },
         {
+          "name": "Viper Ultimate (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "DeathAdder V2 Pro (Wired)",
           "kind": "mouse",
           "level": "experimental"
         },
         {
+          "name": "DeathAdder V2 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Pro Click (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk X HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1086,6 +1191,11 @@
         },
         {
           "name": "Basilisk Ultimate",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk Ultimate (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1110,6 +1220,11 @@
           "level": "experimental"
         },
         {
+          "name": "Naga Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Viper 8KHz",
           "kind": "mouse",
           "level": "experimental"
@@ -1126,6 +1241,11 @@
         },
         {
           "name": "Basilisk V3",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V2 X HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1150,7 +1270,17 @@
           "level": "experimental"
         },
         {
+          "name": "Viper V2 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Naga V2 Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Naga V2 Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1160,7 +1290,17 @@
           "level": "experimental"
         },
         {
+          "name": "Basilisk V3 Pro (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Cobra Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Cobra Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1180,7 +1320,22 @@
           "level": "supported"
         },
         {
+          "name": "Viper V3 HyperSpeed",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk V3 X HyperSpeed",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "DeathAdder V4 Pro (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "DeathAdder V4 Pro (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1210,6 +1365,11 @@
           "level": "experimental"
         },
         {
+          "name": "Pro Click V2 Vertical Edition (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Basilisk V3 35K",
           "kind": "mouse",
           "level": "experimental"
@@ -1220,7 +1380,17 @@
           "level": "experimental"
         },
         {
+          "name": "Basilisk V3 Pro 35K (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
           "name": "Pro Click V2 (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Pro Click V2 (Wireless)",
           "kind": "mouse",
           "level": "experimental"
         },
@@ -1231,6 +1401,16 @@
         },
         {
           "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wired)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
+          "kind": "mouse",
+          "level": "experimental"
+        },
+        {
+          "name": "Cobra HyperSpeed",
           "kind": "mouse",
           "level": "experimental"
         },
