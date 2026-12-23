@@ -146,6 +146,7 @@ jobs:
       NAME: ${{ needs.decide.outputs.name }}
       # The test/… branch that has the device, if it is only there: the base, and where the commit goes.
       BASE_BRANCH: ${{ needs.decide.outputs.branch }}
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -174,19 +175,25 @@ jobs:
             echo "confirm/$slug is already there: nothing to open."
           fi
 
+      # Only perihub-core and xtask are built here. The "core" set of .github/actions/linux-packages, written out
+      # because the checkout may be an older test branch that does not have that action.
       - name: System dependencies
         if: steps.branch.outputs.exists != 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf
+          sudo apt-get install -y libudev-dev libxkbcommon-dev
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: steps.branch.outputs.exists != 'true'
         with:
           components: rustfmt
 
+      # The cache of the other workflows that build only perihub-core and xtask.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.branch.outputs.exists != 'true'
+        with:
+          shared-key: core
+          save-if: ${{ github.ref == 'refs/heads/main' && env.BASE_BRANCH == '' }}
 
       # The issue's text goes into a file, never into a command: xtask reads the transcript of the test
       # report from it (docs/replay.md), and makes a replay fixture when the transcript is whole, read-only
