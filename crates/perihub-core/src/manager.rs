@@ -293,6 +293,18 @@ fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a
     })
 }
 
+/// Where an Attack Shark X11 sends what it reports by itself: on the interface it is asked on, in a collection that has a
+/// path of its own on Windows.
+fn attack_shark_events<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a DeviceInfo> {
+    devices.iter().find(|d| {
+        d.vendor_id() == of.vendor_id()
+            && d.product_id() == of.product_id()
+            && d.serial_number() == of.serial_number()
+            && d.interface_number() == of.interface_number()
+            && d.usage_page() == peripheral::attack_shark::EVENTS_PAGE
+    })
+}
+
 // Two identical mice can both have an empty (or the same) serial number.
 // Only Windows splits the top-level collections across handles.
 #[cfg(any(windows, test))]
@@ -2221,6 +2233,10 @@ impl Manager {
                     // It answers on its first interface, not on the one it is asked on.
                     Protocol::CorsairLegacyMouse(_) => {
                         corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
+                    }
+                    // What it sends by itself, the model it is among it, has a collection of its own on Windows.
+                    Protocol::AttackShark => {
+                        attack_shark_events(&devices, &device).filter(|d| d.path() != device.path())
                     }
                     _ => None,
                 };

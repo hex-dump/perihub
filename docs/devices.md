@@ -41,6 +41,7 @@ the same format.
 - [YJX mice](#yjx-mice)
 - [Mice behind the SinoWealth receiver 258a:002f](#mice-behind-the-sinowealth-receiver-258a002f)
 - [MCHOSE receiver 3837:100b](#mchose-receiver-3837100b)
+- [Attack Shark X11](#attack-shark-x11)
 - [Wraith W60 and Artery W669 keyboards](#wraith-w60)
 - [EVision keyboards](#evision-keyboards)
 - [SinoWealth keyboards](#sinowealth-keyboards)
@@ -1185,6 +1186,38 @@ published by [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (A
 | Mouse | USB ID | Opened on Linux |
 |---|---|---|
 | mouse (receiver 100b) | `3837:100b` | — |
+<!-- end generated -->
+
+## Attack Shark X11
+
+🧪 Experimental, **on Windows only for now**: nobody has tried PeriHub on one yet. Asked for in
+[issue #335](https://github.com/hex-dump/perihub/issues/335). The protocol is described in
+[protocols/attack-shark-x11.md](protocols/attack-shark-x11.md), from the USB recordings and the tests on real mice of
+[attack-shark-x11-driver](https://github.com/HarukaYamamoto0/attack-shark-x11-driver),
+[attack-shark-x11-windows](https://github.com/omarbhl/attack-shark-x11-windows) and
+[OpenSharkX11](https://github.com/clevim/OpenSharkX11) (all MIT). No code was copied.
+
+- The receiver's USB id is shared with other Attack Shark mice, such as the R1. PeriHub waits until the mouse says by itself
+  which model it is, and sends nothing before that: turn the mouse on and move it. Another model is not asked anything, and its
+  page shows the number it gave.
+- It reads the profile in use, the DPI levels that are on, their colours and the one in use, the polling rate, the lighting (mode,
+  colour, brightness, speed), what the light does when the DPI level changes, the debounce time, angle snapping, ripple control,
+  the sleep times, the buttons and the battery. Every report is checked before anything of it is shown.
+- **Save to memory** changes the DPI (50 to 22000), the colours, the lighting, the debounce time, angle snapping and ripple
+  control, after the No warranty box the first time, with backup, read-back and the 15-second undo. The polling rate is changed
+  only through the receiver. The mouse stores every change by itself. Above 10000 DPI it takes steps of 100, above 20000 steps
+  of 200: PeriHub rounds down.
+- To let the mouse sleep, its settings are read again only before and after a change and when the mouse says that its DPI level or
+  profile changed. What another program changes in the meantime is not shown until then.
+- Shown and not changed: the buttons, the sleep times, the profile, which DPI levels are on. The tests of those projects had
+  trouble putting them back, or did not try.
+- **Not opened on Linux.** The collection with the settings also has a report that restarts the mouse in its bootloader, even when
+  it is only read, and Linux has one hidraw node per interface: a udev rule would let any program running as you do it.
+
+<!-- generated: table attack-shark -->
+| Mouse | USB ID | Opened on Linux |
+|---|---|---|
+| X11 | `1d57:fa60`, `1d57:fa55` | — |
 <!-- end generated -->
 
 ## Wraith W60

@@ -6699,6 +6699,21 @@
       "linux": {
         "kind": "closed"
       }
+    },
+    {
+      "family": "attack-shark",
+      "brand": "Attack Shark",
+      "name": "X11",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/attack-shark-x11.html",
+      "usb_ids": [
+        "1d57:fa60",
+        "1d57:fa55"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
     }
   ]
 }

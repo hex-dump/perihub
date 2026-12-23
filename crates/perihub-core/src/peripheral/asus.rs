@@ -554,6 +554,7 @@ impl Driver for Asus {
             buttons,
             details,
             problem,
+            waiting: false,
             layout: None,
         })
     }

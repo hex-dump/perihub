@@ -2060,6 +2060,16 @@
           "level": "read_only"
         }
       ]
+    },
+    {
+      "brand": "Attack Shark",
+      "models": [
+        {
+          "name": "X11",
+          "kind": "mouse",
+          "level": "experimental"
+        }
+      ]
     }
   ]
 }

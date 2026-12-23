@@ -114,6 +114,12 @@ Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks 
 and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
 Windows only for now."#
         }
+        "attack-shark" => {
+            r#"Attack Shark X11 (experimental, untested; facts from USB recordings and tests of attack-shark-x11-driver and
+attack-shark-x11-windows): not opened on Linux. The collection with its settings also has the report that restarts the mouse
+in its bootloader, even when it is only read, and Linux has one hidraw node per interface: a rule that opened it would let any
+program running as the user do that. Windows only for now."#
+        }
         "wraith" => {
             r#"Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now."#
         }

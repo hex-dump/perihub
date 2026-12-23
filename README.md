@@ -44,7 +44,7 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->395<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->18<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->396<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->18<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -81,7 +81,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->395<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->17<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->276<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->70<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->396<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->18<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->277<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->70<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -169,6 +169,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **SinoWealth keyboards** (`258a:013b`, an id shared by the AJAZZ AK820, T-Dagger Bora Lite, NK68 and others) | 👁 On Windows: lighting effect number, speed and brightness |
 | **Roccat Kone Pure, Kone XTD, Kone EMP** | 👁 Profile in use, DPI levels and polling rate |
 | **MCHOSE receiver** `3837:100b` (A7 V2 Ultra+) | 👁 On Windows: which mouse is behind it and the firmware versions; its settings are not shown yet |
+| **Attack Shark X11**, on its cable and through its receiver | 🧪 On Windows: read; DPI, lighting, debounce, angle snapping and ripple control, and the polling rate through the receiver, can be saved at your own risk |
 | **Keyboards with QMK firmware**: every Vial keyboard, and VIA keyboards you turn on | 🧪 Read; lighting can be changed at your own risk, keymaps are left to VIA and Vial |
 
 How PeriHub changes the devices of each brand: [Mice and keyboards of other brands](#mice-and-keyboards-of-other-brands).
@@ -317,6 +318,13 @@ The **Roccat Kone Pure, Kone XTD and Kone EMP** are read only, from [libratbag](
 <summary><b>Pulsar CrazyLight and Lamzu Atlantis</b></summary>
 
 The **Pulsar X2 CrazyLight and X3 LHD CrazyLight** on their cable speak another protocol, also from pulsar-mouse-linux, whose author confirmed reads and writes on both: the same **Save to memory** with backup, read-back and undo, and every value checked against the check byte the mouse stores beside it. The **Lamzu Atlantis** shares that protocol ([lamzu-cfg](https://github.com/LeadSun/lamzu-cfg)) and is read only for now.
+
+</details>
+
+<details>
+<summary><b>Attack Shark X11</b></summary>
+
+The **Attack Shark X11** is supported on Windows, on its cable and through its 2.4 GHz receiver, from the USB recordings and the tests on real mice of [attack-shark-x11-driver](https://github.com/HarukaYamamoto0/attack-shark-x11-driver) and [attack-shark-x11-windows](https://github.com/omarbhl/attack-shark-x11-windows). Nobody has tried it with PeriHub yet. Other Attack Shark mice share the receiver's USB id, so PeriHub sends nothing until the mouse says that it is an X11: turn it on and move it. The mouse stores every change by itself, so its page offers only **Save to memory**, after the **No warranty** box, with the same backup, read-back and 15-second undo. PeriHub changes the DPI and the colour of each level, the lighting, the debounce time, angle snapping, ripple control and, through the receiver, the polling rate. Buttons, sleep times and the profile are shown and not changed. It is not opened on Linux for now: the same interface has a command that restarts the mouse in its bootloader.
 
 </details>
 
@@ -598,10 +606,11 @@ Most of the devices above work because their owners tried PeriHub on them. They 
 - [hideck](https://github.com/darel919/hideck) (MIT) and [T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense), with [mk-star-61-rgb](https://github.com/JanGunar/mk-star-61-rgb) and [nk68_ctl](https://github.com/ehfz/nk68_ctl) (MIT): the lighting report of the SinoWealth keyboards, described in our own words in [docs/protocols/sinowealth-keyboards.md](docs/protocols/sinowealth-keyboards.md). No code was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and [g810-led](https://github.com/MatMoul/g810-led) (facts only, no code), with [G213Colors](https://github.com/SebiTimeWaster/G213Colors) (MIT) and [gdevd](https://github.com/R1tschY/gdevd) (MIT): the Logitech G213 Prodigy's lighting, described in our own words in [docs/protocols/logitech-g213.md](docs/protocols/logitech-g213.md).
 - The USB recordings of [OpenMouse](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0): the mice behind the SinoWealth receiver, described in our own words in [docs/protocols/sinowealth-receiver.md](docs/protocols/sinowealth-receiver.md). No code was copied.
+- [attack-shark-x11-driver](https://github.com/HarukaYamamoto0/attack-shark-x11-driver), [attack-shark-x11-windows](https://github.com/omarbhl/attack-shark-x11-windows), [OpenSharkX11](https://github.com/clevim/OpenSharkX11) and [mouse-battery-tray](https://github.com/incconutwo/mouse-battery-tray) (MIT): the Attack Shark X11, from their USB recordings and tests on the mouse, described in our own words in [docs/protocols/attack-shark-x11.md](docs/protocols/attack-shark-x11.md). No code was copied.
 - [QMK](https://github.com/qmk/qmk_firmware) and [Vial](https://github.com/vial-kb/vial-qmk): the VIA and Vial protocols and how QMK keyboards present their raw HID channel, described in our own words in [docs/protocols/qmk-via-vial.md](docs/protocols/qmk-via-vial.md). No code was copied.
 
 </details>
 
 The notices of the projects PeriHub takes code or data from are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which comes with every package.
 
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX, SinoWealth or MCHOSE; product names belong to their owners and are used only to describe compatibility.
+PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX, SinoWealth, MCHOSE or Attack Shark; product names belong to their owners and are used only to describe compatibility.

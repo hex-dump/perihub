@@ -11,14 +11,14 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::{
-    BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus,
+    BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus, attack_shark,
     check_settings, coolermaster, corsair_legacy, corsair_legacy_mouse, evga, evision, logitech_g213, logitech_g600,
     logitech_hidpp10, logitech_pro_kda, mchose, memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth,
     sinowealth_keyboard, sinowealth_receiver, steelseries, steelseries_apex, wraith, yjx,
 };
 use crate::config;
 use crate::error::{Error, Result};
-use crate::replay::{self, Event, Transcript};
+use crate::replay::{self, Event, Op, Transcript};
 use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
@@ -44,6 +44,9 @@ pub trait Driver: Send {
     fn sent(&self) -> Vec<String> {
         Vec::new()
     }
+    /// The next reading must come from the device: called before a change and before an undo, for a driver that does not
+    /// ask for everything at every reading.
+    fn read_again(&mut self) {}
     /// Reads what the page shows, with read commands only.
     fn read(&mut self, io: &mut Io) -> Result<Reading>;
     /// Sends what turns `from` into `to`, only what differs. `to` was checked against the limits.
@@ -82,7 +85,7 @@ pub trait Driver: Send {
     /// Tells the driver which USB ids it drives, before the first read: for a driver that keeps a choice of the user
     /// per keyboard (such as the LED map of an EVision keyboard).
     fn identify(&mut self, _vendor_id: u16, _product_id: u16) {}
-    /// A known variant sharing a USB ID, identified by the first read.
+    /// A known variant sharing a USB ID, identified by the first read or by a later one.
     fn model_variant(&self) -> Option<&'static str> {
         None
     }
@@ -94,6 +97,7 @@ pub trait Driver: Send {
 pub fn driver(model: &'static Model) -> Box<dyn Driver> {
     match model.protocol {
         Protocol::Asus(params) => Box::new(asus::Asus::new(params)),
+        Protocol::AttackShark => Box::new(attack_shark::AttackShark::new()),
         Protocol::SteelSeries(params) => Box::new(steelseries::SteelSeries::new(params)),
         Protocol::SteelSeriesApex(params) => Box::new(steelseries_apex::Apex::new(params)),
         Protocol::Razer(params) => Box::new(razer::Razer::new(params)),
@@ -181,6 +185,8 @@ pub struct PeripheralTask {
     /// or the new change would replace its backup.
     undo_waits_for: Option<u8>,
     last_refresh: Instant,
+    /// The last reading had no settings yet (see [`Reading::waiting`]).
+    waiting: bool,
     /// What the device's memory is taken to hold, for each profile (`None`: a device without profiles): the
     /// settings read the first time PeriHub saw that profile active, until a save to it is kept. The undo of a save
     /// puts this back, not what a kept Apply left in RAM, and never the settings of another profile: a device
@@ -279,6 +285,7 @@ impl PeripheralTask {
             last_profile: None,
             undo_waits_for: None,
             last_refresh: Instant::now(),
+            waiting: false,
             in_memory: BTreeMap::new(),
             first_reading: None,
             latest_reading: Vec::new(),
@@ -307,6 +314,13 @@ impl PeripheralTask {
 
     /// Keeps what was read. Something that did not look as documented ends the changes for good.
     fn take(&mut self, reading: Reading) {
+        if let Some(variant) = self.driver.model_variant()
+            && variant != self.info.model
+        {
+            self.info.model = variant.to_string();
+            self.io.set_device(format!("{} {variant}", self.info.brand));
+        }
+        self.waiting = reading.waiting;
         if let Some(problem) = &reading.problem {
             if self.info.problem.is_none() {
                 log::warn!("{} {}: {problem}. Nothing will be changed on it.", self.info.brand, self.info.model);
@@ -329,12 +343,16 @@ impl PeripheralTask {
         self.info.sent = self.driver.sent();
         self.info.layout = reading.layout;
         self.info.problem = reading.problem.or(self.info.problem.take());
-        self.info.editable = self.io.changes_allowed();
+        self.info.editable = self.io.changes_allowed() && !reading.waiting;
+        self.info.profiles = self.driver.profiles();
         self.info.raw = self.io.take_raw();
         let events = self.io.take_transcript();
         match &self.first_reading {
             None => self.first_reading = Some(events),
-            Some(_) if !events.is_empty() => self.latest_reading = events,
+            // A reading that only took what the device sent by itself does not replace one that asked it something.
+            Some(_) if events.iter().any(|e| e.op != Op::Read) || self.latest_reading.is_empty() => {
+                self.latest_reading = events;
+            }
             Some(_) => {}
         }
         self.info.transcript = self.transcript().to_json();
@@ -344,7 +362,7 @@ impl PeripheralTask {
 
     /// The first time a profile is seen active, its settings are what the memory holds for it.
     fn note_memory(&mut self) {
-        if self.info.readable {
+        if self.info.readable && !self.waiting {
             self.in_memory.entry(self.info.active_profile).or_insert_with(|| self.info.settings.clone());
         }
     }
@@ -496,6 +514,7 @@ impl PeripheralTask {
         if save && !self.info.can_save {
             return Err(Error::Invalid("this device has no memory to save to".into()));
         }
+        self.driver.read_again();
         self.read()?;
         if !self.info.editable {
             return Err(Error::Invalid(format!("nothing is changed on this device: {:?}", self.info.problem)));
@@ -595,6 +614,7 @@ impl PeripheralTask {
     pub fn undo_last_change(&mut self) -> Result<PeripheralInfo> {
         let id = self.undo.begin()?;
         let saved: Settings = serde_json::from_slice(&config::read_backup_file_in(&self.backups, &id, SETTINGS_FILE)?)?;
+        self.driver.read_again();
         self.read()?;
         // The settings of one profile never go onto another: the backup and the pending undo stay
         // for when the device is back on its profile.
@@ -636,7 +656,7 @@ impl PeripheralTask {
     /// would write its own mark over this one, and then undo itself at once in its place. Tried once: an undo that
     /// fails keeps its mark for the next opening, as at the opening.
     fn finish_waiting_undo(&mut self) {
-        if self.info.pending_undo && self.io.granted() && !crate::writes::read_only() {
+        if self.info.pending_undo && !self.waiting && self.io.granted() && !crate::writes::read_only() {
             self.info.pending_undo = false;
             self.finish_pending_undo();
             // What the undo left: the memory now, as after the opening.
@@ -647,6 +667,11 @@ impl PeripheralTask {
 
     /// When the device is opened: a change that was neither kept nor undone is undone now.
     fn finish_pending_undo(&mut self) {
+        // Nothing can be put back before the settings are read: [`Self::finish_waiting_undo`] does it then.
+        if self.waiting {
+            self.info.pending_undo = self.undo.mark_path().exists();
+            return;
+        }
         let who = format!("{} {}", self.info.brand, self.info.model);
         match self.undo.on_open(self.io.granted(), &who) {
             Opened::Nothing => {}
