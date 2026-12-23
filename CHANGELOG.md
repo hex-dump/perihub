@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.18.0 — 2026-12-23
+
+PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB and the Razer Tartarus V2 are now confirmed by testers. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak.
 
 ### New devices
 - Corsair HARPOON RGB confirmed on real hardware by a tester ([#430](https://github.com/hex-dump/perihub/issues/430)): now supported.
@@ -27,7 +29,6 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - The Redragon K708 Pro (`320f:511b` and `320f:511c`) is drawn as a 75% keyboard.
 - **Logitech office devices: high-resolution scrolling (`0x2120`) and the Fn key swap (`0x40a0`, `0x40a2`, `0x40a3`), experimental**: read on every device that lists them. The scrolling can be changed, after the No warranty box, on the mice whose wheels and buttons PeriHub already changes, and is set again at every connection like them. An office keyboard behind a receiver PeriHub does not only read gets one setting, whether F1–F12 do their media actions or the standard F keys without Fn. A keyboard that keeps a state for each of its computers (`0x40a3`, such as the MX Keys) is set once, for the computer it is on, so its Fn Lock key goes on working; the others are set again at every connection. Each change is read back, and **Back to the device's own wheels and buttons** puts back what the F keys were before PeriHub first changed them. From Solaar and its issue reports (facts only). Nobody has tried it on a device yet. See `docs/protocols/logitech-mouse-controls.md`.
 - The full-size G815 preview shows the G and M keys, MR, Game Mode, brightness, media keys and volume wheel for reference ([#212](https://github.com/hex-dump/perihub/issues/212)).
-
 - **A Logitech G PRO that names itself PRO League of Legends** (`046d:c339`) is shown by that name instead of PRO K/DA, and its layout code 55 is recognized as Slovenian / Croatian with a two-row Enter and a wide left Shift ([#393](https://github.com/hex-dump/perihub/issues/393)). The keyboard drawing has this shape as **ANSI + ISO**, which you can also choose for any keyboard. The legends still follow the system: PeriHub has no Slovenian or Croatian ones.
 
 ### Changed
