@@ -651,6 +651,12 @@ was copied.
 - [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), its K-Snake driver
   (commit 5a4f643): the battery request of the YJX mice and where their settings hold the lift-off distance (see
   `docs/protocols/yjx-mice.md`).
+- [hideck](https://github.com/darel919/hideck) (MIT) and
+  [T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense):
+  what they saw on an AJAZZ AK820 and a T-Dagger Bora Lite: the lighting report of the SinoWealth keyboards `258a:013b`, its
+  effect, speed and brightness bytes and its fixed bytes. The same three bytes on an MK Star 61, from
+  [mk-star-61-rgb](https://github.com/JanGunar/mk-star-61-rgb) (no license given). That the NK68 has them in another order,
+  from [nk68_ctl](https://github.com/ehfz/nk68_ctl) (MIT). The commits are in `docs/protocols/sinowealth-keyboards.md`.
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
   [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol; from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its

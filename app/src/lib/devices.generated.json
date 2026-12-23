@@ -1617,6 +1617,16 @@
       ]
     },
     {
+      "brand": "SinoWealth",
+      "models": [
+        {
+          "name": "keyboard 258a 013b",
+          "kind": "keyboard",
+          "level": "read_only"
+        }
+      ]
+    },
+    {
       "brand": "Roccat",
       "models": [
         {

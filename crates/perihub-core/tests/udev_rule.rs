@@ -235,6 +235,16 @@ fn udev_rule_never_opens_an_evision_keyboard() {
 }
 
 #[test]
+fn udev_rule_never_opens_the_sinowealth_keyboard() {
+    // Its vendor collections share interface 1 with a keyboard collection (issue #361): one hidraw node carries both.
+    use perihub_core::peripheral::{find, opened_on_linux};
+    assert!(!opened_on_linux(find(0x258A, 0x013B).unwrap()));
+    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        assert!(!line.contains(r#"ATTRS{idProduct}=="013b""#), "{line}");
+    }
+}
+
+#[test]
 fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // Interface 1 is the vendor collection (usage page ffc0); interfaces 0, 2 and 3 carry the keyboard, the mouse and the
     // media keys, and interface 4 a second vendor collection that PeriHub never uses.
