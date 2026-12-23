@@ -402,7 +402,7 @@
         {
           "name": "G915 X",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G910",

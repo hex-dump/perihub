@@ -1,5 +1,5 @@
 {
-  "about": "Shared by app/src/lib/requestFilter.test.ts and tools/test_triage.py: what the app (requestVerdict) and the triage bot (request_verdict) do with a device request, for the same what-PeriHub-saw blocks. The first eight are the blocks of the issues in their name, as the app sent them (#260, #95, #93, #86, #199, #175, #261, #69); upstream lists the projects (names as in tools/upstream-seen.json) that list the id. verdict: ask (a request can be opened), no-channel (only mouse, keyboard, consumer and system-control collections, whole descriptors, and no project knows the id: no request unless the user says its software changes settings), not-input (not a mouse, keyboard or receiver; headset: also not listed at all). triage: what the bot does with such a request that arrives anyway (close: closed as not planned; label: the label it adds last; says: a phrase of its answer; lacks: a phrase its answer must not have).",
+  "about": "Shared by app/src/lib/requestFilter.test.ts and tools/test_triage.py: what the app (requestVerdict) and the triage bot (request_verdict) do with a device request, for the same what-PeriHub-saw blocks. The cases with an issue number are the blocks of those issues, as the app sent them (#260, #95, #93, #86, #199, #175, #261, #69, #478); upstream lists the projects (names as in tools/upstream-seen.json) that list the id. verdict: ask (a request can be opened), no-channel (only mouse, keyboard, consumer and system-control collections, whole descriptors, and no project knows the id: no request unless the user says its software changes settings), not-input (not a mouse, keyboard or receiver; headset: also not listed at all). triage: what the bot does with such a request that arrives anyway (close: closed as not planned; label: the label it adds last; says: a phrase of its answer; lacks: a phrase its answer must not have).",
   "cases": [
     {
       "name": "GAMDIAS USB Audio Device: a sound card with a volume-control collection (issue #260)",
@@ -383,6 +383,42 @@
       "triage": {
         "label": "waiting for reporter",
         "says": "no vendor-specific one"
+      }
+    },
+    {
+      "name": "HyperX Cloud II Wireless: a headset with only vendor collections and volume keys, and no word that says so (issue #478)",
+      "issue": 478,
+      "usb": "03f0:018b",
+      "saw": [
+        "PeriHub 0.17.0 on windows x86_64",
+        "Device: HP, Inc HyperX Cloud II Wireless",
+        "Kind: Other",
+        "USB ID: 03f0:018b (USB)",
+        "Release number (bcdDevice): 0x4107",
+        "USB interfaces: not read",
+        "HID collections:",
+        "  interface 3, usage page 000c, usage 0001",
+        "  interface 3, usage page ff00, usage 0001",
+        "  interface 3, usage page ff90, usage 0303",
+        "  interface 3, usage page ffc0, usage 0001",
+        "Report descriptors (lengths in bytes, with the id byte):",
+        "  interface 3, 53 bytes: usage page 000c, usage 0001: id 01 (in 3)",
+        "  interface 3, 388 bytes: usage page ff00, usage 0001: id 90 (in 15, out 15), id c4 (in 64, out 64), id e2 (in 64), id ff (in 5, feature 64)",
+        "  interface 3, 37 bytes: usage page ff90, usage 0303: id 06 (in 20, out 20)",
+        "  interface 3, 62 bytes: usage page ffc0, usage 0001: id 64 (in 2), id 65 (in 2)",
+        "Raw descriptors (hex):",
+        "  interface 3: 050c0901a101850109e909ea09e21500250175019503810275059501810309b609cd09b515002501750195038102750595018103c0",
+        "  interface 3: 0600ff0901a101090aa10285ff090b170100008027ffffff7f752095018102c00922a102859009330934150026ff007508950281020501093b150027ffff00007510950181020600ff090aa102050a1901290a150026ff007508950a8102c0c00600ff0922a10209330934150026ff007508950291020501093b150027ffff00007510950191020600ff090aa102050a1901290a150026ff007508950a9102c0c00600ff0922a10285c409330934150026ff007508950281020501093b150027ffff00007510950181020600ff090aa102050a1901293b150026ff007508953b8102c0c00600ff0922a10209330934150026ff007508950291020501093b150027ffff00007510950191020600ff090aa102050a1901293b150026ff007508953b9102c0c00600ff090ca10285ff0501093b150026ff0075089501b102093aa102050a1901293e150026ff007508953eb102c0c00600ff090ca10285e20501093b150026ff00750895018102093aa102050a1901293e150026ff007508953e8102c0c0c0",
+        "  interface 3: 0690ff0a0303a10185060902150026ff007508951381000902150026ff00750895139100c0",
+        "  interface 3: 06c0ff0901a101090aa1028564090b1500250d750495018102750495018103c00914a102856509150916091715002501750195038102750595018103c0c0",
+        "Feature reports (read only):",
+        "  interface 3, id ff (64 bytes): ff010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "upstream": [],
+      "verdict": "not-input",
+      "headset": true,
+      "triage": {
+        "close": "not_planned"
       }
     },
     {

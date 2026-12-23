@@ -128,7 +128,9 @@ pub const DIRECT: &[DirectModel] = &[
         drive: true,
     },
     // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
-    // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it.
+    // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it. The report of issue #476 (Windows) was
+    // clean and answers the lighting features as the G915 X LS of issue #30 does behind its receiver, zone by zone, so
+    // it gets the same lights, experimental. It lists no 0x8010: no G keys for software macros.
     DirectModel {
         product_id: 0xC359,
         name: "G915 X",
@@ -137,7 +139,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: false,
         bluetooth: false,
-        drive: false,
+        drive: true,
     },
     // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections
     // (ff43/0602 id 11, ff43/0604 id 12), the same layout as the G815 and PRO K/DA. Kept closed on Linux
@@ -469,7 +471,7 @@ mod tests {
         assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, true));
         // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
         let g915x = find(0xC359).unwrap();
-        assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, false));
+        assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, true));
         // Issue #374: Windows report shows G910 HID++ (ff43) on interface 1; kept closed on Linux.
         let g910 = find(0xC335).unwrap();
         assert_eq!((g910.interface, g910.typing, g910.drive), (1, true, false));
@@ -522,9 +524,19 @@ mod tests {
     }
 
     #[test]
-    fn only_the_g815_and_the_g515_ls_tkl_are_driven_every_other_direct_device_is_only_read() {
+    fn only_the_g815_the_g515_ls_tkl_and_the_g915_x_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815", "G515 LS TKL"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL", "G915 X"]);
+        // The features the G915 X listed on its cable (issue #476): host mode through 0x8101, and no G keys (0x8010).
+        let g915x = [
+            0x0001, 0x0003, 0x0005, 0x0020, 0x0011, 0x8071, 0x8081, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8101, 0x1B05,
+            0x8051, 0x00C3, 0x00D0,
+        ];
+        assert_eq!(
+            crate::hidpp::host::ModeFeature::of(&g915x),
+            Some(crate::hidpp::host::ModeFeature::ProfileManagement)
+        );
+        assert!(!g915x.contains(&crate::hidpp::feature::GKEY));
     }
 
     #[test]

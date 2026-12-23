@@ -233,6 +233,12 @@ breathing is colour, sync and period, 7691 ms; `dc e1 00 1e` for the wave is six
 in logi-ghub-linux reports the same. With G HUB closed the keys went back to the keyboard's own effect (a fixed colour)
 at the brightness set before.
 
+**The G915 X on its cable** (`046d:c359`, issue #476, 2026-12-23, Windows, firmware U1 68.00.0007) lists the same
+lighting features and answers the same: 8040 0, every 8071 0 reply (zones, effects, capabilities) and the three pages of
+8081 0. Three things differ: its startup effect is on (`00 00 01 01 …`), it turns off 300 s after dimming
+(`3c 01 2c`), and `4540` answers `01` (US ANSI). PeriHub drives its lights as those of the G915 X LS; nobody has tried
+that on one yet.
+
 ## What a G515 LS TKL answered (issue #253, 2026-12-10, Windows, through its c547 receiver)
 
 The G515 LS TKL (wireless id `40b4`; its answer to `0x0003` function 0 names `b389` over Bluetooth Low Energy, `40b4`

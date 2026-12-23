@@ -395,7 +395,8 @@ GENERIC_DESKTOP, CONSUMER, TELEPHONY, DIGITIZER = 0x01, 0x0C, 0x0B, 0x0D
 MOUSE_KEYBOARD_USAGES = {0x02, 0x06, 0x07}  # mouse, keyboard, keypad (the generic desktop page)
 PLAIN_DESKTOP_USAGES = {0x00, 0x01, 0x02, 0x06, 0x07, 0x80}  # + pointer and system control: what a plain device lists
 OTHER_DESKTOP_USAGES = {0x04, 0x05}  # joystick, gamepad
-HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earphones?|earbuds?|microphones?)\b", re.I)
+# HyperX calls its headsets Cloud, without the word headset (issue #478).
+HEADSET_WORDS = re.compile(r"\b(headsets?|headphones?|earphones?|earbuds?|microphones?|hyperx cloud)\b", re.I)
 OTHER_WORDS = re.compile(
     r"\b(audio|sound|speakers?|soundbar|dac|webcam|camera|video|storage|flash drive|card reader|gamepad|joystick|dualshock|dualsense)\b",
     re.I,
