@@ -604,6 +604,4 @@ Most of the devices above work because their owners tried PeriHub on them. They 
 
 The notices of the projects PeriHub takes code or data from are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which comes with every package.
 
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX or SinoWealth; product names belong to their owners and are used only to describe compatibility.
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, SinoWealth, Wraith, Artery or YJX; product names belong to their owners and are used only to describe compatibility.
-PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX or MCHOSE; product names belong to their owners and are used only to describe compatibility.
+PeriHub is released under the [MIT license](LICENSE). It is not affiliated with SteelSeries, Logitech, Corsair, ASUS, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, EVision, Wraith, Artery, YJX, SinoWealth or MCHOSE; product names belong to their owners and are used only to describe compatibility.
