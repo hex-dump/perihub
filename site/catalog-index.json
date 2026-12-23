@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 366,
+    "records": 398,
+    "usb_ids": 446,
     "brands": 15
   },
   "models": [
@@ -1944,6 +1944,67 @@
         {
           "usb_ids": [
             "1b1c:1bad"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corsair-k60-rgb-pro-tkl",
+      "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "full_name": "Corsair K60 RGB PRO TKL",
+      "aliases": [
+        "K60RGBPROTKL"
+      ],
+      "kind": "keyboard",
+      "family": "corsair-keyboard",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "level": "experimental",
+      "ids": [
+        "1b1c:1bc7",
+        "1b1c:1bed"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1b1c:1bc7"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        },
+        {
+          "usb_ids": [
+            "1b1c:1bed"
           ],
           "transports": [
             "usb"

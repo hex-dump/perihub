@@ -73,6 +73,10 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x1B6E, "K57 RGB WIRELESS", 64, 137),
     keyboard(0x1BA0, "K60 RGB PRO", 64, 123),
     keyboard(0x1BAD, "K60 RGB PRO LP", 64, 123),
+    // ckb-next counts 1bc7 among its K60 RGB PRO keyboards; OpenRGB lists it and the white one (1bed, also seen in a
+    // user's lsusb) with the K60 RGB PRO LP's lighting zone. Packet and LEDs as the K60 RGB PRO, not checked on one.
+    keyboard(0x1BC7, "K60 RGB PRO TKL", 64, 123),
+    keyboard(0x1BED, "K60 RGB PRO TKL", 64, 123),
     keyboard(0x2B10, "K65 PLUS WIRELESS", 64, 123),
     keyboard(0x2B11, "K65 PLUS WIRELESS", 64, 123),
     keyboard(0x2B23, "K65 PLUS WIRELESS", 64, 123),

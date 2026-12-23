@@ -1425,6 +1425,36 @@
     {
       "family": "corsair-keyboard",
       "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "usb_ids": [
+        "1b1c:1bc7"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "corsair-keyboard",
+      "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "usb_ids": [
+        "1b1c:1bed"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "corsair-keyboard",
+      "brand": "Corsair",
       "name": "K65 PLUS WIRELESS",
       "kind": "keyboard",
       "level": "experimental",

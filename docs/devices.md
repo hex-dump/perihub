@@ -325,7 +325,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 
 ## Corsair
 
-<!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->23<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
+<!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->24<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
 the wireless ones also through their receiver (Slipstream `1ba6`, `1bdc`, `2b00`, and the older
 HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). The SCIMITAR ELITE WIRELESS SE is supported (issue #239); the other newer models remain experimental.
 
@@ -351,9 +351,9 @@ SCIMITAR RGB ELITE, M55.
 **Keyboards:**
 <!-- generated: names corsair-keyboard -->
 K55 PRO RGB, K55 RGB PRO XT, K55 CORE RGB, K55 CORE TKL RGB, K57 RGB WIRELESS, K60 RGB PRO,
-K60 RGB PRO LP, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
-K70 CORE TKL WIRELESS, K70 MAX, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL, K70 RGB TKL,
-K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
+K60 RGB PRO LP, K60 RGB PRO TKL, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB,
+K70 CORE TKL, K70 CORE TKL WIRELESS, K70 MAX, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL,
+K70 RGB TKL, K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 <!-- end generated -->
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).

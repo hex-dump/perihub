@@ -11,7 +11,11 @@ Sources studied (read only, for the protocol facts):
 - [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): the HID interface the
   mice use, the keep-alive, LED counts of newer mice.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): only the name and USB id of the white
-  K70 PRO MINI WIRELESS, from its device list (issue 37). Nothing else was read.
+  K70 PRO MINI WIRELESS, from its device list (issue 37), and of the K60 RGB PRO TKL (black and white,
+  `CorsairPeripheralV2Devices.h`, master of 2026-12), with which other keyboard's lighting zone it lists them.
+  Nothing else was read. Two more ids of that list are left out on purpose: `1b4b`, which OpenRGB lists as a DARK CORE
+  RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older one, and `1bba`, which OpenRGB
+  calls a KATAR PRO V2 while the Linux hardware database and a ckb-next request report a KATAR ELITE WIRELESS with it.
 
 Nothing here was verified on real hardware by PeriHub yet. Facts that both sources agree on are
 marked **(both)**; facts from one source only are marked with it.
@@ -170,6 +174,8 @@ K70 CORE). The 15-second confirmation gives the keyboard back without any key or
 | K57 RGB WIRELESS | `1b6e` | 64 | 137 | both |
 | K60 RGB PRO | `1ba0` | 64 | 123 | both |
 | K60 RGB PRO LP | `1bad` | 64 | 123 | both |
+| K60 RGB PRO TKL | `1bc7` | 64 | 123 | as the K60 RGB PRO: ckb-next counts this id among its K60 RGB PRO keyboards, OpenRGB gives it the K60 RGB PRO LP's lighting zone; not checked |
+| K60 RGB PRO TKL | `1bed` | 64 | 123 | the white one: OpenRGB (name and id), a user's `lsusb` (askubuntu question 1502387); packet and LEDs as `1bc7`, not checked |
 | K65 PLUS WIRELESS | `2b10` | 64 | 123 | OpenLinkHub |
 | K65 PLUS WIRELESS | `2b11` | 64 | 123 | OpenLinkHub |
 | K65 PLUS WIRELESS | `2b23` | 64 | 123 | OpenLinkHub |
