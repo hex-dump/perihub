@@ -825,7 +825,7 @@ export interface MouseControls {
   /** The older high-resolution scrolling switch (0x2120) of office mice. */
   hires_scrolling?: boolean | null;
   /** The Fn key swap (0x40a0, 0x40a2 or 0x40a3): media_first when F1–F12 do their media actions without Fn. */
-  fn_swap?: { media_first: boolean; feature: number } | null;
+  fn_swap?: { media_first: boolean; feature: number; host?: number | null } | null;
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];

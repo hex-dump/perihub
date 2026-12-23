@@ -28,7 +28,8 @@ This page says what PeriHub sends to each, in its own words. The code is `crates
   Also from Solaar (`settings_templates.py`, `HiResScroll`, `FnSwap`, `NewFnSwap`, `K375sFnSwap`): `0x2120` and the Fn
   key swap features `0x40a0`, `0x40a2` and `0x40a3` are read with function 0 and set with function 1, as one byte
   whose value 1 means high resolution on, or F1–F12 doing their special function; `0x40a3` puts the host byte first
-  both ways, `ff` when the host is not asked. Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
+  both ways. The answers of a real MX Keys S are in
+  [Solaar issue 2280](https://github.com/pwr-Solaar/Solaar/issues/2280). Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
   function 2, the bytes of `0x2110`), `_setCidReporting` and `MappingFlag` (each reporting flag comes with a
   "valid" bit just above it, and a remap of 0 keeps the current one), and `RawXYProcessing` and the rule engine
   (`settings.py`, `diversion.py`): the two notifications of a diverted control, described below.
@@ -67,8 +68,12 @@ All of these are in `READ_ONLY_CALLS` (`crates/perihub-core/src/hidpp/mod.rs`) a
 - `0x1815` is not asked: it holds the names of the paired computers, which a public test report must not carry.
 - **`0x2120` function 0** (older high-resolution scrolling, office mice; asked only when the device has no
   `0x2121`): bit `0x01` of byte 0, high resolution on.
-- **Fn key swap of office keyboards**, function 0: `0x40a0` and `0x40a2` answer the state in byte 0; `0x40a3` is
-  asked with one byte, the host (`ff`: the current one), and answers it in byte 1. Bit `0x01` set: F1–F12 do their
+- **Fn key swap of office keyboards**, function 0: `0x40a0` and `0x40a2` answer the state in byte 0. `0x40a3` keeps
+  one state for each computer of the Easy-Switch: it is asked with the computer's number (from 0), and answers that
+  number, the state, the default state and whether a key combination of the keyboard changes it too. The number is
+  the current computer of `0x1814` function 0; the number `ff` means the current one, but the MX Keys S of Solaar's
+  issue 2280 always answered state 0 to it, whatever the real states were, so PeriHub sends `ff` only to a keyboard
+  without `0x1814`. Bit `0x01` set: F1–F12 do their
   media (special) actions and Fn gives the standard F keys; clear: the other way round. When a device lists more
   than one, PeriHub uses `0x40a3`, then `0x40a2`, then `0x40a0`.
 
@@ -92,7 +97,8 @@ lights PeriHub does not drive (`controls_changeable` in `logitech.rs`), after th
   flag; only the remapping is sent, and only to a target of the control's own list.
 - **`0x2120` function 1**, `[on]` (1 or 0), then function 0 again to check it.
 - **Fn key swap**, function 1 of the feature it was read from: `[state]` on `0x40a0` and `0x40a2`,
-  `[ff, state]` on `0x40a3`, then function 0 again to check it. Offered on a mouse as above, and on a keyboard
+  `[computer, state]` on `0x40a3`, with the same number as for reading (the MX Keys S answers a change sent to `ff`
+  and ignores it), then function 0 again to check it. Offered on a mouse as above, and on a keyboard
   (kind 0) behind such a receiver that lists one of the three features and that PeriHub does not only read.
 
 Solaar calls a remapping temporary, and sets its settings again every time a device connects. PeriHub does the

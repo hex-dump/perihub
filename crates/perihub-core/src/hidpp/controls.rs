@@ -69,11 +69,13 @@ pub struct FnSwap {
     /// F keys; clear, the other way round (Solaar's `FnSwap`, `NewFnSwap` and `K375sFnSwap`).
     pub media_first: bool,
     pub feature: u16,
+    /// 0x40A3 only: the computer (Easy-Switch slot, from 0) whose state this is. The keyboard keeps one for each.
+    pub host: Option<u8>,
 }
 
-/// The extra byte 0x40A3 puts before its value, both ways: the host, `ff` for the current one (Solaar sends it when
-/// it does not ask 0x1815, which PeriHub does not).
-const K375S_PREFIX: u8 = 0xFF;
+/// The computer 0x40A3 is asked about when the keyboard does not say which one it is on (no 0x1814): the current one.
+/// Not used otherwise: an MX Keys S answers it with a fixed state and ignores a change sent with it.
+const CURRENT_HOST: u8 = 0xFF;
 
 /// The wheel's ratchet (0x2110): what PeriHub sets, and keeps to set again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -314,7 +316,7 @@ impl MouseControls {
         if let Some(&id) =
             [feature::K375S_FN_INVERSION, feature::NEW_FN_INVERSION, feature::FN_INVERSION].iter().find(|&&id| has(id))
         {
-            let read = out.fn_swap_read(dev, id);
+            let read = fn_host(dev, id, has(feature::CHANGE_HOST)).and_then(|host| out.fn_swap_read(dev, id, host));
             out.fn_swap = out.keep("Fn key swap", read)?;
         }
         Ok(out)
@@ -409,14 +411,16 @@ impl MouseControls {
         })
     }
 
-    fn fn_swap_read(&mut self, dev: &mut HidppDevice, id: u16) -> Result<FnSwap> {
-        let media_first = if id == feature::K375S_FN_INVERSION {
-            let r = self.call(dev, id, 0, &[K375S_PREFIX], 2)?;
-            r[1] & 0x01 != 0
-        } else {
-            self.call(dev, id, 0, &[], 1)?[0] & 0x01 != 0
+    fn fn_swap_read(&mut self, dev: &mut HidppDevice, id: u16, host: Option<u8>) -> Result<FnSwap> {
+        let media_first = match host {
+            Some(host) => {
+                let r = self.call(dev, id, 0, &[host], 4)?;
+                verify(r[0] == host, "Fn key swap computer")?;
+                r[1] & 0x01 != 0
+            }
+            None => self.call(dev, id, 0, &[], 2)?[0] & 0x01 != 0,
         };
-        Ok(FnSwap { media_first, feature: id })
+        Ok(FnSwap { media_first, feature: id, host })
     }
 
     fn thumb(&mut self, dev: &mut HidppDevice) -> Result<Thumbwheel> {
@@ -524,12 +528,29 @@ pub fn set_hires_scrolling(dev: &mut HidppDevice, on: bool) -> Result<()> {
     verify((dev.call(feature::HIRES_SCROLLING, 0, &[])?[0] & 0x01 != 0) == on, "high-resolution scrolling")
 }
 
+/// The computer to name in the calls of 0x40A3: the one the keyboard says it is on (0x1814 function 0). `None` for the
+/// other Fn swap features, which have one state.
+fn fn_host(dev: &mut HidppDevice, id: u16, easy_switch: bool) -> Result<Option<u8>> {
+    if id != feature::K375S_FN_INVERSION {
+        return Ok(None);
+    }
+    if !easy_switch {
+        return Ok(Some(CURRENT_HOST));
+    }
+    let now = dev.easy_switch()?;
+    if now.current >= now.hosts {
+        return Err(Error::Protocol(format!("computer {} of {}", now.current, now.hosts)));
+    }
+    Ok(Some(now.current))
+}
+
 /// Sets the Fn key swap (function 1 of the feature it was read from), then reads it back.
 pub fn set_fn_swap(dev: &mut HidppDevice, now: &FnSwap, media_first: bool) -> Result<()> {
     let v = u8::from(media_first);
-    if now.feature == feature::K375S_FN_INVERSION {
-        dev.call(now.feature, 1, &[K375S_PREFIX, v])?;
-        verify((dev.call(now.feature, 0, &[K375S_PREFIX])?[1] & 0x01 != 0) == media_first, "Fn key swap")
+    if let Some(host) = now.host {
+        dev.call(now.feature, 1, &[host, v])?;
+        let r = dev.call(now.feature, 0, &[host])?;
+        verify(r[0] == host && (r[1] & 0x01 != 0) == media_first, "Fn key swap")
     } else {
         dev.call(now.feature, 1, &[v])?;
         verify((dev.call(now.feature, 0, &[])?[0] & 0x01 != 0) == media_first, "Fn key swap")
@@ -713,6 +734,13 @@ pub(crate) mod tests {
         pub thumb: [u8; 2],
         /// (cid, task, flags, group, group mask, remapped to, reporting flags)
         pub controls: Vec<(u16, u16, u16, u8, u8, u16, u8)>,
+        /// 0x2120: on or off.
+        pub hires_scrolling: u8,
+        /// 0x40A0 and 0x40A2: media keys first or not.
+        pub fn_state: u8,
+        /// 0x40A3: the same for each computer, and the computer the device is on (0x1814).
+        pub fn_hosts: [u8; 3],
+        pub host: u8,
         pub sent: Vec<Vec<u8>>,
         /// The feature at each index: [`MX_MASTER_3S`] unless a test changes it.
         pub features: Vec<u16>,
@@ -744,6 +772,10 @@ pub(crate) mod tests {
                     (0x00C3, 0x00A9, 0x131, 4, 0x04, 0, 0x01),
                     (0x00C4, 0x00AA, 0x31, 4, 0x04, 0, 0),
                 ],
+                hires_scrolling: 0,
+                fn_state: 0,
+                fn_hosts: [0; 3],
+                host: 0,
                 sent: Vec::new(),
                 features: MX_MASTER_3S.to_vec(),
             }
@@ -812,7 +844,30 @@ pub(crate) mod tests {
                     }
                     p[..5].to_vec()
                 }
-                (0x1814, 0) => vec![3, 0, 0],
+                (0x1814, 0) => vec![3, self.host, 0],
+                (0x2120, 0) => vec![self.hires_scrolling, 8],
+                (0x2120, 1) => {
+                    self.sent.push(request.to_vec());
+                    self.hires_scrolling = p[0];
+                    vec![p[0]]
+                }
+                (0x40A0 | 0x40A2, 0) => vec![self.fn_state, 1],
+                (0x40A0 | 0x40A2, 1) => {
+                    self.sent.push(request.to_vec());
+                    self.fn_state = p[0];
+                    vec![p[0], 1]
+                }
+                // As the MX Keys S of Solaar's issue 2280: computer ff always answers 0, and a change sent to it is
+                // answered and ignored; each computer has its own state, by its number.
+                (0x40A3, function @ (0 | 1)) => {
+                    if function == 1 {
+                        self.sent.push(request.to_vec());
+                        if let Some(state) = self.fn_hosts.get_mut(p[0] as usize) {
+                            *state = p[1];
+                        }
+                    }
+                    vec![p[0], self.fn_hosts.get(p[0] as usize).copied().unwrap_or(0), 1, 1]
+                }
                 // Battery and DPI as the report read them: 80 %, charging; 1000 DPI.
                 (0x1004, 1) => vec![80, 0x08, 0x01, 0x01],
                 (0x2201, 2) => vec![0, self.dpi.to_be_bytes()[0], self.dpi.to_be_bytes()[1], 0x03, 0xE8],
@@ -1090,6 +1145,39 @@ pub(crate) mod tests {
         assert_eq!(sent, [vec![9, 0x3B, 0x01, 0xA0, 0x33, 0, 0], vec![9, 0x3B, 0x01, 0xA0, 0x22, 0, 0]]);
     }
 
+    /// What the simulated keyboard lists, with `fn_feature` for its Fn key swap.
+    fn office_keyboard(fn_feature: u16) -> SimMouse {
+        SimMouse { features: vec![0x0000, 0x0001, 0x1814, fn_feature], ..SimMouse::new() }
+    }
+
+    #[test]
+    fn the_fn_keys_of_a_multi_computer_keyboard_are_read_and_set_for_the_computer_it_is_on() {
+        let keyboard = SimMouse { host: 2, fn_hosts: [0, 0, 1], ..office_keyboard(0x40A3) };
+        let features = keyboard.features.clone();
+        let (mut dev, sim, _) = open(keyboard, false);
+        let now = MouseControls::read(&mut dev, &features).unwrap().fn_swap.unwrap();
+        assert_eq!(now, FnSwap { media_first: true, feature: 0x40A3, host: Some(2) });
+        set_fn_swap(&mut dev, &now, false).unwrap();
+        set_fn_swap(&mut dev, &now, true).unwrap();
+        set_fn_swap(&mut dev, &now, false).unwrap();
+        assert_eq!(sim.lock().unwrap().fn_hosts, [0, 0, 0]);
+        let sent: Vec<_> = sim.lock().unwrap().sent.iter().map(|s| s[2..6].to_vec()).collect();
+        assert_eq!(sent, [[3, 0x1B, 2, 0], [3, 0x1B, 2, 1], [3, 0x1B, 2, 0]]);
+    }
+
+    #[test]
+    fn the_fn_keys_of_the_older_keyboards_have_one_state() {
+        for id in [0x40A0, 0x40A2] {
+            let keyboard = office_keyboard(id);
+            let features = keyboard.features.clone();
+            let (mut dev, sim, _) = open(keyboard, false);
+            let now = MouseControls::read(&mut dev, &features).unwrap().fn_swap.unwrap();
+            assert_eq!(now, FnSwap { media_first: false, feature: id, host: None });
+            set_fn_swap(&mut dev, &now, true).unwrap();
+            assert_eq!(sim.lock().unwrap().fn_state, 1);
+        }
+    }
+
     #[test]
     fn office_options_are_kept() {
         let wanted = ControlChange::FnSwap { media_first: true }.into_wanted(ControlsWanted::default());
@@ -1108,7 +1196,7 @@ pub(crate) mod tests {
         // own() carries what was read.
         let now = MouseControls {
             hires_scrolling: Some(true),
-            fn_swap: Some(FnSwap { media_first: false, feature: feature::K375S_FN_INVERSION }),
+            fn_swap: Some(FnSwap { media_first: false, feature: feature::K375S_FN_INVERSION, host: Some(0) }),
             ..Default::default()
         };
         let own = own(&now);

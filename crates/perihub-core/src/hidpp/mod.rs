@@ -237,7 +237,7 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 1),
     (feature::REPROG_CONTROLS_V4, 2),
     // The older high-resolution scrolling switch and the Fn key swap of the office devices: function 0 reads them
-    // (0x40A3 asks with the byte ff).
+    // (0x40A3 asks with the number of the computer).
     (feature::HIRES_SCROLLING, 0),
     (feature::FN_INVERSION, 0),
     (feature::NEW_FN_INVERSION, 0),
