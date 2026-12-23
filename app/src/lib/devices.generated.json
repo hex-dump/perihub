@@ -410,6 +410,41 @@
           "level": "read_only"
         },
         {
+          "name": "G512",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G512 RGB",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G610 Orion",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G810 Orion Spectrum",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G910 Orion Spark",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "G915 TKL",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "Signature M650 L",
           "kind": "mouse",
           "level": "read_only"
@@ -636,6 +671,11 @@
         },
         {
           "name": "K60 RGB PRO LP",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
+          "name": "K60 RGB PRO TKL",
           "kind": "keyboard",
           "level": "experimental"
         },
@@ -1507,7 +1547,7 @@
         {
           "name": "Ornata Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata",
@@ -1532,12 +1572,12 @@
         {
           "name": "BlackWidow Elite",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa Chroma Pro",
@@ -1562,7 +1602,7 @@
         {
           "name": "BlackWidow 2019",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Huntsman Tournament Edition",
@@ -1597,7 +1637,7 @@
         {
           "name": "Ornata V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Cynosa V2",
@@ -1652,12 +1692,12 @@
         {
           "name": "DeathStalker V2 Pro (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "BlackWidow V4 X",
@@ -1672,17 +1712,17 @@
         {
           "name": "DeathStalker V2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wireless)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "DeathStalker V2 Pro TKL (Wired)",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "Ornata V3",
@@ -1970,6 +2010,21 @@
           "level": "read_only"
         },
         {
+          "name": "RGB keyboard 320f 5055",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 320f 50f6",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 3299 0012",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "RGB keyboard 320f 511b",
           "kind": "keyboard",
           "level": "read_only"
@@ -2006,6 +2061,11 @@
         },
         {
           "name": "RGB keyboard 0c45 7698",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "RGB keyboard 0c45 8513",
           "kind": "keyboard",
           "level": "read_only"
         },

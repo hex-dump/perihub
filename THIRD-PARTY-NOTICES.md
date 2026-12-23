@@ -691,7 +691,8 @@ was copied.
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and
   that a reading right after a write is incomplete, and the interface and usage page of the Logitech
-  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS (see `docs/protocols/corsair-bragi.md`), and
+  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS and of the black and white K60 RGB PRO TKL (see
+  `docs/protocols/corsair-bragi.md`), and
   the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (see
   `docs/protocols/keyboard-layouts.md`), and the Logitech G213's USB id, the collection that takes its lighting commands,
   its five lighting areas, the bytes of its lighting commands and that its answer is read after each (see
@@ -704,7 +705,9 @@ was copied.
   the effect packet with its storage byte, and the startup effect (see `docs/protocols/logitech-pro-kda.md`),
   and, for the Logitech G815: that it is driven on its USB interface 1, the zones it lights (the logo and the keys) and
   the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of
-  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`).
+  0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`); on master, its
+  list of keyboard ids (`src/classes/Keyboard.h`): the G512, G513, G610, G810 and both G910 ids (see
+  `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its unified Logitech HID++ 2.0 controller
   (`Controllers/LogitechController/LogitechHIDPP20Controller`, master of 2026-11) and its merge requests 3360, 3485, 3547
   and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a
@@ -712,7 +715,10 @@ was copied.
   of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
-  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`).
+  on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`); at release
+  0.9, the ids of the G512, G512 RGB, G610, G810 and the G910 Orion Spark and the interface and usage page its G810 and
+  G910 controllers opened them on, and on master the G915 and G915 TKL cable ids and their interface (see
+  `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of ASUS mice
   (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h` and its detector, master of
   2026-12): the ids of the ASUS mice libratbag does not have, and the interface of each one's configuration collection
@@ -738,7 +744,7 @@ was copied.
   (`Controllers/EVisionKeyboardController`, commit 91714d1): the EVision keyboards' USB ids, interface and usage page,
   report format and checksum, the configuration read and write commands, the lighting header and its modes, and the
   layout of the newer controller's profiles; at commit 6b681e3, the older controller's colours per key (126 LEDs, their
-  map, 54 bytes per request) (see `docs/protocols/evision.md`).
+  map, 54 bytes per request); at commit 5e0ac67, the newer controller's id `320f:50f6` (see `docs/protocols/evision.md`).
 - [OpenEVision](https://github.com/iefedev/OpenEVision) (GPL-2.0), commit 1cca304 (`docs/PROTOCOL.md`): what it checked on
   a `320f:505b`: the reads and writes of the configuration memory, the layout of the lighting header and of the key table,
   the regions it never writes, and that every program with the collection open receives every answer; and in
@@ -782,7 +788,8 @@ was copied.
   by `tools/openrazer_facts.py` (see `docs/protocols/razer-mice.md`); per keyboard its USB interface, waits
   and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and
   for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman,
-  the Ornata V3, the Cynosa V2 and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
+  the Ornata V3, the Cynosa V2, the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker V2 family, the Ornata
+  Chroma and V2, and the Tartarus V2 keypad) also the commands that change the brightness, the game mode and the macro
   light, those that set its lighting effects (with their values, speeds, storage and each keyboard's transaction ids
   and effects) and draw a custom frame, and the size of its matrix (see `docs/protocols/razer-keyboards.md`); the keyboard layout read and its region codes (see
   `docs/protocols/keyboard-layouts.md`).

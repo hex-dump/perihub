@@ -193,10 +193,12 @@ version is the USB device version (`bcdDevice`), not something the HID commands 
 From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
 
 - Older controller (layout 1), vendor `320f`: `5000`, `502a`, `505b`, `5064`, `5078`, `5084`; vendor `0c45` (Sonix, whose
-  controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8520`. OpenRGB names none of them by
+  controller EVision rebranded): `5004`, `5104`, `5204`, `652f`, `7672`, `7698`, `8513`, `8520`. OpenRGB names none of them by
   product. Only `320f:505b` (by OpenEVision), `320f:5000` and `320f:5064` (see below) have been seen answering the reads.
-- Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01) and `3299:0012` (the Endorfy
-  Omnis, another maker's id).
+- Newer controller (layout 2): `320f:5041` (OpenRGB's source calls it Bygg CSB-ICL01), `320f:5055` (Ronin Hive Rainy in
+  OpenRGB's source; the Linux hardware database names it an X-Bows ergonomic keyboard, and the Wobkey Rainy 75 uses it),
+  `320f:50f6` (KeebMonkey WK870, added to OpenRGB on 2026-12-06, commit 5e0ac67) and `3299:0012` (the Endorfy Omnis,
+  another maker's id; OpenRGB gives it its own key layout, the same controller and reads). PeriHub only reads them.
 
 Not in OpenRGB's lists: `320f:511b`, a Redragon K708 Pro on its cable, and `320f:511c`, its 2.4 GHz dongle. They are
 here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard").
@@ -204,7 +206,7 @@ here because the keyboard itself answered the reads of layout 2 (see "Seen on a 
 ## What PeriHub does
 
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
-  on `320f:5041`, `320f:511b` and `320f:511c` the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
+  on the layout 2 ids (`320f:5041`, `5055`, `50f6`, `511b`, `511c` and `3299:0012`) the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
   (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
 - On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the

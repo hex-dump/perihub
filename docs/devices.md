@@ -317,6 +317,10 @@ offered, and the connection refuses anything but reads. The test report has ever
   the same way (an effect per zone, colours per key, brightness, dimming when idle), behind the **No warranty** box. No
   change has been tried on one yet. It lists no G key feature, so its G keys run no software macros. Interface 2 carries only
   HID++, so it is opened on Linux too.
+- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 and G915 TKL on their cable**:
+  👁 read-only, from the lists of OpenRGB and g810-led (ids only, facts; see
+  [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)). Nobody has sent a report for one yet; they are
+  kept closed on Linux until a descriptor shows what their HID++ interface carries.
 - **MX Keys Mini** keyboard ([issue #181](https://github.com/hex-dump/perihub/issues/181)): over Bluetooth, which gives
   the id `046d:b369` (not a USB one), on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there,
   next to the keyboard and consumer-key collections, which PeriHub never opens. On Linux one device node holds the
@@ -339,12 +343,19 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G515 LS TKL | `046d:c355` | — | 🧪 Experimental |
 | G915 X | `046d:c359` | interface 2 | 🧪 Experimental |
 | G910 | `046d:c335` | — | 👁 Read-only |
+| G512 | `046d:c342` | — | 👁 Read-only |
+| G512 RGB | `046d:c33c` | — | 👁 Read-only |
+| G610 Orion | `046d:c333`, `046d:c338` | — | 👁 Read-only |
+| G810 Orion Spectrum | `046d:c331`, `046d:c337` | — | 👁 Read-only |
+| G910 Orion Spark | `046d:c32b` | — | 👁 Read-only |
+| G915 | `046d:c33e` | — | 👁 Read-only |
+| G915 TKL | `046d:c343` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
 
 ## Corsair
 
-<!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->23<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
+<!-- generated: count corsair-mouse -->26<!-- end generated --> mice and <!-- generated: count corsair-keyboard -->24<!-- end generated --> keyboards of Corsair's newer generation, on their USB cable, and
 the wireless ones also through their receiver (Slipstream `1ba6`, `1bdc`, `2b00`, and the older
 HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). The SCIMITAR ELITE WIRELESS SE is supported (issue #239); the other newer models remain experimental.
 
@@ -372,9 +383,9 @@ SCIMITAR RGB ELITE, M55.
 **Keyboards:**
 <!-- generated: names corsair-keyboard -->
 K55 PRO RGB, K55 RGB PRO XT, K55 CORE RGB, K55 CORE TKL RGB, K57 RGB WIRELESS, K60 RGB PRO,
-K60 RGB PRO LP, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
-K70 CORE TKL WIRELESS, K70 MAX, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL, K70 RGB TKL,
-K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
+K60 RGB PRO LP, K60 RGB PRO TKL, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB,
+K70 CORE TKL, K70 CORE TKL WIRELESS, K70 MAX, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL,
+K70 RGB TKL, K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, MAKR 75.
 <!-- end generated -->
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
@@ -721,8 +732,8 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 
 ## Razer keyboards
 
-🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->33<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, each on its cable and, where it has one, through its HyperSpeed receiver.
-👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->35<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
+🧪 Experimental: <!-- generated: count razer-keyboard:experimental -->43<!-- end generated --> Razer keyboards: the BlackWidow V4 Mini HyperSpeed (the one a user asked for), and, from OpenRazer's facts alone, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2, and the BlackWidow 2019 and Elite, the Cynosa Chroma, the DeathStalker V2 family and the Ornata Chroma and V2, each on its cable and, where it has one, through its HyperSpeed receiver.
+👁 Read-only: the other <!-- generated: count razer-keyboard:read-only -->25<!-- end generated --> Razer keyboards. Only one keyboard of the list has been read with PeriHub: a BlackWidow V4 X on its cable (Windows, [issues #169](https://github.com/hex-dump/perihub/issues/169) and [#170](https://github.com/hex-dump/perihub/issues/170)), whose firmware (v1.3), backlight brightness, game mode and layout came out as the tester saw them; nothing was changed on it, and nobody has tried to change any of the others. The protocol is the one of the Razer
 mice, from facts found in [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0), described in
 [protocols/razer-keyboards.md](protocols/razer-keyboards.md): no code was copied. The list below is written from
 OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tartarus, Orbweaver, Nostromo) are left out.
@@ -778,25 +789,25 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow X Chroma | `1532:0216` | — | 👁 Read-only | — |
 | BlackWidow X Ultimate | `1532:0217` | — | 👁 Read-only | — |
 | BlackWidow X Tournament Edition Chroma | `1532:021a` | — | 👁 Read-only | — |
-| Ornata Chroma | `1532:021e` | — | 👁 Read-only | — |
+| Ornata Chroma | `1532:021e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata | `1532:021f` | — | 👁 Read-only | — |
 | BlackWidow Chroma V2 | `1532:0221` | — | 👁 Read-only | — |
 | Huntsman Elite | `1532:0226` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman | `1532:0227` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| BlackWidow Elite | `1532:0228` | — | 👁 Read-only | — |
-| Cynosa Chroma | `1532:022a` | — | 👁 Read-only | — |
+| BlackWidow Elite | `1532:0228` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| Cynosa Chroma | `1532:022a` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Cynosa Chroma Pro | `1532:022c` | — | 👁 Read-only | — |
 | BlackWidow Lite | `1532:0235` | — | 👁 Read-only | — |
 | BlackWidow Essential | `1532:0237` | — | 👁 Read-only | — |
 | Cynosa Lite | `1532:023f` | — | 👁 Read-only | — |
-| BlackWidow 2019 | `1532:0241` | — | 👁 Read-only | — |
+| BlackWidow 2019 | `1532:0241` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Tournament Edition | `1532:0243` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 | `1532:024e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini | `1532:0257` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Mini HyperSpeed (Wired) | `1532:0258` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Pro Wired | `1532:025a` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V3 Pro 2.4 Ghz Wireless | `1532:025c` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| Ornata V2 | `1532:025d` | — | 👁 Read-only | — |
+| Ornata V2 | `1532:025d` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Cynosa V2 | `1532:025e` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman V2 Analog | `1532:0266` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Huntsman Mini JP | `1532:0269` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
@@ -807,13 +818,13 @@ OpenRazer's tables by `tools/openrazer_facts.py`; Razer laptops and keypads (Tar
 | BlackWidow V4 | `1532:0287` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V4 Pro | `1532:028d` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 (Alternate) | `1532:028f` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| DeathStalker V2 Pro (Wireless) | `1532:0290` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro (Wired) | `1532:0292` | — | 👁 Read-only | — |
+| DeathStalker V2 Pro (Wireless) | `1532:0290` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro (Wired) | `1532:0292` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | BlackWidow V4 X | `1532:0293` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 X | `1532:0294` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
-| DeathStalker V2 | `1532:0295` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro TKL (Wireless) | `1532:0296` | — | 👁 Read-only | — |
-| DeathStalker V2 Pro TKL (Wired) | `1532:0298` | — | 👁 Read-only | — |
+| DeathStalker V2 | `1532:0295` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro TKL (Wireless) | `1532:0296` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
+| DeathStalker V2 Pro TKL (Wired) | `1532:0298` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 | `1532:02a1` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 X (Alternate) | `1532:02a2` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
 | Ornata V3 Tenkeyless | `1532:02a3` | — | 🧪 Experimental | backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved |
@@ -1298,6 +1309,9 @@ nothing has been written to them.
 | RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
 | RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
+| RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
+| RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |
+| RGB keyboard 3299 0012 | `3299:0012` | — | 👁 Read-only |
 | RGB keyboard 320f 511b | `320f:511b` | — | 👁 Read-only |
 | RGB keyboard 320f 511c | `320f:511c` | — | 👁 Read-only |
 | RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
@@ -1306,6 +1320,7 @@ nothing has been written to them.
 | RGB keyboard 0c45 652f | `0c45:652f` | — | 👁 Read-only |
 | RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
 | RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
+| RGB keyboard 0c45 8513 | `0c45:8513` | — | 👁 Read-only |
 | RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
 <!-- end generated -->
 
