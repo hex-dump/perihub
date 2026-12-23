@@ -939,6 +939,28 @@ impl Slots {
 
 pub type Listener = Box<dyn Fn(&DeviceStatus) + Send + Sync>;
 
+/// What is kept for a device's wheels and buttons, changed as it connected: the device had other settings of its own
+/// (see [`crate::hidpp::controls::own_before`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RefreshedControls {
+    pub key: String,
+    pub before: ControlsWanted,
+    pub now: ControlsWanted,
+}
+
+impl RefreshedControls {
+    /// Puts it in `saved`, unless the user changed something since: that change has the new originals already.
+    pub fn store(&self, saved: &mut HashMap<String, ControlsWanted>) -> bool {
+        match saved.get_mut(&self.key) {
+            Some(kept) if *kept == self.before => {
+                *kept = self.now.clone();
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Manager {
     slots: Arc<Mutex<Slots>>,
@@ -949,6 +971,8 @@ pub struct Manager {
     logitech_dpi: Arc<Mutex<HashMap<String, u16>>>,
     /// What to set on the wheels and buttons of those devices, by settings key.
     logitech_controls: Arc<Mutex<HashMap<String, ControlsWanted>>>,
+    /// Those that changed as a device connected, for the settings (see [`Manager::take_refreshed_controls`]).
+    refreshed_controls: Arc<Mutex<Vec<RefreshedControls>>>,
     /// The lights of the keyboards PeriHub knows by their features, by settings key: the look it
     /// shows again every time such a keyboard connects (this session only), the last look shown
     /// (saved in the settings), and how host mode went.
@@ -988,6 +1012,7 @@ impl Manager {
             untested_saves,
             logitech_dpi: Arc::new(Mutex::new(logitech_dpi)),
             logitech_controls: Arc::new(Mutex::new(logitech_controls)),
+            refreshed_controls: Arc::default(),
             logitech_lights: Arc::new(Mutex::new(
                 logitech_looks
                     .into_iter()
@@ -1613,6 +1638,7 @@ impl Manager {
                 self.logitech_controls.lock_recover().get(&device.settings_key()).cloned().unwrap_or_default();
             let lights = self.logitech_lights.lock_recover().entry(device.settings_key()).or_default().clone();
             let receiver_id = paths.0.product_id();
+            let before = controls.clone();
             let open = |dev| {
                 LogitechTask::open_with_controls(dev, device, saved, controls, lights, self.logitech_keys.clone())
             };
@@ -1623,6 +1649,7 @@ impl Manager {
                         task.device.label(),
                         receiver::name(receiver_id)
                     );
+                    changed |= self.refresh_controls(task.device.settings_key(), before, task.kept_controls());
                     let worker = Worker::spawn("perihub-logitech", task);
                     self.slots.lock_recover().logitech.insert((paths.0.path().to_owned(), slot), (worker, receiver_id));
                 }
@@ -1861,6 +1888,24 @@ impl Manager {
         } else {
             saved.insert(key, wanted);
         }
+    }
+
+    /// Keeps what a device that has just connected changed in what is kept for it. `true` if it changed anything.
+    fn refresh_controls(&self, key: String, before: ControlsWanted, now: &ControlsWanted) -> bool {
+        if before == *now {
+            return false;
+        }
+        let refreshed = RefreshedControls { key, before, now: now.clone() };
+        let stored = refreshed.store(&mut self.logitech_controls.lock_recover());
+        if stored {
+            self.refreshed_controls.lock_recover().push(refreshed);
+        }
+        stored
+    }
+
+    /// What changed in the kept wheel and button settings as devices connected since the last call, to save it.
+    pub fn take_refreshed_controls(&self) -> Vec<RefreshedControls> {
+        std::mem::take(&mut *self.refreshed_controls.lock_recover())
     }
 
     /// The user drove a keyboard's lights with `look` (`Some`): PeriHub takes them with it every
@@ -2524,6 +2569,7 @@ impl Manager {
             untested_saves: false,
             logitech_dpi: Arc::new(Mutex::new(HashMap::new())),
             logitech_controls: Arc::new(Mutex::new(HashMap::new())),
+            refreshed_controls: Arc::default(),
             logitech_lights: Arc::new(Mutex::new(HashMap::new())),
             qmk_enabled: Arc::new(Mutex::new(HashSet::new())),
             logitech_keys: KeysLink::default(),
@@ -2573,6 +2619,24 @@ mod tests {
             1 => vec![reply(request, &[4, 2, request[6]])],
             _ => vec![receiver_error(request, 0x08)],
         })
+    }
+
+    #[test]
+    fn originals_found_at_a_connection_never_replace_a_later_change() {
+        use crate::hidpp::controls::Originals;
+        let before = ControlsWanted { thumb_inverted: Some(true), ..Default::default() };
+        let originals = Originals { thumb_inverted: Some(false), ..Default::default() };
+        let now = ControlsWanted { originals, ..before.clone() };
+        let refreshed = RefreshedControls { key: "a".into(), before: before.clone(), now: now.clone() };
+        let mut saved = HashMap::from([("a".to_string(), before)]);
+        assert!(refreshed.store(&mut saved));
+        assert_eq!(saved["a"], now);
+        // Changed, or put back, by the user since.
+        let changed = ControlsWanted { high_resolution: Some(true), ..now };
+        saved.insert("a".into(), changed.clone());
+        assert!(!refreshed.store(&mut saved) && saved["a"] == changed);
+        saved.clear();
+        assert!(!refreshed.store(&mut saved) && saved.is_empty());
     }
 
     #[test]

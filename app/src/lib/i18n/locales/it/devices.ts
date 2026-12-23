@@ -445,7 +445,7 @@ export default {
   "devices.mx.askBody": "Nessuno l'ha ancora provato su un dispositivo di questo tipo ({kind}). PeriHub invia solo ciò che il dispositivo stesso dichiara di accettare e, per quanto risulta dai documenti di Logitech e da altri programmi, non scrive nulla nella sua memoria: spegnerlo e riaccenderlo dovrebbe riportare le sue impostazioni.",
   "devices.mx.asleep": "{name} è in standby: spostalo o accendilo per cambiarne le rotelline e i pulsanti.",
   "devices.mx.assign": "Assegna azione",
-  "devices.mx.backDone": "Le rotelline e i pulsanti sono tornati com'erano al collegamento del dispositivo ({kind}).",
+  "devices.mx.backDone": "Le rotelline e i pulsanti sono tornati com'erano prima delle modifiche di PeriHub.",
   "devices.mx.backToOwn": "Torna alle rotelline e ai pulsanti del dispositivo",
   "devices.mx.button": "Pulsante",
   "devices.mx.buttonsHint": "Un pulsante può fare ciò che fa un altro pulsante dello stesso gruppo, come li elenca il dispositivo ({kind}). Il clic sinistro non viene mai modificato.",

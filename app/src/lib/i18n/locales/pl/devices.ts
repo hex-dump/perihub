@@ -449,7 +449,7 @@ export default {
   "devices.mx.askBody": "Nikt jeszcze tego nie próbował na takim urządzeniu ({kind}). PeriHub wysyła tylko to, co samo urządzenie deklaruje jako obsługiwane, i według dokumentów Logitech oraz innych programów nic nie jest zapisywane w jego pamięci: wyłączenie i ponowne włączenie powinno przywrócić jego własne ustawienia.",
   "devices.mx.asleep": "{name} jest uśpiony: poruszaj nim lub go włącz, aby zmienić jego kółka i przyciski.",
   "devices.mx.assign": "Przypisz akcję",
-  "devices.mx.backDone": "Kółka i przyciski wróciły do stanu z chwili połączenia urządzenia ({kind}).",
+  "devices.mx.backDone": "Kółka i przyciski wróciły do stanu sprzed zmian wprowadzonych przez PeriHub.",
   "devices.mx.backToOwn": "Wróć do własnych kółek i przycisków urządzenia",
   "devices.mx.button": "Przycisk",
   "devices.mx.buttonsHint": "Przycisk może robić to, co inny przycisk z tej samej grupy, w takiej kolejności, w jakiej wymienia je urządzenie ({kind}). Lewy przycisk nigdy nie jest zmieniany.",

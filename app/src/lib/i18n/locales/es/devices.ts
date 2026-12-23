@@ -445,7 +445,7 @@ export default {
   "devices.mx.askBody": "Nadie lo ha probado aún en un {kind} de este tipo. PeriHub solo envía lo que el propio {kind} dice aceptar y, según los documentos de Logitech y otros programas, no se escribe nada en su memoria: apagarlo y volver a encenderlo debería recuperar su propio ajuste.",
   "devices.mx.asleep": "El {name} está en reposo: muévelo o enciéndelo para cambiar sus ruedas y botones.",
   "devices.mx.assign": "Asignar acción",
-  "devices.mx.backDone": "Las ruedas y los botones han vuelto a como estaban cuando se conectó el {kind}.",
+  "devices.mx.backDone": "Las ruedas y los botones han vuelto a como estaban antes de que PeriHub los cambiara.",
   "devices.mx.backToOwn": "Volver a las ruedas y botones propios del dispositivo",
   "devices.mx.button": "Botón",
   "devices.mx.buttonsHint": "Un botón puede hacer lo que hace otro botón del mismo grupo, tal como los enumera el {kind}. El clic izquierdo nunca se cambia.",

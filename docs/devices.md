@@ -150,7 +150,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     ratchet (ratchet or free spin, and the SmartShift threshold), high-resolution scrolling and its direction, the
     thumb wheel's direction, and what each button does, among the buttons the device lets it take. As for the DPI,
     in the device's RAM, set again every time it connects, **Back to the device's own wheels and buttons** puts
-    back what it had when it connected, and the **No warranty** box comes first. The Easy-Switch computer it is on
+    back what it had before PeriHub changed it, and the **No warranty** box comes first. The Easy-Switch computer it is on
     (0x1814) is shown, never changed: switching would take it away from this computer. Not tried on a
     real device yet, except that a tester tried some of it on an MX Master 3S For Business through a Logi Bolt receiver ([issue #179](https://github.com/hex-dump/perihub/issues/179)): a software action on the Gesture button (Ctrl-Shift-V) worked, the thumb wheel set to volume instead of sideways scroll worked, and PeriHub put the settings back after the mouse was turned off and on. The thumb wheel set to zoom also worked, **Back to the device's own wheels and buttons** removed the button assignments (the mouse's own behaviour came back), and closing PeriHub handed the controls back to the mouse, with opening it again setting them again. Everything else is still experimental. On the MX Master 3S For Business, the model with a test report, PeriHub can also handle Back,
     Forward, Gesture and the thumb wheel (sideways scroll, zoom or volume) while running; on the other MX models these

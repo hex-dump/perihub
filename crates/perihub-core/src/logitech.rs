@@ -444,7 +444,7 @@ impl LogitechTask {
         } else {
             None
         };
-        let own_controls = read_controls.as_ref().map(controls::own);
+        let own_controls = read_controls.as_ref().map(|now| controls::own_before(controls::own(now), &saved_controls));
         let mut task = Self {
             dev,
             device,
@@ -1122,10 +1122,23 @@ impl LogitechTask {
             return Ok(());
         }
         let Some(now) = self.controls.clone() else { return Ok(()) };
-        // Whatever happens next, the way back to the keyboard's own Fn keys is there.
-        self.restore.fn_media_first = self.wanted_controls.fn_original.filter(|_| now.fn_swap.is_some());
-        let nothing_to_set =
-            ControlsWanted { fn_original: None, ..self.wanted_controls.clone() } == ControlsWanted::default();
+        // Whatever happens next, the way back to the device's own settings is there.
+        if let Some(own) = &self.own_controls {
+            self.wanted_controls.keep_originals(own);
+        }
+        let wanted = &self.wanted_controls;
+        let originals = wanted.originals.clone();
+        self.restore = ControlsWanted {
+            smartshift: originals.smartshift.filter(|_| now.smartshift.is_some()),
+            high_resolution: originals.high_resolution.filter(|_| now.hires_wheel.is_some()),
+            wheel_inverted: originals.wheel_inverted.filter(|_| now.hires_wheel.is_some()),
+            thumb_inverted: originals.thumb_inverted.filter(|_| now.thumbwheel.is_some()),
+            hires_scrolling: originals.hires_scrolling.filter(|_| now.hires_scrolling.is_some()),
+            remaps: originals.remaps.into_iter().filter(|r| now.controls.iter().any(|c| c.cid == r.control)).collect(),
+            fn_media_first: wanted.fn_original.filter(|_| now.fn_swap.is_some()),
+            ..ControlsWanted::default()
+        };
+        let nothing_to_set = ControlsWanted { fn_original: None, ..wanted.clone() } == ControlsWanted::default();
         if crate::writes::read_only() || nothing_to_set {
             return Ok(());
         }
@@ -1133,19 +1146,6 @@ impl LogitechTask {
             self.controls_error = Some(blocked);
             return Ok(());
         }
-        let own = controls::own(&now);
-        let wanted = &self.wanted_controls;
-        self.restore = ControlsWanted {
-            smartshift: wanted.smartshift.and(own.smartshift),
-            high_resolution: wanted.high_resolution.and(own.high_resolution),
-            wheel_inverted: wanted.wheel_inverted.and(own.wheel_inverted),
-            thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
-            remaps: own.remaps.into_iter().filter(|r| wanted.remap_of(r.control).is_some()).collect(),
-            hires_scrolling: wanted.hires_scrolling.and(own.hires_scrolling),
-            fn_media_first: self.restore.fn_media_first,
-            fn_original: None,
-            actions: Vec::new(),
-        };
         match controls::apply(&mut self.dev, &now, &self.wanted_controls) {
             Ok(failed) if failed.is_empty() => {
                 log::info!("{}: wheels and buttons set again", self.device.label());
@@ -1250,6 +1250,7 @@ impl LogitechTask {
         self.controls_error = None;
         log::info!("{}: {change:?}", self.device.label());
         self.wanted_controls = change.into_wanted(std::mem::take(&mut self.wanted_controls));
+        self.wanted_controls.keep_originals(&self.restore);
         if matches!(change, ControlChange::FnSwap { .. }) {
             self.wanted_controls.fn_original = self.restore.fn_media_first;
             if now.fn_swap.is_some_and(|f| f.kept_by_keyboard()) {
@@ -1260,8 +1261,14 @@ impl LogitechTask {
         Ok((self.device.settings_key(), self.wanted_controls.clone()))
     }
 
-    /// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops
-    /// setting them. Returns the settings key and what could not be put back.
+    /// What is kept for the wheels and buttons: opening the device may have changed the originals in it (see
+    /// [`controls::own_before`]).
+    pub fn kept_controls(&self) -> &ControlsWanted {
+        &self.wanted_controls
+    }
+
+    /// Puts back what the wheels and buttons PeriHub changed were before it changed them, and stops setting them.
+    /// Returns the settings key and what could not be put back.
     pub fn reset_controls(&mut self) -> Result<(String, Vec<String>)> {
         if !controls_changeable(&self.device) {
             return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
@@ -1275,7 +1282,7 @@ impl LogitechTask {
         self.run_effects(released);
         let mut failed = self.release_buttons()?;
         failed.extend(controls::apply(&mut self.dev, &now, &self.restore)?);
-        log::info!("{}: wheels and buttons back to what they were when it connected", self.device.label());
+        log::info!("{}: wheels and buttons back to what they were before PeriHub changed them", self.device.label());
         self.reread_controls(true)?;
         if failed.is_empty() {
             self.wanted_controls = ControlsWanted::default();
@@ -1941,7 +1948,8 @@ mod tests {
         }
         let live = task.live().unwrap();
         assert!(live.controls_changeable);
-        assert_eq!(live.saved_controls, saved);
+        let kept = ControlsWanted { originals: live.saved_controls.originals.clone(), ..saved.clone() };
+        assert_eq!(live.saved_controls, kept, "nothing but the mouse's own values is added");
         assert_eq!(live.dpi, Some(1000));
         let controls = live.controls.unwrap();
         assert_eq!(controls.controls[3].mapped_to, 0x56);
@@ -2088,6 +2096,98 @@ mod tests {
         // The keyboard's own Fn Lock key.
         keyboard.lock().unwrap().fn_hosts[0] = 0;
         assert!(!task.live().unwrap().controls.unwrap().fn_swap.unwrap().media_first);
+    }
+
+    use crate::hidpp::controls::tests::{MX_MASTER_3S, SimMouse};
+
+    /// The simulated mouse with settings of its own, and what PeriHub keeps after changing every one of them.
+    fn changed_mouse() -> (Arc<Mutex<SimMouse>>, ControlsWanted) {
+        let sim = office_sim(MX_MASTER_3S);
+        own_settings(&mut sim.lock().unwrap(), 20);
+        let mut task = open_office(&sim, 3, ControlsWanted::default());
+        for change in [
+            ControlChange::SmartShift { free_spin: false, threshold: 50 },
+            ControlChange::HiresWheel { high_resolution: false, inverted: true },
+            ControlChange::Thumbwheel { inverted: true },
+            ControlChange::Remap { control: 0x53, to: 0x52 },
+        ] {
+            task.set_control(change).unwrap();
+        }
+        let saved = task.kept_controls().clone();
+        (sim, saved)
+    }
+
+    /// High resolution on, and Back mapped to Forward by another program.
+    fn own_settings(sim: &mut SimMouse, threshold: u8) {
+        sim.smartshift = [2, threshold, 10];
+        sim.wheel_mode = 0x02;
+        sim.thumb = [0, 0];
+        sim.controls.iter_mut().find(|c| c.0 == 0x53).unwrap().5 = 0x56;
+    }
+
+    fn has_own_settings(sim: &SimMouse, threshold: u8) -> bool {
+        let back = sim.controls.iter().find(|c| c.0 == 0x53).unwrap().5;
+        (sim.smartshift, sim.wheel_mode, sim.thumb, back) == ([2, threshold, 10], 0x02, [0, 0], 0x56)
+    }
+
+    #[test]
+    fn a_mouse_that_stayed_on_gets_its_own_settings_back_after_peri_hub_starts_again() {
+        let (sim, saved) = changed_mouse();
+        assert!(!has_own_settings(&sim.lock().unwrap(), 20));
+        // As the settings file keeps it. The button under the wheel was pressed in the meantime.
+        let saved: ControlsWanted = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+        sim.lock().unwrap().smartshift[0] = 1;
+        // Twice: what the second start keeps is still the mouse's own.
+        let saved = open_office(&sim, 3, saved).kept_controls().clone();
+        let mut task = open_office(&sim, 3, saved);
+        // A further change does not take PeriHub's value for the mouse's own either.
+        task.set_control(ControlChange::SmartShift { free_spin: false, threshold: 70 }).unwrap();
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert!(has_own_settings(&sim.lock().unwrap(), 20));
+        assert!(task.kept_controls().is_empty());
+    }
+
+    #[test]
+    fn an_old_original_is_not_put_back_over_what_the_mouse_has_of_its_own_now() {
+        let (sim, saved) = changed_mouse();
+        // Turned off and on: another threshold, set by another program, the Back button with its own action, and the
+        // rest as at first.
+        let back = |sim: &mut SimMouse, to: u16| sim.controls.iter_mut().find(|c| c.0 == 0x53).unwrap().5 = to;
+        own_settings(&mut sim.lock().unwrap(), 30);
+        back(&mut sim.lock().unwrap(), 0);
+        let saved = open_office(&sim, 3, saved).kept_controls().clone();
+        assert_eq!(saved.originals.smartshift.map(|s| s.threshold), Some(30));
+        // PeriHub starts again while the mouse stays on, then gives its settings back.
+        let mut task = open_office(&sim, 3, saved);
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        let mut sim = sim.lock().unwrap();
+        assert_eq!(sim.controls.iter().find(|c| c.0 == 0x53).unwrap().5, 0);
+        back(&mut sim, 0x56);
+        assert!(has_own_settings(&sim, 30));
+    }
+
+    #[test]
+    fn the_older_scrolling_switch_gets_its_own_state_back_after_peri_hub_starts_again() {
+        let sim = office_sim(&[0x0000, 0x0001, 0x1004, 0x2120]);
+        let mut task = open_office(&sim, 3, ControlsWanted::default());
+        let (_, saved) = task.set_control(ControlChange::HiresScrolling { on: true }).unwrap();
+        drop(task);
+        assert!(open_office(&sim, 3, saved).reset_controls().unwrap().1.is_empty());
+        assert_eq!(sim.lock().unwrap().hires_scrolling, 0);
+    }
+
+    #[test]
+    fn settings_saved_without_originals_load_and_take_what_the_mouse_has() {
+        let old = r#"{"smartshift":{"free_spin":false,"threshold":50},"high_resolution":null,"wheel_inverted":null,
+            "thumb_inverted":true,"remaps":[{"control":83,"to":82}],"actions":[]}"#;
+        let saved: ControlsWanted = serde_json::from_str(old).unwrap();
+        assert_eq!(saved.originals, controls::Originals::default());
+        let sim = office_sim(MX_MASTER_3S);
+        own_settings(&mut sim.lock().unwrap(), 20);
+        let mut task = open_office(&sim, 3, saved);
+        assert_eq!(sim.lock().unwrap().smartshift[1], 50);
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert!(has_own_settings(&sim.lock().unwrap(), 20));
     }
 
     #[test]

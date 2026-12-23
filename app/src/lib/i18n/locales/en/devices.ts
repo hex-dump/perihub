@@ -441,7 +441,7 @@ export default {
   "devices.mx.askBody": "Nobody has tried this on such a {kind} yet. PeriHub only sends what the {kind} itself says it accepts, and nothing is written to its memory as far as Logitech's documents and other programs tell: turning it off and on again should bring its own settings back.",
   "devices.mx.asleep": "The {name} is asleep: move it or turn it on to change its wheels and buttons.",
   "devices.mx.assign": "Assign action",
-  "devices.mx.backDone": "The wheels and buttons are back to what they were when the {kind} connected.",
+  "devices.mx.backDone": "The wheels and buttons are back to what they were before PeriHub changed them.",
   "devices.mx.backToOwn": "Back to the device's own wheels and buttons",
   "devices.mx.button": "Button",
   "devices.mx.buttonsHint": "A button can do what another button of the same group does, as the {kind} lists them. The left click is never changed.",

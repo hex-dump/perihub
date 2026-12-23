@@ -226,6 +226,26 @@ pub struct ControlsWanted {
     pub fn_original: Option<bool>,
     /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
     pub actions: Vec<ButtonRule>,
+    /// What the settings above were before PeriHub first changed them (see [`own_before`]). Never set on the device
+    /// until the user asks for its own settings.
+    pub originals: Originals,
+}
+
+/// The device's own value of each wheel setting and remapping that [`ControlsWanted`] has (the Fn key swap has
+/// [`ControlsWanted::fn_original`]). Settings saved by PeriHub 0.17 and earlier have none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Originals {
+    pub smartshift: Option<SmartShift>,
+    pub high_resolution: Option<bool>,
+    pub wheel_inverted: Option<bool>,
+    pub thumb_inverted: Option<bool>,
+    pub hires_scrolling: Option<bool>,
+    pub remaps: Vec<Remap>,
+}
+
+fn remap_in(remaps: &[Remap], control: u16) -> Option<u16> {
+    remaps.iter().find(|r| r.control == control).map(|r| r.to)
 }
 
 impl ControlsWanted {
@@ -235,7 +255,31 @@ impl ControlsWanted {
 
     /// The remapping of `control` kept here, if any.
     pub fn remap_of(&self, control: u16) -> Option<u16> {
-        self.remaps.iter().find(|r| r.control == control).map(|r| r.to)
+        remap_in(&self.remaps, control)
+    }
+
+    /// Keeps the device's own values, from `own`, of the settings wanted here, and forgets those of the others. One
+    /// that `own` does not have (it could not be read) stays as it was kept.
+    pub fn keep_originals(&mut self, own: &ControlsWanted) {
+        let old = std::mem::take(&mut self.originals);
+        self.originals = Originals {
+            smartshift: self.smartshift.and(own.smartshift.or(old.smartshift)),
+            high_resolution: self.high_resolution.and(own.high_resolution.or(old.high_resolution)),
+            wheel_inverted: self.wheel_inverted.and(own.wheel_inverted.or(old.wheel_inverted)),
+            thumb_inverted: self.thumb_inverted.and(own.thumb_inverted.or(old.thumb_inverted)),
+            hires_scrolling: self.hires_scrolling.and(own.hires_scrolling.or(old.hires_scrolling)),
+            remaps: self
+                .remaps
+                .iter()
+                .filter_map(|r| {
+                    let to = own.remap_of(r.control).or(remap_in(&old.remaps, r.control))?;
+                    Some(Remap { control: r.control, to })
+                })
+                .collect(),
+        };
+        if self.fn_media_first.is_some() {
+            self.fn_original = own.fn_media_first.or(self.fn_original);
+        }
     }
 }
 
@@ -707,6 +751,39 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
         fn_media_first: now.fn_swap.map(|f| f.media_first),
         fn_original: None,
         actions: Vec::new(),
+        originals: Originals::default(),
+    }
+}
+
+/// The device's own settings, when it has just connected with `now` (see [`own`]) and PeriHub had set `saved` on it.
+///
+/// They are in the device's RAM: turned off and on it has its own again, while one that stayed on, as when only PeriHub
+/// started again, still has PeriHub's. Nothing the device says tells the two apart, so each setting is judged by itself:
+/// one that still has the value PeriHub set gives the original kept for it; any other value is the device's own now (it
+/// started again, or another program set it), and an older original is not put back over it.
+pub fn own_before(now: ControlsWanted, saved: &ControlsWanted) -> ControlsWanted {
+    fn before<T: PartialEq>(now: Option<T>, set: Option<T>, original: Option<T>) -> Option<T> {
+        if now.is_some() && now == set { original.or(now) } else { now }
+    }
+    let kept = &saved.originals;
+    // By the threshold alone: the button under the wheel switches between ratchet and free spin at any time.
+    let still_set = now.smartshift.map(|s| s.threshold) == saved.smartshift.map(|s| s.threshold);
+    ControlsWanted {
+        smartshift: now.smartshift.map(|s| kept.smartshift.filter(|_| still_set).unwrap_or(s)),
+        high_resolution: before(now.high_resolution, saved.high_resolution, kept.high_resolution),
+        wheel_inverted: before(now.wheel_inverted, saved.wheel_inverted, kept.wheel_inverted),
+        thumb_inverted: before(now.thumb_inverted, saved.thumb_inverted, kept.thumb_inverted),
+        hires_scrolling: before(now.hires_scrolling, saved.hires_scrolling, kept.hires_scrolling),
+        fn_media_first: before(now.fn_media_first, saved.fn_media_first, saved.fn_original),
+        remaps: now
+            .remaps
+            .iter()
+            .map(|r| {
+                let to = before(Some(r.to), saved.remap_of(r.control), remap_in(&kept.remaps, r.control));
+                Remap { control: r.control, to: to.unwrap_or(r.to) }
+            })
+            .collect(),
+        ..now
     }
 }
 

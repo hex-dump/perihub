@@ -846,6 +846,8 @@ export interface ControlsWanted {
   fn_media_first?: boolean | null;
   /** What the Fn key swap was before PeriHub first changed it, for "back to its own". */
   fn_original?: boolean | null;
+  /** The same for the wheels and the remappings kept here, for "back to its own". */
+  originals?: Partial<Pick<ControlsWanted, "smartshift" | "high_resolution" | "wheel_inverted" | "thumb_inverted" | "remaps" | "hires_scrolling">>;
   actions?: ButtonRule[];
 }
 

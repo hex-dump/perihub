@@ -441,7 +441,7 @@ export default {
   "devices.mx.askBody": "Noch niemand hat dies mit einer solchen {kind} ausprobiert. PeriHub sendet nur, was die {kind} selbst als akzeptiert meldet, und soweit Logitechs Dokumente und andere Programme es belegen, wird nichts in ihrem Speicher abgelegt: Aus- und wieder Einschalten sollte ihre eigenen Einstellungen zurückbringen.",
   "devices.mx.asleep": "{name} ist im Ruhezustand: Bewege das Gerät oder schalte es ein, um Räder und Tasten zu ändern.",
   "devices.mx.assign": "Aktion zuweisen",
-  "devices.mx.backDone": "Räder und Tasten sind wieder so, wie sie beim Verbinden der {kind} waren.",
+  "devices.mx.backDone": "Räder und Tasten sind wieder so, wie sie waren, bevor PeriHub sie geändert hat.",
   "devices.mx.backToOwn": "Zurück zu den eigenen Rädern und Tasten des Geräts",
   "devices.mx.button": "Taste",
   "devices.mx.buttonsHint": "Eine Taste kann tun, was eine andere Taste derselben Gruppe tut, so wie die {kind} sie auflistet. Der Linksklick wird nie geändert.",

@@ -437,7 +437,7 @@ export default {
   "devices.mx.askBody": "还没有人在这样的{kind}上尝试过。PeriHub 只发送{kind}自身表示接受的内容，并且据罗技的文档和其他程序所述，不会向其内存写入任何内容：关闭再打开应该能恢复它自己的设置。",
   "devices.mx.asleep": "{name} 正在休眠：移动它或将其打开以更改其滚轮和按键。",
   "devices.mx.assign": "分配操作",
-  "devices.mx.backDone": "滚轮和按键已恢复为{kind}连接时的状态。",
+  "devices.mx.backDone": "滚轮和按键已恢复为 PeriHub 更改之前的状态。",
   "devices.mx.backToOwn": "恢复设备自身的滚轮和按键",
   "devices.mx.button": "按键",
   "devices.mx.buttonsHint": "一个按键可以执行同一组中另一个按键的功能，正如{kind}所列出的那样。左键单击永远不会被更改。",

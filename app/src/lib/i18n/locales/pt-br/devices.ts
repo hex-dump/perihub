@@ -445,7 +445,7 @@ export default {
   "devices.mx.askBody": "Ninguém testou isso ainda em um {kind} assim. O PeriHub envia apenas o que o próprio {kind} diz aceitar e, até onde os documentos da Logitech e outros programas indicam, nada é gravado na memória dele: desligá-lo e ligá-lo de novo deve trazer de volta a configuração própria.",
   "devices.mx.asleep": "O {name} está em repouso: mova-o ou ligue-o para alterar suas rodas e botões.",
   "devices.mx.assign": "Atribuir ação",
-  "devices.mx.backDone": "As rodas e os botões voltaram a ser como eram quando o {kind} foi conectado.",
+  "devices.mx.backDone": "As rodas e os botões voltaram a ser como eram antes de o PeriHub os alterar.",
   "devices.mx.backToOwn": "Voltar às rodas e botões do próprio dispositivo",
   "devices.mx.button": "Botão",
   "devices.mx.buttonsHint": "Um botão pode fazer o que outro botão do mesmo grupo faz, como o {kind} os lista. O clique esquerdo nunca é alterado.",

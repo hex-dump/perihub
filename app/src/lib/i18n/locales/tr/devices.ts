@@ -441,7 +441,7 @@ export default {
   "devices.mx.askBody": "Henüz kimse bunu böyle bir {kind} üzerinde denemedi. PeriHub yalnızca {kind} cihazının kabul ettiğini bildirdiği şeyleri gönderir ve Logitech belgelerine ile diğer programlara göre belleğine hiçbir şey yazılmaz: kapatıp yeniden açmak kendi ayarlarını geri getirmelidir.",
   "devices.mx.asleep": "{name} uykuda: tekerleklerini ve düğmelerini değiştirmek için hareket ettirin veya açın.",
   "devices.mx.assign": "Eylem ata",
-  "devices.mx.backDone": "Tekerlekler ve düğmeler, {kind} bağlandığı andaki haline döndü.",
+  "devices.mx.backDone": "Tekerlekler ve düğmeler, PeriHub onları değiştirmeden önceki haline döndü.",
   "devices.mx.backToOwn": "Cihazın kendi tekerleklerine ve düğmelerine dön",
   "devices.mx.button": "Düğme",
   "devices.mx.buttonsHint": "Bir düğme, {kind} cihazının listelediği şekilde aynı gruptaki başka bir düğmenin yaptığını yapabilir. Sol tık hiçbir zaman değiştirilmez.",

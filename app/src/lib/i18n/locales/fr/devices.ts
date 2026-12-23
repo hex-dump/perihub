@@ -445,7 +445,7 @@ export default {
   "devices.mx.askBody": "Personne ne l'a encore essayé sur un tel appareil ({kind}). PeriHub envoie seulement ce que l'appareil indique lui-même accepter, et rien n'est écrit dans sa mémoire d'après les documents de Logitech et d'autres programmes : l'éteindre puis le rallumer devrait rétablir ses propres réglages.",
   "devices.mx.asleep": "Le {name} est en veille : bougez-le ou allumez-le pour changer ses molettes et ses boutons.",
   "devices.mx.assign": "Assigner l'action",
-  "devices.mx.backDone": "Les molettes et les boutons sont revenus à leur état à la connexion de l'appareil ({kind}).",
+  "devices.mx.backDone": "Les molettes et les boutons sont revenus à leur état d'avant les changements de PeriHub.",
   "devices.mx.backToOwn": "Revenir aux molettes et boutons de l'appareil",
   "devices.mx.button": "Bouton",
   "devices.mx.buttonsHint": "Un bouton peut faire ce que fait un autre bouton du même groupe, tel que l'appareil ({kind}) les énumère. Le clic gauche n'est jamais modifié.",

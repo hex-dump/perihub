@@ -111,8 +111,18 @@ next connection (as in [Solaar issue 2918](https://github.com/pwr-Solaar/Solaar/
 also keeps it while turned off has not been tried. `0x40a2` is set again: a K400 Plus went back to its own state after a
 while ([Solaar issue 430](https://github.com/pwr-Solaar/Solaar/issues/430)). `0x40a0` is treated the same way, without
 a report. For all three PeriHub keeps in its settings what the state was before its first change, because at a later
-connection the keyboard may answer with PeriHub's. **Back to the device's own** sends what the
-device had when it connected, before PeriHub set anything, for what PeriHub changed, and stops setting them.
+connection the keyboard may answer with PeriHub's.
+
+PeriHub keeps the same for the wheels and the remappings (`originals`), because a mouse that stayed on while PeriHub
+started again still has PeriHub's values. They are in the mouse's RAM, so one that was turned off and on has its own
+again, and nothing it answers tells the two cases apart. At each connection PeriHub therefore judges each setting by
+itself (`own_before` in `controls.rs`): one that still has the value PeriHub set keeps its original; any other value is
+the mouse's own now, also when another program set it, and becomes the original. SmartShift goes by its threshold,
+since the button under the wheel changes the mode at any time. One case stays open: a mouse turned off and on whose own
+value has become exactly the one PeriHub set gets the older original. Settings saved by PeriHub 0.17 and earlier have
+no original: until the mouse is turned off and on, what it has when it connects is taken for its own, as before.
+
+**Back to the device's own** sends the original of what PeriHub changed, and stops setting them.
 Nobody has tried any of this on a real device yet; whether the device keeps them while asleep is what the test
 report asks.
 
