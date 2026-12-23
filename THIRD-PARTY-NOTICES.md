@@ -582,6 +582,13 @@ was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
   on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`).
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of ASUS mice
+  (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h` and its detector, master of
+  2026-12): the ids of the ASUS mice libratbag does not have, and the interface of each one's configuration collection
+  (see `docs/protocols/asus-rog.md`).
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), its mouse models (`app/Peripherals/Mouse/Models`, master of
+  2026-12): for those ASUS mice, how many DPI levels, profiles and lighting zones each has, the DPI range and step, the top
+  of the brightness, the interface, and which are editions of another mouse (see `docs/protocols/asus-rog.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).

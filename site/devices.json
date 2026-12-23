@@ -2241,6 +2241,160 @@
     {
       "family": "asus",
       "brand": "ASUS",
+      "name": "ROG Gladius II Origin COD",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-origin-cod.html",
+      "usb_ids": [
+        "0b05:18b1"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Electro Punk",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-strix-impact-ii-electro-punk.html",
+      "usb_ids": [
+        "0b05:1956"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Moonlight White",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-strix-impact-ii-moonlight-white.html",
+      "usb_ids": [
+        "0b05:19d2"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Core",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-core.html",
+      "usb_ids": [
+        "0b05:18dd"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius III",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-iii.html",
+      "usb_ids": [
+        "0b05:197b"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "LED brightness kept as it is"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-iii-wireless.html",
+      "usb_ids": [
+        "0b05:197d",
+        "0b05:197f"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "LED brightness kept as it is"
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Wireless",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-gladius-ii-wireless.html",
+      "usb_ids": [
+        "0b05:18a0"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "ROG Pugio II",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-rog-pugio-ii.html",
+      "usb_ids": [
+        "0b05:1906",
+        "0b05:1908"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 0
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "TUF Gaming M3",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-tuf-gaming-m3.html",
+      "usb_ids": [
+        "0b05:1910"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
+      "name": "TUF Gaming M5",
+      "kind": "mouse",
+      "level": "experimental",
+      "page": "devices/asus-tuf-gaming-m5.html",
+      "usb_ids": [
+        "0b05:1898"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 2
+      }
+    },
+    {
+      "family": "asus",
+      "brand": "ASUS",
       "name": "TUF Gaming M3 Gen II",
       "kind": "mouse",
       "level": "experimental",

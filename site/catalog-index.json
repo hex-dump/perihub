@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 365,
-    "records": 396,
-    "usb_ids": 444,
+    "models": 375,
+    "records": 406,
+    "usb_ids": 456,
     "brands": 15
   },
   "models": [
@@ -215,6 +215,45 @@
       ]
     },
     {
+      "id": "asus-rog-gladius-ii-core",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Core",
+      "full_name": "ASUS ROG Gladius II Core",
+      "aliases": [
+        "ROGGladiusIICore"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-core.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18dd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18dd"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "asus-rog-gladius-ii-origin",
       "brand": "ASUS",
       "name": "ROG Gladius II Origin",
@@ -233,6 +272,45 @@
         {
           "usb_ids": [
             "0b05:1877"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-ii-origin-cod",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Origin COD",
+      "full_name": "ASUS ROG Gladius II Origin COD",
+      "aliases": [
+        "ROGGladiusIIOriginCOD"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-origin-cod.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18b1"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18b1"
           ],
           "transports": [
             "usb"
@@ -289,6 +367,127 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           }
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-ii-wireless",
+      "brand": "ASUS",
+      "name": "ROG Gladius II Wireless",
+      "full_name": "ASUS ROG Gladius II Wireless",
+      "aliases": [
+        "ROGGladiusIIWireless"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-ii-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:18a0"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:18a0"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-iii",
+      "brand": "ASUS",
+      "name": "ROG Gladius III",
+      "full_name": "ASUS ROG Gladius III",
+      "aliases": [
+        "ROGGladiusIII"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:197b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:197b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "LED brightness kept as it is"
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-gladius-iii-wireless",
+      "brand": "ASUS",
+      "name": "ROG Gladius III Wireless",
+      "full_name": "ASUS ROG Gladius III Wireless",
+      "aliases": [
+        "ROGGladiusIIIWireless"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-gladius-iii-wireless.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:197d",
+        "0b05:197f"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:197d",
+            "0b05:197f"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "LED brightness kept as it is"
         }
       ]
     },
@@ -530,6 +729,47 @@
       ]
     },
     {
+      "id": "asus-rog-pugio-ii",
+      "brand": "ASUS",
+      "name": "ROG Pugio II",
+      "full_name": "ASUS ROG Pugio II",
+      "aliases": [
+        "ROGPugioII"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-pugio-ii.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1906",
+        "0b05:1908"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1906",
+            "0b05:1908"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "asus-rog-spatha-x",
       "brand": "ASUS",
       "name": "ROG Spatha X",
@@ -688,6 +928,84 @@
       ]
     },
     {
+      "id": "asus-rog-strix-impact-ii-electro-punk",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Electro Punk",
+      "full_name": "ASUS ROG Strix Impact II Electro Punk",
+      "aliases": [
+        "ROGStrixImpactIIElectroPunk"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-strix-impact-ii-electro-punk.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1956"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1956"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asus-rog-strix-impact-ii-moonlight-white",
+      "brand": "ASUS",
+      "name": "ROG Strix Impact II Moonlight White",
+      "full_name": "ASUS ROG Strix Impact II Moonlight White",
+      "aliases": [
+        "ROGStrixImpactIIMoonlightWhite"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-rog-strix-impact-ii-moonlight-white.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:19d2"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:19d2"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
       "id": "asus-rog-strix-impact-ii-wireless",
       "brand": "ASUS",
       "name": "ROG Strix Impact II Wireless",
@@ -754,6 +1072,45 @@
           "linux": {
             "kind": "interface",
             "interface": 0,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "asus-tuf-gaming-m3",
+      "brand": "ASUS",
+      "name": "TUF Gaming M3",
+      "full_name": "ASUS TUF Gaming M3",
+      "aliases": [
+        "TUFGamingM3"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-tuf-gaming-m3.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1910"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1910"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
             "open_by_default": true
           },
           "level": "experimental",
@@ -842,6 +1199,45 @@
             "restore": "unknown"
           },
           "note": "no lighting"
+        }
+      ]
+    },
+    {
+      "id": "asus-tuf-gaming-m5",
+      "brand": "ASUS",
+      "name": "TUF Gaming M5",
+      "full_name": "ASUS TUF Gaming M5",
+      "aliases": [
+        "TUFGamingM5"
+      ],
+      "kind": "mouse",
+      "family": "asus",
+      "page": "devices/asus-tuf-gaming-m5.html",
+      "level": "experimental",
+      "ids": [
+        "0b05:1898"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "0b05:1898"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
         }
       ]
     },
