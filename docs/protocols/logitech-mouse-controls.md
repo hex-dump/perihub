@@ -25,7 +25,10 @@ This page says what PeriHub sends to each, in its own words. The code is `crates
   `settings_templates.py`: `ScrollRatchet`, `SmartShift`, `HiresSmoothInvert`, `HiresSmoothResolution`,
   `HiresMode`, `ThumbMode`, `ThumbInvert`, `ChangeHost`, `ReprogrammableKeys`), and the names of the controls
   (`special_keys.py`, `CONTROL`). Solaar's comments point to Logitech's own feature documents for `0x1b04`.
-  Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
+  Also from Solaar (`settings_templates.py`, `HiResScroll`, `FnSwap`, `NewFnSwap`, `K375sFnSwap`): `0x2120` and the Fn
+  key swap features `0x40a0`, `0x40a2` and `0x40a3` are read with function 0 and set with function 1, as one byte
+  whose value 1 means high resolution on, or F1–F12 doing their special function; `0x40a3` puts the host byte first
+  both ways, `ff` when the host is not asked. Also from Solaar: `SmartShiftEnhanced` and `ScrollRatchetEnhanced` (`0x2111` reads with function 1 and writes with
   function 2, the bytes of `0x2110`), `_setCidReporting` and `MappingFlag` (each reporting flag comes with a
   "valid" bit just above it, and a remap of 0 keeps the current one), and `RawXYProcessing` and the rule engine
   (`settings.py`, `diversion.py`): the two notifications of a diverted control, described below.
@@ -62,6 +65,12 @@ All of these are in `READ_ONLY_CALLS` (`crates/perihub-core/src/hidpp/mod.rs`) a
 - **`0x2111` function 1**: the same three bytes as `0x2110` function 0. Function 0 says what the wheel can do
   (bit `0x01` of byte 0: its torque can be tuned); PeriHub does not ask it and leaves the torque alone.
 - `0x1815` is not asked: it holds the names of the paired computers, which a public test report must not carry.
+- **`0x2120` function 0** (older high-resolution scrolling, office mice; asked only when the device has no
+  `0x2121`): bit `0x01` of byte 0, high resolution on.
+- **Fn key swap of office keyboards**, function 0: `0x40a0` and `0x40a2` answer the state in byte 0; `0x40a3` is
+  asked with one byte, the host (`ff`: the current one), and answers it in byte 1. Bit `0x01` set: F1–F12 do their
+  media (special) actions and Fn gives the standard F keys; clear: the other way round. When a device lists more
+  than one, PeriHub uses `0x40a3`, then `0x40a2`, then `0x40a0`.
 
 A control can be remapped to the control ids of every group its mask has (a control of group *g* is in mask bit
 *g* - 1), and to its own id, which gives its own action back; PeriHub offers nothing for a control without the
@@ -81,6 +90,10 @@ lights PeriHub does not drive (`controls_changeable` in `logitech.rs`), after th
 - **`0x2150` function 2**, `[diverted, inverted]`: the diverted byte sent back as it was read.
 - **`0x1b04` function 3**, `[control id, 0, target id]`: the reporting flags byte is always 0, which changes no
   flag; only the remapping is sent, and only to a target of the control's own list.
+- **`0x2120` function 1**, `[on]` (1 or 0), then function 0 again to check it.
+- **Fn key swap**, function 1 of the feature it was read from: `[state]` on `0x40a0` and `0x40a2`,
+  `[ff, state]` on `0x40a3`, then function 0 again to check it. Offered on a mouse as above, and on a keyboard
+  (kind 0) behind such a receiver that lists one of the three features and that PeriHub does not only read.
 
 Solaar calls a remapping temporary, and sets its settings again every time a device connects. PeriHub does the
 same: what the user chose is kept in PeriHub's settings by the device's

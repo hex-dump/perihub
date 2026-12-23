@@ -19,6 +19,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### Added
 - The Redragon K708 Pro (`320f:511b` and `320f:511c`) is drawn as a 75% keyboard.
+- **Logitech office devices: high-resolution scrolling (`0x2120`) and the Fn key swap (`0x40a0`, `0x40a2`, `0x40a3`), experimental**: read on every device that lists them, and changed, after the No warranty box, where PeriHub already changes the wheels and buttons; an office keyboard with an Fn key swap behind a receiver PeriHub does not only read is now offered that one setting. Each change is read back, set again at every connection and put back by **Back to the device's own wheels and buttons**, like the other wheel settings. From Solaar (facts only). Not tried on a device yet. See `docs/protocols/logitech-mouse-controls.md`.
 - The full-size G815 preview shows the G and M keys, MR, Game Mode, brightness, media keys and volume wheel for reference ([#212](https://github.com/hex-dump/perihub/issues/212)).
 
 - **A Logitech G PRO that names itself PRO League of Legends** (`046d:c339`) is shown by that name instead of PRO K/DA, and its layout code 55 is recognized as Slovenian / Croatian with a two-row Enter and a wide left Shift ([#393](https://github.com/hex-dump/perihub/issues/393)). The keyboard drawing has this shape as **ANSI + ISO**, which you can also choose for any keyboard. The legends still follow the system: PeriHub has no Slovenian or Croatian ones.

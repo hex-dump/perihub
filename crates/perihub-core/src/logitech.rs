@@ -324,7 +324,16 @@ pub fn dpi_changeable(device: &UnsupportedDevice) -> bool {
 /// whose lights PeriHub drives (host mode allows nothing else). Never on a device PeriHub only reads.
 pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
-    device.kind == Some(3)
+    // An office keyboard (kind 0) with the Fn key swap, the only setting of this module a keyboard has.
+    let keyboard_fn = device.kind == Some(0)
+        && [
+            crate::hidpp::feature::FN_INVERSION,
+            crate::hidpp::feature::NEW_FN_INVERSION,
+            crate::hidpp::feature::K375S_FN_INVERSION,
+        ]
+        .iter()
+        .any(|f| features.contains(f));
+    (device.kind == Some(3) || keyboard_fn)
         && !device.read_only
         && device.onboard.is_none()
         && !lights_drivable(device)
@@ -1111,6 +1120,8 @@ impl LogitechTask {
             wheel_inverted: wanted.wheel_inverted.and(own.wheel_inverted),
             thumb_inverted: wanted.thumb_inverted.and(own.thumb_inverted),
             remaps: own.remaps.into_iter().filter(|r| wanted.remap_of(r.control).is_some()).collect(),
+            hires_scrolling: wanted.hires_scrolling.and(own.hires_scrolling),
+            fn_media_first: wanted.fn_media_first.and(own.fn_media_first),
             actions: Vec::new(),
         };
         match controls::apply(&mut self.dev, &now, &self.wanted_controls) {
@@ -1175,6 +1186,14 @@ impl LogitechTask {
                     self.restore.remaps.push(controls::Remap { control, to });
                 }
             }
+            ControlChange::HiresScrolling { .. } => {
+                self.restore.hires_scrolling =
+                    Some(own.hires_scrolling.ok_or(Error::FeatureMissing(feature::HIRES_SCROLLING))?)
+            }
+            ControlChange::FnSwap { .. } => {
+                self.restore.fn_media_first =
+                    Some(own.fn_media_first.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?)
+            }
         }
         let result = match change {
             ControlChange::SmartShift { free_spin, threshold } => {
@@ -1190,6 +1209,14 @@ impl LogitechTask {
                 controls::set_thumbwheel(&mut self.dev, &thumb, inverted)
             }
             ControlChange::Remap { control, to } => controls::remap(&mut self.dev, &now.controls, control, to),
+            ControlChange::HiresScrolling { on } => {
+                now.hires_scrolling.ok_or(Error::FeatureMissing(feature::HIRES_SCROLLING))?;
+                controls::set_hires_scrolling(&mut self.dev, on)
+            }
+            ControlChange::FnSwap { media_first } => {
+                let f = now.fn_swap.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?;
+                controls::set_fn_swap(&mut self.dev, &f, media_first)
+            }
         };
         if let Err(e) = result {
             self.controls_error = Some(e.to_string());
