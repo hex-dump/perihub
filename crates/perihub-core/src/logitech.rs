@@ -1153,7 +1153,8 @@ impl LogitechTask {
             Ok(failed) => self.controls_error = Some(failed.join("; ")),
             Err(e) => return Err(e),
         }
-        self.reread_controls(true)
+        // The buttons only when one was remapped: a keyboard has up to 41 keys to ask about, twice each.
+        self.reread_controls(!self.wanted_controls.remaps.is_empty())
     }
 
     /// Reads the wheels and buttons again after a change: all of them, or only the wheels.
@@ -2164,6 +2165,18 @@ mod tests {
         assert_eq!(sim.controls.iter().find(|c| c.0 == 0x53).unwrap().5, 0);
         back(&mut sim, 0x56);
         assert!(has_own_settings(&sim, 30));
+    }
+
+    #[test]
+    fn a_keyboard_with_41_controls_is_asked_about_each_once_when_it_connects() {
+        let sim = office_sim(&[0x0000, 0x0001, 0x1004, 0x1B04, 0x40A2]);
+        sim.lock().unwrap().controls = crate::hidpp::controls::tests::keys(41);
+        let saved = ControlsWanted { fn_media_first: Some(true), ..Default::default() };
+        let mut task = open_office(&sim, 0, saved);
+        assert_eq!(sim.lock().unwrap().fn_state, 1);
+        assert_eq!(sim.lock().unwrap().control_reads, 2 * 41);
+        let controls = task.live().unwrap().controls.unwrap();
+        assert_eq!((controls.controls.len(), controls.read_errors.len()), (41, 0));
     }
 
     #[test]

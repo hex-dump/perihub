@@ -23,8 +23,10 @@ use crate::error::{Error, Result};
 
 /// The SmartShift threshold that keeps the wheel ratcheted at any speed.
 pub const ALWAYS_RATCHET: u8 = 0xFF;
-/// At most this many controls are read: the device says how many it has.
-const MAX_CONTROLS: u8 = 32;
+/// A device that says it has more controls than this is not believed, and none is read: a part of the list would
+/// offer remappings from incomplete groups. The most known is 41, on the MX Mechanical (the 131 device files of Solaar,
+/// facts only); each control takes two calls and about 95 characters of the test report, so 64 stay under 6,500.
+const MAX_CONTROLS: u8 = 64;
 /// The left button: never remapped, whatever the device says.
 pub const LEFT_BUTTON: u16 = 0x0050;
 
@@ -860,6 +862,8 @@ pub(crate) mod tests {
         pub host: u8,
         /// A feature that answers every call with an error.
         pub no_answer: Option<u16>,
+        /// How many times a control was asked about (0x1B04 functions 1 and 2).
+        pub control_reads: usize,
         pub sent: Vec<Vec<u8>>,
         /// The feature at each index: [`MX_MASTER_3S`] unless a test changes it.
         pub features: Vec<u16>,
@@ -896,6 +900,7 @@ pub(crate) mod tests {
                 fn_hosts: [0; 3],
                 host: 0,
                 no_answer: None,
+                control_reads: 0,
                 sent: Vec::new(),
                 features: MX_MASTER_3S.to_vec(),
             }
@@ -906,6 +911,9 @@ pub(crate) mod tests {
             let p = &request[4..];
             if self.no_answer.is_some_and(|id| self.features.get(index) == Some(&id)) {
                 return None;
+            }
+            if self.features.get(index) == Some(&0x1B04) && matches!(function, 1 | 2) {
+                self.control_reads += 1;
             }
             let payload: Vec<u8> = match (self.features.get(index).copied()?, function) {
                 (0x0000, 0) => {
@@ -1056,6 +1064,26 @@ pub(crate) mod tests {
                 index == 0 || super::super::is_read_call(feature, function, &request[4..]),
                 "{feature:#06x} function {function}"
             );
+        }
+    }
+
+    /// `count` keys that only say what they are, as most of a keyboard's.
+    pub(crate) fn keys(count: u16) -> Vec<(u16, u16, u16, u8, u8, u16, u8)> {
+        (0..count).map(|i| (0x00C7 + i, 0x00A0 + i, 0x20, 0, 0, 0, 0)).collect()
+    }
+
+    #[test]
+    fn all_the_controls_of_a_large_keyboard_are_read_and_fit_a_test_report() {
+        // The MX Mechanical lists 41.
+        for (count, all) in [(41, true), (u16::from(MAX_CONTROLS), true), (u16::from(MAX_CONTROLS) + 1, false)] {
+            let mut keyboard = SimMouse::new();
+            keyboard.controls = keys(count);
+            let (mut dev, sim, _) = open(keyboard, true);
+            let read = MouseControls::read(&mut dev, MX_MASTER_3S).unwrap();
+            assert_eq!(read.read_errors.is_empty(), all, "{count}: {:?}", read.read_errors);
+            assert_eq!(read.controls.len(), if all { usize::from(count) } else { 0 });
+            assert_eq!(sim.lock().unwrap().control_reads, 2 * read.controls.len());
+            assert!(read.replies.join("; ").len() < 6_500, "{count}: {}", read.replies.join("; ").len());
         }
     }
 

@@ -60,7 +60,8 @@ All of these are in `READ_ONLY_CALLS` (`crates/perihub-core/src/hidpp/mod.rs`) a
   raw XY. **Function 2** with a control id: bytes 0-1 the id again, 2 its reporting flags (low byte), 3-4 the
   control whose action it does now (0: its own), 5 its reporting flags (high byte). Reporting flags: `0x01`
   diverted, `0x04` persistently diverted, `0x10` raw XY diverted, all set by a program, such as Options+.
-  PeriHub reads at most 32 controls.
+  PeriHub reads up to 64 controls; a device that says it has more gets an error and none is read, since a part of
+  the list would give wrong remapping targets. The most in Solaar's device files is 41, on the MX Mechanical.
 - **`0x1814` function 0**: byte 0 how many computers the device can be paired with, byte 1 the one it is on
   (from 0). A count of 0, or a current one past the count, is read as an error.
 - **`0x2111` function 1**: the same three bytes as `0x2110` function 0. Function 0 says what the wheel can do
