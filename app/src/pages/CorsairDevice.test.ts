@@ -143,6 +143,16 @@ describe("a Corsair mouse", () => {
     expect(screen.getByText("85%")).toBeTruthy();
   });
 
+  it("only reads a model PeriHub does not change yet, and says so at the top", async () => {
+    const tkl = { ...info, product_id: 0x1bc7, model: "K60 RGB PRO TKL", kind: "keyboard" as const, dpi: null, leds: 123, read_only: true };
+    render(CorsairDevice, { props: { info: tkl, error: null } });
+    await wait(0);
+    expect(screen.getByText("Read-only")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try experimental lighting…" })).toBeNull();
+    expect(screen.getByText("PeriHub does not change the lighting of the K60 RGB PRO TKL yet: it only reads it.")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("if you turn it on below");
+  });
+
   it("talks about keys on a keyboard", async () => {
     render(CorsairDevice, { props: { info: { ...info, model: "K70 CORE RGB", kind: "keyboard", dpi: null }, error: null } });
     await fireEvent.click(screen.getByRole("button", { name: "Try experimental lighting…" }));

@@ -130,6 +130,7 @@ describe("the plan and the panel, by family", () => {
     expect(whyNot(probe({ mouse }, { mouseState: mouseState(1625) }))).toBe("settings.wizard.save.why.noValue");
     expect(whyNot(probe({ peripherals: [{ ...peripheral, editable: false }] }))).toBe("settings.wizard.save.why.readOnly");
     expect(whyNot(probe({ corsair: [{ ...corsair, lighting: "#ffffff" }] }))).toBe("settings.wizard.save.why.lightingOn");
+    expect(whyNot(probe({ corsair: [{ ...corsair, read_only: true }] }))).toBe("settings.wizard.save.why.readOnly");
     expect(whyNot(probe({ receivers: [{ ...bolt, open_slots: [] }] }, { live: { dpi: 1000, saved_dpi: null } as LogitechLive }))).toBe(
       "settings.wizard.save.why.asleep",
     );
@@ -179,6 +180,7 @@ describe("the plan and the panel, by family", () => {
     const c = (s: Partial<DeviceStatus>) => candidates(status(s), [])[0].target;
     expect(saveTestOffers(c({ mouse }))).toEqual({ save: true, replug: true, undo: false });
     expect(saveTestOffers(c({ corsair: [corsair] }))).toEqual({ save: true, replug: false, undo: true });
+    expect(saveTestOffers(c({ corsair: [{ ...corsair, read_only: true }] }))).toEqual({ save: false, replug: false, undo: false });
     expect(saveTestOffers(c({ mouse: { ...mouse, bluetooth: 0xb024 } })).save).toBe(false);
   });
 });

@@ -12,8 +12,12 @@ Sources studied (read only, for the protocol facts):
   mice use, the keep-alive, LED counts of newer mice.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the name and USB id of the white
   K70 PRO MINI WIRELESS, from its device list (issue 37), and which lighting resource its Corsair V2
-  controller opens and the order of the colours it sends (issues 449 and 450). Nothing else was read
-  for this page.
+  controller opens and the order of the colours it sends (issues 449 and 450); and the ids of the K60 RGB PRO TKL
+  (black and white, `CorsairPeripheralV2Devices.h`, master of 2026-12), with which other keyboard's lighting zone it
+  lists them. Nothing else was read for this page. Two more ids of that list are left out on purpose: `1b4b`, which
+  OpenRGB lists as a DARK CORE RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older
+  one, and `1bba`, which OpenRGB calls a KATAR PRO V2 while the Linux hardware database and a ckb-next request report
+  a KATAR ELITE WIRELESS with it.
 
 Facts confirmed by testers' reports to PeriHub name the issue; the rest was not verified on real
 hardware by PeriHub. Facts that both ckb-next and OpenLinkHub agree on are marked **(both)**; facts
@@ -175,6 +179,8 @@ K70 CORE). The 15-second confirmation gives the keyboard back without any key or
 | K57 RGB WIRELESS | `1b6e` | 64 | 137 | both |
 | K60 RGB PRO | `1ba0` | 64 | 123 | both |
 | K60 RGB PRO LP | `1bad` | 64 | 123 | both |
+| K60 RGB PRO TKL | `1bc7` | 64 | 123 | as the K60 RGB PRO: ckb-next counts this id among its K60 RGB PRO keyboards, OpenRGB gives it the K60 RGB PRO LP's lighting zone; not checked |
+| K60 RGB PRO TKL | `1bed` | 64 | 123 | the white one: OpenRGB (name and id), a user's `lsusb` (askubuntu question 1502387); packet and LEDs as `1bc7`, not checked |
 | K65 PLUS WIRELESS | `2b10` | 64 | 123 | OpenLinkHub |
 | K65 PLUS WIRELESS | `2b11` | 64 | 123 | OpenLinkHub |
 | K65 PLUS WIRELESS | `2b23` | 64 | 123 | OpenLinkHub |
@@ -231,6 +237,9 @@ normal typing. OpenRGB does not know this model. So PeriHub opens `0x22` on hand
 and writes 428 bytes: four packets.
 
 PeriHub writes resource `0x22` on: `1bc0`.
+
+PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
+keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
 
 The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
 RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,

@@ -428,6 +428,7 @@
     <modalias>usb:v1B1Cp1BC4d*</modalias>
     <modalias>usb:v1B1Cp1BC5d*</modalias>
     <modalias>usb:v1B1Cp1BC6d*</modalias>
+    <modalias>usb:v1B1Cp1BC7d*</modalias>
     <modalias>usb:v1B1Cp1BCFd*</modalias>
     <modalias>usb:v1B1Cp1BD3d*</modalias>
     <modalias>usb:v1B1Cp1BD4d*</modalias>
@@ -436,6 +437,7 @@
     <modalias>usb:v1B1Cp1BDBd*</modalias>
     <modalias>usb:v1B1Cp1BDCd*</modalias>
     <modalias>usb:v1B1Cp1BE3d*</modalias>
+    <modalias>usb:v1B1Cp1BEDd*</modalias>
     <modalias>usb:v1B1Cp1BF0d*</modalias>
     <modalias>usb:v1B1Cp1BF1d*</modalias>
     <modalias>usb:v1B1Cp1BF2d*</modalias>
@@ -492,7 +494,7 @@
   <releases>
     <release version="0.18.0" date="2026-12-23">
       <description>
-        <p>PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB, the Razer Tartarus V2 and the Razer Huntsman V2 Tenkeyless are now confirmed by testers, and the lights of the Logitech G915 X on its cable can be changed as an experimental feature. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak. Thanks to @allyourlulz-ops, who wrote much of the Razer, ASUS and Logitech work in this version (#453, #454, #455, #457, #462, #463).</p>
+        <p>PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB, the Razer Tartarus V2 and the Razer Huntsman V2 Tenkeyless are now confirmed by testers, and the lights of the Logitech G915 X on its cable can be changed as an experimental feature. Ten more Razer keyboards can be changed, also as experimental, and more Logitech, Corsair and EVision keyboards are read. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak. Thanks to @allyourlulz-ops, who wrote much of the Razer, ASUS, Logitech, Corsair and EVision work in this version (#453, #454, #455, #457, #458, #459, #460, #461, #462, #463).</p>
       </description>
     </release>
     <release version="0.17.0" date="2026-12-21">

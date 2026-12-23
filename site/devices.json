@@ -667,6 +667,132 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G512",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g512.html",
+      "usb_ids": [
+        "046d:c342"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G512 RGB",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g512-rgb.html",
+      "usb_ids": [
+        "046d:c33c"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g610-orion.html",
+      "usb_ids": [
+        "046d:c333"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G610 Orion",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g610-orion.html",
+      "usb_ids": [
+        "046d:c338"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "usb_ids": [
+        "046d:c331"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G810 Orion Spectrum",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g810-orion-spectrum.html",
+      "usb_ids": [
+        "046d:c337"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G910 Orion Spark",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g910-orion-spark.html",
+      "usb_ids": [
+        "046d:c32b"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G915",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g915.html",
+      "usb_ids": [
+        "046d:c33e"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
+      "name": "G915 TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g915-tkl.html",
+      "usb_ids": [
+        "046d:c343"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "Signature M650 L",
       "kind": "mouse",
       "level": "read_only",
@@ -1432,6 +1558,36 @@
       "page": "devices/corsair-k60-rgb-pro-lp.html",
       "usb_ids": [
         "1b1c:1bad"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "corsair-keyboard",
+      "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "usb_ids": [
+        "1b1c:1bc7"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "corsair-keyboard",
+      "brand": "Corsair",
+      "name": "K60 RGB PRO TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k60-rgb-pro-tkl.html",
+      "usb_ids": [
+        "1b1c:1bed"
       ],
       "linux": {
         "kind": "interface",
@@ -5044,14 +5200,15 @@
       "brand": "Razer",
       "name": "Ornata Chroma",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-chroma.html",
       "usb_ids": [
         "1532:021e"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -5116,28 +5273,30 @@
       "brand": "Razer",
       "name": "BlackWidow Elite",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-elite.html",
       "usb_ids": [
         "1532:0228"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "Cynosa Chroma",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-cynosa-chroma.html",
       "usb_ids": [
         "1532:022a"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -5200,14 +5359,15 @@
       "brand": "Razer",
       "name": "BlackWidow 2019",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-blackwidow-2019.html",
       "usb_ids": [
         "1532:0241"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -5304,14 +5464,15 @@
       "brand": "Razer",
       "name": "Ornata V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-ornata-v2.html",
       "usb_ids": [
         "1532:025d"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -5472,28 +5633,30 @@
       "brand": "Razer",
       "name": "DeathStalker V2 Pro (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-wireless.html",
       "usb_ids": [
         "1532:0290"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-wired.html",
       "usb_ids": [
         "1532:0292"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -5530,42 +5693,45 @@
       "brand": "Razer",
       "name": "DeathStalker V2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2.html",
       "usb_ids": [
         "1532:0295"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro TKL (Wireless)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wireless.html",
       "usb_ids": [
         "1532:0296"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
       "brand": "Razer",
       "name": "DeathStalker V2 Pro TKL (Wired)",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/razer-deathstalker-v2-pro-tkl-wired.html",
       "usb_ids": [
         "1532:0298"
       ],
       "linux": {
         "kind": "closed"
-      }
+      },
+      "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },
     {
       "family": "razer-keyboard",
@@ -6505,6 +6671,48 @@
     {
       "family": "evision",
       "brand": "EVision",
+      "name": "RGB keyboard 320f 5055",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-320f-5055.html",
+      "usb_ids": [
+        "320f:5055"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 320f 50f6",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-320f-50f6.html",
+      "usb_ids": [
+        "320f:50f6"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 3299 0012",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-3299-0012.html",
+      "usb_ids": [
+        "3299:0012"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
       "name": "RGB keyboard 320f 511b",
       "kind": "keyboard",
       "level": "read_only",
@@ -6609,6 +6817,20 @@
       "page": "devices/evision-rgb-keyboard-0c45-7698.html",
       "usb_ids": [
         "0c45:7698"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "RGB keyboard 0c45 8513",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-rgb-keyboard-0c45-8513.html",
+      "usb_ids": [
+        "0c45:8513"
       ],
       "linux": {
         "kind": "closed"

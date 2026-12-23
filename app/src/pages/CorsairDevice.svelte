@@ -101,7 +101,11 @@
 <DeviceHead
   title={info ? `Corsair ${info.model}` : t("devices.corsair.device")}
   sub={info ? t(info.firmware ? "devices.corsair.subFirmware" : "devices.corsair.sub", { kind: info.kind === "keyboard" ? t("devices.common.keyboard") : t("devices.common.mouse"), connection: info.receiver ? t("devices.corsair.receiver") : t("devices.corsair.cable"), firmware: info.firmware ?? "" }) : undefined}
-  status={info?.tested ? { kind: "ok", label: t("devices.peripheral.statusTested") } : { kind: "experimental", label: t("devices.peripheral.statusExperimental") }}
+  status={info?.tested
+    ? { kind: "ok", label: t("devices.peripheral.statusTested") }
+    : info?.read_only
+      ? { kind: "readonly", label: t("devices.peripheral.statusReadOnly") }
+      : { kind: "experimental", label: t("devices.peripheral.statusExperimental") }}
   {metrics}
 />
 
@@ -109,14 +113,16 @@
 
 {#if info}
   <ExperimentalNotice
-    lead={info.tested ? t("devices.peripheral.leadTested") : t("devices.peripheral.leadExperimental")}
-    summary={info.tested ? t("devices.corsair.summaryTested") : t("devices.peripheral.summaryEditable")}
+    lead={info.tested ? t("devices.peripheral.leadTested") : info.read_only ? t("devices.peripheral.leadReadOnly") : t("devices.peripheral.leadExperimental")}
+    summary={info.tested ? t("devices.corsair.summaryTested") : info.read_only ? t("devices.peripheral.summaryReadOnly") : t("devices.peripheral.summaryEditable")}
   >
     {#snippet actions()}
       <DeviceTestReport compact fields={(version, system) => corsairTest(info!, version, system)} />
     {/snippet}
     {#if info.tested}
       <b>{t("devices.peripheral.testedLead", { name: info.model })}</b> {t("devices.corsair.testedBody", { noun })}
+    {:else if info.read_only}
+      {t("devices.peripheral.untestedBody", { source: "OpenRGB, ckb-next" })}
     {:else}
       <b>{t("devices.corsair.expSupport")}</b> {t("devices.corsair.untestedBody", { noun, model: info.model })}
     {/if}
@@ -160,8 +166,8 @@
     <div class="dev-col">
       <Section title={t("devices.peripheral.lighting")} note={t("devices.corsair.sessionNote")}>
         <div class="lighting">
-          {#if info.leds === 0 && info.receiver === info.product_id}
-            <!-- A mouse known by its own receiver (KATAR PRO WIRELESS): read only until someone tests it. -->
+          {#if info.read_only || (info.leds === 0 && info.receiver === info.product_id)}
+            <!-- Read only until someone tests it, as a mouse known by its own receiver (KATAR PRO WIRELESS). -->
             <p class="muted">{t("devices.corsair.readsOnly", { model: info.model })}</p>
           {:else if info.leds === 0}
             <p class="muted">{t("devices.corsair.noLighting", { model: info.model })}</p>

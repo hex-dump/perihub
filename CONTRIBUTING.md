@@ -17,7 +17,8 @@ contributions are the ones that need a real device, which the maintainer does no
   so we can agree on the approach before you spend time on it.
   A new device written from public documentation goes into main and the next release as **experimental**
   (read-only where the documentation does not allow checking it, its changes behind the No warranty box, the
-  read-back and the undo); it does not wait for a tester. A clean test report from **Test my device** makes it
+  read-back and the undo); it does not wait for a tester. What each kind of device needs is in
+  [New devices](#new-devices). A clean test report from **Test my device** makes it
   **supported** later (`cargo xtask confirm`). A test build is still the way to hand a tester the device early:
   push the branch as `test/<name>`, and commits on a `test/*` branch can name the issue they are for with a
   `Test: #N` (or `Tests: #N, #M`) line; the test build then comments on it, and later builds edit that
@@ -38,6 +39,24 @@ contributions are the ones that need a real device, which the maintainer does no
   devices are read-only or experimental, with a backup, a read-back and an undo before anything is
   saved. Bootloader, flash and pairing commands are never sent.
 - **Dependencies** must have one of the licenses in `deny.toml`: CI checks every one.
+
+## New devices
+
+The same rules hold for mice and keyboards, and for the maintainer's own additions, from now on:
+
+- **Another model of a family PeriHub already reads: read-only, no tester needed.** It needs a primary source for its
+  USB id, interface and collection: a project that drives it, the Linux kernel, a published specification or a report
+  from the device. A list that names no source is not enough.
+- **Changes on a keyboard nobody has tried: experimental, when it takes the same commands as a family in which a
+  tester has confirmed at least one keyboard.** Until one is confirmed, a new keyboard of that family is only read.
+- **A new family or protocol: an owner asks for it first**, in a
+  [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml), and can send a test report.
+- **Where the sources disagree**, that part is left out or only read, and the protocol page says so.
+- **On Linux, an interface that may also carry typing stays closed** until a descriptor from the device shows that it does not.
+
+One topic per pull request, please, and only a few open at a time: each one is checked against its sources. One that
+follows these rules is merged as your own commits, with any corrections of ours in commits after them. If we
+cannot merge one, we say which rule it does not meet and what would change that.
 
 ## Before opening a pull request
 

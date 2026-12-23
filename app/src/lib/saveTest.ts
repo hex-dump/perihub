@@ -445,6 +445,7 @@ function planFor(p: Probed): PlanResult {
     case "logitech":
       return receiverPlan(tg, p);
     case "corsair":
+      if (tg.info.read_only) return { none: WHY.readOnly };
       if (tg.info.leds === 0) return { none: WHY.noValue };
       if (tg.info.lighting) return { none: WHY.lightingOn };
       return {
@@ -487,7 +488,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
       return !d.read_only && d.dpi && !d.onboard ? { save: true, replug: true, undo: false } : none;
     }
     case "corsair":
-      return tg.info.leds > 0 ? { save: true, replug: false, undo: true } : none;
+      return tg.info.leds > 0 && !tg.info.read_only ? { save: true, replug: false, undo: true } : none;
     default:
       return none;
   }
