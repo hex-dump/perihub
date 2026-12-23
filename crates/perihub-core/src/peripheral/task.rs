@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use super::{
     BlindSetting, BlindValue, Command, Hid, Io, Model, PeripheralInfo, Protocol, Reading, Settings, asus,
     check_settings, coolermaster, corsair_legacy, corsair_legacy_mouse, evga, evision, logitech_g213, logitech_g600,
-    logitech_hidpp10, logitech_pro_kda, memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth,
-    steelseries, steelseries_apex, wraith, yjx,
+    logitech_hidpp10, logitech_pro_kda, mchose, memory, nordic, pulsar, qmk, razer, razer_keyboard, roccat, sinowealth,
+    sinowealth_keyboard, sinowealth_receiver, steelseries, steelseries_apex, wraith, yjx,
 };
 use crate::config;
 use crate::error::{Error, Result};
@@ -99,6 +99,8 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::Razer(params) => Box::new(razer::Razer::new(params)),
         Protocol::RazerKeyboard(params) => Box::new(razer_keyboard::RazerKeyboard::new(params)),
         Protocol::Sinowealth(params) => Box::new(sinowealth::Sinowealth::new(params)),
+        Protocol::SinowealthReceiver => Box::new(sinowealth_receiver::SinowealthReceiver::new()),
+        Protocol::SinowealthKeyboard => Box::new(sinowealth_keyboard::SinowealthKeyboard::new()),
         Protocol::Qmk(params) => Box::new(qmk::Qmk::new(params)),
         Protocol::LogitechG213 => Box::new(logitech_g213::G213::new()),
         Protocol::LogitechProKda => Box::new(logitech_pro_kda::ProKda::new()),
@@ -112,6 +114,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::Nordic(params) => Box::new(nordic::Nordic::new(params)),
         Protocol::Evga(params) => Box::new(evga::Evga::new(params)),
         Protocol::Evision(params) => Box::new(evision::Evision::new(params)),
+        Protocol::Mchose => Box::new(mchose::Mchose::default()),
         Protocol::Yjx(params) => Box::new(yjx::Yjx::new(params)),
         Protocol::Wraith(params) => Box::new(wraith::Wraith::new(params)),
     }

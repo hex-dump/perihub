@@ -73,7 +73,7 @@ describe("keyboard drawings", () => {
     expect(usages("abnt")).toEqual(expect.arrayContaining([0x32, 0x64, 0x87]));
     expect(usages("jis")).toEqual(expect.arrayContaining([0x32, 0x87, 0x88, 0x89, 0x8a, 0x8b]));
     expect(usages("jis")).not.toContain(0x64);
-    expect(PHYSICALS.map((p) => layoutCaps(p.id).length)).toEqual([84, 85, 89, 86]);
+    expect(PHYSICALS.map((p) => layoutCaps(p.id).length)).toEqual([84, 85, 89, 86, 84]);
   });
 
   it("never overlap and stay on the board", () => {

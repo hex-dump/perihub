@@ -62,6 +62,10 @@ LEVELS = {
     "supported": ("Supported", "ok", "Tested on real hardware: see the device page for what was confirmed."),
     "recognized": ("Recognized", "ro", "Recognized, but PeriHub sends nothing to it yet."),
 }
+# Read-only models whose settings are not shown either, by page: what PeriHub shows instead, and where.
+IDENTIFIED_ONLY = {
+    "devices/mchose-mouse-receiver-100b.html": "on Windows only for now. It shows which mouse is behind it, not its settings, and changes nothing",
+}
 # The apps the main page names as the ones PeriHub replaces.
 REPLACES = {"SteelSeries": "SteelSeries GG", "Logitech": "Logitech G HUB", "Corsair": "Corsair iCUE", "Razer": "Razer Synapse"}
 # The maker's own app that owners of a brand search to get rid of, for the titles of the model pages. A brand missing here
@@ -689,6 +693,12 @@ def lead(m: dict) -> str:
     return lead_text(m) + (f" {credit(m)}." if credit(m) else "")
 
 
+def systems(m: dict) -> str:
+    """Where PeriHub opens the model: a page of a model closed on Linux must not promise it there."""
+    closed = bool(m["linux"]) and all(item["kind"] == "closed" for item in m["linux"])
+    return "on Windows only for now" if closed else "on Windows and on Linux"
+
+
 def lead_text(m: dict) -> str:
     full, kind = esc(full_name(m)), m["kind"]
     if m["level"] == "supported":
@@ -704,11 +714,13 @@ def lead_text(m: dict) -> str:
             f"PeriHub recognizes the {full}, a Logitech G mouse with onboard memory. Whether it is supported, experimental or "
             "read-only depends on the memory format it reports."
         )
+    if m["level"] == "read_only" and m["page"] in IDENTIFIED_ONLY:
+        return f"PeriHub recognizes the {full}, {IDENTIFIED_ONLY[m['page']]}. Nobody has tried it with PeriHub yet."
     if m["level"] == "read_only":
-        return f"PeriHub recognizes the {full}, a {kind}, on Windows and on Linux. It shows its settings and changes nothing."
+        return f"PeriHub recognizes the {full}, a {kind}, {systems(m)}. It shows its settings and changes nothing."
     if m["level"] == "recognized":
         return f"PeriHub recognizes the {full}, a {kind}, but sends nothing to it yet."
-    return f"PeriHub recognizes the {full}, a {kind}, on Windows and on Linux. Nobody has tried it with PeriHub yet."
+    return f"PeriHub recognizes the {full}, a {kind}, {systems(m)}. Nobody has tried it with PeriHub yet."
 
 
 def vendor_app(m: dict) -> str | None:
@@ -836,7 +848,9 @@ def description(m: dict, row: dict | None) -> str:
     else:
         state = {
             "experimental": "experimental, nobody has tried it yet.",
-            "read_only": "read-only, PeriHub shows its settings and changes nothing.",
+            "read_only": "read-only, on Windows only, without its settings yet."
+            if m["page"] in IDENTIFIED_ONLY
+            else "read-only, PeriHub shows its settings and changes nothing.",
             "by_memory_format": "supported, experimental or read-only, by the memory format it reports.",
             "recognized": "not supported yet, PeriHub sends nothing to it.",
         }[level]

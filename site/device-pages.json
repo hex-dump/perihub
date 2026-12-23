@@ -35,7 +35,11 @@
       "intro": "EVision makes the controller inside keyboards sold by many brands, such as the Redragon K580 and the Glorious GMMK TKL. They work on Windows only for now: on Linux the controller shares its interface with what you type, so PeriHub leaves it closed.",
       "articles": []
     },
-    "Pulsar": {
+    "SinoWealth": {
+  "intro": "SinoWealth makes the controller inside keyboards of several brands that share one USB id, among them the AJAZZ AK820, the T-Dagger Bora Lite and the NK68. PeriHub reads their lighting on Windows and changes nothing; on Linux the controller shares its interface with what you type, so PeriHub leaves it closed. The Glorious mice, on another SinoWealth controller, have a page of their own.",
+  "articles": []
+ },
+ "Pulsar": {
       "intro": "Pulsar mice on a Sonix controller and the CrazyLight mice, from the MIT project <a href=\"https://github.com/packerlschupfer/pulsar-mouse-linux\">pulsar-mouse-linux</a>: DPI stages, polling rate, debounce time, angle snapping, ripple control and motion sync.",
       "articles": []
     },
@@ -55,8 +59,16 @@
       "intro": "The X12 can change the colour and brightness of its lights as an experimental feature. The X20 is read only on its cable, and its wireless receiver is left out.",
       "articles": []
     },
+    "SinoWealth": {
+      "intro": "SinoWealth makes the 2.4 GHz receiver that wireless mice of several brands share, such as the Redragon M690 PRO and the Cosmic Byte Kilonova 3335IC. PeriHub asks the mouse which one it is, reads its battery and, on those two, its DPI levels, and changes nothing. On Windows only for now: on Linux the receiver shares its interface with a keyboard, so PeriHub leaves it closed.",
+      "articles": []
+    },
     "YJX": {
       "intro": "YJX is a receiver id shared by many wireless mice, such as the MAMBASNAKE M4, the Rajin Blaze Claws and the EWEADN GS02 Pro. PeriHub reads the model, the DPI levels, the polling rate and the battery, and changes nothing.",
+      "articles": []
+    },
+    "MCHOSE": {
+      "intro": "The MCHOSE receiver 3837:100b, which calls itself A7 V2 Ultra+. PeriHub reads which mouse is behind it and the firmware versions, on Windows only for now. Its settings are not shown: the recordings PeriHub learned the protocol from are of another MCHOSE mouse, the L7 Pro+.",
       "articles": []
     },
     "Lamzu": {

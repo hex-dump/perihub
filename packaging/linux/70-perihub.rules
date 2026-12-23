@@ -649,6 +649,16 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0033", TAG+="uacc
 # Glorious Model O Eternal
 KERNEL=="hidraw*", ATTRS{idVendor}=="3794", ATTRS{idProduct}=="a000", TAG+="uaccess"
 
+# Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+# not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+# collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+# any program running as the user read what is typed. Windows only for now.
+
+# SinoWealth keyboards (258a:013b, an id several brands share; read only, untested; facts from hideck and T-Dagger
+# Lighting Control Panel): not opened on Linux. Their vendor collections (usage page ff00) are on interface 1, which also
+# holds a keyboard collection, and Linux has one hidraw node per interface: a rule that opened it would let any program
+# running as the user read what is typed. Windows only for now.
+
 # Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
 # opened on Linux. Its HID++ collection (usage page ff43) is on interface 1, which also holds two keyboard collections,
 # and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user read
@@ -765,3 +775,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="a8a5", ATTRS{idProduct}=="2255", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="a8a4", ATTRS{idProduct}=="2255", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 
 # Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now.
+
+# MCHOSE receiver 3837:100b (read only, untested; facts from recordings of another MCHOSE mouse): not opened on
+# Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
+# and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
+# Windows only for now.
