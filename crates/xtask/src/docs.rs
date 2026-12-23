@@ -73,6 +73,12 @@ fn extra(family: &str) -> Option<Column> {
             if p.quirks & asus::SEPARATE_XY_DPI != 0 {
                 notes.push("DPI shown, not changed (separate X and Y)".into());
             }
+            if p.quirks & asus::DPI_UNSETTLED != 0 {
+                notes.push("DPI shown, not changed (the sources disagree)".into());
+            }
+            if p.quirks & asus::LAYOUT_UNSETTLED != 0 {
+                notes.push("read-only (the sources disagree on its settings)".into());
+            }
             if p.quirks & asus::RAW_BRIGHTNESS != 0 {
                 notes.push("LED brightness kept as it is".into());
             }

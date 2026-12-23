@@ -305,7 +305,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a92", TAG+="uacc
 KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a70", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a72", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # ASUS ROG Harpe Ace Mini
-KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b63", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b63", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # ASUS ROG Keris
 KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="195c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # ASUS ROG Keris Wireless AimPoint

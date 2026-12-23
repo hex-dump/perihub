@@ -2114,7 +2114,8 @@
       "linux": {
         "kind": "interface",
         "interface": 0
-      }
+      },
+      "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
     },
     {
       "family": "asus",
@@ -2127,8 +2128,10 @@
         "0b05:1b63"
       ],
       "linux": {
-        "kind": "whole"
-      }
+        "kind": "interface",
+        "interface": 0
+      },
+      "note": "no lighting; DPI shown, not changed (separate X and Y)"
     },
     {
       "family": "asus",
@@ -2312,7 +2315,8 @@
       "linux": {
         "kind": "interface",
         "interface": 0
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -2327,7 +2331,8 @@
       "linux": {
         "kind": "interface",
         "interface": 0
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -2342,7 +2347,8 @@
       "linux": {
         "kind": "interface",
         "interface": 0
-      }
+      },
+      "note": "read-only (the sources disagree on its settings)"
     },
     {
       "family": "asus",
@@ -2390,7 +2396,8 @@
       "linux": {
         "kind": "interface",
         "interface": 2
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -2406,7 +2413,8 @@
       "linux": {
         "kind": "interface",
         "interface": 0
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -2421,7 +2429,8 @@
       "linux": {
         "kind": "interface",
         "interface": 1
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
@@ -2436,7 +2445,8 @@
       "linux": {
         "kind": "interface",
         "interface": 2
-      }
+      },
+      "note": "DPI shown, not changed (the sources disagree)"
     },
     {
       "family": "asus",
