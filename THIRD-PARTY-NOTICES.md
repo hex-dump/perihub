@@ -556,11 +556,17 @@ interface numbers), described in its own words in `docs/protocols`, and wrote it
 was copied.
 
 - [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
-- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: USB ids
-  and figures only: the Logitech G102 LIGHTSYNC id `046d:c089` and the PRO X SUPERLIGHT 2 cable id `046d:c09b`, the ASUS
-  ROG Gladius III Wireless AimPoint (`0b05:1a70`, `1a72`) and ROG Harpe Ace Mini (`0b05:1b63`) with their DPI ranges and
-  number of profiles, and the list of Razer wireless mice it drives, which were then added through OpenRazer's facts and
-  `tools/auto-add.json`. No code was copied.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: facts
+  only. Its device tables were compared with PeriHub's to find missing ids (Razer wireless mice, then added from
+  OpenRazer's facts through `tools/auto-add.json`; the PRO X 2 cable id; two ASUS mice). It is also where PeriHub
+  learned that the ROG Harpe Ace Mini numbers its only lighting zone differently from what the other sources say (so
+  that lighting is left alone) and gives the ROG Gladius II Core two DPI levels (so that mouse is only read). No code
+  was copied.
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), for the ROG Gladius III Wireless AimPoint and ROG Harpe Ace
+  Mini: facts only, see `docs/protocols/asus-rog.md`.
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0), its device dump `docs/devices/PRO X 2 40A9.text`, and the
+  [Linux kernel](https://github.com/torvalds/linux) (GPL-2.0), `drivers/hid/hid-logitech-hidpp.c`: the PRO X 2 cable id
+  `046d:c09b`. No code was copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Apex 8-zone lighting
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and

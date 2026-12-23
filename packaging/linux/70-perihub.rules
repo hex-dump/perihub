@@ -490,7 +490,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1634", ENV{ID_USB
 
 # Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
 # on some newer mice). Interface 0 also carries the mouse's movements and clicks, as on the Logitech mice
-# above. Receivers and docks are left out: some can be shared with a keyboard.
+# above. Of receivers and docks, only those that OpenRazer documents as one mouse's own are here; some of those
+# dongles can also pair a Razer keyboard. Only the interface named above is opened on them.
 # Razer Orochi 2011
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0013", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 # Razer Naga

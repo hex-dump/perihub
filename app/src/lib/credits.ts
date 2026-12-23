@@ -312,7 +312,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/OpenMouse-Project/mouse-protocol",
         license: "AGPL-3.0",
         notes: [
-          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). From its recordings of an MCHOSE L7 Pro+ (captures/mchose-l7-pro-plus): how the requests and answers of the MCHOSE receiver are laid out and the reads of the ids, firmware versions and settings (docs/protocols/mchose-mice.md). " + NO_CODE,
+          "The battery request of the YJX mice and where their settings hold the lift-off distance (docs/protocols/yjx-mice.md). From its recordings of a Redragon M690 PRO and a Cosmic Byte Kilonova 3335IC: the reads of the SinoWealth receiver 258a:002f and the layout of the settings of those two mice (docs/protocols/sinowealth-receiver.md). From its recordings of an MCHOSE L7 Pro+ (captures/mchose-l7-pro-plus): how the requests and answers of the MCHOSE receiver are laid out and the reads of the ids, firmware versions and settings (docs/protocols/mchose-mice.md). Its device tables, to find ids PeriHub was missing, and what it says about the lighting zone of the ROG Harpe Ace Mini and the DPI levels of the ROG Gladius II Core (docs/protocols/asus-rog.md). " + NO_CODE,
         ],
       },
       {
@@ -352,7 +352,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/seerge/g-helper",
         license: "GPL-3.0",
         notes: [
-          "For the ASUS mice libratbag does not have: how many DPI levels, profiles and lighting zones each has, its DPI range and step, the top of its brightness, its interface, and which are editions of another mouse (docs/protocols/asus-rog.md). " + NO_CODE,
+          "For the ASUS mice libratbag does not have: how many DPI levels, profiles and lighting zones each has, its DPI range and step, the top of its brightness, its interface, and which are editions of another mouse; and for the ROG Gladius III Wireless AimPoint and Harpe Ace Mini the DPI range, profiles and that they keep separate X and Y DPI with a colour per level (docs/protocols/asus-rog.md). " + NO_CODE,
         ],
       },
       {
