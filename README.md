@@ -68,7 +68,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | **Razer DeathAdder Essential (2021) mouse** | ✅ ([#323](https://github.com/hex-dump/perihub/issues/323)) | Not yet | DPI write/read-back, restoration and timed undo |
 | **Razer DeathAdder V3 Pro (wireless, 1532:00b7)** | ✅ ([#327](https://github.com/hex-dump/perihub/issues/327)) | Not yet | DPI write/read-back, restoration and timed undo through its own dongle |
 
-¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which nobody has saved to yet: experimental with the USB cable, read-only through the receiver. Support depends on the format the mouse reports.
+¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which nobody has saved to with PeriHub yet: experimental with the USB cable, read-only through the receiver. Support depends on the format the mouse reports.
 
 **Additional Logitech hardware confirmations (support still depends on the memory format/connection):**
 

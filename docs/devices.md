@@ -77,7 +77,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     unless you keep it. Enabling or disabling profiles stays off.
     Format 10 (a G502 X PLUS or G502 X Wireless with newer firmware,
     [issue #490](https://github.com/hex-dump/perihub/issues/490)) is one of these in 255-byte sectors only: its
-    factory profile is that of format 5, but nobody has seen a saved one yet.
+    layout is that of format 5 with a few more fields, but nobody has saved to it with PeriHub yet.
   - 👁 **any other format**: read-only.
 
   The test report shows the format of your mouse, and one report makes a format tested for every
