@@ -165,6 +165,21 @@ fn the_slots_of_levels_that_are_not_used_keep_their_bytes() {
 }
 
 #[test]
+fn a_level_without_a_y_gets_one_and_the_others_keep_theirs() {
+    // Made up: a Y axis blank on level 4 only, and a Y of its own on level 2.
+    let mut before = saved_profile();
+    before[88..90].copy_from_slice(&900u16.to_le_bytes());
+    before[92..94].fill(0xff);
+    write_crc(&mut before);
+    let mut settings = ProfileSettings::parse_format10(&before, BUTTONS, false).unwrap();
+    settings.dpi_levels[0] = 1000;
+    let mut after = before.clone();
+    settings.apply_format10(&mut after, false).unwrap();
+    let y: Vec<u16> = (0..5).map(|i| u16::from_le_bytes([after[86 + 2 * i], after[87 + 2 * i]])).collect();
+    assert_eq!(y, [1000, 900, 1250, 2600, 4800]);
+}
+
+#[test]
 fn what_would_not_fit_the_format_is_refused_and_leaves_the_sector_alone() {
     let before = saved_profile();
     let settings = |buttons| ProfileSettings::parse_format10(&before, buttons, false).unwrap();

@@ -326,7 +326,8 @@ milliseconds of the other formats on a mouse that ran at 1000 Hz with its factor
 - A DPI level must be one of the values of `0x2202`, or one the profile already holds; 44000 (`E0 AB`) fits the two
   bytes of a level. There is no DPI preview without `0x2201`.
 - The page shows the X axis. A level that is changed is saved on both axes, and one left alone keeps its Y, also when it is
-  not the same. If the Y axis is blank, a change of any level writes all of it, as Logitech's tool does.
+  not the same. A change of any level also gives a Y to the levels that have none, so a blank Y axis is written whole, as
+  Logitech's tool does.
 - The number of DPI levels cannot be changed: the save is refused before anything is written.
 - The page shows the polling rate of the connection the mouse is on, or byte 0 if that one is blank. A new rate is saved
   for both connections, since the page has one choice; otherwise both stay as they are. Byte 0 is never changed. The rates

@@ -431,10 +431,9 @@ impl ProfileSettings {
         }
         if self.dpi_levels != old.dpi_levels {
             let y = |i: usize| f::DPI_Y + 2 * i..f::DPI_Y + 2 * i + 2;
-            // A Y axis that is not there yet is written whole, as Logitech's software does.
-            let blank = (0..self.dpi_levels.len()).any(|i| before[y(i)] == [0xFF; 2]);
             for (i, (dpi, old_dpi)) in self.dpi_levels.iter().zip(&old.dpi_levels).enumerate() {
-                if blank || dpi != old_dpi {
+                // A level without a Y yet gets one, so a blank axis is written whole, as Logitech's software does.
+                if dpi != old_dpi || before[y(i)] == [0xFF; 2] {
                     sector[y(i)].copy_from_slice(&dpi.to_le_bytes());
                 }
             }
