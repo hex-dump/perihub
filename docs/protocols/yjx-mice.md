@@ -2,9 +2,12 @@
 
 Many wireless mice (MAMBASNAKE M4, Rajin Blaze Claws, K-Snake X11, EWEADN GS02 Pro, Noir M2-NEX…) use a
 receiver that calls itself "YJX-CHIP USB Receiver", USB id `a8a5:2255`, and `a8a4:2255` on the cable. The same id
-stands for different mice, configured from web pages on `yjx2012.com`. **None has been tried with PeriHub yet**, and
-for now PeriHub only reads. The first report of a mouse with report number `f0` is [issue #325](https://github.com/hex-dump/perihub/issues/325)
-(its descriptor below); PeriHub had sent nothing to it.
+stands for different mice, configured from web pages on `yjx2012.com`. For now PeriHub only reads. The first report of
+a mouse with report number `f0` is [issue #325](https://github.com/hex-dump/perihub/issues/325) (its descriptor below);
+PeriHub had sent nothing to it. The first mouse to answer PeriHub's `f0` reads is the one of
+[issue #493](https://github.com/hex-dump/perihub/issues/493), on its cable (`a8a4:2255`, PeriHub 0.18.0, Windows):
+version, settings and battery, at the bytes below, and its owner confirmed the DPI levels
+(`yjx-report-f0-493.json` replays it).
 
 Sources, in PeriHub's own words:
 - [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) (MIT, commit ed9e0e9), from a capture of the
@@ -40,7 +43,7 @@ Sources, in PeriHub's own words:
 
 | Request | Answer |
 |---|---|
-| `55 03`, zeros | the version: text from byte 8 up to a zero byte |
+| `55 03`, zeros | the version: text from byte 8 up to a zero byte (the mouse of #493 ends it with `aa`: PeriHub stops at the first byte that is not printable) |
 | `55 0e`, zeros | the settings, below |
 | `55 30 a5 0b 2e 01 01 00 00 00`, zeros | battery in percent at byte 8, `01` at byte 9 while charging |
 
@@ -63,11 +66,11 @@ The MAMBASNAKE M4's vendor page, in the tester's screenshots, shows six levels f
 
 ## Not known
 
-- **Which mouse the report of issue #325 is from** is not in the report, and no mouse has answered PeriHub's `f0` reads
-  yet. The framing is the one both MIT sources agree on and the descriptor declares; whether the version command `03`
-  gets an answer on a mouse with report number `f0` (EWEADN never sends it) is not known, and neither is the layout of the
-  reports a mouse sends by itself with `f0` (`aa fa ae …` is known without a number only): PeriHub takes only an answer
-  whose second byte is the command it sent.
+- **Which mice the reports of issues #325 and #493 are from** is not in them. The mouse of #493 names itself
+  `YJX.co.mouse`, the platform rather than a model; what follows that name (`aa 02 03`, `213`, a date and time twice) is
+  not used. No `f0` mouse has been read through its receiver yet. The layout of the reports a mouse sends by itself with
+  `f0` (`aa fa ae …` is known without a number only) is not known: PeriHub takes only an answer whose second byte is the
+  command it sent.
 
 ## Left out for now
 

@@ -638,6 +638,20 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G515 LS TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g515-ls-tkl.html",
+      "usb_ids": [
+        "046d:b390"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "G915 X",
       "kind": "keyboard",
       "level": "experimental",
@@ -6449,6 +6463,21 @@
       "page": "devices/corsair-k55-rgb.html",
       "usb_ids": [
         "1b1c:1b3d"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
+      "family": "k70-rgb-mk2",
+      "brand": "Corsair",
+      "name": "K70 RGB MK.2",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k70-rgb-mk-2.html",
+      "usb_ids": [
+        "1b1c:1b49"
       ],
       "linux": {
         "kind": "interface",

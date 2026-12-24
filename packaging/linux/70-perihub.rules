@@ -818,6 +818,10 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0165", ENV{ID_USB
 # control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
+# Corsair K70 RGB MK.2, a keyboard of the older protocol (read only, untested; facts from ckb-next and OpenRGB): its
+# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b49", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
 # Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
 # from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
 # on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a

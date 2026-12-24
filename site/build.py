@@ -547,13 +547,21 @@ def full_name(m: dict) -> str:
 def rows_of(index_html: str) -> dict:
     """What the main page says about each model: its row of the device list, by the names in data-models."""
     rows = {}
+    own = set()  # models that have a row under their own name
     strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)
     for attrs, body in re.findall(r'<tr class="dev"([^>]*)>(.*?)</tr>', index_html, re.S):
         names = [html.unescape(n) for n in re.search(r'data-models="([^"]*)"', attrs).group(1).split("|") if n]
         field = lambda cls: strip(m.group(1)) if (m := re.search(rf'class="{cls}">(.*?)</span>', body, re.S)) else ""
         row = {"name": re.sub(r"<[^>]+>", "", field("dev-name")), "sub": field("dev-sub"), "does": field("dev-does"), "count": len(names)}
         for n in names:
-            rows[n] = row
+            # A family's rows all carry every model of the family in data-models, for the search: the row named after
+            # the model speaks of it, the first one when it has two (cable, then Bluetooth).
+            if html.unescape(row["name"]) == n:
+                if n not in own:
+                    own.add(n)
+                    rows[n] = {**row, "count": 1}
+            elif n not in own:
+                rows[n] = row
     return rows
 
 

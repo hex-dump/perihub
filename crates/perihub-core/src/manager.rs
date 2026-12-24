@@ -211,6 +211,15 @@ fn sha256(data: &[u8]) -> [u8; 32] {
     sha2::Sha256::digest(data).into()
 }
 
+/// The collection with the usage page `model`'s driver talks to. The Corsair devices of the older protocol have the same
+/// usage page on interface 0, which carries their own events (and a mouse's answers, see `corsair_answers`; on a
+/// keyboard also what is typed), and on interface 1, where they are asked: only the second is the driver's.
+fn driver_collection(model: &peripheral::Model, usage_page: u16, interface: i32) -> bool {
+    model.usage_page == Some(usage_page)
+        && (!matches!(model.protocol, Protocol::CorsairLegacy(_) | Protocol::CorsairLegacyMouse(_))
+            || model.interface == Some(interface))
+}
+
 /// The configuration collection of each device of another brand PeriHub knows, one per device: the
 /// one with the usage page its driver talks to, or else the interface a source names. Devices of a
 /// brand PeriHub has no driver for, and models missing from the tables, are never opened.
@@ -226,11 +235,7 @@ fn peripheral_collections(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'static p
         for d in ordered.iter().copied() {
             let Some(model) = peripheral::find(d.vendor_id(), d.product_id()) else { continue };
             let matches = if by_usage {
-                // The Corsair mouse of the older protocol has the same usage page on interface 0, where it answers
-                // (see `corsair_answers`), and on interface 1, where it is asked: only the second is its own.
-                model.usage_page == Some(d.usage_page())
-                    && (!matches!(model.protocol, Protocol::CorsairLegacyMouse(_))
-                        || model.interface == Some(d.interface_number()))
+                driver_collection(model, d.usage_page(), d.interface_number())
             } else {
                 model.interface == Some(d.interface_number())
             };
@@ -2673,6 +2678,21 @@ mod tests {
         assert_eq!(take_collection_pair(vec!["both"], 0, None), ("both", None));
     }
 
+    /// A Corsair K70 RGB MK.2 (issue #491) and a K55 RGB (#255) list usage page ffc2 on both interfaces: the one that also
+    /// carries typing comes first and must not be taken for the control interface.
+    #[test]
+    fn an_older_corsair_device_is_asked_on_its_control_interface_not_on_the_first_one() {
+        for product in [0x1B49, 0x1B3D, 0x1B1E, 0x1B3C] {
+            let model = peripheral::find(0x1B1C, product).unwrap();
+            assert!(!driver_collection(model, 0xFFC2, 0), "{}", model.name);
+            assert!(driver_collection(model, 0xFFC2, 1), "{}", model.name);
+            assert!(!driver_collection(model, 0x0001, 1), "{}", model.name);
+        }
+        // The other drivers go by the usage page alone.
+        let wraith = peripheral::models().find(|m| m.usage_page.is_some() && m.vendor_id != 0x1B1C).unwrap();
+        assert!(driver_collection(wraith, wraith.usage_page.unwrap(), 7));
+    }
+
     /// Issue #124: the detection pinged the slot of the open mouse every ten seconds, from its own connection,
     /// over whatever the mouse's thread was sending it. The slot of a device PeriHub has open is not pinged.
     #[test]
@@ -2859,10 +2879,15 @@ mod tests {
         assert!(!direct_hidpp_node(m650l, -1, 0x0001, false));
         assert!(direct_hidpp_node(m650l, -1, 0x0001, true));
 
-        let mx_keys_mini = direct::find(0xB369).unwrap();
-        assert!(direct_hidpp_node(mx_keys_mini, -1, 0xFF43, false));
-        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, false));
-        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, true));
+        // The MX Keys Mini (issue #181) and the G515 LS TKL (issue #496), which also lists ff47/0001.
+        for id in [0xB369, 0xB390] {
+            let keyboard = direct::find(id).unwrap();
+            assert!(direct_hidpp_node(keyboard, -1, 0xFF43, false), "{id:04x}");
+            for page in [0x0001, 0x000C, 0xFF47] {
+                assert!(!direct_hidpp_node(keyboard, -1, page, false), "{id:04x} {page:04x}");
+                assert!(!direct_hidpp_node(keyboard, -1, page, true), "{id:04x} {page:04x}");
+            }
+        }
     }
 
     #[test]

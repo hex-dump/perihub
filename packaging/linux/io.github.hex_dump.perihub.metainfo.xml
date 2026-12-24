@@ -389,6 +389,7 @@
     <modalias>usb:v1B1Cp1B1Ed*</modalias>
     <modalias>usb:v1B1Cp1B3Cd*</modalias>
     <modalias>usb:v1B1Cp1B3Dd*</modalias>
+    <modalias>usb:v1B1Cp1B49d*</modalias>
     <modalias>usb:v1B1Cp1B4Cd*</modalias>
     <modalias>usb:v1B1Cp1B5Ed*</modalias>
     <modalias>usb:v1B1Cp1B65d*</modalias>
@@ -492,6 +493,11 @@
   </provides>
 
   <releases>
+    <release version="0.18.1" date="2026-12-24">
+      <description>
+        <p>PeriHub 0.18.1 fixes the save test of Test my device, which could leave its test value in a Logitech mouse when the mouse came back through its receiver during the test. It adds the Corsair K70 RGB MK.2 and the Logitech G515 LS TKL over Bluetooth, both read-only, gives the Redragon K708 Pro its own name, modes, brightness steps and speed, and no longer reports unreadable lighting on a G Pro X Superlight with older firmware. The Corsair K55 RGB is now looked for on the right interface.</p>
+      </description>
+    </release>
     <release version="0.18.0" date="2026-12-23">
       <description>
         <p>PeriHub 0.18.0 adds experimental support for the Attack Shark X11, more ASUS mice and 24 Razer ids, and reads more wireless receivers: two Logitech Nano receivers, the SinoWealth 258a:002f and the MCHOSE 3837:100b. The Corsair HARPOON RGB, the Razer Tartarus V2 and the Razer Huntsman V2 Tenkeyless are now confirmed by testers, and the lights of the Logitech G915 X on its cable can be changed as an experimental feature. Ten more Razer keyboards can be changed, also as experimental, and more Logitech, Corsair and EVision keyboards are read. Logitech office devices get high-resolution scrolling and the Fn key swap as experimental settings. It also makes macro saves on Logitech mice safer, ties the undo to the device it was made on, keeps unsaved profile edits, and fixes a second copy that never opened and settings that were not saved in the Flatpak. Thanks to @allyourlulz-ops, who wrote much of the Razer, ASUS, Logitech, Corsair and EVision work in this version (#453, #454, #455, #457, #458, #459, #460, #461, #462, #463).</p>

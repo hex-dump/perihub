@@ -813,7 +813,10 @@ was copied.
   [corsair-protocol](https://github.com/ckb-next/corsair-protocol) notes (CC BY-SA 4.0, facts only, none of the text
   reproduced), the older protocol of the Corsair K55 RGB: the identification, the two switches and the zone colours
   (see `docs/protocols/corsair-legacy.md`). From OpenRGB (GPL-2.0-or-later): the K55 RGB's interface and usage page, the
-  same lighting packet and the feature report fallback of the identification (same page). From the same notes, for the
+  same lighting packet and the feature report fallback of the identification (same page). For the Corsair K70 RGB MK.2
+  (`1b1c:1b49`, read-only, same page): from ckb-next that its id belongs to the older protocol and where the identification
+  holds the physical layout, from the notes the recordings of its siblings' answers and an `lsusb` listing, and from OpenRGB
+  its interface, usage page, layout values and late first answer. From the same notes, for the
   Corsair SCIMITAR RGB: the DPI settings and their read, the colour packet's shape, the lighting switch for mice and
   the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
   the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification

@@ -113,7 +113,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::Roccat(params) => Box::new(roccat::Roccat::new(params)),
         Protocol::Pulsar(params) => Box::new(pulsar::Pulsar::new(params)),
         Protocol::CoolerMaster(params) => Box::new(coolermaster::CoolerMaster::new(params)),
-        Protocol::CorsairLegacy => Box::new(corsair_legacy::CorsairLegacy::new()),
+        Protocol::CorsairLegacy(params) => Box::new(corsair_legacy::CorsairLegacy::new(params)),
         Protocol::CorsairLegacyMouse(params) => Box::new(corsair_legacy_mouse::CorsairLegacyMouse::new(params)),
         Protocol::Nordic(params) => Box::new(nordic::Nordic::new(params)),
         Protocol::Evga(params) => Box::new(evga::Evga::new(params)),

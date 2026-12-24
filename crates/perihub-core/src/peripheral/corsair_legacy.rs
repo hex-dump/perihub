@@ -1,10 +1,11 @@
-//! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced, starting with the
-//! K55 RGB. The protocol is in `docs/protocols/corsair-legacy.md`, written from facts in ckb-next's protocol notes and
-//! daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced: the K55 RGB and the
+//! K70 RGB MK.2 (read-only). The protocol is in `docs/protocols/corsair-legacy.md`, written from facts in ckb-next's
+//! protocol notes and daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with PeriHub yet.
 //!
-//! The keyboard has one control interface (1, usage page `ffc2`) with 64-byte reports without a report id, and
-//! nothing typed arrives there. PeriHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind)
-//! and keeps the page read-only, with the reason, if it does not describe a Corsair K55 RGB.
+//! The keyboards have one control interface (1, usage page `ffc2`) with 64-byte reports without a report id, and
+//! nothing typed arrives there. PeriHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind,
+//! and on the K70 RGB MK.2 the physical layout) and keeps the page read-only, with the reason, if it does not describe
+//! the keyboard of that USB id. The identification is all PeriHub sends to the K70 RGB MK.2.
 //!
 //! The K55 RGB has three lighting zones, and no source reads their colours back, so they are sent one setting at a
 //! time, as blind settings, with the warning of every setting that cannot be checked. The first colour switches the
@@ -23,12 +24,25 @@ use super::task::Driver;
 use super::{BlindKind, BlindSetting, BlindValue, Command, Effect, Io, Kind, Model, Protocol, Reading, Settings, hex};
 use crate::color::Rgb;
 use crate::error::{Error, Result};
+use crate::kblayout;
 
 pub const VENDOR: u16 = crate::corsair::CORSAIR;
-/// The K55 RGB's control interface: the same number as the Bragi devices' (see [`crate::corsair::CONTROL_INTERFACE`]).
+/// The keyboards' control interface: the same number as the Bragi devices' (see [`crate::corsair::CONTROL_INTERFACE`]).
 const INTERFACE: i32 = crate::corsair::CONTROL_INTERFACE;
 const USAGE_PAGE: u16 = 0xFFC2;
 pub const K55_RGB: u16 = 0x1B3D;
+pub const K70_RGB_MK2: u16 = 0x1B49;
+
+/// What the driver needs to know about each keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Params {
+    pub product_id: u16,
+    pub name: &'static str,
+    /// Only the identification is sent: no change is possible, whatever the connection allows.
+    pub read_only: bool,
+    /// The identification holds the physical layout (ckb-next: the K55 RGB cannot report it).
+    pub layout: bool,
+}
 
 /// Every report is 64 bytes, sent as output report 0.
 pub(super) const PACKET: usize = 64;
@@ -62,6 +76,8 @@ pub(super) const AT_VENDOR: usize = 12;
 pub(super) const AT_PRODUCT: usize = 14;
 pub(super) const AT_POLL: usize = 16;
 pub(super) const AT_KIND: usize = 20;
+/// The physical layout, on a keyboard that reports it.
+const AT_LAYOUT: usize = 23;
 /// Bytes of the answer shown in the test report: up to the kind and the layout byte.
 const SHOWN: usize = 24;
 
@@ -81,7 +97,10 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: the identification, the two switches (special functions and lighting) in both
+/// Everything PeriHub may send to a keyboard that is only read.
+pub const READ_ONLY_COMMANDS: &[Command] = &[read(&[GET, IDENT], "read identification")];
+
+/// Everything PeriHub may send to the K55 RGB: the identification, the two switches (special functions and lighting) in both
 /// directions, and the colours of the three zones. Every other field is left out: the key input table (07 40),
 /// the sidelight and Windows-lock lights (07 05 08, 07 05 09), the poll rate (07 0a), the resets (07 02), the
 /// firmware update (07 0c, 07 0d) and the hardware colour (07 14).
@@ -94,16 +113,23 @@ pub const COMMANDS: &[Command] = &[
     change(&[SET, ZONES, 0x00, 0x00], "colours of the three zones"),
 ];
 
-pub const MODELS: &[Model] = &[Model {
-    vendor_id: VENDOR,
-    product_ids: &[K55_RGB],
-    brand: "Corsair",
-    name: "K55 RGB",
-    kind: Kind::Keyboard,
-    interface: Some(INTERFACE),
-    usage_page: Some(USAGE_PAGE),
-    protocol: Protocol::CorsairLegacy,
-}];
+const K55: Params = Params { product_id: K55_RGB, name: "K55 RGB", read_only: false, layout: false };
+const K70_MK2: Params = Params { product_id: K70_RGB_MK2, name: "K70 RGB MK.2", read_only: true, layout: true };
+
+const fn model(product_ids: &'static [u16], params: Params) -> Model {
+    Model {
+        vendor_id: VENDOR,
+        product_ids,
+        brand: "Corsair",
+        name: params.name,
+        kind: Kind::Keyboard,
+        interface: Some(INTERFACE),
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::CorsairLegacy(params),
+    }
+}
+
+pub const MODELS: &[Model] = &[model(&[K55_RGB], K55), model(&[K70_RGB_MK2], K70_MK2)];
 
 pub(super) fn packet(bytes: &[u8]) -> [u8; PACKET] {
     let mut p = [0u8; PACKET];
@@ -131,6 +157,7 @@ pub(super) struct Ident {
     pub(super) product_swapped: u16,
     pub(super) poll_ms: u8,
     pub(super) kind: u8,
+    layout: u8,
     /// The first bytes of the answer, for the test report.
     pub(super) head: Vec<u8>,
 }
@@ -146,22 +173,23 @@ impl Ident {
             product_swapped: u16::from_be_bytes([a[AT_PRODUCT], a[AT_PRODUCT + 1]]),
             poll_ms: a[AT_POLL],
             kind: a[AT_KIND],
+            layout: a[AT_LAYOUT],
             head: a[..SHOWN].to_vec(),
         }
     }
 
     /// What is wrong with the answer, if that makes it unsafe to send the lighting commands.
-    fn problem(&self) -> Option<String> {
+    fn problem(&self, params: Params) -> Option<String> {
         if self.vendor != VENDOR {
             return Some(format!(
                 "the identification names the vendor {:04x}, not Corsair ({VENDOR:04x})",
                 self.vendor
             ));
         }
-        if self.product != K55_RGB && self.product_swapped != K55_RGB {
+        if self.product != params.product_id && self.product_swapped != params.product_id {
             return Some(format!(
-                "the identification names the product {:04x}, not the K55 RGB ({K55_RGB:04x})",
-                self.product
+                "the identification names the product {:04x}, not the {} ({:04x})",
+                self.product, params.name, params.product_id
             ));
         }
         if self.kind != KIND_KEYBOARD {
@@ -193,14 +221,22 @@ impl Ident {
 }
 
 /// The identification: asked on the interrupt endpoint, and, if nothing comes, as a feature report (OpenRGB does the
-/// same). Only an answer that echoes the request counts.
+/// same). Only an answer that echoes the request counts. A keyboard that refuses the feature report, or has none, gave
+/// no answer either.
 fn identify(io: &mut Io) -> Result<Ident> {
     let request = packet(&[GET, IDENT]);
     let mut answer = [0u8; PACKET];
     let echoes = |a: &[u8]| a.len() >= 2 && a[0] == GET && a[1] == IDENT;
     match io.output_exchange(&request, &mut answer, TIMEOUT, echoes) {
         Ok(()) => {}
-        Err(Error::Timeout) => answer = io.feature_query(&request, FEATURE_WAIT, |a| echoes(a))?,
+        Err(Error::Timeout) => match io.feature_query(&request, FEATURE_WAIT, |a| echoes(a)) {
+            Ok(a) => answer = a,
+            Err(Error::Hid(why)) => {
+                io.note_line(format!("identification as a feature report: {why}"));
+                return Err(Error::Timeout);
+            }
+            Err(e) => return Err(e),
+        },
         Err(e) => return Err(e),
     }
     Ok(Ident::parse(&answer))
@@ -211,6 +247,7 @@ pub(super) fn refused(problem: String, details: Vec<(String, String)>) -> Readin
 }
 
 pub struct CorsairLegacy {
+    params: Params,
     ident: Option<Ident>,
     /// The keyboard is in software lighting: PeriHub switched it there and has not given it back.
     software: bool,
@@ -220,8 +257,8 @@ pub struct CorsairLegacy {
 }
 
 impl CorsairLegacy {
-    pub fn new() -> Self {
-        Self { ident: None, software: false, zones: [Rgb::BLACK; 3], sent: Vec::new() }
+    pub fn new(params: Params) -> Self {
+        Self { params, ident: None, software: false, zones: [Rgb::BLACK; 3], sent: Vec::new() }
     }
 
     fn note(&mut self, what: &str) {
@@ -273,15 +310,9 @@ impl CorsairLegacy {
     }
 }
 
-impl Default for CorsairLegacy {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Driver for CorsairLegacy {
     fn commands(&self) -> Vec<Command> {
-        COMMANDS.to_vec()
+        if self.params.read_only { READ_ONLY_COMMANDS } else { COMMANDS }.to_vec()
     }
 
     fn source(&self) -> &'static str {
@@ -296,9 +327,10 @@ impl Driver for CorsairLegacy {
         false
     }
 
-    /// No source reads the zones back: see the module's documentation.
+    /// No source reads the K55 RGB's zones back: see the module's documentation. A keyboard that is only read has a page
+    /// with what was read, and no settings to send.
     fn readable(&self) -> bool {
-        false
+        self.params.read_only
     }
 
     fn sent(&self) -> Vec<String> {
@@ -306,6 +338,9 @@ impl Driver for CorsairLegacy {
     }
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
+        if self.params.read_only {
+            return Vec::new();
+        }
         let color = |id, label| BlindSetting::new(id, label, BlindKind::Color);
         let mut settings = vec![color(ALL_ID, "Whole keyboard, one colour")];
         settings.extend(ZONE_IDS.iter().zip(ZONE_LABELS).map(|(&id, label)| color(id, label)));
@@ -318,7 +353,10 @@ impl Driver for CorsairLegacy {
     }
 
     fn send_blind(&mut self, io: &mut Io, id: &str, value: &BlindValue) -> Result<()> {
-        log::info!("Corsair K55 RGB: {id} ← {value:?}");
+        if self.params.read_only {
+            return Err(Error::Invalid("this keyboard is only read for now".into()));
+        }
+        log::info!("Corsair {}: {id} ← {value:?}", self.params.name);
         match (id, value) {
             (ALL_ID, BlindValue::Color(color)) => {
                 self.enter_software(io)?;
@@ -343,6 +381,9 @@ impl Driver for CorsairLegacy {
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
         // For the test report, at every pass.
         let _ = io.report_descriptor();
+        if self.params.read_only {
+            io.forbid_changes();
+        }
         let ident = match identify(io) {
             Ok(ident) => ident,
             // One that answered before and stops is gone: the manager opens it again when it is back.
@@ -361,12 +402,17 @@ impl Driver for CorsairLegacy {
             Err(e) => return Err(e),
         };
         let details = ident.details();
-        if let Some(problem) = ident.problem() {
+        if let Some(problem) = ident.problem(self.params) {
             return Ok(refused(problem, details));
         }
         let firmware = Some(Ident::version(ident.firmware));
+        let layout = self.params.layout.then(|| kblayout::corsair_legacy(ident.layout));
+        let mut settings = Settings::default();
+        if self.params.read_only && matches!(ident.poll_ms, 1 | 2 | 4 | 8) {
+            settings.polling_hz = Some(1000 / u16::from(ident.poll_ms));
+        }
         self.ident = Some(ident);
-        Ok(Reading { firmware, details, ..Default::default() })
+        Ok(Reading { firmware, details, layout, settings, ..Default::default() })
     }
 
     fn apply(&mut self, _io: &mut Io, _from: &Settings, _to: &Settings) -> Result<()> {
@@ -382,7 +428,7 @@ impl Driver for CorsairLegacy {
 mod tests {
     use super::super::fake::FakeHid;
     use super::super::task::{PeripheralTask, start_for_test};
-    use super::super::{find, opened_on_linux};
+    use super::super::{Hid, find, opened_on_linux};
     use super::*;
 
     /// A K55 RGB as the sources describe it: firmware 30.08, bootloader 4, Corsair, 1 ms, a keyboard, ANSI.
@@ -575,6 +621,142 @@ mod tests {
     fn the_model_is_opened_on_linux_on_its_control_interface_only() {
         let model = find(VENDOR, K55_RGB).unwrap();
         // Interface 1 carries no typing: the report descriptor of the request has only the vendor collection there.
+        assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
+        assert!(opened_on_linux(model));
+    }
+
+    /// A K70 RGB MK.2 as the sources describe it, with the release number of the request (0x0324) as its firmware. The
+    /// other bytes are those of the recordings of its siblings: nobody has recorded this one's answer.
+    fn mk2_identification(layout: u8) -> Vec<u8> {
+        // Written out, not placed with the driver's own offsets: a wrong offset must fail the tests.
+        let head = [
+            0x0E, 0x01, 0, 0, 1, 1, 0, 1, 0x24, 0x03, 0x01, 0x00, 0x1C, 0x1B, 0x49, 0x1B, 1, 1, 0, 0, 0xC0, 0xFF, 0x40,
+            layout, 3,
+        ];
+        let mut a = vec![0u8; PACKET];
+        a[..head.len()].copy_from_slice(&head);
+        a
+    }
+
+    fn mk2(layout: u8) -> FakeHid {
+        FakeHid::new(move |req| if req[..2] == [GET, IDENT] { vec![mk2_identification(layout)] } else { Vec::new() })
+    }
+
+    fn start_mk2(hid: &FakeHid, name: &str) -> PeripheralTask {
+        let model = find(VENDOR, K70_RGB_MK2).unwrap();
+        let backups = std::env::temp_dir().join(format!("perihub-test-corsair-mk2-{name}-{}", std::process::id()));
+        // Changes are allowed on the connection: the driver itself keeps the keyboard read-only.
+        start_for_test(Box::new(hid.clone()), model, K70_RGB_MK2, true, backups).unwrap()
+    }
+
+    #[test]
+    fn the_k70_mk2_is_only_read_and_shows_firmware_polling_and_layout() {
+        let hid = mk2(1);
+        let mut task = start_mk2(&hid, "read");
+        let info = task.info.clone();
+        assert_eq!((info.brand.as_str(), info.model.as_str()), ("Corsair", "K70 RGB MK.2"));
+        assert_eq!(info.problem, None);
+        assert_eq!(info.firmware.as_deref(), Some("3.24"));
+        assert_eq!(info.settings.polling_hz, Some(1000));
+        assert_eq!(info.layout.as_ref().unwrap().physical, Some(kblayout::Physical::Iso));
+        assert!(info.limits.polling_hz.is_empty() && info.blind.is_empty());
+        assert!(info.readable && !info.editable && !info.can_save);
+        // No change is possible, and nothing but the identification was sent.
+        assert!(task.set_blind(ALL_ID, &color("#ff0000")).is_err());
+        assert!(task.set_blind(CONTROL_ID, &BlindValue::Choice(KEYBOARD_ITSELF.into())).is_err());
+        let mut wanted = info.settings.clone();
+        wanted.polling_hz = Some(500);
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(
+            !hid.sent().is_empty() && hid.sent().iter().all(|r| r[..] == packet(&[GET, IDENT])),
+            "{:02x?}",
+            hid.sent()
+        );
+        assert!(crate::game_lighting::allow::sink_for(&info, true).is_none());
+    }
+
+    #[test]
+    fn the_k70_mk2_accepts_no_command_but_the_identification() {
+        let mut driver = CorsairLegacy::new(K70_MK2);
+        assert!(driver.commands().iter().all(|c| c.effect == Effect::Read));
+        assert!(driver.blind_settings().is_empty());
+        let hid = mk2(0);
+        let mut io = Io::new(Box::new(hid.clone()), driver.commands(), true);
+        assert_eq!(io.check(&packet(&[GET, IDENT])).unwrap(), Effect::Read);
+        for bytes in [
+            [0x07, 0x04, 0x02, 0x00, 0x00],
+            [0x07, 0x05, 0x02, 0x00, 0x03],
+            [0x07, 0x05, 0x01, 0x00, 0x00],
+            [0x07, 0x0A, 0x00, 0x00, 0x01],
+            [0x07, 0x17, 0x05, 0x00, 0x00],
+            [0x07, 0x25, 0x00, 0x00, 0x00],
+            [0x07, 0x28, 0x01, 0x03, 0x01],
+            [0x07, 0x40, 0x1E, 0x00, 0x00],
+            [0x07, 0x02, 0xAA, 0x00, 0x00],
+            [0x07, 0x0C, 0xF0, 0x01, 0x00],
+            [0x7F, 0x01, 0x3C, 0x00, 0x00],
+        ] {
+            assert!(io.send(&packet(&bytes), false).is_err(), "{bytes:02x?}");
+        }
+        assert!(driver.send_blind(&mut io, ALL_ID, &color("#ff0000")).is_err());
+        assert!(hid.sent().is_empty());
+    }
+
+    #[test]
+    fn each_keyboard_takes_only_its_own_identification() {
+        for (hid, name) in [(keyboard([0x3D, 0x1B], KIND_KEYBOARD), "k55"), (keyboard([0x49, 0x1B], 0xC1), "kind")] {
+            let task = start_mk2(&hid, name);
+            let problem = task.info.problem.clone().unwrap();
+            assert!(problem.contains("not the K70 RGB MK.2 (1b49)") || problem.contains("not a keyboard"), "{problem}");
+            assert!(task.info.layout.is_none() && task.info.firmware.is_none());
+        }
+        assert!(start(&mk2(0), "mk2-as-k55").info.problem.is_some());
+    }
+
+    /// OpenRGB saw this keyboard give zeros to the first question after it was plugged in, and answer a later one.
+    #[test]
+    fn a_k70_mk2_that_answers_later_and_as_a_feature_report_fills_its_page_in() {
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(|_| vec![0u8; PACKET]));
+        let mut task = start_mk2(&hid, "late");
+        assert!(task.info.details.iter().any(|(label, text)| label == "Status" && text.contains("no answer")));
+        assert_eq!((task.info.problem.clone(), task.info.firmware.clone()), (None, None));
+        hid.0.lock().unwrap().on_feature = Some(Box::new(|_| mk2_identification(0)));
+        let info = task.info().unwrap();
+        assert_eq!(info.firmware.as_deref(), Some("3.24"));
+        assert_eq!(info.layout.unwrap().physical, Some(kblayout::Physical::Ansi));
+        assert!(!info.editable);
+    }
+
+    #[test]
+    fn a_keyboard_without_the_feature_report_still_gets_a_page() {
+        struct NoFeature(FakeHid);
+        impl Hid for NoFeature {
+            fn write(&self, data: &[u8]) -> Result<usize> {
+                self.0.write(data)
+            }
+            fn read_timeout(&self, buf: &mut [u8], timeout_ms: i32) -> Result<usize> {
+                self.0.read_timeout(buf, timeout_ms)
+            }
+            fn send_feature(&self, _data: &[u8]) -> Result<()> {
+                Err(Error::Hid(hidapi::HidError::HidApiError { message: "refused".into() }))
+            }
+            fn get_feature(&self, buf: &mut [u8]) -> Result<usize> {
+                self.0.get_feature(buf)
+            }
+        }
+        let hid = NoFeature(FakeHid::new(|_| Vec::new()));
+        let model = find(VENDOR, K70_RGB_MK2).unwrap();
+        let backups = std::env::temp_dir().join(format!("perihub-test-corsair-mk2-refused-{}", std::process::id()));
+        let task = start_for_test(Box::new(hid), model, K70_RGB_MK2, true, backups).unwrap();
+        assert!(task.info.details.iter().any(|(label, text)| label == "Status" && text.contains("no answer")));
+        assert!(task.info.raw.iter().any(|line| line.contains("refused")), "{:?}", task.info.raw);
+        assert!(!task.info.editable);
+    }
+
+    #[test]
+    fn the_k70_mk2_is_opened_on_its_control_interface_only() {
+        let model = find(VENDOR, K70_RGB_MK2).unwrap();
         assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
         assert!(opened_on_linux(model));
     }

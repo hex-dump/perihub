@@ -654,7 +654,24 @@ def how_text(usb: str, how: str) -> str:
     return f"`{usb}`"
 
 
-def known_answer(d: dict, usb: str, how: str, latest: str) -> str:
+def reported_on_linux(report: str, block: dict | None) -> bool:
+    """Whether the request was made on Linux: by the first line of PeriHub's report ("PeriHub 0.18.0 on linux
+    x86_64"), else by the "os" of its block."""
+    m = re.search(rf"PeriHub \d+\.\d+\.\d+{BUILD} on (\S+)", report or "")
+    return (m.group(2) if m else str((block or {}).get("os", ""))).lower() == "linux"
+
+
+def windows_only(d: dict, how: str) -> bool:
+    """Whether PeriHub does not open this device on Linux, by the catalogue ("linux": closed, which xtask takes from
+    peripheral::opened_on_linux and the other drivers' tables). Only for the device's own USB id: behind a receiver
+    or over Bluetooth it is reached another way. Receivers are closed where the kernel gives each device its own node,
+    and a "recognized" device is sent nothing on any system."""
+    linux = d.get("linux")
+    closed = isinstance(linux, dict) and linux.get("kind") == "closed"
+    return closed and how == "usb" and d.get("kind") != "receiver" and d.get("level") != "recognized"
+
+
+def known_answer(d: dict, usb: str, how: str, latest: str, on_linux: bool = False) -> str:
     """The answer to a request for a device the latest release knows, under any of its ids (catalogue_ids)."""
     if d.get("kind") == "receiver":
         return (
@@ -664,6 +681,19 @@ def known_answer(d: dict, usb: str, how: str, latest: str) -> str:
             "If your device does not show up in PeriHub, please say so here, with its model and the message PeriHub "
             f"shows. If it does, a [device test report]({TEST_FORM}) (**Open test form** on its page) is the most useful "
             "thing you can send."
+        )
+    if on_linux and windows_only(d, how):
+        return (
+            f"Thanks! PeriHub {latest} already recognizes this device: **{d['brand']} {d['name']}** "
+            f"({how_text(usb, how)}), {LEVELS[d['level']]}, but **on Windows only for now**: PeriHub does not open it "
+            f"on Linux, so it not showing up there is expected. The [device list]({DEVICES_MD}) has the details.\n\n"
+            "If you can also use it on Windows, "
+            + (
+                "and something on its page does not work there, a bug report helps."
+                if d["level"] == "supported"
+                else f"a [device test report]({TEST_FORM}) (**Open test form** on its page) from there is the most "
+                "useful thing you can send."
+            )
         )
     return (
         f"Thanks! PeriHub {latest} already recognizes this device: **{d['brand']} {d['name']}** "
@@ -678,15 +708,20 @@ def known_answer(d: dict, usb: str, how: str, latest: str) -> str:
     )
 
 
-def next_release_answer(d: dict, usb: str, how: str, latest: str) -> str:
+def next_release_answer(d: dict, usb: str, how: str, latest: str, on_linux: bool = False) -> str:
     """The answer to a request for a device that is on main but in no release yet: it is added, and comes with the next
     release (not "not in PeriHub", which is what these requests used to be told, nor nothing at all)."""
+    linux = (
+        " **On Windows only for now**: PeriHub does not open it on Linux, the next release included."
+        if on_linux and windows_only(d, how)
+        else ""
+    )
     return (
         f"Thanks! This device is **already added** to PeriHub: **{d['brand']} {d['name']}** ({how_text(usb, how)}), "
         f"{LEVELS[d['level']]}. It is not in PeriHub {latest}, the latest release, yet: it comes with the **next "
         "release**, and nothing is needed from you for that. Once it is out, a "
         f"[device test report]({TEST_FORM}) (**Test my device** on its page) is the most useful thing you can send: "
-        "one clean report moves the device up for everyone who has it."
+        "one clean report moves the device up for everyone who has it." + linux
     )
 
 
@@ -832,6 +867,7 @@ TROUBLE = re.compile(
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
     "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
+    "k70-rgb-mk2",
 }
 SHOWS_OTHER = (
     "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
@@ -1424,10 +1460,11 @@ def triage(
         # PeriHub's own report first, where it has an id: the form's field is typed by hand.
         released_hit, main_hit = asked_device(reported, typed, devices), asked_device(reported, typed, current)
         note = divergence(reported, typed, devices, current, latest)
+        on_linux = reported_on_linux(saw, block)
         if released_hit:
-            result["comment"] = known_answer(*released_hit, latest) + note
+            result["comment"] = known_answer(*released_hit, latest, on_linux) + note
         elif main_hit:
-            result["comment"] = next_release_answer(*main_hit, latest) + note
+            result["comment"] = next_release_answer(*main_hit, latest, on_linux) + note
         else:
             # The report's ids first; the field's too, so that a documented id is never told "needs captures".
             # (Not one the catalogue has: that one is named by the note, never told "not in PeriHub".)

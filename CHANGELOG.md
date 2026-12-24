@@ -14,8 +14,22 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### Fixed
 - A Logitech mouse that gives its polling rates only through the newer HID++ feature (`0x8061`) can have its profiles saved, when their format is one PeriHub writes: every save was refused because no rate was known ([#490](https://github.com/hex-dump/perihub/issues/490)).
+
+## 0.18.1 — 2026-12-24
+
+PeriHub 0.18.1 fixes the save test of Test my device, which could leave its test value in a Logitech mouse when the mouse came back through its receiver during the test. It adds the Corsair K70 RGB MK.2 and the Logitech G515 LS TKL over Bluetooth, both read-only, gives the Redragon K708 Pro its own name, modes, brightness steps and speed, and no longer reports unreadable lighting on a G Pro X Superlight with older firmware. The Corsair K55 RGB is now looked for on the right interface.
+
+### New devices
+- **Corsair K70 RGB MK.2 (`1b1c:1b49`), read-only** ([#491](https://github.com/hex-dump/perihub/issues/491)): PeriHub shows its firmware, polling rate and physical layout. It speaks Corsair's older protocol, like the K55 RGB, and gets one command only, the identification: no lighting, polling rate or key changes until an owner has tested the reading. Written from facts in ckb-next, its protocol notes and OpenRGB (no code copied) and from the HID descriptor of the request. Nobody has tried it with PeriHub yet. See `docs/protocols/corsair-legacy.md`.
+- **Logitech G515 LS TKL over Bluetooth (`046d:b390`), read-only, on Windows** ([#496](https://github.com/hex-dump/perihub/issues/496)): PeriHub reads its name, firmware, features, battery, layout and lighting, and changes nothing on this connection; on the cable and through the LIGHTSPEED receiver its lights can still be driven, as an experimental feature. Added from the collections in the request; nobody has tried it with PeriHub yet. Not opened on Linux, where the same device node carries what is typed. See `docs/protocols/logitech-usb-hidpp.md`.
+
+### Fixed
+- **Website: the page of a Logitech device read directly (G815, MX Keys Mini and the others of that family) described another model** (the Signature M650 L): each page now takes the row of its own model.
+- **The save test of Test my device could leave its test value in a Logitech mouse** ([#379](https://github.com/hex-dump/perihub/issues/379)): when the test started on the cable and the mouse came back through its receiver after the unplugging, PeriHub put the old DPI back and read it back, but did not keep that save, so its own undo of saves through a receiver brought the test's value back about 20 seconds later. The old value is now kept on any connection, and if that fails PeriHub remembers to put it back.
+- **Corsair K55 RGB** ([#255](https://github.com/hex-dump/perihub/issues/255)): PeriHub could take the wrong collection for its control interface, because the keyboard lists the same usage page on the interface it types on, and then not open it or get no answer. It now also looks at the interface number. Found while adding the K70 RGB MK.2; not tried on a keyboard.
 - A Logitech G Pro X Superlight with firmware BL1 25.01.0018 no longer says that its lighting zones could not be read ([#379](https://github.com/hex-dump/perihub/issues/379)). That firmware lists the colour LED feature (HID++ `0x8070`) as hidden on a mouse without lights and answers it with an error. PeriHub now ignores that error when the feature is hidden.
 - **Redragon K708 Pro** (`320f:511b` and `320f:511c`, [#456](https://github.com/hex-dump/perihub/issues/456)): it is shown as Redragon K708 Pro, on its cable or through its receiver, not as an EVision keyboard named by its id. Its lighting modes have the names of its own app (mode 10 is Corrugated, not Starlight), for the six numbers seen in USB captures; any other mode is shown as a number. Its brightness goes in steps of 20 % (it showed 2 of 5 as 50 %, not 40 %, and 4 as 100 %). The dongle of a keyboard on its cable now says that the receiver answered and the keyboard did not, instead of "no answer yet". The keyboard is still only read.
+- **YJX mice with report number `f0` show the name they report** ([#493](https://github.com/hex-dump/perihub/issues/493)): the first such mouse to answer ends the name with a byte other than zero, so PeriHub showed none.
 - EVision keyboards that PeriHub only reads, the K708 Pro among them, now show the speed they report: it was read but shown nowhere ([#456](https://github.com/hex-dump/perihub/issues/456)).
 
 ## 0.18.0 — 2026-12-23

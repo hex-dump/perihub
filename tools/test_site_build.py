@@ -453,6 +453,14 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertEqual(article["mainEntityOfPage"], self.build.BASE_URL + rel)
             self.assertEqual(trail["itemListElement"][2]["name"], article["headline"])
 
+    def test_a_family_row_speaks_of_its_own_model(self) -> None:
+        def row(name: str, does: str) -> str:
+            return (f'<tr class="dev" data-models="A|B"><th><span class="dev-name">{name}</span></th>'
+                    f'<td><span class="dev-does">{does}</span></td></tr>')
+
+        rows = load_build_module().rows_of(row("A", "a, cable") + row("A", "a, Bluetooth") + row("B", "b"))
+        self.assertEqual([(rows[n]["does"], rows[n]["count"]) for n in ("A", "B")], [("a, cable", 1), ("b", 1)])
+
     def test_full_site_build(self) -> None:
         if not (ROOT / "docs" / "social-preview.png").is_file() or not (ROOT / "docs" / "screenshots").is_dir():
             self.skipTest("docs/ assets (from assets branch) are not present in this checkout")
