@@ -287,12 +287,12 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech devices on their own connection
 
-👁 Read-only (🧪 experimental for the G815, the G515 LS TKL and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, the G515 LS TKL on its cable and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Owners have sent reports of what PeriHub reads on some of them; no change has been tried yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL and the G915 X): the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL on its cable and the G915 X): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): it was read this way until it got a page of its own, below ([Logitech PRO K/DA](#logitech-pro-kda)).
@@ -311,6 +311,11 @@ offered, and the connection refuses anything but reads. The test report has ever
   lights driven behind its LIGHTSPEED receiver ([issue #253](https://github.com/hex-dump/perihub/issues/253)), by the
   features it lists, and gets the same on its cable, behind the **No warranty** box. No report from its cable yet: kept
   closed on Linux until a descriptor shows what interface 1 carries.
+- **G515 LS TKL** keyboard over Bluetooth (`046d:b390`, [issue #496](https://github.com/hex-dump/perihub/issues/496)): 👁
+  read-only, on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there; on Linux one device node also
+  holds the typing, so it is left closed. PeriHub reads its name, firmware, features, battery, layout and lighting. Its lights
+  are not driven on this connection until a test report shows what it answers. The G515 LS TKL of issue #253 lists another
+  Bluetooth id, `b389`, which PeriHub does not know yet ([protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)).
 - **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
   [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
   its name, firmware and brightness, and its lighting answers are those of the G915 X LS, so PeriHub can drive its lights
@@ -341,6 +346,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355` | — | 🧪 Experimental |
+| G515 LS TKL | `046d:b390` | — | 👁 Read-only |
 | G915 X | `046d:c359` | interface 2 | 🧪 Experimental |
 | G910 | `046d:c335` | — | 👁 Read-only |
 | G512 | `046d:c342` | — | 👁 Read-only |
