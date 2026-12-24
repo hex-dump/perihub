@@ -20,9 +20,14 @@
     "mx518": [0xc08e],
   };
 
-  async function load(productId: number): Promise<string> {
-    const name = Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? "generic";
-    return (await files[`../assets/mice/${name}.svg`]()).replace(/<\/?svg[^>]*>/g, "");
+  const nameOf = (productId: number) => Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? "generic";
+
+  /** Buttons that hardly show from above: they have a second drawing, "<name>-side.svg", of the mouse from its left. */
+  const SIDE_BUTTONS: Record<string, number[]> = { "g502-x": [3, 4, 5] };
+  export const sideButtons = (productId: number) => SIDE_BUTTONS[nameOf(productId)] ?? [];
+
+  async function load(productId: number, side: boolean): Promise<string> {
+    return (await files[`../assets/mice/${nameOf(productId)}${side ? "-side" : ""}.svg`]()).replace(/<\/?svg[^>]*>/g, "");
   }
 </script>
 
@@ -32,6 +37,8 @@
   interface Props {
     productId: number;
     count: number;
+    /** The mouse from its left, with only its side buttons. */
+    side?: boolean;
     selected: number;
     hovered: number | null;
     /** Where the labels go, once the drawing is measured. */
@@ -39,7 +46,7 @@
     onpick: (button: number) => void;
     onhover: (button: number | null) => void;
   }
-  let { productId, count, selected, hovered, spots = $bindable(), onpick, onhover }: Props = $props();
+  let { productId, count, side = false, selected, hovered, spots = $bindable(), onpick, onhover }: Props = $props();
 
   let art = $state("");
   let host = $state<SVGGElement>();
@@ -48,7 +55,7 @@
 
   $effect(() => {
     let current = true;
-    load(productId).then((a) => current && (art = a));
+    load(productId, side).then((a) => current && (art = a));
     return () => (current = false);
   });
 
@@ -78,7 +85,8 @@
       const b = el && box(el);
       return b && { x: left + (b.x + b.w / 2) * scale, y: top + (b.y + b.h / 2) * scale };
     });
-    spots = place(points);
+    const beside = sideButtons(productId);
+    spots = side ? place(points, beside) : place(points).filter((s) => !beside.includes(s.button));
   });
 
   $effect(() => {

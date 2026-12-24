@@ -220,6 +220,8 @@ export default {
   "mouse.page.saveTitle": "Writes the profile to the mouse's onboard memory: it then works on any computer, even without PeriHub",
   "mouse.page.loading": "Loading…",
   "mouse.buttons.normal": "Normal",
+  "mouse.buttons.fromTop": "Top",
+  "mouse.buttons.fromSide": "Side",
   "mouse.buttons.gshiftHint": "Functions used while you hold the button assigned to “G-Shift”.",
   "mouse.buttons.noGshift": "No button has the G-Shift function yet.",
   "mouse.light.mode.off": "Off",

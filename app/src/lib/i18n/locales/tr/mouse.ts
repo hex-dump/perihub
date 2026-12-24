@@ -220,6 +220,8 @@ export default {
   "mouse.page.saveTitle": "Profili farenin cihaz içi belleğine yazar. Profil, PeriHub olmadan da her bilgisayarda çalışır",
   "mouse.page.loading": "Yükleniyor…",
   "mouse.buttons.normal": "Normal",
+  "mouse.buttons.fromTop": "Üst",
+  "mouse.buttons.fromSide": "Yan",
   "mouse.buttons.gshiftHint": "“G-Shift” atanan düğmeyi basılı tuttuğunuzda kullanılan işlevler.",
   "mouse.buttons.noGshift": "Henüz hiçbir düğmeye G-Shift atanmamış.",
   "mouse.light.mode.off": "Kapalı",

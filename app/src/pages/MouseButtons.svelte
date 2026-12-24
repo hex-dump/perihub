@@ -6,7 +6,7 @@
   } from "../lib/api";
   import { CONSUMER_KEYS, keyLabel, MODIFIERS, MOUSE_CLICKS, mouseButtonName, SPECIAL_FUNCTIONS } from "../lib/keys";
   import { place, type Spot } from "../lib/mouseLabels";
-  import MouseDrawing from "../components/MouseDrawing.svelte";
+  import MouseDrawing, { sideButtons } from "../components/MouseDrawing.svelte";
   import { macroLibrary, macroSummary } from "../lib/macros";
   import { GLOSSARY } from "../lib/glossary";
   import ButtonActionEditor from "../components/ButtonActionEditor.svelte";
@@ -54,12 +54,16 @@
     info.onboard.has_gshift || hasGShiftButton || settings.gshift_buttons.some((b) => b.type !== "disabled"),
   );
 
-  let picked = $state(3);
+  const beside = $derived(sideButtons(info.product_id));
+  // A button from the top view first: the page opens on the whole mouse.
+  let picked = $state(untrack(() => (sideButtons(info.product_id).includes(3) ? 0 : 3)));
   let side = $state<HTMLElement>();
   let hovered = $state<number | null>(null);
   // Without a position until the drawing is there.
   let spots = $state<Spot[]>(untrack(() => place(settings.buttons.map(() => null))));
   const shown = $derived(Math.min(picked, list.length - 1));
+  /** The view follows the picked button, so the one being edited is always in sight. */
+  const fromSide = $derived(beside.includes(shown));
 
   function describe(a: ButtonAction): string {
     switch (a.type) {
@@ -95,7 +99,7 @@
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
         <strong title={name === action ? action : `${name}: ${action}`}>{action}</strong>
         <!-- The line to the drawing says which button it is: the name is for the picked one, and for screen readers. -->
-        {#if name !== action}<span class:heard={spot.at && spot.button !== shown} title={name}>{name}</span>{/if}
+        {#if name !== action}<span class:heard={spot.at && !fromSide && spot.button !== shown} title={name}>{name}</span>{/if}
       </button>
     {/each}
   </div>
@@ -116,8 +120,14 @@
   {/if}
   <div class="view">
     {@render labels("left")}
-    <MouseDrawing productId={info.product_id} count={list.length} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
+    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
     {@render labels("right")}
+    {#if beside.length > 0}
+      <div class="segmented angle">
+        <button class:active={!fromSide} aria-pressed={!fromSide} onclick={() => fromSide && (picked = 0)}>{t("mouse.buttons.fromTop")}</button>
+        <button class:active={fromSide} aria-pressed={fromSide} onclick={() => fromSide || (picked = beside[0])}>{t("mouse.buttons.fromSide")}</button>
+      </div>
+    {/if}
   </div>
   <fieldset class="side" disabled={readOnly} bind:this={side}>
     <section>
@@ -145,7 +155,10 @@
   .layers { grid-area: layers; display: flex; flex-direction: column; gap: 8px; }
   .layers .segmented button { flex: 1; }
 
+  .angle { position: absolute; right: 0; bottom: 0; }
+
   .view {
+    position: relative;
     grid-area: view;
     min-width: 0;
     display: grid;

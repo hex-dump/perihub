@@ -220,6 +220,8 @@ export default {
   "mouse.page.saveTitle": "Zapisuje profil w pamięci wbudowanej myszy: działa wtedy na każdym komputerze, nawet bez PeriHub",
   "mouse.page.loading": "Wczytywanie…",
   "mouse.buttons.normal": "Zwykłe",
+  "mouse.buttons.fromTop": "Góra",
+  "mouse.buttons.fromSide": "Bok",
   "mouse.buttons.gshiftHint": "Funkcje używane, gdy przytrzymujesz przycisk przypisany do „G-Shift”.",
   "mouse.buttons.noGshift": "Żaden przycisk nie ma jeszcze funkcji G-Shift.",
   "mouse.light.mode.off": "Wyłączone",

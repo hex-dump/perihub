@@ -6,11 +6,14 @@ const GAP = 56;
 export interface Point { x: number; y: number }
 export interface Spot { button: number; side: "left" | "right"; y: number; at: Point | null }
 
-/** Half of the buttons on each side, as near to their button as the labels fit without touching. */
-export function place(points: (Point | null)[]): Spot[] {
-  const all = points.map((at, button) => ({ button, at }));
+/**
+ * Half of the buttons on each side, as near to their button as the labels fit without touching.
+ * With `only`, just those, all on the left: the mouse seen from that side.
+ */
+export function place(points: (Point | null)[], only?: number[]): Spot[] {
+  const all = points.map((at, button) => ({ button, at })).filter((s) => !only || only.includes(s.button));
   const byX = [...all].sort((a, b) => (a.at?.x ?? WIDTH) - (b.at?.x ?? WIDTH));
-  const half = Math.ceil(all.length / 2);
+  const half = only ? all.length : Math.ceil(all.length / 2);
   return (["left", "right"] as const).flatMap((side) => {
     const own = (side === "left" ? byX.slice(0, half) : byX.slice(half)).sort((a, b) => (a.at?.y ?? HEIGHT) - (b.at?.y ?? HEIGHT));
     const ys: number[] = [];

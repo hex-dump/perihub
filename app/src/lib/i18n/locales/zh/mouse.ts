@@ -220,6 +220,8 @@ export default {
   "mouse.page.saveTitle": "将配置文件写入鼠标的板载内存：之后它在任何电脑上都能工作，即使没有 PeriHub",
   "mouse.page.loading": "正在加载…",
   "mouse.buttons.normal": "普通",
+  "mouse.buttons.fromTop": "顶部",
+  "mouse.buttons.fromSide": "侧面",
   "mouse.buttons.gshiftHint": "按住分配给“G-Shift”的按键时使用的功能。",
   "mouse.buttons.noGshift": "还没有按键分配了 G-Shift 功能。",
   "mouse.light.mode.off": "关闭",

@@ -220,6 +220,8 @@ export default {
   "mouse.page.saveTitle": "Écrit le profil dans la mémoire embarquée de la souris. Il fonctionne ensuite sur tout ordinateur, même sans PeriHub.",
   "mouse.page.loading": "Chargement…",
   "mouse.buttons.normal": "Normal",
+  "mouse.buttons.fromTop": "Dessus",
+  "mouse.buttons.fromSide": "Côté",
   "mouse.buttons.gshiftHint": "Fonctions utilisées tant que le bouton « G-Shift » est enfoncé.",
   "mouse.buttons.noGshift": "Aucun bouton n’est encore affecté à G-Shift.",
   "mouse.light.mode.off": "Éteint",

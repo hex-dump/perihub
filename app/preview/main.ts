@@ -31,6 +31,14 @@ if (query.get("edit")) {
 
 mount(App, { target: document.getElementById("app")! });
 
+// ?side: the mouse seen from its side, where there is a drawing of it.
+if (query.has("side")) {
+  const timer = setInterval(() => {
+    const b = document.querySelector<HTMLElement>(".angle button:last-child");
+    if (b) (b.click(), clearInterval(timer));
+  }, 100);
+}
+
 // ?open=community: click the sidebar entry once the page is up, to show its panel in a screenshot.
 if (query.get("open") === "community") {
   const timer = setInterval(() => {
