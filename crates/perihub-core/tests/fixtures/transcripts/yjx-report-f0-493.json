@@ -1,0 +1,38 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "a8a4",
+    "product_id": "2255",
+    "name": "YJX mouse (YJX, on its cable)"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.0 on windows x86_64",
+  "source": "issue #493",
+  "notes": [
+    "PeriHub 0.18.0, Windows, on its cable: the first answers of a real mouse to the reads with report number f0. The version answer ends its text with aa, not a zero. The replay reads the first reading; in the latest one level 2 is 1600 and the lighting mode 6, changed on the mouse in between, and the owner confirmed those DPI levels; he was not sure of the polling rate and the battery, and did not say which mouse it is."
+  ],
+  "expect": {
+    "details": [["Report format", "numbered reports, report number f0"], ["Model", "YJX.co.mouse"], ["Lighting mode", "0"], ["Lift-off distance", "0"]],
+    "settings": { "dpi_levels": [800, 1200, 2400, 3200, 6400, 12000], "polling_hz": 1000 },
+    "problem": null
+  },
+  "events": [
+    {"op":"descriptor","data":"06 01 ff 09 10 a1 01 85 f0 19 01 29 08 15 00 26 ff 00 75 08 95 3f 81 02 19 01 29 08 15 00 26 ff 00 75 08 95 3f 91 02 c0"},
+    {"op":"write","data":"f0 03","len":64},
+    {"op":"read","data":"f0 03 00 37 38 00 00 00 59 4a 58 2e 63 6f 2e 6d 6f 75 73 65 aa 02 03 32 31 33 4a 61 6e 20 32 36 20 32 30 32 36 31 35 3a 33 33 3a 35 34 4a 61 6e 20 32 36 20 32 30 32 36 31 35 3a 33 33 3a 35 34"},
+    {"op":"write","data":"f0 0e a5 0b 2e 01 01 01","len":64},
+    {"op":"read","data":"f0 0e a5 3f 2e 01 01 01 00 00 04 06 02 20 03 b0 04 60 09 80 0c 00 19 e0 2e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0f 00 10","len":64},
+    {"op":"write","data":"f0 30 a5 0b 2e 01 01 01","len":64},
+    {"op":"read","data":"f0 30 a5 95 2e 01 01 01 64","len":64},
+    {"op":"mark","text":"latest reading"},
+    {"op":"descriptor","data":"06 01 ff 09 10 a1 01 85 f0 19 01 29 08 15 00 26 ff 00 75 08 95 3f 81 02 19 01 29 08 15 00 26 ff 00 75 08 95 3f 91 02 c0"},
+    {"op":"write","data":"f0 03","len":64},
+    {"op":"read","data":"f0 03 00 37 38 00 00 00 59 4a 58 2e 63 6f 2e 6d 6f 75 73 65 aa 02 03 32 31 33 4a 61 6e 20 32 36 20 32 30 32 36 31 35 3a 33 33 3a 35 34 4a 61 6e 20 32 36 20 32 30 32 36 31 35 3a 33 33 3a 35 34"},
+    {"op":"write","data":"f0 0e a5 0b 2e 01 01 01","len":64},
+    {"op":"read","data":"f0 0e a5 d7 2e 01 01 01 00 06 04 06 02 20 03 40 06 60 09 80 0c 00 19 e0 2e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0f 00 10","len":64},
+    {"op":"write","data":"f0 30 a5 0b 2e 01 01 01","len":64},
+    {"op":"read","data":"f0 30 a5 95 2e 01 01 01 64","len":64}
+  ]
+}
