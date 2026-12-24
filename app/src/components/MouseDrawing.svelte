@@ -27,12 +27,33 @@
 
   const nameOf = (productId: number) => Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? "generic";
 
-  /** Buttons that hardly show from above: they have a second drawing, "<name>-side.svg", of the mouse from its left. */
-  const SIDE_BUTTONS: Record<string, number[]> = { "g502-x": [3, 4, 5] };
-  export const sideButtons = (productId: number) => SIDE_BUTTONS[nameOf(productId)] ?? [];
+  /**
+   * The mice that have a second drawing, "<name>-side.svg", from their left, and the buttons that are picked on it because
+   * they hardly show from above. The PRO mice have the same side.
+   */
+  const SIDES: Record<string, [drawing: string, buttons: number[]]> = {
+    "g502-x": ["g502-x", [3, 4, 5]],
+    "g502-hero": ["g502-hero", [3, 4, 5]],
+    "g-pro-wireless": ["pro", [3, 4]],
+    "g-pro-x-superlight": ["pro", [3, 4]],
+    "pro-2": ["pro", [3, 4]],
+    "pro-x-2": ["pro", [3, 4]],
+    "pro-x-2-dex": ["pro-x-2-dex", [3, 4]],
+    "g-pro": ["g-pro", [3, 4]],
+    "g304-x": ["g304-x", [3, 4]],
+    "g309": ["g309", [3, 4]],
+    "g403": ["g403", [3, 4]],
+    "g900": ["g900", [3, 4]],
+  };
+  export const sideButtons = (productId: number) => SIDES[nameOf(productId)]?.[1] ?? [];
+
+  export function drawingOf(productId: number, side: boolean): string {
+    const name = nameOf(productId);
+    return `../assets/mice/${side ? `${SIDES[name][0]}-side` : name}.svg`;
+  }
 
   async function load(productId: number, side: boolean): Promise<string> {
-    return (await files[`../assets/mice/${nameOf(productId)}${side ? "-side" : ""}.svg`]()).replace(/<\/?svg[^>]*>/g, "");
+    return (await files[drawingOf(productId, side)]()).replace(/<\/?svg[^>]*>/g, "");
   }
 </script>
 
