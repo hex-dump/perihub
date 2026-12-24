@@ -960,6 +960,36 @@ class DeviceRequestAnswers(unittest.TestCase):
         self.assertIn("Razer Viper", result["comment"])
         self.assertEqual(result["labels"], ["brand: Razer", "mouse"])
 
+    def test_a_windows_only_device_asked_for_from_linux_says_so(self):
+        devices = json.loads((ROOT / "site/devices.json").read_text())["devices"]
+
+        def ask(usb: str, os: str, released: list[dict] = devices) -> str:
+            saw = f"```text\nPeriHub 0.18.0 on {os} x86_64\nKind: Keyboard\nUSB ID: {usb} (USB)\n```"
+            body = answer("USB ID (vendor:product)", usb) + answer("What PeriHub saw", saw)
+            issue = {"labels": [{"name": "device request"}], "body": body}
+            return triage.triage(issue, "0.18.0", released, devices)["comment"]
+
+        linux = ask("258a:013b", "linux")
+        self.assertIn("on Windows only for now", linux)
+        self.assertNotIn("If it does not show up", linux)
+        self.assertNotIn("Windows only", ask("258a:013b", "windows"))
+        # A device opened on Linux is answered as before.
+        self.assertNotIn("Windows only", ask("046d:c08b", "linux"))
+        # On main only.
+        self.assertIn("On Windows only for now", ask("258a:013b", "linux", released=[]))
+        # The app's own issue (no form fields): the system is in the block.
+        block = '<!-- perihub:report\n{"v":1,"form":"request","usb":"258a:013b","os":"Linux"}\n-->'
+        issue = {"labels": [{"name": "device request"}], "body": block}
+        self.assertIn("Windows only", triage.triage(issue, "0.18.0", devices)["comment"])
+
+    def test_windows_only_is_about_the_usb_id_of_a_mouse_or_keyboard(self):
+        closed = {"kind": "keyboard", "level": "read_only", "linux": {"kind": "closed"}}
+        self.assertTrue(triage.windows_only(closed, "usb"))
+        self.assertFalse(triage.windows_only(closed, "bluetooth"))
+        self.assertFalse(triage.windows_only(closed, "wireless"))
+        self.assertFalse(triage.windows_only({**closed, "kind": "receiver"}, "usb"))
+        self.assertFalse(triage.windows_only({**closed, "linux": {"kind": "whole"}}, "usb"))
+
     def test_an_id_another_project_documents_for_a_driver_perihub_has_can_be_added_directly(self):
         result = run_req("1532:0099")
         self.assertIn("can be added directly", result["comment"])
