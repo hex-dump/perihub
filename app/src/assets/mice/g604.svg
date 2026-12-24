@@ -17,6 +17,7 @@
 <path id="button4" class="m-key-top" d="M26 192H38V234H26Z"/>
 <path id="button3" class="m-key-top" d="M27 240H38L43 276L31 266Z"/>
 <path class="m-seam" d="M58 322Q150 314 240 294"/>
+<path class="m-dots" d="M145 220h.01"/>
 <path class="m-logo" transform="translate(180 182.15) scale(0.95)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 <circle id="button0-at" class="m-at" cx="98" cy="60" r="1"/>
 <circle id="button1-at" class="m-at" cx="200" cy="70" r="1"/>

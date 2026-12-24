@@ -8,8 +8,8 @@
 <rect id="button5" class="m-key-top" x="92" y="154" width="17" height="38" rx="8"/>
 <path id="button4" class="m-key-top" d="M5 160L14 160L10 208L1 210Z"/>
 <path id="button3" class="m-key-top" d="M1 216L10 215L13 266L4 264Q0 240 1 216Z"/>
-<path class="m-seam" d="M22 212Q14 300 58 372M176 212Q184 300 140 372"/>
-<path class="m-logo" transform="translate(79 327) scale(1)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<path class="m-light" d="M11 312Q38 393 99 395Q160 393 187 312"/>
+<path class="m-logo" transform="translate(79 327)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 <circle id="button0-at" class="m-at" cx="52" cy="110" r="1"/>
 <circle id="button1-at" class="m-at" cx="148" cy="110" r="1"/>
 </svg>

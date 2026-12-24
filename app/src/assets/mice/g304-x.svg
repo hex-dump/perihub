@@ -9,6 +9,7 @@
 <path id="button4" class="m-key-top" d="M4 128L13 128L11 180L2 182Q0 154 4 128Z"/>
 <path id="button3" class="m-key-top" d="M1 192L10 191L11 248L4 246Q-1 220 1 192Z"/>
 <path class="m-logo" transform="translate(95 286) scale(1.06)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<path class="m-dots" d="M119.5 163h.01"/>
 <circle id="button0-at" class="m-at" cx="56" cy="88" r="1"/>
 <circle id="button1-at" class="m-at" cx="182" cy="88" r="1"/>
 </svg>

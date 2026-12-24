@@ -10,12 +10,13 @@
 <rect class="m-key-top" x="88" y="122" width="24" height="22" rx="5"/>
 <path id="button7" class="m-key-top" d="M82 154L97 157V180L90 184Z"/>
 <path id="button8" class="m-key-top" d="M118 154L103 157V180L110 184Z"/>
-<path class="m-seam" d="M89 192V210M96 192V213M104 192V213M111 192V210"/>
+<path class="m-seam" d="M91 192L94 212M100 192V213M109 192L106 212"/>
 <path id="button4" class="m-key-top" d="M6 156L16 160L17 206L3 206Z"/>
 <path id="button3" class="m-key-top" d="M3 212L17 212L30 280L22 284Q8 252 3 212Z"/>
 <path id="button6" class="m-key-top" d="M194 156L184 160L183 206L197 206Z"/>
 <path id="button5" class="m-key-top" d="M197 212L183 212L170 280L178 284Q192 252 197 212Z"/>
 <path class="m-seam" d="M22 206L78 234M178 206L122 234M24 296Q34 336 30 366M176 296Q166 336 170 366"/>
+<path class="m-light" d="M91 192L94 212M100 192V213M109 192L106 212"/>
 <path class="m-logo" transform="translate(80 284.15) scale(0.95)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 <circle id="button0-at" class="m-at" cx="42" cy="80" r="1"/>
 <circle id="button1-at" class="m-at" cx="158" cy="80" r="1"/>

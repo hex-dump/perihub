@@ -15,5 +15,6 @@
 <path id="button4" class="m-key-top" d="M445 198L409.5 224.4Q411 253.6 417.6 267.5L451.3 243.4Z"/>
 <path id="button5" class="m-key-top" d="M463.7 238.3L481.3 244.9L491.5 302L474 304.2Z"/>
 <path id="button3" class="m-key-top" d="M479.1 315.1L494.5 316.6L512 381L504 378.8L486.4 367.1Z"/>
+<path class="m-light" d="M516 314Q517 350 524 380Q530 396 542 404Q516 403 498 387"/>
 <path class="m-logo" transform="translate(537 311) rotate(-3) scale(.42 .86)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 </svg>

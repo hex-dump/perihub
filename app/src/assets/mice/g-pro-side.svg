@@ -8,5 +8,6 @@
 <path class="m-seam" d="M81 189L68 194Q71 230 65 260Q53 310 53 350Q57 390 77 400M40 28L21 34"/>
 <path id="button4" class="m-key-top" d="M58 128L67 181Q66 185 60 184L52 183L45 138Q45 133 58 128Z"/>
 <path id="button3" class="m-key-top" d="M67 194L66 253L53 244L53 198Q54 194 67 194Z"/>
+<path class="m-light" d="M65 256Q53 310 53 350Q56 385 74 397"/>
 <path class="m-logo" transform="translate(136 286) rotate(14) scale(.6 .98)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 </svg>

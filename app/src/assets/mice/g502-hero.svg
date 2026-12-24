@@ -19,6 +19,7 @@
 <path id="button3" class="m-key-top" d="M29 238L38 237L49 294L40 291Z"/>
 <path class="m-body" d="M43 266L112 241L142 229L191 224Q189 262 205 288Q207 310 196 338Q160 352 131 336Q124 326 104 320Q74 310 56 292Q47 281 43 266Z"/>
 <path class="m-seam" d="M50 300Q90 322 112 332Q126 340 126 360V400"/>
+<path class="m-light" d="M42 210L44 204M45 224L47 216M47 238L51 228"/>
 <path class="m-logo" transform="translate(69 270) scale(0.8)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 <circle id="button2-at" class="m-at" cx="123.5" cy="108" r="1"/>
 <circle id="button0-at" class="m-at" cx="78" cy="76" r="1"/>

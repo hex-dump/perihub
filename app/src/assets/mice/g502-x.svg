@@ -22,6 +22,7 @@
 <path id="button4" class="m-key-top" d="M295 262L287 266Q283 283 285 301L290 304Z"/>
 <path id="button5" class="m-key-top" d="M288 316L283 322L296 373L302 372Z"/>
 <path id="button3" class="m-key-top" d="M302 383L315 380L332 457L322 454L317 449Z"/>
+<path class="m-light" d="M334 460Q354 488 400 498Q445 506 484 503Q499 501 503 486L531 414M491 498Q506 520 505 556"/>
 <path class="m-logo" transform="translate(340.5 382.13) scale(1.13)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
 <circle id="button0-at" class="m-at" cx="358" cy="160" r="1"/>
 <circle id="button1-at" class="m-at" cx="490" cy="194" r="1"/>

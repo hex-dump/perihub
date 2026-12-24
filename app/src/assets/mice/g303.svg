@@ -9,7 +9,8 @@
 <path id="button4" class="m-key-top" d="M14 156L23 154L15 206L6 209Z"/>
 <path id="button3" class="m-key-top" d="M5 215L14 212L14 262L6 272Q2 240 5 215Z"/>
 <path class="m-seam" d="M18 214Q16 280 66 390M194 214Q196 280 146 390"/>
-<path class="m-logo" transform="translate(89 342.45) scale(0.85)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<path class="m-light" d="M24 296h.01M29 308h.01M34 320h.01M40 332h.01M46 344h.01M22 308h.01M27 320h.01M33 332h.01M188 296h.01M183 308h.01M178 320h.01M172 332h.01M166 344h.01M190 308h.01M185 320h.01M179 332h.01"/>
+<path class="m-logo" transform="translate(84 292)" d="M20 0H41A3.5 3.5 0 0 1 41 7H20A13.5 13.5 0 0 0 20 34H22A3.5 3.5 0 0 1 22 41H20A20.5 20.5 0 0 1 20 0ZM22 16H42Q45 16 45 19V37A3.7 3.7 0 0 1 37.6 37Q37 24 25 23H22A3.5 3.5 0 0 1 22 16Z"/>
 <circle id="button0-at" class="m-at" cx="62" cy="110" r="1"/>
 <circle id="button1-at" class="m-at" cx="150" cy="110" r="1"/>
 </svg>
