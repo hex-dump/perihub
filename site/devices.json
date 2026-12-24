@@ -6712,11 +6712,11 @@
     },
     {
       "family": "evision",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511b",
+      "brand": "Redragon",
+      "name": "K708 Pro (on its cable)",
       "kind": "keyboard",
       "level": "read_only",
-      "page": "devices/evision-rgb-keyboard-320f-511b.html",
+      "page": "devices/redragon-k708-pro-on-its-cable.html",
       "usb_ids": [
         "320f:511b"
       ],
@@ -6726,11 +6726,11 @@
     },
     {
       "family": "evision",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511c",
+      "brand": "Redragon",
+      "name": "K708 Pro (through its receiver)",
       "kind": "keyboard",
       "level": "read_only",
-      "page": "devices/evision-rgb-keyboard-320f-511c.html",
+      "page": "devices/redragon-k708-pro-through-its-receiver.html",
       "usb_ids": [
         "320f:511c"
       ],

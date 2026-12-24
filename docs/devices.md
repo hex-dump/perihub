@@ -1271,7 +1271,10 @@ controllers and in [OpenEVision](https://github.com/iefedev/OpenEVision) (both G
 a `320f:505b`: no code was copied. The ids are the ones OpenRGB lists, and `320f:511b` and `320f:511c`, a Redragon K708 Pro
 on its cable ([issue #456](https://github.com/hex-dump/perihub/issues/456)) and its 2.4 GHz dongle ([issue #429](https://github.com/hex-dump/perihub/issues/429)).
 Only `320f:505b`, `320f:5000` and `320f:5064` may be changed; `320f:511b` and `320f:511c` have answered the reads, but
-nothing has been written to them.
+nothing has been written to them. On the K708 Pro, PeriHub uses its own app's mode names and brightness steps of 20 %,
+from USB captures ([protocols/redragon-k708.md](protocols/redragon-k708.md)): a mode whose number was not captured is
+shown as a number. Through the dongle, with the keyboard on its cable, the page says that the receiver answered and the
+keyboard did not.
 
 - PeriHub reads the lighting in use (mode, brightness, speed, direction, random colour, colour) and, on the older layout,
   counts the key table for the test report. On `320f:5041`, `320f:511b` and `320f:511c`, which store three profiles, it reads the profile in use and
@@ -1297,33 +1300,34 @@ nothing has been written to them.
   layers, the polling rate and Surmount's colour: no source documents them (see
   [protocols/evision.md](protocols/evision.md#left-out-waiting-for-captures)).
 - **Not opened on Linux.** The vendor collection is on interface 1 together with a keyboard, a mouse and two more
-  collections, and Linux has one hidraw node per interface: opening it also gives access to what is typed, and a udev
+  collections (on the K708 Pro on its cable it is on interface 2, and what else that interface carries has not been
+  looked at), and Linux has one hidraw node per interface: opening it also gives access to what is typed, and a udev
   rule would give that to any program running as you. **Send a report** lists the keyboard with its interfaces. Opening it
   safely would take a rule you turn on yourself, with that warning, which PeriHub does not have yet.
 
 <!-- generated: table evision -->
 | Keyboard | USB ID | Opened on Linux | Level |
 |---|---|---|---|
-| RGB keyboard 320f 505b | `320f:505b` | — | 🧪 Experimental |
-| RGB keyboard 320f 5000 | `320f:5000` | — | 🧪 Experimental |
-| RGB keyboard 320f 502a | `320f:502a` | — | 👁 Read-only |
-| RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
-| RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
-| RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
-| RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
-| RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
-| RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |
-| RGB keyboard 3299 0012 | `3299:0012` | — | 👁 Read-only |
-| RGB keyboard 320f 511b | `320f:511b` | — | 👁 Read-only |
-| RGB keyboard 320f 511c | `320f:511c` | — | 👁 Read-only |
-| RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
-| RGB keyboard 0c45 5104 | `0c45:5104` | — | 👁 Read-only |
-| RGB keyboard 0c45 5204 | `0c45:5204` | — | 👁 Read-only |
-| RGB keyboard 0c45 652f | `0c45:652f` | — | 👁 Read-only |
-| RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
-| RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
-| RGB keyboard 0c45 8513 | `0c45:8513` | — | 👁 Read-only |
-| RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 505b | `320f:505b` | — | 🧪 Experimental |
+| EVision RGB keyboard 320f 5000 | `320f:5000` | — | 🧪 Experimental |
+| EVision RGB keyboard 320f 502a | `320f:502a` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
+| EVision RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
+| EVision RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |
+| EVision RGB keyboard 3299 0012 | `3299:0012` | — | 👁 Read-only |
+| Redragon K708 Pro (on its cable) | `320f:511b` | — | 👁 Read-only |
+| Redragon K708 Pro (through its receiver) | `320f:511c` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 5004 | `0c45:5004` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 5104 | `0c45:5104` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 5204 | `0c45:5204` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 652f | `0c45:652f` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 7672 | `0c45:7672` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 7698 | `0c45:7698` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 8513 | `0c45:8513` | — | 👁 Read-only |
+| EVision RGB keyboard 0c45 8520 | `0c45:8520` | — | 👁 Read-only |
 <!-- end generated -->
 
 ## SinoWealth keyboards

@@ -12,7 +12,7 @@
   "source": "issue #429, test report of a Redragon K708 Pro through its 2.4 GHz dongle",
   "notes": [
     "Recorded by the tester's own fork of PeriHub, whose reads of this keyboard are the ones PeriHub sends to the newer layout: the capabilities, the profile in use, its lighting header. The same requests and answers are in issues #423 and #427, and in the first reading of #424.",
-    "The capabilities answer aa 55 00 00 03 80 18. The profile in use is 0 and its header at 01 is 0a 05 03 00 01 ff ff ff: Starlight (fast), brightness 5, speed 3, direction 0, random colour 1, white. The tester confirmed the brightness shown, 100 %, in #423 and #427; nobody was asked about the mode, the speed and the colour."
+    "The capabilities answer aa 55 00 00 03 80 18. The profile in use is 0 and its header at 01 is 0a 05 03 00 01 ff ff ff: mode 10 (Corrugated in docs/protocols/redragon-k708.md), brightness 5, speed 3, direction 0, random colour 1, white. The tester confirmed the brightness shown, 100 %, in #423 and #427; nobody was asked about the mode, the speed and the colour."
   ],
   "expect": {
     "firmware": null,
@@ -23,7 +23,8 @@
     "details": [
       ["Key slots", "128"],
       ["Macro memory", "3072 bytes"],
-      ["Lighting mode", "Starlight (fast) (10)"],
+      ["Lighting mode", "Corrugated (10)"],
+      ["Speed (a number, lower is faster)", "3"],
       ["Direction (a number)", "0"],
       ["Random colour", "on"]
     ],
