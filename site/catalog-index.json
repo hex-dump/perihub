@@ -3,8 +3,8 @@
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
     "models": 419,
-    "records": 454,
-    "usb_ids": 507,
+    "records": 455,
+    "usb_ids": 508,
     "brands": 19
   },
   "models": [
@@ -6449,9 +6449,30 @@
       "page": "devices/logitech-g515-ls-tkl.html",
       "level": "experimental",
       "ids": [
+        "046d:b390",
         "046d:c355"
       ],
       "variants": [
+        {
+          "usb_ids": [
+            "046d:b390"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        },
         {
           "usb_ids": [
             "046d:c355"

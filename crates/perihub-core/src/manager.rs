@@ -2879,10 +2879,15 @@ mod tests {
         assert!(!direct_hidpp_node(m650l, -1, 0x0001, false));
         assert!(direct_hidpp_node(m650l, -1, 0x0001, true));
 
-        let mx_keys_mini = direct::find(0xB369).unwrap();
-        assert!(direct_hidpp_node(mx_keys_mini, -1, 0xFF43, false));
-        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, false));
-        assert!(!direct_hidpp_node(mx_keys_mini, -1, 0x0001, true));
+        // The MX Keys Mini (issue #181) and the G515 LS TKL (issue #496), which also lists ff47/0001.
+        for id in [0xB369, 0xB390] {
+            let keyboard = direct::find(id).unwrap();
+            assert!(direct_hidpp_node(keyboard, -1, 0xFF43, false), "{id:04x}");
+            for page in [0x0001, 0x000C, 0xFF47] {
+                assert!(!direct_hidpp_node(keyboard, -1, page, false), "{id:04x} {page:04x}");
+                assert!(!direct_hidpp_node(keyboard, -1, page, true), "{id:04x} {page:04x}");
+            }
+        }
     }
 
     #[test]

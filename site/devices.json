@@ -638,6 +638,20 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G515 LS TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g515-ls-tkl.html",
+      "usb_ids": [
+        "046d:b390"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "G915 X",
       "kind": "keyboard",
       "level": "experimental",

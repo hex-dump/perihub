@@ -1,7 +1,7 @@
 # Logitech HID++ devices on their own connection
 
 How PeriHub finds and reads a Logitech HID++ 2.0 device that is not behind a receiver: a keyboard on its
-USB cable, or one connected over Bluetooth Low Energy (issues #181 and #360). PeriHub is for mice and keyboards only; headsets are out of scope. The code is
+USB cable, or one connected over Bluetooth Low Energy (issues #181, #360 and #496). PeriHub is for mice and keyboards only; headsets are out of scope. The code is
 `crates/perihub-core/src/hidpp/direct.rs` (the table and the probe) and `direct_devices` / `poll_direct` in
 `crates/perihub-core/src/manager.rs`. What is read once the device answers is the same as for a device
 behind a receiver that PeriHub knows only by its features (`UnsupportedDevice` in
@@ -41,6 +41,7 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
 | G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); Linux typing status unconfirmed, so kept closed on Linux |
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
+| G515 LS TKL keyboard, over Bluetooth (Windows, [#496](https://github.com/hex-dump/perihub/issues/496)) | `046d:b390`, release 0x0011 | none | `0001/0002` (mouse, id 15), `0001/0006` (keyboard, id 18), `000c/0001` (consumer keys, id 03), `ff43/0202` (HID++, id 11, 20 bytes in and out), `ff47/0001` (feature report id f0, 5 bytes; unknown, PeriHub does not use it) |
 | Signature M650 L mouse, over Bluetooth (Windows, [#360](https://github.com/hex-dump/perihub/issues/360)) | `046d:b02a`, release 0x0014 | none | `0001/0002` (mouse, id 02), `ff43/0202` (HID++, id 11, 20 bytes in and out) |
 
 Known only from other projects' lists, not yet from a report (so PeriHub only reads them, and keeps them closed on
@@ -80,6 +81,13 @@ on Windows, and the HID++ one (`ff43/0202`, only the long report) is opened like
 (`HidppDevice::over_bluetooth`: the device may answer on index `00` to a request sent to `ff`). On Linux one
 hidraw node holds the three collections, so the keyboard's typing is on it: PeriHub does not open it, as for the
 PRO K/DA. The device sleeps when idle and does not answer; PeriHub asks again every 30 seconds.
+
+The same holds for the G515 LS TKL, with five collections. Its id over Bluetooth is not settled: the keyboard of the
+request names itself `G515_LS_TKL` there and has `b390`, while the G515 LS TKL of issue #253 and the one in Solaar's
+device dump both list `b389` in their device info (`0x0003`). No other source used here gives `b390`, and no G515 has
+answered PeriHub over Bluetooth yet, so this connection is only read, though the lights are driven on the cable and
+behind the receiver. A test report shows which ids and features the keyboard lists itself. `b389` is not in PeriHub's
+table: nobody has reported a keyboard connected with it.
 
 The Signature M650 L reports only mouse and HID++ collections. Its Bluetooth node on Linux can therefore be opened without exposing typing. PeriHub uses the long HID++ report and keeps the connection read-only. The Windows request provides descriptors only. Battery and DPI readings still need a device test.
 
