@@ -6456,6 +6456,21 @@
       }
     },
     {
+      "family": "k70-rgb-mk2",
+      "brand": "Corsair",
+      "name": "K70 RGB MK.2",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k70-rgb-mk-2.html",
+      "usb_ids": [
+        "1b1c:1b49"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "scimitar-rgb",
       "brand": "Corsair",
       "name": "SCIMITAR RGB",

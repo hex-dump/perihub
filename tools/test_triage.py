@@ -8,6 +8,7 @@ issue bodies are laid out the way GitHub lays out the answers of the test report
 01_test_report.yml, whose answers are in the block Test my device adds (ReportBlock).
 """
 
+import functools
 import json
 import re
 import sys
@@ -239,6 +240,7 @@ DEVICES = [
     {"family": "g213", "brand": "Logitech", "name": "G213 Prodigy", "kind": "keyboard", "level": "experimental", "usb_ids": ["046d:c336"]},
     {"family": "k55-rgb", "brand": "Corsair", "name": "K55 RGB", "kind": "keyboard", "level": "experimental", "usb_ids": ["1b1c:1b3d"]},
     {"family": "scimitar-rgb", "brand": "Corsair", "name": "SCIMITAR RGB", "kind": "mouse", "level": "experimental", "usb_ids": ["1b1c:1b1e"]},
+    {"family": "k70-rgb-mk2", "brand": "Corsair", "name": "K70 RGB MK.2", "kind": "keyboard", "level": "read_only", "usb_ids": ["1b1c:1b49"]},
 ]
 TESTED = {(2, 256), (3, 255)}
 
@@ -327,6 +329,19 @@ class Confirms(unittest.TestCase):
         self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e", ticked=())))
         supported = [{**d, "level": "supported"} if d["family"] == "scimitar-rgb" else d for d in DEVICES]
         self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e"), devices=supported))
+
+    def test_a_k70_rgb_mk2_is_confirmed_by_what_it_shows_not_by_a_lighting_change(self):
+        # Read-only, of the older protocol: nothing is sent to it, unlike the K55 RGB.
+        k70 = (
+            K55.replace("Corsair K55 RGB", "Corsair K70 RGB MK.2").replace("1b1c:1b3d", "1b1c:1b49")
+            .replace("Changes: available (experimental)", "Changes: off (read-only)")
+            .replace("143 sent, 0 refused", "0 sent, 0 refused")
+        )
+        k70_issue = functools.partial(
+            device_issue, k70, "1b1c:1b49", name="Corsair K70 RGB MK.2", kind="Keyboard", brand="Corsair"
+        )
+        self.assertEqual(run(k70_issue())["confirm"], {"usb": "1b1c:1b49"})
+        self.assertNotIn("confirm", run(k70_issue(ticked=())))
 
     def test_a_corsair_mouse_needs_firmware_polling_and_dpi(self):
         ticked = [*triage.SHOWS_CORSAIR, *triage.SHOWS_CORSAIR_MOUSE]

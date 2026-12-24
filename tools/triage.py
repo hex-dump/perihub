@@ -867,6 +867,7 @@ TROUBLE = re.compile(
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
     "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
+    "k70-rgb-mk2",
 }
 SHOWS_OTHER = (
     "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
