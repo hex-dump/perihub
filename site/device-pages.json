@@ -35,6 +35,10 @@
       "intro": "EVision makes the controller inside keyboards sold by many brands, such as the Redragon K580 and the Glorious GMMK TKL. They work on Windows only for now: on Linux the controller shares its interface with what you type, so PeriHub leaves it closed.",
       "articles": []
     },
+    "Redragon": {
+      "intro": "The Redragon K708 Pro, on its USB cable and on its 2.4 GHz dongle: PeriHub reads the lighting in use and changes nothing. On Windows only for now.",
+      "articles": []
+    },
     "SinoWealth": {
   "intro": "SinoWealth makes the controller inside keyboards of several brands that share one USB id, among them the AJAZZ AK820, the T-Dagger Bora Lite and the NK68. PeriHub reads their lighting on Windows and changes nothing; on Linux the controller shares its interface with what you type, so PeriHub leaves it closed. The Glorious mice, on another SinoWealth controller, have a page of their own.",
   "articles": []

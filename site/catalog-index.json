@@ -5,7 +5,7 @@
     "models": 418,
     "records": 453,
     "usb_ids": 506,
-    "brands": 18
+    "brands": 19
   },
   "models": [
     {
@@ -4977,82 +4977,6 @@
         {
           "usb_ids": [
             "320f:50f6"
-          ],
-          "transports": [
-            "usb"
-          ],
-          "linux": {
-            "kind": "closed",
-            "open_by_default": false
-          },
-          "level": "read_only",
-          "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
-        }
-      ]
-    },
-    {
-      "id": "evision-rgb-keyboard-320f-511b",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511b",
-      "full_name": "EVision RGB keyboard 320f 511b",
-      "aliases": [
-        "RGBkeyboard320f511b"
-      ],
-      "kind": "keyboard",
-      "family": "evision",
-      "page": "devices/evision-rgb-keyboard-320f-511b.html",
-      "level": "read_only",
-      "ids": [
-        "320f:511b"
-      ],
-      "variants": [
-        {
-          "usb_ids": [
-            "320f:511b"
-          ],
-          "transports": [
-            "usb"
-          ],
-          "linux": {
-            "kind": "closed",
-            "open_by_default": false
-          },
-          "level": "read_only",
-          "feature_evidence": {
-            "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
-          }
-        }
-      ]
-    },
-    {
-      "id": "evision-rgb-keyboard-320f-511c",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511c",
-      "full_name": "EVision RGB keyboard 320f 511c",
-      "aliases": [
-        "RGBkeyboard320f511c"
-      ],
-      "kind": "keyboard",
-      "family": "evision",
-      "page": "devices/evision-rgb-keyboard-320f-511c.html",
-      "level": "read_only",
-      "ids": [
-        "320f:511c"
-      ],
-      "variants": [
-        {
-          "usb_ids": [
-            "320f:511c"
           ],
           "transports": [
             "usb"
@@ -15535,6 +15459,86 @@
             "restore": "unknown"
           },
           "note": "DPI up to 35000, polling rate; battery shown"
+        }
+      ]
+    },
+    {
+      "id": "redragon-k708-pro-on-its-cable",
+      "brand": "Redragon",
+      "name": "K708 Pro (on its cable)",
+      "full_name": "Redragon K708 Pro (on its cable)",
+      "aliases": [
+        "K708 Pro",
+        "K708Proonitscable",
+        "Redragon K708 Pro"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/redragon-k708-pro-on-its-cable.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511b"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511b"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "redragon-k708-pro-through-its-receiver",
+      "brand": "Redragon",
+      "name": "K708 Pro (through its receiver)",
+      "full_name": "Redragon K708 Pro (through its receiver)",
+      "aliases": [
+        "K708 Pro",
+        "K708Prothroughitsreceiver",
+        "Redragon K708 Pro"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/redragon-k708-pro-through-its-receiver.html",
+      "level": "read_only",
+      "ids": [
+        "320f:511c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:511c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
         }
       ]
     },

@@ -5,7 +5,8 @@
 //! mode no source names, the key table in a second form) is only read, its key table is counted by what its entries
 //! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report. A Redragon
 //! K708 Pro, on its cable (`320f:511b`, issue #456) and through its 2.4 GHz dongle (`320f:511c`, issues #423, #424,
-//! #427 and #429), answers the reads of that newer controller; it is only read.
+//! #427 and #429), answers the reads of that newer controller; it is only read. Its mode numbers, brightness steps and
+//! speed are its own app's, from USB captures (`docs/protocols/redragon-k708.md`): see [`K708`].
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
 //! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
@@ -17,6 +18,7 @@
 //! table in the device's backup folder. On Linux these keyboards are not opened: the interface also carries what is
 //! typed (see `peripheral::opened_on_linux`).
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -107,6 +109,20 @@ const MODES: [(u8, &str); 19] = [
 ];
 const CUSTOM: u8 = 20;
 
+/// The modes of a Redragon K708 Pro that were captured from its own app, by the number the header holds and with the
+/// app's names (docs/protocols/redragon-k708.md). The app has more modes, whose numbers nobody has seen.
+const K708_MODES: [(u8, &str); 6] = [
+    (0x01, "Normal (static)"),
+    (0x02, "Breath"),
+    (0x03, "Spectrum"),
+    (0x05, "Rain"),
+    (0x0A, "Corrugated"),
+    (0x13, "Custom (per key)"),
+];
+/// What a K708 Pro through its receiver shows when the receiver answers and the keyboard does not.
+const RECEIVER_ALONE: &str = "the receiver answered, but the keyboard did not: it may not be reachable through the \
+     receiver right now, for example because it is connected by its cable";
+
 /// The media usages a key may send: OpenEVision's list.
 const MEDIA: [u16; 12] = [0xE9, 0xEA, 0xE2, 0xCD, 0xB5, 0xB6, 0xB7, 0x183, 0x192, 0x196, 0x18A, 0x194];
 
@@ -117,6 +133,16 @@ pub enum Layout {
     One,
     /// The profile in use at offset 0, a header in each profile.
     Two,
+}
+
+/// A Redragon K708 Pro, and by which of its two ids: it numbers its modes and its brightness steps its own way
+/// (docs/protocols/redragon-k708.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum K708 {
+    /// On its USB cable.
+    Cable,
+    /// Through its 2.4 GHz receiver, which says when it does not reach the keyboard.
+    Receiver,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -132,12 +158,14 @@ pub struct Params {
     /// #341): when the keyboard does not answer as documented (a mode no source names, the key table in the second
     /// form), the capabilities read of OpenRGB's newer controller is tried once, for the test report.
     pub shared: bool,
+    /// Set on a Redragon K708 Pro.
+    pub k708: Option<K708>,
 }
 
-const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false, shared: false };
-const EDIT: Params = Params { layout: Layout::One, edit: true, all_modes: false, shared: false };
-const OPENEVISION: Params = Params { layout: Layout::One, edit: true, all_modes: true, shared: true };
-const PROFILED: Params = Params { layout: Layout::Two, edit: false, all_modes: false, shared: false };
+const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false, shared: false, k708: None };
+const EDIT: Params = Params { edit: true, ..READ };
+const OPENEVISION: Params = Params { all_modes: true, shared: true, ..EDIT };
+const PROFILED: Params = Params { layout: Layout::Two, ..READ };
 
 const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static str, params: Params) -> Model {
     Model {
@@ -149,6 +177,21 @@ const fn keyboard(vendor_id: u16, product_ids: &'static [u16], name: &'static st
         interface: Some(INTERFACE),
         usage_page: Some(USAGE_PAGE),
         protocol: Protocol::Evision(params),
+    }
+}
+
+/// A Redragon K708 Pro (issues #456 and #429), neither of whose ids is in OpenRGB's lists: both answered the reads of
+/// the newer layout.
+const fn k708(product_ids: &'static [u16], name: &'static str, interface: Option<i32>, id: K708) -> Model {
+    Model {
+        vendor_id: 0x320F,
+        product_ids,
+        brand: "Redragon",
+        name,
+        kind: Kind::Keyboard,
+        interface,
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::Evision(Params { k708: Some(id), ..PROFILED }),
     }
 }
 
@@ -167,10 +210,10 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x5055], "RGB keyboard 320f 5055", PROFILED),
     keyboard(0x320F, &[0x50F6], "RGB keyboard 320f 50f6", PROFILED),
     keyboard(0x3299, &[0x0012], "RGB keyboard 3299 0012", PROFILED),
-    // A Redragon K708 Pro on its cable (511b) and its 2.4 GHz dongle (511c), neither in OpenRGB's lists: both answered
-    // the reads of the newer layout.
-    keyboard(0x320F, &[0x511B], "RGB keyboard 320f 511b", PROFILED),
-    keyboard(0x320F, &[0x511C], "RGB keyboard 320f 511c", PROFILED),
+    // The captures of its app put the K708 Pro's collection on interface 2 on the cable; no source names the
+    // receiver's interface, so it is only found by its usage page.
+    k708(&[0x511B], "K708 Pro (on its cable)", Some(2), K708::Cable),
+    k708(&[0x511C], "K708 Pro (through its receiver)", None, K708::Receiver),
     keyboard(0x0C45, &[0x5004], "RGB keyboard 0c45 5004", READ),
     keyboard(0x0C45, &[0x5104], "RGB keyboard 0c45 5104", READ),
     keyboard(0x0C45, &[0x5204], "RGB keyboard 0c45 5204", READ),
@@ -232,9 +275,28 @@ struct Answer {
 /// Sends a request and returns the answer with the same command and offset: the keyboard answers every
 /// program that has the collection open, so what is waiting is dropped first and other answers skipped.
 fn exchange(io: &mut Io, req: &[u8; REPORT]) -> Result<Answer> {
-    io.drain();
+    exchange_seeing(io, req, &Cell::new(false))
+}
+
+/// What the receiver of a K708 Pro sends instead of an answer while the keyboard is on its cable: the request's report
+/// number, checksum, size and offset, `ff` where the command is, and zeros (`04 0a 00 ff 07` to the capabilities
+/// read; issue #456 and docs/protocols/redragon-k708.md).
+fn receiver_alone(req: &[u8; REPORT], r: &[u8]) -> bool {
+    r.len() == REPORT && r[..3] == req[..3] && r[3] == 0xFF && r[4..7] == req[4..7] && r[7..].iter().all(|&b| b == 0)
+}
+
+/// [`exchange`], setting `alone` when a [`receiver_alone`] report to this request comes, or one was waiting: the
+/// receiver can send it after the time given to an answer, so it is found before the next request.
+fn exchange_seeing(io: &mut Io, req: &[u8; REPORT], alone: &Cell<bool>) -> Result<Answer> {
+    let note = |r: &[u8]| {
+        if receiver_alone(req, r) {
+            alone.set(true);
+        }
+    };
+    io.drain_seeing(note);
     let mut reply = [0u8; REPORT];
     io.numbered_output_exchange(req, &mut reply, TIMEOUT, |r| {
+        note(r);
         r[0] == REPORT_ID && r[3] == req[3] && r[5..7] == req[5..7]
     })?;
     let size = reply[4] as usize;
@@ -292,10 +354,16 @@ fn ask(io: &mut Io, tried: &mut Vec<(String, String)>, what: String, req: &[u8; 
     }
 }
 
+/// A page with nothing read, only why.
+fn status(text: &str) -> Reading {
+    Reading { details: vec![("Status".into(), text.into())], ..Default::default() }
+}
+
 /// What the header says, and what in it is out of range.
-fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
+fn decode(p: &Params, h: &[u8; HEADER]) -> (Settings, Vec<String>) {
     let mut problems = Vec::new();
-    if !MODES.iter().any(|(m, _)| *m == h[0]) {
+    // Most of a K708 Pro's mode numbers were never seen: a number without a name is not a fault of its answer.
+    if p.k708.is_none() && !MODES.iter().any(|(m, _)| *m == h[0]) {
         problems.push(format!("lighting mode {}", h[0]));
     }
     if h[1] > MAX_BRIGHTNESS {
@@ -304,7 +372,9 @@ fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
     if h[2] > MAX_SPEED {
         problems.push(format!("speed {}", h[2]));
     }
-    let led = Led { mode: h[0], brightness: Some(h[1].min(FULL_BRIGHTNESS) * STEP), color: Rgb::from_bytes(&h[5..8]) };
+    // A K708 Pro goes from 0 to 5 in steps of 20 %.
+    let (full, step) = if p.k708.is_some() { (MAX_BRIGHTNESS, 100 / MAX_BRIGHTNESS) } else { (FULL_BRIGHTNESS, STEP) };
+    let led = Led { mode: h[0], brightness: Some(h[1].min(full) * step), color: Rgb::from_bytes(&h[5..8]) };
     let settings = Settings {
         options: BTreeMap::from([(SPEED.to_string(), u16::from(h[2]))]),
         leds: vec![led],
@@ -319,9 +389,11 @@ fn known(value: u8, max: u8) -> bool {
     value <= max || value == KEYBOARD_OWN
 }
 
-fn mode_name(mode: u8) -> String {
-    match MODES.iter().find(|(m, _)| *m == mode) {
+fn mode_name(p: &Params, mode: u8) -> String {
+    let modes: &[(u8, &str)] = if p.k708.is_some() { &K708_MODES } else { &MODES };
+    match modes.iter().find(|(m, _)| *m == mode) {
         Some((_, name)) => format!("{name} ({mode})"),
+        None if p.k708.is_some() => format!("{mode} (the name of this mode is not known)"),
         None => format!("{mode} (no source names this mode)"),
     }
 }
@@ -557,7 +629,13 @@ impl Evision {
         let mut details: Vec<(String, String)> = Vec::new();
         let mut at = 0u16;
         if self.p.layout == Layout::Two {
-            let caps = exchange(io, &request(CAPABILITIES, 0, 7, &[]))?;
+            let alone = Cell::new(false);
+            let caps = match exchange_seeing(io, &request(CAPABILITIES, 0, 7, &[]), &alone) {
+                Err(Error::Timeout) if self.p.k708 == Some(K708::Receiver) && alone.get() => {
+                    return Ok(status(RECEIVER_ALONE));
+                }
+                caps => caps?,
+            };
             if caps.status != 0 {
                 return Err(Error::Protocol(format!(
                     "the keyboard refused the capabilities read (status {:02x})",
@@ -580,12 +658,18 @@ impl Evision {
             reading.active_profile = Some(profile + 1);
         }
         let header: [u8; HEADER] = read_config(io, at, HEADER)?.try_into().expect("8 bytes");
-        let (mut settings, mut problems) = decode(&header);
+        let (mut settings, mut problems) = decode(&self.p, &header);
         // Direction and random colour are changed where they read as the sources write them, or as the keyboard's
         // own shortcuts leave them (255).
         let direction = (self.full() && known(header[3], MAX_DIRECTION)).then_some(header[3]);
         let random = (self.full() && known(header[4], 1)).then_some(header[4]);
-        details.push(("Lighting mode".into(), mode_name(header[0])));
+        details.push(("Lighting mode".into(), mode_name(&self.p, header[0])));
+        // Where the speed is not a setting it is only shown, as the number the keyboard holds.
+        if !self.p.edit {
+            // The K708 Pro's app: moving its slider right, to faster, lowered the number.
+            let label = if self.p.k708.is_some() { "Speed (a number, lower is faster)" } else { "Speed (a number)" };
+            details.push((label.into(), header[2].to_string()));
+        }
         match direction {
             Some(d) => _ = settings.options.insert(DIRECTION.into(), u16::from(d)),
             None => details.push(("Direction (a number)".into(), header[3].to_string())),
@@ -921,13 +1005,9 @@ impl Driver for Evision {
         match self.read_all(io) {
             Ok(reading) => Ok(reading),
             // The page and its test report show it, and it is read again every few seconds.
-            Err(Error::Timeout) => Ok(Reading {
-                details: vec![(
-                    "Status".into(),
-                    "no answer yet: if the keyboard is on and connected, please send a test report".into(),
-                )],
-                ..Default::default()
-            }),
+            Err(Error::Timeout) => {
+                Ok(status("no answer yet: if the keyboard is on and connected, please send a test report"))
+            }
             Err(Error::Protocol(why)) => Ok(Reading {
                 problem: Some(format!("the keyboard did not answer as documented: {why}")),
                 ..Default::default()
@@ -1447,23 +1527,162 @@ mod tests {
         assert_eq!(state.lock().unwrap().sent[2][5..7], [HEADER_AT_TWO as u8, 0]);
     }
 
-    /// The second reading of issue #424, through the dongle of a K708 Pro: an answer with `ff` where the command of the
-    /// capabilities read was is waiting, and the read itself gets nothing. No lighting is shown, not even an old one.
-    #[test]
-    fn a_dongle_that_stops_answering_shows_no_lighting() {
-        let late = {
-            let mut r = request(CAPABILITIES, 0, 7, &[]);
-            r[3] = 0xFF;
-            r.to_vec()
-        };
-        // The report as the transcript has it: 04 0a 00 ff 07.
-        assert_eq!(late[..5], [0x04, 0x0A, 0x00, 0xFF, 0x07]);
-        let hid = FakeHid::new(move |_| vec![late.clone()]);
-        hid.0.lock().unwrap().numbered_output = true;
-        let task = start_for_test(Box::new(hid), model(0x320F, 0x511C), 0x511C, true, temp("dongle")).unwrap();
-        assert!(task.info.details[0].1.starts_with("no answer yet"), "{:?}", task.info.details);
+    /// The report of issues #424 and #456 and of docs/protocols/redragon-k708.md: the capabilities read's checksum, size
+    /// and offset, with `ff` where the command is.
+    fn receiver_report() -> Vec<u8> {
+        let mut r = request(CAPABILITIES, 0, 7, &[]);
+        r[3] = 0xFF;
+        assert_eq!(r[..5], [0x04, 0x0A, 0x00, 0xFF, 0x07]);
+        r.to_vec()
+    }
+
+    /// The page of a K708 Pro by id `id` that gets `waiting` before anything is sent, and `answers` to every request.
+    fn silent_k708(id: u16, waiting: &[Vec<u8>], answers: Vec<Vec<u8>>) -> String {
+        let hid = FakeHid::new(move |_| answers.clone());
+        {
+            let mut state = hid.0.lock().unwrap();
+            state.numbered_output = true;
+            state.pending.extend(waiting.iter().cloned());
+        }
+        let task = start_for_test(Box::new(hid), model(0x320F, id), id, true, temp("dongle")).unwrap();
         assert_eq!(task.info.problem, None);
         assert!(task.info.settings.leds.is_empty() && !task.info.editable);
+        task.info.details[0].1.clone()
+    }
+
+    /// The receiver answers and the keyboard does not: the page says so, and shows no lighting, not even an old one.
+    /// Its report can come at once or after the time given to an answer, and then it waits for the next reading
+    /// (issue #424).
+    #[test]
+    fn a_receiver_that_does_not_reach_the_keyboard_says_so() {
+        let at_once = silent_k708(0x511C, &[], vec![receiver_report()]);
+        let late = silent_k708(0x511C, &[receiver_report()], Vec::new());
+        for shown in [at_once, late] {
+            assert_eq!(shown, RECEIVER_ALONE);
+            assert!(shown.contains("may not be reachable") && shown.contains("for example"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn only_that_report_on_the_receiver_is_taken_for_it() {
+        let silent = silent_k708(0x511C, &[], Vec::new());
+        assert!(silent.starts_with("no answer yet"), "{silent}");
+        // The report of another request (another checksum), and one with something after the header.
+        let mut other_sum = receiver_report();
+        other_sum[1] = 0x0B;
+        let mut more = receiver_report();
+        more[8] = 1;
+        for report in [other_sum, more] {
+            let shown = silent_k708(0x511C, &[], vec![report]);
+            assert!(shown.starts_with("no answer yet"), "{shown}");
+        }
+        // On the cable there is no receiver.
+        let cable = silent_k708(0x511B, &[], vec![receiver_report()]);
+        assert!(cable.starts_with("no answer yet"), "{cable}");
+    }
+
+    /// A keyboard of the newer layout holding `header` in its profile, read by id `id`.
+    fn read_profiled(id: (u16, u16), header: [u8; 8]) -> super::super::PeripheralInfo {
+        let state = keyboard_with_profiles();
+        state.lock().unwrap().memory[HEADER_AT_TWO..HEADER_AT_TWO + 8].copy_from_slice(&header);
+        let task =
+            start_for_test(Box::new(fake(state.clone())), model(id.0, id.1), id.1, true, temp("profiled")).unwrap();
+        // Only the reads of the newer layout, and nothing to change it with.
+        assert_eq!(commands_sent(&state), [CAPABILITIES, READ_CONFIG, READ_CONFIG]);
+        assert!(!task.info.editable && task.info.limits == Limits::default());
+        task.info.clone()
+    }
+
+    fn detail<'a>(info: &'a super::super::PeripheralInfo, label: &str) -> Option<&'a str> {
+        info.details.iter().find(|(l, _)| l == label).map(|(_, v)| v.as_str())
+    }
+
+    const K708_IDS: [(u16, u16); 2] = [(0x320F, 0x511B), (0x320F, 0x511C)];
+
+    #[test]
+    fn the_k708_pro_is_named_as_redragon_by_cable_and_receiver() {
+        let [cable, receiver] = K708_IDS.map(|(v, p)| model(v, p));
+        assert_eq!((cable.brand, cable.name, cable.interface), ("Redragon", "K708 Pro (on its cable)", Some(2)));
+        // No source names the receiver's interface: it is found by the usage page alone.
+        assert_eq!(
+            (receiver.brand, receiver.name, receiver.interface),
+            ("Redragon", "K708 Pro (through its receiver)", None)
+        );
+        for m in [cable, receiver] {
+            assert_eq!(m.usage_page, Some(0xFF1C));
+            assert!(!super::super::opened_on_linux(m), "{}", m.name);
+        }
+    }
+
+    #[test]
+    fn the_k708_pro_names_only_the_modes_that_were_captured() {
+        let captured = [
+            (0x01, "Normal (static) (1)"),
+            (0x02, "Breath (2)"),
+            (0x03, "Spectrum (3)"),
+            (0x05, "Rain (5)"),
+            (0x0A, "Corrugated (10)"),
+            (0x13, "Custom (per key) (19)"),
+        ];
+        for id in K708_IDS {
+            for (mode, name) in captured {
+                let info = read_profiled(id, [mode, 5, 3, 0, 0, 0, 0, 0]);
+                assert_eq!(info.problem, None, "{mode}");
+                assert_eq!(detail(&info, "Lighting mode"), Some(name));
+                assert_eq!(info.settings.leds[0].mode, mode);
+            }
+            // Numbers nobody has seen the K708 Pro's app use, 20 (Custom on the other ids) among them.
+            for mode in [0, 4, 6, 20, 22] {
+                let info = read_profiled(id, [mode, 5, 3, 0, 0, 0, 0, 0]);
+                assert_eq!(info.problem, None, "{mode}");
+                let shown = format!("{mode} (the name of this mode is not known)");
+                assert_eq!(detail(&info, "Lighting mode"), Some(shown.as_str()));
+                assert_eq!(info.settings.leds[0].mode, mode);
+            }
+        }
+    }
+
+    #[test]
+    fn the_k708_pro_brightness_goes_in_steps_of_20_percent() {
+        for id in K708_IDS {
+            for (step, percent) in [(0, 0), (1, 20), (2, 40), (3, 60), (4, 80), (5, 100)] {
+                let info = read_profiled(id, [1, step, 3, 0, 0, 0, 0, 0]);
+                assert_eq!(info.settings.leds[0].brightness, Some(percent), "step {step}");
+            }
+            let info = read_profiled(id, [1, 6, 3, 0, 0, 0, 0, 0]);
+            assert_eq!(info.problem.as_deref(), Some("unexpected answer: brightness 6"));
+        }
+    }
+
+    #[test]
+    fn the_speed_is_shown_where_it_is_not_a_setting() {
+        for id in K708_IDS {
+            let info = read_profiled(id, [1, 5, 4, 0, 0, 0, 0, 0]);
+            assert_eq!(detail(&info, "Speed (a number, lower is faster)"), Some("4"));
+        }
+        assert_eq!(detail(&read_profiled((0x320F, 0x5041), [1, 4, 4, 0, 0, 0, 0, 0]), "Speed (a number)"), Some("4"));
+        // Where it is a setting, it is not a line of text too.
+        let task = start_for_test(Box::new(fake(keyboard_505b())), model(0x320F, 0x505B), 0x505B, true, temp("speed"))
+            .unwrap();
+        assert!(!task.info.details.iter().any(|(l, _)| l.starts_with("Speed")), "{:?}", task.info.details);
+    }
+
+    /// The K708 Pro's mode names and brightness steps are its own: the other ids of the newer layout keep theirs.
+    #[test]
+    fn the_other_ids_of_the_newer_layout_keep_their_modes_and_percentages() {
+        for id in [(0x320F, 0x5041), (0x320F, 0x5055), (0x320F, 0x50F6), (0x3299, 0x0012)] {
+            let m = model(id.0, id.1);
+            assert_eq!((m.brand, m.interface), ("EVision", Some(1)));
+            assert_eq!(m.name, format!("RGB keyboard {:04x} {:04x}", id.0, id.1));
+            for (step, percent) in [(0, 0), (1, 25), (2, 50), (3, 75), (4, 100), (5, 100)] {
+                let info = read_profiled(id, [10, step, 3, 0, 0, 0, 0, 0]);
+                assert_eq!(info.settings.leds[0].brightness, Some(percent), "step {step}");
+                assert_eq!(detail(&info, "Lighting mode"), Some("Starlight (fast) (10)"));
+            }
+            assert_eq!(detail(&read_profiled(id, [5, 4, 3, 0, 0, 0, 0, 0]), "Lighting mode"), Some("Breathing (5)"));
+            let odd = read_profiled(id, [19, 4, 3, 0, 0, 0, 0, 0]);
+            assert_eq!(odd.problem.as_deref(), Some("unexpected answer: lighting mode 19"));
+        }
     }
 
     #[test]
@@ -1578,7 +1797,10 @@ mod tests {
         // tools/auto_add.py, does not break this test.
         assert_eq!(ids.len(), MODELS.len());
         assert!(MODELS.iter().all(|m| m.product_ids.len() == 1 && m.kind == Kind::Keyboard));
-        assert!(MODELS.iter().all(|m| m.interface == Some(1) && m.usage_page == Some(0xFF1C)));
+        // Every source names interface 1, but for the K708 Pro, checked in `the_k708_pro_is_named_as_redragon_by_cable_and_receiver`.
+        assert!(
+            MODELS.iter().all(|m| m.usage_page == Some(0xFF1C) && (m.brand != "EVision" || m.interface == Some(1)))
+        );
         let mut sorted = ids.clone();
         sorted.sort_unstable();
         sorted.dedup();
@@ -1618,11 +1840,11 @@ mod tests {
 
     #[test]
     fn the_header_is_decoded_and_out_of_range_values_are_named() {
-        let (settings, problems) = decode(&[18, 0, 5, 7, 1, 1, 2, 3]);
+        let (settings, problems) = decode(&READ, &[18, 0, 5, 7, 1, 1, 2, 3]);
         assert!(problems.is_empty());
         assert_eq!(settings.leds[0], Led { mode: 18, brightness: Some(0), color: Rgb { r: 1, g: 2, b: 3 } });
         assert_eq!(settings.options[SPEED], 5);
-        let (_, problems) = decode(&[0, 6, 6, 0, 0, 0, 0, 0]);
+        let (_, problems) = decode(&READ, &[0, 6, 6, 0, 0, 0, 0, 0]);
         assert_eq!(problems.len(), 3, "{problems:?}");
     }
     /// A key table as a K580 has it: keys, modifiers, an Fn key, media, and entries no source describes.
