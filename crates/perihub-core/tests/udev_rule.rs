@@ -120,7 +120,7 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
-        // The K55 RGB, SCIMITAR RGB and HARPOON RGB, of the older protocol, are models of the other brands' drivers.
+        // The K55 RGB, K70 RGB MK.2, SCIMITAR RGB and HARPOON RGB, of the older protocol, are models of the other brands' drivers.
         .chain(
             perihub_core::peripheral::models()
                 .filter(|m| m.vendor_id == 0x1B1C)

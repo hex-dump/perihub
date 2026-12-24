@@ -6,7 +6,11 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### New devices
+- **Corsair K70 RGB MK.2 (`1b1c:1b49`), read-only** ([#491](https://github.com/hex-dump/perihub/issues/491)): PeriHub shows its firmware, polling rate and physical layout. It speaks Corsair's older protocol, like the K55 RGB, and gets one command only, the identification: no lighting, polling rate or key changes until an owner has tested the reading. Written from facts in ckb-next, its protocol notes and OpenRGB (no code copied) and from the HID descriptor of the request. Nobody has tried it with PeriHub yet. See `docs/protocols/corsair-legacy.md`.
+
 ### Fixed
+- **Corsair K55 RGB** ([#255](https://github.com/hex-dump/perihub/issues/255)): PeriHub could take the wrong collection for its control interface, because the keyboard lists the same usage page on the interface it types on, and then not open it or get no answer. It now also looks at the interface number. Found while adding the K70 RGB MK.2; not tried on a keyboard.
 - A Logitech G Pro X Superlight with firmware BL1 25.01.0018 no longer says that its lighting zones could not be read ([#379](https://github.com/hex-dump/perihub/issues/379)). That firmware lists the colour LED feature (HID++ `0x8070`) as hidden on a mouse without lights and answers it with an error. PeriHub now ignores that error when the feature is hidden.
 - **Redragon K708 Pro** (`320f:511b` and `320f:511c`, [#456](https://github.com/hex-dump/perihub/issues/456)): it is shown as Redragon K708 Pro, on its cable or through its receiver, not as an EVision keyboard named by its id. Its lighting modes have the names of its own app (mode 10 is Corrugated, not Starlight), for the six numbers seen in USB captures; any other mode is shown as a number. Its brightness goes in steps of 20 % (it showed 2 of 5 as 50 %, not 40 %, and 4 as 100 %). The dongle of a keyboard on its cable now says that the receiver answered and the keyboard did not, instead of "no answer yet". The keyboard is still only read.
 - EVision keyboards that PeriHub only reads, the K708 Pro among them, now show the speed they report: it was read but shown nowhere ([#456](https://github.com/hex-dump/perihub/issues/456)).
