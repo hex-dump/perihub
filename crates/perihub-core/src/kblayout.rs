@@ -48,6 +48,20 @@ pub fn corsair(value: u32) -> DeviceLayout {
     DeviceLayout { physical, region: None, read: format!("Corsair property 0x41 = {value}") }
 }
 
+/// The identification of a Corsair keyboard of the older protocol, byte 23: 0 ANSI, 1 ISO, 2 ABNT, 3 JIS (ckb-next,
+/// OpenRGB and recordings), 4 Dubeolsik, the Korean keyboard, whose shape PeriHub does not draw.
+pub fn corsair_legacy(value: u8) -> DeviceLayout {
+    let (region, physical) = match value {
+        0 => (None, Some(Ansi)),
+        1 => (None, Some(Iso)),
+        2 => (None, Some(Abnt)),
+        3 => (None, Some(Jis)),
+        4 => (Some("Korean"), None),
+        _ => (None, None),
+    };
+    DeviceLayout { physical, region, read: format!("Corsair identification, layout {value}") }
+}
+
 /// Razer command 00 86, first byte of the answer: the keyboard's region (OpenRazer). The shape of
 /// the Greek and Russian keyboards is not given, so it is left to the system.
 pub fn razer(code: u8) -> DeviceLayout {
@@ -445,6 +459,15 @@ mod tests {
         assert_eq!(corsair(4).physical, Some(Jis));
         assert_eq!(corsair(9).physical, None);
         assert_eq!(corsair(2).read, "Corsair property 0x41 = 2");
+    }
+
+    #[test]
+    fn corsair_legacy_values_start_from_zero() {
+        // The recordings in corsair-protocol: US 0, UK and German 1, Brazilian 2, Japanese 3.
+        assert_eq!([0, 1, 2, 3].map(|v| corsair_legacy(v).physical), [Some(Ansi), Some(Iso), Some(Abnt), Some(Jis)]);
+        assert_eq!((corsair_legacy(4).physical, corsair_legacy(4).region), (None, Some("Korean")));
+        assert_eq!((corsair_legacy(9).physical, corsair_legacy(9).region), (None, None));
+        assert_eq!(corsair_legacy(1).read, "Corsair identification, layout 1");
     }
 
     #[test]

@@ -87,7 +87,7 @@ pub enum Protocol {
     Asus(asus::Params),
     AttackShark,
     CoolerMaster(coolermaster::Params),
-    CorsairLegacy,
+    CorsairLegacy(corsair_legacy::Params),
     CorsairLegacyMouse(corsair_legacy_mouse::Params),
     Evga(evga::Params),
     Evision(evision::Params),

@@ -164,10 +164,11 @@ fn request(wire: Wire, command: u8) -> [u8; REPORT] {
     r
 }
 
-/// The text the version answer holds from byte 8, up to the first zero, if it is printable.
+/// The text the version answer holds from byte 8, up to the first byte that is not printable ASCII: a zero, or the
+/// `aa` that follows the name of the mouse of issue #493.
 fn version_text(answer: &[u8]) -> Option<String> {
-    let text: Vec<u8> = answer[8..].iter().copied().take_while(|&b| b != 0).collect();
-    (!text.is_empty() && text.iter().all(|b| (0x20..0x7F).contains(b))).then(|| String::from_utf8(text).unwrap())
+    let text: String = answer[8..].iter().take_while(|&&b| (0x20..0x7F).contains(&b)).map(|&b| char::from(b)).collect();
+    (!text.is_empty()).then_some(text)
 }
 
 /// The settings block, as the sources read it.

@@ -391,8 +391,8 @@ K70 RGB TKL, K70 RGB TKL CS, K95 RGB PLATINUM XT, K100 RGB, K100 AIR WIRELESS, M
 <!-- end generated -->
 
 USB IDs, packet sizes and LED counts are in [protocols/corsair-bragi.md](protocols/corsair-bragi.md).
-Older Corsair devices (K70 RGB MK.2, K95 RGB PLATINUM, M65 RGB ELITE and others) speak an older
-protocol and are not recognized, except the K55 RGB, the SCIMITAR RGB and the HARPOON RGB below.
+Older Corsair devices (K95 RGB PLATINUM, K70 LUX RGB, M65 RGB ELITE and others) speak an older protocol and are not
+recognized, except the K55 RGB, the K70 RGB MK.2, the SCIMITAR RGB and the HARPOON RGB below.
 
 ### Corsair K55 RGB (older protocol)
 
@@ -418,6 +418,27 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | K55 RGB | `1b1c:1b3d` | interface 1 |
+<!-- end generated -->
+
+### Corsair K70 RGB MK.2 (older protocol)
+
+👁 Read-only: nobody has tried PeriHub on one yet ([issue #491](https://github.com/hex-dump/perihub/issues/491)).
+The K70 RGB MK.2 (`1b1c:1b49`) speaks the same older protocol as the K55 RGB, described in
+[protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
+[ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
+(GPL: no code was copied) and from the HID descriptor of the request.
+
+- PeriHub reads the identification: firmware, bootloader, polling rate and physical layout. That is the only command it
+  sends. Just after the keyboard is plugged in it may not answer for some seconds: the page says so and fills in by itself.
+- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros. Nobody has
+  confirmed a keyboard of this protocol yet, and the sources give no way to read any of them back; the reasons are in
+  the protocol page.
+- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
+
+<!-- generated: table k70-rgb-mk2 -->
+| Keyboard | USB ID | Opened on Linux |
+|---|---|---|
+| K70 RGB MK.2 | `1b1c:1b49` | interface 1 |
 <!-- end generated -->
 
 ### Corsair SCIMITAR RGB and HARPOON RGB (older protocol)

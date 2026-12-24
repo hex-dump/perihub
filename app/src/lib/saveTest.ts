@@ -642,8 +642,10 @@ function device(c: Change, io: WriteTestApi): Device {
         read: async () => (await profile()).settings.dpi_levels[c.level],
         write,
         restore: write,
+        // Also when the test started on a connection without the undo: a mouse unplugged from its cable may be back
+        // through its receiver, where every save is undone unless it is kept (#379). Without an undo this does nothing.
         keep: async () => {
-          if (c.experimental) await io.keepChanges();
+          if ((await io.keepChanges()) === false) throw new Error("PeriHub undid the save before it was kept");
         },
         undoNow: async () => {
           await io.undoLastWrite();
@@ -966,6 +968,7 @@ async function run(
 
   // 3. The value from before, put back and read back: always, whatever happened above.
   set("restore", "run");
+  let kept = false;
   try {
     // Not plugged back in yet: the old value can only go back once it is.
     if (!dev.present(await io.status())) {
@@ -999,13 +1002,14 @@ async function run(
         details.restored = "the device's own DPI, " + english(back) + "; it showed " + english(before) + " before the test";
       }
     }
-    await dev.keep().catch(() => {});
+    kept = await dev.keep().then(() => true, () => false);
   } catch (e) {
     checks.restored = "failed";
     details.restored = errorText(e);
   }
-  // Back and read back: nothing left to put back. A test that could not put it back leaves its note for later.
-  if (checks.restored === "passed") await drop();
+  // Back, read back and kept: nothing left to put back. A test that could not put it back leaves its note for later, and so
+  // does one that could not keep it: the undo of that save may still bring the test's value back.
+  if (checks.restored === "passed" && kept) await drop();
   set("restore", checks.restored === "passed" ? "ok" : checks.restored === "failed" ? "fail" : "skip", details.restored);
 
   // 4. The change once more, not kept: PeriHub must put the old value back by itself.

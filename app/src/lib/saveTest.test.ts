@@ -342,6 +342,76 @@ describe("runSaveTest", () => {
     expect(notes).toEqual([]);
   });
 
+  /** A G Pro X Superlight whose test starts on its cable, with its receiver plugged in too (#379): unplugged, it is back
+   * at once through the receiver, where PeriHub undoes a save that is not kept. */
+  function cableThenReceiver(keep: () => Promise<boolean>) {
+    const wired = { ...mouse, model: "G Pro X Superlight", product_id: 0xc094 };
+    const radio = { ...wired, experimental: true, receiver: true };
+    let now: MouseInfo | null = wired;
+    let dpi = 800;
+    let backup: number | null = null;
+    const calls: string[] = [];
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => {
+        const seen = status({ mouse: now });
+        now ??= radio;
+        return seen;
+      },
+      mouseState: async () => mouseState(dpi),
+      saveProfile: async (_profile: number, settings: { dpi_levels: number[] }) => {
+        if (now?.experimental) backup = dpi;
+        dpi = settings.dpi_levels[1];
+        calls.push("save " + dpi + (now?.experimental ? " through the receiver" : ""));
+      },
+      keepChanges: async () => {
+        const kept = await keep();
+        if (kept) backup = null;
+        calls.push("keep");
+        return kept;
+      },
+    } as unknown as WriteTestApi;
+    return {
+      plan: planOf(probe({ mouse: wired }, { mouseState: mouseState(800) })),
+      io,
+      calls,
+      control: fakeG300().control((w) => {
+        if (w?.kind === "unplug") now = null;
+      }),
+      /** The core's 20 seconds run out, or the mouse is opened again: a save that was not kept is undone. */
+      undoLeft: () => {
+        if (backup !== null) dpi = backup;
+        backup = null;
+        return dpi;
+      },
+    };
+  }
+
+  it("keeps the old value it put back through the receiver after a test that started on the cable (#379)", async () => {
+    const m = cableThenReceiver(async () => true);
+    expect(m.plan.undo).toBe(false);
+    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: false }, m.control);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed", restored: "passed", undo_restored: "n/a",
+    });
+    expect(m.calls).toEqual(["save 850", "keep", "save 800 through the receiver", "keep"]);
+    expect(m.undoLeft()).toBe(800);
+    expect(notes).toEqual([]);
+  });
+
+  it.each([
+    ["is refused", async () => false],
+    ["does not reach the mouse", async () => { throw new Error("the device did not respond in time"); }],
+  ])("leaves its note when keeping the old value %s, as the undo may bring the test's value back (#379)", async (_why, keep) => {
+    const m = cableThenReceiver(keep);
+    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: false }, m.control);
+    expect(result.checks.restored).toBe("passed");
+    expect(m.undoLeft()).toBe(850);
+    // save_test.rs puts 800 back over 850 from this note.
+    expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+  });
+
   it("changes, reads back, waits for the unplugging, reads again, puts the value back and lets it undo itself", async () => {
     const g = fakeG300();
     const ctl = g.control(g.tester);
