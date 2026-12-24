@@ -25,6 +25,8 @@
     return [...rates].sort((a, b) => a - b);
   });
   const MAX_LEVELS = 5;
+  // Profile format 10 (issue #490): apply_format10 refuses another number of levels, and saves one rate for both connections.
+  const format10 = $derived(info.onboard.profile_format === 10 && info.writable);
 
   const snap = (value: number) => {
     // Values that are not evenly spaced come as a list: the nearest one.
@@ -109,13 +111,16 @@
             onchange={() => (settings.default_dpi_index = i)} />
           <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
             disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
+          <button class="ghost" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
         </div>
       {/each}
     </div>
     <div class="add-row">
-      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
+      <button disabled={format10 || settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
     </div>
+    {#if format10}
+      <p class="muted small" data-testid="levels-fixed">{t("mouse.perf.levelsFixed")}</p>
+    {/if}
   </section>
 
   <section class="section">
@@ -126,6 +131,9 @@
     <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
     {#if typeof info.bluetooth === "number"}
       <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
+    {/if}
+    {#if format10}
+      <p class="muted small" data-testid="polling-both">{t("mouse.perf.pollingBoth")}</p>
     {/if}
     {#if rateOptions.length > 0}
       <div class="segmented mono">

@@ -1124,3 +1124,20 @@ describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
     }
   });
 });
+
+describe("Profile format 10 (issue #490)", () => {
+  it("keeps the number of DPI levels and says that a rate is saved for both connections", async () => {
+    await open({ ...info, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(true);
+    for (const remove of screen.getAllByLabelText("Remove level")) expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("levels-fixed")).toBeTruthy();
+    expect(screen.getByTestId("polling-both")).toBeTruthy();
+  });
+
+  it("leaves the other formats as they are", async () => {
+    await open(info);
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("levels-fixed")).toBeNull();
+    expect(screen.queryByTestId("polling-both")).toBeNull();
+  });
+});
