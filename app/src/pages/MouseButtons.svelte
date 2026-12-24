@@ -94,7 +94,7 @@
         aria-pressed={spot.button === shown} onclick={() => pick(spot.button)}
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
         <strong title={action}>{action}</strong>
-        {#if name !== action}<span>{name}</span>{/if}
+        {#if name !== action}<span title={name}>{name}</span>{/if}
       </button>
     {/each}
   </div>
@@ -164,23 +164,25 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 1px;
     background: transparent;
     border-color: transparent;
-    line-height: 1.25;
+    line-height: 1.15;
     text-align: right;
   }
 
   .right .label { text-align: left; }
   .label strong { font-size: 14px; font-weight: 600; }
-  .label span { font-size: 12px; font-weight: 400; color: var(--faint); }
+  .label span { font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--faint); }
+  /* Two lines for what the button does and one for its name fill the height: none is cut in half. */
   .label strong, .label span {
+    flex: none;
     overflow: hidden;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
+  .label strong + span { -webkit-line-clamp: 1; line-clamp: 1; }
   .label.off strong { color: var(--faint); font-weight: 500; }
   .label.on { background: var(--selection); border-color: var(--accent); }
 
