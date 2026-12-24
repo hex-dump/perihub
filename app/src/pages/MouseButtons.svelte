@@ -93,8 +93,9 @@
       <button style="top: {spot.y}px" class="label" class:on={spot.button === shown} class:off={list[spot.button].type === "disabled"}
         aria-pressed={spot.button === shown} onclick={() => pick(spot.button)}
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
-        <strong title={action}>{action}</strong>
-        {#if name !== action}<span title={name}>{name}</span>{/if}
+        <strong title={name === action ? action : `${name}: ${action}`}>{action}</strong>
+        <!-- The line to the drawing says which button it is: the name is for the picked one, and for screen readers. -->
+        {#if name !== action}<span class:heard={spot.at && spot.button !== shown} title={name}>{name}</span>{/if}
       </button>
     {/each}
   </div>
@@ -183,6 +184,7 @@
     line-clamp: 2;
   }
   .label strong + span { -webkit-line-clamp: 1; line-clamp: 1; }
+  .label .heard { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .label.off strong { color: var(--faint); font-weight: 500; }
   .label.on { background: var(--selection); border-color: var(--accent); }
 
