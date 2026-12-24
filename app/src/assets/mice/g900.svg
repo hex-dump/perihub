@@ -7,7 +7,7 @@
 <g id="button2"><rect class="m-key-top" x="89" y="50" width="22" height="62" rx="6"/><path class="m-ridges" d="M93.4 54.8h13.2M93.4 59.8h13.2M93.4 64.8h13.2M93.4 69.8h13.2M93.4 74.8h13.2M93.4 79.8h13.2M93.4 84.8h13.2M93.4 89.8h13.2M93.4 94.8h13.2M93.4 99.8h13.2M93.4 104.8h13.2"/></g>
 <path id="button9" class="m-key-top" d="M80 74V86L73 80Z"/>
 <path id="button10" class="m-key-top" d="M120 74V86L127 80Z"/>
-<rect class="m-shell" x="88" y="122" width="24" height="22" rx="5"/>
+<rect class="m-key-top" x="88" y="122" width="24" height="22" rx="5"/>
 <path id="button7" class="m-key-top" d="M82 154L97 157V180L90 184Z"/>
 <path id="button8" class="m-key-top" d="M118 154L103 157V180L110 184Z"/>
 <path class="m-seam" d="M89 192V210M96 192V213M104 192V213M111 192V210"/>
