@@ -1,18 +1,20 @@
 //! Profile format 10 in 255-byte sectors, the one newer firmware brings: the G502 X PLUS of issue #490 (`046d:c095`
-//! through its LIGHTSPEED receiver, firmware MPM 27.01.0022). Nothing was ever saved to that mouse, so its report
-//! holds a blank profile list and factory profile 1. The list of a mouse that was saved to in this format comes from
-//! the G502 X Wireless of issue #125. **Nobody has seen a profile saved in format 10**: these tests say what the
-//! factory profile holds and what PeriHub changes in it, not that a saved profile has the same layout.
+//! firmware MPM 27.01.0022). Its first report, through its LIGHTSPEED receiver, holds a blank profile list and factory
+//! profile 1: nothing had been saved to it. The second, with its cable, holds profile 1 as Logitech's Onboard Memory
+//! Manager saved it, with the values its owner set there. Another list of this format comes from the G502 X Wireless of
+//! issue #125.
 
 use perihub_core::hidpp::profile::{
-    LedEffect, ProfileSettings, crc_ccitt, crc_is_valid, directory_sectors, is_blank_directory, parse_directory,
-    write_crc,
+    ButtonAction, LedEffect, ProfileSettings, crc_ccitt, crc_is_valid, directory_sectors, is_blank_directory,
+    parse_directory, write_crc,
 };
 use serde_json::Value;
 
 const SECTOR_SIZE: usize = 255;
 const BUTTONS: usize = 11;
 const FORMAT_10: &str = "logitech-g502-x-plus-format10-receiver.json";
+/// The same mouse after a profile was saved to it.
+const FORMAT_10_SAVED: &str = "logitech-g502-x-plus-format10.json";
 const FORMAT_5: &str = "logitech-g502-x-plus-receiver.json";
 
 fn hex(text: &str) -> Vec<u8> {
@@ -56,13 +58,13 @@ fn the_factory_profile_is_byte_for_byte_the_one_of_format_5() {
 }
 
 #[test]
-fn nothing_was_ever_saved_to_the_mouse_of_issue_490() {
+fn nothing_was_saved_to_the_mouse_of_issue_490_at_first() {
     let list = sector(FORMAT_10, 0x0c, 0);
     assert_eq!(list, [0xff; SECTOR_SIZE]);
     assert!(is_blank_directory(&list) && !crc_is_valid(&list));
 }
 
-/// The one thing seen that was written in format 10: the profile list of the G502 X Wireless of issue #125.
+/// The profile list of the G502 X Wireless of issue #125.
 #[test]
 fn the_profile_list_of_issue_125_has_the_entries_and_the_crc_of_the_other_formats() {
     let mut list = vec![0xff; SECTOR_SIZE];
@@ -98,4 +100,84 @@ fn a_save_on_top_of_the_factory_profile_keeps_what_perihub_does_not_describe() {
     // The LED blocks (0x0F at 208 and 219), the alternate ones (0x10 at 230 and 241) and byte 252.
     assert_eq!((after[208], after[219], after[230], after[241], after[252]), (0x0f, 0x0f, 0x10, 0x10, 0x03));
     assert!(crc_is_valid(&after));
+}
+
+/// Profile 1 as Logitech's Onboard Memory Manager saved it.
+fn saved_profile() -> Vec<u8> {
+    sector(FORMAT_10_SAVED, 0x0c, 1)
+}
+
+#[test]
+fn the_saved_profile_holds_what_was_set_in_logitech_s_software() {
+    let (list, saved) = (sector(FORMAT_10_SAVED, 0x0c, 0), saved_profile());
+    assert!(crc_is_valid(&list) && crc_is_valid(&saved));
+    assert_eq!((&list[..4], list[4]), (&[0, 1, 1, 0][..], 0xff));
+    assert_eq!(parse_directory(&list, 5), [true, false, false, false, false]);
+
+    // 250 Hz with the cable, 500 Hz through the receiver; byte 0 says 1000 Hz.
+    let wired = ProfileSettings::parse_format10(&saved, BUTTONS, false).unwrap();
+    let wireless = ProfileSettings::parse_format10(&saved, BUTTONS, true).unwrap();
+    assert_eq!((wired.report_rate_ms, wireless.report_rate_ms, saved[0]), (4, 2, 1));
+    assert_eq!(wired.dpi_levels, [400, 850, 1250, 2600, 4800]);
+    assert_eq!(saved[86..96], saved[3..13], "X and Y were linked");
+    assert_eq!((wired.default_dpi_index, wired.shift_dpi_index), (2, 0));
+    assert_eq!(wired.buttons[6], ButtonAction::Mouse { button: 3 });
+}
+
+#[test]
+fn only_what_was_set_and_the_blank_function_bytes_differ_from_the_factory_profile() {
+    let (factory, saved) = (factory_profile(), saved_profile());
+    let known = |i: usize| matches!(i, 3..=12 | 20..=21 | 56..=59 | 86..=95 | 253..=254);
+    for i in (0..SECTOR_SIZE).filter(|&i| saved[i] != factory[i] && !known(i)) {
+        // The last two bytes of a special function (0x90).
+        let slot = i - i % 4;
+        assert!((32..76).contains(&i) && i % 4 >= 2 && saved[slot] == 0x90, "byte {i}");
+        assert_eq!((factory[i], saved[i]), (0, 0xff), "byte {i}");
+    }
+}
+
+#[test]
+fn saving_the_profile_of_logitech_s_software_unchanged_leaves_every_byte_as_it_is() {
+    let before = saved_profile();
+    for wireless in [false, true] {
+        let mut after = before.clone();
+        let settings = ProfileSettings::parse_format10(&before, BUTTONS, wireless).unwrap();
+        settings.apply_format10(&mut after, wireless).unwrap();
+        assert_eq!(after, before, "wireless: {wireless}");
+    }
+}
+
+#[test]
+fn the_slots_of_levels_that_are_not_used_keep_their_bytes() {
+    // Two levels, the other three blank on both axes: made up, nobody has seen such a profile in this format.
+    let mut before = saved_profile();
+    before[7..13].fill(0xff);
+    before[90..96].fill(0xff);
+    before[1] = 0;
+    write_crc(&mut before);
+    let mut settings = ProfileSettings::parse_format10(&before, BUTTONS, false).unwrap();
+    assert_eq!(settings.dpi_levels, [400, 850]);
+    settings.dpi_levels[0] = 1000;
+    let mut after = before.clone();
+    settings.apply_format10(&mut after, false).unwrap();
+    let changed: Vec<usize> = (0..SECTOR_SIZE).filter(|&i| after[i] != before[i]).collect();
+    assert_eq!(changed, [3, 4, 86, 87, 253, 254]);
+}
+
+#[test]
+fn what_would_not_fit_the_format_is_refused_and_leaves_the_sector_alone() {
+    let before = saved_profile();
+    let settings = |buttons| ProfileSettings::parse_format10(&before, buttons, false).unwrap();
+    // The Y axis starts in the 14th button slot.
+    let mut after = before.clone();
+    settings(13).apply_format10(&mut after, false).unwrap();
+    let error = settings(14).apply_format10(&mut after, false).unwrap_err().to_string();
+    assert!(error.contains("14 buttons"), "{error}");
+    // An interval that is no rate of 0x8061.
+    for interval in [0, 3] {
+        let odd = ProfileSettings { report_rate_ms: interval, ..settings(BUTTONS) };
+        let error = odd.apply_format10(&mut after, false).unwrap_err().to_string();
+        assert!(error.contains(&format!("polling interval {interval} ms")), "{error}");
+    }
+    assert_eq!(after, before);
 }
