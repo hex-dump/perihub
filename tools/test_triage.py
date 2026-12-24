@@ -374,6 +374,12 @@ class Confirms(unittest.TestCase):
         report = MOUSE.replace("profile format 2", "profile format 5")
         self.assertEqual(run(mouse_issue(report))["confirm"], {"memory_format": [5, 255]})
 
+    def test_a_mouse_saved_to_in_format_10_with_its_cable_confirms_it_in_255_byte_sectors_only(self):
+        # Issue #490: format 10 is written in 255-byte sectors, and never in 256-byte ones.
+        report = MOUSE.replace("profile format 2", "profile format 10")
+        self.assertEqual(run(mouse_issue(report))["confirm"], {"memory_format": [10, 255]})
+        self.assertNotIn("confirm", run(mouse_issue(report.replace("sectors of 255", "sectors of 256"))))
+
     def test_the_boxes_of_the_form_are_the_ones_the_script_asks_for(self):
         for form in LEGACY_FORMS:
             shows = options(form, "matches")
@@ -404,7 +410,9 @@ class Confirms(unittest.TestCase):
 
     def test_the_memory_rules_are_the_core_s(self):
         source = (ROOT / "crates/perihub-core/src/mouse.rs").read_text()
-        self.assertIn("WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5];", source)
+        self.assertIn("WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5, 10];", source)
+        self.assertIn("(profile_format != FORMAT_10 || sector_size == FORMAT_10_SECTOR_SIZE)", source)
+        self.assertIn("const FORMAT_10_SECTOR_SIZE: u16 = 255;", source)
         self.assertIn("profile::MIN_WRITE_SECTOR_SIZE..=profile::VERIFIED_SECTOR_SIZE", source)
         profile = (ROOT / "crates/perihub-core/src/hidpp/profile.rs").read_text()
         self.assertIn("VERIFIED_SECTOR_SIZE: usize = 256;", profile)

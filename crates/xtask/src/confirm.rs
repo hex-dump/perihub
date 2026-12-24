@@ -16,7 +16,7 @@ use std::fs;
 use std::process::Command;
 
 use perihub_core::confirmed;
-use perihub_core::mouse::{WRITABLE_PROFILE_FORMATS, WRITABLE_SECTOR_SIZES};
+use perihub_core::mouse::{WRITABLE_PROFILE_FORMATS, WRITABLE_SECTOR_SIZES, writable_memory};
 
 use crate::catalog::{self, Device, Source};
 use crate::siterow;
@@ -112,11 +112,9 @@ pub fn check(request: &Request, devices: &[Device], memory_tested: &dyn Fn(u8, u
         }
         Target::Memory { profile_format, sector_size } => {
             let what = format!("profile format {profile_format} in {sector_size}-byte sectors");
-            if !WRITABLE_PROFILE_FORMATS.contains(&profile_format)
-                || !WRITABLE_SECTOR_SIZES.contains(&(sector_size as usize))
-            {
+            if !writable_memory(profile_format, sector_size) {
                 return Err(format!(
-                    "PeriHub does not write {what}: only profile formats {WRITABLE_PROFILE_FORMATS:?} in sectors of {WRITABLE_SECTOR_SIZES:?} bytes"
+                    "PeriHub does not write {what}: only profile formats {WRITABLE_PROFILE_FORMATS:?} in sectors of {WRITABLE_SECTOR_SIZES:?} bytes (format 10 in 255 only)"
                 ));
             }
             if memory_tested(profile_format, sector_size) {
@@ -522,6 +520,9 @@ mod tests {
         // Format 5 (the G502 X PLUS's, issue #149) the same; format 6 is not written.
         assert!(check(&memory(5, 255), &[], &seeded).is_ok());
         assert!(check(&memory(6, 255), &[], &seeded).unwrap_err().contains("does not write"));
+        // Format 10 (issue #490) waits for a tester in 255-byte sectors, and is not written in 256.
+        assert!(check(&memory(10, 255), &[], &seeded).is_ok());
+        assert!(check(&memory(10, 256), &[], &seeded).unwrap_err().contains("does not write"));
         assert!(check(&memory(2, 512), &[], &seeded).unwrap_err().contains("does not write"));
     }
 

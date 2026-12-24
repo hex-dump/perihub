@@ -82,7 +82,7 @@ DEVICE_REQUEST = "https://github.com/hex-dump/perihub/issues/new?template=device
 TESTED_ON = {
     "devices/steelseries-apex-3-tkl.html": "on Windows and on Linux",
     "devices/logitech-g502-hero.html": "on Windows and on Linux",
-    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to a memory format PeriHub cannot write yet.
+    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to format 10, which nobody has saved to yet.
     "devices/logitech-g502-x-wireless.html": "on Windows (nobody has saved to one on Linux yet)",
     "devices/corsair-scimitar-rgb.html": "on Windows (DPI write, restore and timed undo; no reconnect test)",
     "devices/corsair-scimitar-elite-wireless-se.html": "on Windows through its wireless receiver",
@@ -164,6 +164,7 @@ MEMORY_SEEN = {
     (3, 255): "G502 X Wireless",
     (4, 255): "G502 X",
     (5, 255): "G502 X PLUS",
+    (10, 255): "G502 X PLUS with newer firmware",
 }
 
 
@@ -1324,6 +1325,10 @@ def memory_matrix(tested: list) -> str:
     for fmt in writable_formats():
         cells = []
         for size in (255, 256):
+            # Format 10 is written in 255-byte sectors only (writable_memory in mouse.rs).
+            if fmt == 10 and size != 255:
+                cells.append(f'<td class="ro" data-label="{size}-byte sectors"><span class="led ro" aria-hidden="true"></span>Read-only</td>')
+                continue
             seen = MEMORY_SEEN.get((fmt, size))
             note = f"<small>as on the {seen}</small>" if seen else ""
             if (fmt, size) in done:

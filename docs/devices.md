@@ -62,8 +62,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 - **Logitech G502 HERO** (`046d:c08b`): ✅ supported.
 - **Logitech G502 X Wireless** (`046d:c098`): ✅ supported with the USB cable on its tested memory format
   (format 3 in 255-byte sectors, [issue #15](https://github.com/hex-dump/perihub/issues/15)). A firmware
-  update that moves to an untested memory format (such as profile format 10 on newer 44K firmware) stays read-only
-  until that format is added.
+  update can move it to an untested memory format, such as profile format 10 on newer 44K firmware
+  ([issue #125](https://github.com/hex-dump/perihub/issues/125)): it is then 🧪 experimental with the cable and
+  read-only through its receiver, like any other mouse with that format.
 - **Every other mouse below**: the level depends on the format of the mouse's onboard memory,
   which PeriHub reads from the mouse every time it connects. Many models share a format, and the
   same model can change format with a firmware update, so the level is not fixed per model:
@@ -74,6 +75,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md)): you can save at your own risk with the USB cable. Before the first save to that
     mouse PeriHub asks you to tick a **No warranty** box, and each save is undone after 15 seconds
     unless you keep it. Enabling or disabling profiles stays off.
+    Format 10 (a G502 X PLUS or G502 X Wireless with newer firmware,
+    [issue #490](https://github.com/hex-dump/perihub/issues/490)) is one of these in 255-byte sectors only: its
+    factory profile is that of format 5, but nobody has seen a saved one yet.
   - 👁 **any other format**: read-only.
 
   The test report shows the format of your mouse, and one report makes a format tested for every

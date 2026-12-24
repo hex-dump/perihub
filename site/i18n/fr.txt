@@ -731,8 +731,8 @@ Souris par souris, ce qui marche encore sans LGS et ce que PeriHub laisse tel qu
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Ce que la souris garde une fois G HUB parti, et comment PeriHub y enregistre : <a href="%%ROOT%%logitech-onboard-memory.html">la mémoire embarquée des souris Logitech sans G HUB</a> (en anglais).
 
-@1adea279 A format already tested on another mouse
-Un format déjà testé sur une autre souris compte comme pris en charge, comme le format 5 de la G502 X PLUS. Un format que PeriHub sait écrire mais que personne n'a essayé est expérimental, et les formats plus récents restent en lecture seule.
+@bb37542e A format already tested on another mouse
+Un format déjà testé sur une autre souris compte comme pris en charge, comme le format 5 de la G502 X PLUS. Un format que PeriHub sait écrire mais que personne n'a essayé est expérimental, et les autres formats restent en lecture seule.
 
 @929a28d2 Guides
 Guides

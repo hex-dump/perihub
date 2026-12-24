@@ -21,16 +21,30 @@ use crate::hidpp::{
 use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
-/// Profile formats PeriHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
-/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, format 1 (the G502 Proteus Core's,
+/// Profile formats PeriHub writes, with one layout for all of them. Formats 1 to 5 as libratbag and Solaar do:
+/// format 4 (the G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, format 1 (the G502 Proteus Core's,
 /// issue #159) has them where the others do but leaves the LED blocks blank, and format 5 (the G502 X PLUS's,
-/// issue #149) has them where formats 2 to 4 do, with the CRC in the last two bytes
-/// (docs/protocols/logitech-onboard-profiles.md). The others can be read but not written.
-pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5];
+/// issue #149) has them where formats 2 to 4 do, with the CRC in the last two bytes. Format 10 only in some
+/// sectors: see [`writable_memory`], which decides. docs/protocols/logitech-onboard-profiles.md has the details.
+/// The others can be read but not written.
+pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5, 10];
+/// The format of a G502 X PLUS (issue #490) and a G502 X Wireless (issue #125) with newer firmware. Its factory
+/// profile is byte for byte that of format 5, but nobody has seen a profile saved in it.
+const FORMAT_10: u8 = 10;
+/// The only sector size format 10 was seen in, and the only one it is written in.
+const FORMAT_10_SECTOR_SIZE: u16 = 255;
 /// Sector sizes PeriHub writes: 256 bytes, or 255 with the CRC one byte earlier (other mice, and
 /// newer G502 HERO firmware: issue #20).
 pub const WRITABLE_SECTOR_SIZES: std::ops::RangeInclusive<usize> =
     profile::MIN_WRITE_SECTOR_SIZE..=profile::VERIFIED_SECTOR_SIZE;
+
+/// Whether PeriHub can write a memory with this profile format and sector size.
+pub fn writable_memory(profile_format: u8, sector_size: u16) -> bool {
+    WRITABLE_PROFILE_FORMATS.contains(&profile_format)
+        && WRITABLE_SECTOR_SIZES.contains(&(sector_size as usize))
+        && (profile_format != FORMAT_10 || sector_size == FORMAT_10_SECTOR_SIZE)
+}
+
 /// Whether a memory format (profile format, sector size) was saved to on a real mouse, with its USB
 /// cable: the table is `confirmed::MEMORY`, where `cargo xtask confirm` adds the formats testers
 /// confirm. The memory format decides how a save is laid out, not the model.
@@ -43,8 +57,8 @@ fn tested_memory(profile_format: u8, sector_size: u16) -> bool {
 /// to on a real mouse. It is a fixed set and not [`confirmed::MEMORY`]: every confirmation made by
 /// `cargo xtask confirm` (the bot's, too) adds a format to that table, and a test that said "nobody has saved to
 /// this format" or expected a mouse to be experimental would fail the day somebody did. A test that needs a format
-/// nobody saved to takes one that is not here (format 4 in 256-byte sectors, format 2 in 255, format 1 in 256), and
-/// stays right whatever is confirmed; the table itself is checked in `confirmed.rs`.
+/// nobody saved to takes one that is not here (format 4 in 256-byte sectors, format 2 in 255, format 1 in 256,
+/// format 10 in 255), and stays right whatever is confirmed; the table itself is checked in `confirmed.rs`.
 #[cfg(test)]
 const TESTED_MEMORY_FOR_TESTS: &[(u8, u16)] = &[(2, 256), (3, 255), (4, 255), (5, 255)];
 
@@ -345,7 +359,8 @@ impl Support {
 }
 
 /// What PeriHub does with a mouse, from the memory format it reports:
-/// - a tested memory (see [`tested_memory`]), or a model tested as a whole: supported;
+/// - a tested memory (see [`tested_memory`]), or a model tested as a whole (not in format 10, which came to the
+///   G502 X Wireless with a firmware newer than the one that was tested): supported;
 /// - another memory PeriHub can write: experimental saves, if `untested_saves` (the interface asks
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
@@ -359,9 +374,9 @@ impl Support {
 /// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
 /// none, not even a profile switch.
 pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_saves: bool) -> Support {
-    let known = WRITABLE_PROFILE_FORMATS.contains(&onboard.profile_format)
-        && WRITABLE_SECTOR_SIZES.contains(&(onboard.sector_size as usize));
-    let tested = known && (model.verified || tested_memory(onboard.profile_format, onboard.sector_size));
+    let known = writable_memory(onboard.profile_format, onboard.sector_size);
+    let model_tested = model.verified && onboard.profile_format != FORMAT_10;
+    let tested = known && (model_tested || tested_memory(onboard.profile_format, onboard.sector_size));
     let writable = known && if radio { tested && untested_saves } else { tested || untested_saves };
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
 }
@@ -734,7 +749,7 @@ impl MouseTask {
                 && confirmed::lightspeed_confirmation(LOGITECH_VENDOR, model.product_id).is_some(),
             link: None,
             host_mode: false,
-            switches_back: model.verified && support.writable_format,
+            switches_back: model.verified && support.tested,
             firmware,
             dpi,
             report_rates_ms,
@@ -778,9 +793,9 @@ impl MouseTask {
     }
 
     /// The reads of mice with the extended features, and the profiles of memory format 7 as lines
-    /// for the test report. On an unknown/unwritable memory format, also reads profile 1 and
-    /// factory profile 1 once (read-only) so its layout lands in the test report transcript. Nothing
-    /// is written.
+    /// for the test report. On an unknown/unwritable memory format, and on format 10 until somebody saved to it,
+    /// also reads profile 1 and factory profile 1 once (read-only) so its layout lands in the test report
+    /// transcript. Nothing is written.
     fn read_extended(&mut self) -> Result<()> {
         let mut reads = ExtendedReads::read(&mut self.dev)?;
         let (buttons, format) = (self.info.onboard.button_count as usize, self.info.onboard.profile_format);
@@ -796,7 +811,9 @@ impl MouseTask {
                     Err(error) => reads.errors.push(format!("profile {number}: {error}")),
                 }
             }
-        } else if !self.info.writable_format && self.sector_size() >= 16 {
+        } else if (!self.info.writable_format || (format == FORMAT_10 && !self.info.verified))
+            && self.sector_size() >= 16
+        {
             let size = self.sector_size();
             let user_sector = !self.factory_memory() && self.profile_count() >= 1;
             let rom_sector = self.info.onboard.rom_profile_count >= 1;
@@ -814,6 +831,13 @@ impl MouseTask {
             if rom_sector {
                 read_opt(ROM_SECTOR_BASE + 1)?;
             }
+        }
+        // A profile holds its polling interval in milliseconds. A mouse without 0x8060 gives its rates through 0x8061
+        // only (the G502 X PLUS of issue #490): those of the cable that are whole milliseconds, so that a profile of
+        // a format PeriHub writes can be saved.
+        if self.info.report_rates_ms.is_empty() && self.info.writable_format {
+            let wired = reads.rates_wired_hz.iter().filter(|&&hz| (1..=1000).contains(&hz));
+            self.info.report_rates_ms = wired.rev().map(|hz| (1000 / hz) as u8).collect();
         }
         self.info.extended = (!reads.is_empty()).then_some(reads);
         Ok(())
@@ -1547,9 +1571,11 @@ impl MouseTask {
         } else {
             self.read_profile_sector(number).map_err(|e| save_read_error(e, "reading the destination profile"))?
         };
-        if !self.model.verified {
+        // Not on a model tested as a whole, unless its firmware moved to a memory nobody has saved to.
+        if !(self.model.verified && self.info.verified) {
             self.check_led_slots(&sector, settings)?;
         }
+        self.check_listed_dpi(&sector, settings)?;
         let mut settings = settings.clone();
         let macro_sectors =
             self.place_macros(&mut settings).map_err(|e| save_read_error(e, "reading profiles and macros"))?;
@@ -1706,6 +1732,20 @@ impl MouseTask {
             return Err(Error::Invalid("this mouse has no such LED zone".into()));
         }
         Ok(())
+    }
+
+    /// On a mouse that gives its DPI values as a list (no single step), a level must be one of them, or one the
+    /// profile already holds.
+    fn check_listed_dpi(&self, sector: &[u8], settings: &ProfileSettings) -> Result<()> {
+        let listed = &self.info.dpi.list;
+        if listed.is_empty() {
+            return Ok(());
+        }
+        let current = ProfileSettings::parse(sector, self.info.onboard.button_count as usize)?.dpi_levels;
+        match settings.dpi_levels.iter().find(|&dpi| !listed.contains(dpi) && !current.contains(dpi)) {
+            Some(dpi) => Err(Error::Invalid(format!("{dpi} DPI is not one of the values this mouse offers"))),
+            None => Ok(()),
+        }
     }
 
     /// Puts back the memory saved before the last write: the "Keep these changes?" countdown on an
@@ -2168,19 +2208,47 @@ mod tests {
         assert_eq!(support(g403, &format_5, true, true), over_radio, "through a receiver");
 
         // Memories PeriHub cannot write.
-        for format in [0, 6, 7, 10] {
+        for format in [0, 6, 7, 11] {
             let other = OnboardInfo { profile_format: format, ..g502.clone() };
             assert_eq!(support(g403, &other, false, true), unknown, "profile format {format}");
         }
         // Even a model tested on its original format becomes read-only once firmware moves to an unknown format.
         let g502_x = model_of(G502_X_WIRELESS);
-        let format_10 = OnboardInfo { profile_format: 10, sector_size: 255, ..g502.clone() };
-        assert_eq!(support(g502_x, &format_10, false, true), unknown);
-        assert_eq!(support(g502_x, &format_10, true, true), unknown);
+        let format_11 = OnboardInfo { profile_format: 11, sector_size: 255, ..g502.clone() };
+        assert_eq!(support(g502_x, &format_11, false, true), unknown);
+        assert_eq!(support(g502_x, &format_11, true, true), unknown);
         for size in [240, 512] {
             let other = OnboardInfo { sector_size: size, ..g502.clone() };
             assert_eq!(support(g403, &other, false, true), unknown, "{size}-byte sectors");
         }
+    }
+
+    /// Format 10 (the G502 X PLUS of issue #490, the G502 X Wireless of issue #125), whose factory profile is that of
+    /// format 5: experimental with the cable, read-only through a receiver, and only in 255-byte sectors.
+    #[test]
+    fn format_10_is_experimental_with_the_cable_and_only_in_255_byte_sectors() {
+        let (_, g502) = g502_memory();
+        let format_10 = OnboardInfo { profile_format: 10, sector_size: 255, ..g502.clone() };
+        let experimental = Support { tested: false, experimental: true, writable: true, writable_format: true };
+        let read_only = Support { tested: false, experimental: false, writable: false, writable_format: true };
+        // The G502 X Wireless was tested as a whole with its older firmware: that says nothing about this format.
+        for model in [G502_X_PLUS, G502_X_WIRELESS].map(model_of) {
+            assert_eq!(support(model, &format_10, false, true), experimental, "{}", model.name);
+            assert_eq!(support(model, &format_10, false, false), read_only, "{}: the command line", model.name);
+            assert_eq!(support(model, &format_10, true, true), read_only, "{}: through a receiver", model.name);
+            assert_eq!(support(model, &format_10, true, false), read_only, "{}", model.name);
+            assert_eq!(bluetooth_support(model, &format_10, true), read_only, "{}", model.name);
+            // 256-byte sectors were never seen in this format: not written on any connection.
+            let other_size = OnboardInfo { sector_size: 256, ..format_10.clone() };
+            for (radio, untested_saves) in [(false, true), (false, false), (true, true)] {
+                let support = support(model, &other_size, radio, untested_saves);
+                assert_eq!(support, Support { writable_format: false, ..read_only }, "{}", model.name);
+            }
+        }
+        assert!(writable_memory(10, 255) && !writable_memory(10, 256) && !writable_memory(10, 254));
+        // The other formats are written in both sizes, as before.
+        assert!((1..=5).all(|format| writable_memory(format, 255) && writable_memory(format, 256)));
+        assert!([0, 6, 7, 8, 9, 11].iter().all(|&format| !writable_memory(format, 255)));
     }
 
     #[test]
@@ -3115,6 +3183,202 @@ mod tests {
         assert!(task.pending_undo_path().exists(), "the 15-second undo is armed through a receiver");
         task.undo_last_write().unwrap();
         assert_eq!(sim.lock().unwrap().user, before, "the backup goes back");
+        forget_test_files();
+    }
+
+    /// The features of the G502 X PLUS of issue #490 that PeriHub uses: 0x2202 and 0x8061, not 0x2201 and 0x8060.
+    const G502_X_PLUS_490: &[u16] = &[
+        feature::ROOT,
+        feature::FEATURE_SET,
+        feature::DEVICE_INFO,
+        feature::DEVICE_NAME,
+        feature::EXTENDED_DPI,
+        feature::RGB_EFFECTS,
+        feature::ONBOARD_PROFILES,
+        feature::EXTENDED_REPORT_RATE,
+    ];
+
+    /// Factory profile 1 of the G502 X PLUS of issue #490, from its transcript.
+    fn factory_profile_490() -> Vec<u8> {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/transcripts/logitech-g502-x-plus-format10-receiver.json"
+        );
+        let transcript = crate::replay::Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let mut sector = vec![0; 255];
+        for pair in transcript.events.windows(2) {
+            let (sent, got) = (pair[0].bytes().unwrap(), pair[1].bytes().unwrap());
+            // 0x8100 is at index 0x0C: function 5 reads 16 bytes of sector 0x0101.
+            if sent[2..6] == [0x0C, 0x5B, 0x01, 0x01] {
+                let offset = u16::from_be_bytes([sent[6], sent[7]]) as usize;
+                sector[offset..offset + 16].copy_from_slice(&got[4..20]);
+            }
+        }
+        sector
+    }
+
+    /// The mouse of issue #490 with nothing saved to it: format 10, 255-byte sectors, a blank memory and its real
+    /// factory profile 1. The rest of its factory memory was not read: profile 2 is made up as a copy of 1.
+    fn format_10() -> Sim {
+        let factory = factory_profile_490();
+        let (_, onboard) = g502_memory();
+        let onboard = OnboardInfo { profile_format: 10, sector_size: 255, rom_profile_count: 2, ..onboard };
+        let mut sim = Sim::new(vec![factory.clone(); 16], onboard).blank();
+        sim.rom.insert(ROM_SECTOR_BASE + 1, factory.clone());
+        sim.rom.insert(ROM_SECTOR_BASE + 2, factory);
+        sim.features = G502_X_PLUS_490;
+        // The answers of the report: 100 to 44000 DPI in 957 values on both axes, 125 to 1000 Hz, one 0x8071 zone.
+        sim.dpi_axes = vec![0, 0x05, 0x0D];
+        sim.dpi_list = vec![
+            0x00, 0x64, 0xE0, 0x01, 0x00, 0xC8, 0xE0, 0x02, 0x01, 0xF4, 0xE0, 0x05, 0x03, 0xE8, 0xE0, 0x0A, 0x07, 0xD0,
+            0xE0, 0x14, 0x13, 0x88, 0xE0, 0x32, 0x27, 0x10, 0xE0, 0x64, 0x4E, 0x20, 0xE0, 0x7D, 0x7D, 0x00, 0xE0, 0xC8,
+            0xAB, 0xE0, 0x00, 0x00,
+        ];
+        sim.dpi_now = vec![0, 0x06, 0x40, 0x06, 0x40, 0x06, 0x40, 0xFF, 0xFF, 0];
+        sim.rate_masks = [0x0F, 0x0F];
+        sim.rate_in_use = [3, 3];
+        sim.rgb_info = vec![0xFF, 0x00, 0x01, 0x00, 0x33, 0x00, 0x04, 0x05];
+        sim.rgb_zones = vec![vec![0x00, 0x00, 0x00, 0x01, 0x04, 0x01]];
+        sim.rgb_effects = vec![vec![
+            vec![0x00, 0x00, 0x00, 0x00],
+            vec![0x00, 0x01, 0x00, 0x01],
+            vec![0x00, 0x02, 0x00, 0x0A, 0xC0, 0x01, 0x1E, 0x0B],
+            vec![0x00, 0x03, 0x00, 0x03, 0xC0, 0x05, 0x03, 0xE0],
+        ]];
+        sim
+    }
+
+    /// The same mouse once Logitech's software saved to it. The list is the one the G502 X Wireless of issue #125 had
+    /// in format 10, byte for byte. Nobody has seen a profile saved in format 10: these are the factory profile with
+    /// a CRC, as profile 1 of the format 5 mouse of issue #149 was.
+    fn format_10_with_a_list() -> Sim {
+        let mut sim = format_10();
+        let mut list = vec![0xFF; 255];
+        for n in 1..=5u8 {
+            let at = 4 * (n as usize - 1);
+            list[at..at + 4].copy_from_slice(&[0x00, n, (n == 1) as u8, 0xFF]);
+        }
+        list[253..].copy_from_slice(&[0x40, 0x37]);
+        assert!(profile::crc_is_valid(&list), "the CRC of issue #125");
+        sim.user[0] = list;
+        for n in 1..=5 {
+            sim.user[n] = sim.factory(1);
+        }
+        sim.active = [0, 1];
+        sim
+    }
+
+    #[test]
+    fn a_mouse_with_profile_format_10_is_saved_to_as_an_experimental_feature_and_undone() {
+        // Both mice seen with this format: the G502 X Wireless is a model tested as a whole, with an older format.
+        for product_id in [G502_X_PLUS, G502_X_WIRELESS] {
+            let (mut task, sim) = open_sim(format_10_with_a_list(), product_id, true);
+            assert!(task.info.writable && task.info.writable_format && task.info.experimental);
+            assert!(!task.info.verified && !task.info.receiver_confirmed && !task.info.switches_back);
+            // Its values come through 0x2202 and 0x8061.
+            assert_eq!((task.info.dpi.min, task.info.dpi.max, task.info.dpi.list.len()), (100, 44000, 957));
+            assert_eq!(task.info.report_rates_ms, [1, 2, 4, 8]);
+
+            let before = sim.lock().unwrap().user.clone();
+            let state = task.state().unwrap();
+            assert_eq!(state.profile_list, ProfileList::Own);
+            assert_eq!(
+                state.profiles.iter().map(|p| p.enabled).collect::<Vec<_>>(),
+                [true, false, false, false, false]
+            );
+            assert_eq!(state.profiles[0].settings.dpi_levels, [800, 1200, 1600, 2400, 3200]);
+
+            let mut settings = state.profiles[0].settings.clone();
+            settings.dpi_levels[4] = 44000;
+            settings.report_rate_ms = 2;
+            let saved = task.save_profile(1, &settings).unwrap();
+            assert_eq!(saved.profiles[0].settings, settings, "read back");
+            assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+            {
+                let mouse = sim.lock().unwrap();
+                assert_eq!(mouse.written, [1], "the profile only: the list is never written");
+                // The polling interval, level 5 (little-endian, as in format 5) and the CRC. The LED blocks (0x0F and
+                // 0x10), byte 252 and the rest stay as they were.
+                let changed: Vec<usize> = (0..255).filter(|&i| mouse.user[1][i] != before[1][i]).collect();
+                assert_eq!(changed, [0, 11, 12, 253, 254]);
+                assert_eq!(mouse.user[1][11..13], 44000u16.to_le_bytes());
+                assert_eq!(mouse.user[1][208..253], factory_profile_490()[208..253]);
+                assert!(profile::crc_is_valid(&mouse.user[1]));
+            }
+            task.undo_last_write().unwrap();
+            assert_eq!(sim.lock().unwrap().user, before, "every sector is back");
+            assert!(!task.pending_undo_path().exists());
+            forget_test_files();
+        }
+    }
+
+    #[test]
+    fn a_mouse_with_profile_format_10_is_saved_only_values_it_offers() {
+        let (mut task, sim) = open_sim(format_10_with_a_list(), G502_X_WIRELESS, true);
+        let current = task.state().unwrap().profiles[0].settings.clone();
+        // 10050 is between two values of the list (steps of 100 there); 44200 is past its end.
+        for (dpi, why) in [(10050, "not one of the values this mouse offers"), (44200, "outside the 100–44000 range")]
+        {
+            let mut settings = current.clone();
+            settings.dpi_levels[0] = dpi;
+            let error = task.save_profile(1, &settings).unwrap_err().to_string();
+            assert!(error.contains(why), "{error}");
+        }
+        // Neither LED block of the profile is known to be the mouse's light, on a model tested with another format too.
+        let mut settings = current.clone();
+        settings.leds[0] = LedEffect::Off;
+        assert!(task.save_profile(1, &settings).unwrap_err().to_string().contains("no such LED zone"));
+        // The list is left alone.
+        assert!(task.set_profile_enabled(2, true).is_err());
+        assert!(sim.lock().unwrap().written.is_empty());
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_mouse_with_profile_format_10_and_nothing_saved_to_it_is_not_written_at_all() {
+        // The mouse of issue #490, with its cable: the save is refused before anything is written, and says what to do.
+        let (mut task, sim) = open_sim(format_10(), G502_X_PLUS, true);
+        assert!(task.info.writable && task.info.experimental);
+        let before = sim.lock().unwrap().user.clone();
+        assert_eq!(before[0], [0xFF; 255]);
+        let state = task.state().unwrap();
+        assert_eq!(state.profile_list, ProfileList::Factory);
+        let mut settings = state.profiles[0].settings.clone();
+        settings.dpi_levels[0] = 900;
+        assert_eq!(
+            task.save_profile(1, &settings).unwrap_err().to_string(),
+            "invalid value: nothing was saved: this mouse has never had profiles saved to its memory and uses its \
+             factory ones. PeriHub creates that first profile list only on mice whose memory format has been tested: \
+             save a profile once with Logitech G HUB (or Onboard Memory Manager), then try again"
+        );
+        assert!(task.set_profile_enabled(1, true).is_err());
+        // Factory settings: the mouse uses them already, so nothing is sent.
+        assert_eq!(task.restore_factory_profile(1).unwrap().profile_list, ProfileList::Factory);
+        let mouse = sim.lock().unwrap();
+        assert!(mouse.written.is_empty() && mouse.selected.is_empty() && mouse.writing.is_none());
+        assert_eq!(mouse.user, before);
+        drop(mouse);
+        assert!(!task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_mouse_with_profile_format_10_is_only_read_through_a_receiver_or_from_the_command_line() {
+        for product_id in [G502_X_PLUS, G502_X_WIRELESS] {
+            for (untested_saves, receiver) in [(true, true), (false, true), (false, false)] {
+                let (mut task, sim) = open_sim_through(format_10_with_a_list(), product_id, untested_saves, receiver);
+                assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
+                assert!(!task.info.verified && !task.info.receiver_confirmed && !task.info.switches_back);
+                // Profile 1 and factory profile 1 go in the test report: nobody has seen a saved one yet.
+                let reads = |address: &str| task.info.transcript.contains(&format!("5b {address}"));
+                assert!(reads("00 01") && reads("01 01"));
+                let settings = task.state().unwrap().profiles[0].settings.clone();
+                assert!(task.save_profile(1, &settings).is_err());
+                assert!(task.set_active_profile(1).is_err());
+                let mouse = sim.lock().unwrap();
+                assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+            }
+        }
         forget_test_files();
     }
 
@@ -5040,7 +5304,7 @@ mod tests {
     fn a_known_model_with_an_unknown_memory_format_stays_read_only_and_records_profile_one() {
         let (memory, onboard) = g502_memory();
         let onboard = OnboardInfo { rom_profile_count: 2, ..onboard };
-        let mut sim = Sim::new(memory, onboard).resized(255, 10);
+        let mut sim = Sim::new(memory, onboard).resized(255, 11);
         sim.features = PRO_FEATURES;
         let (mut task, sim) = open_sim(sim, G502_X_WIRELESS, true);
         assert!(!task.info.verified);

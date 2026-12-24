@@ -27,6 +27,8 @@
   const MAX_LEVELS = 5;
 
   const snap = (value: number) => {
+    // Values that are not evenly spaced come as a list: the nearest one.
+    if (caps.list.length) return caps.list.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best));
     const step = caps.step || 1;
     const snapped = Math.round((value - caps.min) / step) * step + caps.min;
     return Math.min(caps.max, Math.max(caps.min, snapped));
@@ -65,7 +67,7 @@
   <section class="section">
     <div class="section-head">
       <h2><Term term="dpi">{t("mouse.perf.dpiLevels")}</Term></h2>
-      <span class="muted small mono">{t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step })}</span>
+      <span class="muted small mono">{caps.step ? t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step }) : `${caps.min}–${caps.max} DPI`}</span>
     </div>
     <p class="muted small section-desc">
       {t("mouse.perf.desc")}

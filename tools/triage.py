@@ -862,9 +862,10 @@ SAVING_MOUSE = (
     "A change I saved took effect on the device",
     "It was still there after unplugging the device and plugging it back in",
 )
-# What mouse.rs writes: profile formats 1 to 5, in 255- or 256-byte sectors.
-WRITABLE_FORMATS = (1, 2, 3, 4, 5)
+# What mouse.rs writes: profile formats 1 to 5 in 255- or 256-byte sectors, and format 10 in 255-byte ones.
+WRITABLE_FORMATS = (1, 2, 3, 4, 5, 10)
 WRITABLE_SECTORS = (255, 256)
+FORMAT_10_SECTORS = (255,)
 CHANGES_OK = ("Changes: available (experimental)", "Changes: off (read-only)")
 TRANSCRIPT = "Transcript (every request and answer"
 # The lines of the log of writes: the header counts the writes PeriHub refused (read-only mode), not a problem.
@@ -898,6 +899,12 @@ def app_report(answers: dict[str, str]) -> list[str] | None:
         end = next((i for i, line in enumerate(lines) if line.startswith(WRITES_HEADER)), len(lines) - 1)
         return lines[: end + 1]
     return None
+
+
+def writable_memory(profile_format: int, sector_size: int) -> bool:
+    """Whether PeriHub writes this memory: writable_memory in perihub-core's mouse.rs."""
+    sectors = FORMAT_10_SECTORS if profile_format == 10 else WRITABLE_SECTORS
+    return profile_format in WRITABLE_FORMATS and sector_size in sectors
 
 
 def tested_memory_formats(source: str) -> set[tuple[int, int]]:
@@ -1148,7 +1155,7 @@ def diagnose_mouse(
         reasons.append(_reason("missing_memory_line", "Mouse report has no valid 'Memory:' line.", usb=uid))
     else:
         fmt = (int(memory.group(1)), int(memory.group(2)))
-        if fmt in tested or fmt[0] not in WRITABLE_FORMATS or fmt[1] not in WRITABLE_SECTORS:
+        if fmt in tested or not writable_memory(*fmt):
             reasons.append(
                 _reason(
                     "unwritable_or_tested_format",
