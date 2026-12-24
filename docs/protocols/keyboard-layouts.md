@@ -30,6 +30,12 @@ Property `0x41`, read with the usual get property command (`0x02`, see `corsair-
 ckb-next reads it when it opens a Bragi keyboard and warns about any other value. A keyboard that does not answer it
 shows its layout as not read; nothing else changes.
 
+### Corsair (older protocol)
+
+Byte 23 of the identification (`0e 01`, see `corsair-legacy.md`), on the K70 RGB MK.2: the Bragi values minus one, so 0 ANSI,
+1 ISO, 2 ABNT, 3 JIS, and 4 Dubeolsik, the Korean keyboard, which PeriHub does not draw (ckb-next and OpenRGB; the first four
+also in the recordings of corsair-protocol). ckb-next says that the K55 RGB cannot report it, so it is not read there.
+
 ### Razer
 
 Class `00`, command `86`, size `02`, no arguments, transaction id `ff` (OpenRazer, `kbd_layout`, which it
@@ -120,8 +126,10 @@ Latin American layouts are not drawn yet.
 ## Sources
 
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only): `BRAGI_HWLAYOUT` (`0x41`) and the layout
-  numbers.
-- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Corsair layout values 1 to 4, and how
+  numbers, and the layout byte of the older protocol.
+- [corsair-protocol](https://github.com/ckb-next/corsair-protocol) (CC BY-SA 4.0): recordings with that byte.
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the Corsair layout values 1 to 4, those of the
+  older protocol, and how
   it reads Logitech's `0x4540` (its code table is not used).
 - [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): command `00 86` and its region codes.
 - [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): how it reads `0x4540` (its code table is not used).

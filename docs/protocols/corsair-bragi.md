@@ -210,7 +210,7 @@ K70 CORE). The 15-second confirmation gives the keyboard back without any key or
 | K100 AIR WIRELESS | `1bab` | 1024 | 137 | OpenLinkHub |
 | MAKR 75 | `2b04` | 512 | 137 | OpenLinkHub |
 
-Older Corsair keyboards (K70 RGB MK.2, K95 RGB PLATINUM, K65 RGB, K68 and others) speak an older protocol, not this one, and are not recognized.
+Older Corsair keyboards (K95 RGB PLATINUM, K65 RGB, K68 and others) speak an older protocol, not this one, and are not recognized, except the K55 RGB and the K70 RGB MK.2 ([corsair-legacy.md](corsair-legacy.md)).
 
 ### Keyboards on resource `0x22`
 

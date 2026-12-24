@@ -2,8 +2,8 @@
 
 Keyboards on an EVision controller, sold under many brands (Redragon, Glorious, Ajazz, Tecware, Cosmic Byte, Surmen…).
 Their lighting, key assignments and macros are configured through one vendor HID collection, usage page `ff1c`, on
-USB interface 1. **On Linux PeriHub does not open them** (see "Linux" below); on Windows the collection is a device
-of its own. PeriHub reads every listed id, and on three ids it changes, as an experimental feature, everything the
+USB interface 1 (interface 2 on a Redragon K708 Pro on its cable). **On Linux PeriHub does not open them** (see "Linux"
+below); on Windows the collection is a device of its own. PeriHub reads every listed id, and on three ids it changes, as an experimental feature, everything the
 sources document: the lighting header, the colours per key and the key table.
 
 ## Sources, in PeriHub's own words
@@ -43,6 +43,8 @@ that other firmware on that id uses other usage pages. PeriHub opens only the co
 ## Transport
 
 - USB interface 1, usage page `ff1c` (usage `92` on the Surmen V400, from its device request), report number `04`.
+  The captures of a Redragon K708 Pro on its cable put the requests on interface 2 ([redragon-k708.md](redragon-k708.md)).
+  PeriHub picks the collection by its usage page, whatever the interface.
   Output and input reports are 64 bytes **including** the report number: 63 bytes after it.
 - A request is sent as an output report, and the keyboard answers with an input report of the same size.
   Every program that has the collection open receives every answer: a request must flush what is waiting first and
@@ -103,6 +105,9 @@ The lighting header (8 bytes, both layouts):
 Modes: 1 wave (short), 2 wave (long), 3 colour wheel, 4 spectrum cycle, 5 breathing, 6 static, 7 reactive,
 8 reactive ripple, 9 reactive line, 10 starlight (fast), 11 blooming, 12 vertical rainbow wave, 13 hurricane,
 14 accumulate, 15 starlight (slow), 16 visor, 17 surmount, 18 circular rainbow wave, 20 custom (per-key colours).
+A Redragon K708 Pro numbers its modes otherwise, and its brightness goes from 0 to 5 in steps of 20 %: see "Seen on a
+keyboard" below.
+
 OpenRGB's older controller offers all of them except 15 and 17; OpenEVision offers all of them on `320f:505b`, 15 and
 17 included, and writes them like the others. "Surmount" takes its colour from a separate parameter instead of the RGB
 bytes: OpenRGB names it at offset `11` with the values 1 to 4 (red, yellow, green, blue) for the older controller,
@@ -201,14 +206,20 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   another maker's id; OpenRGB gives it its own key layout, the same controller and reads). PeriHub only reads them.
 
 Not in OpenRGB's lists: `320f:511b`, a Redragon K708 Pro on its cable, and `320f:511c`, its 2.4 GHz dongle. They are
-here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard").
+here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard"). PeriHub shows them as
+Redragon K708 Pro, on its cable and through its receiver.
 
 ## What PeriHub does
 
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
   on the layout 2 ids (`320f:5041`, `5055`, `50f6`, `511b`, `511c` and `3299:0012`) the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
-  (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason.
+  (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason. Where PeriHub
+  does not change the speed, it shows it as the number read.
+- On a Redragon K708 Pro (`320f:511b`, `320f:511c`), from [redragon-k708.md](redragon-k708.md): the mode names are its
+  app's, for the six numbers that were captured (`01` Normal, `02` Breath, `03` Spectrum, `05` Rain, `0a` Corrugated,
+  `13` Custom). Any other number is shown with no name and is not taken for a wrong answer. Brightness 5 is 100 % (2
+  is 40 %), and a lower speed number is faster.
 - On `320f:505b`, `320f:5000` and `320f:5064` only, at every reading: the header, the key table (seven reads from `c0`) and the
   colours per key (seven reads of command `10` from 0, 378 bytes). A keyboard that does not answer the colours, or
   refuses them, is not asked for them again while it stays connected, and the page says why.
@@ -264,29 +275,39 @@ tester, with their own fork of PeriHub; read only, the answers are in
 - capabilities (`03`): `aa 55 00 00 03 80 18`, so a key map of 128 and 24 blocks (3072 bytes) of macro memory, as OpenRGB
   names those bytes;
 - the profile in use (`05`, 1 byte at `00`): 0;
-- its header (`05`, 8 bytes at `01`): `0a 05 03 00 01 ff ff ff`, that is mode 10 (starlight, fast), brightness 5, speed 3,
-  direction 0, random colour 1, colour #ffffff. The tester confirmed the brightness PeriHub shows for it, 100 %; the
-  other values were not asked about.
+- its header (`05`, 8 bytes at `01`): `0a 05 03 00 01 ff ff ff`, that is mode 10 (Corrugated on this keyboard),
+  brightness 5, speed 3, direction 0, random colour 1, colour #ffffff. The tester confirmed the brightness PeriHub shows
+  for it, 100 %; the other values were not asked about. Later (issue #456, PeriHub 0.18.0, on the cable) the tester set
+  Corrugated, brightness at its maximum, speed 3 and multicolour in Redragon's software, and the read matched.
 
 The second reading in #424 has no such answers. An input report `04 0a 00 ff 07` was already waiting: the checksum and
 the size of a capabilities read, with `ff` where the command should be. The capabilities read sent after it got
-nothing. What `ff` means there is not known (the keyboard may have been asleep or out of reach, but nothing in the report
-says so). PeriHub does not take it for an answer, and shows "no answer yet" with no lighting until a read is answered.
-The "mode 254" in that report is not from the keyboard: it is a number the tester's fork uses for "the lighting could
-not be read".
+nothing. The "mode 254" in that report is not from the keyboard: it is a number the tester's fork uses for "the
+lighting could not be read". The same report came back to the same tester through the dongle while the keyboard was on
+its cable (issue #456), and it is all the receiver answered in the captures of [redragon-k708.md](redragon-k708.md),
+made with the keyboard on its cable. So `ff` seems to say that the receiver does not reach the keyboard; whether it is
+also sent when the keyboard is asleep or off is not known. PeriHub does not take it for the keyboard's answer: on
+`320f:511c`, when the capabilities read gets nothing else and this report came, or was waiting, the page says that the
+receiver answered and the keyboard did not, possibly because it is on its cable. No lighting is shown until a read is
+answered.
 
 The same keyboard on its cable, `320f:511b` (issue #456, same tester and fork, on Windows, read only,
 `crates/perihub-core/tests/fixtures/transcripts/evision-511b-k708-pro.json`): the same collection, and the same three
-requests with byte for byte the same answers. The report does not name the interface; PeriHub opens interface 1, as on
-the other ids, and finds nothing if the collection is elsewhere.
+requests with byte for byte the same answers. The report does not name the interface; the captures of
+[redragon-k708.md](redragon-k708.md) put the app's requests on interface 2, and PeriHub finds the collection by its
+usage page, `ff1c`. The interface of the dongle's collection is not known.
 
 The owner says (issue #429) that it is an 81-key 75% board with a knob and a small screen, ANSI. PeriHub draws it as
-75% from its two ids; the shape (ANSI, ISO) is not something PeriHub reads from this keyboard, so it follows the
+75% from its name; the shape (ANSI, ISO) is not something PeriHub reads from this keyboard, so it follows the
 system's layout until the user picks one.
 
-Not known about this keyboard: whether the profile and header change when
-its lighting is changed, whether the key table and the colours per key can be read (neither was asked), and whether
-the keyboard or the dongle answers a write.
+What the maker's app does with this keyboard on its cable, the writes included, is in
+[redragon-k708.md](redragon-k708.md), from a contributor's USB captures: the 49-byte lighting and settings table (`05`,
+`06`; the header above is its bytes 1 to 8), the key table (`07`, `09`), the colours per key (`0b`), a macro (`15`),
+the battery (`1a`), the key-to-LED table (`1b`) and the screen image (`23`, `21`). PeriHub sends this keyboard only the
+reads of `03` and `05` listed above. Still not known: the numbers of the other 16 modes, whether the byte at offset 0 is the profile in use
+(it stayed 0 after the app switched to its second profile), and whether the dongle relays anything to the keyboard or
+answers a write.
 
 [Redragon-K708-signalrgb-plugin](https://github.com/Hamza-ELAKLY/Redragon-K708-signalrgb-plugin) (commit bc0ce62) drives
 the colours per key of this keyboard. Its author found which LED is under each key by lighting them on a K708AK, but
@@ -349,8 +370,9 @@ software from a tester's keyboard, see `docs/captures.md`):
 
 ## Linux
 
-Interface 1 holds, besides the vendor collection, a keyboard (`0001/0006`), a mouse (`0001/0002`), a system-control
-(`0001/0080`) and a consumer-control (`000c/0001`) collection, as the Surmen V400's device request shows. On Linux there
+A Redragon K708 Pro on its cable has the collection on interface 2; what else that interface carries has not been looked
+at, so it stays closed like the others. On the Surmen V400, interface 1 holds, besides the vendor collection, a keyboard (`0001/0006`), a mouse (`0001/0002`), a system-control
+(`0001/0080`) and a consumer-control (`000c/0001`) collection, as its device request shows. On Linux there
 is one hidraw node per **interface**, not per collection, so opening the node for the vendor collection also gives
 access to what is typed. A udev rule that opened it would let any program running as the user read the typing, so, as
 for most Razer keyboards, **the udev rule does not open these keyboards, and PeriHub does not open them on Linux**.

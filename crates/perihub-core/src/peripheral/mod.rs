@@ -87,7 +87,7 @@ pub enum Protocol {
     Asus(asus::Params),
     AttackShark,
     CoolerMaster(coolermaster::Params),
-    CorsairLegacy,
+    CorsairLegacy(corsair_legacy::Params),
     CorsairLegacyMouse(corsair_legacy_mouse::Params),
     Evga(evga::Params),
     Evision(evision::Params),
@@ -658,10 +658,16 @@ impl Io {
 
     /// Drops the input reports left waiting.
     pub fn drain(&mut self) {
+        self.drain_seeing(|_| ());
+    }
+
+    /// Like [`Io::drain`], and gives each report it drops to `seen`.
+    pub fn drain_seeing(&mut self, mut seen: impl FnMut(&[u8])) {
         let mut scratch = [0u8; 256];
         for _ in 0..64 {
-            if !matches!(self.hid.read_timeout(&mut scratch, 0), Ok(n) if n > 0) {
-                break;
+            match self.hid.read_timeout(&mut scratch, 0) {
+                Ok(n) if n > 0 => seen(&scratch[..n]),
+                _ => break,
             }
         }
     }

@@ -8,6 +8,7 @@ issue bodies are laid out the way GitHub lays out the answers of the test report
 01_test_report.yml, whose answers are in the block Test my device adds (ReportBlock).
 """
 
+import functools
 import json
 import re
 import sys
@@ -239,6 +240,7 @@ DEVICES = [
     {"family": "g213", "brand": "Logitech", "name": "G213 Prodigy", "kind": "keyboard", "level": "experimental", "usb_ids": ["046d:c336"]},
     {"family": "k55-rgb", "brand": "Corsair", "name": "K55 RGB", "kind": "keyboard", "level": "experimental", "usb_ids": ["1b1c:1b3d"]},
     {"family": "scimitar-rgb", "brand": "Corsair", "name": "SCIMITAR RGB", "kind": "mouse", "level": "experimental", "usb_ids": ["1b1c:1b1e"]},
+    {"family": "k70-rgb-mk2", "brand": "Corsair", "name": "K70 RGB MK.2", "kind": "keyboard", "level": "read_only", "usb_ids": ["1b1c:1b49"]},
 ]
 TESTED = {(2, 256), (3, 255)}
 
@@ -327,6 +329,19 @@ class Confirms(unittest.TestCase):
         self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e", ticked=())))
         supported = [{**d, "level": "supported"} if d["family"] == "scimitar-rgb" else d for d in DEVICES]
         self.assertNotIn("confirm", run(device_issue(scimitar, "1b1c:1b1e"), devices=supported))
+
+    def test_a_k70_rgb_mk2_is_confirmed_by_what_it_shows_not_by_a_lighting_change(self):
+        # Read-only, of the older protocol: nothing is sent to it, unlike the K55 RGB.
+        k70 = (
+            K55.replace("Corsair K55 RGB", "Corsair K70 RGB MK.2").replace("1b1c:1b3d", "1b1c:1b49")
+            .replace("Changes: available (experimental)", "Changes: off (read-only)")
+            .replace("143 sent, 0 refused", "0 sent, 0 refused")
+        )
+        k70_issue = functools.partial(
+            device_issue, k70, "1b1c:1b49", name="Corsair K70 RGB MK.2", kind="Keyboard", brand="Corsair"
+        )
+        self.assertEqual(run(k70_issue())["confirm"], {"usb": "1b1c:1b49"})
+        self.assertNotIn("confirm", run(k70_issue(ticked=())))
 
     def test_a_corsair_mouse_needs_firmware_polling_and_dpi(self):
         ticked = [*triage.SHOWS_CORSAIR, *triage.SHOWS_CORSAIR_MOUSE]
@@ -959,6 +974,36 @@ class DeviceRequestAnswers(unittest.TestCase):
         self.assertIn("already recognizes this device", result["comment"])
         self.assertIn("Razer Viper", result["comment"])
         self.assertEqual(result["labels"], ["brand: Razer", "mouse"])
+
+    def test_a_windows_only_device_asked_for_from_linux_says_so(self):
+        devices = json.loads((ROOT / "site/devices.json").read_text())["devices"]
+
+        def ask(usb: str, os: str, released: list[dict] = devices) -> str:
+            saw = f"```text\nPeriHub 0.18.0 on {os} x86_64\nKind: Keyboard\nUSB ID: {usb} (USB)\n```"
+            body = answer("USB ID (vendor:product)", usb) + answer("What PeriHub saw", saw)
+            issue = {"labels": [{"name": "device request"}], "body": body}
+            return triage.triage(issue, "0.18.0", released, devices)["comment"]
+
+        linux = ask("258a:013b", "linux")
+        self.assertIn("on Windows only for now", linux)
+        self.assertNotIn("If it does not show up", linux)
+        self.assertNotIn("Windows only", ask("258a:013b", "windows"))
+        # A device opened on Linux is answered as before.
+        self.assertNotIn("Windows only", ask("046d:c08b", "linux"))
+        # On main only.
+        self.assertIn("On Windows only for now", ask("258a:013b", "linux", released=[]))
+        # The app's own issue (no form fields): the system is in the block.
+        block = '<!-- perihub:report\n{"v":1,"form":"request","usb":"258a:013b","os":"Linux"}\n-->'
+        issue = {"labels": [{"name": "device request"}], "body": block}
+        self.assertIn("Windows only", triage.triage(issue, "0.18.0", devices)["comment"])
+
+    def test_windows_only_is_about_the_usb_id_of_a_mouse_or_keyboard(self):
+        closed = {"kind": "keyboard", "level": "read_only", "linux": {"kind": "closed"}}
+        self.assertTrue(triage.windows_only(closed, "usb"))
+        self.assertFalse(triage.windows_only(closed, "bluetooth"))
+        self.assertFalse(triage.windows_only(closed, "wireless"))
+        self.assertFalse(triage.windows_only({**closed, "kind": "receiver"}, "usb"))
+        self.assertFalse(triage.windows_only({**closed, "linux": {"kind": "whole"}}, "usb"))
 
     def test_an_id_another_project_documents_for_a_driver_perihub_has_can_be_added_directly(self):
         result = run_req("1532:0099")

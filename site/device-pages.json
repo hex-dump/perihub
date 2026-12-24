@@ -22,7 +22,7 @@
       ]
     },
     "Corsair": {
-      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
+      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The K70 RGB MK.2 speaks it too and is only read: firmware, polling rate and layout. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
       "articles": [
         "corsair-icue-alternative.html"
       ]
@@ -33,6 +33,10 @@
     },
     "EVision": {
       "intro": "EVision makes the controller inside keyboards sold by many brands, such as the Redragon K580 and the Glorious GMMK TKL. They work on Windows only for now: on Linux the controller shares its interface with what you type, so PeriHub leaves it closed.",
+      "articles": []
+    },
+    "Redragon": {
+      "intro": "The Redragon K708 Pro, on its USB cable and on its 2.4 GHz dongle: PeriHub reads the lighting in use and changes nothing. On Windows only for now.",
       "articles": []
     },
     "SinoWealth": {

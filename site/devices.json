@@ -638,6 +638,20 @@
     {
       "family": "logitech-direct",
       "brand": "Logitech",
+      "name": "G515 LS TKL",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/logitech-g515-ls-tkl.html",
+      "usb_ids": [
+        "046d:b390"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-direct",
+      "brand": "Logitech",
       "name": "G915 X",
       "kind": "keyboard",
       "level": "experimental",
@@ -6456,6 +6470,21 @@
       }
     },
     {
+      "family": "k70-rgb-mk2",
+      "brand": "Corsair",
+      "name": "K70 RGB MK.2",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k70-rgb-mk-2.html",
+      "usb_ids": [
+        "1b1c:1b49"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "scimitar-rgb",
       "brand": "Corsair",
       "name": "SCIMITAR RGB",
@@ -6712,11 +6741,11 @@
     },
     {
       "family": "evision",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511b",
+      "brand": "Redragon",
+      "name": "K708 Pro (on its cable)",
       "kind": "keyboard",
       "level": "read_only",
-      "page": "devices/evision-rgb-keyboard-320f-511b.html",
+      "page": "devices/redragon-k708-pro-on-its-cable.html",
       "usb_ids": [
         "320f:511b"
       ],
@@ -6726,11 +6755,11 @@
     },
     {
       "family": "evision",
-      "brand": "EVision",
-      "name": "RGB keyboard 320f 511c",
+      "brand": "Redragon",
+      "name": "K708 Pro (through its receiver)",
       "kind": "keyboard",
       "level": "read_only",
-      "page": "devices/evision-rgb-keyboard-320f-511c.html",
+      "page": "devices/redragon-k708-pro-through-its-receiver.html",
       "usb_ids": [
         "320f:511c"
       ],

@@ -23,7 +23,8 @@
     "details": [
       ["Key slots", "128"],
       ["Macro memory", "3072 bytes"],
-      ["Lighting mode", "Starlight (fast) (10)"],
+      ["Lighting mode", "Corrugated (10)"],
+      ["Speed (a number, lower is faster)", "3"],
       ["Direction (a number)", "0"],
       ["Random colour", "on"]
     ],

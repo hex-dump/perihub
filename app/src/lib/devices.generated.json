@@ -765,6 +765,11 @@
           "level": "experimental"
         },
         {
+          "name": "K70 RGB MK.2",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "SCIMITAR RGB",
           "kind": "mouse",
           "level": "supported"
@@ -2025,16 +2030,6 @@
           "level": "read_only"
         },
         {
-          "name": "RGB keyboard 320f 511b",
-          "kind": "keyboard",
-          "level": "read_only"
-        },
-        {
-          "name": "RGB keyboard 320f 511c",
-          "kind": "keyboard",
-          "level": "read_only"
-        },
-        {
           "name": "RGB keyboard 0c45 5004",
           "kind": "keyboard",
           "level": "read_only"
@@ -2071,6 +2066,21 @@
         },
         {
           "name": "RGB keyboard 0c45 8520",
+          "kind": "keyboard",
+          "level": "read_only"
+        }
+      ]
+    },
+    {
+      "brand": "Redragon",
+      "models": [
+        {
+          "name": "K708 Pro (on its cable)",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "K708 Pro (through its receiver)",
           "kind": "keyboard",
           "level": "read_only"
         }
