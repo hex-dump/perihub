@@ -7,6 +7,7 @@
   import { CONSUMER_KEYS, keyLabel, MODIFIERS, MOUSE_CLICKS, mouseButtonName, SPECIAL_FUNCTIONS } from "../lib/keys";
   import { place, type Spot } from "../lib/mouseLabels";
   import MouseDrawing, { sideButtons } from "../components/MouseDrawing.svelte";
+  import { profileLights } from "../lib/mouseLights";
   import { macroLibrary, macroSummary } from "../lib/macros";
   import { GLOSSARY } from "../lib/glossary";
   import ButtonActionEditor from "../components/ButtonActionEditor.svelte";
@@ -120,7 +121,7 @@
   {/if}
   <div class="view">
     {@render labels("left")}
-    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
+    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
     {@render labels("right")}
     {#if beside.length > 0}
       <div class="segmented angle">
