@@ -1,0 +1,35 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "258a",
+    "product_id": "013b",
+    "name": "SinoWealth keyboard 258a 013b"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #516, test report of a CYBERLYNX AG63",
+  "expect": {
+    "problem": null,
+    "editable": false,
+    "details": [
+      [
+        "Lighting effect (number)",
+        "1"
+      ],
+      [
+        "Lighting speed",
+        "4 of 5, or 2 of 5 on an NK68"
+      ],
+      [
+        "Lighting brightness",
+        "3 of 5"
+      ]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 00 ff 09 01 a1 01 85 0a 09 00 15 00 26 ff 00 75 08 95 29 b1 02 c0"},
+    {"op":"feature_get","report_id":10,"data":"0a 01 01 02 03 00 00 00 00 93 00 00 00 00 0a","len":42}
+  ]
+}
