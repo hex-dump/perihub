@@ -70,6 +70,7 @@ Byte 1 is the field. The ones this page needs:
 | `04` | special functions: `01` the keyboard handles its own keys, `02` PeriHub or another program does | write |
 | `05` | lighting: `01` hardware, `02` software | write |
 | `25` | the K55's three zone colours | write |
+| `40` | the key input table: which kind of event each key sends | write |
 
 ### Identification (`0e 01`)
 
@@ -89,13 +90,52 @@ Bytes of the 64-byte answer, counted without a report id **(notes: layout; ckb-n
 PeriHub keeps the page read-only, with the reason, if the vendor is not Corsair, the product is not the one of its USB id
 (`1b3d` or `1b49`, in either order), or the kind is not a keyboard.
 
+### Taking control without losing the keys (`07 04 02` and field `40`)
+
+`07 04 02` hands the special functions to a program, and it does more than its name says: **on its own it can leave a keyboard
+that types nothing**. What the sources show, from tests on hardware:
+
+- OpenRGB once sent `07 04 02` to every keyboard of this protocol without anything else for the keys. The owner of a K95
+  Platinum could set the colours, but the keyboard typed nothing until it was plugged in again (OpenRGB issue 334, June 2020);
+  the packet was then removed for keyboards (commit bd4f3728) until it could be sent with the key input table.
+- With the table, the keys in it type and the keys missing from it do not: on a UK and a German K95 Platinum the keys left out
+  of OpenRGB's table (F12, `#` and `\`) were dead while OpenRGB ran, and typed once their ids were added, as iCUE's own
+  packets have them (OpenRGB issues 1347 and 2351).
+- With the table a K70 RGB MK.2 types in software mode (OpenRGB issue 3247; ckb-next issue 196).
+
+The **key input table** is `07 40 N 00`, then `N` pairs of a key id and an action, at most 30 pairs in a packet **(both)**. The
+action is a set of bits: `80` the normal HID event, `40` Corsair's own event, `c0` both **(both)**. The program chooses it for every
+key; there is no read.
+
+- **The ids are not those of the LEDs.** They are ckb-next's own numbering of the keys (its key index): 0 is Esc, 1 to 11 are F1 to F11,
+  `48` is F12, 120 to 129 are G1 to G10, 130 and 131 the volume wheel up and down, 97 to 101 mute, stop, previous, play and next.
+- ckb-next sends **every id from 0 to 151** with `c0`, to every keyboard of this protocol: five packets of 30 and one of 2. OpenRGB
+  sends 120 ids, with a list of ids to skip for each layout. PeriHub sends ckb-next's: a key left out is a dead key, and an
+  id the keyboard does not have changes nothing (ckb-next sends the same 152 to all of them).
+- `c0` is what both projects use. `80` alone would do for PeriHub, which does not listen to Corsair's events, but nobody has tried
+  it in software mode. With `c0` the keyboard sends each key twice, once as a normal key and once in the vendor collection of
+  interface 0, which Windows and Linux ignore. FreeBSD's driver does not, and types each letter twice (OpenRGB issue 3247).
+
+**The order PeriHub sends** is ckb-next's, which leaves the shortest time without a table: `07 04 02`, 30 ms, the six table packets,
+then the lighting packet. If any of them fails, PeriHub gives the keyboard back at once.
+
+**What stops working meanwhile:** the keys the keyboard acts on by itself (brightness, Windows lock, and profile keys where there are any) only send an
+event to the program, which PeriHub does not use. They work again when the keyboard is given back.
+
+**Giving it back** is `07 04 01`, and the keys are the keyboard's own again: on the FreeBSD computer above, going back to a hardware mode
+ended the double letters. ckb-next sends it twice, 30 ms apart, and says that once is not always enough; PeriHub does the same.
+PeriHub gives the keyboard back when it is asked to, when a packet fails, when nobody confirms within 20 seconds that the keys still
+type, when another program that drives Corsair devices starts, before read-only mode, before an update and when it quits. If it
+is killed, the keyboard stays as it is, with its keys typing, until it is unplugged.
+
 ### Lighting of the K55 RGB
 
 The K55 RGB has **three zones** (left, middle, right: OpenRGB's names) and no per-key lighting.
 
 1. `07 04 02`: special functions to software **(both)**. ckb-next says this makes the keys that normally act by
    themselves (the brightness and Windows-lock keys; M keys on other keyboards) send events instead. Both code bases
-   send it before the lighting on this keyboard.
+   send it before the lighting on this keyboard, **with the key input table** of the section above. PeriHub 0.13.0 to
+   0.18.1 left the table out, so the keys may stop typing while its lighting is on; no test report says either way.
 2. `07 05 02 00 03`: lighting to software. The last byte is 3 on keyboards **(both)**. **(notes)**: this turns all the lights off.
    ckb-next waits about 30 ms after the first packet.
 3. `07 25 00 00`, then red, green and blue of the left, middle and right zone, one byte each: nine bytes from byte 4 **(both)**.
@@ -106,7 +146,7 @@ Nothing in the sources reads the zones back, so PeriHub cannot show what the key
 
 Giving the keyboard back: ckb-next sends `07 05 01` (lighting to hardware: **(notes)** "I can't get anything from it",
 perhaps it needs a colour set first) and, when it stops, `07 04 01` twice (special functions to hardware). PeriHub
-sends the first, then the second once. Unplugging the keyboard gives it back for certain: nobody has seen it keep
+does the same. Unplugging the keyboard gives it back for certain: nobody has seen it keep
 what a program sent. **If the lights do not come back, unplug it and plug it in again**, and tell us in the test report.
 
 ## K70 RGB MK.2 (`1b1c:1b49`), read-only
@@ -152,22 +192,22 @@ nobody has confirmed one of this protocol):
 ## What PeriHub sends to the K55 RGB
 
 Everything the driver may send is the list `COMMANDS` of the module, and the connection refuses any other packet:
-the identification, the two switches in both directions, and the zone colours. Nothing is stored in the keyboard: it
+the identification, the two switches in both directions, the key input table and the zone colours. Nothing is stored in the keyboard: it
 has no hardware profile (ckb-next lists the K55 among the keyboards without one), so there is nothing to back up or
 undo, and the page sends its three colours and the choice "Who controls the lighting" one at a time, under the warning
-of every setting that cannot be read back.
+of every setting that cannot be read back. Before the first one PeriHub asks for the No warranty box, and then to confirm that the keys
+still type.
 
 ## Left out on the K55 RGB, and why
 
 - **G keys (G1 to G6) and macros.** The keyboard has no memory for them: with iCUE they are macros run by the computer, so
   PeriHub would have to run them (the software macros of the app) from the keyboard's key events. What the sources give:
-  the six keys have the ids `0a`, `16`, `22`, `2e`, `3a`, `46` (ckb-next's key map); a key sends an event of its own only
-  after the key input table is changed (field `40`: pairs of key id and action, where `80` asks for the normal HID event
-  and `40` for Corsair's, so `c0` for both, in packets of 30 pairs); and the Corsair events are 64-byte input reports with id 3
+  the six keys have the ids 120 to 125 in the key input table (ckb-next's key map; `0a`, `16`, `22`, `2e`, `3a` and `46`, which this
+  page gave before, are the ids of their LEDs); a key sends an event of its own only with the `40` bit in that table; and the Corsair events are 64-byte input reports with id 3
   whose bytes after the id are a bitmap, one bit per key id (ckb-next). Those reports are not on the control interface but on
   interface 0 (the `ffc0/0002` collection of the request), which PeriHub does not open because it also carries what is
-  typed, and the table changes what **every** key sends. No capture of a K55 shows any of it: it is described, not
-  implemented. A tester's capture of iCUE assigning a macro to a G key, and of the key input table, would settle it.
+  typed. No capture of a K55 shows any of it: it is described, not
+  implemented. A tester's capture of iCUE assigning a macro to a G key would settle it.
 - **Key remapping.** The sources document no per-key remapping on this keyboard other than the key input table above,
   which only chooses which kind of event a key sends, not what it sends.
 - **The Windows-lock light** (`07 05 09 00 01`, ckb-next, also the K68): the packet may also lock the key, which no source
@@ -183,7 +223,8 @@ of every setting that cannot be read back.
 
 ## Cautions for the first tester
 
-- Both sources send the special-function switch (`07 04 02`) before the lighting, and nothing says the lighting works without
-  it. It also takes the brightness and lock keys away from the keyboard until it is given back.
+- Both sources send the special-function switch (`07 04 02`) before the lighting, and nothing says the K55's lighting works without
+  it. It takes the brightness and lock keys away from the keyboard until it is given back, and it is why PeriHub asks, with a
+  countdown, whether the keys still type. **If they do not, wait for the countdown to end, or unplug the keyboard and plug it in again.**
 - Another program that drives the keyboard (iCUE, ckb-next, OpenRGB) should be closed first: two programs sending to
   the same keyboard get in each other's way.

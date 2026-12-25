@@ -731,4 +731,6 @@ export default {
   "devices.logitech.whatRead": "PeriHub 读取到的内容",
   "devices.gkeys.presses.other": "{count} 次按下",
   "devices.logitech.noticeGkeys": "PeriHub 通过 {name} 上报的功能来识别它。它可以接管其 G 键，但还没有人在这样的{kind}上尝试过；其他一切只读取。无论是否有效，在 PeriHub 的 GitHub 页面上提交测试报告都有帮助。",
+  "devices.peripheral.checkTakeover": "输入几个键，试试媒体键和音量滚轮，并检查灯光",
+  "devices.peripheral.givenBack": "键盘已恢复为自己的设置。",
 } as const;

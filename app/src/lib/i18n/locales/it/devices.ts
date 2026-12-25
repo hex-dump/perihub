@@ -741,4 +741,6 @@ export default {
   "devices.gkeys.presses.many": "{count} di pressioni",
   "devices.gkeys.presses.other": "{count} pressioni",
   "devices.logitech.noticeGkeys": "PeriHub riconosce il {name} dalle funzioni che segnala. Può usare i suoi tasti G, che nessuno ha ancora provato su questo tipo di {kind}; tutto il resto viene solo letto. Che funzioni o no, un rapporto di test sulla pagina GitHub di PeriHub aiuta.",
+  "devices.peripheral.checkTakeover": "scrivi qualche tasto, prova i tasti multimediali e la rotella del volume e controlla le luci",
+  "devices.peripheral.givenBack": "La tastiera è tornata alle proprie impostazioni.",
 } as Record<string, string>;

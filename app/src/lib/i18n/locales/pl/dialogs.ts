@@ -106,4 +106,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Bezpieczeństwo",
   "dialogs.whatsNew.heading.removed": "Usunięto",
   "dialogs.whatsNew.heading.limitations": "Znane ograniczenia",
+  "dialogs.peripheral.titleTakeover": "Przejąć sterowanie podświetleniem urządzenia {device}?",
+  "dialogs.peripheral.introTakeover": "PeriHub zna protokół urządzenia {device} z opublikowanej dokumentacji ({source}), a nie z testów na prawdziwym sprzęcie. Nic nie jest zapisywane w pamięci klawiatury: podświetlenie działa tylko w tej sesji.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub musi przełączyć klawiaturę w tryb programowy, tak jak robi to iCUE. Gdy jest włączony, przyciski jasności, blokady klawisza Windows i profili na klawiaturze nie działają samodzielnie, a w razie błędu klawisze mogą przestać pisać do czasu oddania sterowania lub odłączenia klawiatury.",
+  "dialogs.peripheral.protectTakeover": "wysyła wyłącznie polecenia z listy dla tego urządzenia, nigdy niczego związanego z oprogramowaniem układowym, wysyła tabelę wejścia klawiszy, aby nadal pisały, i odmawia uruchomienia, gdy działa iCUE lub inny program Corsair. Po przejęciu pyta, czy klawisze nadal piszą, i sam oddaje klawiaturę po 15 sekundach bez odpowiedzi, przy błędzie, z menu w zasobniku lub przy zamykaniu PeriHub.",
+  "dialogs.peripheral.noteTakeover": "Jeśli klawisze przestaną pisać lub podświetlenie nie wróci, poczekaj 15 sekund albo odłącz i podłącz klawiaturę ponownie.",
 } as Record<string, string>;

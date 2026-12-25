@@ -103,4 +103,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Sécurité",
   "dialogs.whatsNew.heading.removed": "Supprimé",
   "dialogs.whatsNew.heading.limitations": "Limites connues",
+  "dialogs.peripheral.titleTakeover": "Prendre le contrôle de l'éclairage du {device} ?",
+  "dialogs.peripheral.introTakeover": "PeriHub sait communiquer avec le {device} grâce à une documentation publiée ({source}), et non à un essai sur un vrai appareil. Rien n'est écrit dans la mémoire du clavier : l'éclairage ne dure que pour cette session.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub doit placer le clavier en mode logiciel, comme le fait iCUE. Tant que ce mode est actif, les touches propres au clavier (luminosité, verrouillage Windows et profil) n'agissent plus d'elles-mêmes et, en cas d'erreur, les touches pourraient cesser de taper jusqu'au retour au mode matériel ou au débranchement du clavier.",
+  "dialogs.peripheral.protectTakeover": "il n'envoie que les commandes de sa liste pour cet appareil, jamais rien qui touche au firmware, envoie la table de saisie des touches pour qu'elles continuent de taper et refuse de démarrer tant qu'iCUE ou un autre programme Corsair est ouvert. Après la prise de contrôle, il demande si les touches tapent toujours et rend le clavier de lui-même au bout de 15 secondes sans réponse, en cas d'erreur, depuis la zone de notification ou à la fermeture de PeriHub.",
+  "dialogs.peripheral.noteTakeover": "Si les touches ne tapent plus ou si les lumières ne reviennent pas, attendez 15 secondes ou débranchez puis rebranchez le clavier.",
 } as Record<string, string>;

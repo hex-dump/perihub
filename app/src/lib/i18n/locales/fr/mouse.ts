@@ -493,5 +493,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub peut seulement rétablir ce qu’il a envoyé. L’effet d’avant sa première modification a été défini par {software} ou par le clavier lui-même et reste inconnu. Il ne peut donc pas être rétabli.",
   "mouse.blind.unknown.notSent": "PeriHub n’a encore envoyé aucun effet. L’effet actuel est défini par {software} ou par le clavier lui-même. PeriHub ne peut ni le lire ni le rétablir après une modification. Notez-le dans {software} si vous voulez le retrouver.",
   "mouse.blind.outdated": "Si vous avez changé l’effet ailleurs depuis, le dernier envoi de PeriHub ne reflète plus l’état actuel.",
+  "mouse.blind.takeover.note": "Expérimental : éclairage logiciel pour cette session uniquement, non enregistré dans le clavier.",
+  "mouse.blind.takeover.title": "Expérimental. PeriHub prend le contrôle de l'éclairage du {name} pour cette session,",
+  "mouse.blind.takeover.body": "sans rien enregistrer dans sa mémoire. Fermez d'abord {software} ou tout autre programme Corsair. Tant que PeriHub pilote les lumières, les boutons de luminosité, de verrouillage Windows et de profil du clavier n'agissent plus d'eux-mêmes. PeriHub demande si les touches tapent toujours et rend le clavier après 15 secondes sans réponse, en cas d'erreur, depuis le menu de la barre système ou à la fermeture. En cas de problème, débranchez puis rebranchez le clavier.",
+  "mouse.blind.takeover.active": "PeriHub pilote l'éclairage pour cette session.",
   "mouse.macro.step.scrollDown": "Défiler vers le bas de {amount}",
 } as const;

@@ -32,9 +32,11 @@
   interface Props {
     info: PeripheralInfo | null;
     error: string | null;
+    /** PeriHub runs as a Flatpak and cannot see whether another Corsair program runs. */
+    sandboxed?: boolean;
   }
 
-  let { info: initial, error: connectError }: Props = $props();
+  let { info: initial, error: connectError, sandboxed = false }: Props = $props();
 
   /** The device's buttons change its DPI level and profile. */
   const LIVE_MS = 5000;
@@ -89,7 +91,7 @@
   let readEpoch = 0;
   let awaitingRead = $state(false);
   const timer = setInterval(() => {
-    if (!initial || (draft && !awaitingRead) || busy || confirmKeep || document.hidden) return;
+    if (!initial || (draft && !awaitingRead) || busy || confirmKeep || info?.on_trial || document.hidden) return;
     const epoch = readEpoch;
     api.peripheralInfo(initial.key).then((i) => {
       if (epoch === readEpoch && !busy && i.key === initial?.key) {
@@ -165,8 +167,10 @@
     identifying = false;
     if (!info) return;
     const key = info.key;
+    const snapshot = info;
     try {
       if (await api.peripheralKeepChanges(key)) {
+        if (snapshot.on_trial) live = { ...snapshot, on_trial: false };
         message = t("devices.peripheral.kept");
         return;
       }
@@ -185,10 +189,16 @@
     identifying = false;
     if (!info) return;
     const key = info.key;
-    return run(t("devices.peripheral.puttingBack"), async () => {
-      live = await api.peripheralUndo(key);
-      message = t("devices.peripheral.undone");
-    });
+    const takesOver = !!info.takes_over;
+    return run(
+      takesOver
+        ? t("devices.corsair.giving", { noun: t("devices.corsair.nounKeyboard") })
+        : t("devices.peripheral.puttingBack"),
+      async () => {
+        live = await api.peripheralUndo(key);
+        message = t(takesOver ? "devices.peripheral.givenBack" : "devices.peripheral.undone");
+      },
+    );
   }
 
   function optionLabel(id: string, value: number | undefined): string {
@@ -274,6 +284,13 @@
     await reread();
   }
   const keyColors = $derived(shown?.key_colors ?? []);
+  /** One colour shown on every key while PeriHub drives a single-colour takeover keyboard (K70 RGB MK.2). */
+  const takenColour = $derived.by(() => {
+    if (!info?.taken_over || keyColors.length) return null;
+    const colours = info.blind.filter((b) => b.kind.type === "color");
+    if (colours.length !== 1 || colours[0].last?.type !== "color") return null;
+    return colours[0].last.value;
+  });
   /** Colours per key can be changed from the drawing. */
   const paintable = $derived(!!info?.editable && !!info.limits.key_colors && keyColors.length > 0);
   let drawnCaps = $state<KeyCap[]>([]);
@@ -348,13 +365,18 @@
     <p class="small pending"><b>{t("devices.peripheral.pendingLead")}</b> {t("devices.peripheral.pendingTail")}</p>
   {/if}
 
-  {#if confirmKeep}
-    <KeepChangesDialog model={info.model} undoText={t("devices.peripheral.undoText")}
+  {#if confirmKeep || info.on_trial}
+    <KeepChangesDialog model={info.model}
+      undoText={info.takes_over
+        ? t("devices.corsair.undoText", { noun: t("devices.corsair.nounKeyboard") })
+        : t("devices.peripheral.undoText")}
       checkText={identifying
         ? t("ledMap.checkIdentify")
-        : info.kind === "keyboard"
-          ? info.limits.keys ? t("devices.peripheral.checkKeys") : t("devices.peripheral.checkLighting")
-          : t("devices.peripheral.checkMouse")}
+        : info.takes_over
+          ? t("devices.peripheral.checkTakeover")
+          : info.kind === "keyboard"
+            ? info.limits.keys ? t("devices.peripheral.checkKeys") : t("devices.peripheral.checkLighting")
+            : t("devices.peripheral.checkMouse")}
       onkeep={keep} onundo={undo} />
   {/if}
   {#if asking}
@@ -377,14 +399,16 @@
       detected={peripheralSize(info)}
       {fnForWin}
       bind:caps={drawnCaps}
-      led={keyColors.length ? keyLed : undefined}
+      led={keyColors.length ? keyLed : takenColour ? () => takenColour : undefined}
       note={session
         ? t("ledMap.editor.drawingNote")
         : paintable
           ? t("devices.kb.coloursEdit")
           : keyColors.length && ledMap.size
             ? t("devices.kb.coloursRead")
-            : t("devices.kb.coloursUnknown")}
+            : takenColour
+              ? t("devices.kb.coloursSent")
+              : t("devices.kb.coloursUnknown")}
       selected={session ? ledKeyUsage(flatKeys(session.map)[session.led]) : paintable ? pickedKey : null}
       selectable={(cap) => !!session || ledMap.has(cap.usage)}
       describe={keyNote}
@@ -485,7 +509,7 @@
             </Section>
           {/if}
           <Section title={t("devices.peripheral.settings")}>
-            <BlindSettings {info} onchange={(i) => (live = i)} />
+            <BlindSettings {info} {sandboxed} onchange={(i) => (live = i)} />
           </Section>
         </div>
       </div>
@@ -591,12 +615,12 @@
 
           {#if info.blind.some((b) => !b.remembered)}
             <Section title={info.blind.every((b) => b.id.startsWith("game-mode")) ? t("devices.peripheral.gameMode") : info.blind.some((b) => !b.remembered && b.kind.type !== "color") ? t("devices.peripheral.notSaved") : t("devices.peripheral.colour")}>
-              <BlindSettings {info} onchange={(i) => (live = i)} />
+              <BlindSettings {info} {sandboxed} onchange={(i) => (live = i)} />
             </Section>
           {/if}
           {#if info.blind.some((b) => b.remembered)}
             <Section title={t("devices.peripheral.lightingEffects")}>
-              <BlindSettings {info} stored onchange={(i) => (live = i)} />
+              <BlindSettings {info} {sandboxed} stored onchange={(i) => (live = i)} />
             </Section>
           {/if}
 

@@ -100,4 +100,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Security",
   "dialogs.whatsNew.heading.removed": "Removed",
   "dialogs.whatsNew.heading.limitations": "Known limitations",
+  "dialogs.peripheral.titleTakeover": "Take control of the {device}'s lighting?",
+  "dialogs.peripheral.introTakeover": "PeriHub knows how to talk to the {device} from published documentation ({source}), not from a test on a real device. Nothing is written to the keyboard's memory: the lighting lasts for this session only.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub has to put the keyboard into software mode, as iCUE does. While it is on, the keyboard's own brightness, Windows lock and profile buttons do not act by themselves, and if something goes wrong keys could stop typing until the keyboard is given back or unplugged.",
+  "dialogs.peripheral.protectTakeover": "it sends only the commands in its list for this device, never anything that touches firmware, sends the key input table so keys keep typing, and refuses to start while iCUE or another Corsair program runs. After taking over it asks whether the keys still type, and gives the keyboard back by itself after 15 seconds without an answer, on error, from the tray menu, or when PeriHub quits.",
+  "dialogs.peripheral.noteTakeover": "If the keys stop typing or the lights do not come back, wait 15 seconds or unplug the keyboard and plug it back in.",
 } as const;

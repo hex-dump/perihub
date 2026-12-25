@@ -736,4 +736,6 @@ export default {
   "devices.gkeys.presses.one": "{count} Tastendruck",
   "devices.gkeys.presses.other": "{count} Tastendrücke",
   "devices.logitech.noticeGkeys": "PeriHub erkennt die {name} an den Funktionen, die sie meldet. Es kann ihre G-Tasten verwenden, was noch niemand an einer solchen {kind} ausprobiert hat; alles andere wird nur gelesen. Ob es funktioniert oder nicht, ein Testbericht auf PeriHubs GitHub-Seite hilft.",
+  "devices.peripheral.checkTakeover": "Tippe ein paar Tasten, probiere Medientasten und Lautstärkerad aus und prüfe die Beleuchtung",
+  "devices.peripheral.givenBack": "Die Tastatur hat wieder ihre eigenen Einstellungen.",
 } as Record<string, string>;

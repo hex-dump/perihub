@@ -492,5 +492,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub yalnızca kendi gönderdiğini geri koyabilir. Klavyenin PeriHub'ın ilk değişikliğinden önceki efektini {software} (veya klavyenin kendisi) ayarlamıştı ve bilinmiyor; bu yüzden geri konamaz.",
   "mouse.blind.unknown.notSent": "PeriHub henüz bir efekt göndermedi. Klavyenin şimdi gösterdiği efekti {software} (veya klavyenin kendisi) ayarlamış: PeriHub onu okuyamaz, bu yüzden değişiklikten sonra geri koyamaz. Geri yüklemek istiyorsanız önce {software} içinde not edin.",
   "mouse.blind.outdated": "Efekti o zamandan beri başka bir yerde değiştirdiyseniz PeriHub'ın son gönderdiği güncel değildir.",
+  "mouse.blind.takeover.note": "Deneysel: yalnızca bu oturum için yazılım aydınlatması, klavyeye kaydedilmez.",
+  "mouse.blind.takeover.title": "Deneysel. PeriHub bu oturum boyunca {name} aydınlatmasının kontrolünü devralır,",
+  "mouse.blind.takeover.body": "belleğine hiçbir şey kaydetmeden. Önce {software} veya diğer Corsair programlarını kapatın. PeriHub ışıkları yönetirken klavyenin kendi parlaklık, Windows kilidi ve profil düğmeleri kendiliğinden çalışmaz. PeriHub tuşların hâlâ yazıp yazmadığını sorar ve yanıt gelmezse 15 saniye sonra, hata durumunda, sistem tepsisinden veya çıkışta klavyeyi geri verir. Bir sorun görünürse klavyeyi çıkarıp yeniden takın.",
+  "mouse.blind.takeover.active": "PeriHub bu oturum için aydınlatmayı yönetiyor.",
   "mouse.macro.step.scrollDown": "Aşağı kaydır {amount}",
 } as Record<string, string>;

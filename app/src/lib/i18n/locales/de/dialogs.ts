@@ -100,4 +100,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Sicherheit",
   "dialogs.whatsNew.heading.removed": "Entfernt",
   "dialogs.whatsNew.heading.limitations": "Bekannte Einschränkungen",
+  "dialogs.peripheral.titleTakeover": "Beleuchtung der {device} übernehmen?",
+  "dialogs.peripheral.introTakeover": "PeriHub kennt das Protokoll der {device} aus veröffentlichter Dokumentation ({source}), nicht aus einem Test auf einem echten Gerät. Nichts wird im Speicher der Tastatur abgelegt: Die Beleuchtung gilt nur für diese Sitzung.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub muss die Tastatur wie iCUE in den Software-Modus schalten. Solange dieser aktiv ist, funktionieren die eigenen Tasten für Helligkeit, Windows-Sperre und Profile nicht selbstständig, und im Fehlerfall könnten Tasten nicht mehr tippen, bis die Tastatur zurückgegeben oder abgesteckt wird.",
+  "dialogs.peripheral.protectTakeover": "Es sendet nur Befehle aus seiner Liste für dieses Gerät, niemals Firmware-Befehle, sendet die Tasteneingabetabelle, damit die Tasten weiter tippen, und startet nicht, solange iCUE oder ein anderes Corsair-Programm läuft. Nach der Übernahme fragt es, ob die Tasten noch tippen, und gibt die Tastatur ohne Antwort nach 15 Sekunden, bei Fehlern, über das Infobereich-Menü oder beim Beenden selbst zurück.",
+  "dialogs.peripheral.noteTakeover": "Wenn die Tasten nicht mehr tippen oder die Beleuchtung nicht zurückkehrt, warte 15 Sekunden oder stecke die Tastatur ab und wieder an.",
 } as Record<string, string>;

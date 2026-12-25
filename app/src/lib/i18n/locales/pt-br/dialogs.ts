@@ -103,4 +103,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Segurança",
   "dialogs.whatsNew.heading.removed": "Removido",
   "dialogs.whatsNew.heading.limitations": "Limitações conhecidas",
+  "dialogs.peripheral.titleTakeover": "Assumir o controle da iluminação do {device}?",
+  "dialogs.peripheral.introTakeover": "O PeriHub sabe como se comunicar com o {device} a partir de documentação pública ({source}), não de um teste em um dispositivo real. Nada é gravado na memória do teclado: a iluminação dura apenas nesta sessão.",
+  "dialogs.peripheral.wrongTakeover": "O PeriHub precisa colocar o teclado em modo de software, como o iCUE faz. Enquanto estiver ativo, os botões de brilho, bloqueio do Windows e perfil do teclado não agem sozinhos e, se algo der errado, as teclas podem parar de digitar até que o teclado seja devolvido ou desconectado.",
+  "dialogs.peripheral.protectTakeover": "envia apenas os comandos da lista para este dispositivo, nunca nada que mexa no firmware, envia a tabela de entrada de teclas para que continuem digitando e recusa iniciar enquanto o iCUE ou outro programa da Corsair estiver aberto. Depois de assumir o controle, pergunta se as teclas continuam digitando e devolve o teclado sozinho após 15 segundos sem resposta, em caso de erro, pelo menu da bandeja ou ao sair do PeriHub.",
+  "dialogs.peripheral.noteTakeover": "Se as teclas pararem de digitar ou as luzes não voltarem, aguarde 15 segundos ou desconecte e reconecte o teclado.",
 } as Record<string, string>;

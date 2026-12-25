@@ -736,4 +736,6 @@ export default {
   "devices.gkeys.presses.one": "{count} press",
   "devices.gkeys.presses.other": "{count} presses",
   "devices.logitech.noticeGkeys": "PeriHub knows the {name} by the features it reports. It can use its G keys, which nobody has tried on such a {kind} yet; everything else is only read. Whether it works or not, a test report on PeriHub's GitHub page helps.",
+  "devices.peripheral.checkTakeover": "type a few keys, try the media keys and volume wheel, and check the lights",
+  "devices.peripheral.givenBack": "The keyboard has its own settings back.",
 } as const;

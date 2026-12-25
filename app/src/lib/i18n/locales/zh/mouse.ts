@@ -491,5 +491,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub 只能恢复它自己发送过的内容。键盘在 PeriHub 第一次更改之前显示的灯效是由 {software}（或键盘本身）设置的，无法得知，因此无法恢复。",
   "mouse.blind.unknown.notSent": "PeriHub 还没有发送过灯效。键盘现在显示的灯效是由 {software}（或键盘本身）设置的：PeriHub 无法读取它，因此更改后也无法恢复。如果你想恢复它，请先在 {software} 中记下。",
   "mouse.blind.outdated": "如果你此后在其他地方更改了灯效，PeriHub 上次发送的内容就已经过期了。",
+  "mouse.blind.takeover.note": "实验性：仅在本次会话中由软件控制灯光，不保存到键盘。",
+  "mouse.blind.takeover.title": "实验性。PeriHub 将在本次会话中接管 {name} 的灯光，",
+  "mouse.blind.takeover.body": "不会向键盘内存保存任何内容。请先关闭 {software} 或其他 Corsair 程序。在 PeriHub 控制灯光期间，键盘自带的亮度、Windows 锁和配置文件按钮不会自行生效。PeriHub 会询问按键是否仍能输入，并在 15 秒内未确认、发生错误、从托盘菜单关闭或退出时交还键盘。如有异常，请拔下键盘再重新插上。",
+  "mouse.blind.takeover.active": "PeriHub 正在本次会话中控制灯光。",
   "mouse.macro.step.scrollDown": "向下滚动 {amount}",
 } as const;

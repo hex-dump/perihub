@@ -492,5 +492,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub can only put back what it sent itself. The effect the keyboard had before PeriHub's first change was set by {software} (or by the keyboard itself) and is not known, so it cannot be put back.",
   "mouse.blind.unknown.notSent": "PeriHub has not sent an effect yet. The effect the keyboard shows now was set by {software} (or by the keyboard itself): PeriHub cannot read it, so it cannot put it back after a change. Note it in {software} first if you want to restore it.",
   "mouse.blind.outdated": "If you changed the effect somewhere else since, what PeriHub last sent is out of date.",
+  "mouse.blind.takeover.note": "Experimental: software lighting for this session only, not saved in the keyboard.",
+  "mouse.blind.takeover.title": "Experimental. PeriHub takes control of the {name}'s lighting for this session,",
+  "mouse.blind.takeover.body": "without saving anything to its memory. Close {software} or other Corsair programs first. While PeriHub drives the lights, the keyboard's own brightness, Windows lock and profile buttons stop acting by themselves. PeriHub asks whether the keys still type and gives the keyboard back after 15 seconds without an answer, on error, from the tray menu, or when you quit. If anything looks wrong, unplug the keyboard and plug it back in.",
+  "mouse.blind.takeover.active": "PeriHub drives the lighting for this session.",
   "mouse.macro.step.scrollDown": "Scroll down {amount}",
 } as const;

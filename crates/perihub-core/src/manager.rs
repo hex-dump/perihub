@@ -2138,6 +2138,29 @@ impl Manager {
         self.slots.lock_recover().serials.get(&connection).cloned()
     }
 
+    /// Gives every device of another brand that PeriHub has taken over (the lighting of the older Corsair keyboards) back to its
+    /// own settings (tray menu, read-only mode, quitting PeriHub, installing an update).
+    pub fn release_peripherals(&self) {
+        let workers: Vec<_> = self
+            .slots
+            .lock_recover()
+            .peripherals
+            .iter()
+            .filter(|(_, _, info)| info.takes_over)
+            .map(|(_, w, _)| w.clone())
+            .collect();
+        for worker in workers {
+            worker.settle(RELEASE_SETTLE);
+            let given_back = worker.call(|p| {
+                p.give_back();
+                Ok(p.info.clone())
+            });
+            if let Ok(info) = given_back {
+                self.peripheral_changed(&info);
+            }
+        }
+    }
+
     /// Keeps the status in step with what a device of another brand shows after a change.
     pub fn peripheral_changed(&self, info: &PeripheralInfo) {
         let mut slots = self.slots.lock_recover();
@@ -2343,6 +2366,12 @@ impl Manager {
             }
         }
         let mut slots = self.slots.lock_recover();
+        let watch: Vec<_> = slots
+            .peripherals
+            .iter()
+            .filter(|(_, _, info)| info.takes_over && (info.taken_over || !info.editable))
+            .map(|(_, w, _)| w.clone())
+            .collect();
         slots.qmk_denied.retain(|path| keyboards.iter().any(|(p, _)| p == path));
         let keyboards: Vec<QmkKeyboard> = keyboards
             .into_iter()
@@ -2355,6 +2384,23 @@ impl Manager {
         if slots.qmk != keyboards {
             slots.qmk = keyboards;
             changed = true;
+        }
+        drop(slots);
+        // Keep status and tray menu in step when a keyboard's background tick gives it back (timeout or iCUE starting)
+        // or finishes a late cold-boot identification.
+        for worker in watch {
+            if let Ok(latest) = worker.call(|p| Ok(p.info.clone())) {
+                let mut slots = self.slots.lock_recover();
+                if let Some((_, _, current)) = slots.peripherals.iter_mut().find(|(_, _, i)| i.key == latest.key)
+                    && (current.taken_over != latest.taken_over
+                        || current.on_trial != latest.on_trial
+                        || current.editable != latest.editable
+                        || current.firmware != latest.firmware)
+                {
+                    *current = latest;
+                    changed = true;
+                }
+            }
         }
         changed
     }

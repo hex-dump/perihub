@@ -34,6 +34,21 @@ pub trait Driver: Send {
     fn blind_settings(&self) -> Vec<BlindSetting> {
         Vec::new()
     }
+    /// Sending a setting takes the device over: a software mode in which it could stop typing. PeriHub then asks for the
+    /// No warranty box first, refuses while another program drives the device, and gives it back with
+    /// [`Driver::release`] unless the user confirms that it still works (see [`PeripheralTask::set_blind`]).
+    fn takes_over(&self) -> bool {
+        false
+    }
+    /// PeriHub has taken the device over and not given it back: from the first packet that does it on, also when a later
+    /// one failed.
+    fn holds(&self) -> bool {
+        false
+    }
+    /// Gives a device taken over back to its own settings.
+    fn release(&mut self, _io: &mut Io) -> Result<()> {
+        Ok(())
+    }
     /// Sends one setting to a device that cannot report it. Unless the setting is
     /// [`remembered`](BlindSetting::remembered), without saving it to the device's memory.
     fn send_blind(&mut self, _io: &mut Io, id: &str, _value: &BlindValue) -> Result<()> {
@@ -165,6 +180,12 @@ impl Identity {
 
 /// The device's buttons change its active DPI level and profile: read again this often.
 const REFRESH: Duration = Duration::from_secs(5);
+/// A device taken over is given back unless the user confirms that it still works (see [`PeripheralTask::keep_changes`]).
+/// The interface counts down 15 seconds and gives it back itself; this is the fallback if the window was closed or
+/// stopped answering.
+const CONFIRM_WITHIN: Duration = Duration::from_secs(20);
+/// How often PeriHub looks for other programs that drive a device it has taken over.
+const PROGRAMS_CHECK: Duration = Duration::from_secs(20);
 const SETTINGS_FILE: &str = "settings.json";
 const RAW_FILE: &str = "answers.txt";
 /// What the driver kept from the first reading of the device (see [`Driver::first_reading`]).
@@ -198,10 +219,16 @@ pub struct PeripheralTask {
     /// What was sent to each remembered setting, by id: read from PeriHub's settings folder when the device was
     /// opened, and saved there after each send (see [`memory`]).
     histories: BTreeMap<&'static str, memory::History>,
+    /// When a device just taken over is given back, unless the user keeps it.
+    confirm_by: Option<Instant>,
+    last_programs_check: Instant,
+    /// Finds the other programs that drive a device this driver takes over; tests replace it.
+    programs: fn() -> Vec<&'static str>,
 }
 
 impl Drop for PeripheralTask {
     fn drop(&mut self) {
+        self.give_back();
         crate::battery::forget(&format!("peripheral:{}", self.info.key));
     }
 }
@@ -274,6 +301,9 @@ impl PeripheralTask {
             transcript: String::new(),
             layout: None,
             blind_order: Vec::new(),
+            takes_over: driver.takes_over(),
+            taken_over: false,
+            on_trial: false,
         };
         let mut task = Self {
             io,
@@ -290,6 +320,9 @@ impl PeripheralTask {
             first_reading: None,
             latest_reading: Vec::new(),
             histories: BTreeMap::new(),
+            confirm_by: None,
+            last_programs_check: Instant::now(),
+            programs: if cfg!(test) { Vec::new } else { crate::conflicts::corsair_programs_running },
         };
         task.take(reading);
         task.keep_first_reading();
@@ -345,7 +378,11 @@ impl PeripheralTask {
         self.info.problem = reading.problem.or(self.info.problem.take());
         self.info.editable = self.io.changes_allowed() && !reading.waiting;
         self.info.profiles = self.driver.profiles();
-        self.info.raw = self.io.take_raw();
+        // A reading that asked nothing (a device taken over is not asked again) leaves what was there.
+        let raw = self.io.take_raw();
+        if !raw.is_empty() {
+            self.info.raw = raw;
+        }
         let events = self.io.take_transcript();
         match &self.first_reading {
             None => self.first_reading = Some(events),
@@ -450,18 +487,61 @@ impl PeripheralTask {
     /// setting is remembered (the device keeps it in its memory, and PeriHub keeps what it sent: see
     /// [`Self::put_back_blind`]), nothing is saved to the device's memory and unplugging it brings back what it has
     /// saved.
+    ///
+    /// A device that has to be taken over for it ([`Driver::takes_over`]) is given back when a packet fails, and unless
+    /// [`Self::keep_changes`] is called within [`CONFIRM_WITHIN`]: its keys may not type meanwhile.
     pub fn set_blind(&mut self, id: &str, value: &BlindValue) -> Result<PeripheralInfo> {
         crate::writes::refuse_if_read_only()?;
         if !self.info.editable {
             return Err(Error::Invalid("this connection may not change anything".into()));
         }
         let index = self.blind_index(id)?;
-        let result = self.driver.send_blind(&mut self.io, id, value);
+        let held = self.driver.holds();
+        if self.driver.takes_over() && !held {
+            let others = (self.programs)();
+            if !others.is_empty() {
+                return Err(Error::Invalid(format!(
+                    "quit {} first: two programs driving the same {} device can leave it unable to type",
+                    others.join(" and "),
+                    self.info.brand
+                )));
+            }
+        }
+        let mut result = self.driver.send_blind(&mut self.io, id, value);
+        let raw = self.io.take_raw();
+        if self.driver.holds() {
+            if let Err(error) = &result {
+                let back = if self.give_back() {
+                    "The device was given back to its own settings."
+                } else {
+                    "Giving the device back to its own settings failed too: unplug it and plug it in again."
+                };
+                result = Err(Error::Protocol(format!("{error}. {back}")));
+            } else if !held {
+                log::info!("{} {}: taken over", self.info.brand, self.info.model);
+                self.confirm_by = Some(Instant::now() + CONFIRM_WITHIN);
+                self.last_programs_check = Instant::now();
+            }
+        } else {
+            self.confirm_by = None;
+        }
+        self.info.taken_over = self.driver.holds();
+        self.info.on_trial = self.confirm_by.is_some();
         // Also after a refusal: that is what a test report needs to show.
         self.info.sent = self.driver.sent();
-        self.info.raw = self.io.take_raw();
+        self.info.raw = raw;
         result?;
         let sent_id = self.info.blind[index].id;
+        if self.driver.takes_over() && !self.driver.holds() {
+            // The device was given back to its own settings: clear earlier session colours so they do not stay shown or
+            // replayed by the lighting save test.
+            for setting in self.info.blind.iter_mut().filter(|b| !b.remembered && b.id != sent_id) {
+                setting.last = None;
+            }
+            self.info.blind_order.clear();
+            self.info.blind[index].last = Some(value.clone());
+            return Ok(self.info.clone());
+        }
         self.info.blind_order.retain(|id| *id != sent_id);
         self.info.blind_order.push(sent_id);
         if self.info.blind[index].remembered {
@@ -470,6 +550,34 @@ impl PeripheralTask {
             self.info.blind[index].last = Some(value.clone());
         }
         Ok(self.info.clone())
+    }
+
+    /// Gives a device PeriHub has taken over back to its own settings, and forgets what was sent to it, which it no longer
+    /// shows. Nothing is sent to any other device. `false`: it could not be given back.
+    pub fn give_back(&mut self) -> bool {
+        self.confirm_by = None;
+        self.info.on_trial = false;
+        if !self.driver.holds() {
+            return true;
+        }
+        // Also on a connection where something since looked wrong: it only undoes what PeriHub did.
+        let allowed = self.io.changes_allowed();
+        self.io.set_changes(true);
+        let result = self.driver.release(&mut self.io);
+        self.io.set_changes(allowed);
+        self.info.sent = self.driver.sent();
+        self.info.taken_over = self.driver.holds();
+        match &result {
+            Ok(()) => {
+                log::info!("{} {}: given back to its own settings", self.info.brand, self.info.model);
+                for setting in self.info.blind.iter_mut().filter(|b| !b.remembered) {
+                    setting.last = None;
+                    self.info.blind_order.retain(|id| *id != setting.id);
+                }
+            }
+            Err(e) => log::warn!("{} {}: giving it back failed: {e}", self.info.brand, self.info.model),
+        }
+        result.is_ok()
     }
 
     /// Sends a remembered setting again as it was before the last change PeriHub made to it. Only what PeriHub itself
@@ -595,8 +703,13 @@ impl PeripheralTask {
     }
 
     /// The user checked the device after a change and keeps it. `false`: too late, the change was undone already (see
-    /// [`Undo::keep`]).
+    /// [`Undo::keep`]), or a device taken over was given back already.
     pub fn keep_changes(&mut self) -> bool {
+        if self.driver.takes_over() {
+            self.confirm_by = None;
+            self.info.on_trial = false;
+            return self.driver.holds();
+        }
         let counting = self.undo.counting_down();
         let kept = self.undo.keep();
         if counting && self.last_saved {
@@ -610,8 +723,18 @@ impl PeripheralTask {
         kept
     }
 
-    /// Puts back the settings from before the last change, and saves them if that change was saved.
+    /// Puts back the settings from before the last change, and saves them if that change was saved. A device taken over is
+    /// given back.
     pub fn undo_last_change(&mut self) -> Result<PeripheralInfo> {
+        if self.driver.takes_over() {
+            return if self.give_back() {
+                Ok(self.info.clone())
+            } else {
+                Err(Error::Protocol(
+                    "the device could not be given back to its own settings: unplug it and plug it in again".into(),
+                ))
+            };
+        }
         let id = self.undo.begin()?;
         let saved: Settings = serde_json::from_slice(&config::read_backup_file_in(&self.backups, &id, SETTINGS_FILE)?)?;
         self.driver.read_again();
@@ -697,11 +820,28 @@ impl DeviceTask for PeripheralTask {
                 log::warn!("{} undo failed: {e}", self.info.model);
             }
         }
+        if self.driver.holds() {
+            if self.confirm_by.is_some_and(|at| Instant::now() >= at) {
+                log::warn!("{} {}: nobody confirmed that it still works", self.info.brand, self.info.model);
+                self.give_back();
+            } else if self.last_programs_check.elapsed() >= PROGRAMS_CHECK {
+                self.last_programs_check = Instant::now();
+                let others = (self.programs)();
+                if !others.is_empty() {
+                    log::warn!("{} {}: {} started", self.info.brand, self.info.model, others.join(", "));
+                    self.give_back();
+                }
+            }
+        }
         if self.last_refresh.elapsed() >= REFRESH {
             // A device that stops answering is gone: the manager opens it again when it is back.
             self.read()?;
         }
-        Ok(self.undo.wait(REFRESH))
+        let wait = self.undo.wait(REFRESH);
+        Ok(match self.confirm_by {
+            Some(at) => wait.min(at.saturating_duration_since(Instant::now())),
+            None => wait,
+        })
     }
 }
 
@@ -748,6 +888,15 @@ impl PeripheralTask {
     }
     pub(crate) fn expire_undo(&mut self) {
         self.undo.expire();
+    }
+    /// The time to confirm that a device taken over still works is up.
+    pub(crate) fn expire_trial(&mut self) {
+        self.confirm_by = self.confirm_by.map(|_| Instant::now());
+    }
+    /// These other programs drive the device now, and the next look for them is due.
+    pub(crate) fn set_programs(&mut self, programs: fn() -> Vec<&'static str>) {
+        self.programs = programs;
+        self.last_programs_check = Instant::now().checked_sub(PROGRAMS_CHECK).expect("the computer just started");
     }
     pub(crate) fn undo_left(&self) -> Option<Duration> {
         self.undo.left()

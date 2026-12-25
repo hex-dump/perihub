@@ -202,6 +202,7 @@ const g213 = {
 } as unknown as PeripheralInfo;
 const k55 = {
   ...g213, key: "1b1c:1b3d", vendor_id: 0x1b1c, product_id: 0x1b3d, brand: "Corsair", model: "K55 RGB",
+  takes_over: true, taken_over: false, on_trial: false,
   blind: [
     colourSetting("colour", "Whole keyboard, one colour"),
     colourSetting("zone-1", "Left zone"),
@@ -238,9 +239,15 @@ describe("the lighting test of a keyboard that cannot report it", () => {
     });
   });
 
-  it("the K55 RGB gets its own lighting back through its page's choice", () => {
-    expect(planOf(probe({ peripherals: [k55] })).protections.at(-1)).toBe("backOwn");
-    expect(planOf(probe({ peripherals: [sentTo(k55, [["zone-1", colour("#ff0000")]])] })).protections.at(-1)).toBe("backOwnResend");
+  it("the K55 RGB gets its own lighting back through its page's choice and tests automatic give-back when idle", () => {
+    const fresh = planOf(probe({ peripherals: [k55] }));
+    expect(fresh.protections).toEqual(["sameSend", "notStored", "listedCommands", "giveBack", "otherPrograms", "backOwn"]);
+    expect(fresh.undo).toBe(true);
+    const active = planOf(probe({ peripherals: [sentTo(k55, [["zone-1", colour("#ff0000")]])] }));
+    expect(active.protections.at(-1)).toBe("backOwnResend");
+    expect(active.undo).toBe(false);
+    const c = (s: Partial<DeviceStatus>) => candidates(status(s), [])[0].target;
+    expect(saveTestOffers(c({ peripherals: [k55] }))).toEqual({ save: true, replug: false, undo: true });
   });
 
   it("only those keyboards, and not when the page may not change anything", () => {
@@ -708,9 +715,10 @@ describe("a save test that did not finish", () => {
 });
 
 /** A keyboard that cannot report its lighting, kept in memory: what PeriHub sent to it, as the core keeps it. */
-function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"]) {
+function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"], undoAfter: number | null = 3) {
   let info = start;
   let plugged = true;
+  let undoIn: number | null = null;
   const sends: string[] = [];
   const asked: string[] = [];
   const io = {
@@ -719,8 +727,39 @@ function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"])
     status: async () => status({ peripherals: plugged ? [info] : [] }),
     peripheralSetBlind: vi.fn(async (_key: string, id: string, value: BlindValue) => {
       sends.push(id + " " + String(value.value));
+      const giveBack = info.takes_over && id === "control" && value.value === "The keyboard itself";
+      if (giveBack) {
+        undoIn = null;
+        info = {
+          ...info,
+          taken_over: false,
+          on_trial: false,
+          blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : { ...b, last: null })),
+          blind_order: [],
+        };
+        return info;
+      }
       const order = (info.blind_order ?? []).filter((x) => x !== id);
-      info = { ...info, blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : b)), blind_order: [...order, id] };
+      const takenOver = info.takes_over ? true : info.taken_over;
+      if (info.takes_over && !info.taken_over) undoIn = undoAfter;
+      info = {
+        ...info,
+        taken_over: takenOver,
+        on_trial: info.takes_over ? undoIn !== null : false,
+        blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : b)),
+        blind_order: [...order, id],
+      };
+      return info;
+    }),
+    peripheralKeepChanges: vi.fn(async () => {
+      undoIn = null;
+      info = { ...info, on_trial: false };
+      return !!info.taken_over;
+    }),
+    peripheralUndo: vi.fn(async () => {
+      undoIn = null;
+      sends.push("undo");
+      info = { ...info, taken_over: false, on_trial: false, blind_order: [] };
       return info;
     }),
   } as unknown as WriteTestApi;
@@ -742,7 +781,12 @@ function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"])
       asked.push(q);
       return answers[asked.length - 1] ?? "yes";
     },
-    sleep: async () => {},
+    sleep: async () => {
+      if (undoIn !== null && --undoIn <= 0) {
+        undoIn = null;
+        info = { ...info, taken_over: false, on_trial: false, blind_order: [] };
+      }
+    },
   };
   return { io, ctl, sends, asked };
 }
@@ -788,7 +832,18 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
     const k = fakeKeyboard(before, ["yes", "no"]);
     const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: false, undo: false }, k.ctl);
     expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "zone-1 #ff0000"]);
+    expect(k.io.peripheralKeepChanges).toHaveBeenCalledWith("1b1c:1b3d");
     expect(result.checks).toMatchObject({ write_roundtrip: "passed", restored: "failed" });
+  });
+
+  it("tests automatic give-back on a Corsair legacy keyboard that starts on its own lighting", async () => {
+    const k = fakeKeyboard(k55, ["yes", "yes", "yes"], 2);
+    const result = await runSaveTest(planOf(probe({ peripherals: [k55] })), k.io, { replug: false, undo: true }, k.ctl);
+    expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "colour #0000ff"]);
+    expect(k.asked).toEqual(["colour", "back", "back"]);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "passed",
+    });
   });
 });
 
