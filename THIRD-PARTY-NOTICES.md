@@ -14,7 +14,8 @@ goes with every PeriHub package.
 - the Logitech G604's ids (`data/devices/logitech-g604.device`) and the answers of a real G604 that its issue #1477 holds
   (`crates/perihub-core/tests/fixtures/g604`, see `docs/protocols/logitech-onboard-profiles.md`);
 - the ASUS ROG and TUF mouse table (`data/devices/asus-*.device`) and the ASUS protocol
-  (`src/asus.c`, `src/asus.h`, `src/driver-asus.c`, Copyright (C) 2021 Kyoken), rewritten in Rust
+  (`src/asus.c`, `src/asus.h`, `src/driver-asus.c`, Copyright (C) 2021 Kyoken, plus `12 00` firmware logs in issues
+  #1524, #1674 and #1683 and `SEPARATE_XY_DPI`/`DPI_COLORS` notes in pull requests #1880 and #1938), rewritten in Rust
   in `crates/perihub-core/src/peripheral/asus.rs` (see `docs/protocols/asus-rog.md`);
 - the Glorious mouse table (`data/devices/glorious-*.device`) and the SinoWealth protocol
   (`src/driver-sinowealth.c`, `src/driver-sinowealth.h`, Copyright © 2020 Marian Beermann), rewritten
@@ -676,12 +677,13 @@ interface numbers), described in its own words in `docs/protocols`, and wrote it
 was copied.
 
 - [Logitech G815 guide](https://www.logitech.com/assets/65841/g815-lightsync-rgb-mechanical-gaming-keyboard.pdf) (proprietary) gives the physical controls shown on the keyboard preview. No artwork was copied.
-- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: facts
-  only. Its device tables were compared with PeriHub's to find missing ids (Razer wireless mice, then added from
-  OpenRazer's facts through `tools/auto-add.json`; the PRO X 2 cable id; two ASUS mice). It is also where PeriHub
-  learned that the ROG Harpe Ace Mini numbers its only lighting zone differently from what the other sources say (so
-  that lighting is left alone) and gives the ROG Gladius II Core two DPI levels (so that mouse is only read). No code
-  was copied.
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253 and
+  master: facts only. Its device tables were compared with PeriHub's to find missing ids (Razer wireless mice, then
+  added from OpenRazer's facts through `tools/auto-add.json`; the PRO X 2 cable id; two ASUS mice). It is also where
+  PeriHub learned that the ROG Harpe Ace Mini numbers its only lighting zone differently from what the other sources
+  say (so that lighting is left alone), gives the ROG Gladius II Core two DPI levels (so that mouse is only read),
+  and confirmed `12 00` firmware bytes (BCD bytes 14–16 on newer models, ASCII bytes 4–7 on Gladius II) and `12 07`
+  battery/charging bytes on real ASUS hardware. No code was copied.
 - [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), for the ROG Gladius III Wireless AimPoint and ROG Harpe Ace
   Mini: facts only, see `docs/protocols/asus-rog.md`.
 - [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0), its device dump `docs/devices/PRO X 2 40A9.text`, and the
@@ -727,12 +729,15 @@ was copied.
   G910 controllers opened them on, and on master the G915 and G915 TKL cable ids and their interface (see
   `docs/protocols/logitech-usb-hidpp.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of ASUS mice
-  (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h` and its detector, master of
-  2026-12): the ids of the ASUS mice libratbag does not have, and the interface of each one's configuration collection
-  (see `docs/protocols/asus-rog.md`).
-- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), its mouse models (`app/Peripherals/Mouse/Models`, master of
-  2026-12): for those ASUS mice, how many DPI levels, profiles and lighting zones each has, the DPI range and step, the top
-  of the brightness, the interface, and which are editions of another mouse (see `docs/protocols/asus-rog.md`).
+  (`Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h`, `AsusAuraMouseController.cpp`
+  and its detector, master of 2026-12): the ids of the ASUS mice libratbag does not have, the interface of each one's
+  configuration collection, and the `12 00` firmware version byte offsets across wired and wireless generations (see
+  `docs/protocols/asus-rog.md`).
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), its mouse models (`app/Peripherals/Mouse/AsusMouse.cs`,
+  `app/Peripherals/Mouse/Models`, master of 2026-12, and issue #5723): for ASUS mice, how many DPI levels, profiles and
+  lighting zones each has, the DPI range and step, the top of the brightness, the interface (including interface 0 on
+  `0b05:1c56`/`1c57`), which are editions of another mouse, which carry per-level DPI indicator colours, and the
+  `12 07` battery and charging query format (see `docs/protocols/asus-rog.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its issues 1782 and 2305: the USB captures
   of Cooler Master's app that users attached there, read as data, and which product ids form the Cooler Master mouse
   family (see `docs/protocols/coolermaster-mm.md`).
