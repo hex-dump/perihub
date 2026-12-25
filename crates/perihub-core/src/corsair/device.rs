@@ -41,6 +41,22 @@ const PRESENCE_CHECK: Duration = Duration::from_secs(5);
 /// the continuation of that trial (rather than an abandoned unconfirmed change to undo at once).
 const RECONNECT_WINDOW_SECS: u64 = 15;
 const SETTINGS_FILE: &str = "settings.json";
+/// Upper bound accepted when restoring a DPI value from a backup file on disk.
+const MAX_BACKUP_DPI: u16 = 33_000;
+
+/// Why a pending undo is waiting in this session (keeps `tick()` from retrying failed or cable-only
+/// undos on every poll).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PendingUndoState {
+    /// No pending undo waiting on this session.
+    None,
+    /// Waiting for read-only mode to turn off or conflicting Corsair programs to quit.
+    WaitingForEnv,
+    /// Polling-rate pending undo encountered while behind a wireless receiver: needs the USB cable.
+    NeedsCable,
+    /// An undo attempt failed in this session: never retried automatically (mark stays on disk for next open).
+    Failed,
+}
 
 /// Which experimental setting is currently waiting for confirmation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,7 +137,19 @@ pub struct CorsairTask {
     /// Set when the mouse dropped off USB during a polling rate change/undo: `Drop` must leave the
     /// `pending-undo` mark on disk for the reconnecting handle rather than writing to a dead handle.
     reconnecting: bool,
+    /// Tracks why `info.pending_undo` is set so `tick()` only retries when waiting on env changes.
+    pending_undo_state: PendingUndoState,
     closed: bool,
+}
+
+fn dpi_mismatch_message(prefix: &str, got_x: u16, got_y: Option<u16>, want_x: u16, want_y: Option<u16>) -> String {
+    if let (Some(gy), Some(wy)) = (got_y, want_y)
+        && (got_x != gy || want_x != wy)
+    {
+        format!("{prefix} {got_x} x {gy} DPI instead of {want_x} x {wy}")
+    } else {
+        format!("{prefix} {got_x} DPI instead of {want_x}")
+    }
 }
 
 fn now_unix_secs() -> u64 {
@@ -365,12 +393,31 @@ impl CorsairTask {
             last_presence_check: Instant::now(),
             programs,
             reconnecting: false,
+            pending_undo_state: PendingUndoState::None,
             closed: false,
         };
         if finish_undo {
             task.finish_pending_undo();
         }
         Ok(task)
+    }
+
+    fn set_pending_undo(&mut self, state: PendingUndoState) {
+        self.pending_undo_state = state;
+        self.info.pending_undo = state != PendingUndoState::None;
+    }
+
+    fn mark_rollback_failed(&mut self) {
+        self.info.on_trial = false;
+        self.info.trial_setting = None;
+        if self.pending_undo_state == PendingUndoState::None {
+            let state = if crate::writes::read_only() || !(self.programs)().is_empty() {
+                PendingUndoState::WaitingForEnv
+            } else {
+                PendingUndoState::Failed
+            };
+            self.set_pending_undo(state);
+        }
     }
 
     fn refuse_if_other_programs(&self) -> Result<()> {
@@ -428,6 +475,24 @@ impl CorsairTask {
         let result = match prop {
             DpiProperty::Combined => self.dev.set_dpi_combined(x),
             DpiProperty::Xy => self.dev.set_dpi_xy(x, y),
+        };
+        self.dev.set_dpi_allowed(None);
+        result
+    }
+
+    /// Writes DPI and reports whether the error happened on the very first `SET` command (`0x20`,
+    /// or `0x21` before `0x22` was sent).
+    fn write_dpi_first_checked(&mut self, prop: DpiProperty, x: u16, y: u16) -> std::result::Result<(), (Error, bool)> {
+        let min = x.min(y);
+        let max = x.max(y);
+        self.dev.set_dpi_allowed(Some(DpiWrite { property: prop, min, max }));
+        let result = match prop {
+            DpiProperty::Combined => self.dev.set_dpi_combined(x).map_err(|e| (e, true)),
+            DpiProperty::Xy => self
+                .dev
+                .set_dpi_x(x)
+                .map_err(|e| (e, true))
+                .and_then(|()| self.dev.set_dpi_y(y).map_err(|e| (e, false))),
         };
         self.dev.set_dpi_allowed(None);
         result
@@ -491,21 +556,46 @@ impl CorsairTask {
         self.undo.arm(id, &["dpi"])?;
         log::info!("Corsair {}: changing DPI from {before_x} to {dpi}", self.info.model);
 
-        let result = self.write_dpi_raw(dpi_prop, dpi, dpi).and_then(|()| {
-            let (got_x, got_y) = self.read_dpi_axes(dpi_prop)?;
-            let expected_y = matches!(dpi_prop, DpiProperty::Xy).then_some(dpi);
-            if got_x == dpi && got_y == expected_y {
-                Ok(())
-            } else {
-                Err(Error::Protocol(format!("the mouse reads back {got_x} DPI instead of {dpi}")))
+        let write_err = match self.write_dpi_first_checked(dpi_prop, dpi, dpi) {
+            Ok(()) => {
+                let expected_y = matches!(dpi_prop, DpiProperty::Xy).then_some(dpi);
+                match self.read_dpi_axes(dpi_prop) {
+                    Ok((got_x, got_y)) if got_x == dpi && got_y == expected_y => None,
+                    Ok((got_x, got_y)) => Some(Error::Protocol(dpi_mismatch_message(
+                        "the mouse reads back",
+                        got_x,
+                        got_y,
+                        dpi,
+                        expected_y,
+                    ))),
+                    Err(e) => Some(e),
+                }
             }
-        });
-        if let Err(error) = result {
+            // The very first SET (0x20 or 0x21) was refused cleanly by the mouse (e.g. status 0x05 in
+            // hardware mode): verify the DPI is still unchanged and clear the mark without sending a
+            // second doomed SET.
+            Err((Error::Protocol(msg), true)) => {
+                if let Ok((cur_x, cur_y)) = self.read_dpi_axes(dpi_prop)
+                    && cur_x == before_x
+                    && cur_y == before_y
+                {
+                    self.undo.done();
+                    self.set_pending_undo(PendingUndoState::None);
+                    return Err(Error::Protocol(msg));
+                }
+                Some(Error::Protocol(msg))
+            }
+            Err((e, _)) => Some(e),
+        };
+        if let Some(error) = write_err {
             return Err(match self.undo_settings() {
                 Ok(_) => Error::Protocol(format!("{error}. The DPI from before ({before_x}) was put back.")),
-                Err(undo_err) => Error::Protocol(format!(
-                    "{error}. Putting the settings from before back failed too ({undo_err}): unplug the mouse and plug it back in."
-                )),
+                Err(undo_err) => {
+                    self.mark_rollback_failed();
+                    Error::Protocol(format!(
+                        "{error}. Putting the settings from before back failed too ({undo_err}): unplug the mouse and plug it back in."
+                    ))
+                }
             });
         }
         self.undo.written();
@@ -634,17 +724,31 @@ impl CorsairTask {
                     Ok(_) => Error::Protocol(format!(
                         "{err_text}. The polling rate from before ({before_hz} Hz) was put back."
                     )),
-                    Err(undo_err) => Error::Protocol(format!(
-                        "{err_text}. Putting the settings from before back failed too ({undo_err}): unplug the mouse and plug it back in."
-                    )),
+                    Err(undo_err) => {
+                        self.mark_rollback_failed();
+                        Error::Protocol(format!(
+                            "{err_text}. Putting the settings from before back failed too ({undo_err}): unplug the mouse and plug it back in."
+                        ))
+                    }
                 })
             }
         }
     }
 
     /// The user checked that the mouse still works after a DPI or polling rate change and keeps it.
-    /// `false`: too late, PeriHub already started undoing it.
+    /// `false`: too late, PeriHub already started undoing it (or the timer already expired).
     pub fn keep_settings(&mut self) -> bool {
+        if self.pending_undo_state != PendingUndoState::None {
+            self.info.on_trial = false;
+            self.info.trial_setting = None;
+            return false;
+        }
+        if self.undo.expired() {
+            self.info.on_trial = false;
+            self.info.trial_setting = None;
+            self.set_pending_undo(PendingUndoState::WaitingForEnv);
+            return false;
+        }
         let kept = self.undo.keep();
         self.info.on_trial = false;
         self.info.trial_setting = None;
@@ -655,33 +759,69 @@ impl CorsairTask {
     pub fn undo_settings(&mut self) -> Result<CorsairInfo> {
         self.refuse_if_other_programs()?;
         let id = self.undo.begin()?;
+        match self.run_undo(&id) {
+            Ok(info) => Ok(info),
+            Err(error) => {
+                self.info.on_trial = false;
+                self.info.trial_setting = None;
+                if self.pending_undo_state == PendingUndoState::None {
+                    self.set_pending_undo(PendingUndoState::Failed);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn run_undo(&mut self, id: &str) -> Result<CorsairInfo> {
         let backup: SettingBackup =
-            serde_json::from_slice(&config::read_backup_file_in(&self.backups, &id, SETTINGS_FILE)?)?;
+            serde_json::from_slice(&config::read_backup_file_in(&self.backups, id, SETTINGS_FILE)?)?;
         match backup.kind {
             TrialSetting::Dpi => {
                 let prop =
                     self.dpi_property.ok_or_else(|| Error::Invalid("cannot restore DPI on this mouse".into()))?;
                 let before_x = backup.dpi_x.ok_or_else(|| Error::Invalid("backup has no DPI value".into()))?;
                 let before_y = backup.dpi_y.unwrap_or(before_x);
+                let max_dpi = self.info.dpi_limits.map_or(MAX_BACKUP_DPI, |l| l.max);
+                if before_x == 0 || before_y == 0 || before_x > max_dpi || before_y > max_dpi {
+                    return Err(Error::Invalid(format!(
+                        "backup DPI ({before_x} x {before_y}) is outside the valid range (1..={max_dpi})"
+                    )));
+                }
+                let expected_y = matches!(prop, DpiProperty::Xy).then_some(before_y);
+                if let Ok((cur_x, cur_y)) = self.read_dpi_axes(prop)
+                    && cur_x == before_x
+                    && cur_y == expected_y
+                {
+                    self.info.dpi = Some(before_x);
+                    self.info.on_trial = false;
+                    self.info.trial_setting = None;
+                    self.set_pending_undo(PendingUndoState::None);
+                    self.undo.done();
+                    log::info!("Corsair {}: DPI is already {before_x}, undo complete", self.info.model);
+                    return Ok(self.info.clone());
+                }
                 self.write_dpi_raw(prop, before_x, before_y)?;
                 let (got_x, got_y) = self.read_dpi_axes(prop)?;
-                let expected_y = matches!(prop, DpiProperty::Xy).then_some(before_y);
                 if got_x != before_x || got_y != expected_y {
-                    return Err(Error::Protocol(format!(
-                        "after the undo the mouse reads {got_x} DPI instead of {before_x}"
+                    return Err(Error::Protocol(dpi_mismatch_message(
+                        "after the undo the mouse reads",
+                        got_x,
+                        got_y,
+                        before_x,
+                        expected_y,
                     )));
                 }
                 self.info.dpi = Some(before_x);
                 self.info.on_trial = false;
                 self.info.trial_setting = None;
-                self.info.pending_undo = false;
+                self.set_pending_undo(PendingUndoState::None);
                 self.undo.done();
                 log::info!("Corsair {}: DPI restored to {before_x} from backup {id}", self.info.model);
                 Ok(self.info.clone())
             }
             TrialSetting::PollingRate => {
                 if self.info.receiver.is_some() {
-                    self.info.pending_undo = true;
+                    self.set_pending_undo(PendingUndoState::NeedsCable);
                     return Err(Error::Invalid(
                         "connect the mouse with its USB cable to put its polling rate back".into(),
                     ));
@@ -696,7 +836,7 @@ impl CorsairTask {
                     self.info.polling_hz = Some(before_hz);
                     self.info.on_trial = false;
                     self.info.trial_setting = None;
-                    self.info.pending_undo = false;
+                    self.set_pending_undo(PendingUndoState::None);
                     self.undo.done();
                     return Ok(self.info.clone());
                 }
@@ -714,6 +854,7 @@ impl CorsairTask {
                         self.info.reconnecting = true;
                         self.info.on_trial = false;
                         self.info.trial_setting = None;
+                        self.set_pending_undo(PendingUndoState::None);
                         return Ok(self.info.clone());
                     }
                     Err(e) => return Err(e),
@@ -723,7 +864,7 @@ impl CorsairTask {
                         self.info.polling_hz = Some(before_hz);
                         self.info.on_trial = false;
                         self.info.trial_setting = None;
-                        self.info.pending_undo = false;
+                        self.set_pending_undo(PendingUndoState::None);
                         self.undo.done();
                         log::info!(
                             "Corsair {}: polling rate restored to {before_hz} Hz from backup {id}",
@@ -737,6 +878,7 @@ impl CorsairTask {
                         self.info.reconnecting = true;
                         self.info.on_trial = false;
                         self.info.trial_setting = None;
+                        self.set_pending_undo(PendingUndoState::None);
                         Ok(self.info.clone())
                     }
                     Ok(raw) => Err(Error::Protocol(format!(
@@ -749,8 +891,11 @@ impl CorsairTask {
     }
 
     fn finish_waiting_undo(&mut self) {
-        if self.info.pending_undo && !crate::writes::read_only() && (self.programs)().is_empty() {
-            self.info.pending_undo = false;
+        if self.pending_undo_state == PendingUndoState::WaitingForEnv
+            && !crate::writes::read_only()
+            && (self.programs)().is_empty()
+        {
+            self.set_pending_undo(PendingUndoState::None);
             self.finish_pending_undo();
         }
     }
@@ -759,8 +904,14 @@ impl CorsairTask {
         let can_send = self.info.kind == Kind::Mouse && !self.info.read_only && (self.programs)().is_empty();
         let who = format!("Corsair {}", self.info.model);
         match self.undo.on_open(can_send, &who) {
-            Opened::Nothing => {}
-            Opened::Waits => self.info.pending_undo = true,
+            Opened::Nothing => self.set_pending_undo(PendingUndoState::None),
+            Opened::Waits => {
+                if self.info.kind == Kind::Mouse && !self.info.read_only {
+                    self.set_pending_undo(PendingUndoState::WaitingForEnv);
+                } else {
+                    self.set_pending_undo(PendingUndoState::Failed);
+                }
+            }
             Opened::Undo(extra) => {
                 // Read the backup id from the mark file (already loaded into `self.undo`).
                 let mark_text = std::fs::read_to_string(self.undo.mark_path()).unwrap_or_default();
@@ -773,7 +924,11 @@ impl CorsairTask {
                     if backup.kind == TrialSetting::PollingRate {
                         if self.info.receiver.is_some() {
                             // Cannot undo polling rate over a wireless receiver: wait for USB cable.
-                            self.info.pending_undo = true;
+                            log::warn!(
+                                "Corsair {}: polling rate undo waiting for USB cable (cannot undo over wireless receiver)",
+                                self.info.model
+                            );
+                            self.set_pending_undo(PendingUndoState::NeedsCable);
                             return;
                         }
                         // Fresh USB reconnect carrying the requested polling rate: resume the 15-second trial!
@@ -788,7 +943,7 @@ impl CorsairTask {
                         {
                             self.info.on_trial = true;
                             self.info.trial_setting = Some(TrialSetting::PollingRate);
-                            self.info.pending_undo = false;
+                            self.set_pending_undo(PendingUndoState::None);
                             log::info!(
                                 "Corsair {}: reconnected at {wanted_hz} Hz, waiting for user confirmation",
                                 self.info.model
@@ -797,27 +952,35 @@ impl CorsairTask {
                         }
                         if self.info.polling_hz == backup.polling_hz {
                             self.undo.done();
-                            self.info.pending_undo = false;
+                            self.set_pending_undo(PendingUndoState::None);
                             return;
                         }
                     } else if backup.kind == TrialSetting::Dpi
                         && let Some(prop) = self.dpi_property
                         && let Some(before_x) = backup.dpi_x
                     {
-                        let before_y = matches!(prop, DpiProperty::Xy).then_some(backup.dpi_y.unwrap_or(before_x));
-                        if let Ok((cur_x, cur_y)) = self.read_dpi_axes(prop)
+                        let before_y_val = backup.dpi_y.unwrap_or(before_x);
+                        let max_dpi = self.info.dpi_limits.map_or(MAX_BACKUP_DPI, |l| l.max);
+                        let before_y = matches!(prop, DpiProperty::Xy).then_some(before_y_val);
+                        if before_x > 0
+                            && before_y_val > 0
+                            && before_x <= max_dpi
+                            && before_y_val <= max_dpi
+                            && let Ok((cur_x, cur_y)) = self.read_dpi_axes(prop)
                             && cur_x == before_x
                             && cur_y == before_y
                         {
                             self.undo.done();
-                            self.info.pending_undo = false;
+                            self.set_pending_undo(PendingUndoState::None);
                             return;
                         }
                     }
                 }
                 if let Err(e) = self.undo_settings() {
                     log::warn!("Corsair {} pending undo failed: {e}", self.info.model);
-                    self.info.pending_undo = true;
+                    if self.pending_undo_state == PendingUndoState::None {
+                        self.set_pending_undo(PendingUndoState::Failed);
+                    }
                 }
             }
         }
@@ -929,6 +1092,11 @@ impl CorsairTask {
     pub(crate) fn expire_confirmation_for_test(&mut self) {
         self.confirm_by = Some(Instant::now());
     }
+
+    #[cfg(test)]
+    pub(crate) fn expire_undo_for_test(&mut self) {
+        self.undo.expire();
+    }
 }
 
 impl DeviceTask for CorsairTask {
@@ -937,30 +1105,29 @@ impl DeviceTask for CorsairTask {
             return Err(Error::NotConnected);
         }
         self.finish_waiting_undo();
-        if self.undo.due() {
-            if (self.programs)().is_empty() {
+        if self.undo.expired() {
+            if !crate::writes::read_only() && (self.programs)().is_empty() {
                 log::warn!("Corsair {}: setting change was not kept: undoing it", self.info.model);
                 if let Err(e) = self.undo_settings() {
                     log::warn!("Corsair {}: undo failed: {e}", self.info.model);
-                    self.info.on_trial = false;
-                    self.info.trial_setting = None;
-                    self.info.pending_undo = true;
                 }
                 if self.closed {
                     return Err(Error::NotConnected);
                 }
             } else {
-                // Another Corsair program started during the trial: do not collide with it, and do
-                // not spin the worker thread; the mark stays on disk until the other program quits.
-                if !self.info.pending_undo {
-                    log::warn!(
-                        "Corsair {}: another Corsair program started before undo; waiting until it closes",
-                        self.info.model
-                    );
+                // Read-only mode or another Corsair program started during the trial: do not collide
+                // with it, and do not spin the worker thread; the mark stays on disk until cleared.
+                if self.pending_undo_state != PendingUndoState::WaitingForEnv {
+                    let reason = if crate::writes::read_only() {
+                        "read-only mode is on"
+                    } else {
+                        "another Corsair program started"
+                    };
+                    log::warn!("Corsair {}: {reason} before undo; waiting until it is cleared", self.info.model);
                 }
                 self.info.on_trial = false;
                 self.info.trial_setting = None;
-                self.info.pending_undo = true;
+                self.set_pending_undo(PendingUndoState::WaitingForEnv);
             }
         }
         // Behind a receiver the device can be turned off or fall asleep: the thread stops, and the
@@ -1493,6 +1660,10 @@ mod tests {
         mode: u8,
         /// Ignore DPI writes so read-back sees the old value (tests read-back mismatch undo).
         ignore_dpi_writes: bool,
+        /// Ignore Y-axis DPI writes only (so X updates while Y stays at its old value).
+        ignore_dpi_y_writes: bool,
+        /// Reject DPI SET commands with status 0x05.
+        refuse_dpi_set: bool,
         /// Ignore polling writes so read-back sees the old value.
         ignore_polling_writes: bool,
         /// Simulate USB disconnect/re-enumeration when SET 0x01 arrives (updates state, then returns Timeout).
@@ -1513,6 +1684,8 @@ mod tests {
                 polling_code: 4,
                 mode: 1,
                 ignore_dpi_writes: false,
+                ignore_dpi_y_writes: false,
+                refuse_dpi_set: false,
                 ignore_polling_writes: false,
                 disconnect_on_polling_set: false,
                 refuse_polling_set: false,
@@ -1598,21 +1771,21 @@ mod tests {
                     match last[2] {
                         0x03 => st.mode = last[4],
                         0x21 => {
-                            if st.combined_only {
+                            if st.combined_only || st.refuse_dpi_set {
                                 buf[2] = 0x05;
                             } else if !st.ignore_dpi_writes {
                                 st.dpi_x = val;
                             }
                         }
                         0x22 => {
-                            if st.combined_only || st.no_dpi_y {
+                            if st.combined_only || st.no_dpi_y || st.refuse_dpi_set {
                                 buf[2] = 0x05;
-                            } else if !st.ignore_dpi_writes {
+                            } else if !st.ignore_dpi_writes && !st.ignore_dpi_y_writes {
                                 st.dpi_y = val;
                             }
                         }
                         0x20 => {
-                            if !st.combined_only {
+                            if !st.combined_only || st.refuse_dpi_set {
                                 buf[2] = 0x05;
                             } else if !st.ignore_dpi_writes {
                                 st.dpi_x = val;
@@ -1698,9 +1871,9 @@ mod tests {
     fn dpi_combined_0x20_mouse_writes_and_undoes_0x20() {
         let dir = temp_backups("dpi-0x20");
         let sim = SimMouse::new(SimState { dpi_x: 800, dpi_y: 800, combined_only: true, ..Default::default() });
-        let mut task = open_sim(&sim, 0x1B93, dir.clone(), no_programs); // KATAR PRO
+        let mut task = open_sim(&sim, 0x2B2E, dir.clone(), no_programs); // HARPOON V2 (unambiguous 0x20)
         assert_eq!(task.info.dpi, Some(800));
-        assert_eq!(task.info.dpi_limits, Some(DpiRange { min: 200, max: 12400, step: 100 }));
+        assert_eq!(task.info.dpi_limits, Some(DpiRange { min: 100, max: 26000, step: 100 }));
         sim.state().sent.clear();
 
         let info = task.set_dpi(1200).unwrap();
@@ -1715,6 +1888,23 @@ mod tests {
         assert!(!task.info.on_trial);
         assert_eq!(sim.state().dpi_x, 800);
         assert!(!task.keep_settings(), "too late after auto-undo");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn dpi_disagreed_models_stay_read_only_for_dpi_and_allow_cable_polling() {
+        let dir = temp_backups("dpi-disagreed");
+        for pid in [0x1B93, 0x1B70, 0x1B5E] {
+            for combined_only in [false, true] {
+                let sim = SimMouse::new(SimState { combined_only, ..Default::default() });
+                let mut task = open_sim(&sim, pid, dir.clone(), no_programs);
+                assert_eq!(task.info.dpi_limits, None, "{pid:#06x} combined={combined_only}");
+                assert_eq!(task.info.polling_rates_hz, models::POLLING_1000, "{pid:#06x}");
+                sim.state().sent.clear();
+                assert!(task.set_dpi(800).is_err(), "{pid:#06x} must refuse DPI writes");
+                assert!(sim.set_commands().is_empty(), "{pid:#06x} must send no SET for DPI");
+            }
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1740,18 +1930,56 @@ mod tests {
     #[test]
     fn dpi_readback_mismatch_undoes_immediately_and_restores_off_step_original() {
         let dir = temp_backups("dpi-mismatch");
-        // Original DPI 850 (not a multiple of 100): undo must still put 850 back!
-        let sim = SimMouse::new(SimState { dpi_x: 850, dpi_y: 850, ignore_dpi_writes: true, ..Default::default() });
+        // Original DPI 850 (not a multiple of 100): X updates to 1600 while Y stays 850 ->
+        // read-back mismatch shows both axes and undo puts 850 back on both axes!
+        let sim = SimMouse::new(SimState { dpi_x: 850, dpi_y: 850, ignore_dpi_y_writes: true, ..Default::default() });
         let mut task = open_sim(&sim, 0x1B9E, dir.clone(), no_programs);
         sim.state().sent.clear();
 
         let err = task.set_dpi(1600).unwrap_err().to_string();
-        assert!(err.contains("reads back 850 DPI instead of 1600"), "{err}");
+        assert!(err.contains("reads back 1600 x 850 DPI instead of 1600 x 1600"), "{err}");
         assert!(err.contains("put back"), "{err}");
         assert!(!task.info.on_trial);
+        assert!(!task.info.pending_undo);
         assert!(!task.undo.mark_path().exists());
+        assert_eq!(sim.dpi_xy(), (850, 850));
         // Attempted write 1600, then immediately restored 850 on both axes.
         assert_eq!(sim.set_commands(), [(0x08, 0x21, 1600), (0x08, 0x22, 1600), (0x08, 0x21, 850), (0x08, 0x22, 850)]);
+
+        // When the mouse completely ignores DPI writes (both axes stayed at 850), undo sees the
+        // mouse is already at (850, 850) and clears the mark without sending redundant SET writes.
+        let sim2 = SimMouse::new(SimState { dpi_x: 850, dpi_y: 850, ignore_dpi_writes: true, ..Default::default() });
+        let mut task2 = open_sim(&sim2, 0x1B9E, dir.clone(), no_programs);
+        sim2.state().sent.clear();
+
+        let err2 = task2.set_dpi(1600).unwrap_err().to_string();
+        assert!(err2.contains("reads back 850 DPI instead of 1600"), "{err2}");
+        assert!(err2.contains("put back"), "{err2}");
+        assert!(!task2.info.on_trial);
+        assert!(!task2.info.pending_undo);
+        assert!(!task2.undo.mark_path().exists());
+        assert_eq!(sim2.set_commands(), [(0x08, 0x21, 1600), (0x08, 0x22, 1600)]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn clean_first_dpi_set_refusal_clears_mark_without_sending_undo_set() {
+        let dir = temp_backups("dpi-first-refusal");
+        for (pid, combined_only, first_prop) in [(0x1B9E, false, 0x21), (0x2B2E, true, 0x20)] {
+            let sim = SimMouse::new(SimState { combined_only, refuse_dpi_set: true, ..Default::default() });
+            let mut task = open_sim(&sim, pid, dir.clone(), no_programs);
+            sim.state().sent.clear();
+            let err = task.set_dpi(800).unwrap_err().to_string();
+            assert!(err.contains("not supported"), "{err}");
+            assert!(!task.info.on_trial);
+            assert!(!task.info.pending_undo);
+            assert!(!task.undo.mark_path().exists(), "clean refusal must not leave a pending-undo mark");
+            assert_eq!(
+                sim.set_commands(),
+                [(0x08, first_prop, 800)],
+                "must not send 0x22 or an undo SET after clean first SET refusal"
+            );
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1945,9 +2173,9 @@ mod tests {
     fn dpi_validation_rejects_out_of_range_and_off_step_values() {
         let dir = temp_backups("dpi-range");
         let sim = SimMouse::default();
-        let mut task = open_sim(&sim, 0x1B93, dir.clone(), no_programs); // KATAR PRO: 200..=12400 step 100
+        let mut task = open_sim(&sim, 0x1B4C, dir.clone(), no_programs); // IRONCLAW RGB WIRELESS: 200..=18000 step 100
         assert!(task.set_dpi(100).is_err(), "below min 200");
-        assert!(task.set_dpi(12500).is_err(), "above max 12400");
+        assert!(task.set_dpi(18100).is_err(), "above max 18000");
         assert!(task.set_dpi(850).is_err(), "off step 100");
         assert!(sim.set_commands().is_empty());
         let _ = std::fs::remove_dir_all(dir);
@@ -1970,12 +2198,149 @@ mod tests {
         assert!(!task.info.on_trial);
         assert_eq!(sim.dpi_xy(), (2400, 2400), "must not collide with iCUE");
 
+        // Late keep_settings() after expiry while iCUE runs must return false and keep the mark on disk (B5).
+        assert!(!task.keep_settings(), "too late: timer already expired while iCUE ran");
+        assert!(task.info.pending_undo);
+        assert!(task.undo.mark_path().exists(), "pending-undo mark must survive rejected late keep");
+
         // Once iCUE quits, the next tick restores the backup cleanly.
         task.programs = no_programs;
         task.tick().unwrap();
         assert_eq!(sim.dpi_xy(), (1600, 1600));
         assert!(!task.info.pending_undo);
         assert_eq!(task.info.dpi, Some(1600));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn failed_undo_sets_pending_undo_blocks_new_writes_and_never_retries_in_tick() {
+        let dir = temp_backups("failed-undo-no-loop");
+        let sim = SimMouse::new(SimState { dpi_x: 1600, dpi_y: 1600, ..Default::default() });
+        let mut task = open_sim(&sim, 0x1B9E, dir.clone(), no_programs);
+        task.set_dpi(2400).unwrap();
+        assert_eq!(sim.dpi_xy(), (2400, 2400));
+
+        // Make undo fail cleanly with status 0x05.
+        sim.state().refuse_dpi_set = true;
+        sim.state().sent.clear();
+        assert!(task.undo_settings().is_err());
+        assert!(!task.info.on_trial, "B2: on_trial must be cleared after failed undo");
+        assert_eq!(task.info.trial_setting, None);
+        assert!(task.info.pending_undo, "B2: pending_undo must be set after failed undo");
+        assert_eq!(task.pending_undo_state, PendingUndoState::Failed);
+        assert!(task.undo.mark_path().exists(), "mark stays on disk for next open");
+
+        // B2: subsequent set_dpi and set_polling_rate must be refused so the original backup is never overwritten.
+        let sets_after_fail = sim.set_commands().len();
+        assert!(task.set_dpi(800).is_err(), "must refuse new DPI write while failed undo is pending");
+        assert!(task.set_polling_rate(500).is_err(), "must refuse polling write while failed undo is pending");
+        assert!(!task.keep_settings(), "must refuse keep_settings after failed undo");
+        assert!(task.undo.mark_path().exists(), "mark must remain intact");
+
+        // B1: repeated ticks must NOT retry HID writes in this session.
+        sim.state().refuse_dpi_set = false;
+        for _ in 0..5 {
+            task.tick().unwrap();
+        }
+        assert_eq!(sim.set_commands().len(), sets_after_fail, "B1: tick() must never loop HID retries on Failed");
+        assert!(task.info.pending_undo);
+        assert!(task.undo.mark_path().exists());
+
+        // Reopening the device (next session) restores the original 1600 DPI from the preserved mark.
+        drop(task);
+        let reopened = open_sim(&sim, 0x1B9E, dir.clone(), no_programs);
+        assert_eq!(reopened.info.dpi, Some(1600));
+        assert!(!reopened.info.pending_undo);
+        assert_eq!(sim.dpi_xy(), (1600, 1600));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn wireless_polling_pending_undo_waits_for_cable_without_retrying_in_tick() {
+        let dir = temp_backups("wireless-needs-cable");
+        // Write a cable polling change and drop without confirming, leaving pending-undo on disk.
+        let sim_cable = SimMouse::new(SimState { polling_code: 4, ..Default::default() });
+        let mut cable = open_sim(&sim_cable, 0x1BB5, dir.clone(), no_programs); // M65 RGB ULTRA WIRELESS
+        cable.set_polling_rate(500).unwrap();
+        let mark = cable.undo.mark_path();
+        assert!(mark.exists());
+        // Simulate abrupt disconnect / power loss by leaving the mark in place without undo on drop.
+        cable.reconnecting = true;
+        drop(cable);
+
+        // Mouse reconnects behind a SLIPSTREAM receiver: cannot undo polling rate over radio.
+        let sim_rx = SimMouse::new(SimState { polling_code: 3, ..Default::default() });
+        let model = models::find(0x1BB5).unwrap();
+        let mut rx = CorsairTask::open_behind_core(
+            BragiDevice::new(sim_rx.clone(), model.packet),
+            model,
+            0x1BDC,
+            1,
+            dir.clone(),
+            None,
+            no_programs,
+            true,
+        )
+        .unwrap();
+        assert!(rx.info.pending_undo);
+        assert_eq!(rx.pending_undo_state, PendingUndoState::NeedsCable);
+        assert!(mark.exists());
+        sim_rx.state().sent.clear();
+
+        // Repeated ticks must not re-run finish_pending_undo or send any HID commands.
+        for _ in 0..5 {
+            rx.tick().unwrap();
+        }
+        assert!(sim_rx.state().sent.is_empty(), "B1: NeedsCable must not retry or talk to HID on tick");
+        assert!(rx.info.pending_undo);
+        assert_eq!(rx.pending_undo_state, PendingUndoState::NeedsCable);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn keep_settings_after_expiry_in_read_only_mode_returns_false_and_preserves_mark() {
+        let dir = temp_backups("ro-expired-keep");
+        let sim = SimMouse::new(SimState { dpi_x: 1600, dpi_y: 1600, ..Default::default() });
+        let mut task = open_sim(&sim, 0x1B9E, dir.clone(), no_programs);
+        task.set_dpi(2400).unwrap();
+        let mark = task.undo.mark_path();
+        {
+            let _ro = crate::writes::test::read_only_mode();
+            task.undo.expire();
+            task.tick().unwrap();
+            assert!(task.info.pending_undo);
+            assert!(!task.info.on_trial);
+            assert!(!task.keep_settings(), "B5: keep_settings must fail after expiry even in read-only mode");
+            assert!(task.info.pending_undo);
+            assert!(mark.exists());
+        }
+        // Once read-only turns off, tick finishes the deferred undo.
+        task.tick().unwrap();
+        assert_eq!(sim.dpi_xy(), (1600, 1600));
+        assert!(!task.info.pending_undo);
+        assert!(!mark.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn undo_rejects_zero_or_out_of_bounds_backup_dpi_without_writing_to_hid() {
+        let dir = temp_backups("bad-backup-dpi");
+        for bad_dpi in [0u16, 40_000u16] {
+            let sim = SimMouse::new(SimState { dpi_x: 1600, dpi_y: 1600, ..Default::default() });
+            let mut task = open_sim(&sim, 0x1B9E, dir.clone(), no_programs);
+            let backup =
+                SettingBackup { kind: TrialSetting::Dpi, dpi_x: Some(bad_dpi), dpi_y: Some(bad_dpi), polling_hz: None };
+            let id = task.write_backup(&backup).unwrap();
+            task.undo.arm(id, &["dpi"]).unwrap();
+            sim.state().sent.clear();
+
+            let err = task.undo_settings().unwrap_err().to_string();
+            assert!(err.contains("outside the valid range"), "{bad_dpi}: {err}");
+            assert!(sim.set_commands().is_empty(), "must never send corrupted backup DPI {bad_dpi} to HID");
+            assert!(task.info.pending_undo);
+            assert_eq!(task.pending_undo_state, PendingUndoState::Failed);
+            let _ = std::fs::remove_file(task.undo.mark_path());
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }

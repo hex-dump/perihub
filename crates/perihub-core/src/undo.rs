@@ -112,11 +112,16 @@ impl Undo {
         self.at.is_some()
     }
 
+    /// The countdown has run out, even if read-only mode currently keeps the undo from running.
+    pub fn expired(&self) -> bool {
+        self.at.is_some_and(|at| Instant::now() >= at)
+    }
+
     /// The countdown has run out: time to undo. Not while read-only mode is on: nothing can be sent then, and an undo
     /// that was tried anyway would be given up (see [`Self::begin`]) with the change still in the device. It stays
     /// due, and goes through at the first look after the mode is off.
     pub fn due(&self) -> bool {
-        self.at.is_some_and(|at| Instant::now() >= at) && !crate::writes::read_only()
+        self.expired() && !crate::writes::read_only()
     }
 
     /// How long a device thread may wait before it looks again: `longest`, or less if the countdown ends sooner. A
@@ -334,6 +339,7 @@ mod tests {
         undo.expire();
         {
             let _read_only = crate::writes::test::read_only_mode();
+            assert!(undo.expired(), "the countdown itself has run out");
             assert!(!undo.due(), "an undo is not tried while nothing can be sent");
             assert_eq!(undo.wait(Duration::from_secs(2)), Duration::from_secs(2), "the thread would spin");
             assert!(matches!(undo.begin(), Err(Error::ReadOnly)));

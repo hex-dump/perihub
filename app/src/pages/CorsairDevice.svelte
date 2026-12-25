@@ -47,6 +47,9 @@
   let reconnecting = $state(false);
   let otherPrograms = $state<string[]>([]);
   let sawBackendReconnect = false;
+  let sawBackendTrial = false;
+  let lastProductId: number | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   const on = $derived(!!info?.lighting);
   const noun = $derived(info?.kind === "keyboard" ? t("devices.corsair.nounKeyboard") : t("devices.corsair.nounMouse"));
@@ -66,7 +69,26 @@
   const dpiChanged = $derived(dpiValid && dpiValue !== info?.dpi);
   const pollingChanged = $derived(pollingValue !== null && pollingRates.includes(pollingValue) && pollingValue !== info?.polling_hz);
   const settingsOnTrial = $derived(confirmSettings || !!info?.on_trial);
+  const settingsDisabled = $derived(
+    !!settingsBusy || readOnly.on || settingsOnTrial || reconnecting || !!info?.reconnecting || !!info?.pending_undo,
+  );
   const blockedByOtherProgram = $derived(otherPrograms.length > 0);
+
+  function clearReconnectTimer() {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function startReconnecting() {
+    reconnecting = true;
+    clearReconnectTimer();
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (!info?.reconnecting) reconnecting = false;
+    }, 20_000);
+  }
 
   function refreshOtherPrograms() {
     if (!info) {
@@ -83,14 +105,34 @@
   }
 
   $effect(() => {
-    if (info?.product_id != null) refreshOtherPrograms();
+    const id = info?.product_id ?? null;
+    if (id !== lastProductId) {
+      lastProductId = id;
+      sawBackendReconnect = false;
+      sawBackendTrial = false;
+      confirmSettings = false;
+      reconnecting = false;
+      clearReconnectTimer();
+    }
+    if (id != null) refreshOtherPrograms();
   });
 
   $effect(() => {
-    if (info?.reconnecting) sawBackendReconnect = true;
-    else if (sawBackendReconnect || info?.on_trial) {
+    if (info?.on_trial) {
+      sawBackendTrial = true;
+    } else if (sawBackendTrial || info?.pending_undo) {
+      sawBackendTrial = false;
+      confirmSettings = false;
+    }
+  });
+
+  $effect(() => {
+    if (info?.reconnecting) {
+      sawBackendReconnect = true;
+    } else if (sawBackendReconnect || info?.on_trial || info?.pending_undo) {
       sawBackendReconnect = false;
       reconnecting = false;
+      clearReconnectTimer();
     }
   });
 
@@ -188,10 +230,11 @@
     pollingDraft = null;
     if (res) {
       if (res.reconnecting) {
-        reconnecting = true;
+        startReconnecting();
         confirmSettings = false;
       } else {
         reconnecting = false;
+        clearReconnectTimer();
         confirmSettings = !!res.on_trial;
       }
     }
@@ -216,7 +259,7 @@
     if (!info) return;
     const res = await runSettings(t("devices.peripheral.puttingBack"), () => api.corsairUndoSettings(info!.product_id));
     if (res) {
-      if (res.reconnecting) reconnecting = true;
+      if (res.reconnecting) startReconnecting();
       else settingsMessage = t("devices.corsair.settingsUndone");
     }
   }
@@ -226,7 +269,10 @@
     if (!info || !on) return;
     api.corsairSetLighting(info.product_id, value).catch((e) => (error = errorText(e)));
   }, 150);
-  onDestroy(() => sendColor.flush());
+  onDestroy(() => {
+    sendColor.flush();
+    clearReconnectTimer();
+  });
 
   function pick(value: string) {
     color = value;
@@ -326,7 +372,7 @@
                     max={dpiLimits.max}
                     step={dpiLimits.step}
                     value={dpiValue}
-                    disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                    disabled={settingsDisabled}
                     oninput={(e) => (dpiDraft = Number(e.currentTarget.value))}
                   />
                   <input
@@ -336,13 +382,13 @@
                     max={dpiLimits.max}
                     step={dpiLimits.step}
                     value={dpiValue}
-                    disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                    disabled={settingsDisabled}
                     oninput={(e) => (dpiDraft = Number(e.currentTarget.value))}
                   />
                   <button
                     type="button"
                     class="primary"
-                    disabled={!dpiChanged || !!settingsBusy || readOnly.on || settingsOnTrial || reconnecting || blockedByOtherProgram}
+                    disabled={!dpiChanged || settingsDisabled || blockedByOtherProgram}
                     onclick={requestDpi}
                   >
                     {t("devices.corsair.applyDpi")}
@@ -361,7 +407,7 @@
                         type="button"
                         class={{ active: pollingValue === hz }}
                         aria-pressed={pollingValue === hz}
-                        disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                        disabled={settingsDisabled}
                         onclick={() => (pollingDraft = hz)}
                       >
                         {t("devices.common.hz", { hz })}
@@ -371,7 +417,7 @@
                   <button
                     type="button"
                     class="primary"
-                    disabled={!pollingChanged || !!settingsBusy || readOnly.on || settingsOnTrial || reconnecting || blockedByOtherProgram}
+                    disabled={!pollingChanged || settingsDisabled || blockedByOtherProgram}
                     onclick={requestPolling}
                   >
                     {t("devices.corsair.applyPolling")}
@@ -474,14 +520,14 @@
       >
         <h2 id="corsair-settings-ask-title">{t("devices.corsair.settingsAskTitle", { device: `Corsair ${info.model}` })}</h2>
         <p>{t("devices.corsair.settingsAskBody")}</p>
-        <p>{t("devices.corsair.otherProgramsClick", { noun })}</p>
+        <p>{t("devices.corsair.settingsOtherPrograms")}</p>
         {#if sandboxed}
           <p><b>{t("devices.corsair.flatpakLead")}</b> {t("devices.corsair.flatpakBody")}</p>
         {/if}
         <NoWarranty device={`Corsair ${info.model}`} bind:accepted={settingsUnderstood} />
         <div class="row end">
           <button data-autofocus onclick={() => (pendingAction = null)}>{t("dialogs.cancel")}</button>
-          <button class="primary" disabled={!settingsUnderstood || !!settingsBusy || readOnly.on || blockedByOtherProgram} onclick={confirmPendingAction}>
+          <button class="primary" disabled={!settingsUnderstood || settingsDisabled || blockedByOtherProgram} onclick={confirmPendingAction}>
             {t("devices.corsair.settingsConfirm")}
           </button>
         </div>

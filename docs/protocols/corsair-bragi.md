@@ -134,12 +134,15 @@ A handle is opened on a resource, then data is written to the handle.
   - `ckb-next` always writes DPI to `0x21` (X) and `0x22` (Y). `OpenLinkHub` writes `0x21`/`0x22` on
     some models and `0x20` (both axes combined) on others (see the table below). The two sources
     disagree on three models: KATAR PRO (`1b93`), M55 RGB PRO (`1b70`) and HARPOON RGB WIRELESS
-    (`1b5e`), where ckb-next writes `0x21`/`0x22` and OpenLinkHub writes `0x20`.
+    (`1b5e`), where ckb-next writes `0x21`/`0x22` and OpenLinkHub writes `0x20`. Because the two
+    sources disagree, PeriHub leaves DPI **read-only** on those three models (neither `0x20` nor
+    `0x21`/`0x22` is written) until real hardware reports confirm which property they use.
   - When PeriHub opens a mouse, it reads `0x21` first and falls back to `0x20` if `0x21` fails.
-    When changing DPI, PeriHub writes only the property the mouse answered on open: if it answered
-    `0x21`, PeriHub first reads both `0x21` and `0x22` (refusing if `0x22` cannot be read or if
-    `X != Y`, so separate axis settings are never silently overwritten), then writes both `0x21` and
-    `0x22` and reads both back. If it answered `0x20`, PeriHub reads, writes and reads back `0x20`.
+    On models whose DPI is writable, PeriHub writes only the property the mouse answered on open:
+    if it answered `0x21`, PeriHub first reads both `0x21` and `0x22` (refusing if `0x22` cannot be
+    read or if `X != Y`, so separate axis settings are never silently overwritten), then writes both
+    `0x21` and `0x22` and reads both back. If it answered `0x20`, PeriHub reads, writes and reads
+    back `0x20`.
 - **Hardware mode, software mode, and persistence**:
   - Both ckb-next and OpenLinkHub write DPI while the mouse is in software mode (`0x03` = 2) and keep
     the chosen DPI in their own configuration rather than saving an onboard profile (re-sending it on
@@ -154,18 +157,18 @@ A handle is opened on a resource, then data is written to the handle.
     15-second (20-second core) undo (including pending-undo recovery on next open) as if the change
     could persist.
 - **DPI ranges and step**:
-  - Per-model minimums and maximums come from OpenLinkHub (and match ckb-next's `mouse_dpi_list` on
-    every model both cover). OpenLinkHub's slider uses a step of 100 DPI; PeriHub validates new DPI
-    values in steps of 100 within each model's documented range so sensors with 100-DPI steps do not
-    round and trigger read-back mismatches. Undoing restores the exact backed-up DPI read before the
-    change, even if it was not a multiple of 100.
+  - Per-model minimums and maximums come from OpenLinkHub (and match ckb-next's per-model maximum
+    DPI table on every model both cover). OpenLinkHub's slider uses a step of 100 DPI; PeriHub
+    validates new DPI values in steps of 100 within each model's documented range so sensors with
+    100-DPI steps do not round and trigger read-back mismatches. Undoing restores the exact
+    backed-up DPI read before the change, even if it was not a multiple of 100.
 - **Polling rate (`0x01`), USB reconnect behaviour, and exclusions**:
   - Values `1`–`4` correspond to 125, 250, 500 and 1000 Hz, and `5`–`7` to 2000, 4000 and 8000 Hz
-    **(both)**. ckb-next also names a property `0x96` (`BRAGI_MAX_POLLRATE`), noting it is untested
-    and came only from iCUE logs: PeriHub never reads or uses `0x96`.
+    **(both)**. ckb-next also documents a maximum polling rate property `0x96`, noting it is
+    untested and came only from iCUE logs: PeriHub never reads or uses `0x96`.
   - **USB disconnect / re-enumeration**: changing a USB HID mouse's polling rate changes its USB
     interrupt endpoint `bInterval`, which requires USB re-enumeration on many mice. In OpenLinkHub,
-    every wired Bragi mouse's polling-rate change stops its loops (`Exit = true`), pauses briefly, and
+    every wired Bragi mouse's polling-rate change stops its device worker loops, pauses briefly, and
     sends `SET 0x01` (on several models without even reading a reply), expecting the mouse to drop off
     USB and reconnect; ckb-next's UI likewise disables the polling-rate box on change. PeriHub backs
     up the previous rate and writes a `pending-undo` mark before sending `SET 0x01`. If the mouse
@@ -198,9 +201,9 @@ A handle is opened on a resource, then data is written to the handle.
 
 | Mouse | Product id | DPI range (step 100) | DPI property (OpenLinkHub / ckb-next) | Max polling (cable) |
 |---|---|---|---|---|
-| KATAR PRO | `1b93` | 200–12400 | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| KATAR PRO | `1b93` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
 | KATAR PRO XT | `1bac` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
-| M55 RGB PRO | `1b70` | 200–12400 | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| M55 RGB PRO | `1b70` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
 | M65 RGB ULTRA | `1b9e` | 100–26000 | `0x21`+`0x22` | 8000 Hz |
 | M75 | `1bf0` | 100–26000 | `0x21`+`0x22` | 8000 Hz |
 | SABRE RGB PRO | `1b79` | 100–18000 | `0x21`+`0x22` | 8000 Hz |
@@ -209,7 +212,7 @@ A handle is opened on a resource, then data is written to the handle.
 | IRONCLAW WIRELESS SE | `2b32` | 100–26000 | `0x21`+`0x22` | 1000 Hz |
 | DARK CORE RGB PRO | `1b80` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
 | DARK CORE RGB PRO SE | `1b7e` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
-| HARPOON RGB WIRELESS | `1b5e` | 200–10000 | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| HARPOON RGB WIRELESS | `1b5e` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
 | HARPOON V2 | `2b2e` | 100–26000 | `0x20` | 1000 Hz |
 | M65 RGB ULTRA WIRELESS | `1bb5`, `1bd6` | 100–26000 | `0x21`+`0x22` | 1000 Hz |
 | M75 WIRELESS | `1bf1`, `2b08` | 100–26000 | `0x21`+`0x22` | 1000 Hz (capped) |
@@ -219,16 +222,16 @@ A handle is opened on a resource, then data is written to the handle.
 | SCIMITAR ELITE WIRELESS SE | `2b22` | 100–33000 | `0x20` | 1000 Hz |
 | SABRE RGB PRO WIRELESS | `1b98` | 100–26000 | `0x20` | 1000 Hz |
 | DARKSTAR RGB WIRELESS | `1bb2` | 100–26000 | `0x20` | 1000 Hz |
-| SABRE V2 PRO / MG / CF | `2b28`, `2b29`, `2b25` | excluded (non-Bragi) | — | excluded (non-Bragi) |
+| SABRE V2 PRO / MG / CF | `2b28`, `2b29`, `2b25` | excluded (non-Bragi) | none | excluded (non-Bragi) |
 | SCIMITAR RGB ELITE | `1be3` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
 | M55 | `2b03` | 100–16000 | `0x20` | 1000 Hz |
 | KATAR PRO WIRELESS (dongle) | `1b94` | 200–10000 | `0x20` | receiver: read-only |
 
 ## Mice PeriHub recognizes
 
-All of them on their USB cable, on HID interface 1 (OpenLinkHub). For wireless mice the product
-id below is the one they report with the cable; through their receiver they report another one,
-which PeriHub does not handle yet.
+All of them on their USB cable, on HID interface 1 (OpenLinkHub). Wireless models are also
+recognized behind the receivers listed under "Slipstream wireless receivers" below, where they
+report the same product id through property `0x12`.
 
 | Mouse | Product id | Packet | LEDs | Source of the LED count |
 |---|---|---|---|---|
@@ -262,7 +265,7 @@ which PeriHub does not handle yet.
 | M55 | `2b03` | 128 | 1 | OpenLinkHub |
 
 With 128-byte packets the layout is the same: only the packet is longer, so more data fits in
-each write. The Slipstream receiver and the keyboards are left for later.
+each write.
 
 ## Keyboards PeriHub recognizes
 
@@ -465,8 +468,9 @@ and sends the keep-alive to both, which PeriHub's lighting does not do.
   (`0x21`, or `0x20` when the mouse does not support `0x21`), on keyboards the physical layout
   (`0x41`), and behind a receiver the battery level (`0x0f`). Nothing is set.
 - **Experimental DPI and polling rate on mice, behind the No warranty box:** only on `Kind::Mouse`
-  models whose initial read succeeded (never on keyboards, never on `SABRE V2 PRO`, never polling
-  rate on `M75 AIR WIRELESS` or behind any wireless receiver), and refused while iCUE, OpenRGB,
+  models whose initial read succeeded (never on keyboards, never on `SABRE V2 PRO`, never DPI on
+  `KATAR PRO`, `M55 RGB PRO` or `HARPOON RGB WIRELESS` where sources disagree on the DPI property,
+  never polling rate on `M75 AIR WIRELESS` or behind any wireless receiver), and refused while iCUE, OpenRGB,
   ckb-next or OpenLinkHub runs or in read-only mode. Each write temporarily allowlists only that
   property (`0x20`, or `0x21`+`0x22` within the model's DPI range, or `0x01` on channel 0 up to the
   model's maximum polling code), backs up the previous setting and arms a `pending-undo` mark on

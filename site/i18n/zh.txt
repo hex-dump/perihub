@@ -625,8 +625,14 @@ PeriHub 读取 Corsair 设备：它们是什么以及它们上报什么。
 @da49fb3e
 不提供
 
-@2e84c86b
-大多数型号不提供 DPI 更改或板载保存；SCIMITAR RGB 是 DPI 方面的例外。不提供回报率和按键更改。请先关闭其他设备软件。
+@b68eff2a
+实验性 DPI 与回报率
+
+@ea0eeafb
+在较新的 Bragi 鼠标上，PeriHub 在无担保确认后提供实验性 DPI（来源存在分歧的型号除外）和 USB 有线回报率更改，并附带备份、回读验证和 15 秒撤销。尚未在真实硬件上验证。
+
+@84785d37
+不提供按键重映射、宏、板载配置文件、通过无线接收器更改回报率，以及来源存在分歧的型号（KATAR PRO、M55 RGB PRO、HARPOON RGB WIRELESS）的 DPI 更改。请先关闭其他设备软件。
 
 @f1e1c6be
 帮助确认一款 Corsair 型号
@@ -649,8 +655,8 @@ PeriHub 读取 Corsair 设备：它们是什么以及它们上报什么。
 @4c0c337e
 PeriHub 现在能取代 iCUE 吗？
 
-@5d75f6e5
-不能完全取代。大多数 Corsair 型号提供读取和会话灯光；SCIMITAR RGB 还支持板载 DPI 更改。
+@959827f6
+不能完全取代。大多数 Corsair 型号提供读取和会话灯光，较新的 Bragi 鼠标还提供实验性 DPI 和 USB 有线回报率更改；SCIMITAR RGB 已确认支持板载 DPI 更改。
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub 可在 Windows 和 Linux 上运行。本页的 Corsair 鼠标测试均在 Windows 上完成。请查看你的型号已验证的功能。
@@ -658,8 +664,8 @@ PeriHub 可在 Windows 和 Linux 上运行。本页的 Corsair 鼠标测试均�
 @78df7c3e
 我可以把它与 iCUE、OpenRGB 或 ckb-next 一起运行吗？
 
-@2fdb2d5d
-当 iCUE、OpenRGB、ckb-next 或 OpenLinkHub 运行时，实验性灯光会关闭，这样两个程序就不会争夺同一设备。
+@bb4fabf7
+当 iCUE、OpenRGB、ckb-next 或 OpenLinkHub 运行时，实验性灯光、DPI 和回报率更改会被禁用，这样两个程序就不会争夺同一设备。
 
 @d4334bf7
 如何确认我的 Corsair 型号？

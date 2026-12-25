@@ -865,16 +865,20 @@ pub async fn corsair_lighting_off(app: AppHandle, product_id: u16) -> CmdResult<
 pub async fn corsair_set_dpi(app: AppHandle, product_id: u16, dpi: u16) -> CmdResult<CorsairInfo> {
     writes_allowed()?;
     let manager = app.state::<AppState>().manager.clone();
-    let result = blocking({
-        let manager = manager.clone();
-        move || manager.corsair(product_id)?.call(move |m| m.set_dpi(dpi))
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_dpi(dpi));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
     })
     .await;
-    if let Ok(worker) = manager.corsair(product_id)
-        && let Ok(info) = worker.call(|m| Ok(m.info()))
-    {
-        manager.corsair_changed(&info);
-    }
     corsair_changed(&app);
     result
 }
@@ -885,18 +889,20 @@ pub async fn corsair_set_dpi(app: AppHandle, product_id: u16, dpi: u16) -> CmdRe
 pub async fn corsair_set_polling_rate(app: AppHandle, product_id: u16, hz: u16) -> CmdResult<CorsairInfo> {
     writes_allowed()?;
     let manager = app.state::<AppState>().manager.clone();
-    let result = blocking({
-        let manager = manager.clone();
-        move || manager.corsair(product_id)?.call(move |m| m.set_polling_rate(hz))
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_polling_rate(hz));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
     })
     .await;
-    if let Ok(ref info) = result {
-        manager.corsair_changed(info);
-    } else if let Ok(worker) = manager.corsair(product_id)
-        && let Ok(info) = worker.call(|m| Ok(m.info()))
-    {
-        manager.corsair_changed(&info);
-    }
     corsair_changed(&app);
     result
 }
@@ -921,18 +927,20 @@ pub async fn corsair_keep_settings(app: AppHandle, product_id: u16) -> CmdResult
 pub async fn corsair_undo_settings(app: AppHandle, product_id: u16) -> CmdResult<CorsairInfo> {
     writes_allowed()?;
     let manager = app.state::<AppState>().manager.clone();
-    let result = blocking({
-        let manager = manager.clone();
-        move || manager.corsair(product_id)?.call(|m| m.undo_settings())
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(|m| m.undo_settings());
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
     })
     .await;
-    if let Ok(ref info) = result {
-        manager.corsair_changed(info);
-    } else if let Ok(worker) = manager.corsair(product_id)
-        && let Ok(info) = worker.call(|m| Ok(m.info()))
-    {
-        manager.corsair_changed(&info);
-    }
     corsair_changed(&app);
     result
 }

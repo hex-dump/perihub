@@ -189,11 +189,17 @@ pub fn allowed(packet: &[u8], policy: WritePolicy) -> bool {
                 }
                 property::DPI => {
                     let value = u16::from_le_bytes([packet[4], packet[5]]);
-                    policy.dpi.is_some_and(|d| d.property == DpiProperty::Combined && (d.min..=d.max).contains(&value))
+                    value > 0
+                        && policy.dpi.is_some_and(|d| {
+                            d.property == DpiProperty::Combined && d.min >= 1 && (d.min..=d.max).contains(&value)
+                        })
                 }
                 property::DPI_X | property::DPI_Y => {
                     let value = u16::from_le_bytes([packet[4], packet[5]]);
-                    policy.dpi.is_some_and(|d| d.property == DpiProperty::Xy && (d.min..=d.max).contains(&value))
+                    value > 0
+                        && policy.dpi.is_some_and(|d| {
+                            d.property == DpiProperty::Xy && d.min >= 1 && (d.min..=d.max).contains(&value)
+                        })
                 }
                 _ => false,
             }
@@ -427,10 +433,20 @@ impl BragiDevice {
         self.set_property_u16(property::DPI, dpi)
     }
 
+    /// Writes X-axis DPI (`0x21`), when allowed by `self.policy.dpi`.
+    pub fn set_dpi_x(&mut self, dpi_x: u16) -> Result<()> {
+        self.set_property_u16(property::DPI_X, dpi_x)
+    }
+
+    /// Writes Y-axis DPI (`0x22`), when allowed by `self.policy.dpi`.
+    pub fn set_dpi_y(&mut self, dpi_y: u16) -> Result<()> {
+        self.set_property_u16(property::DPI_Y, dpi_y)
+    }
+
     /// Writes separate X (`0x21`) and Y (`0x22`) DPI, when allowed by `self.policy.dpi`.
     pub fn set_dpi_xy(&mut self, dpi_x: u16, dpi_y: u16) -> Result<()> {
-        self.set_property_u16(property::DPI_X, dpi_x)?;
-        self.set_property_u16(property::DPI_Y, dpi_y)
+        self.set_dpi_x(dpi_x)?;
+        self.set_dpi_y(dpi_y)
     }
 
     /// Writes the polling rate property (`0x01`), when allowed by `self.policy.max_polling_code`.
@@ -574,6 +590,20 @@ mod tests {
         assert!(!allowed(&set(0x08, 0x20, 12500), combined));
         // Non-zero reserved byte 3 is refused.
         assert!(!allowed(&packet(&[0x08, 0x01, 0x20, 0x01, 0x20, 0x03]), combined));
+        // Zero DPI and a zero lower bound are always refused, even if the policy range allows 0.
+        let zero_xy = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Xy, min: 0, max: 18000 }),
+            ..WritePolicy::default()
+        };
+        let zero_combined = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Combined, min: 0, max: 12400 }),
+            ..WritePolicy::default()
+        };
+        assert!(!allowed(&set(0x08, 0x21, 0), zero_xy));
+        assert!(!allowed(&set(0x08, 0x22, 0), zero_xy));
+        assert!(!allowed(&set(0x08, 0x21, 800), zero_xy), "min == 0 policy must be rejected");
+        assert!(!allowed(&set(0x08, 0x20, 0), zero_combined));
+        assert!(!allowed(&set(0x08, 0x20, 800), zero_combined), "min == 0 policy must be rejected");
     }
 
     #[test]

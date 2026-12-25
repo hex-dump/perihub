@@ -38,7 +38,8 @@ pub struct CorsairModel {
     pub packet: usize,
     /// How it takes its lighting.
     pub lighting: LightingFormat,
-    /// Documented DPI range for Bragi mice; `None` on keyboards and non-Bragi models.
+    /// Documented DPI range for Bragi mice; `None` on keyboards, non-Bragi models, and models where
+    /// sources disagree on the DPI property (`0x20` vs `0x21`/`0x22`).
     pub dpi: Option<DpiRange>,
     /// Documented USB-cable polling rates in Hz; empty on keyboards, receiver-only mice and models whose polling rate
     /// is left read-only.
@@ -61,6 +62,26 @@ const fn mouse(
         packet: super::PACKET,
         lighting: LightingFormat::Planar,
         dpi: Some(DpiRange { min: min_dpi, max: max_dpi, step: DPI_STEP }),
+        polling_rates_hz,
+    }
+}
+
+/// A Bragi mouse whose DPI is left read-only (OpenLinkHub writes `0x20`, ckb-next writes `0x21`/`0x22`),
+/// until real hardware reports confirm which property it uses.
+const fn mouse_dpi_readonly(
+    product_id: u16,
+    name: &'static str,
+    leds: u8,
+    polling_rates_hz: &'static [u16],
+) -> CorsairModel {
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Mouse,
+        leds,
+        packet: super::PACKET,
+        lighting: LightingFormat::Planar,
+        dpi: None,
         polling_rates_hz,
     }
 }
@@ -120,9 +141,11 @@ const fn interleaved(product_id: u16, name: &'static str, packet: usize, leds: u
 }
 
 pub const MODELS: &[CorsairModel] = &[
-    mouse(0x1B93, "KATAR PRO", 1, 200, 12400, POLLING_1000),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B93, "KATAR PRO", 1, POLLING_1000),
     mouse(0x1BAC, "KATAR PRO XT", 1, 100, 18000, POLLING_1000),
-    mouse(0x1B70, "M55 RGB PRO", 2, 200, 12400, POLLING_1000),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B70, "M55 RGB PRO", 2, POLLING_1000),
     mouse(0x1B9E, "M65 RGB ULTRA", 3, 100, 26000, POLLING_8000),
     mouse(0x1BF0, "M75", 2, 100, 26000, POLLING_8000),
     mouse(0x1B79, "SABRE RGB PRO", 5, 100, 18000, POLLING_8000),
@@ -132,7 +155,8 @@ pub const MODELS: &[CorsairModel] = &[
     mouse(0x2B32, "IRONCLAW WIRELESS SE", 6, 100, 26000, POLLING_1000),
     mouse(0x1B80, "DARK CORE RGB PRO", 12, 100, 18000, POLLING_1000),
     mouse(0x1B7E, "DARK CORE RGB PRO SE", 12, 100, 18000, POLLING_1000),
-    mouse(0x1B5E, "HARPOON RGB WIRELESS", 2, 200, 10000, POLLING_1000),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B5E, "HARPOON RGB WIRELESS", 2, POLLING_1000),
     mouse(0x2B2E, "HARPOON V2", 2, 100, 26000, POLLING_1000),
     mouse(0x1BB5, "M65 RGB ULTRA WIRELESS", 2, 100, 26000, POLLING_1000),
     mouse(0x1BD6, "M65 RGB ULTRA WIRELESS", 2, 100, 26000, POLLING_1000),
@@ -315,6 +339,11 @@ mod tests {
             if matches!(m.product_id, 0x2B28 | 0x2B29 | 0x2B25) {
                 assert_eq!(m.dpi, None, "SABRE V2 PRO is non-Bragi: {}", m.name);
                 assert!(m.polling_rates_hz.is_empty(), "SABRE V2 PRO is non-Bragi: {}", m.name);
+                continue;
+            }
+            if matches!(m.product_id, 0x1B93 | 0x1B70 | 0x1B5E) {
+                assert_eq!(m.dpi, None, "DPI must stay read-only where sources disagree: {}", m.name);
+                assert_eq!(m.polling_rates_hz, POLLING_1000, "{}", m.name);
                 continue;
             }
             let dpi = m.dpi.unwrap_or_else(|| panic!("Bragi mouse missing DPI range: {}", m.name));

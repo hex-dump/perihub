@@ -451,8 +451,14 @@ Auf der Geräteseite sendet <b>Try experimental lighting</b> auf eigenes Risiko 
 @da49fb3e Not offered
 Nicht angeboten
 
-@2e84c86b Most models do not offer DPI changes or on
-Die meisten Modelle bieten keine DPI-Änderungen oder Speichervorgänge im Gerät; SCIMITAR RGB ist bei DPI eine Ausnahme. Abtastrate und Tasten lassen sich nicht ändern. Andere Gerätesoftware zuerst schließen.
+@b68eff2a Experimental DPI and polling
+Experimentelle DPI und Abfragerate
+
+@ea0eeafb On newer Bragi mice, PeriHub offers expe
+Bei neueren Bragi-Mäusen bietet PeriHub experimentelle Änderungen für DPI (außer bei Modellen mit widersprüchlichen Quellen) und die Abfragerate über das USB-Kabel hinter dem Hinweis „Keine Garantie“, mit Sicherung, Rücklesen und 15-Sekunden-Rücknahme. Noch nicht auf echter Hardware geprüft.
+
+@84785d37 Button remapping, macros, onboard profil
+Tastenbelegung, Makros, Onboard-Profile, Änderungen der Abfragerate über Funkempfänger und DPI bei Modellen mit widersprüchlichen Quellen (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS) werden nicht angeboten. Andere Gerätesoftware zuerst schließen.
 
 @332f8269 With more than one device on the same re
 Bei mehr als einem Gerät am selben Empfänger wird nur das erste angezeigt.
@@ -475,8 +481,8 @@ Schließe das Gerät an und öffne <b>Test my device</b> in der Seitenleiste.
 @4c0c337e Can PeriHub replace iCUE today?
 Kann PeriHub iCUE heute ersetzen?
 
-@5d75f6e5 Not completely. Most Corsair models offer
-Nicht vollständig. Die meisten Corsair-Modelle bieten Lesezugriffe und Sitzungsbeleuchtung; SCIMITAR RGB unterstützt auch DPI-Änderungen im Gerätespeicher.
+@959827f6 Not completely. Most Corsair models offe
+Nicht vollständig. Die meisten Corsair-Modelle bieten Lesezugriffe und Sitzungsbeleuchtung, und neuere Bragi-Mäuse bieten zusätzlich experimentelle DPI- und USB-Kabel-Abfrageraten-Änderungen; SCIMITAR RGB hat bestätigte DPI-Änderungen im Gerätespeicher.
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub läuft unter Windows und Linux. Die hier beschriebenen Tests mit Corsair-Mäusen stammen von Windows. Prüfe die Funktionen deines Modells.
@@ -484,8 +490,8 @@ PeriHub läuft unter Windows und Linux. Die hier beschriebenen Tests mit Corsair
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Kann ich es neben iCUE, OpenRGB oder ckb-next betreiben?
 
-@2fdb2d5d The experimental lighting is switched of
-Die experimentelle Beleuchtung wird abgeschaltet, solange iCUE, OpenRGB, ckb-next oder OpenLinkHub läuft, damit nicht zwei Programme um ein Gerät kämpfen.
+@bb4fabf7 Experimental lighting, DPI and polling r
+Experimentelle Beleuchtung sowie DPI- und Abfrageraten-Änderungen sind deaktiviert, solange iCUE, OpenRGB, ckb-next oder OpenLinkHub läuft, damit nicht zwei Programme um ein Gerät kämpfen.
 
 @d4334bf7 How do I get my Corsair model confirmed?
 Wie bekomme ich mein Corsair-Modell bestätigt?
