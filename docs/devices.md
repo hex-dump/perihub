@@ -496,18 +496,18 @@ Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?tem
 ## ASUS
 
 🧪 Experimental: <!-- generated: count asus -->33<!-- end generated --> ASUS ROG and TUF mice, on their USB cable and through their own wireless
-receiver. Nobody has tried PeriHub on one yet. Their protocol comes from
+receiver. The first tried with PeriHub on real hardware is the TUF Gaming Mini WL Mouse Miku (`0b05:1c57`, Linux, issue #509: reading and LED colour saving worked; it stays experimental until a full clean report confirms it). Their protocol comes from
 [libratbag](https://github.com/libratbag/libratbag) (MIT), and is described in
 [protocols/asus-rog.md](protocols/asus-rog.md). The mice libratbag does not have come from OpenRGB's list, with
 the figures of G-Helper (facts only, see the same page).
 
 - PeriHub reads the active profile, firmware, DPI levels, polling rate, button response, angle
-  snapping, lighting and what each button does.
+  snapping, lighting, battery (on wireless models except Strix Carry) and what each button does.
 - **Apply** changes the DPI levels, polling rate, button response, angle snapping and lighting of
   the active profile without saving them to the mouse's memory, under a warning. **Save to
   memory** also stores them, after the No warranty box the first time. Every change is backed up
   first, read back after, and undone after 15 seconds unless you keep it.
-- Not offered yet: switching profiles, button bindings, battery.
+- Not offered yet: switching profiles, button bindings.
 - The ROG Omni receiver (`0b05:1ace`) and the Strix Impact III Wireless, which uses it, are left
   out: that receiver is shared with other devices and may carry a keyboard's typing.
 - On Linux the udev rule opens, where a source says which, only the interface of the configuration
@@ -519,13 +519,13 @@ the figures of G-Helper (facts only, see the same page).
 | ROG GX860 Buzzard | `0b05:1816` | whole mouse | no lighting |
 | ROG Chakram Core | `0b05:1958` | interface 0 | — |
 | ROG Chakram | `0b05:18e3`, `0b05:18e5` | interface 0 | — |
-| ROG Chakram X | `0b05:1a18`, `0b05:1a1a` | interface 0 | DPI shown, not changed (separate X and Y); LED brightness kept as it is |
+| ROG Chakram X | `0b05:1a18`, `0b05:1a1a` | interface 0 | DPI shown, not changed (per-level colour); LED brightness kept as it is |
 | ROG Gladius II | `0b05:1845` | interface 2 | — |
 | ROG Gladius II Origin | `0b05:1877` | interface 2 | — |
 | ROG Gladius II Origin PNK LTD | `0b05:18cd` | interface 2 | — |
 | ROG Harpe Wireless | `0b05:1a92` | whole mouse | — |
-| ROG Gladius III Wireless AimPoint | `0b05:1a70`, `0b05:1a72` | interface 0 | DPI shown, not changed (separate X and Y); LED brightness kept as it is |
-| ROG Harpe Ace Mini | `0b05:1b63` | interface 0 | no lighting; DPI shown, not changed (separate X and Y) |
+| ROG Gladius III Wireless AimPoint | `0b05:1a70`, `0b05:1a72` | interface 0 | DPI shown, not changed (per-level colour); LED brightness kept as it is |
+| ROG Harpe Ace Mini | `0b05:1b63` | interface 0 | no lighting; DPI shown, not changed (per-level colour) |
 | ROG Keris | `0b05:195c` | interface 0 | — |
 | ROG Keris Wireless AimPoint | `0b05:1a66`, `0b05:1a68` | interface 0 | — |
 | ROG Keris Wireless | `0b05:195e`, `0b05:1960` | interface 0 | — |
@@ -548,7 +548,7 @@ the figures of G-Helper (facts only, see the same page).
 | TUF Gaming M5 | `0b05:1898` | interface 2 | DPI shown, not changed (the sources disagree) |
 | TUF Gaming M3 Gen II | `0b05:1a9b` | interface 2 | — |
 | TUF Gaming M4 Air | `0b05:1a03` | whole mouse | no lighting |
-| TUF Gaming Mini WL Mouse Miku | `0b05:1c56`, `0b05:1c57` | whole mouse | DPI shown, not changed (separate X and Y); LED brightness kept as it is |
+| TUF Gaming Mini WL Mouse Miku | `0b05:1c56`, `0b05:1c57` | interface 0 | — |
 <!-- end generated -->
 
 ## SteelSeries mice

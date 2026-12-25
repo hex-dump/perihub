@@ -171,7 +171,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
         }
       ]
     },
@@ -531,7 +531,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
         }
       ]
     },
@@ -610,7 +610,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "no lighting; DPI shown, not changed (separate X and Y)"
+          "note": "no lighting; DPI shown, not changed (per-level colour)"
         }
       ]
     },
@@ -1356,7 +1356,8 @@
             "usb"
           ],
           "linux": {
-            "kind": "whole",
+            "kind": "interface",
+            "interface": 0,
             "open_by_default": true
           },
           "level": "experimental",
@@ -1366,8 +1367,7 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
-          },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          }
         }
       ]
     },

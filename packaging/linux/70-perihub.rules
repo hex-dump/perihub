@@ -361,8 +361,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a9b", ENV{ID_USB
 # ASUS TUF Gaming M4 Air
 KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a03", TAG+="uaccess"
 # ASUS TUF Gaming Mini WL Mouse Miku
-KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c56", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c57", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c56", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c57", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 
 # SteelSeries mice (experimental, except the Rival 700 / 710, tested; commands from rivalcfg): only the interface rivalcfg sends
 # to. On the mice where that is interface 0 it also carries the mouse's movements and clicks, as on
