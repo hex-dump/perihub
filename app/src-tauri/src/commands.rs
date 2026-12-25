@@ -860,6 +860,91 @@ pub async fn corsair_lighting_off(app: AppHandle, product_id: u16) -> CmdResult<
     Ok(())
 }
 
+/// Sets the DPI of a Corsair Bragi mouse (experimental): backed up, read back, and undone unless kept.
+#[tauri::command]
+pub async fn corsair_set_dpi(app: AppHandle, product_id: u16, dpi: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_dpi(dpi));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
+}
+
+/// Sets the USB-cable polling rate of a Corsair Bragi mouse (experimental): backed up, read back
+/// (or confirmed after USB reconnect), and undone unless kept.
+#[tauri::command]
+pub async fn corsair_set_polling_rate(app: AppHandle, product_id: u16, hz: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_polling_rate(hz));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
+}
+
+/// The user checked that the Corsair mouse still works after a DPI or polling rate change and keeps it.
+/// `false`: PeriHub already started undoing it.
+#[tauri::command]
+pub async fn corsair_keep_settings(app: AppHandle, product_id: u16) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let kept = blocking(move || {
+        let (kept, info) = manager.corsair(product_id)?.call(|m| Ok((m.keep_settings(), m.info())))?;
+        manager.corsair_changed(&info);
+        Ok(kept)
+    })
+    .await?;
+    corsair_changed(&app);
+    Ok(kept)
+}
+
+/// Undoes the last unconfirmed experimental DPI or polling rate change on a Corsair Bragi mouse.
+#[tauri::command]
+pub async fn corsair_undo_settings(app: AppHandle, product_id: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(|m| m.undo_settings());
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
+}
+
 /// The user keeps an experimental save: the core stops counting down to undo it. `false`: it was undone already.
 #[tauri::command]
 pub async fn mouse_keep_changes(state: State<'_, AppState>) -> CmdResult<bool> {
@@ -1219,6 +1304,9 @@ mod tests {
         "peripheral_undo",
         "corsair_set_lighting",
         "corsair_lighting_off",
+        "corsair_set_dpi",
+        "corsair_set_polling_rate",
+        "corsair_undo_settings",
         "mouse_undo_last_write",
         "mouse_revert_preview",
     ];
@@ -1262,6 +1350,7 @@ mod tests {
         "peripheral_info",
         "peripheral_keep_changes",
         "corsair_keep_lighting",
+        "corsair_keep_settings",
         "corsair_other_programs",
         "mouse_keep_changes",
         "profiles_get",

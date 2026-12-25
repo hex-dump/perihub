@@ -399,14 +399,16 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/ckb-next/ckb-next",
         license: "GPL-2.0-only",
         notes: [
-          "Corsair's protocol, and the keyboards' physical layout property (docs/protocols/keyboard-layouts.md). With its corsair-protocol notes (CC BY-SA 4.0, facts only): the older protocol of the Corsair K55 RGB, its identification, switches and zone colours, and of the K70 RGB MK.2, its identification with the physical layout (docs/protocols/corsair-legacy.md), and of the Corsair SCIMITAR RGB and HARPOON RGB, their legacy mouse classification, DPI settings and colour packet (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
+          "Corsair's Bragi protocol (lighting, mouse DPI properties 0x21/0x22 and limits, polling rate codes 1–7; docs/protocols/corsair-bragi.md), and the keyboards' physical layout property (docs/protocols/keyboard-layouts.md). With its corsair-protocol notes (CC BY-SA 4.0, facts only): the older protocol of the Corsair K55 RGB, its identification, switches and zone colours, and of the K70 RGB MK.2, its identification with the physical layout (docs/protocols/corsair-legacy.md), and of the Corsair SCIMITAR RGB and HARPOON RGB, their legacy mouse classification, DPI settings and colour packet (docs/protocols/corsair-legacy-mouse.md). " + NO_CODE,
         ],
       },
       {
         name: "OpenLinkHub",
         link: "https://github.com/jurkovic-nikola/OpenLinkHub",
         license: "GPL-3.0",
-        notes: ["Corsair's protocol. " + NO_CODE],
+        notes: [
+          "Corsair's Bragi protocol: HID interfaces, keep-alive, LED counts, mouse DPI properties (0x20 vs 0x21/0x22) and per-model DPI ranges, polling rate codes (1–7), USB reconnect and receiver limits, and non-Bragi SABRE V2 PRO distinction (docs/protocols/corsair-bragi.md). " + NO_CODE,
+        ],
       },
       {
         name: "Xauno/OpenRGB-K70-PRO-TKL",

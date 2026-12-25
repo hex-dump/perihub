@@ -1,7 +1,6 @@
-//! Corsair mice that speak the protocol described in `docs/protocols/corsair-bragi.md`, written
-//! from that page only. Nothing here has been tried on a real Corsair device yet: PeriHub only
-//! reads them, and changes their lighting only when the user turns on experimental lighting for
-//! the session.
+//! Corsair mice and keyboards that speak the protocol described in `docs/protocols/corsair-bragi.md`,
+//! written from that page only. PeriHub reads them by default; lighting, DPI and polling rate changes
+//! are experimental and gated behind the command allowlist below.
 
 pub mod device;
 pub mod models;
@@ -50,6 +49,62 @@ pub mod property {
 
 pub const MODE_HARDWARE: u8 = 1;
 pub const MODE_SOFTWARE: u8 = 2;
+
+/// Decodes a Bragi polling rate property value (`0x01`) into Hz.
+pub const fn polling_hz(value: u32) -> Option<u16> {
+    match value {
+        1 => Some(125),
+        2 => Some(250),
+        3 => Some(500),
+        4 => Some(1000),
+        5 => Some(2000),
+        6 => Some(4000),
+        7 => Some(8000),
+        _ => None,
+    }
+}
+
+/// Encodes a polling rate in Hz into the Bragi property `0x01` value.
+pub const fn polling_code(hz: u16) -> Option<u8> {
+    match hz {
+        125 => Some(1),
+        250 => Some(2),
+        500 => Some(3),
+        1000 => Some(4),
+        2000 => Some(5),
+        4000 => Some(6),
+        8000 => Some(7),
+        _ => None,
+    }
+}
+
+/// Which Bragi DPI property a mouse uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DpiProperty {
+    /// Combined both-axes DPI (`0x20`).
+    Combined,
+    /// Separate X (`0x21`) and Y (`0x22`) DPI properties.
+    Xy,
+}
+
+/// Scope of an allowed DPI write: only the property the mouse answered on open, within its bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DpiWrite {
+    pub property: DpiProperty,
+    pub min: u16,
+    pub max: u16,
+}
+
+/// Which write commands may currently reach the device. Everything else is refused by [`allowed`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WritePolicy {
+    /// While experimental lighting is on: the model's lighting format.
+    pub lighting: Option<LightingFormat>,
+    /// While a DPI write or undo is in progress: the property and inclusive DPI range allowed.
+    pub dpi: Option<DpiWrite>,
+    /// While a USB-cable polling rate write or undo is in progress: the highest code (`1..=7`) allowed.
+    pub max_polling_code: Option<u8>,
+}
 
 const LIGHTING_HANDLE: u8 = 0;
 
@@ -101,13 +156,17 @@ const STATUS_UNSUPPORTED: u8 = 0x05;
 const WRITE_DATA_AT: usize = 7;
 const CONTINUE_DATA_AT: usize = 3;
 
-/// Whether a packet may reach the mouse. Reading a property is always allowed. Anything that
-/// changes the mouse only while experimental lighting is on, and only what lighting needs: the
-/// mode (hardware or software, nothing else), handle 0 on the lighting resource of the model's own
-/// format, the data written to it, and the keep-alive. Every other command, property or resource is
-/// refused, whatever the rest of the code asks for. `lighting`: the model's format while
-/// experimental lighting is on.
-pub fn allowed(packet: &[u8], lighting: Option<LightingFormat>) -> bool {
+/// Whether a packet may reach the device. Reading a property is always allowed. Anything that
+/// changes the device must match `policy`:
+/// - experimental lighting: mode (hardware or software), handle 0 on the model's lighting resource,
+///   lighting writes/continuations on handle 0, and keep-alive;
+/// - scoped DPI write/undo: `SET` on `0x20` (for [`DpiProperty::Combined`]) or `0x21`/`0x22` (for
+///   [`DpiProperty::Xy`]) with a 16-bit value inside `[min, max]`;
+/// - scoped polling rate write/undo: `SET` on `0x01` with channel 0 only (USB cable, never behind a
+///   receiver) and code in `1..=max_polling_code` (`<= 7`).
+///
+/// Every other command, property, value or resource is refused before it reaches HID.
+pub fn allowed(packet: &[u8], policy: WritePolicy) -> bool {
     // The marker, with the channel of a device behind a receiver in its low bits.
     if packet.len() < 6 || packet[0] & !0x07 != MARKER {
         return false;
@@ -115,17 +174,42 @@ pub fn allowed(packet: &[u8], lighting: Option<LightingFormat>) -> bool {
     match packet[1] {
         command::GET => true,
         command::SET => {
-            lighting.is_some()
-                && packet[2] == property::MODE
-                && packet[3] == 0
-                && matches!(packet[4], MODE_HARDWARE | MODE_SOFTWARE)
-                && packet[5] == 0
+            if packet[3] != 0 {
+                return false;
+            }
+            match packet[2] {
+                property::MODE => {
+                    policy.lighting.is_some() && matches!(packet[4], MODE_HARDWARE | MODE_SOFTWARE) && packet[5] == 0
+                }
+                property::POLLING => {
+                    // Never send polling rate writes behind a wireless receiver (channel != 0).
+                    packet[0] == MARKER
+                        && packet[5] == 0
+                        && policy.max_polling_code.is_some_and(|max| max <= 7 && packet[4] >= 1 && packet[4] <= max)
+                }
+                property::DPI => {
+                    let value = u16::from_le_bytes([packet[4], packet[5]]);
+                    value > 0
+                        && policy.dpi.is_some_and(|d| {
+                            d.property == DpiProperty::Combined && d.min >= 1 && (d.min..=d.max).contains(&value)
+                        })
+                }
+                property::DPI_X | property::DPI_Y => {
+                    let value = u16::from_le_bytes([packet[4], packet[5]]);
+                    value > 0
+                        && policy.dpi.is_some_and(|d| {
+                            d.property == DpiProperty::Xy && d.min >= 1 && (d.min..=d.max).contains(&value)
+                        })
+                }
+                _ => false,
+            }
         }
-        command::OPEN => lighting
+        command::OPEN => policy
+            .lighting
             .is_some_and(|format| packet[2] == LIGHTING_HANDLE && packet[3] == format.resource() && packet[4] == 0),
-        command::CLOSE => lighting.is_some() && packet[2] == CLOSE_ONE && packet[3] == LIGHTING_HANDLE,
-        command::WRITE | command::CONTINUE => lighting.is_some() && packet[2] == LIGHTING_HANDLE,
-        command::KEEP_ALIVE => lighting.is_some(),
+        command::CLOSE => policy.lighting.is_some() && packet[2] == CLOSE_ONE && packet[3] == LIGHTING_HANDLE,
+        command::WRITE | command::CONTINUE => policy.lighting.is_some() && packet[2] == LIGHTING_HANDLE,
+        command::KEEP_ALIVE => policy.lighting.is_some(),
         _ => false,
     }
 }
@@ -155,7 +239,7 @@ fn write_packets(data: &[u8], size: usize, marker: u8) -> Vec<Vec<u8>> {
     packets
 }
 
-/// A Corsair mouse on its control interface.
+/// A Corsair mouse or keyboard on its control interface.
 pub struct BragiDevice {
     dev: Box<dyn Transport>,
     /// Packet size of this device.
@@ -163,9 +247,8 @@ pub struct BragiDevice {
     /// Channel of the device behind a receiver (1 to 7), or 0 for the device on the cable or the
     /// receiver itself.
     channel: u8,
-    /// While experimental lighting is on, the model's format: the commands it needs may be sent (see
-    /// [`allowed`]).
-    lighting: Option<LightingFormat>,
+    /// Which write commands are currently allowed to reach the device (see [`allowed`]).
+    policy: WritePolicy,
     /// The device's name in the write log.
     label: String,
     /// Every request and answer, for the transcript of a test report (`crate::replay`).
@@ -173,9 +256,14 @@ pub struct BragiDevice {
 }
 
 /// What a command that changes the device does, for the write log.
-fn command_name(command: u8) -> &'static str {
-    match command {
-        command::SET => "set mode",
+fn command_name(packet: &[u8]) -> &'static str {
+    match packet[1] {
+        command::SET => match packet.get(2).copied() {
+            Some(property::MODE) => "set mode",
+            Some(property::POLLING) => "set polling rate",
+            Some(property::DPI | property::DPI_X | property::DPI_Y) => "set DPI",
+            _ => "set property",
+        },
         command::OPEN => "open lighting",
         command::CLOSE => "close lighting",
         command::WRITE | command::CONTINUE => "write lighting",
@@ -190,7 +278,7 @@ impl BragiDevice {
         // Recording only writes down what goes through: it sends nothing of its own.
         let tape = crate::replay::Recording::default();
         let dev = tape.transport(Box::new(dev), crate::replay::MAIN);
-        Self { dev, size, channel: 0, lighting: None, label: "Corsair device".into(), tape }
+        Self { dev, size, channel: 0, policy: WritePolicy::default(), label: "Corsair device".into(), tape }
     }
 
     /// Every request and answer since the device was opened or since the last call, as a
@@ -221,11 +309,21 @@ impl BragiDevice {
 
     /// Lets the lighting commands of this format through, or none of them.
     pub fn set_lighting_allowed(&mut self, format: Option<LightingFormat>) {
-        self.lighting = format;
+        self.policy.lighting = format;
+    }
+
+    /// Lets scoped DPI writes through, or refuses them.
+    pub fn set_dpi_allowed(&mut self, dpi: Option<DpiWrite>) {
+        self.policy.dpi = dpi;
+    }
+
+    /// Lets scoped USB-cable polling rate writes through up to `max_code` (`1..=7`), or refuses them.
+    pub fn set_polling_allowed(&mut self, max_code: Option<u8>) {
+        self.policy.max_polling_code = max_code;
     }
 
     fn lighting_format(&self) -> Result<LightingFormat> {
-        self.lighting.ok_or_else(|| Error::Invalid("experimental lighting is off".into()))
+        self.policy.lighting.ok_or_else(|| Error::Invalid("experimental lighting is off".into()))
     }
 
     /// Talks to the device on this channel of a receiver from now on.
@@ -248,15 +346,15 @@ impl BragiDevice {
     }
 
     /// Sends a packet and returns the reply to it, whatever its status. Anything but a read is
-    /// refused in read-only mode, and kept in the write log.
+    /// refused unless allowed by `self.policy`, and kept in the write log.
     fn exchange(&mut self, packet: &[u8]) -> Result<Vec<u8>> {
-        if !allowed(packet, self.lighting) {
-            return Err(Error::Invalid(format!("command {:#04x} is not allowed on this mouse", packet[1])));
+        if !allowed(packet, self.policy) {
+            return Err(Error::Invalid(format!("command {:#04x} is not allowed on this device", packet[1])));
         }
         if packet[1] == command::GET {
             return self.transfer(packet);
         }
-        let kind = command_name(packet[1]);
+        let kind = command_name(packet);
         crate::writes::allow(&self.label, kind, packet)?;
         let result = self.transfer(packet);
         let outcome = match &result {
@@ -324,6 +422,38 @@ impl BragiDevice {
         self.request(&self.packet(command::SET, &[property::MODE, 0, mode, 0])).map(|_| ())
     }
 
+    /// Writes a 16-bit little-endian property (`0x01`, `0x20`, `0x21`, `0x22`).
+    fn set_property_u16(&mut self, prop: u8, value: u16) -> Result<()> {
+        let [lo, hi] = value.to_le_bytes();
+        self.request(&self.packet(command::SET, &[prop, 0, lo, hi])).map(|_| ())
+    }
+
+    /// Writes combined DPI (`0x20`), when allowed by `self.policy.dpi`.
+    pub fn set_dpi_combined(&mut self, dpi: u16) -> Result<()> {
+        self.set_property_u16(property::DPI, dpi)
+    }
+
+    /// Writes X-axis DPI (`0x21`), when allowed by `self.policy.dpi`.
+    pub fn set_dpi_x(&mut self, dpi_x: u16) -> Result<()> {
+        self.set_property_u16(property::DPI_X, dpi_x)
+    }
+
+    /// Writes Y-axis DPI (`0x22`), when allowed by `self.policy.dpi`.
+    pub fn set_dpi_y(&mut self, dpi_y: u16) -> Result<()> {
+        self.set_property_u16(property::DPI_Y, dpi_y)
+    }
+
+    /// Writes separate X (`0x21`) and Y (`0x22`) DPI, when allowed by `self.policy.dpi`.
+    pub fn set_dpi_xy(&mut self, dpi_x: u16, dpi_y: u16) -> Result<()> {
+        self.set_dpi_x(dpi_x)?;
+        self.set_dpi_y(dpi_y)
+    }
+
+    /// Writes the polling rate property (`0x01`), when allowed by `self.policy.max_polling_code`.
+    pub fn set_polling_code(&mut self, code: u8) -> Result<()> {
+        self.set_property_u16(property::POLLING, u16::from(code))
+    }
+
     /// Opens handle 0 on the lighting resource, closing it first if it was left open.
     pub fn open_lighting(&mut self) -> Result<()> {
         let resource = self.lighting_format()?.resource();
@@ -365,16 +495,20 @@ mod tests {
         p
     }
 
+    fn lighting_policy(format: LightingFormat) -> WritePolicy {
+        WritePolicy { lighting: Some(format), ..WritePolicy::default() }
+    }
+
     #[test]
     fn reads_are_always_allowed_changes_only_with_experimental_lighting() {
         let get = packet(&[0x08, 0x02, 0x13]);
-        assert!(allowed(&get, None));
+        assert!(allowed(&get, WritePolicy::default()));
         let software = packet(&[0x08, 0x01, 0x03, 0x00, 0x02, 0x00]);
-        assert!(!allowed(&software, None));
-        assert!(!allowed(&packet(&[0x08, 0x12]), None));
+        assert!(!allowed(&software, WritePolicy::default()));
+        assert!(!allowed(&packet(&[0x08, 0x12]), WritePolicy::default()));
         for format in LightingFormat::ALL {
-            assert!(allowed(&software, Some(format)));
-            assert!(allowed(&packet(&[0x08, 0x12]), Some(format)));
+            assert!(allowed(&software, lighting_policy(format)));
+            assert!(allowed(&packet(&[0x08, 0x12]), lighting_policy(format)));
         }
     }
 
@@ -383,24 +517,28 @@ mod tests {
         let open = |resource| packet(&[0x08, 0x0D, 0x00, resource, 0x00]);
         for (format, own) in [(LightingFormat::Planar, 0x01), (LightingFormat::Interleaved, 0x22)] {
             for resource in 0..=0xFF {
-                assert_eq!(allowed(&open(resource), Some(format)), resource == own, "{format:?} {resource:#x}");
-                assert!(!allowed(&open(resource), None));
+                assert_eq!(
+                    allowed(&open(resource), lighting_policy(format)),
+                    resource == own,
+                    "{format:?} {resource:#x}"
+                );
+                assert!(!allowed(&open(resource), WritePolicy::default()));
             }
         }
         // The high byte of the resource.
-        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x22, 0x01]), Some(LightingFormat::Interleaved)));
+        assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x22, 0x01]), lighting_policy(LightingFormat::Interleaved)));
     }
 
     #[test]
     fn only_the_lighting_commands_get_through() {
         for format in LightingFormat::ALL {
-            only_lighting_commands(Some(format));
+            only_lighting_commands(lighting_policy(format));
         }
     }
 
-    fn only_lighting_commands(on: Option<LightingFormat>) {
+    fn only_lighting_commands(on: WritePolicy) {
         // Other properties: polling rate, brightness, DPI.
-        for property in [0x01, 0x02, 0x1E, 0x21, 0x22] {
+        for property in [0x01, 0x02, 0x1E, 0x20, 0x21, 0x22, 0xC9] {
             assert!(!allowed(&packet(&[0x08, 0x01, property, 0x00, 0x01, 0x00]), on), "{property:#x}");
         }
         // Another value for the mode.
@@ -418,8 +556,85 @@ mod tests {
         assert!(!allowed(&packet(&[0x07, 0x02, 0x13]), on));
         assert!(!allowed(&packet(&[0x18, 0x02, 0x13]), on));
         // A device behind a receiver: the channel in the marker.
-        assert!(allowed(&packet(&[0x09, 0x02, 0x13]), None));
+        assert!(allowed(&packet(&[0x09, 0x02, 0x13]), WritePolicy::default()));
         assert!(!allowed(&packet(&[0x09, 0x01, 0x01, 0x00, 0x01, 0x00]), on));
+    }
+
+    #[test]
+    fn dpi_writes_require_matching_property_and_bounds() {
+        let xy = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Xy, min: 100, max: 18000 }),
+            ..WritePolicy::default()
+        };
+        let combined = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Combined, min: 200, max: 12400 }),
+            ..WritePolicy::default()
+        };
+        let set = |marker: u8, prop: u8, val: u16| {
+            let [lo, hi] = val.to_le_bytes();
+            packet(&[marker, 0x01, prop, 0x00, lo, hi])
+        };
+        assert!(allowed(&set(0x08, 0x21, 800), xy));
+        assert!(allowed(&set(0x08, 0x22, 800), xy));
+        assert!(allowed(&set(0x09, 0x21, 800), xy), "receiver channel allowed for DPI");
+        assert!(!allowed(&set(0x08, 0x20, 800), xy), "wrong DPI property");
+        assert!(!allowed(&set(0x08, 0x21, 50), xy), "below min");
+        assert!(!allowed(&set(0x08, 0x21, 18100), xy), "above max");
+        assert!(!allowed(&set(0x08, 0x21, 800), WritePolicy::default()));
+
+        assert!(allowed(&set(0x08, 0x20, 1600), combined));
+        assert!(allowed(&set(0x09, 0x20, 1600), combined));
+        assert!(!allowed(&set(0x08, 0x21, 1600), combined));
+        assert!(!allowed(&set(0x08, 0x22, 1600), combined));
+        assert!(!allowed(&set(0x08, 0x20, 100), combined));
+        assert!(!allowed(&set(0x08, 0x20, 12500), combined));
+        // Non-zero reserved byte 3 is refused.
+        assert!(!allowed(&packet(&[0x08, 0x01, 0x20, 0x01, 0x20, 0x03]), combined));
+        // Zero DPI and a zero lower bound are always refused, even if the policy range allows 0.
+        let zero_xy = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Xy, min: 0, max: 18000 }),
+            ..WritePolicy::default()
+        };
+        let zero_combined = WritePolicy {
+            dpi: Some(DpiWrite { property: DpiProperty::Combined, min: 0, max: 12400 }),
+            ..WritePolicy::default()
+        };
+        assert!(!allowed(&set(0x08, 0x21, 0), zero_xy));
+        assert!(!allowed(&set(0x08, 0x22, 0), zero_xy));
+        assert!(!allowed(&set(0x08, 0x21, 800), zero_xy), "min == 0 policy must be rejected");
+        assert!(!allowed(&set(0x08, 0x20, 0), zero_combined));
+        assert!(!allowed(&set(0x08, 0x20, 800), zero_combined), "min == 0 policy must be rejected");
+    }
+
+    #[test]
+    fn polling_writes_enforce_max_code_and_usb_cable_only() {
+        let p1000 = WritePolicy { max_polling_code: Some(4), ..WritePolicy::default() };
+        let p8000 = WritePolicy { max_polling_code: Some(7), ..WritePolicy::default() };
+        let set = |marker: u8, code: u8| packet(&[marker, 0x01, 0x01, 0x00, code, 0x00]);
+        for code in 1..=4 {
+            assert!(allowed(&set(0x08, code), p1000));
+            assert!(!allowed(&set(0x09, code), p1000), "receiver channel must never write polling");
+        }
+        assert!(!allowed(&set(0x08, 0), p1000));
+        assert!(!allowed(&set(0x08, 5), p1000), "1000 Hz mouse refuses 2000 Hz");
+        assert!(!allowed(&set(0x08, 7), p1000), "1000 Hz mouse refuses 8000 Hz");
+        for code in 1..=7 {
+            assert!(allowed(&set(0x08, code), p8000));
+            assert!(!allowed(&set(0x09, code), p8000));
+        }
+        assert!(!allowed(&set(0x08, 8), p8000));
+        assert!(!allowed(&packet(&[0x08, 0x01, 0x01, 0x00, 0x04, 0x01]), p1000), "high byte must be 0");
+    }
+
+    #[test]
+    fn polling_hz_and_code_roundtrip() {
+        for (code, hz) in [(1, 125), (2, 250), (3, 500), (4, 1000), (5, 2000), (6, 4000), (7, 8000)] {
+            assert_eq!(polling_hz(u32::from(code)), Some(hz));
+            assert_eq!(polling_code(hz), Some(code));
+        }
+        assert_eq!(polling_hz(0), None);
+        assert_eq!(polling_hz(8), None);
+        assert_eq!(polling_code(100), None);
     }
 
     #[test]
@@ -457,7 +672,7 @@ mod tests {
         assert_eq!(&packets[1][..3], &[0x08, 0x07, 0x00]);
         assert_eq!(packets[1][3], 57);
         assert_eq!(packets[2][3], 118);
-        assert!(packets.iter().all(|p| allowed(p, Some(LightingFormat::Planar))));
+        assert!(packets.iter().all(|p| allowed(p, lighting_policy(LightingFormat::Planar))));
     }
 
     /// A simulated mouse that answers every packet with the same command and a fixed status.
@@ -490,6 +705,9 @@ mod tests {
         let sent = Default::default();
         let mut dev = BragiDevice::new(Echo { sent: std::sync::Arc::clone(&sent), status: 0 }, PACKET);
         assert!(dev.set_mode(MODE_SOFTWARE).is_err());
+        assert!(dev.set_dpi_combined(800).is_err());
+        assert!(dev.set_dpi_xy(800, 800).is_err());
+        assert!(dev.set_polling_code(4).is_err());
         assert!(dev.keep_alive().is_err());
         assert!(sent.lock().unwrap().is_empty());
         assert_eq!(dev.firmware().unwrap(), "4.2.7");

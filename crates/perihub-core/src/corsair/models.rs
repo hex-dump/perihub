@@ -12,6 +12,21 @@ pub enum Kind {
     Keyboard,
 }
 
+/// Documented DPI bounds for a Bragi mouse (`docs/protocols/corsair-bragi.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DpiRange {
+    pub min: u16,
+    pub max: u16,
+    pub step: u16,
+}
+
+/// Polling rates supported on standard Bragi mice over their USB cable.
+pub const POLLING_1000: &[u16] = &[125, 250, 500, 1000];
+/// Polling rates supported on wired AXON 8000 Hz Bragi mice over their USB cable.
+pub const POLLING_8000: &[u16] = &[125, 250, 500, 1000, 2000, 4000, 8000];
+
+const DPI_STEP: u16 = 100;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorsairModel {
     pub product_id: u16,
@@ -23,56 +38,145 @@ pub struct CorsairModel {
     pub packet: usize,
     /// How it takes its lighting.
     pub lighting: LightingFormat,
+    /// Documented DPI range for Bragi mice; `None` on keyboards, non-Bragi models, and models where
+    /// sources disagree on the DPI property (`0x20` vs `0x21`/`0x22`).
+    pub dpi: Option<DpiRange>,
+    /// Documented USB-cable polling rates in Hz; empty on keyboards, receiver-only mice and models whose polling rate
+    /// is left read-only.
+    pub polling_rates_hz: &'static [u16],
 }
 
-const fn model(product_id: u16, name: &'static str, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: super::PACKET, lighting: LightingFormat::Planar }
+const fn mouse(
+    product_id: u16,
+    name: &'static str,
+    leds: u8,
+    min_dpi: u16,
+    max_dpi: u16,
+    polling_rates_hz: &'static [u16],
+) -> CorsairModel {
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Mouse,
+        leds,
+        packet: super::PACKET,
+        lighting: LightingFormat::Planar,
+        dpi: Some(DpiRange { min: min_dpi, max: max_dpi, step: DPI_STEP }),
+        polling_rates_hz,
+    }
 }
 
-const fn big(product_id: u16, name: &'static str, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Mouse, leds, packet: 128, lighting: LightingFormat::Planar }
+/// A Bragi mouse whose DPI is left read-only (OpenLinkHub writes `0x20`, ckb-next writes `0x21`/`0x22`),
+/// until real hardware reports confirm which property it uses.
+const fn mouse_dpi_readonly(
+    product_id: u16,
+    name: &'static str,
+    leds: u8,
+    polling_rates_hz: &'static [u16],
+) -> CorsairModel {
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Mouse,
+        leds,
+        packet: super::PACKET,
+        lighting: LightingFormat::Planar,
+        dpi: None,
+        polling_rates_hz,
+    }
+}
+
+/// A mouse with no Bragi DPI/polling support (e.g. SABRE V2 PRO, which uses a separate protocol).
+const fn non_bragi_mouse(product_id: u16, name: &'static str) -> CorsairModel {
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Mouse,
+        leds: 0,
+        packet: super::PACKET,
+        lighting: LightingFormat::Planar,
+        dpi: None,
+        polling_rates_hz: &[],
+    }
+}
+
+const fn big(product_id: u16, name: &'static str, leds: u8, min_dpi: u16, max_dpi: u16) -> CorsairModel {
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Mouse,
+        leds,
+        packet: 128,
+        lighting: LightingFormat::Planar,
+        dpi: Some(DpiRange { min: min_dpi, max: max_dpi, step: DPI_STEP }),
+        polling_rates_hz: POLLING_1000,
+    }
 }
 
 const fn keyboard(product_id: u16, name: &'static str, packet: usize, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Keyboard, leds, packet, lighting: LightingFormat::Planar }
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Keyboard,
+        leds,
+        packet,
+        lighting: LightingFormat::Planar,
+        dpi: None,
+        polling_rates_hz: &[],
+    }
 }
 
 /// A keyboard that refuses the usual lighting resource (status 0x06) and takes the interleaved one.
 const fn interleaved(product_id: u16, name: &'static str, packet: usize, leds: u8) -> CorsairModel {
-    CorsairModel { product_id, name, kind: Kind::Keyboard, leds, packet, lighting: LightingFormat::Interleaved }
+    CorsairModel {
+        product_id,
+        name,
+        kind: Kind::Keyboard,
+        leds,
+        packet,
+        lighting: LightingFormat::Interleaved,
+        dpi: None,
+        polling_rates_hz: &[],
+    }
 }
 
 pub const MODELS: &[CorsairModel] = &[
-    model(0x1B93, "KATAR PRO", 1),
-    model(0x1BAC, "KATAR PRO XT", 1),
-    model(0x1B70, "M55 RGB PRO", 2),
-    model(0x1B9E, "M65 RGB ULTRA", 3),
-    model(0x1BF0, "M75", 2),
-    model(0x1B79, "SABRE RGB PRO", 5),
-    model(0x1B7A, "SABRE PRO CS", 1),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B93, "KATAR PRO", 1, POLLING_1000),
+    mouse(0x1BAC, "KATAR PRO XT", 1, 100, 18000, POLLING_1000),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B70, "M55 RGB PRO", 2, POLLING_1000),
+    mouse(0x1B9E, "M65 RGB ULTRA", 3, 100, 26000, POLLING_8000),
+    mouse(0x1BF0, "M75", 2, 100, 26000, POLLING_8000),
+    mouse(0x1B79, "SABRE RGB PRO", 5, 100, 18000, POLLING_8000),
+    mouse(0x1B7A, "SABRE PRO CS", 1, 100, 18000, POLLING_8000),
     // Wireless mice on their cable.
-    model(0x1B4C, "IRONCLAW RGB WIRELESS", 6),
-    model(0x2B32, "IRONCLAW WIRELESS SE", 6),
-    model(0x1B80, "DARK CORE RGB PRO", 12),
-    model(0x1B7E, "DARK CORE RGB PRO SE", 12),
-    model(0x1B5E, "HARPOON RGB WIRELESS", 2),
-    model(0x2B2E, "HARPOON V2", 2),
-    model(0x1BB5, "M65 RGB ULTRA WIRELESS", 2),
-    model(0x1BD6, "M65 RGB ULTRA WIRELESS", 2),
-    model(0x1BF1, "M75 WIRELESS", 2),
-    model(0x2B08, "M75 WIRELESS", 2),
-    model(0x1BF2, "M75 AIR WIRELESS", 1),
-    model(0x1BB8, "NIGHTSABRE WIRELESS", 15),
-    model(0x1BDB, "SCIMITAR RGB ELITE WIRELESS", 4),
-    model(0x2B22, "SCIMITAR ELITE WIRELESS SE", 4),
-    model(0x1B98, "SABRE RGB PRO WIRELESS", 4),
-    model(0x1BB2, "DARKSTAR RGB WIRELESS", 13),
-    model(0x2B28, "SABRE V2 PRO", 0),
-    model(0x2B29, "SABRE V2 PRO MG", 0),
-    model(0x2B25, "SABRE V2 PRO CF", 0),
+    mouse(0x1B4C, "IRONCLAW RGB WIRELESS", 6, 200, 18000, POLLING_1000),
+    mouse(0x2B32, "IRONCLAW WIRELESS SE", 6, 100, 26000, POLLING_1000),
+    mouse(0x1B80, "DARK CORE RGB PRO", 12, 100, 18000, POLLING_1000),
+    mouse(0x1B7E, "DARK CORE RGB PRO SE", 12, 100, 18000, POLLING_1000),
+    // DPI read-only: OpenLinkHub writes 0x20 while ckb-next writes 0x21/0x22.
+    mouse_dpi_readonly(0x1B5E, "HARPOON RGB WIRELESS", 2, POLLING_1000),
+    mouse(0x2B2E, "HARPOON V2", 2, 100, 26000, POLLING_1000),
+    mouse(0x1BB5, "M65 RGB ULTRA WIRELESS", 2, 100, 26000, POLLING_1000),
+    mouse(0x1BD6, "M65 RGB ULTRA WIRELESS", 2, 100, 26000, POLLING_1000),
+    // Capped at 1000 Hz: Corsair's spec lists 1000 Hz max while OpenLinkHub lists up to 8000 Hz.
+    mouse(0x1BF1, "M75 WIRELESS", 2, 100, 26000, POLLING_1000),
+    mouse(0x2B08, "M75 WIRELESS", 2, 100, 26000, POLLING_1000),
+    // Polling rate left read-only: OpenLinkHub sends an undocumented 0x01 0xc9 command before SET 0x01.
+    mouse(0x1BF2, "M75 AIR WIRELESS", 1, 100, 26000, &[]),
+    mouse(0x1BB8, "NIGHTSABRE WIRELESS", 15, 100, 26000, POLLING_1000),
+    mouse(0x1BDB, "SCIMITAR RGB ELITE WIRELESS", 4, 100, 26000, POLLING_1000),
+    mouse(0x2B22, "SCIMITAR ELITE WIRELESS SE", 4, 100, 33000, POLLING_1000),
+    mouse(0x1B98, "SABRE RGB PRO WIRELESS", 4, 100, 26000, POLLING_1000),
+    mouse(0x1BB2, "DARKSTAR RGB WIRELESS", 13, 100, 26000, POLLING_1000),
+    // Non-Bragi protocol in OpenLinkHub: never send Bragi DPI or polling writes.
+    non_bragi_mouse(0x2B28, "SABRE V2 PRO"),
+    non_bragi_mouse(0x2B29, "SABRE V2 PRO MG"),
+    non_bragi_mouse(0x2B25, "SABRE V2 PRO CF"),
     // 128-byte packets.
-    big(0x1BE3, "SCIMITAR RGB ELITE", 5),
-    big(0x2B03, "M55", 1),
+    big(0x1BE3, "SCIMITAR RGB ELITE", 5, 100, 18000),
+    big(0x2B03, "M55", 1, 100, 16000),
     // Keyboards.
     keyboard(0x1BA4, "K55 PRO RGB", 64, 5),
     keyboard(0x1BA1, "K55 RGB PRO XT", 64, 137),
@@ -140,9 +244,10 @@ pub const RECEIVERS: &[(u16, &str)] = &[
 ];
 
 /// Mice sold with a receiver of their own and no USB data cable: what answers behind that receiver
-/// is always this mouse, whatever product id it reports. No lighting until one is tested: PeriHub
-/// only reads them.
-pub const OWN_RECEIVER_MICE: &[(u16, CorsairModel)] = &[(0x1B94, model(0x1B94, "KATAR PRO WIRELESS", 0))];
+/// is always this mouse, whatever product id it reports. No lighting until one is tested; polling
+/// rate is never written behind a receiver.
+pub const OWN_RECEIVER_MICE: &[(u16, CorsairModel)] =
+    &[(0x1B94, mouse(0x1B94, "KATAR PRO WIRELESS", 0, 200, 10000, &[]))];
 
 /// The mouse behind `receiver`, if that receiver belongs to one mouse only.
 pub fn behind_own_receiver(receiver: u16) -> Option<&'static CorsairModel> {
@@ -220,6 +325,42 @@ mod tests {
         for m in MODELS {
             let row = format!("| {} | `{:04x}` | {} | {} |", m.name, m.product_id, m.packet, m.leds);
             assert!(page.contains(&row), "missing from the page: {row}");
+        }
+    }
+
+    #[test]
+    fn dpi_and_polling_limits_match_the_protocol_rules() {
+        for m in MODELS {
+            if m.kind == Kind::Keyboard {
+                assert_eq!(m.dpi, None, "keyboards have no DPI: {}", m.name);
+                assert!(m.polling_rates_hz.is_empty(), "keyboards have no polling writes: {}", m.name);
+                continue;
+            }
+            if matches!(m.product_id, 0x2B28 | 0x2B29 | 0x2B25) {
+                assert_eq!(m.dpi, None, "SABRE V2 PRO is non-Bragi: {}", m.name);
+                assert!(m.polling_rates_hz.is_empty(), "SABRE V2 PRO is non-Bragi: {}", m.name);
+                continue;
+            }
+            if matches!(m.product_id, 0x1B93 | 0x1B70 | 0x1B5E) {
+                assert_eq!(m.dpi, None, "DPI must stay read-only where sources disagree: {}", m.name);
+                assert_eq!(m.polling_rates_hz, POLLING_1000, "{}", m.name);
+                continue;
+            }
+            let dpi = m.dpi.unwrap_or_else(|| panic!("Bragi mouse missing DPI range: {}", m.name));
+            assert!(dpi.min >= 100 && dpi.max <= 33000 && dpi.min < dpi.max, "{}: {dpi:?}", m.name);
+            assert_eq!(dpi.step, 100, "{}", m.name);
+            assert_eq!(dpi.min % dpi.step, 0, "{}", m.name);
+            assert_eq!(dpi.max % dpi.step, 0, "{}", m.name);
+            if m.product_id == 0x1BF2 {
+                assert!(m.polling_rates_hz.is_empty(), "M75 AIR WIRELESS polling is read-only");
+            } else if matches!(m.product_id, 0x1B9E | 0x1BF0 | 0x1B79 | 0x1B7A) {
+                assert_eq!(m.polling_rates_hz, POLLING_8000, "{}", m.name);
+            } else {
+                assert_eq!(m.polling_rates_hz, POLLING_1000, "{}", m.name);
+            }
+        }
+        for (_, m) in OWN_RECEIVER_MICE {
+            assert!(m.polling_rates_hz.is_empty(), "receiver mice never write polling rate: {}", m.name);
         }
     }
 }

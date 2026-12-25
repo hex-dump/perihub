@@ -451,8 +451,14 @@ Cihaz sayfasında <b>Try experimental lighting</b>, kendi sorumluluğunuzda, bu 
 @da49fb3e Not offered
 Sunulmayanlar
 
-@2e84c86b Most models do not offer DPI changes or on
-Çoğu model DPI değişikliğine veya dahili kayda izin vermez; SCIMITAR RGB DPI için istisnadır. Yoklama hızı ve düğme değişiklikleri sunulmaz. Önce diğer cihaz yazılımlarını kapatın.
+@b68eff2a Experimental DPI and polling
+Deneysel DPI ve yoklama hızı
+
+@ea0eeafb On newer Bragi mice, PeriHub offers expe
+Daha yeni Bragi farelerde PeriHub, Garanti yok onayının arkasında yedekleme, geri okuma ve 15 saniyelik geri alma ile deneysel DPI (kaynakların çeliştiği modeller hariç) ve USB kablosu üzerinden yoklama hızı değişiklikleri sunar. Henüz gerçek donanımda doğrulanmadı.
+
+@84785d37 Button remapping, macros, onboard profil
+Düğme yeniden atama, makrolar, dahili profiller, kablosuz alıcı üzerinden yoklama hızı değişiklikleri ve kaynakların çeliştiği modellerde (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS) DPI değişiklikleri sunulmaz. Önce diğer cihaz yazılımlarını kapatın.
 
 @332f8269 With more than one device on the same re
 Aynı alıcıda birden fazla cihaz varsa yalnızca ilki gösterilir.
@@ -475,8 +481,8 @@ Yalnızca okuma için kayıt testini atlayın. Paylaşmadan önce raporu inceley
 @4c0c337e Can PeriHub replace iCUE today?
 PeriHub bugün iCUE'nin yerini alabilir mi?
 
-@5d75f6e5 Not completely. Most Corsair models offer
-Tamamen değil. Çoğu Corsair modeli okuma ve oturum aydınlatması sunar; SCIMITAR RGB dahili DPI değişikliklerini de destekler.
+@959827f6 Not completely. Most Corsair models offe
+Tamamen değil. Çoğu Corsair modeli okuma ve oturum aydınlatması sunar; daha yeni Bragi fareler ayrıca deneysel DPI ve USB kablosu yoklama hızı değişiklikleri sunar. SCIMITAR RGB onaylanmış dahili DPI değişikliklerine sahiptir.
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub Windows ve Linux’ta çalışır. Bu sayfadaki Corsair fare testleri Windows’ta yapıldı. Modelinizde test edilen özellikleri inceleyin.
@@ -484,8 +490,8 @@ PeriHub Windows ve Linux’ta çalışır. Bu sayfadaki Corsair fare testleri Wi
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 iCUE, OpenRGB veya ckb-next ile birlikte çalıştırabilir miyim?
 
-@2fdb2d5d The experimental lighting is switched of
-İki program aynı cihaz için çekişmesin diye, iCUE, OpenRGB, ckb-next veya OpenLinkHub çalışırken deneysel aydınlatma kapatılır.
+@bb4fabf7 Experimental lighting, DPI and polling r
+İki program aynı cihaz için çekişmesin diye, iCUE, OpenRGB, ckb-next veya OpenLinkHub çalışırken deneysel aydınlatma, DPI ve yoklama hızı değişiklikleri devre dışı bırakılır.
 
 @d4334bf7 How do I get my Corsair model confirmed?
 Corsair modelimin doğrulanmasını nasıl sağlarım?

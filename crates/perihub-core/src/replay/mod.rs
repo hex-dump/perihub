@@ -398,11 +398,30 @@ fn effect_of(classifier: &Classifier, hidpp_index: &BTreeMap<u8, u16>, data: &[u
         Classifier::Commands(commands) => command_effect(commands, data),
         Classifier::Bragi => {
             let packet = data.get(1..)?;
-            if crate::corsair::allowed(packet, None) {
+            if crate::corsair::allowed(packet, crate::corsair::WritePolicy::default()) {
                 Some(Effect::Read)
             } else {
-                let lighting = crate::corsair::LightingFormat::ALL;
-                lighting.iter().any(|&format| crate::corsair::allowed(packet, Some(format))).then_some(Effect::Change)
+                let is_lighting = crate::corsair::LightingFormat::ALL.iter().any(|&format| {
+                    crate::corsair::allowed(
+                        packet,
+                        crate::corsair::WritePolicy { lighting: Some(format), ..Default::default() },
+                    )
+                });
+                let is_dpi =
+                    [crate::corsair::DpiProperty::Combined, crate::corsair::DpiProperty::Xy].iter().any(|&property| {
+                        crate::corsair::allowed(
+                            packet,
+                            crate::corsair::WritePolicy {
+                                dpi: Some(crate::corsair::DpiWrite { property, min: 1, max: u16::MAX }),
+                                ..Default::default()
+                            },
+                        )
+                    });
+                let is_polling = crate::corsair::allowed(
+                    packet,
+                    crate::corsair::WritePolicy { max_polling_code: Some(7), ..Default::default() },
+                );
+                (is_lighting || is_dpi || is_polling).then_some(Effect::Change)
             }
         }
         Classifier::Hidpp => hidpp_effect(hidpp_index, data),

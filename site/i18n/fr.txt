@@ -451,8 +451,14 @@ Sur la page de l'appareil, <b>Try experimental lighting</b> envoie une couleur �
 @da49fb3e Not offered
 Non proposé
 
-@2e84c86b Most models do not offer DPI changes or on
-La plupart des modèles ne permettent ni modification des DPI ni sauvegarde en mémoire ; la SCIMITAR RGB fait exception pour les DPI. La fréquence d’interrogation et les boutons ne sont pas modifiables. Fermez d’abord les autres logiciels.
+@b68eff2a Experimental DPI and polling
+DPI et fréquence d'interrogation expérimentaux
+
+@ea0eeafb On newer Bragi mice, PeriHub offers expe
+Sur les souris Bragi récentes, PeriHub propose des réglages expérimentaux de DPI (sauf sur les modèles où les sources divergent) et de fréquence d'interrogation par câble USB derrière la case Sans garantie, avec sauvegarde, relecture et annulation après 15 secondes. Pas encore vérifié sur du matériel réel.
+
+@84785d37 Button remapping, macros, onboard profil
+Le remappage des boutons, les macros, les profils intégrés, le changement de fréquence d'interrogation par récepteur sans fil et le DPI sur les modèles où les sources divergent (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS) ne sont pas proposés. Fermez d'abord les autres logiciels.
 
 @332f8269 With more than one device on the same re
 Avec plusieurs appareils sur le même récepteur, seul le premier est affiché.
@@ -475,8 +481,8 @@ Pour une simple lecture, ignorez le test d’enregistrement. Relisez le rapport 
 @4c0c337e Can PeriHub replace iCUE today?
 PeriHub peut-il remplacer iCUE aujourd'hui ?
 
-@5d75f6e5 Not completely. Most Corsair models offer
-Pas complètement. La plupart des modèles Corsair proposent la lecture et l’éclairage de session ; la SCIMITAR RGB permet aussi de modifier les DPI en mémoire.
+@959827f6 Not completely. Most Corsair models offe
+Pas complètement. La plupart des modèles Corsair proposent la lecture et l'éclairage de session, et les souris Bragi récentes offrent aussi des réglages expérimentaux de DPI et de fréquence d'interrogation par câble USB ; la SCIMITAR RGB dispose de modifications DPI en mémoire confirmées.
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub fonctionne sous Windows et Linux. Les tests de souris Corsair cités ici portent sur Windows. Vérifiez les fonctions testées pour votre modèle.
@@ -484,8 +490,8 @@ PeriHub fonctionne sous Windows et Linux. Les tests de souris Corsair cités ici
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Puis-je l'utiliser en même temps qu'iCUE, OpenRGB ou ckb-next ?
 
-@2fdb2d5d The experimental lighting is switched of
-L'éclairage expérimental est désactivé tant que iCUE, OpenRGB, ckb-next ou OpenLinkHub tourne, afin que deux programmes ne se disputent pas un même appareil.
+@bb4fabf7 Experimental lighting, DPI and polling r
+L'éclairage expérimental ainsi que les changements de DPI et de fréquence d'interrogation sont désactivés tant que iCUE, OpenRGB, ckb-next ou OpenLinkHub tourne, afin que deux programmes ne se disputent pas un même appareil.
 
 @d4334bf7 How do I get my Corsair model confirmed?
 Comment faire confirmer mon modèle Corsair ?

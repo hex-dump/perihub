@@ -92,6 +92,11 @@ fn guarded(what: &str, step: impl FnOnce() -> bool) -> bool {
 /// Conflicting programs are looked for every this many detection passes (10 seconds).
 /// How often a Corsair receiver without a connected device is asked again.
 const CORSAIR_RECEIVER_RETRY: Duration = Duration::from_secs(10);
+/// Wait between retries when a wired Corsair device hits a transient open error (e.g. while
+/// re-enumerating on USB after a polling rate change).
+const CORSAIR_OPEN_RETRY: Duration = Duration::from_secs(2);
+/// Maximum transient open retries before marking a wired Corsair path failed until unplugged.
+const CORSAIR_OPEN_RETRIES: u8 = 5;
 const CONFLICT_CHECK_EVERY: u32 = 5;
 /// While a mouse is open, the receivers are asked for the other devices paired with them every this
 /// many passes (10 seconds).
@@ -600,6 +605,17 @@ fn is_transient_open_error(error: &Error) -> bool {
     matches!(error, Error::Timeout) || error.is_write_stall()
 }
 
+/// An error that can happen briefly while a Corsair device boots or re-enumerates on USB (for
+/// example after a polling rate write on property `0x01`).
+fn is_transient_corsair_open_error(error: &Error) -> bool {
+    if is_permission_error(error) {
+        return false;
+    }
+    is_transient_open_error(error)
+        || matches!(error, Error::Hid(_))
+        || matches!(error, Error::Protocol(msg) if msg.starts_with("the device did not answer"))
+}
+
 fn open_channel(api: &HidApi, info: &DeviceInfo) -> Result<hidapi::HidDevice> {
     info.open_device(api).map_err(Error::from)
 }
@@ -834,6 +850,9 @@ struct Slots {
     corsair_failed: Vec<CString>,
     /// Corsair receivers without a connected device, and when they were last asked.
     corsair_waiting: HashMap<CString, std::time::Instant>,
+    /// Wired Corsair devices that hit a transient open error (e.g. during USB re-enumeration after
+    /// a polling rate change): `(last_attempt, attempts)` until they open or hit `CORSAIR_OPEN_RETRIES`.
+    corsair_open_retries: HashMap<CString, (std::time::Instant, u8)>,
     /// Open devices of other brands, by the path of their configuration collection.
     peripherals: Vec<(CString, Worker<PeripheralTask>, PeripheralInfo)>,
     peripheral_error: Option<String>,
@@ -905,6 +924,42 @@ struct Slots {
 }
 
 impl Slots {
+    /// Whether a wired Corsair path is eligible for an open attempt now (neither already open,
+    /// permanently failed, nor cooling down after a transient open error).
+    fn corsair_ready_to_open(&self, path: &CStr) -> bool {
+        !self.corsair.iter().any(|(p, _, _)| p.as_c_str() == path)
+            && !self.corsair_failed.iter().any(|p| p.as_c_str() == path)
+            && self.corsair_open_retries.get(path).is_none_or(|(at, _)| at.elapsed() >= CORSAIR_OPEN_RETRY)
+    }
+
+    /// Records a wired Corsair open failure. Transient boot/re-enumeration errors retry up to
+    /// `CORSAIR_OPEN_RETRIES` times before entering `corsair_failed`, so a mouse reconnecting
+    /// after `SET 0x01` is not permanently locked out. Returns `true` if `corsair_error` changed.
+    fn record_corsair_open_failure(&mut self, path: CString, model_name: &str, error: Error) -> bool {
+        if is_transient_corsair_open_error(&error) {
+            let attempts = self.corsair_open_retries.get(&path).map_or(0, |&(_, n)| n).saturating_add(1);
+            if attempts < CORSAIR_OPEN_RETRIES {
+                log::info!(
+                    "Corsair {model_name}: transient open error (attempt {attempts}/{CORSAIR_OPEN_RETRIES}): {error}"
+                );
+                self.corsair_open_retries.insert(path, (std::time::Instant::now(), attempts));
+                return false;
+            }
+            self.corsair_open_retries.remove(&path);
+        }
+        let message = format!("Corsair {model_name}: {}", open_error_message(error));
+        // Without the udev rule it is tried again at every pass: said once, not every time.
+        let new = self.corsair_error.as_ref() != Some(&message);
+        if new {
+            log::warn!("{message}");
+        }
+        if !message.contains("permission denied") {
+            self.corsair_failed.push(path);
+        }
+        self.corsair_error = Some(message);
+        new
+    }
+
     /// Keeps the hashed serial number of a device just opened on `worker`, and forgets those of the devices closed
     /// since. The ids are never given twice, so a stale one could not name another device; this only keeps the map small.
     fn keep_serial(&mut self, worker: u64, serial: Option<String>) {
@@ -2424,25 +2479,36 @@ impl Manager {
         }
     }
 
-    /// Keeps `slots.corsair` in step when a Corsair thread gives the device back in the background
-    /// (confirmation timeout or another Corsair program starting). Returns `true` if any cached
-    /// status changed.
+    /// Keeps `slots.corsair` in step when a Corsair thread gives the device back or finishes an
+    /// automatic undo in the background (confirmation timeout or another Corsair program
+    /// starting). Returns `true` if any cached status changed.
     fn sync_corsair_status(&self) -> bool {
+        let snapshot = |info: &CorsairInfo| {
+            (
+                info.lighting,
+                info.on_trial,
+                info.trial_setting,
+                info.pending_undo,
+                info.dpi,
+                info.polling_hz,
+                info.reconnecting,
+            )
+        };
         let watch: Vec<_> = self
             .slots
             .lock_recover()
             .corsair
             .iter()
-            .filter(|(_, _, info)| info.lighting.is_some())
-            .map(|(_, w, info)| (w.id(), w.clone(), info.lighting))
+            .filter(|(_, _, info)| info.lighting.is_some() || info.on_trial || info.pending_undo || info.reconnecting)
+            .map(|(_, w, info)| (w.id(), w.clone(), snapshot(info)))
             .collect();
         let mut changed = false;
         for (id, worker, before) in watch {
             if let Ok(latest) = worker.call(|m| Ok(m.info())) {
                 let mut slots = self.slots.lock_recover();
                 if let Some((_, _, current)) = slots.corsair.iter_mut().find(|(_, w, _)| w.id() == id)
-                    && current.lighting == before
-                    && current.lighting != latest.lighting
+                    && snapshot(current) == before
+                    && snapshot(current) != snapshot(&latest)
                 {
                     *current = latest;
                     changed = true;
@@ -2469,16 +2535,11 @@ impl Manager {
         }
         slots.corsair_failed.retain(|path| present(path));
         slots.corsair_waiting.retain(|path, _| present(path));
+        slots.corsair_open_retries.retain(|path, _| present(path));
         if found.is_empty() && receivers.is_empty() && slots.corsair_error.take().is_some() {
             changed = true;
         }
-        let new: Vec<_> = found
-            .into_iter()
-            .filter(|(d, _)| {
-                !slots.corsair.iter().any(|(p, _, _)| p.as_c_str() == d.path())
-                    && !slots.corsair_failed.iter().any(|p| p.as_c_str() == d.path())
-            })
-            .collect();
+        let new: Vec<_> = found.into_iter().filter(|(d, _)| slots.corsair_ready_to_open(d.path())).collect();
         let open_receivers: Vec<DeviceInfo> = receivers
             .into_iter()
             .map(|(d, _)| d)
@@ -2494,31 +2555,24 @@ impl Manager {
             changed |= self.open_corsair_receiver(api, &receiver);
         }
         for (device, model) in new {
+            let unit = unit_serial(corsair::CORSAIR, model.product_id, device.serial_number());
             let result = device
                 .open_device(api)
                 .map_err(Error::from)
-                .and_then(|dev| CorsairTask::open(BragiDevice::new(dev, model.packet), model));
+                .and_then(|dev| CorsairTask::open_managed(BragiDevice::new(dev, model.packet), model, unit));
             let mut slots = self.slots.lock_recover();
             match result {
                 Ok(task) => {
                     let info = task.info();
-                    log::info!("Corsair {} connected (experimental support, read-only)", info.model);
-                    slots.corsair.push((device.path().to_owned(), Worker::spawn("perihub-corsair", task), info));
+                    log::info!("Corsair {} connected (experimental support)", info.model);
+                    let path = device.path().to_owned();
+                    slots.corsair_open_retries.remove(&path);
+                    slots.corsair.push((path, Worker::spawn("perihub-corsair", task), info));
                     slots.corsair_error = None;
                     changed = true;
                 }
                 Err(error) => {
-                    let message = format!("Corsair {}: {}", model.name, open_error_message(error));
-                    // Without the udev rule it is tried again at every pass: said once, not every time.
-                    let new = slots.corsair_error.as_ref() != Some(&message);
-                    if new {
-                        log::warn!("{message}");
-                    }
-                    if !message.contains("permission denied") {
-                        slots.corsair_failed.push(device.path().to_owned());
-                    }
-                    slots.corsair_error = Some(message);
-                    changed |= new;
+                    changed |= slots.record_corsair_open_failure(device.path().to_owned(), model.name, error);
                 }
             }
         }
@@ -2530,6 +2584,7 @@ impl Manager {
     /// `true` if the status changed.
     fn open_corsair_receiver(&self, api: &HidApi, receiver: &DeviceInfo) -> bool {
         let path = receiver.path().to_owned();
+        let unit = unit_serial(corsair::CORSAIR, receiver.product_id(), receiver.serial_number());
         let result = receiver.open_device(api).map_err(Error::from).and_then(|dev| {
             let mut dev = BragiDevice::new(dev, corsair::PACKET);
             for channel in dev.connected_channels()? {
@@ -2551,7 +2606,8 @@ impl Manager {
                 }
                 match own.or_else(|| corsair::models::find(id)) {
                     Some(model) => {
-                        return CorsairTask::open_behind(dev, model, receiver.product_id(), channel).map(Some);
+                        return CorsairTask::open_behind_managed(dev, model, receiver.product_id(), channel, unit)
+                            .map(Some);
                     }
                     None => log::info!("Corsair receiver, channel {channel}: device {id:04x} is not supported yet"),
                 }
@@ -2589,13 +2645,14 @@ impl Manager {
         }
     }
 
-    /// Gives every Corsair device with experimental lighting back to its own settings (tray menu,
-    /// quitting PeriHub, installing an update).
+    /// Gives every Corsair device with experimental lighting back to its own settings and undoes
+    /// any still-unconfirmed experimental DPI/polling change (tray menu, quitting PeriHub,
+    /// read-only mode, installing an update).
     pub fn release_corsair(&self) {
         let workers: Vec<_> = self.slots.lock_recover().corsair.iter().map(|(_, w, _)| w.clone()).collect();
         for worker in workers {
             worker.settle(RELEASE_SETTLE);
-            if let Ok(info) = worker.call(|m| m.turn_off_lighting()) {
+            if let Ok(info) = worker.call(|m| m.release_for_shutdown()) {
                 self.corsair_changed(&info);
             }
         }
@@ -3090,27 +3147,62 @@ mod tests {
 
     #[test]
     fn corsair_background_release_updates_cached_status_and_reports_change() {
-        #[derive(Clone, Default)]
-        struct FakeBragi {
-            sent: Arc<Mutex<Vec<Vec<u8>>>>,
+        #[derive(Clone)]
+        struct FakeBragiState {
+            dpi_x: u16,
+            dpi_y: u16,
+            polling_code: u8,
+            sent: Vec<Vec<u8>>,
+        }
+        #[derive(Clone)]
+        struct FakeBragi(Arc<Mutex<FakeBragiState>>);
+        impl Default for FakeBragi {
+            fn default() -> Self {
+                Self(Arc::new(Mutex::new(FakeBragiState {
+                    dpi_x: 1200,
+                    dpi_y: 1200,
+                    polling_code: 4,
+                    sent: Vec::new(),
+                })))
+            }
         }
         impl crate::hidpp::Transport for FakeBragi {
             fn write(&self, data: &[u8]) -> Result<()> {
-                self.sent.lock().unwrap().push(data[1..].to_vec());
+                self.0.lock().unwrap().sent.push(data[1..].to_vec());
                 Ok(())
             }
             fn read_timeout(&self, buf: &mut [u8], _millis: i32) -> Result<usize> {
-                let last = self.sent.lock().unwrap().last().unwrap().clone();
+                let mut st = self.0.lock().unwrap();
+                let last = st.sent.last().unwrap().clone();
                 buf.fill(0);
                 buf[1] = last[1];
-                if last[1] == 0x02 {
-                    let value: [u8; 4] = match last[2] {
-                        0x03 => [1, 0, 0, 0],
-                        0x01 => [4, 0, 0, 0],
-                        0x21 => [0xB0, 0x04, 0, 0],
-                        _ => [5, 6, 25, 0],
-                    };
-                    buf[3..7].copy_from_slice(&value);
+                match last[1] {
+                    0x02 => {
+                        let value: [u8; 4] = match last[2] {
+                            0x03 => [1, 0, 0, 0],
+                            0x01 => [st.polling_code, 0, 0, 0],
+                            0x21 => {
+                                let [lo, hi] = st.dpi_x.to_le_bytes();
+                                [lo, hi, 0, 0]
+                            }
+                            0x22 => {
+                                let [lo, hi] = st.dpi_y.to_le_bytes();
+                                [lo, hi, 0, 0]
+                            }
+                            _ => [5, 6, 25, 0],
+                        };
+                        buf[3..7].copy_from_slice(&value);
+                    }
+                    0x01 => {
+                        let val = u16::from_le_bytes([last[4], last[5]]);
+                        match last[2] {
+                            0x01 => st.polling_code = last[4],
+                            0x21 => st.dpi_x = val,
+                            0x22 => st.dpi_y = val,
+                            _ => {}
+                        }
+                    }
+                    _ => {}
                 }
                 Ok(64)
             }
@@ -3148,6 +3240,74 @@ mod tests {
         assert!(worker.call(|m| Ok(m.keep_lighting())).unwrap());
         assert!(!manager.sync_corsair_status());
         assert_eq!(manager.status().corsair[0].lighting, Some(blue));
+
+        // Background DPI auto-undo updates cached dpi/on_trial/trial_setting and reports change.
+        let dpi_on = worker.call(|m| m.set_dpi(2400)).unwrap();
+        manager.corsair_changed(&dpi_on);
+        assert_eq!(manager.status().corsair[0].dpi, Some(2400));
+        assert!(manager.status().corsair[0].on_trial);
+        assert_eq!(manager.status().corsair[0].trial_setting, Some(corsair::device::TrialSetting::Dpi));
+        worker
+            .call(|m| {
+                m.expire_undo_for_test();
+                Ok(())
+            })
+            .unwrap();
+        assert!(manager.sync_corsair_status(), "background DPI undo must be reported as a status change");
+        assert_eq!(manager.status().corsair[0].dpi, Some(1200));
+        assert!(!manager.status().corsair[0].on_trial);
+        assert_eq!(manager.status().corsair[0].trial_setting, None);
+        assert!(!manager.sync_corsair_status(), "already synced after DPI undo");
+
+        // Background polling rate auto-undo updates cached polling_hz/on_trial/trial_setting and reports change.
+        let poll_on = worker.call(|m| m.set_polling_rate(500)).unwrap();
+        manager.corsair_changed(&poll_on);
+        assert_eq!(manager.status().corsair[0].polling_hz, Some(500));
+        assert!(manager.status().corsair[0].on_trial);
+        assert_eq!(manager.status().corsair[0].trial_setting, Some(corsair::device::TrialSetting::PollingRate));
+        worker
+            .call(|m| {
+                m.expire_undo_for_test();
+                Ok(())
+            })
+            .unwrap();
+        assert!(manager.sync_corsair_status(), "background polling undo must be reported as a status change");
+        assert_eq!(manager.status().corsair[0].polling_hz, Some(1000));
+        assert!(!manager.status().corsair[0].on_trial);
+        assert_eq!(manager.status().corsair[0].trial_setting, None);
+        assert!(!manager.sync_corsair_status(), "already synced after polling undo");
+
         let _ = worker.call(|m| m.close());
+    }
+
+    #[test]
+    fn transient_corsair_open_errors_retry_before_marking_path_failed() {
+        let path = CString::new("corsair-usb-reconnect").unwrap();
+        let mut slots = Slots::default();
+        let busy = Error::Hid(hidapi::HidError::HidApiError { message: "device busy".into() });
+        let silent = Error::Protocol("the device did not answer (firmware: timeout)".into());
+        assert!(is_transient_corsair_open_error(&Error::Timeout));
+        assert!(is_transient_corsair_open_error(&busy));
+        assert!(is_transient_corsair_open_error(&silent));
+        assert!(!is_transient_corsair_open_error(&Error::Invalid("bad".into())));
+
+        // First CORSAIR_OPEN_RETRIES - 1 transient failures cool down instead of entering corsair_failed.
+        for attempt in 1..CORSAIR_OPEN_RETRIES {
+            assert!(!slots.record_corsair_open_failure(path.clone(), "M75", Error::Timeout));
+            assert!(slots.corsair_failed.is_empty(), "attempt {attempt} must not permanently fail");
+            assert!(!slots.corsair_ready_to_open(&path), "cooling down right after attempt {attempt}");
+            slots.corsair_open_retries.get_mut(&path).unwrap().0 = Instant::now() - CORSAIR_OPEN_RETRY;
+            assert!(slots.corsair_ready_to_open(&path), "ready again after CORSAIR_OPEN_RETRY");
+        }
+        // Exhausting CORSAIR_OPEN_RETRIES moves the path into corsair_failed and reports the error.
+        assert!(slots.record_corsair_open_failure(path.clone(), "M75", silent));
+        assert_eq!(slots.corsair_failed, std::slice::from_ref(&path));
+        assert!(!slots.corsair_ready_to_open(&path));
+        assert!(slots.corsair_error.as_deref().unwrap().contains("did not answer"));
+
+        // Non-transient errors still fail immediately.
+        let other = CString::new("corsair-invalid").unwrap();
+        assert!(slots.record_corsair_open_failure(other.clone(), "M75", Error::Invalid("bad".into())));
+        assert!(slots.corsair_failed.contains(&other));
     }
 }
