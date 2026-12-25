@@ -331,7 +331,7 @@ impl BragiDevice {
         }
         match reply[2] {
             STATUS_OK => Ok(()),
-            status => Err(Error::Protocol(format!("opening the lighting failed with status {status:#04x}"))),
+            status => Err(Error::Protocol(format!("it refused to open its lighting (status {status:#04x})"))),
         }
     }
 

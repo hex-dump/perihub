@@ -823,6 +823,10 @@ was copied.
   and from OpenRGB (`CorsairPeripheralControllerDetect.cpp`) its interface (`1`), usage page (`0xFFC2`) and legacy
   peripheral controller detection (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets themselves are
   checked against a USB recording of iCUE that a tester published in issue #298).
+- [OpenRGB-K70-PRO-TKL](https://github.com/Xauno/OpenRGB-K70-PRO-TKL) (GPL-2.0), an unofficial change to OpenRGB: how much
+  lighting data its author's Corsair K70 PRO TKL took, and which key each LED is (see `docs/protocols/corsair-bragi.md`).
+- [SPM](https://github.com/kytos22/SPM) (AGPL-3.0): what its USB captures of iCUE show of the same keyboard's lighting, the
+  resource, the start of the data and its length (same page). Nothing of its notes on Corsair's software or firmware is used.
 - [QMK](https://github.com/qmk/qmk_firmware) (GPL-2.0-or-later), [vial-qmk](https://github.com/vial-kb/vial-qmk)
   (GPL-2.0) and [vial-gui](https://github.com/vial-kb/vial-gui) (GPL-2.0): the VIA and Vial commands, the
   lighting values and VialRGB's effect ids, the raw HID collection and interface of QMK keyboards, and the

@@ -400,6 +400,22 @@ export const creditGroups: CreditGroup[] = [
         notes: ["Corsair's protocol. " + NO_CODE],
       },
       {
+        name: "Xauno/OpenRGB-K70-PRO-TKL",
+        link: "https://github.com/Xauno/OpenRGB-K70-PRO-TKL",
+        license: "GPL-2.0",
+        notes: [
+          "An unofficial change to OpenRGB: how much lighting data a Corsair K70 PRO TKL took, and which key each LED is (docs/protocols/corsair-bragi.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "kytos22/SPM",
+        link: "https://github.com/kytos22/SPM",
+        license: "AGPL-3.0",
+        notes: [
+          "What its USB captures of iCUE show of the Corsair K70 PRO TKL's lighting: the resource, the start of the data and its length (docs/protocols/corsair-bragi.md). " + NO_CODE,
+        ],
+      },
+      {
         name: "QMK",
         link: "https://github.com/qmk/qmk_firmware",
         license: "GPL-2.0-or-later",
