@@ -209,6 +209,13 @@ const k55 = {
     { id: "control", label: "Who controls the lighting", kind: { type: "choice", values: ["PeriHub, with the colours above", "The keyboard itself"] }, last: null },
   ],
 } as unknown as PeripheralInfo;
+const k70mk2 = {
+  ...k55, key: "1b1c:1b49", vendor_id: 0x1b1c, product_id: 0x1b49, model: "K70 RGB MK.2",
+  blind: [
+    colourSetting("colour", "Whole keyboard, one colour"),
+    { id: "control", label: "Who controls the lighting", kind: { type: "choice", values: ["PeriHub, with the colours above", "The keyboard itself"] }, last: null },
+  ],
+} as unknown as PeripheralInfo;
 /** The keyboard after PeriHub sent these settings, in this order, since it was connected. */
 const sentTo = (info: PeripheralInfo, sent: [string, BlindValue][]): PeripheralInfo => ({
   ...info,
@@ -837,13 +844,15 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
   });
 
   it("tests automatic give-back on a Corsair legacy keyboard that starts on its own lighting", async () => {
-    const k = fakeKeyboard(k55, ["yes", "yes", "yes"], 2);
-    const result = await runSaveTest(planOf(probe({ peripherals: [k55] })), k.io, { replug: false, undo: true }, k.ctl);
-    expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "colour #0000ff"]);
-    expect(k.asked).toEqual(["colour", "back", "back"]);
-    expect(result.checks).toEqual({
-      write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "passed",
-    });
+    for (const kb of [k55, k70mk2]) {
+      const k = fakeKeyboard(kb, ["yes", "yes", "yes"], 2);
+      const result = await runSaveTest(planOf(probe({ peripherals: [kb] })), k.io, { replug: false, undo: true }, k.ctl);
+      expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "colour #0000ff"]);
+      expect(k.asked).toEqual(["colour", "back", "back"]);
+      expect(result.checks).toEqual({
+        write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "passed",
+      });
+    }
   });
 });
 

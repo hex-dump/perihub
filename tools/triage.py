@@ -867,7 +867,6 @@ TROUBLE = re.compile(
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
     "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
-    "k70-rgb-mk2",
 }
 SHOWS_OTHER = (
     "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
@@ -879,12 +878,12 @@ SHOWS_CORSAIR_LIGHTING = (
     "Corsair: experimental lighting showed the colour, and the device went back to its own lighting when it was turned off",
     "Corsair: every button or key kept working while experimental lighting was on",
 )
-# Keyboards PeriHub drives itself, with nothing stored in them (the Logitech G213 and the Corsair K55 RGB: lighting
-# sent one setting at a time, which the keyboard does not keep). No box of "What PeriHub shows correctly" is about
-# them, so what confirms one is a change the tester saw take effect: the generic saving box the tester of issue #232 ticked,
-# or the "Other brands" one for Apply, which says the same. The report itself must say changes were on and that
-# PeriHub sent some writes and none was refused.
-DRIVEN_KEYBOARDS = {"g213", "k55-rgb"}
+# Keyboards PeriHub drives itself, with nothing stored in them (the Logitech G213, Corsair K55 RGB and Corsair K70
+# RGB MK.2: lighting sent one setting at a time, which the keyboard does not keep). No box of "What PeriHub shows
+# correctly" is about them, so what confirms one is a change the tester saw take effect: the generic saving box the
+# tester of issue #232 ticked, or the "Other brands" one for Apply, which says the same. The report itself must say
+# changes were on and that PeriHub sent some writes and none was refused.
+DRIVEN_KEYBOARDS = {"g213", "k55-rgb", "k70-rgb-mk2"}
 CHANGE_TOOK_EFFECT = (
     "A change I saved took effect on the device",
     "Other brands: a change made with Apply took effect",
@@ -1018,9 +1017,9 @@ def block_clean(block: dict | None, uid: str, answers: tuple[str, ...] = (), che
 
 
 # The save test of a keyboard that cannot report its lighting (saveTest.ts, family "keyboard-lighting": the Logitech
-# G213 and the Corsair K55 RGB): one colour shown on the whole keyboard and the lighting put back, both seen by the
-# tester, as the colour test of a Corsair counts (write_roundtrip and restored "passed", "seen by the tester" in the
-# report). It stands for the read-back these keyboards cannot do.
+# G213, the Corsair K55 RGB and the Corsair K70 RGB MK.2): one colour shown on the whole keyboard and the lighting put
+# back, both seen by the tester, as the colour test of a Corsair counts (write_roundtrip and restored "passed",
+# "seen by the tester" in the report). It stands for the read-back these keyboards cannot do.
 VISUAL_CHECKS = ("write_roundtrip", "restored")
 
 

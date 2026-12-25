@@ -6478,7 +6478,7 @@
       "brand": "Corsair",
       "name": "K70 RGB MK.2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/corsair-k70-rgb-mk-2.html",
       "usb_ids": [
         "1b1c:1b49"

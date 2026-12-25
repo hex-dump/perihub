@@ -68,7 +68,7 @@ interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "k70-rgb-mk2" => {
-            r#"Corsair K70 RGB MK.2, a keyboard of the older protocol (read only, untested; facts from ckb-next and OpenRGB): its
+            r#"Corsair K70 RGB MK.2, a keyboard of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): its
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "scimitar-rgb" => {

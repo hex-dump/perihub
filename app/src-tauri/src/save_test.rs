@@ -75,9 +75,9 @@ pub enum Change {
     Corsair {
         product_id: u16,
     },
-    /// The lighting of a keyboard that cannot report it (Logitech G213, Corsair K55 RGB), sent with its page's blind
-    /// settings: noted by nobody either, as the keyboard forgets it when it is unplugged. The same device as a
-    /// Peripheral change of the same key.
+    /// The lighting of a keyboard that cannot report it (Logitech G213, Corsair K55 RGB, Corsair K70 RGB MK.2), sent with
+    /// its page's blind settings: noted by nobody either, as the keyboard forgets it when it is unplugged. The same device
+    /// as a Peripheral change of the same key.
     KeyboardLighting {
         key: String,
     },

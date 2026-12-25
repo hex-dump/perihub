@@ -259,7 +259,7 @@ fn feature_evidence(d: &Device) -> FeatureEvidence {
         Source::Peripheral(m) => {
             let driven_keyboard = match m.protocol {
                 Protocol::LogitechG213 => true,
-                Protocol::CorsairLegacy(params) => !params.read_only,
+                Protocol::CorsairLegacy(params) => !params.read_only(),
                 _ => false,
             };
             if driven_keyboard {

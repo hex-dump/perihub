@@ -98,8 +98,11 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::Sinowealth(_) => "glorious",
         Protocol::SinowealthReceiver => "sinowealth",
         Protocol::SinowealthKeyboard => "sinowealth-keyboard",
-        // Apart: a keyboard that is only read is not confirmed like one whose lighting is sent (tools/triage.py).
-        Protocol::CorsairLegacy(params) if params.read_only => "k70-rgb-mk2",
+        Protocol::CorsairLegacy(params)
+            if params.lighting == perihub_core::peripheral::corsair_legacy::Lighting::FullRange =>
+        {
+            "k70-rgb-mk2"
+        }
         Protocol::CorsairLegacy(_) => "k55-rgb",
         Protocol::CorsairLegacyMouse(_) => "scimitar-rgb",
         Protocol::LogitechG213 => "g213",

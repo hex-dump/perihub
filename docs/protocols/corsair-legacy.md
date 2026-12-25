@@ -2,31 +2,40 @@
 
 This page describes, in our own words, the facts about the older protocol that Corsair keyboards, mice and mousepads
 spoke before the Bragi generation ([corsair-bragi.md](corsair-bragi.md)), as far as the **K55 RGB** (`1b1c:1b3d`) and the
-**K70 RGB MK.2** (`1b1c:1b49`, only read: [its own section](#k70-rgb-mk2-1b1c1b49-read-only)) need it. PeriHub's code
+**K70 RGB MK.2** (`1b1c:1b49`) need it. PeriHub's code
 (`crates/perihub-core/src/peripheral/corsair_legacy.rs`) is written from this page only. No code from other projects was
 copied or translated.
 
 Sources (read only, for the protocol facts; none of them was run):
 
 - [corsair-protocol](https://github.com/ckb-next/corsair-protocol) by the ckb-next project (CC BY-SA 4.0, a protocol
-  description, not code): the command and field bytes, the identification answer, the two switches; its recordings of
-  the answers of other keyboards (`sniffs`) and the `lsusb` listing of a K70 RGB MK.2 with release number `0x0312`. Facts
-  only; nothing of its text is reproduced here.
-- [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only), its daemon (`src/daemon`): the K55's lighting
-  packet, the activation order, where the identification holds the firmware and the polling interval, that the K55
-  cannot report its layout and has no hardware profile, the key ids of its G keys; the id of the K70 RGB MK.2, and that
-  it belongs to this protocol and not to Bragi (`usb.h`, commit e22eaf2).
+  description, not code): the command and field bytes, the identification answer, the two switches, the `7f` stream
+  format and the `07 28` 24-bit colour commit packet; its recordings of the answers of other keyboards (`sniffs`) and
+  the `lsusb` listing of a K70 RGB MK.2 with release number `0x0312`. Facts only; nothing of its text is reproduced here.
+- [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only), its daemon (`src/daemon`) and GUI keymap
+  (`src/gui/keymap.cpp`): the K55's lighting packet, the activation order, the 152-entry key input table (`07 40`), where
+  the identification holds the firmware and the polling interval, that the K55 cannot report its layout and has no
+  hardware profile, the key ids of its G keys; the id of the K70 RGB MK.2, that it belongs to this protocol and not to
+  Bragi, that it uses 24-bit colour on every firmware (`IS_FULLRANGE`), its per-channel `7f` + `07 28` lighting packets,
+  its key and logo LED indices (logo at `0x2f` and `0x3b`, profile at `0x7d`, brightness at `0x89`, Windows lock at
+  `0x08`), and that `07 05 08` is STRAFE sidelighting (`usb.h`, `led_keyboard.c`, `device_keyboard.c`, `keymap.c`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its Corsair peripheral driver: the detection
   of the K55 RGB (interface 1, usage page `ffc2`), the same lighting packet and activation order, the fallback that
   reads the identification as a feature report, the three zones' names; the detection of the K70 RGB MK.2 (the same
-  interface and usage page) and how it answers after being plugged in (commit a4d6ce2).
+  interface and usage page), how it answers after being plugged in, its 144-byte (`60 + 60 + 24`) per-channel `7f` +
+  `07 28` packet lengths and LED indices (including logo left `0x2f`, logo right `0x3b`, profile `0x7d`, keys up to
+  `0x8d`).
 - The device request [#255](https://github.com/hex-dump/perihub/issues/255): the K55 RGB's USB interfaces and report
   descriptors, as PeriHub 0.11.1 read them on Windows (bcdDevice `0x3009`, iCUE).
-- The device request [#491](https://github.com/hex-dump/perihub/issues/491): the same of a K70 RGB MK.2, read by PeriHub
-  0.18.0 on Windows (bcdDevice `0x0324`).
+- The device request [#491](https://github.com/hex-dump/perihub/issues/491) and test reports
+  [#502](https://github.com/hex-dump/perihub/issues/502) and [#503](https://github.com/hex-dump/perihub/issues/503): the
+  K70 RGB MK.2's USB interfaces, report descriptors and real identification answer on Windows (PeriHub 0.18.1, firmware
+  3.24, bootloader 3.03, 1000 Hz, ANSI layout `00`, little-endian product id `49 1b`, answered via feature report).
 
-Nothing here was verified on a K55 RGB or a K70 RGB MK.2 by PeriHub yet. Facts both code bases agree on are marked
-**(both)**, facts from one only are marked with it, and facts from ckb-next's notes are marked **(notes)**.
+Nothing here about writing or lighting was verified on a K55 RGB or a K70 RGB MK.2 by PeriHub yet; reading the K70 RGB
+MK.2's identification was verified in [#503](https://github.com/hex-dump/perihub/issues/503). Facts both code bases
+agree on are marked **(both)**, facts from one only are marked with it, and facts from ckb-next's notes are marked
+**(notes)**.
 
 ## The keyboard's interfaces
 
@@ -60,7 +69,7 @@ interface number as well.
 |---|---|
 | `07` | set a field **(both)** |
 | `0e` | get a field **(both)** |
-| `7f` | a stream of up to 60 data bytes per packet (the full-keyboard colours, firmware): **not used by the K55 and not sent** |
+| `7f` | a stream of up to 60 data bytes per packet (per-key colour channels on the K70 RGB MK.2; not sent to the K55 RGB) **(both)** |
 
 Byte 1 is the field. The ones this page needs:
 
@@ -70,6 +79,7 @@ Byte 1 is the field. The ones this page needs:
 | `04` | special functions: `01` the keyboard handles its own keys, `02` PeriHub or another program does | write |
 | `05` | lighting: `01` hardware, `02` software | write |
 | `25` | the K55's three zone colours | write |
+| `28` | commit one 8-bit colour channel sent via `7f` packets (K70 RGB MK.2) | write |
 | `40` | the key input table: which kind of event each key sends | write |
 
 ### Identification (`0e 01`)
@@ -82,7 +92,7 @@ Bytes of the 64-byte answer, counted without a report id **(notes: layout; ckb-n
 | 8, 9 | firmware, little endian: `08 30` is **30.08**, the name of Corsair's update file for the K55 RGB (`K55_App_v3008`, listed by ckb-next); the keyboard of #255 has release number `0x3009` |
 | 10, 11 | bootloader, little endian |
 | 12, 13 | vendor id, little endian (`1c 1b`) |
-| 14, 15 | product id. ckb-next reads it **little endian** (`3d 1b`); OpenRGB reads the two bytes of a keyboard as big endian (and those of a mousepad as little endian). **They disagree**. The recordings of seven other keyboards in the notes (such as `4f 1b` for the K68, `1b4f`) and the SCIMITAR RGB's are all little endian; nobody has recorded a K55's or a K70 RGB MK.2's answer, so PeriHub accepts either order, and shows the raw bytes of the answer in the test report |
+| 14, 15 | product id. ckb-next reads it **little endian** (`3d 1b`, `49 1b`); OpenRGB reads the two bytes of a keyboard as big endian (and those of a mousepad as little endian). **They disagree**. The recordings of seven other keyboards in the notes, the SCIMITAR RGB's answer, and the real K70 RGB MK.2 answer in [#503](https://github.com/hex-dump/perihub/issues/503) (`49 1b` for `1b49`) are all little endian; PeriHub still accepts either order and shows the raw bytes in the test report |
 | 16 | polling interval in milliseconds (1, 2, 4 or 8) |
 | 20 | kind: `c0` keyboard, `c1` mouse, `c2` mousepad or stand **(both)** |
 | 23 | physical layout of a keyboard (ANSI, ISO, ABNT, JIS, Dubeolsik) **(both)**, which ckb-next says **the K55 cannot report**: PeriHub does not read it there. On the other keyboards: `00` ANSI, `01` ISO, `02` ABNT, `03` JIS, `04` Dubeolsik **(both)**; the recordings have `00` on US keyboards, `01` on a UK and a German one, `02` on a Brazilian and `03` on a Japanese one |
@@ -108,7 +118,11 @@ action is a set of bits: `80` the normal HID event, `40` Corsair's own event, `c
 key; there is no read.
 
 - **The ids are not those of the LEDs.** They are ckb-next's own numbering of the keys (its key index): 0 is Esc, 1 to 11 are F1 to F11,
-  `48` is F12, 120 to 129 are G1 to G10, 130 and 131 the volume wheel up and down, 97 to 101 mute, stop, previous, play and next.
+  `48` is F12, 70 is profile switch, 71 is brightness, 96 is Windows lock, 97 to 101 are mute, stop, previous, play and
+  next, 120 to 129 are G1 to G10, and 130 and 131 are the volume wheel up and down.
+- Because all 152 ids (0 to 151) receive `c0` (`80` normal HID | `40` Corsair event), normal typing keys on every
+  physical layout, the five media keys (97 to 101) and the volume wheel (130 and 131) continue emitting their standard
+  HID keyboard and consumer reports on interface 0 while software lighting is active **(both)**.
 - ckb-next sends **every id from 0 to 151** with `c0`, to every keyboard of this protocol: five packets of 30 and one of 2. OpenRGB
   sends 120 ids, with a list of ids to skip for each layout. PeriHub sends ckb-next's: a key left out is a dead key, and an
   id the keyboard does not have changes nothing (ckb-next sends the same 152 to all of them).
@@ -149,45 +163,86 @@ perhaps it needs a colour set first) and, when it stops, `07 04 01` twice (speci
 does the same. Unplugging the keyboard gives it back for certain: nobody has seen it keep
 what a program sent. **If the lights do not come back, unplug it and plug it in again**, and tell us in the test report.
 
-## K70 RGB MK.2 (`1b1c:1b49`), read-only
+## K70 RGB MK.2 (`1b1c:1b49`)
 
-Asked for in [#491](https://github.com/hex-dump/perihub/issues/491). ckb-next lists it with the keyboards of this protocol, and
-OpenRGB drives it with the same code as the K55 RGB, on interface 1, usage page `ffc2` **(both)**. Interface 1 of the request has
-that one collection and nothing else (47 bytes of descriptor: 64 bytes in, 64 out and 64 feature, without a report id), so
-nothing typed arrives there. The listing in the notes, of an older firmware (3.12), has the same two interfaces, with a
-descriptor of 29 bytes on interface 1: too short for the three reports, so that firmware may have no feature report. PeriHub
-takes a refused feature report as no answer.
+Asked for in [#491](https://github.com/hex-dump/perihub/issues/491) and read in
+[#502](https://github.com/hex-dump/perihub/issues/502) and [#503](https://github.com/hex-dump/perihub/issues/503).
+ckb-next lists it with the keyboards of this protocol, and OpenRGB drives it with the same code as the K55 RGB, on
+interface 1, usage page `ffc2` **(both)**. Interface 1 of the request has that one collection and nothing else (47 bytes
+of descriptor: 64 bytes in, 64 out and 64 feature, without a report id), so nothing typed arrives there. The listing in
+the notes, of an older firmware (3.12), has the same two interfaces, with a descriptor of 29 bytes on interface 1: too
+short for the three reports, so that firmware may have no feature report. PeriHub takes a refused feature report as no
+answer.
 
-**PeriHub sends it the identification (`0e 01`) and nothing else**, and shows the firmware, the bootloader, the polling interval
-and the physical layout. The firmware should read 3.24 on the keyboard of the request, whose release number is `0x0324`.
+### Identification (verified in #503)
 
-What is known of its answer:
+In [#503](https://github.com/hex-dump/perihub/issues/503) (Windows, PeriHub 0.18.1), the keyboard ignored the interrupt
+read and answered the **feature report** query with:
 
-- Nobody has published one. The recordings of its siblings in the notes have the layout of the table above; the nearest is
-  the K68 (`1b4f`).
-- **It can be late.** OpenRGB notes that this keyboard gives no answer for some seconds after it is plugged in and the
-  computer first talks to it: the first reading gave only zeros, the second was right. PeriHub shows "no answer to the
-  identification" meanwhile and asks again by itself; zeros are never taken for an answer.
-- **Where it answers is not certain.** ckb-next listens on every interface at once and does not say which one it was.
-  OpenRGB opens interface 1 only, waits a second for an input report, then asks with a feature report. PeriHub does the same.
-  The SCIMITAR RGB answers on interface 0, in report `0e` ([corsair-legacy-mouse.md](corsair-legacy-mouse.md)), and this
-  keyboard has the same collection there. PeriHub does not listen to it: on Linux it shares its node with what is typed. If a
-  test report says that the keyboard gave no answer, that is the first thing to look at, and on Windows, where that
-  collection has a path of its own, it could be opened by itself.
+```text
+0e 01 00 00 01 01 00 01 24 03 03 03 1c 1b 49 1b 01 01 00 01 c0 ff 40 00 01 00 00 00 02 00 02 02 01 ...
+```
 
-Left out until an owner tests the reading, and why (the rule for new keyboards is in
-[CONTRIBUTING.md](../../CONTRIBUTING.md#new-devices): changes only in a family where a tester has confirmed a keyboard, and
-nobody has confirmed one of this protocol):
+This matches the layout above: firmware **3.24** (`24 03`), bootloader **3.03** (`03 03`), vendor `1b1c`, product
+`1b49` (little endian), polling interval 1 ms (1000 Hz), kind `c0` (keyboard), physical layout `00` (ANSI). OpenRGB also
+notes that this keyboard can return zeros for a few seconds after cold boot before answering validly; PeriHub waits
+with changes disabled until a valid identification arrives.
 
-- **Lighting per key.** Both sources drive it: the two switches as on the K55 RGB, then the colours in `7f` packets, one
-  colour channel at a time, each channel closed by a `07 28` packet. Nothing reads them back, OpenRGB sends one more setup
-  packet to this keyboard that its notes do not explain (`07 05 08`), and the special-function switch takes the keyboard's own
-  keys (brightness, Windows lock) away until it is given back.
-- **Polling rate** (`07 0a`): ckb-next lists this keyboard among those that take it. The field can only be written, and
-  ckb-next warns that the device also keeps an invalid value.
-- **The lighting and profiles stored in the keyboard.** ckb-next puts this keyboard among those that keep them as files, a
-  format it does not support yet; no source says how to only read them.
+### Session lighting (24-bit colour per channel)
+
+Unlike the first-generation legacy keyboards (original K65, K70, K95, STRAFE non-RGB, which used 3-bit / 9-bit colour
+via `07 27`), the K70 RGB MK.2 uses **8-bit per channel (24-bit RGB)** on every firmware: ckb-next treats every model
+except those four as full-range, and OpenRGB sends only the 24-bit packets to every keyboard **(both)**.
+
+1. **Enter software mode**: the same order as on the K55 RGB, namely `07 04 02`, 30 ms, the six `07 40` key input table
+   packets (ids 0 to 151, action `c0`), `07 05 02 00 03`, 30 ms **(both)**. OpenRGB also sends `07 05 08 00 01` before
+   the key table with an uncertain comment; ckb-next identifies `07 05 08` as STRAFE sidelight control and does not send
+   it to the K70 RGB MK.2, so PeriHub leaves it out.
+2. **Colour stream (`7f`) and channel commit (`07 28`)**: colours are sent one channel at a time in the order **red
+   (`01`), green (`02`), blue (`03`)**, with 5 ms between packets **(both; notes)**.
+   Each channel consists of three `7f` stream packets followed by one `07 28` commit packet (12 packets per full colour
+   update):
+   - `7f 01 3c 00` + 60 channel bytes (LED indices `0x00` to `0x3b`, i.e. 0 to 59)
+   - `7f 02 3c 00` + 60 channel bytes (LED indices `0x3c` to `0x77`, i.e. 60 to 119)
+   - `7f 03 18 00` + 24 channel bytes (LED indices `0x78` to `0x8f`, i.e. 120 to 143; 144 LEDs total)
+   - Commit packet: `07 28 <channel> 03 <finish>`, where `<channel>` is `01` (red), `02` (green), `03` (blue), `03` is
+     the packet count (3 packets), and `<finish>` is `01` for red and green and `02` for blue (final channel, displays
+     the frame) **(both; notes)**.
+   - **Packet 3 length (`24` vs `48`)**: OpenRGB sends `0x18` (24 bytes, 144 LEDs total) for the K70 RGB MK.2 and only
+     uses `0x30` (48 bytes, 168 LEDs) on the K95 Platinum for its 19-LED lightbar (`0x90` to `0xa2`). ckb-next sends
+     `0x30` for all full-range keyboards. Every LED of the K70 RGB MK.2 lies in `0x00..=0x8d` (0 to 141): all typing
+     keys across ANSI, ISO, ABNT, JIS and Dubeolsik (`0x00` to `0x8d`), Windows lock (`0x08`), mute (`0x14`), stop
+     (`0x20`), previous (`0x2c`), play/pause (`0x38`), next (`0x44`), profile switch (`0x7d`), brightness (`0x89`), and
+     the two Corsair logo LEDs at `0x2f` (left / `m3`) and `0x3b` (right / `g11`) **(both)**. The volume roller has no
+     LED of its own. PeriHub therefore uses 24 bytes (`0x18`, 144 LEDs) in packet 3.
+3. **No keep-alive**: unlike Bragi devices, legacy NXP keyboards hold the last committed software colour until another
+   frame is sent, hardware mode is restored, or the keyboard is unplugged **(both)**.
+4. **Giving the keyboard back**: `07 05 01` (lighting to hardware), 30 ms, then `07 04 01` twice, 30 ms apart (special
+   functions and lighting back to hardware), as in the section above **(both)**.
+
+### What PeriHub sends to the K70 RGB MK.2
+
+Everything the driver may send is the list `FULL_RANGE_COMMANDS` of the module, and `Io` refuses every other packet:
+the identification (`0e 01`), the two switches in both directions (`07 04 02`/`01`, `07 05 02 00 03`/`01`), the key input
+table (`07 40` of 30 and 2 pairs), the three `7f` stream packets (`01/3c`, `02/3c`, `03/18`), and the three `07 28`
+channel commits. Nothing is stored in the keyboard's memory. PeriHub offers one colour for the whole keyboard (all 144
+LEDs set to that colour, lighting every key and both logo LEDs) and "Who controls the lighting", behind the No warranty
+box, refusing while iCUE or another Corsair program runs, with the 15-second confirmation (20-second fallback in the
+core) and automatic handback on error, timeout, tray menu, read-only mode, update or exit.
+
+### Left out on the K70 RGB MK.2, and why
+
+- **Per-key colours**: left out until whole-keyboard lighting and key/media/wheel behaviour are confirmed on real
+  hardware. No source reads software colours back, and OpenRGB and ckb-next differ on several non-ANSI key LED indices
+  (OpenRGB omits JIS/ABNT extras such as `yen`, `ro`, `muhenkan`, `henkan`, `katahira`).
+- **Sidelight packet (`07 05 08`)**: STRAFE sidelighting in ckb-next; omitted.
+- **Polling rate (`07 0a`)**: ckb-next lists this keyboard among those that take it, but the field is write-only and
+  ckb-next warns that the keyboard can keep an invalid value. The polling interval is read and shown.
+- **Hardware profiles and built-in effects stored in the keyboard** (`07 14`, `07 17`): ckb-next lists this keyboard as
+  using file-based hardware profiles it does not support yet, and OpenRGB's hardware effects write directly to flash
+  with no read-back. Never sent.
 - **Key remapping and macros**: as for the K55 RGB below.
+- **Resets (`07 02`), firmware update (`07 0c`, `07 0d`), 9-bit colour (`07 27`), K55 zones (`07 25`)**: never sent.
 
 ## What PeriHub sends to the K55 RGB
 

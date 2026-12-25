@@ -226,6 +226,13 @@ const LIGHTING_KEYBOARDS: Record<string, LightingKeyboard> = {
     whole: ["colour", "control"],
     own: ["control", { type: "choice", value: "The keyboard itself" }],
   },
+  // Corsair K70 RGB MK.2 (corsair_legacy.rs): one colour on every key and both logo LEDs; "The keyboard itself" gives it its own lighting back.
+  "1b1c:1b49": {
+    colour: "colour",
+    ids: ["colour", "control"],
+    whole: ["colour", "control"],
+    own: ["control", { type: "choice", value: "The keyboard itself" }],
+  },
 };
 
 /** How the lighting of a keyboard that cannot report it goes back after its test. */

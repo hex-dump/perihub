@@ -420,9 +420,14 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 - PeriHub reads the identification: firmware, bootloader and polling interval, and keeps the page read-only, with the
   reason, if it does not describe a K55 RGB.
 - **The lighting, one setting at a time, never stored**: a colour for each of its three zones (left, middle, right) or
-  for the whole keyboard, and who controls the lighting (PeriHub, or the keyboard itself). The keyboard cannot report
-  its lighting, so PeriHub cannot show it, check a change or undo one: the page says so. Nothing is stored in the
-  keyboard (it has no hardware profile): to go back to its own lighting choose "The keyboard itself", or unplug it.
+  for the whole keyboard, and who controls the lighting (PeriHub, or the keyboard itself), behind the **No warranty** box
+  and refused while iCUE or another Corsair program runs. Right after switching the keyboard to software control, PeriHub
+  sends the key input table (`07 40`, all 152 entries) so typing, media keys and the volume wheel keep working, and asks
+  within 15 seconds whether the keys still type (falling back after 20 seconds in the core). Nothing is stored in the
+  keyboard: PeriHub gives the keyboard back to its own lighting when you choose "The keyboard itself", from the tray menu,
+  on any error, before read-only mode, before an update, when another Corsair program starts, or when PeriHub quits (or
+  when you unplug it). The keyboard cannot report its lighting, so PeriHub cannot show its current colour or read a change
+  back.
 - **Left out**: the G keys and macros, key remapping, the Windows-lock light, brightness and the polling rate. The
   sources give no command for them that works from the control interface, and the G keys send their events on the
   interface that also carries typing, which PeriHub does not open. They wait for a capture of iCUE by a tester
@@ -437,17 +442,27 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 
 ### Corsair K70 RGB MK.2 (older protocol)
 
-👁 Read-only: nobody has tried PeriHub on one yet ([issue #491](https://github.com/hex-dump/perihub/issues/491)).
+🧪 Experimental: an owner's report from Windows ([issue #503](https://github.com/hex-dump/perihub/issues/503)) confirmed
+what PeriHub reads (firmware 3.24, bootloader 3.03, 1000 Hz, ANSI); the lighting has not been tried on a real K70 RGB
+MK.2 yet ([issue #491](https://github.com/hex-dump/perihub/issues/491)).
 The K70 RGB MK.2 (`1b1c:1b49`) speaks the same older protocol as the K55 RGB, described in
 [protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
-[ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
-(GPL: no code was copied) and from the HID descriptor of the request.
+[ckb-next](https://github.com/ckb-next/ckb-next), its protocol notes and
+[OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied) and from the HID descriptor of the request.
 
-- PeriHub reads the identification: firmware, bootloader, polling rate and physical layout. That is the only command it
-  sends. Just after the keyboard is plugged in it may not answer for some seconds: the page says so and fills in by itself.
-- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros. Nobody has
-  confirmed a keyboard of this protocol yet, and the sources give no way to read any of them back; the reasons are in
-  the protocol page.
+- PeriHub reads the identification: firmware, bootloader, polling rate and physical layout, and keeps the page read-only,
+  with the reason, if it does not describe a K70 RGB MK.2. Just after the keyboard is plugged in it may not answer for
+  some seconds: the page says so and fills in by itself.
+- **Session-only lighting, never stored**: one colour across the whole keyboard (keys and logo, 24-bit colour over 144
+  LED slots) and who controls the lighting (PeriHub, or the keyboard itself), behind the **No warranty** box and refused
+  while iCUE or another Corsair program runs. Right after switching to software control, PeriHub sends the key input table
+  (`07 40`, all 152 entries) so typing, media keys and the volume wheel keep working (the brightness, Windows-lock and
+  profile buttons pause while PeriHub drives the lights), and asks within 15 seconds whether the keys still type (falling
+  back after 20 seconds in the core). Nothing is written to the keyboard's memory: PeriHub gives the keyboard back to its
+  own lighting when you choose "The keyboard itself", from the tray menu, on any error, before read-only mode, before an
+  update, when another Corsair program starts, or when PeriHub quits (or when you unplug it).
+- **Left out**: per-key colours, the polling rate, the profiles stored in the keyboard, key remapping and macros. The
+  keyboard cannot read any of them back, and per-key LED positions differ by layout; the reasons are in the protocol page.
 - PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
 
 <!-- generated: table k70-rgb-mk2 -->

@@ -22,7 +22,7 @@
       ]
     },
     "Corsair": {
-      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The K70 RGB MK.2 speaks it too and is only read: firmware, polling rate and layout. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
+      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB and the K70 RGB MK.2 speak Corsair's older protocol: PeriHub reads their identification and can show lighting for the session without writing to their memory, giving the keyboard back when turned off or when PeriHub quits. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
       "articles": [
         "corsair-icue-alternative.html"
       ]

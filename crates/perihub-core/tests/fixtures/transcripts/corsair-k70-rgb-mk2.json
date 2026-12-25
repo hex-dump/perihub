@@ -1,0 +1,40 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b49",
+    "name": "Corsair K70 RGB MK.2"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #503",
+  "notes": [
+    "From the test report of issue #503 (PeriHub 0.18.1, Windows, same transcript in #502): the K70 RGB MK.2 ignored the interrupt read and answered the feature report identification query with firmware 3.24, bootloader 3.03, 1000 Hz, little-endian product id 49 1b, and ANSI layout 0. The tester confirmed the model name and answered \"not sure\" to firmware and polling rate."
+  ],
+  "expect": {
+    "firmware": "3.24",
+    "problem": null,
+    "editable": true,
+    "takes_over": true,
+    "settings": {
+      "polling_hz": 1000
+    },
+    "layout": {
+      "physical": "ansi",
+      "read": "Corsair identification, layout 0"
+    },
+    "details": [
+      ["Bootloader", "3.03"],
+      ["Polling interval", "1 ms (1000 Hz)"],
+      ["Identification", "0e 01 00 00 01 01 00 01 24 03 03 03 1c 1b 49 1b 01 01 00 01 c0 ff 40 00"]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 c2 ff 09 04 a1 01 09 02 15 00 26 ff 00 75 08 95 40 81 02 09 04 15 00 26 ff 00 75 08 95 40 91 02 09 02 15 00 26 ff 00 75 08 95 40 b1 02 c0"},
+    {"op":"write","data":"00 0e 01","len":65},
+    {"op":"feature_set","data":"00 0e 01","len":65},
+    {"op":"feature_get","report_id":0,"data":"00 0e 01 00 00 01 01 00 01 24 03 03 03 1c 1b 49 1b 01 01 00 01 c0 ff 40 00 01 00 00 00 02 00 02 02 01","len":65}
+  ]
+}
