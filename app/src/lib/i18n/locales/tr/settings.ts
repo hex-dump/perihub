@@ -374,6 +374,7 @@ export default {
   "settings.wizard.save.start": "Kaydetme testini başlat",
   "settings.wizard.save.skip": "Testi atla",
   "settings.wizard.save.readOnlyMode": "Salt okunur mod açık, bu yüzden kaydetme testi başlamaz. Yapmak istersen Ayarlar'dan ya da tepsi menüsünden kapat; raporun geri kalanı olduğu gibi çalışır.",
+  "settings.wizard.save.otherPrograms": "Hâlâ çalışıyor: {programs}. Kaydetme testi başlamadı, çünkü aynı Corsair cihazını yöneten iki program onu tıklayamaz veya yazamaz hale getirebilir. Programı tepsiden de tamamen kapat, sonra testi yeniden başlat. Raporun geri kalanı olduğu gibi çalışır.",
   "settings.wizard.save.why.readOnly": "PeriHub onu bu bağlantıda yalnızca okur.",
   "settings.wizard.save.why.notOpened": "PeriHub onu açamadı.",
   "settings.wizard.save.why.bluetooth": "Bluetooth üzerinden PeriHub onu yalnızca okur.",

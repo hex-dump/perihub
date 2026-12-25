@@ -374,6 +374,7 @@ export default {
   "settings.wizard.save.start": "Speichertest starten",
   "settings.wizard.save.skip": "Test überspringen",
   "settings.wizard.save.readOnlyMode": "Der Nur-Lesen-Modus ist an, deshalb startet der Speichertest nicht. Schalte ihn in den Einstellungen oder im Tray-Menü aus, wenn du ihn machen willst; der Rest des Berichts funktioniert trotzdem.",
+  "settings.wizard.save.otherPrograms": "Läuft noch: {programs}. Der Speichertest wurde nicht gestartet, denn wenn zwei Programme dasselbe Corsair-Gerät steuern, kann es danach nicht mehr klicken oder tippen. Beende das Programm ganz, auch im Infobereich, und starte den Test dann noch einmal. Der Rest des Berichts funktioniert trotzdem.",
   "settings.wizard.save.why.readOnly": "PeriHub liest es über diese Verbindung nur.",
   "settings.wizard.save.why.notOpened": "PeriHub konnte es nicht öffnen.",
   "settings.wizard.save.why.bluetooth": "über Bluetooth liest PeriHub es nur.",

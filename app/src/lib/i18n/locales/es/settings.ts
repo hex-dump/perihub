@@ -376,6 +376,7 @@ export default {
   "settings.wizard.save.start": "Empezar la prueba de guardado",
   "settings.wizard.save.skip": "Saltar la prueba",
   "settings.wizard.save.readOnlyMode": "El modo de solo lectura está activado, así que la prueba de guardado no empieza. Desactívalo en Ajustes o en el menú de la bandeja si quieres hacerla; el resto del informe funciona igual.",
+  "settings.wizard.save.otherPrograms": "Sigue abierto: {programs}. La prueba de guardado no ha empezado, porque dos programas controlando el mismo dispositivo Corsair pueden dejarlo sin poder hacer clic o escribir. Ciérralo del todo, también desde la bandeja, y vuelve a empezar la prueba. El resto del informe funciona igual.",
   "settings.wizard.save.why.readOnly": "PeriHub solo lo lee en esta conexión.",
   "settings.wizard.save.why.notOpened": "PeriHub no ha podido abrirlo.",
   "settings.wizard.save.why.bluetooth": "por Bluetooth PeriHub solo lo lee.",

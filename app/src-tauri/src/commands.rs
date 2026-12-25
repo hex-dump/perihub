@@ -788,6 +788,13 @@ fn corsair_changed(app: &AppHandle) {
     let _ = app.emit("devices-changed", app.state::<AppState>().manager.status());
 }
 
+/// The programs running now that drive Corsair devices, such as "Corsair iCUE": the lighting is refused while one runs, so
+/// the save test asks before it starts. Empty in a Flatpak, which cannot see them.
+#[tauri::command]
+pub async fn corsair_other_programs() -> CmdResult<Vec<&'static str>> {
+    blocking(|| Ok(perihub_core::conflicts::corsair_programs_running())).await
+}
+
 #[tauri::command]
 pub async fn corsair_set_lighting(app: AppHandle, product_id: u16, color: Rgb) -> CmdResult<CorsairInfo> {
     writes_allowed()?;
@@ -1242,6 +1249,7 @@ mod tests {
         "peripheral_info",
         "peripheral_keep_changes",
         "corsair_keep_lighting",
+        "corsair_other_programs",
         "mouse_keep_changes",
         "profiles_get",
         "profiles_setup_focus",

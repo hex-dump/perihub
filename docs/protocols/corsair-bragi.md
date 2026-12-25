@@ -18,6 +18,12 @@ Sources studied (read only, for the protocol facts):
   OpenRGB lists as a DARK CORE RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older
   one, and `1bba`, which OpenRGB calls a KATAR PRO V2 while the Linux hardware database and a ckb-next request report
   a KATAR ELITE WIRELESS with it.
+- [OpenRGB-K70-PRO-TKL](https://github.com/Xauno/OpenRGB-K70-PRO-TKL) (GPL-2.0, commit 3d4c503 of October 2026): an
+  unofficial change to OpenRGB for the K70 PRO TKL, not part of OpenRGB. Used for what its author saw on one keyboard (US ANSI,
+  firmware 1.12.54, on its cable): which lengths of lighting data it takes, and which key each LED is.
+- [SPM](https://github.com/kytos22/SPM) (AGPL-3.0, commit 47a0b4f): only what its notes show from USB captures of iCUE driving an
+  ISO K70 PRO TKL with firmware 1.12.54: the lighting resource, the start of the data and its length. Other parts of those
+  notes come from reading Corsair's software and firmware: nothing of them is used here.
 
 Facts confirmed by testers' reports to PeriHub name the issue; the rest was not verified on real
 hardware by PeriHub. Facts that both ckb-next and OpenLinkHub agree on are marked **(both)**; facts
@@ -50,7 +56,7 @@ Reply:
 | Byte | Meaning |
 |---|---|
 | 1 | the command again: a reply to another command is not ours |
-| 2 | status: `0x00` success, `0x05` not supported; `0x03` when opening a handle that is already open (ckb-next); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450). The K70 MAX also answers `0x06` to closing a handle that is not open (same issues) |
+| 2 | status: `0x00` success, `0x05` not supported; `0x03` when opening a handle that is already open (ckb-next); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
 | 3… | value |
 
 ## Commands
@@ -158,9 +164,10 @@ each write. The Slipstream receiver and the keyboards are left for later.
 On their USB cable, HID interface 1 (OpenLinkHub). Packets are larger on many keyboards: 128,
 256, 512 or 1024 bytes (OpenLinkHub; ckb-next agrees on 1024 for the K100, K65 RGB MINI, K70 PRO
 and K70 RGB TKL). Where the two sources give different LED counts PeriHub uses OpenLinkHub's,
-the more recent one: since PeriHub only shows one colour on every key, a count that is a little
-off leaves a few keys unlit at worst, or makes the keyboard refuse the write, which turns the
-lighting off.
+the more recent one, except where a page section below says otherwise. PeriHub only shows one colour
+on every key, so a count that is a little too small leaves a few keys unlit. A count that is too large
+is not harmless: it can make the keyboard refuse the write, which turns the lighting off, or stop the
+whole keyboard (reported for a K70 MAX and a K70 PRO TKL, see "Keyboards on resource `0x22`").
 
 Key presses arrive on interface 0, and in software mode also on interface 2 (OpenLinkHub listens
 there): PeriHub opens neither, only interface 1.
@@ -200,7 +207,7 @@ K70 CORE). The 15-second confirmation gives the keyboard back without any key or
 | K70 PRO | `1bd4` | 1024 | 142 | OpenLinkHub (ckb-next: 193) |
 | K70 PRO MINI WIRELESS | `1bb6` | 1024 | 130 | OpenLinkHub |
 | K70 PRO MINI WIRELESS | `1bd3` | 1024 | 130 | OpenRGB (name and id only); the white one, packet and LEDs as `1bb6`, not checked |
-| K70 PRO TKL | `2b14` | 256 | 139 | OpenLinkHub |
+| K70 PRO TKL | `2b14` | 256 | 125 | OpenRGB-K70-PRO-TKL (OpenLinkHub: 139, and 131 in its data length); see below |
 | K70 RGB TKL | `1b73` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
 | K70 RGB TKL CS | `1bb9` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
 | K95 RGB PLATINUM XT | `1b89` | 64 | 156 | both |
@@ -215,7 +222,8 @@ Older Corsair keyboards (K95 RGB PLATINUM, K65 RGB, K68 and others) speak an old
 ### Keyboards on resource `0x22`
 
 Many of these keyboards do not take their lighting on resource `0x01`. Read on 23 December 2026 from
-OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2):
+OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2), and again on 25 December
+(OpenLinkHub 4bf0a06, OpenRGB 68d357c):
 
 - **OpenLinkHub** opens `0x22` on every keyboard of the table above except the K55 PRO RGB, K55 RGB
   PRO XT, K57 RGB WIRELESS, K60 RGB PRO, K60 RGB PRO LP and K95 RGB PLATINUM XT, which use `0x01`
@@ -226,6 +234,8 @@ OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2):
   packet counts the two header bytes too: 2 + 3 × LEDs. Packets, continuation and handle rules
   are the same as for `0x01`. The handle number is the program's choice: ckb-next uses handle 0,
   OpenLinkHub handle 0 on some models and 1 on others.
+- **OpenRGB** sends the same: `12 00`, then red, green and blue of each LED. (This page said until 25 December that it sends
+  the order of `0x01` without `12 00`. That is its other controller, which it does not use for these keyboards.)
 
 **K70 MAX (`1bc0`).** On firmware 1.10.77 it answers `0x06` to opening `0x01` (issues 449 and 450),
 which is ckb-next's sign to use `0x22`. OpenLinkHub drives this exact model on `0x22`, with 142 LEDs,
@@ -236,19 +246,42 @@ LEDs. In ckb-next's issue 1090 an owner of a patched copy reports every key and 
 normal typing. OpenRGB does not know this model. So PeriHub opens `0x22` on handle 0
 and writes 428 bytes: four packets.
 
-PeriHub writes resource `0x22` on: `1bc0`.
+**K70 PRO TKL (`2b14`).** On firmware 1.12.54 it answers `0x06` to opening `0x01`, twice in a row (issue 508), like the
+K70 MAX. That it takes `0x22`, in 256-byte packets and with the usual `12 00` and red, green and blue of each LED, is said by
+OpenLinkHub, by OpenRGB-K70-PRO-TKL and by the captures of iCUE in SPM, the last two on the firmware of issue 508. ckb-next and
+OpenRGB itself do not know this model. The sources differ on the length:
+
+| Source | LEDs | Data length |
+|---|---|---|
+| OpenLinkHub, the size of its animations | 139 | not sent |
+| OpenLinkHub, what it sends | 131 | 395 |
+| iCUE (SPM's captures) | 131 | 395, the last two bytes seen as zero |
+| OpenRGB-K70-PRO-TKL, what the keyboard took | up to 130 | up to 392 |
+| OpenRGB-K70-PRO-TKL, what it sends | 125 | 377 |
+
+- The 139 is not a number of lights: in OpenLinkHub the last light of this keyboard is the game mode button, LED 130 counting
+  from 0, which gives 131. The next one below it is LED 124, the iCUE button (play in OpenLinkHub).
+- Its author reports that 395 bytes are answered with success and light the game mode button, but **hang the keyboard until the
+  writes stop**; so did 200 LEDs. OpenLinkHub and iCUE send 395 all the same. Why that keyboard hangs is not known.
+- The keys are LEDs below 124. The volume wheel has no light, and nothing is known to be lit by LEDs 125 to 129.
+
+So PeriHub opens `0x22` on handle 0 and writes 125 LEDs: 377 bytes, two packets. That covers every key and the iCUE button,
+is shorter than anything a source reports trouble with, and leaves the game mode button dark on purpose. Its author used
+handles 0 and 1 with the same result. Not tried with PeriHub yet.
+
+PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
 
 PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
 keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
 
 The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
 RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
-K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL, K70 RGB TKL, K70 RGB TKL CS,
+K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 RGB TKL, K70 RGB TKL CS,
 K100 RGB (OpenRGB: it accepts both resources, and shows only what is written to `0x22`), K100 AIR
 WIRELESS and MAKR 75. PeriHub still opens `0x01` on them, and gives the keyboard back when it is
-refused. They are not changed yet because the sources disagree on what to write: OpenRGB sends the
-colours of `0x22` in the order of `0x01` and without `12 00`, and on some OpenLinkHub's own data length
-does not match the LED count of the table above:
+refused. They are not changed yet, for two reasons. No keyboard on `0x22` is confirmed with PeriHub so far, and the K70 PRO
+TKL shows that even the length OpenLinkHub sends can hang a keyboard. And the sources disagree on many of them. OpenLinkHub's
+own data length does not match the LED count of the table above on these:
 
 | Keyboard | LEDs in the table | LEDs in OpenLinkHub's data length |
 |---|---|---|
@@ -256,10 +289,17 @@ does not match the LED count of the table above:
 | K55 CORE TKL RGB | 8 | 9 |
 | K65 RGB MINI | 124 | 123 (ckb-next: 123) |
 | K70 PRO MINI WIRELESS | 130 | 123 |
-| K70 PRO TKL | 139 | 131 |
 | K70 RGB TKL, K70 RGB TKL CS | 130 | 129 (ckb-next: 193) |
 | K100 RGB | 194 | 193 (ckb-next: 193) |
 | MAKR 75 | 137 | 146 |
+
+The packet size is not agreed on either: OpenRGB uses 65-byte reports (64 bytes and the report number) for the K70 RGB TKL and
+its CS version, the K100 RGB `1b7d` and `1bc5`, and 129-byte reports for the K70 PRO `1bc4`, where the table above has 1024.
+ckb-next counts 193 LEDs on the K70 PRO, OpenLinkHub and OpenRGB 142.
+
+Once an owner confirms a keyboard on `0x22`, the first candidates are those where OpenLinkHub and ckb-next give the same
+length and nothing contradicts the packet size: K65 RGB MINI `1baf` (123 LEDs, not the 124 of the table), K70 CORE RGB
+`1bfd`, `1bff` and `2b0a` (123) and K100 RGB `1b7c` (193, not 194).
 
 Not known: whether the K70 MAX answers the keep-alive (`0x12`) with success. ckb-next sends it to every
 device and checks only the command byte of the answer; OpenLinkHub sends none to this model. If it

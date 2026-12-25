@@ -1,0 +1,71 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "2b14",
+    "name": "Corsair K70 PRO TKL"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on linux x86_64",
+  "source": "issue #508: the test report of a Corsair K70 PRO TKL on USB (PeriHub 0.18.1 on linux x86_64)",
+  "notes": [
+    "Real Corsair K70 PRO TKL (1b1c:2b14, 256-byte Bragi packets) on USB cable, firmware 1.12.54, ISO layout. The tester confirmed the model and the polling rate, and was not sure about the firmware. Its lighting is not in the transcript: opening resource 0x01 answered status 0x06 both times. PeriHub 0.18.1 counted 139 LEDs."
+  ],
+  "expect": {
+    "dpi": null,
+    "firmware": "1.12.54",
+    "kind": "keyboard",
+    "leds": 125,
+    "lighting": null,
+    "mode": 1,
+    "model": "K70 PRO TKL",
+    "polling_hz": 1000,
+    "product_id": 11028,
+    "read_errors": [],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 257
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01 0c 36",
+      "len": 256
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 257
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 256
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 257
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 04",
+      "len": 256
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 41",
+      "len": 257
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 02",
+      "len": 256
+    }
+  ]
+}

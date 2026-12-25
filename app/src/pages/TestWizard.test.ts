@@ -15,6 +15,7 @@ const readings = vi.hoisted(() => ({
   openTestForm: vi.fn(),
   usbRecordInfo: vi.fn(),
   onUsbRecord: vi.fn(),
+  corsairOtherPrograms: vi.fn(),
 }));
 const writes = vi.hoisted(() => ({
   peripheralChange: vi.fn(),
@@ -95,6 +96,7 @@ beforeEach(() => {
   readings.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
   readings.onUsbRecord.mockResolvedValue(() => {});
   readings.readOnly.mockResolvedValue(false);
+  readings.corsairOtherPrograms.mockResolvedValue([]);
   // A build without the GitHub App: only the form, as before.
   github.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
   github.githubOpen.mockResolvedValue(undefined);
@@ -459,6 +461,43 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("Answers you gave last time for the same values are already filled in.");
     const yes = within(screen.getByRole("group", { name: /800 DPI in use/ })).getByRole("button", { name: "Yes" });
     expect(yes.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("asks to quit iCUE before the save test of a Corsair, instead of a failed test (issue #501)", async () => {
+    let lighting: string | null = null;
+    const keyboard = () => ({
+      product_id: 0x1bc0, model: "K70 MAX", kind: "keyboard", tested: false, receiver: null, leds: 142, firmware: "1.17.96", mode: 2,
+      polling_hz: 1000, dpi: null, read_errors: [], lighting,
+    });
+    const now = () => status({ peripherals: [], corsair: [keyboard()] } as unknown as Partial<DeviceStatus>);
+    readings.status.mockImplementation(async () => now());
+    readings.corsairOtherPrograms.mockResolvedValue(["Corsair iCUE"]);
+    writes.corsairSetLighting.mockImplementation(async (_id: number, colour: string) => void (lighting = colour));
+    writes.corsairLightingOff.mockImplementation(async () => void (lighting = null));
+    render(TestWizard, { props: { status: now() } });
+    await settle();
+    await fireEvent.click(screen.getByRole("radio", { name: /Corsair K70 MAX/ }));
+    await click("Next");
+    await settle();
+    await click("Next");
+    await click("Next");
+    expect(screen.queryByText(/Still running/)).toBeNull();
+    await click("Start the save test");
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Still running: Corsair iCUE. The save test did not start"));
+    expect(writes.corsairSetLighting).not.toHaveBeenCalled();
+    expect(notes.saveTestBegin).not.toHaveBeenCalled();
+    // Quit: the same button starts the test, and the message goes.
+    readings.corsairOtherPrograms.mockResolvedValue([]);
+    await fireEvent.click(screen.getByRole("checkbox", { name: /puts the old value back by itself/ }));
+    await click("Start the save test");
+    await vi.waitFor(() => expect(writes.corsairSetLighting).toHaveBeenCalledWith(0x1bc0, "#0000ff"));
+    expect(screen.queryByText(/Still running/)).toBeNull();
+    await vi.waitFor(() => screen.getByRole("button", { name: "Yes" }));
+    await click("Yes");
+    await vi.waitFor(() => expect(writes.corsairLightingOff).toHaveBeenCalled());
+    await vi.waitFor(() => screen.getByRole("button", { name: "Yes" }));
+    await click("Yes");
+    await vi.waitFor(() => screen.getByRole("button", { name: "Run it again" }));
   });
 
   it("does not start the save test in read-only mode, and says so", async () => {

@@ -252,7 +252,7 @@ impl CorsairTask {
             }
             Err(error) => {
                 self.release();
-                Err(Error::Protocol(format!("{error}. Experimental lighting was turned off.")))
+                Err(lighting_stopped(error))
             }
         }
     }
@@ -358,6 +358,16 @@ impl Drop for CorsairTask {
     fn drop(&mut self) {
         self.release();
     }
+}
+
+/// Why the lighting stopped, and that it is off now. A protocol error is unwrapped: its text would say "unexpected response
+/// from the device" twice (issue #508).
+fn lighting_stopped(error: Error) -> Error {
+    let reason = match error {
+        Error::Protocol(reason) => reason,
+        other => other.to_string(),
+    };
+    Error::Protocol(format!("{reason}. Experimental lighting was turned off."))
 }
 
 #[cfg(test)]
@@ -517,17 +527,18 @@ mod tests {
         assert!(task.dev.set_mode(MODE_SOFTWARE).is_err());
     }
 
-    /// A keyboard that has only the interleaved lighting resource, as the K70 MAX of issues #449 and #450 answered:
-    /// status 0x06 to opening resource 0x01, and to closing a handle that is not open.
-    #[derive(Clone, Default)]
+    /// A keyboard that has only the interleaved lighting resource, as the K70 MAX of issues #449 and #450 and the K70 PRO
+    /// TKL of issue #508 answered: status 0x06 to opening resource 0x01, and to closing a handle that is not open.
+    #[derive(Clone)]
     struct FakeInterleaved {
         fake: FakeMouse,
         open: Arc<Mutex<bool>>,
+        packet: usize,
     }
 
     impl Transport for FakeInterleaved {
         fn write(&self, data: &[u8]) -> Result<()> {
-            assert_eq!(data.len(), 129, "report number and 128 bytes");
+            assert_eq!(data.len(), self.packet + 1, "report number and packet");
             self.fake.write(data)
         }
 
@@ -547,13 +558,17 @@ mod tests {
             if !ok {
                 buf[2] = 0x06;
             }
-            Ok(128)
+            Ok(self.packet)
         }
     }
 
     impl FakeInterleaved {
+        fn new(packet: usize) -> Self {
+            Self { fake: FakeMouse::default(), open: Arc::default(), packet }
+        }
+
         fn open_as(&self, model: &'static CorsairModel) -> CorsairTask {
-            let task = CorsairTask::open(BragiDevice::new(self.clone(), 128), model).unwrap();
+            let task = CorsairTask::open(BragiDevice::new(self.clone(), model.packet), model).unwrap();
             self.fake.sent.lock().unwrap().clear();
             task
         }
@@ -561,7 +576,7 @@ mod tests {
 
     #[test]
     fn the_k70_max_is_lit_through_the_interleaved_resource() {
-        let keyboard = FakeInterleaved::default();
+        let keyboard = FakeInterleaved::new(128);
         let mut task = keyboard.open_as(models::find(0x1BC0).unwrap());
         assert_eq!(task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap().lighting, Some(Rgb { r: 1, g: 2, b: 3 }));
         assert!(task.confirm_by.is_some(), "given back unless the user confirms");
@@ -588,13 +603,39 @@ mod tests {
     }
 
     #[test]
+    fn the_k70_pro_tkl_gets_a_frame_no_longer_than_a_real_one_took() {
+        let keyboard = FakeInterleaved::new(256);
+        let mut task = keyboard.open_as(models::find(0x2B14).unwrap());
+        task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap();
+        assert!(task.confirm_by.is_some(), "given back unless the user confirms");
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(sent.len(), 4, "software mode, open, and a frame of two packets");
+        assert_eq!(&sent[0][..6], &[0x08, 0x01, 0x03, 0x00, 0x02, 0x00]);
+        assert_eq!(&sent[1][..5], &[0x08, 0x0D, 0x00, 0x22, 0x00]);
+        // 2 + 3 x 125 bytes: 395 hung a real keyboard, 392 did not (docs/protocols/corsair-bragi.md).
+        assert_eq!(&sent[2][..7], &[0x08, 0x06, 0x00, 0x79, 0x01, 0x00, 0x00]);
+        assert_eq!(&sent[3][..3], &[0x08, 0x07, 0x00]);
+        let data = [&sent[2][7..], &sent[3][3..]].concat();
+        assert_eq!(data[..2], [0x12, 0x00]);
+        assert!(data[2..377].chunks(3).all(|led| led == [1, 2, 3]));
+        assert!(data[377..].iter().all(|&b| b == 0));
+        task.turn_off_lighting().unwrap();
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(&sent[4][..4], &[0x08, 0x05, 0x01, 0x00]);
+        assert_eq!(&sent[5][..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
+        assert_eq!(sent.len(), 6);
+    }
+
+    #[test]
     fn a_refused_lighting_resource_gives_the_keyboard_back_without_trying_another() {
-        let keyboard = FakeInterleaved::default();
+        let keyboard = FakeInterleaved::new(128);
         // The K70 MAX as PeriHub 0.17.0 knew it, on resource 0x01: what issues #449 and #450 saw.
         let model = CorsairModel { lighting: LightingFormat::Planar, ..*models::find(0x1BC0).unwrap() };
         let mut task = keyboard.open_as(Box::leak(Box::new(model)));
         let error = task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap_err().to_string();
-        assert!(error.contains("opening the lighting failed with status 0x06"), "{error}");
+        assert!(error.contains("it refused to open its lighting (status 0x06)"), "{error}");
+        assert_eq!(error.matches("unexpected response from the device").count(), 1, "said once (issue #508): {error}");
+        assert!(error.ends_with("Experimental lighting was turned off."), "{error}");
         assert!(task.info.lighting.is_none());
         assert_eq!(keyboard.fake.commands(), [(0x01, 0x03), (0x0D, 0x00), (0x05, 0x01), (0x01, 0x03)]);
         let sent = keyboard.fake.sent.lock().unwrap().clone();
