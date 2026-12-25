@@ -332,6 +332,7 @@ export default {
   "settings.wizard.save.what.level": "配置文件 {profile} 中档位 {level} 的 DPI",
   "settings.wizard.save.what.dpiLevel": "档位 {level} 的 DPI",
   "settings.wizard.save.what.brightness": "{light}的亮度",
+  "settings.wizard.save.what.polling": "回报率",
   "settings.wizard.save.what.dpi": "正在使用的 DPI",
   "settings.wizard.save.what.lighting": "灯光",
   "settings.wizard.save.safeTitle": "PeriHub 如何保护你的 {name}",

@@ -380,6 +380,11 @@ const NEEDS_CAPTURE: &[(&str, &str)] = &[
         "razer-blackwidow-v4-x.json",
         "issue #169: needs a test report from a version that reads the macro light of the V4 X",
     ),
+    (
+        "asus-tuf-gaming-mini-wl-mouse-miku.json",
+        "issue #509: recorded by 0.18.1 before the 12 07 battery read was added; its real answers are checked by \
+         `peripheral::asus`'s tests",
+    ),
 ];
 
 #[test]

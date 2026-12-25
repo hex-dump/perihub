@@ -2195,7 +2195,7 @@
         "kind": "interface",
         "interface": 0
       },
-      "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+      "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
     },
     {
       "family": "asus",
@@ -2271,7 +2271,7 @@
         "kind": "interface",
         "interface": 0
       },
-      "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+      "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
     },
     {
       "family": "asus",
@@ -2287,7 +2287,7 @@
         "kind": "interface",
         "interface": 0
       },
-      "note": "no lighting; DPI shown, not changed (separate X and Y)"
+      "note": "no lighting; DPI shown, not changed (per-level colour)"
     },
     {
       "family": "asus",
@@ -2646,9 +2646,9 @@
         "0b05:1c57"
       ],
       "linux": {
-        "kind": "whole"
-      },
-      "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+        "kind": "interface",
+        "interface": 0
+      }
     },
     {
       "family": "steelseries-mice",

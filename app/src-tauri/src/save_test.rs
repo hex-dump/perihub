@@ -88,6 +88,7 @@ pub enum Change {
 pub enum Setting {
     Dpi,
     Brightness,
+    Polling,
 }
 
 impl Change {
@@ -823,6 +824,7 @@ fn peripheral_value(info: &PeripheralInfo, setting: Setting, index: usize) -> Op
     match setting {
         Setting::Dpi => info.settings.dpi_levels.get(index).map(|&d| u32::from(d)),
         Setting::Brightness => info.settings.leds.get(index).and_then(|l| l.brightness).map(u32::from),
+        Setting::Polling => info.settings.polling_hz.map(u32::from),
     }
 }
 
@@ -1097,6 +1099,7 @@ impl Devices for Connected<'_> {
                         Setting::Brightness => {
                             wanted.leds.get_mut(index).zip(u8::try_from(from).ok()).map(|(l, v)| l.brightness = Some(v))
                         }
+                        Setting::Polling => u16::try_from(from).ok().map(|v| wanted.polling_hz = Some(v)),
                     };
                     if set.is_none() {
                         return Ok(Err(gone("setting", index + 1)));
@@ -2029,6 +2032,20 @@ mod tests {
                 index: 0,
                 save: true,
                 light: "Logo".into()
+            }
+        );
+        let polling: Change = serde_json::from_str(
+            r#"{"family":"peripheral","key":"0b05:1a1a","setting":"polling","index":0,"save":true,"light":""}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            polling,
+            Change::Peripheral {
+                key: "0b05:1a1a".into(),
+                setting: Setting::Polling,
+                index: 0,
+                save: true,
+                light: String::new()
             }
         );
         let receiver: Change =

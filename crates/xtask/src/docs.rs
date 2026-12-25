@@ -70,8 +70,8 @@ fn extra(family: &str) -> Option<Column> {
             if p.leds == 0 {
                 notes.push("no lighting".to_owned());
             }
-            if p.quirks & asus::SEPARATE_XY_DPI != 0 {
-                notes.push("DPI shown, not changed (separate X and Y)".into());
+            if p.quirks & asus::DPI_COLORS != 0 {
+                notes.push("DPI shown, not changed (per-level colour)".into());
             }
             if p.quirks & asus::DPI_UNSETTLED != 0 {
                 notes.push("DPI shown, not changed (the sources disagree)".into());
