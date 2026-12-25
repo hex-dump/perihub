@@ -1,10 +1,11 @@
 # ASUS ROG and TUF mice
 
 How PeriHub talks to ASUS ROG and TUF gaming mice. The first mouse tried with PeriHub on real hardware is an **ASUS
-TUF Gaming Mini WL Mouse Miku** (`0b05:1c57`, 2.4 GHz receiver, Linux, issue #509): PeriHub read it without error,
-changed its LED colour and settings, saved to memory (`50 03`), and read the new LED colour back. Every other model
-still comes only from the sources below, and every change PeriHub makes stays experimental until a full clean report
-confirms it.
+TUF Gaming Mini WL Mouse Miku** (`0b05:1c57`, 2.4 GHz receiver, Linux, issue #509): the tester confirmed firmware
+`1.00.04`, receiver firmware `1.00.02`, profile 1 of 5, DPI levels `400 / 800 / 1600 / 3200` (800 active), polling rate
+`1000 Hz`, button response `12 ms`, angle snapping `Off`, battery `72 %`, buttons, LED colour changes (`#2ed9c3` →
+`#f10084` → `#ff00d4`), and saving LED settings to memory (`50 03`). Every other model still comes only from the
+sources below, and every change PeriHub makes stays experimental until a full clean report confirms it.
 
 Sources:
 
@@ -124,12 +125,17 @@ levels and field 4 on one with four.
 
 - Most mice: one answer holds every LED, 5 bytes each from byte 4: mode, brightness, red, green, blue.
 - `SEPARATE_LEDS`: asked one LED at a time (byte 2 = LED). Its 5 bytes are at byte 4.
-- `LED_V2`: asked one LED at a time. Mode at byte 4, brightness at 5 (`0`–`100` %, step 1), colour at 6–8. On the TUF
-  Gaming Mini WL Mouse Miku (`1c56`/`1c57`, 1 zone), issue #509 confirmed byte 5 = `0x32` (50 %) and colour saving via
-  `51 28` + `50 03`, and G-Helper issue #5723 confirmed `0`–`100` % brightness works on `1c57`, so PeriHub uses
-  `LED_V2` for `1c56`/`1c57` instead of `RAW_BRIGHTNESS`.
-- Brightness: 0–4 on most mice. libratbag sends it unscaled on `RAW_BRIGHTNESS` mice, whose range is not verified on
-  PeriHub yet, so **PeriHub keeps their brightness as it is**.
+- `LED_V2`: asked one LED at a time. Mode at byte 4, brightness at 5 (`0`–`100` %, step 1), colour at 6–8 (used by the
+  ROG Strix Impact III `1a88`).
+- `BRIGHTNESS_255`: brightness in byte 5 of `12 03` and `51 28` uses a `0`–`255` scale (as libratbag's
+  `ASUS_QUIRK_RAW_BRIGHTNESS` documents for `1c56`/`1c57`, MIT). On the TUF Gaming Mini WL Mouse Miku (`0b05:1c57`,
+  1 zone), issue #509 observed byte 5 = `0x32` (50/255 ≈ 20 %) in the first report and `0xff` (255/255 = 100 %) in the
+  follow-up report (comment #3), confirming the `0`–`255` scale rather than `LED_V2`'s `0`–`100` %. PeriHub scales
+  `0`–`255` ↔ `0`–`100` % with symmetric rounding (`(raw * 100 + 127) / 255` on read, `(pct * 255 + 50) / 100` on
+  write), so every `0`–`100` % value round-trips identically on read-back.
+- Brightness: 0–4 on most mice. On the remaining `RAW_BRIGHTNESS` mice (Chakram X, Gladius III, Gladius III Wireless,
+  Gladius III Wireless AimPoint), libratbag and G-Helper disagree on `0`–`255` vs `0`–`100` and none has been tried
+  with PeriHub yet, so **PeriHub keeps their brightness as it is**.
 - Modes, by number: 0 static, 1 breathing, 2 colour cycle, 3 rainbow wave, 4 reactive, 5 custom, 6 battery. The
   Pugio numbers them differently: 3 is its colour cycle. PeriHub offers only static, breathing and colour cycle.
 
@@ -142,7 +148,8 @@ From G-Helper (`AsusMouse.cs` and per-model overrides, including the `0b05:1c57`
 - Answer: bytes 0–1 echo `12 07`; byte 4 holds the battery level; byte 9 is non-zero while charging.
   - Newer wireless models (`BATTERY_PCT`: Chakram X, Gladius III Wireless, Gladius III Wireless AimPoint, Harpe
     Wireless, Harpe Ace Mini, Keris Wireless AimPoint, Spatha X, TUF Gaming Mini WL Mouse Miku): byte 4 is a direct
-    percentage `0`–`100`.
+    percentage `0`–`100` (confirmed on `0b05:1c57` in issue #509 comment #3: `12 07 00 00 48 02 14 97 0f 00 00 01` →
+    `0x48` = 72 %, not charging).
   - Older wireless models (`BATTERY_STEPS`: Chakram, Gladius II Wireless, Keris Wireless, Pugio II, Strix Impact II
     Wireless): byte 4 is `0`–`4`, multiplied by 25 for the percentage.
   - ROG Strix Carry (`18b4`) uses byte 6 instead of byte 4 and is left without battery reading.

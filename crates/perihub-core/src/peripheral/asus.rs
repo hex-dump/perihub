@@ -39,6 +39,8 @@ pub const DPI_COLORS: u16 = 1 << 10;
 pub const BATTERY_PCT: u16 = 1 << 11;
 /// Wireless battery query (`12 07`): byte 4 is 0–4 (× 25 %), byte 9 > 0 while charging.
 pub const BATTERY_STEPS: u16 = 1 << 12;
+/// LED brightness uses a 0–255 scale in `12 03` and `51 28`, scaled to 0–100 % in PeriHub.
+pub const BRIGHTNESS_255: u16 = 1 << 13;
 
 /// The quirks of the mice whose DPI PeriHub never writes.
 const DPI_NOT_CHANGED: u16 = DPI_COLORS | DPI_UNSETTLED | LAYOUT_UNSETTLED;
@@ -290,13 +292,14 @@ pub const MODELS: &[Model] = &[
     mouse(&[0x1898], "TUF Gaming M5", Some(2), params(3, 2, (100, 6200, 100), 1, 8, DOUBLE_DPI | DPI_UNSETTLED)),
     mouse(&[0x1A9B], "TUF Gaming M3 Gen II", Some(2), params(3, 4, (100, 8000, 100), 1, 8, 0)),
     mouse(&[0x1A03], "TUF Gaming M4 Air", None, params(3, 4, (100, 16000, 100), 0, 6, 0)),
-    // Interface 0 (`0xFF01`), 0–100 % brightness (`LED_V2`), `12 04 02` X/Y DPI without per-level colours, and `12 07`
-    // battery percentage: from libratbag, G-Helper (issue #5723) and real hardware report #509.
+    // Interface 0 (`0xFF01`), 0–255 brightness scaled to 0–100 % (`BRIGHTNESS_255`), `12 04 02` X/Y DPI without
+    // per-level colours, and `12 07` battery percentage: from libratbag, G-Helper (issue #5723) and real hardware
+    // reports in #509.
     mouse(
         &[0x1C56, 0x1C57],
         "TUF Gaming Mini WL Mouse Miku",
         Some(0),
-        params(5, 4, (100, 12000, 100), 1, 8, SEPARATE_XY_DPI | LED_V2 | BATTERY_PCT),
+        params(5, 4, (100, 12000, 100), 1, 8, SEPARATE_XY_DPI | BRIGHTNESS_255 | BATTERY_PCT),
     ),
 ];
 
@@ -344,6 +347,14 @@ fn action_name(code: u8, kind: u8) -> String {
 
 fn u16_at(r: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([r[at], r[at + 1]])
+}
+
+fn from_brightness_255(raw: u8) -> u8 {
+    ((raw as u16 * 100 + 127) / 255) as u8
+}
+
+fn to_brightness_255(pct: u8) -> u8 {
+    ((pct.min(100) as u16 * 255 + 50) / 100) as u8
 }
 
 fn is_bcd(b: u8) -> bool {
@@ -463,7 +474,7 @@ impl Asus {
                 modes: self.p.modes.to_vec(),
                 brightness_step: if self.has(RAW_BRIGHTNESS) {
                     None
-                } else if self.has(LED_V2) {
+                } else if self.has(LED_V2 | BRIGHTNESS_255) {
                     Some(1)
                 } else {
                     Some(25)
@@ -494,6 +505,8 @@ impl Asus {
                 mode: b[0],
                 brightness: if self.has(RAW_BRIGHTNESS) {
                     None
+                } else if self.has(BRIGHTNESS_255) {
+                    Some(from_brightness_255(b[1]))
                 } else if self.has(LED_V2) {
                     Some(b[1])
                 } else {
@@ -608,7 +621,7 @@ impl Driver for Asus {
         let leds = self.read_leds(io)?;
         for (i, l) in self.led_bytes.iter().enumerate() {
             let max = if self.has(LED_V2) { 100 } else { 4 };
-            if !self.has(RAW_BRIGHTNESS) && l[1] > max {
+            if !self.has(RAW_BRIGHTNESS | BRIGHTNESS_255) && l[1] > max {
                 problems.push(format!("LED {} brightness {}", i + 1, l[1]));
             }
         }
@@ -716,6 +729,7 @@ impl Driver for Asus {
             }
             let brightness = match new.brightness {
                 _ if self.has(RAW_BRIGHTNESS) => self.led_bytes.get(i).map(|b| b[1]).unwrap_or(0),
+                Some(b) if self.has(BRIGHTNESS_255) => to_brightness_255(b),
                 Some(b) if self.has(LED_V2) => b,
                 Some(b) => b / 25,
                 None => return Err(Error::Invalid("LED brightness".into())),
@@ -1481,7 +1495,8 @@ mod tests {
             assert_eq!(info.settings.polling_hz, Some(1000));
             assert_eq!(info.settings.options["debounce"], 2);
             assert_eq!(info.settings.options["angle_snapping"], 0);
-            assert_eq!(info.settings.leds, vec![Led { mode: 0, brightness: Some(50), color: expected_color }]);
+            // 0x32 (50) on the 0–255 brightness scale confirmed by 0xff in #509 comment #3 rounds to 20 %.
+            assert_eq!(info.settings.leds, vec![Led { mode: 0, brightness: Some(20), color: expected_color }]);
             assert_eq!(info.limits.dpi, Some(DpiLimits { min: 100, max: 12000, step: 100 }));
             assert_eq!(info.limits.leds[0].brightness_step, Some(1));
             assert_eq!(info.buttons.len(), 8);
@@ -1501,16 +1516,19 @@ mod tests {
             rate: 3,
             debounce: 2,
             snapping: 0,
-            leds: [[0, 50, 0x2E, 0xD9, 0xC3], [0; 5], [0; 5]],
-            battery: Some((80, 0)),
+            // Raw 0xFF (255) as reported in #509 comment #3 -> 100 %.
+            leds: [[0, 0xFF, 0xFF, 0x00, 0xD4], [0; 5], [0; 5]],
+            battery: Some((72, 0)),
             ..Default::default()
         }));
         let miku = find(VENDOR, 0x1C57).unwrap();
         let hid = fake(mouse.clone(), false);
         let mut task = start_for_test(Box::new(hid.clone()), miku, 0x1C57, true, temp("miku-write")).unwrap();
+        assert!(task.info.problem.is_none());
+        assert!(task.info.editable);
         assert_eq!(task.info.settings.dpi_levels, [400, 800, 1600, 3200]);
-        assert_eq!(task.info.settings.leds[0].brightness, Some(50));
-        assert_eq!(task.info.battery, Some(crate::peripheral::Battery { level: 80, charging: false }));
+        assert_eq!(task.info.settings.leds[0].brightness, Some(100));
+        assert_eq!(task.info.battery, Some(crate::peripheral::Battery { level: 72, charging: false }));
 
         let mut wanted = task.info.settings.clone();
         wanted.dpi_levels[1] = 1000;
@@ -1519,14 +1537,60 @@ mod tests {
         assert_eq!(after.settings.dpi_levels[1], 1000);
         assert_eq!(after.settings.leds[0].brightness, Some(75));
         assert!(hid.sent().iter().any(|r| r[..6] == [0x51, 0x31, 1, 0, 19, 0]), "(1000 - 50) / 50 = 19");
-        assert!(hid.sent().iter().any(|r| r[..9] == [0x51, 0x28, 0, 0, 0, 75, 0x2E, 0xD9, 0xC3]));
+        assert!(
+            hid.sent().iter().any(|r| r[..9] == [0x51, 0x28, 0, 0, 0, 0xBF, 0xFF, 0x00, 0xD4]),
+            "75 % -> round(75 * 255 / 100) = 191 (0xbf)"
+        );
         assert_eq!(mouse.lock().unwrap().saved.unwrap().0[1], 19);
 
         // Undo puts both DPI and brightness back and saves again.
         task.expire_undo();
         crate::worker::DeviceTask::tick(&mut task).unwrap();
         assert_eq!(mouse.lock().unwrap().dpi[1], 15);
-        assert_eq!(mouse.lock().unwrap().leds[0][1], 50);
+        assert_eq!(mouse.lock().unwrap().leds[0][1], 0xFF);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
+    fn brightness_255_scaling_round_trips_every_percentage_and_leaves_other_quirks_untouched() {
+        for pct in 0..=100u8 {
+            assert_eq!(from_brightness_255(to_brightness_255(pct)), pct, "read-back must round-trip for {pct} %");
+        }
+        assert_eq!(from_brightness_255(0x00), 0);
+        assert_eq!(from_brightness_255(0x32), 20);
+        assert_eq!(from_brightness_255(0xBF), 75);
+        assert_eq!(from_brightness_255(0xFF), 100);
+        assert_eq!(to_brightness_255(0), 0x00);
+        assert_eq!(to_brightness_255(75), 0xBF);
+        assert_eq!(to_brightness_255(100), 0xFF);
+
+        // LED_V2 (ROG Strix Impact III, 0x1A88) keeps 0–100 % unscaled and still flags 255 as unexpected.
+        let impact_iii = find(VENDOR, 0x1A88).unwrap();
+        let mouse = Arc::new(Mutex::new(Mouse {
+            dpi: [7, 15, 31, 63],
+            rate: 3,
+            debounce: 2,
+            leds: [[0, 0xFF, 0xFF, 0, 0], [0, 50, 0, 0xFF, 0], [0; 5]],
+            ..Default::default()
+        }));
+        let task = start_for_test(Box::new(fake(mouse, false)), impact_iii, 0x1A88, true, temp("led-v2-255")).unwrap();
+        assert!(!task.info.editable);
+        assert!(task.info.problem.as_deref().unwrap().contains("LED 1 brightness 255"));
+
+        // RAW_BRIGHTNESS (ROG Chakram X, 0x1A18) still keeps brightness unset and editable.
+        let chakram_x = find(VENDOR, 0x1A18).unwrap();
+        let mouse = Arc::new(Mutex::new(Mouse {
+            dpi: [7, 15, 31, 63],
+            rate: 3,
+            debounce: 2,
+            leds: [[0, 0xFF, 0xFF, 0, 0], [0, 0x32, 0, 0xFF, 0], [0, 0, 0, 0, 0xFF]],
+            ..Default::default()
+        }));
+        let task =
+            start_for_test(Box::new(fake(mouse, false)), chakram_x, 0x1A18, true, temp("raw-brightness-255")).unwrap();
+        assert!(task.info.problem.is_none());
+        assert!(task.info.editable);
+        assert!(task.info.settings.leds.iter().all(|l| l.brightness.is_none()));
         let _ = std::fs::remove_dir_all(task.backups());
     }
 
