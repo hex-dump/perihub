@@ -1987,7 +1987,7 @@
         {
           "name": "RGB keyboard 320f 5000",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "RGB keyboard 320f 502a",

@@ -4697,7 +4697,7 @@
       "kind": "keyboard",
       "family": "evision",
       "page": "devices/evision-rgb-keyboard-320f-5000.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "320f:5000"
       ],
@@ -4713,9 +4713,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "JakeMasterr",
+            "issue": 520,
+            "confirmed_ids": [
+              "320f:5000"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
