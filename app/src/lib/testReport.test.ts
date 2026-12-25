@@ -117,6 +117,10 @@ describe("testReport", () => {
     expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true })).toContain(
       "Support: experimental (saves through this receiver)",
     );
+    // Memory format 10 on a model a tester saved to with its cable (issue #490).
+    expect(support({ ...cable, verified: false, experimental: true, cable_confirmed: true })).toContain(
+      "Support: confirmed by a tester with the USB cable",
+    );
     // A model a tester saved to through its receiver: said as confirmed, not experimental.
     expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true, receiver_confirmed: true })).toContain(
       "Support: confirmed by a tester through this receiver",

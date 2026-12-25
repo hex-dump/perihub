@@ -713,8 +713,8 @@ Wohin LGS verschwunden ist
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub spricht über USB mit der Maus, mit dem Protokoll HID++ 1.0, geschrieben nach der öffentlichen Dokumentation des Protokolls in libratbag. Es liest, was die Maus speichert, und ändert nur, was auf dieser Seite aufgeführt ist. Der Windows-Installer ist %%EXE_SIZE%% groß. Es hat keine Hintergrunddienste, keine Werbung und kein Konto und steht unter der MIT-Lizenz.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Neuere G-Mäuse behalten ihre Einstellungen im Onboard-Speicher, und PeriHub liest das Speicherformat, das jede Maus meldet. Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt; ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell; ein neueres bleibt nur lesend. Auf der Seite deiner Maus steht, was zutrifft.
+@6538f8de Newer G mice keep their settings in onbo
+Neuere G-Mäuse behalten ihre Einstellungen im Onboard-Speicher, und PeriHub liest das Speicherformat, das jede Maus meldet. Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt; ein Format, das PeriHub schreiben kann, das aber noch niemand vollständig getestet hat, ist experimentell; jedes andere bleibt nur lesend. Auf der Seite deiner Maus steht, was zutrifft.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Unterstützt
@@ -731,8 +731,8 @@ Maus für Maus, was ohne LGS noch funktioniert und was PeriHub nicht anrührt: <
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Was die Maus behält, wenn G HUB weg ist, und wie PeriHub darin speichert: <a href="%%ROOT%%logitech-onboard-memory.html">Logitech-Onboard-Speicher ohne G HUB</a> (auf Englisch).
 
-@1adea279 A format already tested on another mouse
-Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und neuere Formate bleiben nur lesend.
+@055113bf A format already tested on another mouse
+Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand vollständig getestet hat, etwa das Format 10 neuerer G502-X-Firmware, ist experimentell, und die übrigen Formate bleiben nur lesend.
 
 @929a28d2 Guides
 Ratgeber

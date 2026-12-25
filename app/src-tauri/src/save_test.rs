@@ -826,6 +826,13 @@ fn peripheral_value(info: &PeripheralInfo, setting: Setting, index: usize) -> Op
     }
 }
 
+/// A mouse whose memory PeriHub can write, but not on the connection it has now: format 10 through a receiver (issue
+/// #490). For a note it is not there yet: its value goes back once the USB cable is connected, and trying before only
+/// reports a failure. A mouse in a format PeriHub cannot write at all is tried, and the interface says why it failed.
+fn waits_for_cable(writable: bool, writable_format: bool) -> bool {
+    writable_format && !writable
+}
+
 impl Connected<'_> {
     /// Keeps the page in step with what a device of another brand shows: only for the first unit of its model, the
     /// one its page shows.
@@ -846,11 +853,11 @@ impl Devices for Connected<'_> {
         let id = |worker: Option<u64>| worker.into_iter().collect::<Vec<_>>();
         match change {
             Change::LogitechMemory { product_id, .. } => {
-                if s.mouse.as_ref().is_some_and(|m| m.product_id == *product_id) {
-                    id(manager.mouse().ok().map(|w| w.id()))
-                } else {
-                    Vec::new()
-                }
+                let there = s
+                    .mouse
+                    .as_ref()
+                    .is_some_and(|m| m.product_id == *product_id && !waits_for_cable(m.writable, m.writable_format));
+                if there { id(manager.mouse().ok().map(|w| w.id())) } else { Vec::new() }
             }
             Change::G300 { .. } => id(manager.g300().ok().map(|w| w.id())),
             Change::Peripheral { key, .. } => manager.peripherals_with_key(key).iter().map(Worker::id).collect(),
@@ -1573,6 +1580,31 @@ mod tests {
         d.undo_waiting.set(false);
         check(&r, &d);
         assert_eq!(kinds(&r.take_results()), ["restored"]);
+    }
+
+    #[test]
+    fn a_mouse_perihub_only_reads_through_its_receiver_gets_its_value_back_with_the_cable() {
+        // Issue #490: unplugged during the test, the G502 X PLUS (memory format 10) is back through its receiver.
+        assert!(waits_for_cable(false, true));
+        assert!(!waits_for_cable(true, true), "the cable, or a receiver PeriHub saves through");
+        assert!(!waits_for_cable(false, false), "a format PeriHub cannot write: tried, and the failure is said");
+
+        let r = restorer("receiver-read-only");
+        let d = Fake::new(1650);
+        let serial = Some("5f1e9d0c2b7a4e33");
+        d.plug(1, serial, 1650);
+        r.note(note(g502()), &d).unwrap();
+        // Connected::connections leaves it out through the receiver: nothing is tried, nothing is reported.
+        d.plug(2, serial, 1650);
+        d.present.set(!waits_for_cable(false, true));
+        assert_eq!(check(&r, &d), Checked::default());
+        assert!(d.writes.borrow().is_empty() && noted(&r).len() == 1);
+        d.plug(3, serial, 1650);
+        d.present.set(!waits_for_cable(true, true));
+        check(&r, &d);
+        assert_eq!(kinds(&r.take_results()), ["restored"]);
+        assert_eq!(*d.writes.borrow(), [1600]);
+        assert!(noted(&r).is_empty());
     }
 
     #[test]

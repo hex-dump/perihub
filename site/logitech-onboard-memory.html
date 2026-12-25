@@ -112,9 +112,9 @@
         <section id="which">
           <h2>Which mice</h2>
           <p>PeriHub recognizes %%OB_COUNT%% Logitech G mice with onboard memory. Of those, %%OB_WHOLE%% are tested as whole models. For the other %%OB_BY_FORMAT%%, what counts is the memory format the mouse reports, not its name: many models share a format, and the same model can change format with a firmware update.</p>
-          <p>Tested so far, with the USB cable: %%OB_TESTED%%. One test report confirms a format for every mouse that uses it.</p>
+          <p>Tested so far, with the USB cable: %%OB_TESTED%%. One test report confirms one of these formats for every mouse that uses it.</p>
           %%MEMORY_MATRIX%%
-          <p>Formats 1 to 5 put DPI, polling rate, buttons and lights in the same places, and PeriHub writes them alike. Format 6 and newer are only read: the PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2 use format 7.</p>
+          <p>Formats 1 to 5 put DPI, polling rate, buttons and lights in the same places, and PeriHub writes them alike. Format 10, which newer firmware brings to the G502 X PLUS and the G502 X Wireless, has the layout of format 5 plus a second DPI axis and a polling rate for each connection. PeriHub saves it with the USB cable only, and keeps the 15-second undo. A tester saved DPI levels and the polling rate to a G502 X PLUS and both stayed (<a href="https://github.com/hex-dump/perihub/issues/490">issue #490</a>); its buttons, macros and lighting, and the G502 X Wireless, have no report yet. The other formats are only read: the PRO 2 LIGHTSPEED, PRO X 2 DEX and PRO X 2 use format 7.</p>
           <ul class="limit-list plain">
             <li><b>Through a LIGHTSPEED receiver</b>, a tested format is saved with the 15-second undo, and not below 15% battery. Testers confirmed it on the G502 LIGHTSPEED on a POWERPLAY mat (<a href="https://github.com/hex-dump/perihub/issues/28">issue #28</a>), the G Pro X Superlight (<a href="https://github.com/hex-dump/perihub/issues/350">#350</a>), the G502 X Wireless (<a href="https://github.com/hex-dump/perihub/issues/385">#385</a>) and the G305 (<a href="https://github.com/hex-dump/perihub/issues/363">#363</a>); on other models it is experimental. Other formats are only read.</li>
             <li><b>Over Bluetooth</b>, only the G604: saving works as through a receiver, and a tester confirmed it (<a href="https://github.com/hex-dump/perihub/issues/43">issue #43</a>). Bluetooth holds the mouse to about 133 Hz, whatever the profile says.</li>
@@ -141,7 +141,7 @@
           <ul class="limit-list">
             <li>On an experimental format, profiles cannot be switched on or off, and the profile list of a mouse nothing was saved to is not created.</li>
             <li>Saving through a receiver is experimental, except on the models a tester confirmed.</li>
-            <li>Format 6 and newer are read-only. So are the lights of mice that use HID++ 0x8071, such as the G903 HERO and the PRO 2 LIGHTSPEED.</li>
+            <li>Formats other than 1 to 5 and 10 are read-only. So are the lights of mice that use HID++ 0x8071, such as the G903 HERO and the PRO 2 LIGHTSPEED.</li>
             <li>Software macros and app profiles need PeriHub running. App profiles work on Windows, and on Linux on Hyprland, KDE Plasma and GNOME.</li>
             <li>G HUB Lua scripts are out of scope.</li>
           </ul>

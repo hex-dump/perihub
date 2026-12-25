@@ -713,8 +713,8 @@ Qué ha pasado con LGS
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub habla con el ratón por USB con el protocolo HID++ 1.0, escrito a partir de la documentación pública del protocolo en libratbag. Lee lo que guarda el ratón y cambia solo lo que enumera esta página. El instalador de Windows ocupa %%EXE_SIZE%%. No tiene servicios en segundo plano, publicidad ni cuenta, y su licencia es MIT.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Los ratones G más nuevos guardan sus ajustes en la memoria integrada, y PeriHub lee el formato de memoria que informa cada ratón. Un formato ya probado en otro ratón cuenta como compatible; un formato que PeriHub sabe escribir pero que nadie ha probado es experimental; uno más nuevo sigue siendo de solo lectura. La página de tu ratón dice cuál es el caso.
+@6538f8de Newer G mice keep their settings in onbo
+Los ratones G más nuevos guardan sus ajustes en la memoria integrada, y PeriHub lee el formato de memoria que informa cada ratón. Un formato ya probado en otro ratón cuenta como compatible; un formato que PeriHub sabe escribir pero que nadie ha probado por completo es experimental; cualquier otro sigue siendo de solo lectura. La página de tu ratón dice cuál es el caso.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Compatibles
@@ -731,8 +731,8 @@ Ratón por ratón, qué sigue funcionando sin LGS y qué deja PeriHub sin tocar:
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Qué conserva el ratón cuando G HUB ya no está y cómo guarda PeriHub en él: <a href="%%ROOT%%logitech-onboard-memory.html">la memoria integrada de los ratones Logitech sin G HUB</a> (en inglés).
 
-@1adea279 A format already tested on another mouse
-Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado es experimental, y los formatos más nuevos siguen siendo de solo lectura.
+@055113bf A format already tested on another mouse
+Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado por completo, como el formato 10 del firmware más nuevo del G502 X, es experimental, y los demás formatos siguen siendo de solo lectura.
 
 @929a28d2 Guides
 Guías

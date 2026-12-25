@@ -713,8 +713,8 @@ Ce qu'est devenu LGS
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub parle à la souris par USB avec le protocole HID++ 1.0, écrit à partir de la documentation publique du protocole dans libratbag. Il lit ce que la souris mémorise et ne modifie que ce qui est listé sur cette page. L'installateur Windows pèse %%EXE_SIZE%%. Il n'a aucun service en arrière-plan, aucune publicité ni aucun compte, et il est sous licence MIT.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Les souris G plus récentes gardent leurs réglages dans une mémoire embarquée, et PeriHub lit le format de mémoire que chaque souris indique. Un format déjà testé sur une autre souris compte comme pris en charge ; un format que PeriHub sait écrire mais que personne n'a essayé est expérimental ; un format plus récent reste en lecture seule. La page de votre souris dit lequel s'applique.
+@6538f8de Newer G mice keep their settings in onbo
+Les souris G plus récentes gardent leurs réglages dans une mémoire embarquée, et PeriHub lit le format de mémoire que chaque souris indique. Un format déjà testé sur une autre souris compte comme pris en charge ; un format que PeriHub sait écrire mais que personne n'a entièrement testé est expérimental ; tout autre format reste en lecture seule. La page de votre souris dit lequel s'applique.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Pris en charge
@@ -731,8 +731,8 @@ Souris par souris, ce qui marche encore sans LGS et ce que PeriHub laisse tel qu
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Ce que la souris garde une fois G HUB parti, et comment PeriHub y enregistre : <a href="%%ROOT%%logitech-onboard-memory.html">la mémoire embarquée des souris Logitech sans G HUB</a> (en anglais).
 
-@1adea279 A format already tested on another mouse
-Un format déjà testé sur une autre souris compte comme pris en charge, comme le format 5 de la G502 X PLUS. Un format que PeriHub sait écrire mais que personne n'a essayé est expérimental, et les formats plus récents restent en lecture seule.
+@055113bf A format already tested on another mouse
+Un format déjà testé sur une autre souris compte comme pris en charge, comme le format 5 de la G502 X PLUS. Un format que PeriHub sait écrire mais que personne n'a entièrement testé, comme le format 10 du micrologiciel récent des G502 X, est expérimental, et les autres formats restent en lecture seule.
 
 @929a28d2 Guides
 Guides

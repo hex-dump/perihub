@@ -68,7 +68,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | **Razer DeathAdder Essential (2021) mouse** | ✅ ([#323](https://github.com/hex-dump/perihub/issues/323)) | Not yet | DPI write/read-back, restoration and timed undo |
 | **Razer DeathAdder V3 Pro (wireless, 1532:00b7)** | ✅ ([#327](https://github.com/hex-dump/perihub/issues/327)) | Not yet | DPI write/read-back, restoration and timed undo through its own dongle |
 
-¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which PeriHub cannot write yet. Support depends on the format the mouse reports.
+¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which nobody has saved to on this model yet: experimental with the USB cable, read-only through the receiver. Support depends on the format the mouse reports.
 
 **Additional Logitech hardware confirmations (support still depends on the memory format/connection):**
 
@@ -237,11 +237,12 @@ What decides how PeriHub saves a Logitech mouse's profiles is the format of its 
 
 - **A format tested on a real mouse** (format 2 in 256-byte sectors, from the G502 HERO; format 3 in 255-byte sectors, from the G502 X Wireless; format 4 in 255-byte sectors, from the wired G502 X; format 5 in 255-byte sectors, from the G502 X PLUS): the mouse is supported, whatever the model.
 - **A format PeriHub can write but nobody has tried yet** (format 1 to 5 in other 255- or 256-byte sector sizes): the mouse page says so, and you can save at your own risk with the USB cable. Before your first save to that mouse PeriHub asks you to tick the **No warranty** box below. Each save is undone after 15 seconds unless you keep it.
-- **Any other format** (6 and newer): read-only.
+- **Format 10 in 255-byte sectors** (a G502 X PLUS or G502 X Wireless with newer firmware): saved with the USB cable only, with the same **No warranty** box and undo. A tester saved DPI levels and the polling rate to a G502 X PLUS and both stayed ([issue #490](https://github.com/hex-dump/perihub/issues/490)); its buttons, macros and lighting, and the G502 X Wireless, have no report yet. Through a receiver it is read-only.
+- **Any other format** (6, 7 and others): read-only.
 - **Through a receiver**, as G HUB does: with a tested format PeriHub saves over the radio. It is supported on the models a tester saved to that way: the G502 LIGHTSPEED on a POWERPLAY mat ([issue #28](https://github.com/hex-dump/perihub/issues/28)), the G Pro X Superlight ([#350](https://github.com/hex-dump/perihub/issues/350)), the G502 X Wireless ([#385](https://github.com/hex-dump/perihub/issues/385)) and the G305 ([#363](https://github.com/hex-dump/perihub/issues/363)). On other models it is experimental. On all of them it asks for the **No warranty** box before the first save through the receiver, undoes each save after 15 seconds unless you keep it, and does not save below 15% battery. With any other format it only reads.
 - **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): with a tested format PeriHub switches profiles and DPI levels and saves as an experimental feature, as through a receiver, and a tester confirmed it on a G604: the **No warranty** box before the first save, a backup, every sector read back, each save undone after 15 seconds unless you keep it, no save below 15% battery. Bluetooth caps the mouse at about 133 Hz whatever polling rate the profile holds; the saved rate is used through the receiver. With any other format, and from the command line, it only reads.
 
-One test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
+Format 10 apart, one test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
 
 > [!CAUTION]
 > **No warranty.** Experimental features have never been tried on your device. PeriHub is provided "as is", without any warranty, as its [license](LICENSE) says. If you use one, you do so at your own risk: the author of PeriHub is not responsible for any damage, malfunction or loss. PeriHub asks you to confirm this before each one is turned on, and before the first save to a mouse whose memory format is untested.
@@ -249,7 +250,7 @@ One test report is enough to make a format tested for every mouse that uses it: 
 | | Logitech mice with an untested memory format | Corsair devices: **Try experimental lighting…** |
 |---|---|---|
 | What you can change | Profiles: DPI, polling rate, buttons, lighting, macros | One colour on every LED or key, for this session |
-| When it is offered | USB cable, and a memory format PeriHub can write (profile format 1 to 5, 255- or 256-byte sectors) | Always, except while iCUE, OpenRGB, ckb-next or OpenLinkHub runs |
+| When it is offered | USB cable, and a memory format PeriHub can write (profile format 1 to 5, 255- or 256-byte sectors, or 10, 255-byte sectors) | Always, except while iCUE, OpenRGB, ckb-next or OpenLinkHub runs |
 | What stays off | Enabling or disabling profiles, creating the profile list of a mouse nothing was saved to, saving an untested format through a receiver | Everything else: DPI, polling rate, buttons, the device's memory |
 | Safety net | Only values the mouse accepts; a backup before every save; every write read back | Only the commands lighting needs; nothing is saved in the device |
 | If something looks wrong | Each save is undone after 15 seconds unless you keep it, also after PeriHub closed or the mouse was unplugged | The device gets its own settings back after 15 seconds unless you keep it, when you quit PeriHub, and as soon as anything fails |

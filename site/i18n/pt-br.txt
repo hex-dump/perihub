@@ -713,8 +713,8 @@ O que aconteceu com o LGS
 @5f2ece82 PeriHub talks to the mouse over USB with
 O PeriHub fala com o mouse por USB com o protocolo HID++ 1.0, escrito a partir da documentação pública do protocolo no libratbag. Ele lê o que o mouse guarda e altera apenas o que esta página lista. O instalador do Windows tem %%EXE_SIZE%%. Não tem serviços em segundo plano, anúncios nem conta, e a licença é MIT.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Os mouses G mais novos guardam as configurações na memória interna, e o PeriHub lê o formato de memória que cada mouse informa. Um formato já testado em outro mouse conta como compatível; um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental; um mais novo continua somente leitura. A página do seu mouse diz qual caso se aplica.
+@6538f8de Newer G mice keep their settings in onbo
+Os mouses G mais novos guardam as configurações na memória interna, e o PeriHub lê o formato de memória que cada mouse informa. Um formato já testado em outro mouse conta como compatível; um formato que o PeriHub sabe gravar, mas que ninguém testou por completo, é experimental; qualquer outro continua somente leitura. A página do seu mouse diz qual caso se aplica.
 
 @315c1da3 <span class="led ok" aria-hidden="true">
 <span class="led ok" aria-hidden="true"></span>Compatíveis
@@ -731,8 +731,8 @@ Mouse por mouse, o que ainda funciona sem o LGS e o que o PeriHub deixa como est
 @f7d17c6f What the mouse keeps once G HUB is gone,
 O que o mouse guarda quando o G HUB sai de cena, e como o PeriHub grava nele: <a href="%%ROOT%%logitech-onboard-memory.html">a memória interna dos mouses Logitech sem o G HUB</a> (em inglês).
 
-@1adea279 A format already tested on another mouse
-Um formato já testado em outro mouse conta como compatível, como o formato 5 do G502 X PLUS. Um formato que o PeriHub sabe gravar, mas que ninguém testou, é experimental, e os formatos mais novos continuam somente leitura.
+@055113bf A format already tested on another mouse
+Um formato já testado em outro mouse conta como compatível, como o formato 5 do G502 X PLUS. Um formato que o PeriHub sabe gravar, mas que ninguém testou por completo, como o formato 10 do firmware mais novo dos G502 X, é experimental, e os outros formatos continuam somente leitura.
 
 @929a28d2 Guides
 Guias

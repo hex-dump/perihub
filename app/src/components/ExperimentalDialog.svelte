@@ -15,6 +15,8 @@
     receiver?: boolean;
     /** A tester saved to this model through a receiver: the dialog says so, the safeguards stay. */
     receiverConfirmed?: boolean;
+    /** A tester saved to this model in this memory format with its cable: the dialog says so, the safeguards stay. */
+    cableConfirmed?: boolean;
     /** Over Bluetooth, on a tested memory format: the connection is what is untested (issue #43). */
     bluetooth?: boolean;
     /** A tester saved to this model over Bluetooth: the intro says so, the safeguards stay. */
@@ -23,7 +25,7 @@
     onclose: () => void;
   }
 
-  let { model, profileFormat, sectorSize, action, receiver = false, receiverConfirmed = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
+  let { model, profileFormat, sectorSize, action, receiver = false, receiverConfirmed = false, cableConfirmed = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
     $props();
 
   let understood = $state(false);
@@ -48,7 +50,7 @@
     {:else if receiver}
       <p>{t(receiverConfirmed ? "dialogs.experimental.introReceiverConfirmed" : "dialogs.experimental.introReceiver", { model })}</p>
     {:else}
-      <p>{t("dialogs.experimental.introFormat", { model, profileFormat, sectorSize })}</p>
+      <p>{t(cableConfirmed ? "dialogs.experimental.introCableConfirmed" : "dialogs.experimental.introFormat", { model, profileFormat, sectorSize })}</p>
     {/if}
     <ul>
       <li>
@@ -81,9 +83,9 @@
         ? t(bluetoothConfirmed ? "dialogs.experimental.noteBluetoothConfirmed" : "dialogs.experimental.noteBluetooth", { model })
         : receiver
           ? t(receiverConfirmed ? "dialogs.experimental.noteReceiverConfirmed" : "dialogs.experimental.noteReceiver", { model })
-          : t("dialogs.experimental.noteFormat", { model })}
+          : t(cableConfirmed ? "dialogs.experimental.noteCableConfirmed" : "dialogs.experimental.noteFormat", { model })}
     </p>
-    <NoWarranty device={`Logitech ${model}`} confirmed={receiverConfirmed} bind:accepted={understood} />
+    <NoWarranty device={`Logitech ${model}`} confirmed={receiverConfirmed || cableConfirmed} cable={cableConfirmed} bind:accepted={understood} />
     <div class="row end">
       <button data-autofocus onclick={onclose}>{t("dialogs.cancel")}</button>
       <button class="primary" disabled={!understood} onclick={onconfirm}>{action}</button>

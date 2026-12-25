@@ -62,8 +62,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 - **Logitech G502 HERO** (`046d:c08b`): ✅ supported.
 - **Logitech G502 X Wireless** (`046d:c098`): ✅ supported with the USB cable on its tested memory format
   (format 3 in 255-byte sectors, [issue #15](https://github.com/hex-dump/perihub/issues/15)). A firmware
-  update that moves to an untested memory format (such as profile format 10 on newer 44K firmware) stays read-only
-  until that format is added.
+  update can move it to an untested memory format, such as profile format 10 on newer 44K firmware
+  ([issue #125](https://github.com/hex-dump/perihub/issues/125)): it is then 🧪 experimental with the cable and
+  read-only through its receiver.
 - **Every other mouse below**: the level depends on the format of the mouse's onboard memory,
   which PeriHub reads from the mouse every time it connects. Many models share a format, and the
   same model can change format with a firmware update, so the level is not fixed per model:
@@ -74,10 +75,15 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     [protocols/logitech-onboard-profiles.md](protocols/logitech-onboard-profiles.md)): you can save at your own risk with the USB cable. Before the first save to that
     mouse PeriHub asks you to tick a **No warranty** box, and each save is undone after 15 seconds
     unless you keep it. Enabling or disabling profiles stays off.
+    Format 10 (a G502 X PLUS or G502 X Wireless with newer firmware,
+    [issue #490](https://github.com/hex-dump/perihub/issues/490)) is one of these in 255-byte sectors only: its
+    layout is that of format 5 with a few more fields. A tester saved DPI levels and the polling rate to a G502 X PLUS with
+    its cable, and both stayed, so PeriHub calls that model confirmed with the cable. The box and the undo stay, because buttons,
+    macros, lighting and the G502 X Wireless have no report yet, and through a receiver this format is only read.
   - 👁 **any other format**: read-only.
 
   The test report shows the format of your mouse, and one report makes a format tested for every
-  mouse that uses it.
+  mouse that uses it (except format 10, see above).
 - **A mouse nothing was ever saved to** has no profile list of its own and uses its factory
   profiles: PeriHub shows those. With a tested format the first save creates the list, with a copy
   of the factory profiles. With an untested one PeriHub does not create it: save a profile once

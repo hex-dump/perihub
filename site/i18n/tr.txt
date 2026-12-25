@@ -713,8 +713,8 @@ LGS'ye ne oldu
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub fareyle USB üzerinden, libratbag'daki herkese açık protokol belgelerinden yazılmış HID++ 1.0 protokolüyle konuşur. Farenin sakladığını okur ve yalnızca bu sayfada listelenenleri değiştirir. Windows yükleyicisi %%EXE_SIZE%% boyutundadır. Arka plan hizmeti yok, reklam yok, hesap yok; MIT lisansı.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Daha yeni G fareler ayarlarını cihaz içi bellekte tutar ve PeriHub her farenin bildirdiği bellek biçimini okur. Başka bir farede zaten test edilmiş bir biçim desteklenen sayılır; PeriHub'ın yazabildiği ama kimsenin denemediği bir biçim deneyseldir; daha yeni bir biçim salt okunur kalır. Farenizin sayfası hangisinin geçerli olduğunu söyler.
+@6538f8de Newer G mice keep their settings in onbo
+Daha yeni G fareler ayarlarını cihaz içi bellekte tutar ve PeriHub her farenin bildirdiği bellek biçimini okur. Başka bir farede zaten test edilmiş bir biçim desteklenen sayılır; PeriHub'ın yazabildiği ama kimsenin tam olarak test etmediği bir biçim deneyseldir; diğer her biçim salt okunur kalır. Farenizin sayfası hangisinin geçerli olduğunu söyler.
 
 @315c1da3 <span class="led ok" aria-hidden="true">
 <span class="led ok" aria-hidden="true"></span>Desteklenenler
@@ -731,8 +731,8 @@ Fare fare, LGS olmadan neyin hâlâ çalıştığı ve PeriHub'ın neye dokunmad
 @f7d17c6f What the mouse keeps once G HUB is gone,
 G HUB gittikten sonra farede ne kalır, PeriHub ona nasıl kaydeder: <a href="%%ROOT%%logitech-onboard-memory.html">G HUB olmadan Logitech farelerin dahili belleği</a> (İngilizce).
 
-@1adea279 A format already tested on another mouse
-Başka bir farede zaten test edilmiş bir biçim, G502 X PLUS'ın 5. biçimi gibi, desteklenen sayılır. PeriHub'ın yazabildiği ama kimsenin denemediği bir biçim deneyseldir; daha yeni biçimler salt okunur kalır.
+@055113bf A format already tested on another mouse
+Başka bir farede zaten test edilmiş bir biçim, G502 X PLUS'ın 5. biçimi gibi, desteklenen sayılır. PeriHub'ın yazabildiği ama kimsenin tam olarak test etmediği bir biçim, daha yeni G502 X yazılımının 10. biçimi gibi, deneyseldir; diğer biçimler salt okunur kalır.
 
 @929a28d2 Guides
 Rehberler

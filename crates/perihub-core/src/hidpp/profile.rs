@@ -387,6 +387,73 @@ impl ProfileSettings {
         write_crc(sector);
         Ok(())
     }
+
+    /// A format 10 profile as the page shows it: the levels are the X axis, and the polling rate is the one of the
+    /// connection the mouse is on.
+    pub fn parse_format10(sector: &[u8], button_count: usize, wireless: bool) -> Result<Self> {
+        let mut settings = Self::parse(sector, button_count)?;
+        // Blank in the factory profiles, which leaves what byte 0 says.
+        let index = sector[if wireless { format10::RATE_WIRELESS } else { format10::RATE_WIRED }];
+        if let Some(hz) = super::extended_rate_hz(index).filter(|&hz| hz <= 1000) {
+            settings.report_rate_ms = (1000 / hz) as u8;
+        }
+        Ok(settings)
+    }
+
+    /// [`Self::apply`] on a format 10 profile, for settings read with [`Self::parse_format10`] on the same connection.
+    /// A DPI level that changed is written on both axes, and one left alone keeps its Y. A polling rate that changed is
+    /// written for both connections, since the page shows one. Byte 0 stays as it is, as Logitech's software leaves it.
+    pub fn apply_format10(&self, sector: &mut [u8], wireless: bool) -> Result<()> {
+        use format10 as f;
+        if self.buttons.len() > f::BUTTON_SLOTS {
+            return Err(Error::Invalid(format!("unsupported profile format: {} buttons", self.buttons.len())));
+        }
+        let before = sector.to_vec();
+        let old = Self::parse_format10(&before, self.buttons.len(), wireless)?;
+        // Nobody has seen what Logitech's software leaves in the Y axis of a level that is not used.
+        if self.dpi_levels.len() != old.dpi_levels.len() {
+            return Err(Error::Invalid(
+                "nothing was saved: PeriHub cannot change the number of DPI levels in this mouse's memory format yet"
+                    .into(),
+            ));
+        }
+        let rate = super::EXTENDED_RATES_HZ
+            .iter()
+            .position(|&hz| u32::from(hz) * u32::from(self.report_rate_ms) == 1000)
+            .ok_or_else(|| Error::Invalid(format!("polling interval {} ms", self.report_rate_ms)))?;
+        self.apply(sector)?;
+        sector[OFF_REPORT_RATE] = before[OFF_REPORT_RATE];
+        let unused = OFF_DPI + 2 * self.dpi_levels.len()..OFF_DPI + 2 * DPI_SLOTS;
+        sector[unused.clone()].copy_from_slice(&before[unused]);
+        if self.report_rate_ms != old.report_rate_ms {
+            sector[f::RATE_WIRELESS] = rate as u8;
+            sector[f::RATE_WIRED] = rate as u8;
+        }
+        if self.dpi_levels != old.dpi_levels {
+            let y = |i: usize| f::DPI_Y + 2 * i..f::DPI_Y + 2 * i + 2;
+            for (i, (dpi, old_dpi)) in self.dpi_levels.iter().zip(&old.dpi_levels).enumerate() {
+                // A level without a Y yet gets one, so a blank axis is written whole, as Logitech's software does.
+                if dpi != old_dpi || before[y(i)] == [0xFF; 2] {
+                    sector[y(i)].copy_from_slice(&dpi.to_le_bytes());
+                }
+            }
+        }
+        write_crc(sector);
+        Ok(())
+    }
+}
+
+/// What profile format 10 (the G502 X PLUS and the G502 X Wireless with newer firmware) keeps in bytes that formats 1
+/// to 5, whose layout it has otherwise, leave blank. From a profile Logitech's Onboard Memory Manager saved to the
+/// mouse of issue #490; see `docs/protocols/logitech-onboard-profiles.md`.
+mod format10 {
+    /// The polling rate through the receiver and with the cable, as `0x8061` indexes.
+    pub const RATE_WIRELESS: usize = 20;
+    pub const RATE_WIRED: usize = 21;
+    /// The Y axis of the five DPI levels, in the last button slots.
+    pub const DPI_Y: usize = 86;
+    /// The button slots before the Y axis.
+    pub const BUTTON_SLOTS: usize = 13;
 }
 
 /// Writes a button binding. A special function that is already there keeps its last two bytes.

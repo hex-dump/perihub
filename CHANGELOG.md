@@ -7,7 +7,18 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### New devices
+- **Logitech G502 X PLUS with newer firmware (profile format 10): saving DPI levels and the polling rate with the USB cable confirmed on real hardware by a tester** ([#490](https://github.com/hex-dump/perihub/issues/490)). The **No warranty** box, the backup, the read-back and the 15-second undo stay, because buttons, macros and lighting have no report yet. Through the receiver this format is still read-only, and on other models, such as the G502 X Wireless, it is experimental.
 - Razer Basilisk V3 confirmed on real hardware by a tester ([#505](https://github.com/hex-dump/perihub/issues/505)): now supported.
+
+### Added
+- **Logitech mice with profile format 10, such as a G502 X PLUS or G502 X Wireless with newer firmware: saving as an experimental feature, with the USB cable only** ([#490](https://github.com/hex-dump/perihub/issues/490), [#125](https://github.com/hex-dump/perihub/issues/125), [#358](https://github.com/hex-dump/perihub/issues/358)): PeriHub could only read them. Their profiles have the layout of format 5, plus a Y axis for each DPI level and a polling rate for each connection, as a profile saved with Logitech's Onboard Memory Manager showed. A DPI level you change is saved on both axes, and a new polling rate for the cable and the receiver; the number of DPI levels cannot be changed yet. PeriHub writes them in 255-byte sectors, with the **No warranty** box, a backup, every write read back and the 15-second undo. A tester saved to a G502 X PLUS this way; nobody has to a G502 X Wireless yet. Through the LIGHTSPEED receiver these mice are only read. The mouse page now says that the polling rate shown is the saved one: a mouse with two different rates picks one when it starts or a profile is saved, not when the cable is plugged in or out. **If nothing was ever saved to the mouse** (its page says so), PeriHub does not save to it: it could not undo that first save. Save a profile once with Logitech G HUB or Onboard Memory Manager, then PeriHub can. See `docs/protocols/logitech-onboard-profiles.md`.
+
+### Changed
+- On a Logitech mouse whose DPI values are not evenly spaced, a level takes the nearest value the mouse offers, and a save with any other new value is refused ([#490](https://github.com/hex-dump/perihub/issues/490)).
+
+### Fixed
+- **The save test of Test my device no longer reports a failure when a Logitech mouse it can save to only with the cable comes back through its receiver** ([#490](https://github.com/hex-dump/perihub/issues/490)): the old DPI cannot go back there, so PeriHub asks for the USB cable, says that the test's value is still in the mouse, and puts the old one back when the cable is connected. Found by a tester reading the code; not tried on a mouse.
+- A Logitech mouse that gives its polling rates only through the newer HID++ feature (`0x8061`) can have its profiles saved, when their format is one PeriHub writes: every save was refused because no rate was known ([#490](https://github.com/hex-dump/perihub/issues/490)).
 
 ## 0.18.1 — 2026-12-24
 

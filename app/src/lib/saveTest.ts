@@ -562,7 +562,8 @@ export interface TestStep {
 export type Waiting =
   | null
   | { kind: "unplug" }
-  | { kind: "plug" }
+  /** `cable`: the mouse is back already, but on a connection PeriHub only reads it on (its receiver). */
+  | { kind: "plug"; cable?: boolean }
   | { kind: "undo"; seconds: number }
   | { kind: "ask"; question: "colour" | "back" };
 
@@ -586,6 +587,8 @@ export interface SaveTestResult {
   checks: Record<CheckId, CheckResult>;
   /** The lines of the report, in English. */
   lines: string[];
+  /** The device still holds the test's value: PeriHub puts the old one back once its USB cable is connected. */
+  waitsForCable: boolean;
 }
 
 /** How often the status is asked while the tester unplugs the device, and how long the test waits for each half. */
@@ -619,6 +622,8 @@ interface Device {
   /** Puts the last backup back, when the undo did not come by itself. */
   undoNow(): Promise<void>;
   present(status: DeviceStatus): boolean;
+  /** It is there, but on a connection PeriHub only reads it on: not `present` for the test, which has a value to put back. */
+  readHere?(status: DeviceStatus): boolean;
   /** For lighting that cannot be read back: how it goes back, once the test has sent its colour. */
   wayBack?(): LightingBack | null;
 }
@@ -650,7 +655,10 @@ function device(c: Change, io: WriteTestApi): Device {
         undoNow: async () => {
           await io.undoLastWrite();
         },
-        present: (s) => s.mouse?.product_id === c.productId,
+        // Unplugged from its cable, a mouse whose receiver is connected too comes back through it at once. Where PeriHub
+        // only reads it there (memory format 10, #490) the old value cannot go back: the test waits for the cable.
+        present: (s) => s.mouse?.product_id === c.productId && s.mouse.writable,
+        readHere: (s) => s.mouse?.product_id === c.productId && !s.mouse.writable && s.mouse.writable_format,
       };
     }
     case "g300": {
@@ -813,6 +821,9 @@ async function run(
     ...(undo ? [{ id: "undo" as const, state: "wait" as const }] : []),
   ];
   let waiting: Waiting = null;
+  /** The last status seen has the device on a connection PeriHub only reads it on. */
+  let elsewhere = false;
+  let waitsForCable = false;
   const show = () => ctl.progress(steps.map((s) => ({ ...s })), waiting);
   const set = (id: StepId, state: TestStep["state"], detail?: string) => {
     const s = steps.find((x) => x.id === id);
@@ -831,7 +842,7 @@ async function run(
   const done = (): SaveTestResult => {
     waiting = null;
     show();
-    return { checks, lines: lines() };
+    return { checks, lines: lines(), waitsForCable };
   };
 
   if (await io.readOnly().catch(() => false)) {
@@ -859,6 +870,10 @@ async function run(
   /** The old value is back and read back: nothing left to put back. */
   const drop = () => io.saveTestDrop(plan.change).catch(() => {});
 
+  const askToPlug = () => {
+    waiting = elsewhere ? { kind: "plug", cable: true } : { kind: "plug" };
+    show();
+  };
   /** Waits until the device is gone (present false) or back: "ok", "skipped" by the tester, or "timeout". */
   const waitFor = async (present: boolean): Promise<"ok" | "skipped" | "timeout"> => {
     for (let waited = 0; ; waited += POLL_MS) {
@@ -867,7 +882,11 @@ async function run(
         return "skipped";
       }
       const status = await io.status().catch(() => null);
-      if (status && dev.present(status) === present) return "ok";
+      if (status) {
+        elsewhere = !!dev.readHere?.(status);
+        if (dev.present(status) === present) return "ok";
+        if (waiting?.kind === "plug" && !!waiting.cable !== elsewhere) askToPlug();
+      }
       if (waited >= UNPLUG_WAIT_MS) return "timeout";
       await sleep(POLL_MS);
     }
@@ -877,10 +896,7 @@ async function run(
     waiting = { kind: "unplug" };
     show();
     const gone = await waitFor(false);
-    if (gone === "ok") {
-      waiting = { kind: "plug" };
-      show();
-    }
+    if (gone === "ok") askToPlug();
     const back = gone === "ok" ? await waitFor(true) : gone;
     waiting = null;
     return back;
@@ -943,12 +959,14 @@ async function run(
         waiting = null;
         set("replug", "skip", gone === "timeout" ? "not unplugged" : undefined);
       } else {
-        waiting = { kind: "plug" };
-        show();
+        askToPlug();
         const back = await waitFor(true);
         waiting = null;
-        checks.found_again = back === "ok" ? "passed" : back === "timeout" ? "failed" : "skipped";
-        if (back === "timeout") details.found_again = "not found again within " + UNPLUG_WAIT_MS / 1000 + " s";
+        // On its receiver, where PeriHub only reads it, the mouse was found: only the check with the cable is missing.
+        const lost = back === "timeout" && !elsewhere;
+        checks.found_again = back === "ok" ? "passed" : lost ? "failed" : "skipped";
+        if (back !== "ok" && elsewhere) details.found_again = "back through its receiver, not with its USB cable";
+        if (lost) details.found_again = "not found again within " + UNPLUG_WAIT_MS / 1000 + " s";
         if (back === "ok") {
           try {
             const value = await reread();
@@ -971,11 +989,15 @@ async function run(
   let kept = false;
   try {
     // Not plugged back in yet: the old value can only go back once it is.
-    if (!dev.present(await io.status())) {
-      waiting = { kind: "plug" };
-      show();
+    const status = await io.status();
+    if (!dev.present(status)) {
+      elsewhere = !!dev.readHere?.(status);
+      askToPlug();
       const back = await waitFor(true);
       waiting = null;
+      // Not a failure: nothing was tried. The note stays, and save_test.rs puts the value back with the cable.
+      waitsForCable = back !== "ok" && elsewhere;
+      if (waitsForCable) throw new Error("PeriHub only reads the mouse through its receiver: " + english(before) + " goes back when its USB cable is connected");
       if (back !== "ok") throw new Error("the device is not connected: put " + english(before) + " back on its page");
     }
     const now = plan.visual ? to : await reread();
@@ -1004,7 +1026,7 @@ async function run(
     }
     kept = await dev.keep().then(() => true, () => false);
   } catch (e) {
-    checks.restored = "failed";
+    checks.restored = waitsForCable ? "skipped" : "failed";
     details.restored = errorText(e);
   }
   // Back, read back and kept: nothing left to put back. A test that could not put it back leaves its note for later, and so

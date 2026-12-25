@@ -69,7 +69,7 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
     list.push({
       id: `mouse:${m.product_id}`,
       name: `Logitech ${m.model}`,
-      state: m.experimental && !m.receiver_confirmed ? "Experimental" : m.verified ? "Supported" : "Read-only",
+      state: m.experimental ? (m.receiver_confirmed || m.cable_confirmed ? "Supported" : "Experimental") : m.verified ? "Supported" : "Read-only",
       kind: "mouse",
       target: { type: "mouse", mouse: m },
     });

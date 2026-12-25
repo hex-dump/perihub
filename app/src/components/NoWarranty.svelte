@@ -8,14 +8,16 @@
     accepted: boolean;
     /** A tester confirmed what is being turned on: it is not called untested or experimental. */
     confirmed?: boolean;
+    /** Confirmed with the cable, for part of the device's memory: not the radio of the other confirmations. */
+    cable?: boolean;
   }
 
-  let { device, accepted = $bindable(), confirmed = false }: Props = $props();
+  let { device, accepted = $bindable(), confirmed = false, cable = false }: Props = $props();
 </script>
 
 <div class="warranty" role="note">
   <p><b>{t("dialogs.warranty.title")}</b></p>
-  <p>{t(confirmed ? "dialogs.warranty.bodyConfirmed" : "dialogs.warranty.body", { device })}</p>
+  <p>{t(confirmed ? (cable ? "dialogs.warranty.bodyCableConfirmed" : "dialogs.warranty.bodyConfirmed") : "dialogs.warranty.body", { device })}</p>
 </div>
 <label class="row check">
   <input type="checkbox" bind:checked={accepted} />

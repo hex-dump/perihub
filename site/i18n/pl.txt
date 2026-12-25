@@ -713,8 +713,8 @@ Co się stało z LGS
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub rozmawia z myszą przez USB protokołem HID++ 1.0, napisanym na podstawie publicznej dokumentacji protokołu w libratbag. Odczytuje to, co mysz przechowuje, i zmienia tylko to, co wymieniono na tej stronie. Instalator dla Windows ma %%EXE_SIZE%%. Nie ma usług w tle, reklam ani konta i jest na licencji MIT.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Nowsze myszy G trzymają ustawienia w pamięci wbudowanej, a PeriHub odczytuje format pamięci, który zgłasza każda mysz. Format już przetestowany na innej myszy liczy się jako obsługiwany; format, który PeriHub umie zapisywać, ale którego nikt nie wypróbował, jest eksperymentalny; nowszy pozostaje tylko do odczytu. Strona twojej myszy mówi, który przypadek jej dotyczy.
+@6538f8de Newer G mice keep their settings in onbo
+Nowsze myszy G trzymają ustawienia w pamięci wbudowanej, a PeriHub odczytuje format pamięci, który zgłasza każda mysz. Format już przetestowany na innej myszy liczy się jako obsługiwany; format, który PeriHub umie zapisywać, ale którego nikt w pełni nie przetestował, jest eksperymentalny; każdy inny pozostaje tylko do odczytu. Strona twojej myszy mówi, który przypadek jej dotyczy.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Obsługiwane
@@ -731,8 +731,8 @@ Mysz po myszy: co nadal działa bez LGS, a czego PeriHub nie rusza: <a href="%%R
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Co zostaje w myszy, gdy nie ma już G HUB, i jak PeriHub do niej zapisuje: <a href="%%ROOT%%logitech-onboard-memory.html">pamięć wbudowana myszy Logitech bez G HUB</a> (po angielsku).
 
-@1adea279 A format already tested on another mouse
-Format już przetestowany na innej myszy liczy się jako obsługiwany, tak jak format 5 myszy G502 X PLUS. Format, który PeriHub umie zapisywać, ale którego nikt nie wypróbował, jest eksperymentalny, a nowsze formaty pozostają tylko do odczytu.
+@055113bf A format already tested on another mouse
+Format już przetestowany na innej myszy liczy się jako obsługiwany, tak jak format 5 myszy G502 X PLUS. Format, który PeriHub umie zapisywać, ale którego nikt w pełni nie przetestował, na przykład format 10 z nowszego oprogramowania myszy G502 X, jest eksperymentalny, a pozostałe formaty pozostają tylko do odczytu.
 
 @929a28d2 Guides
 Poradniki

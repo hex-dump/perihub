@@ -412,6 +412,89 @@ describe("runSaveTest", () => {
     expect(notes).toMatchObject([{ from: 800, to: 850 }]);
   });
 
+  /** A G502 X PLUS with memory format 10, its receiver plugged in too (#490): unplugged, it is back at once through the
+   * receiver, where PeriHub only reads that format. `replugs`: the tester then connects the cable when asked for it. */
+  function cableThenReadOnlyReceiver(replugs: boolean) {
+    const wired = { ...mouse, model: "G502 X PLUS", product_id: 0xc095, experimental: true, verified: false };
+    const radio = { ...wired, experimental: false, writable: false, receiver: true };
+    let now: MouseInfo | null = wired;
+    let dpi = 800;
+    let backup: number | null = null;
+    let undoIn: number | null = null;
+    const calls: string[] = [];
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => {
+        const seen = status({ mouse: now });
+        now ??= radio;
+        return seen;
+      },
+      mouseState: async () => mouseState(dpi),
+      saveProfile: async (_profile: number, settings: { dpi_levels: number[] }) => {
+        if (!now?.writable) {
+          calls.push("refused");
+          throw new Error("saving is not supported on this mouse model yet");
+        }
+        backup = dpi;
+        undoIn = 3;
+        dpi = settings.dpi_levels[1];
+        calls.push("save " + dpi);
+      },
+      keepChanges: async () => {
+        backup = undoIn = null;
+        calls.push("keep");
+        return true;
+      },
+    } as unknown as WriteTestApi;
+    const control = fakeG300().control((w) => {
+      if (w?.kind === "unplug") now = null;
+      if (w?.kind === "plug" && w.cable && replugs) now = wired;
+    });
+    control.sleep = async () => {
+      if (undoIn !== null && --undoIn <= 0 && backup !== null) {
+        dpi = backup;
+        backup = undoIn = null;
+      }
+    };
+    return { plan: planOf(probe({ mouse: wired }, { mouseState: mouseState(800) })), io, calls, control, dpi: () => dpi };
+  }
+
+  it("asks for the cable when the mouse is back through a receiver PeriHub only reads it on (#490)", async () => {
+    const m = cableThenReadOnlyReceiver(true);
+    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed", restored: "passed", undo_restored: "passed",
+    });
+    expect(m.control.seen).toContainEqual({ kind: "plug", cable: true });
+    expect(m.calls).toEqual(["save 850", "keep", "save 800", "keep", "save 850"]);
+    expect(m.dpi()).toBe(800);
+    expect(result.waitsForCable).toBe(false);
+    expect(notes).toEqual([]);
+  });
+
+  it.each([["never comes back", false], ["is skipped by the tester", true]])(
+    "reports no failure when the cable %s, and leaves the note that puts the old value back (#490)",
+    async (_why, skips) => {
+      const m = cableThenReadOnlyReceiver(false);
+      const progress = m.control.progress;
+      m.control.progress = (steps, w) => {
+        progress(steps, w);
+        if (skips && w?.kind === "plug" && w.cable) m.control.skip = true;
+      };
+      const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+      expect(result.checks).toEqual({
+        write_roundtrip: "passed", found_again: "skipped", kept_after_replug: "skipped", restored: "skipped", undo_restored: "skipped",
+      });
+      expect(m.calls).toEqual(["save 850", "keep"]);
+      expect(result.waitsForCable).toBe(true);
+      expect(result.lines.join("\n")).toContain("goes back when its USB cable is connected");
+      // save_test.rs puts 800 back over 850 from this note, once the mouse can be saved to again.
+      expect(m.dpi()).toBe(850);
+      expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+    },
+  );
+
   it("changes, reads back, waits for the unplugging, reads again, puts the value back and lets it undo itself", async () => {
     const g = fakeG300();
     const ctl = g.control(g.tester);
