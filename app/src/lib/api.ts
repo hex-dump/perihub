@@ -1582,6 +1582,8 @@ export const api = {
   /** The mouse still works: the core stops counting down to give it back. */
   corsairKeepLighting: (productId: number) =>
     invoke<boolean>("corsair_keep_lighting", { productId }),
+  /** Programs running now that drive Corsair devices, such as "Corsair iCUE": the lighting is refused while one runs. */
+  corsairOtherPrograms: () => invoke<string[]>("corsair_other_programs"),
   /** Keeps an experimental save: the core stops counting down to undo it. */
   keepChanges: () => invoke<boolean>("mouse_keep_changes"),
   /** Puts back the mouse memory saved before the last write. */

@@ -372,6 +372,7 @@ export default {
   "settings.wizard.save.start": "开始保存测试",
   "settings.wizard.save.skip": "跳过测试",
   "settings.wizard.save.readOnlyMode": "只读模式已开启，因此保存测试不会开始。如果想运行，请在“设置”或托盘菜单中将其关闭；报告的其余部分照常工作。",
+  "settings.wizard.save.otherPrograms": "仍在运行：{programs}。保存测试没有开始，因为两个程序同时驱动同一个 Corsair 设备可能会使其无法点击或输入。请将其完全退出（包括托盘图标），然后重新开始测试。报告的其余部分照常工作。",
   "settings.wizard.save.why.readOnly": "PeriHub 在本次连接中只读取它。",
   "settings.wizard.save.why.notOpened": "PeriHub 无法打开它。",
   "settings.wizard.save.why.bluetooth": "PeriHub 仅通过蓝牙读取它。",

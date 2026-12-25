@@ -378,6 +378,7 @@ export default {
   "settings.wizard.save.start": "Rozpocznij test zapisu",
   "settings.wizard.save.skip": "Pomiń test",
   "settings.wizard.save.readOnlyMode": "Tryb tylko do odczytu jest włączony, więc test zapisu się nie zacznie. Wyłącz go w Ustawieniach lub w menu zasobnika, jeśli chcesz go wykonać; reszta raportu działa bez zmian.",
+  "settings.wizard.save.otherPrograms": "Nadal działa: {programs}. Test zapisu się nie zaczął, bo gdy dwa programy sterują tym samym urządzeniem Corsair, może ono przestać klikać lub pisać. Zamknij ten program całkowicie, także w zasobniku, i uruchom test ponownie. Reszta raportu działa bez zmian.",
   "settings.wizard.save.why.readOnly": "PeriHub tylko go odczytuje przez to połączenie.",
   "settings.wizard.save.why.notOpened": "PeriHub nie mógł go otworzyć.",
   "settings.wizard.save.why.bluetooth": "przez Bluetooth PeriHub tylko go odczytuje.",

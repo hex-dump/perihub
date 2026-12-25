@@ -1,0 +1,71 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1bc0",
+    "name": "Corsair K70 MAX"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #501: the test report of a Corsair K70 MAX on USB (PeriHub 0.18.1 on windows x86_64)",
+  "notes": [
+    "Real Corsair K70 MAX (1b1c:1bc0, 128-byte Bragi packets) on USB cable, firmware 1.17.96, ANSI layout, read while iCUE was running: hence the software mode (2). The tester confirmed the model, the firmware and the polling rate. No lighting was tried, because of iCUE."
+  ],
+  "expect": {
+    "dpi": null,
+    "firmware": "1.17.96",
+    "kind": "keyboard",
+    "leds": 142,
+    "lighting": null,
+    "mode": 2,
+    "model": "K70 MAX",
+    "polling_hz": 1000,
+    "product_id": 7104,
+    "read_errors": [],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01 11 60",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 02",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 04",
+      "len": 128
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 41",
+      "len": 129
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 128
+    }
+  ]
+}

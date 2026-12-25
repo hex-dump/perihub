@@ -917,6 +917,7 @@ async function run(
   set("write", "run");
   let before: number | string = plan.from;
   let to: number | string = plan.to;
+  let threw = false;
   try {
     if (!plan.visual) {
       before = await dev.read();
@@ -938,6 +939,7 @@ async function run(
       details.write_roundtrip = "read back " + english(back);
     }
   } catch (e) {
+    threw = true;
     checks.write_roundtrip = "failed";
     details.write_roundtrip = errorText(e);
   }
@@ -1014,6 +1016,11 @@ async function run(
       checks.restored = fromAnswer(await ctl.ask("back"));
       waiting = null;
       details.restored = "seen by the tester" + (way ? "; " + way.text : "");
+      // The change never took: the lighting from before says nothing about the way back (issue #508).
+      if (threw && checks.restored === "passed") {
+        checks.restored = "skipped";
+        details.restored = "the change failed, so its way back was not tested; the tester sees the lighting from before";
+      }
     } else {
       const back = await reread();
       checks.restored = back === before ? "passed" : "failed";

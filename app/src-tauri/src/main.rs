@@ -413,6 +413,7 @@ fn main() {
             commands::corsair_set_lighting,
             commands::corsair_lighting_off,
             commands::corsair_keep_lighting,
+            commands::corsair_other_programs,
             commands::profiles_get,
             commands::profiles_set,
             commands::profiles_setup_focus,

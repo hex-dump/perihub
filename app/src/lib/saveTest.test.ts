@@ -588,6 +588,35 @@ describe("runSaveTest", () => {
     });
   });
 
+  it("does not count the way back of a colour that never came on (issue #508)", async () => {
+    const refused = "unexpected response from the device: it refused to open its lighting (status 0x06). Experimental lighting was turned off.";
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => status({ corsair: [corsair] }),
+      corsairSetLighting: vi.fn(async () => {
+        throw refused;
+      }),
+      corsairLightingOff: vi.fn(async () => {}),
+    } as unknown as WriteTestApi;
+    const run = async (back: Answer) => {
+      const asked: string[] = [];
+      const ask = async (q: string) => (asked.push(q), back);
+      const ctl: TestControl = { skip: false, cancelled: false, progress: () => {}, ask, sleep: async () => {} };
+      const result = await runSaveTest(planOf(probe({ corsair: [corsair] })), io, { replug: true, undo: true }, ctl);
+      expect(asked).toEqual(["back"]);
+      expect(result.lines).toContain("  write_roundtrip: failed (" + refused + ")");
+      return result;
+    };
+    const fine = await run("yes");
+    expect(fine.checks).toMatchObject({ write_roundtrip: "failed", restored: "skipped", undo_restored: "skipped" });
+    expect(fine.lines).toContain(
+      "  restored: skipped (the change failed, so its way back was not tested; the tester sees the lighting from before)",
+    );
+    // Lights that are not as before are still a problem.
+    expect((await run("no")).checks.restored).toBe("failed");
+  });
+
   it("gives a device through a receiver its own DPI back when PeriHub had set none", async () => {
     let dpi = 1000;
     const io = {

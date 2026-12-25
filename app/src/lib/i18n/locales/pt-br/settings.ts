@@ -376,6 +376,7 @@ export default {
   "settings.wizard.save.start": "Iniciar o teste de salvamento",
   "settings.wizard.save.skip": "Pular o teste",
   "settings.wizard.save.readOnlyMode": "O modo somente leitura está ativado, então o teste de salvamento não começa. Desative-o nas Configurações ou no menu da bandeja se quiser fazê-lo; o resto do relatório funciona do mesmo jeito.",
+  "settings.wizard.save.otherPrograms": "Ainda em execução: {programs}. O teste de salvamento não começou, porque dois programas controlando o mesmo dispositivo Corsair podem deixá-lo sem clicar ou digitar. Feche-o por completo, também na bandeja, e inicie o teste de novo. O resto do relatório funciona do mesmo jeito.",
   "settings.wizard.save.why.readOnly": "O PeriHub só o lê nesta conexão.",
   "settings.wizard.save.why.notOpened": "O PeriHub não conseguiu abri-lo.",
   "settings.wizard.save.why.bluetooth": "pelo Bluetooth o PeriHub só o lê.",

@@ -374,6 +374,7 @@ export default {
   "settings.wizard.save.start": "Start the save test",
   "settings.wizard.save.skip": "Skip the test",
   "settings.wizard.save.readOnlyMode": "Read-only mode is on, so the save test does not start. Turn it off in Settings or in the tray menu if you want to run it; the rest of the report works as it is.",
+  "settings.wizard.save.otherPrograms": "Still running: {programs}. The save test did not start, because two programs driving the same Corsair device can leave it unable to click or type. Quit it completely, also from the tray, then start the test again. The rest of the report works as it is.",
   "settings.wizard.save.why.readOnly": "PeriHub only reads it on this connection.",
   "settings.wizard.save.why.notOpened": "PeriHub could not open it.",
   "settings.wizard.save.why.bluetooth": "PeriHub only reads it over Bluetooth.",

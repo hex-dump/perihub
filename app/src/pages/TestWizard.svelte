@@ -114,6 +114,8 @@
   let saveSteps = $state<TestStep[]>([]);
   let waiting = $state<Waiting>(null);
   let saveResult = $state<SaveTestResult | null>(null);
+  /** Programs that drive the same device, found when the save test was about to start: it did not. */
+  let otherPrograms = $state<string[]>([]);
   let testing = $state(false);
   /** A question of the save test about what the lights show, waiting for the tester. */
   let asking = $state<{ question: "colour" | "back"; resolve: (a: Answer) => void } | null>(null);
@@ -300,6 +302,7 @@
       recordingDevice = null;
       saveSteps = [];
       saveResult = null;
+      otherPrograms = [];
       copied = opened = false;
     }
   }
@@ -325,9 +328,12 @@
     };
     control = ctl;
     testing = true;
-    saveResult = null;
     error = null;
     try {
+      // The core refuses the lighting while iCUE or the like runs: said before the test, not as a failed one (issue #501).
+      otherPrograms = plan.family === "corsair" ? await api.corsairOtherPrograms().catch(() => []) : [];
+      if (otherPrograms.length > 0) return;
+      saveResult = null;
       saveResult = await runSaveTest(plan, api, { ...saveOptions }, ctl);
     } catch (e) {
       error = errorText(e);
@@ -588,6 +594,11 @@
     <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "save" && plan}
+  {#snippet quitOthers()}
+    {#if otherPrograms.length > 0}
+      <div class="notice warn" role="alert">{t("settings.wizard.save.otherPrograms", { programs: otherPrograms.join(", ") })}</div>
+    {/if}
+  {/snippet}
   {#if saveSteps.length === 0 && !saveResult}
     <p class="lead">{t("settings.wizard.save.lead", { name: deviceName })}</p>
     <div class="card col">
@@ -625,6 +636,7 @@
     {#if readOnly.on}
       <div class="notice warn" role="alert">{t("settings.wizard.save.readOnlyMode")}</div>
     {/if}
+    {@render quitOthers()}
     <div class="row nav">
       <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
       <button type="button" onclick={() => move(1)}>{t("settings.wizard.save.skip")}</button>
@@ -674,6 +686,7 @@
             : t("settings.wizard.save.done", { name: deviceName })}
       </div>
     {/if}
+    {@render quitOthers()}
     <div class="row nav">
       <button type="button" disabled={testing} onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
       {#if saveResult}
