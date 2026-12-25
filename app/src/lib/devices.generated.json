@@ -1287,7 +1287,7 @@
         {
           "name": "Basilisk V3",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "DeathAdder V2 X HyperSpeed",

@@ -630,7 +630,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-<!-- generated: count razer -->103<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->5<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
+<!-- generated: count razer -->103<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->6<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -718,7 +718,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | Viper 8KHz | `1532:0091` | interface 0 | 🧪 Experimental | DPI up to 20000, polling rate; brightness of logo |
 | Naga X | `1532:0096` | interface 3 | 🧪 Experimental | DPI up to 18000, polling rate; brightness of scroll wheel and left side; one colour, not saved |
 | DeathAdder Essential (2021) | `1532:0098` | interface 0 | ✅ Supported | DPI up to 6400, polling rate; brightness of logo |
-| Basilisk V3 | `1532:0099` | interface 3 | 🧪 Experimental | DPI up to 26000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
+| Basilisk V3 | `1532:0099` | interface 3 | ✅ Supported | DPI up to 26000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | DeathAdder V2 X HyperSpeed | `1532:009c` | interface 0 | 🧪 Experimental | DPI up to 14000, polling rate |
 | Viper Mini SE (Wired) | `1532:009e` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | DeathAdder V2 Lite | `1532:00a1` | interface 0 | 🧪 Experimental | DPI up to 8500, polling rate; brightness of logo; one colour, not saved |
