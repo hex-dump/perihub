@@ -103,7 +103,7 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::CorsairLegacy(_) => "k55-rgb",
         Protocol::CorsairLegacyMouse(_) => "scimitar-rgb",
         Protocol::LogitechG213 => "g213",
-        Protocol::LogitechProKda => "logitech-pro-kda",
+        Protocol::LogitechProKda(_) => "logitech-pro-kda",
         Protocol::LogitechG600 => "g600",
         Protocol::LogitechHidpp10(_) => "logitech-hidpp10",
         Protocol::Roccat(_) => "roccat",

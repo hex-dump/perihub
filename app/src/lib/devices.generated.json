@@ -405,11 +405,6 @@
           "level": "experimental"
         },
         {
-          "name": "G910",
-          "kind": "keyboard",
-          "level": "read_only"
-        },
-        {
           "name": "G512",
           "kind": "keyboard",
           "level": "read_only"
@@ -501,6 +496,11 @@
         },
         {
           "name": "PRO K/DA",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
+          "name": "G910",
           "kind": "keyboard",
           "level": "experimental"
         }

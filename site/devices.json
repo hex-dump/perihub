@@ -640,7 +640,7 @@
       "brand": "Logitech",
       "name": "G515 LS TKL",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/logitech-g515-ls-tkl.html",
       "usb_ids": [
         "046d:b390"
@@ -662,20 +662,6 @@
       "linux": {
         "kind": "interface",
         "interface": 2
-      }
-    },
-    {
-      "family": "logitech-direct",
-      "brand": "Logitech",
-      "name": "G910",
-      "kind": "keyboard",
-      "level": "read_only",
-      "page": "devices/logitech-g910.html",
-      "usb_ids": [
-        "046d:c335"
-      ],
-      "linux": {
-        "kind": "closed"
       }
     },
     {
@@ -6242,6 +6228,20 @@
       "page": "devices/logitech-pro-k-da.html",
       "usb_ids": [
         "046d:c339"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "logitech-pro-kda",
+      "brand": "Logitech",
+      "name": "G910",
+      "kind": "keyboard",
+      "level": "experimental",
+      "page": "devices/logitech-g910.html",
+      "usb_ids": [
+        "046d:c335"
       ],
       "linux": {
         "kind": "closed"

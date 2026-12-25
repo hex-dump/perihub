@@ -277,7 +277,7 @@ fn hidpp_keyboard_collection<'a>(
                 Protocol::LogitechG213 => {
                     long && peripheral::logitech_g213::is_command_collection(d.usage_page(), d.usage())
                 }
-                Protocol::LogitechProKda => {
+                Protocol::LogitechProKda(_) => {
                     peripheral::logitech_pro_kda::is_collection(d.usage_page(), d.usage(), long)
                 }
                 _ => false,
@@ -2190,7 +2190,7 @@ impl Manager {
         // The G213 and the PRO K/DA are opened by their collection of HID++ long reports, and not at all where there
         // is none.
         found.retain_mut(|(d, model)| {
-            if !matches!(model.protocol, Protocol::LogitechG213 | Protocol::LogitechProKda) {
+            if !matches!(model.protocol, Protocol::LogitechG213 | Protocol::LogitechProKda(_)) {
                 return true;
             }
             match hidpp_keyboard_collection(&devices, d, model, true) {
@@ -2300,7 +2300,7 @@ impl Manager {
                         hidpp10_collection(&devices, &device, 1).filter(|d| d.path() != device.path())
                     }
                     // Its colours per key go out as very long reports, on a collection of their own on Windows.
-                    Protocol::LogitechProKda => {
+                    Protocol::LogitechProKda(_) => {
                         hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
                     }
                     // It answers on its first interface, not on the one it is asked on.

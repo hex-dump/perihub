@@ -6464,13 +6464,13 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         },
         {
@@ -7153,9 +7153,9 @@
       "full_name": "Logitech G910",
       "aliases": [],
       "kind": "keyboard",
-      "family": "logitech-direct",
+      "family": "logitech-pro-kda",
       "page": "devices/logitech-g910.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c335"
       ],
@@ -7171,13 +7171,13 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]

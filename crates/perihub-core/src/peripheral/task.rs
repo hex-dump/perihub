@@ -79,6 +79,11 @@ pub trait Driver: Send {
     fn stored_at_once(&self, _from: &Settings, _to: &Settings) -> Option<String> {
         None
     }
+    /// Why the change from `from` to `to` cannot be saved to the memory, on a device that saves only some of its settings:
+    /// nothing is sent then. `None`: it can.
+    fn cannot_save(&self, _from: &Settings, _to: &Settings) -> Option<String> {
+        None
+    }
     /// The settings the device will read back for `wanted`, where the page's values do not map one to
     /// one onto the device's (a colour the device keeps as hue and saturation).
     fn normalize(&self, wanted: &Settings) -> Settings {
@@ -122,7 +127,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
         Protocol::SinowealthKeyboard => Box::new(sinowealth_keyboard::SinowealthKeyboard::new()),
         Protocol::Qmk(params) => Box::new(qmk::Qmk::new(params)),
         Protocol::LogitechG213 => Box::new(logitech_g213::G213::new()),
-        Protocol::LogitechProKda => Box::new(logitech_pro_kda::ProKda::new()),
+        Protocol::LogitechProKda(board) => Box::new(logitech_pro_kda::ProKda::new(board)),
         Protocol::LogitechG600 => Box::new(logitech_g600::G600::new()),
         Protocol::LogitechHidpp10(params) => Box::new(logitech_hidpp10::Hidpp10::new(params)),
         Protocol::Roccat(params) => Box::new(roccat::Roccat::new(params)),
@@ -648,6 +653,9 @@ impl PeripheralTask {
             return Err(Error::Invalid(format!(
                 "{what} is stored in the device's memory as soon as it is sent: use Save to memory, which asks for the No warranty box first"
             )));
+        }
+        if save && let Some(why) = self.driver.cannot_save(&before, wanted) {
+            return Err(Error::Invalid(why));
         }
         // Undoing a save puts back what the memory held, not what a kept Apply left in RAM.
         // The profile's own: the device may have been switched to it since PeriHub connected (ASUS).
