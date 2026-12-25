@@ -25,8 +25,12 @@
     return [...rates].sort((a, b) => a - b);
   });
   const MAX_LEVELS = 5;
+  // Profile format 10 (issue #490): apply_format10 refuses another number of levels, and saves one rate for both connections.
+  const format10 = $derived(info.onboard.profile_format === 10 && info.writable);
 
   const snap = (value: number) => {
+    // Values that are not evenly spaced come as a list: the nearest one.
+    if (caps.list.length) return caps.list.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best));
     const step = caps.step || 1;
     const snapped = Math.round((value - caps.min) / step) * step + caps.min;
     return Math.min(caps.max, Math.max(caps.min, snapped));
@@ -65,7 +69,7 @@
   <section class="section">
     <div class="section-head">
       <h2><Term term="dpi">{t("mouse.perf.dpiLevels")}</Term></h2>
-      <span class="muted small mono">{t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step })}</span>
+      <span class="muted small mono">{caps.step ? t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step }) : `${caps.min}–${caps.max} DPI`}</span>
     </div>
     <p class="muted small section-desc">
       {t("mouse.perf.desc")}
@@ -107,13 +111,16 @@
             onchange={() => (settings.default_dpi_index = i)} />
           <input class="center" type="radio" name="shift-dpi" checked={settings.shift_dpi_index === i}
             disabled={!info.onboard.has_dpi_shift} onchange={() => (settings.shift_dpi_index = i)} />
-          <button class="ghost" disabled={settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
+          <button class="ghost" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(i)} aria-label={t("mouse.perf.remove")}>✕</button>
         </div>
       {/each}
     </div>
     <div class="add-row">
-      <button disabled={settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
+      <button disabled={format10 || settings.dpi_levels.length >= MAX_LEVELS} onclick={addLevel}>{t("mouse.perf.add")}</button>
     </div>
+    {#if format10}
+      <p class="muted small" data-testid="levels-fixed">{t("mouse.perf.levelsFixed")}</p>
+    {/if}
   </section>
 
   <section class="section">
@@ -124,6 +131,9 @@
     <p class="muted small section-desc">{t("mouse.perf.pollingRec")}</p>
     {#if typeof info.bluetooth === "number"}
       <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
+    {/if}
+    {#if format10}
+      <p class="muted small" data-testid="polling-both">{t("mouse.perf.pollingBoth")}</p>
     {/if}
     {#if rateOptions.length > 0}
       <div class="segmented mono">

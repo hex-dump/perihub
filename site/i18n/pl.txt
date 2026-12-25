@@ -731,8 +731,8 @@ Mysz po myszy: co nadal działa bez LGS, a czego PeriHub nie rusza: <a href="%%R
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Co zostaje w myszy, gdy nie ma już G HUB, i jak PeriHub do niej zapisuje: <a href="%%ROOT%%logitech-onboard-memory.html">pamięć wbudowana myszy Logitech bez G HUB</a> (po angielsku).
 
-@1adea279 A format already tested on another mouse
-Format już przetestowany na innej myszy liczy się jako obsługiwany, tak jak format 5 myszy G502 X PLUS. Format, który PeriHub umie zapisywać, ale którego nikt nie wypróbował, jest eksperymentalny, a nowsze formaty pozostają tylko do odczytu.
+@bb37542e A format already tested on another mouse
+Format już przetestowany na innej myszy liczy się jako obsługiwany, tak jak format 5 myszy G502 X PLUS. Format, który PeriHub umie zapisywać, ale którego nikt nie wypróbował, jest eksperymentalny, a pozostałe formaty pozostają tylko do odczytu.
 
 @929a28d2 Guides
 Poradniki

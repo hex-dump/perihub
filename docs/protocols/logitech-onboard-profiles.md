@@ -72,7 +72,8 @@ on a real mouse. In particular, PeriHub has never met a mouse without a profile 
 - Sector sizes seen: 256 (G502 HERO, U1 27.03), 255 (G502 HERO, U1 74.00, #20; G502 X Wireless,
   #15). A 255-byte sector is written as 16 blocks, the last one carrying 15 bytes.
 - Profile formats seen: 1 (G502 Proteus Core, issue #159), 2 (G502 HERO), 3 (G502 X Wireless), 4 (G903 HERO, issues
-  #22 and #115), 5 (G502 X PLUS, issue #149). libratbag and Solaar read and write formats 1 to 5 with one layout.
+  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 10 (G502 X PLUS and G502 X Wireless with newer
+  firmware, issues #490 and #125). libratbag and Solaar read and write formats 1 to 5 with one layout.
 
 ## The profile list
 
@@ -249,6 +250,90 @@ list, profile 1 and factory profile 1 byte for byte, and the tester wrote what p
 unplugging and switching back to the LIGHTSPEED receiver. Profile format 5 in 255-byte sectors is now in
 `confirmed::MEMORY` (**supported** with the USB cable, **experimental** through a LIGHTSPEED receiver). The two
 `0x0F` LED blocks of this mouse are not tied to its one `0x8071` zone, so a save leaves them as they are.
+
+## Profile format 10 (newer firmware of the G502 X PLUS and G502 X Wireless)
+
+Written as an **experimental** feature with the USB cable, in 255-byte sectors only; read-only through a receiver.
+It has the layout of format 5, with a Y axis for the DPI levels and a polling rate for each connection in bytes that
+format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. **Nobody has saved
+to this format with PeriHub yet.**
+
+### What was observed
+
+- The G502 X PLUS of issue [#490](https://github.com/hex-dump/perihub/issues/490) (`046d:c095`, `4099` through its
+  receiver, firmware MPM 27.01.0022, PeriHub 0.18.0 on Windows) reports memory model 1, **profile format 10**, macro
+  format 1, 5 profiles of which 2 are factory profiles, 11 buttons and 16 sectors of 255 bytes. The G502 X PLUS of
+  issue [#358](https://github.com/hex-dump/perihub/issues/358), with the same firmware, reports the same.
+- Factory profile 1 (sector `0x0101`) is the same on both, and all its 255 bytes are those of the format 5 mouse of
+  issue #149 (`crates/perihub-core/tests/g502x_plus_format10.rs`): on that mouse, profile 1 was the factory one with
+  its CRC.
+- Both profile lists (sector 0) are all `FF` in these reports: nothing was saved to these mice, which used their factory
+  profiles.
+- The owner of the mouse of issue #490 then saved profile 1 with Logitech's Onboard Memory Manager 2.7.4428 and sent a
+  second report, with the cable (`logitech-g502-x-plus-format10.json`). Set there: DPI 400, 850, 1250, 2600 and 4800 with
+  X and Y linked, 250 Hz wired, 500 Hz wireless, button 7 as a middle click. Next to factory profile 1, the saved one has:
+
+  | Bytes | Saved | Factory | What it is |
+  |---|---|---|---|
+  | 0 | `01` | `01` | the polling interval of formats 1 to 5: not changed by the tool |
+  | 3–12 | `90 01 52 03 E2 04 28 0A C0 12` | 800 to 3200 | the X axis of the five DPI levels, little-endian |
+  | 20 | `02` | `FF` | the polling rate through the receiver, as a `0x8061` index (500 Hz) |
+  | 21 | `01` | `FF` | the polling rate with the cable, as a `0x8061` index (250 Hz) |
+  | 56–59 | `80 01 00 04` | `90 01 00 00` | button 7 |
+  | 86–95 | `90 01 52 03 E2 04 28 0A C0 12` | `FF` | the Y axis of the five DPI levels, little-endian |
+  | 253–254 | `7A 9A` | `FF FF` | the CRC of the other formats |
+
+  The last two bytes of the special functions (`90 xx`) went from `00 00` to `FF FF`. Nothing else changed. The Y axis is
+  in the last button slots, which leaves 13 of the 16 to buttons.
+- With that profile the mouse says it runs at 250 Hz on its cable (`0x8061` function 2, index 1) while byte 0 is still 1,
+  and gives 1250 as the default DPI of both axes. With its factory profile the default of the Y axis was 65535 (`FF FF`).
+- The profile list the tool wrote has one entry, `00 01 01 00`, then `FF`, and a valid CRC (`99 1B`).
+- The tool calls the lighting effect `0x0F` "Pulsar Point".
+- The G502 X Wireless of issue [#125](https://github.com/hex-dump/perihub/issues/125) (`046d:c098` with its cable,
+  firmware MPM 30.01.0019, format 10, 255 bytes) has a list of its own:
+  `00 01 01 FF`, `00 02 00 FF` … `00 05 00 FF`, then `FF`, with the CRC of the other formats in bytes 253 and
+  254 (`40 37`). Its report does not hold the profiles.
+- The DPI goes from 100 to 44000, with the same values on both axes (`0x2202`; 957 of them, not evenly spaced), and
+  the mouse has neither `0x2201` nor `0x8060`: its rates come from `0x8061` (125 to 1000 Hz on both connections).
+
+### What the sources say
+
+- **libratbag** refuses format 10 (it takes 1 to 5) and says nothing about it.
+- **Solaar** refuses every format above 5. Its issue [#3394](https://github.com/pwr-Solaar/Solaar/issues/3394) and the
+  open pull request [#3395](https://github.com/pwr-Solaar/Solaar/pull/3395), about a G502 X Wireless with the firmware
+  of issue #125, say that format 10 has the 255-byte layout of formats 1 to 5. The author read both **factory** profiles
+  of a real mouse with it; no save is reported. Factory profile 2 there has two slots in use after the 11 buttons the
+  mouse counts, and two more in the G-shift layer.
+
+### What was not observed
+
+A sector written by PeriHub, 256-byte sectors, what the `0x10` lighting blocks mean, a profile with fewer than five DPI
+levels (so what goes in the Y axis of a level that is not used), and the mouse running at the rate of byte 20: that this
+byte is the receiver's comes from the value set in the tool. Byte 0 is 1 in every profile seen, which fits the
+milliseconds of the other formats on a mouse that ran at 1000 Hz with its factory profile.
+
+### What PeriHub does with it
+
+- The format decides, not the model: any mouse that reports format 10 in 255-byte sectors is experimental with its
+  cable. That includes the G502 X Wireless, which was tested as a whole with format 3 (`support` in `mouse.rs`): it
+  gets the undo and the lighting block check too, and is not taken back from software control by itself. Format 10 in
+  256-byte sectors is only read (`writable_memory`).
+- **A mouse nothing was saved to is not written at all**, as with every untested format: PeriHub could not put the
+  blank list back, so the save is refused and says to save a profile once with Logitech G HUB or Onboard Memory
+  Manager. The mouse of issue #358 was in this state, and that of issue #490 before its owner did so.
+- A save writes the fields of format 5 and the CRC. The two lighting blocks (`0x0F`), the alternate ones (`0x10`),
+  byte 252 and the slots past the mouse's buttons keep their bytes.
+- A DPI level must be one of the values of `0x2202`, or one the profile already holds; 44000 (`E0 AB`) fits the two
+  bytes of a level. There is no DPI preview without `0x2201`.
+- The page shows the X axis. A level that is changed is saved on both axes, and one left alone keeps its Y, also when it is
+  not the same. A change of any level also gives a Y to the levels that have none, so a blank Y axis is written whole, as
+  Logitech's tool does.
+- The number of DPI levels cannot be changed: the save is refused before anything is written.
+- The page shows the polling rate of the connection the mouse is on, or byte 0 if that one is blank. A new rate is saved
+  for both connections, since the page has one choice; otherwise both stay as they are. Byte 0 is never changed. The rates
+  offered are those of `0x8061` that both connections have, in milliseconds.
+- When it opens such a mouse PeriHub also reads profile 1 (if the mouse has a list) and factory profile 1, so that a
+  test report shows them.
 
 ## Profile format 1 (the G502 Proteus Core)
 

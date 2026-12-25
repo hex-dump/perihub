@@ -4,6 +4,17 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Added
+- **Logitech mice with profile format 10, such as a G502 X PLUS or G502 X Wireless with newer firmware: saving as an experimental feature, with the USB cable only** ([#490](https://github.com/hex-dump/perihub/issues/490), [#125](https://github.com/hex-dump/perihub/issues/125), [#358](https://github.com/hex-dump/perihub/issues/358)): PeriHub could only read them. Their profiles have the layout of format 5, plus a Y axis for each DPI level and a polling rate for each connection, as a profile saved with Logitech's Onboard Memory Manager showed. A DPI level you change is saved on both axes, and a new polling rate for the cable and the receiver; the number of DPI levels cannot be changed yet. PeriHub writes them in 255-byte sectors, with the **No warranty** box, a backup, every write read back and the 15-second undo. **Nobody has tried a save with PeriHub yet.** Through the LIGHTSPEED receiver these mice stay read-only until a tester confirms it with the cable. **If nothing was ever saved to the mouse** (its page says so), PeriHub does not save to it: it could not undo that first save. Save a profile once with Logitech G HUB or Onboard Memory Manager, then PeriHub can. See `docs/protocols/logitech-onboard-profiles.md`.
+
+### Changed
+- On a Logitech mouse whose DPI values are not evenly spaced, a level takes the nearest value the mouse offers, and a save with any other new value is refused ([#490](https://github.com/hex-dump/perihub/issues/490)).
+
+### Fixed
+- A Logitech mouse that gives its polling rates only through the newer HID++ feature (`0x8061`) can have its profiles saved, when their format is one PeriHub writes: every save was refused because no rate was known ([#490](https://github.com/hex-dump/perihub/issues/490)).
+
 ## 0.18.1 — 2026-12-24
 
 PeriHub 0.18.1 fixes the save test of Test my device, which could leave its test value in a Logitech mouse when the mouse came back through its receiver during the test. It adds the Corsair K70 RGB MK.2 and the Logitech G515 LS TKL over Bluetooth, both read-only, gives the Redragon K708 Pro its own name, modes, brightness steps and speed, and no longer reports unreadable lighting on a G Pro X Superlight with older firmware. The Corsair K55 RGB is now looked for on the right interface.

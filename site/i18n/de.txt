@@ -731,8 +731,8 @@ Maus für Maus, was ohne LGS noch funktioniert und was PeriHub nicht anrührt: <
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Was die Maus behält, wenn G HUB weg ist, und wie PeriHub darin speichert: <a href="%%ROOT%%logitech-onboard-memory.html">Logitech-Onboard-Speicher ohne G HUB</a> (auf Englisch).
 
-@1adea279 A format already tested on another mouse
-Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und neuere Formate bleiben nur lesend.
+@bb37542e A format already tested on another mouse
+Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und die übrigen Formate bleiben nur lesend.
 
 @929a28d2 Guides
 Ratgeber

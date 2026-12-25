@@ -1111,3 +1111,33 @@ describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #
     expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ report_rate_ms: 1, dpi_levels: [850, 1600] }));
   });
 });
+
+describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
+  it("takes the nearest value the mouse offers and shows the range without a step", async () => {
+    const list = [100, 101, 102, 1000, 1010, 1020, 43800, 44000];
+    await open({ ...info, dpi: { min: 100, max: 44000, step: 0, list } });
+    expect(screen.getByText("100–44000 DPI")).toBeTruthy();
+    const level = screen.getAllByRole("spinbutton")[0] as HTMLInputElement;
+    for (const [typed, taken] of [[1013, 1010], [50000, 44000], [1018, 1020], [20, 100]]) {
+      await fireEvent.change(level, { target: { value: String(typed) } });
+      expect(level.value).toBe(String(taken));
+    }
+  });
+});
+
+describe("Profile format 10 (issue #490)", () => {
+  it("keeps the number of DPI levels and says that a rate is saved for both connections", async () => {
+    await open({ ...info, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(true);
+    for (const remove of screen.getAllByLabelText("Remove level")) expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("levels-fixed")).toBeTruthy();
+    expect(screen.getByTestId("polling-both")).toBeTruthy();
+  });
+
+  it("leaves the other formats as they are", async () => {
+    await open(info);
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("levels-fixed")).toBeNull();
+    expect(screen.queryByTestId("polling-both")).toBeNull();
+  });
+});

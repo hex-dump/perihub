@@ -731,8 +731,8 @@ Ratón por ratón, qué sigue funcionando sin LGS y qué deja PeriHub sin tocar:
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Qué conserva el ratón cuando G HUB ya no está y cómo guarda PeriHub en él: <a href="%%ROOT%%logitech-onboard-memory.html">la memoria integrada de los ratones Logitech sin G HUB</a> (en inglés).
 
-@1adea279 A format already tested on another mouse
-Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado es experimental, y los formatos más nuevos siguen siendo de solo lectura.
+@bb37542e A format already tested on another mouse
+Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado es experimental, y los demás formatos siguen siendo de solo lectura.
 
 @929a28d2 Guides
 Guías
