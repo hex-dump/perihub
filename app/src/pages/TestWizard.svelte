@@ -645,7 +645,7 @@
     </div>
     {#if waiting?.kind === "unplug" || waiting?.kind === "plug"}
       <div class="notice warn row wait" role="status">
-        <span class="grow">{waiting.kind === "unplug" ? t("settings.wizard.save.unplug", { name: deviceName }) : t("settings.wizard.save.plug")}</span>
+        <span class="grow">{waiting.kind === "unplug" ? t("settings.wizard.save.unplug", { name: deviceName }) : waiting.cable ? t("settings.wizard.save.plugCable", { name: deviceName }) : t("settings.wizard.save.plug")}</span>
         <button type="button" class="tiny" onclick={skipCheck}>{t("settings.wizard.save.skipCheck")}</button>
       </div>
     {:else if waiting?.kind === "undo"}
@@ -666,8 +666,12 @@
       </div>
     {/if}
     {#if saveResult}
-      <div class="notice" class:ok={!testFailed} class:warn={testFailed}>
-        {testFailed ? t("settings.wizard.save.doneProblem") : t("settings.wizard.save.done", { name: deviceName })}
+      <div class="notice" class:ok={!testFailed && !saveResult.waitsForCable} class:warn={testFailed || saveResult.waitsForCable} role="status">
+        {saveResult.waitsForCable
+          ? t("settings.wizard.save.waitsForCable", { name: deviceName })
+          : testFailed
+            ? t("settings.wizard.save.doneProblem")
+            : t("settings.wizard.save.done", { name: deviceName })}
       </div>
     {/if}
     <div class="row nav">
