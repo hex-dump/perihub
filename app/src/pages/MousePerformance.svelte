@@ -68,16 +68,19 @@
 </script>
 
 <section>
-  <h2><Term term="dpi">DPI</Term></h2>
+  <div class="head">
+    <h2><Term term="dpi">DPI</Term></h2>
+    <span class="muted small">{caps.step ? t("mouse.perf.range", { min: caps.min, max: caps.max, step: caps.step }) : `${caps.min}–${caps.max} DPI`}</span>
+  </div>
   <div class="levels">
     {#each settings.dpi_levels as dpi, i (i)}
       <button class="level mono" class:on={i === shown} aria-pressed={i === shown} onclick={() => (picked = i)}>
         {dpi}
-        <span>{i === settings.default_dpi_index ? "●" : i === settings.shift_dpi_index && info.onboard.has_dpi_shift ? "◎" : ""}</span>
+        {#if activeLevel !== null}<span>{i === activeLevel ? t("mouse.perf.now") : ""}</span>{/if}
       </button>
     {/each}
     {#if !format10 && settings.dpi_levels.length < MAX_LEVELS}
-      <button class="level" onclick={addLevel} aria-label={t("mouse.perf.add")} title={t("mouse.perf.add")}>+</button>
+      <button class="level add" onclick={addLevel} aria-label={t("mouse.perf.add")} title={t("mouse.perf.add")}>+</button>
     {/if}
   </div>
   <div class="tune">
@@ -85,19 +88,24 @@
       oninput={(e) => setLevel(shown, fromSlider(Number((e.target as HTMLInputElement).value)))} />
     <input type="number" class="mono" aria-label="DPI" min={caps.min} max={caps.max} step={caps.step || 1} value={settings.dpi_levels[shown]}
       onchange={(e) => setLevel(shown, Number((e.target as HTMLInputElement).value))} />
+    <button class="ghost remove" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(shown)} aria-label={t("mouse.perf.remove")} title={t("mouse.perf.remove")}>✕</button>
   </div>
-  <div class="roles small">
-    <label><input type="radio" name="default-dpi" checked={settings.default_dpi_index === shown} onchange={() => (settings.default_dpi_index = shown)} />
-      {t("mouse.perf.default")} <span class="mark">●</span></label>
+  <div class="roles">
+    <label class="field"><span>{t("mouse.perf.default")}</span>
+      <select value={String(settings.default_dpi_index)} onchange={(e) => (settings.default_dpi_index = Number((e.target as HTMLSelectElement).value))}>
+        {#each settings.dpi_levels as dpi, i (i)}<option value={String(i)}>{dpi}</option>{/each}
+      </select></label>
     {#if info.onboard.has_dpi_shift}
-      <label><input type="radio" name="shift-dpi" checked={settings.shift_dpi_index === shown} onchange={() => (settings.shift_dpi_index = shown)} />
-        {t("mouse.perf.sniper")} <span class="mark">◎</span></label>
+      <label class="field"><span><Term term="sniper">{t("mouse.perf.sniper")}</Term></span>
+        <select value={String(settings.shift_dpi_index)} onchange={(e) => (settings.shift_dpi_index = Number((e.target as HTMLSelectElement).value))}>
+          {#each settings.dpi_levels as dpi, i (i)}<option value={String(i)}>{dpi}</option>{/each}
+        </select></label>
     {/if}
-    <button class="ghost" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(shown)} aria-label={t("mouse.perf.remove")} title={t("mouse.perf.remove")}>✕</button>
   </div>
   {#if format10}
     <p class="muted small" data-testid="levels-fixed">{t("mouse.perf.levelsFixed")}</p>
   {/if}
+  <p class="muted small desc">{t("mouse.perf.desc")}</p>
 </section>
 <section>
   <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
@@ -126,17 +134,20 @@
 <style>
   .mono { font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
   .levels { display: flex; gap: 4px; }
-  .level { flex: 1; min-width: 0; padding: 7px 0 3px; font-size: 13px; line-height: 1.2; }
-  .level span { display: block; height: 14px; font-size: 10px; color: var(--accent-2); }
-  .level.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
-  .level.on span { color: inherit; }
-  .tune { display: flex; align-items: center; gap: 12px; }
-  .tune input[type="range"] { flex: 1; min-width: 0; }
-  .tune input[type="number"] { width: 84px; text-align: right; }
-  .roles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-  .roles label { display: flex; align-items: center; gap: 6px; }
-  .roles .ghost { margin-left: auto; padding: 3px 8px; }
-  .mark { color: var(--accent-2); font-size: 10px; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+  .level { flex: 1; min-width: 0; min-height: 42px; padding: 3px 0; font-size: 13px; line-height: 1.2; }
+  .level span { display: block; height: 15px; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 400; color: var(--muted); overflow: hidden; }
+  .level.on { background: var(--selection); border-color: var(--accent); color: var(--accent-2); font-weight: 700; }
+  .add { font-size: 16px; }
+  .tune { display: flex; align-items: center; gap: 10px; }
+  .tune input[type="range"] { flex: 1; min-width: 0; height: 24px; }
+  .tune input[type="number"] { width: 78px; text-align: right; }
+  .tune .remove { padding: 5px 8px; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .roles .field { gap: 3px; min-width: 0; }
+  .desc { margin: 0; }
+  /* At the default height the explanation would push the polling rate out of sight: the words above have it as a tip. */
+  @media (max-height: 880px) { .desc { display: none; } }
   .segmented { align-self: stretch; }
   .segmented button { flex: 1; padding-inline: 4px; }
 </style>

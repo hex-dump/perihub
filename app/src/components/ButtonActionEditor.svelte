@@ -92,7 +92,7 @@
 </script>
 
 <div class="row wrap editor">
-  <select bind:this={kindSelect} value={soft ? "software" : action.type} onchange={(e) => changeKind(value(e) as Kind)}>
+  <select bind:this={kindSelect} aria-label={name} value={soft ? "software" : action.type} onchange={(e) => changeKind(value(e) as Kind)}>
     {#if action.type === "raw"}<option value="raw" disabled>{t("mouse.action.custom")}</option>{/if}
     {#each KINDS as k (k.kind)}
       <option value={k.kind}>{k.label}</option>
@@ -103,7 +103,7 @@
     <span class="small summary">{t("mouse.action.sends", { summary: softSummary(soft), key: keyLabel(soft.key) })}</span>
     <button onclick={() => soft && (editingSoft = JSON.parse(JSON.stringify(soft)))}>{t("mouse.action.edit")}</button>
   {:else if action.type === "mouse"}
-    <select value={String(action.button)} onchange={(e) => onchange({ type: "mouse", button: Number(value(e)) })}>
+    <select aria-label="{name}: {KINDS.find((k) => k.kind === action.type)?.label}" value={String(action.button)} onchange={(e) => onchange({ type: "mouse", button: Number(value(e)) })}>
       {#each MOUSE_CLICKS as click (click.button)}
         <option value={String(click.button)}>{click.label}</option>
       {/each}
@@ -117,13 +117,13 @@
       </label>
     {/each}
     <span class="muted">+</span>
-    <select value={String(action.key)} onchange={(e) => action.type === "key" && onchange({ ...action, key: Number(value(e)) })}>
+    <select aria-label="{name}: {KINDS.find((k) => k.kind === action.type)?.label}" value={String(action.key)} onchange={(e) => action.type === "key" && onchange({ ...action, key: Number(value(e)) })}>
       {#each keys as key (key.usage)}
         <option value={String(key.usage)}>{keyLabel(key.usage)}</option>
       {/each}
     </select>
   {:else if action.type === "consumer"}
-    <select value={String(action.usage)} onchange={(e) => onchange({ type: "consumer", usage: Number(value(e)) })}>
+    <select aria-label="{name}: {KINDS.find((k) => k.kind === action.type)?.label}" value={String(action.usage)} onchange={(e) => onchange({ type: "consumer", usage: Number(value(e)) })}>
       {#if !CONSUMER_KEYS.some((c) => action.type === "consumer" && c.usage === action.usage)}
         <option value={String(action.usage)}>{t("mouse.action.code", { code: action.usage.toString(16) })}</option>
       {/if}
@@ -132,7 +132,7 @@
       {/each}
     </select>
   {:else if action.type === "special"}
-    <select value={action.function} onchange={(e) => onchange({ type: "special", function: value(e) as never })}>
+    <select aria-label="{name}: {KINDS.find((k) => k.kind === action.type)?.label}" value={action.function} onchange={(e) => onchange({ type: "special", function: value(e) as never })}>
       {#each SPECIAL_FUNCTIONS as f (f.value)}
         <option value={f.value}>{f.label}</option>
       {/each}

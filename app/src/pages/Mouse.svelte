@@ -579,7 +579,7 @@
 {/if}
 
 {#if info && mouse && draft}
-  <div class="profiles" role="group" aria-label={t("mouse.page.profilesLabel")}>
+  {#if mouse.profiles.length > 1}<div class="profiles" role="group" aria-label={t("mouse.page.profilesLabel")}>
     {#each mouse.profiles as profile (profile.number)}
       {@const active = profile.number === mouse.active_profile}
       {@const customName = profileName(deviceKey, profile.number)}
@@ -588,16 +588,16 @@
         <strong title={customName}>{customName || t("mouse.page.profileN", { n: profile.number })}</strong>
         <span class="marks">
           {#if active}<Status kind="ok" label={t("mouse.page.onMouse")} title={t("mouse.page.activeTitle")} />{/if}
-          {#if editable && profile.number === selected}<span class="editing">
-            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.7-3L10.500 3.200l2.300 2.300L6 12.300z" /></svg>{t("mouse.page.editing")}</span>{/if}
           {#if drafts[profile.number]}<span class="unsaved">{t("mouse.page.unsaved")}</span>{/if}
         </span>
       </button>
     {/each}
-  </div>
+  </div>{/if}
 
   {@const current = mouse.profiles.find((p) => p.number === selected)!}
   <div class="profile-bar">
+    {#if editable}<label class="editing" for="profile-custom-name">
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.7-3L10.500 3.200l2.300 2.300L6 12.300z" /></svg>{t("mouse.page.editing")}</label>{/if}
     <input id="profile-custom-name" type="text" aria-label={t("mouse.page.nameAria", { n: selected })} title={t("mouse.page.nameNote")}
       placeholder={t("mouse.page.profileN", { n: selected })} maxlength={MAX_PROFILE_NAME_LENGTH} value={selectedCustomName} disabled={!!busy}
       oninput={(e) => setProfileName(deviceKey, selected, (e.target as HTMLInputElement).value)} />
@@ -607,6 +607,10 @@
         onchange={(e) => toggleEnabled(selected, e.target as HTMLInputElement)} />
       {t("mouse.page.enabled")}
     </label>
+    {#if mouse.profiles.length === 1}
+      <Status kind="ok" label={t("mouse.page.onMouse")} title={t("mouse.page.activeTitle")} />
+      {#if drafts[selected]}<span class="unsaved">{t("mouse.page.unsaved")}</span>{/if}
+    {/if}
     <div class="grow"></div>
     {#if selected !== mouse.active_profile}
       <button disabled={!!busy || !current.enabled || !editable} onclick={() => activate(selected)}>{t("mouse.page.makeActive")}</button>
@@ -680,10 +684,10 @@
     gap: 4px;
   }
 
-  .profiles { display: flex; gap: 6px; }
+  .profiles { display: flex; flex-wrap: wrap; gap: 6px; }
 
   .profile {
-    flex: 1 1 0;
+    flex: 1 1 120px;
     min-width: 0;
     display: flex;
     flex-wrap: wrap;
@@ -721,8 +725,8 @@
   .mouse-workspace { padding: 8px 0 16px; flex: 1 0 auto; }
 
   .sub-pane {
+    margin-top: 16px;
     padding-top: 20px;
-    margin-top: 8px;
     border-top: 1px solid var(--line);
     display: flex;
     flex-direction: column;

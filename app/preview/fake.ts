@@ -541,7 +541,9 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
   // ?id=c094&model=G%20Pro&buttons=5: another Logitech mouse, for its drawing.
   if (query.get("id")) {
     Object.assign(mouse, { product_id: parseInt(query.get("id")!, 16), model: query.get("model") ?? "Mouse", led_zones: [] });
-    for (const p of profiles) p.settings.buttons.length = p.settings.gshift_buttons.length = Number(query.get("buttons") ?? 11);
+    const n = Number(query.get("buttons") ?? 11);
+    const fill = (b: unknown[]) => Array.from({ length: n }, (_, i) => b[i] ?? { type: "disabled" });
+    for (const p of profiles) Object.assign(p.settings, { buttons: fill(p.settings.buttons), gshift_buttons: fill(p.settings.gshift_buttons) });
   }
   if (query.get("mouse") === "g502x") {
     Object.assign(mouse, { product_id: 0xc098, model: "G502 X Wireless", receiver: true, led_zones: [], firmware: [{ kind: 0, name: "MPM", version: "30.00.0014" }] });

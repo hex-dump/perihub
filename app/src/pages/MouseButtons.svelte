@@ -28,6 +28,11 @@
   }
 
   let { info, settings = $bindable(), profiles, profileNumber, macroSpace, readOnly = false, children }: Props = $props();
+  // The drawing takes the height that the window leaves under the profiles and the notices, above the bar that saves.
+  let windowHeight = $state(780);
+  let bench = $state<HTMLElement>();
+  let top = $state(245);
+  const drawingHeight = $derived(Math.round(Math.min(460, Math.max(300, windowHeight - top - 155))));
   let layer = $state<"normal" | "gshift">("normal");
   let keys = $state<KeyInfo[]>([]);
   let soft = $state<SoftMacrosInfo | null>(null);
@@ -37,6 +42,7 @@
   onMount(() => {
     api.keyCatalog()?.then((c) => (keys = c.targets), () => {});
     refreshSoft();
+    if (bench) top = bench.getBoundingClientRect().top;
     // Which macros are running, while the window is in front.
     const timer = setInterval(() => document.hasFocus() && refreshSoft(), 2000);
     return () => clearInterval(timer);
@@ -61,7 +67,7 @@
   let side = $state<HTMLElement>();
   let hovered = $state<number | null>(null);
   // Without a position until the drawing is there.
-  let spots = $state<Spot[]>(untrack(() => place(settings.buttons.map(() => null))));
+  let spots = $state<Spot[]>(untrack(() => place(settings.buttons.map(() => null), undefined, sideButtons(info.product_id))));
   const shown = $derived(Math.min(picked, list.length - 1));
   /** The view follows the picked button, so the one being edited is always in sight. */
   const fromSide = $derived(beside.includes(shown));
@@ -80,8 +86,8 @@
 
   function pick(button: number) {
     picked = button;
-    // In a narrow window the editor is under the drawing, maybe out of sight.
-    side?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+    // In a narrow window the editor is above the drawing, maybe scrolled out of sight.
+    side?.scrollIntoView?.({ block: "nearest" });
   }
 
   function update(i: number, action: ButtonAction) {
@@ -89,6 +95,8 @@
     else settings.gshift_buttons[i] = action;
   }
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 {#snippet labels(side: "left" | "right")}
   <div class="labels {side}">
@@ -99,47 +107,46 @@
         aria-pressed={spot.button === shown} onclick={() => pick(spot.button)}
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
         <strong title={name === action ? action : `${name}: ${action}`}>{action}</strong>
-        <!-- The line to the drawing says which button it is: the name is for the picked one, and for screen readers. -->
-        {#if name !== action}<span class:heard={spot.at && !fromSide && spot.button !== shown} title={name}>{name}</span>{/if}
+        <!-- The line to the drawing says which button it is, and the editor names the picked one: the name is for screen readers. -->
+        {#if name !== action}<span class:heard={spot.at && !fromSide} title={name}>{name}</span>{/if}
       </button>
     {/each}
   </div>
 {/snippet}
 
-<div class="bench">
-  {#if showLayers}
-    <div class="layers">
-      <div class="segmented">
-        <button class:active={layer === "normal"} onclick={() => (layer = "normal")}>{t("mouse.buttons.normal")}</button>
-        <button class:active={layer === "gshift"} onclick={() => (layer = "gshift")} title={GLOSSARY.gshift}>G-Shift</button>
-      </div>
-      {#if layer === "gshift"}
-        <span class="muted small">{t("mouse.buttons.gshiftHint")}
-          {#if !hasGShiftButton}<b class="warn">{t("mouse.buttons.noGshift")}</b>{/if}</span>
-      {/if}
-    </div>
-  {/if}
+<div class="bench" bind:this={bench}>
+  <fieldset class="edit" disabled={readOnly} bind:this={side}>
+    <h2>{mouseButtonName(info.product_id, shown)}</h2>
+    {#key shown + layer}
+      <ButtonActionEditor action={list[shown]} {keys} {library} {macroSpace} softMacros={soft?.macros ?? []} onsoftsaved={refreshSoft}
+        name={mouseButtonName(info.product_id, shown)} allowDisabledHint={layer === "gshift"} onchange={(a) => update(shown, a)} />
+    {/key}
+    {#if layer === "gshift"}
+      <span class="muted small">{t("mouse.buttons.gshiftHint")}
+        {#if !hasGShiftButton}<b class="warn">{t("mouse.buttons.noGshift")}</b>{/if}</span>
+    {/if}
+  </fieldset>
   <div class="view">
     {@render labels("left")}
-    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
+    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} height={drawingHeight} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
     {@render labels("right")}
-    {#if beside.length > 0}
-      <div class="segmented angle">
-        <button class:active={!fromSide} aria-pressed={!fromSide} onclick={() => fromSide && (picked = 0)}>{t("mouse.buttons.fromTop")}</button>
-        <button class:active={fromSide} aria-pressed={fromSide} onclick={() => fromSide || (picked = beside[0])}>{t("mouse.buttons.fromSide")}</button>
-      </div>
-    {/if}
+    <div class="switches">
+      {#if showLayers}
+        <div class="segmented">
+          <button class:active={layer === "normal"} aria-pressed={layer === "normal"} onclick={() => (layer = "normal")}>{t("mouse.buttons.normal")}</button>
+          <button class:active={layer === "gshift"} aria-pressed={layer === "gshift"} onclick={() => (layer = "gshift")} title={GLOSSARY.gshift}>G-Shift</button>
+        </div>
+      {/if}
+      {#if beside.length > 0}
+        <div class="segmented angle">
+          <button class:active={!fromSide} aria-pressed={!fromSide} onclick={() => fromSide && (picked = 0)}>{t("mouse.buttons.fromTop")}</button>
+          <!-- How many buttons are only on that view. -->
+          <button class:active={fromSide} aria-pressed={fromSide} onclick={() => fromSide || (picked = beside[0])}>{t("mouse.buttons.fromSide")} ({beside.length})</button>
+        </div>
+      {/if}
+    </div>
   </div>
-  <fieldset class="side" disabled={readOnly} bind:this={side}>
-    <section>
-      <h2>{mouseButtonName(info.product_id, shown)}</h2>
-      {#key shown + layer}
-        <ButtonActionEditor action={list[shown]} {keys} {library} {macroSpace} softMacros={soft?.macros ?? []} onsoftsaved={refreshSoft}
-          name={mouseButtonName(info.product_id, shown)} allowDisabledHint={layer === "gshift"} onchange={(a) => update(shown, a)} />
-      {/key}
-    </section>
-    {@render children?.()}
-  </fieldset>
+  <fieldset class="rest" disabled={readOnly}>{@render children?.()}</fieldset>
 </div>
 {#if soft && soft.macros.length > 0}<fieldset disabled={readOnly}><SoftMacros info={soft} onchange={refreshSoft} /></fieldset>{/if}
 
@@ -148,23 +155,26 @@
 
   .bench {
     display: grid;
-    grid-template: "view layers" auto "view side" 1fr / minmax(0, 1fr) 296px;
-    gap: 14px 28px;
+    grid-template: "view edit" auto "view rest" 1fr / minmax(0, 1fr) clamp(296px, 26%, 400px);
+    gap: 0 28px;
     align-items: start;
   }
 
-  .layers { grid-area: layers; display: flex; flex-direction: column; gap: 8px; }
-  .layers .segmented button { flex: 1; }
-
-  .angle { position: absolute; right: 0; bottom: 0; }
+  .edit { grid-area: edit; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; scroll-margin: 12px; }
+  .rest { grid-area: rest; display: flex; flex-direction: column; }
+  .rest :global(section) { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .edit h2, .rest :global(h2) { font-size: 15px; }
 
   .view {
-    position: relative;
     grid-area: view;
     min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
+
+  .switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; padding-top: 8px; }
+  /* What you look at, not a setting: the accent is for the button you are editing and for the values of the profile. */
+  .switches .segmented button.active, .switches .segmented button.active:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
 
   .labels {
     position: relative;
@@ -200,19 +210,30 @@
   .label strong + span { -webkit-line-clamp: 1; line-clamp: 1; }
   .label .heard { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .label.off strong { color: var(--faint); font-weight: 500; }
-  .label.on { background: var(--selection); border-color: var(--accent); }
+  .label.on strong { color: var(--accent-2); font-weight: 700; }
 
-  .side { grid-area: side; display: flex; flex-direction: column; }
-  .side :global(section) { padding: 14px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
-  .side > :global(section:first-child) { border-top: none; padding-top: 0; min-height: 112px; }
-  .side :global(h2) { font-size: 15px; }
   .warn { color: var(--warn); }
 
+  @media (min-width: 1151px) {
+    .edit :global(.editor > select) { width: 100%; }
+    /* The sign between the modifiers and the key, which are on two lines here. */
+    .edit :global(.editor > .mod ~ .muted) { display: none; }
+  }
+
+  /* The editor stays above the drawing: in the smallest window both are in sight. */
   @media (max-width: 1150px) {
-    .bench { grid-template: "layers" "view" "side" / minmax(0, 1fr); }
-    .layers { align-items: center; }
-    .side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-    .side > :global(section:first-child) { grid-row: 1 / 9; }
-    .side > :global(section:nth-child(2)) { border-top: none; padding-top: 0; }
+    .bench { grid-template: "edit" "view" "rest" / minmax(0, 1fr); }
+    .edit { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .rest { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; padding-top: 14px; }
+  }
+
+  /* Zoomed in: the labels go under the drawing, without their lines. */
+  @media (max-width: 820px) {
+    .view { grid-template-columns: 1fr 1fr; }
+    .view > :global(svg) { grid-row: 1; grid-column: 1 / -1; justify-self: center; }
+    .view :global(.lead) { display: none; }
+    .labels { grid-row: 2; }
+    .label { position: static; transform: none; height: auto; min-height: 40px; }
+    .rest { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
