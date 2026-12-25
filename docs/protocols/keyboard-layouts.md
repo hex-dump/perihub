@@ -76,6 +76,10 @@ below. For every other code the two projects disagree (Solaar has 1 ANSI, 2 ISO,
 takes no facts from. So PeriHub reads the code on a Logitech keyboard it describes by its features (behind a receiver
 or on its own cable) and on the PRO K/DA's driver, and puts it in the report next to the system's layout. For the four confirmed codes the region and
 the shape come from the keyboard; for any other code the shape comes from the system until test reports tell what it means.
+Code `0x41` (65), seen on a G515 LS TKL over Bluetooth (`046d:b390`, [issue #504](https://github.com/hex-dump/perihub/issues/504),
+Windows system layout `04050405`), is left unnamed for the same reason: the owner has not confirmed the physical layout,
+and Solaar pull request #3307 states its revised `0x4540` table comes from Logitech's official software, which PeriHub
+does not use.
 
 ### No read
 

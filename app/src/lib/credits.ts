@@ -221,8 +221,17 @@ export const creditGroups: CreditGroup[] = [
         notes: [
           "(commit efa3c35) The same lighting commands as sent to the Logitech G213: the numbers of the effect groups and of the wave variants, that the keyboard needs no \"commit\", and the byte of an effect that stores it (docs/protocols/logitech-g213.md). " + NO_CODE,
           "For the G PRO (046d:c339, the PRO K/DA's id): the feature indexes it sends to, the per-key packet and its \"commit\", the effect packet with its storage byte, and the startup effect (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
+          "For the G910 Orion Spectrum (046d:c335): the 0x0f and 0x10 feature indexes, the commit and startup mode packets, that it addresses indicators at 0x0c (left out because 0x0c is DFU control on c335), and issues #45, #52, #63 and #64 documenting firmware hangs on back-to-back writes without waiting (docs/protocols/logitech-g910.md). " + NO_CODE,
           "For the Logitech G815: that it is driven on its USB interface 1, the zones it lights and the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of 0x8071, and that its G keys are diverted with 0x8010 (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
           "Its list of keyboard ids: the G512, G513, G610, G810 and both G910 ids (docs/protocols/logitech-usb-hidpp.md). " + NO_CODE,
+        ],
+      },
+      {
+        name: "keyleds",
+        link: "https://github.com/keyleds/keyleds",
+        license: "GPL-3.0",
+        notes: [
+          "(commit 1713616) For the G910 Orion Spectrum (046d:c335): the 0x8080 block types, issue #15 (empty key blocks), and issue #17 (media keys are on/off only, logo and badge follow the logo zone, and Game and Light are not RGB-capable) (docs/protocols/logitech-g910.md). " + NO_CODE,
         ],
       },
       {
@@ -230,7 +239,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://gitlab.com/CalcProgrammer1/OpenRGB",
         license: "GPL-2.0-or-later",
         notes: [
-          "Master of 2026-11 and its merge requests 3360, 3485, 3547 and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a collection of their own, that each write is answered, the keys of the G PRO, that these keyboards ignore the intensity of an effect, and that 0x8070's effect info gives the effect's default period (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
+          "Master of 2026-11 and its merge requests 3360, 3485, 3547 and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a collection of their own, that each write is answered, the keys of the G PRO, that these keyboards ignore the intensity of an effect, and that 0x8070's effect info gives the effect's default period (docs/protocols/logitech-pro-kda.md, docs/protocols/logitech-g910.md). " + NO_CODE,
         ],
       },
       {
@@ -311,7 +320,7 @@ export const creditGroups: CreditGroup[] = [
         license: "MIT",
         notes: [
           "Its copy of Logitech's public HID++ 2.0 feature specifications \"x8071 – RGB Effects\", \"x8081 – Per-Key Lighting\" and \"x8040 – Brightness Control\": the byte layouts of the effects, power modes, activity notices and per-key colours (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
-          "From the same copy, \"x8070 - Color LED Effects\" version 7, \"x8060 - Report Rate\", \"x4522 - Disable Keys By Usage\" and \"x40A2 Fn Inversion\": the functions, parameters and persistence bytes PeriHub sends to the PRO K/DA (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
+          "From the same copy, \"x8070 - Color LED Effects\" version 7, \"x8060 - Report Rate\", \"x4522 - Disable Keys By Usage\" and \"x40A2 Fn Inversion\": the functions, parameters and persistence bytes PeriHub sends to the PRO K/DA and G910 Orion Spectrum (docs/protocols/logitech-pro-kda.md, docs/protocols/logitech-g910.md). " + NO_CODE,
           "Its research notes on 0x8100: which LED block of a profile drove which zone in its tests on a G502 SE HERO (docs/protocols/logitech-onboard-profiles.md). " + NO_CODE,
         ],
       },
