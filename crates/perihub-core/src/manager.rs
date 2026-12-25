@@ -2424,6 +2424,34 @@ impl Manager {
         }
     }
 
+    /// Keeps `slots.corsair` in step when a Corsair thread gives the device back in the background
+    /// (confirmation timeout or another Corsair program starting). Returns `true` if any cached
+    /// status changed.
+    fn sync_corsair_status(&self) -> bool {
+        let watch: Vec<_> = self
+            .slots
+            .lock_recover()
+            .corsair
+            .iter()
+            .filter(|(_, _, info)| info.lighting.is_some())
+            .map(|(_, w, info)| (w.id(), w.clone(), info.lighting))
+            .collect();
+        let mut changed = false;
+        for (id, worker, before) in watch {
+            if let Ok(latest) = worker.call(|m| Ok(m.info())) {
+                let mut slots = self.slots.lock_recover();
+                if let Some((_, _, current)) = slots.corsair.iter_mut().find(|(_, w, _)| w.id() == id)
+                    && current.lighting == before
+                    && current.lighting != latest.lighting
+                {
+                    *current = latest;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
     /// Opens new Corsair devices and forgets the ones that went away. Returns `true` if the
     /// status changed.
     fn poll_corsair(&self, api: &HidApi) -> bool {
@@ -2494,6 +2522,7 @@ impl Manager {
                 }
             }
         }
+        changed |= self.sync_corsair_status();
         changed
     }
 
@@ -3057,5 +3086,68 @@ mod tests {
         }));
         assert!(slots.lock().is_err(), "the panic poisoned the lock");
         assert!(slots.lock_recover().scanned);
+    }
+
+    #[test]
+    fn corsair_background_release_updates_cached_status_and_reports_change() {
+        #[derive(Clone, Default)]
+        struct FakeBragi {
+            sent: Arc<Mutex<Vec<Vec<u8>>>>,
+        }
+        impl crate::hidpp::Transport for FakeBragi {
+            fn write(&self, data: &[u8]) -> Result<()> {
+                self.sent.lock().unwrap().push(data[1..].to_vec());
+                Ok(())
+            }
+            fn read_timeout(&self, buf: &mut [u8], _millis: i32) -> Result<usize> {
+                let last = self.sent.lock().unwrap().last().unwrap().clone();
+                buf.fill(0);
+                buf[1] = last[1];
+                if last[1] == 0x02 {
+                    let value: [u8; 4] = match last[2] {
+                        0x03 => [1, 0, 0, 0],
+                        0x01 => [4, 0, 0, 0],
+                        0x21 => [0xB0, 0x04, 0, 0],
+                        _ => [5, 6, 25, 0],
+                    };
+                    buf[3..7].copy_from_slice(&value);
+                }
+                Ok(64)
+            }
+        }
+        let model = corsair::models::find(0x1BF1).unwrap();
+        let task = CorsairTask::open(BragiDevice::new(FakeBragi::default(), model.packet), model).unwrap();
+        let info = task.info();
+        let worker = Worker::spawn("perihub-corsair-test", task);
+        let mut slots = Slots::default();
+        slots.corsair.push((CString::new("corsair-m75").unwrap(), worker.clone(), info));
+        let manager = Manager::with_slots_for_test(slots);
+
+        let blue = crate::color::Rgb { r: 0, g: 0, b: 255 };
+        let on = worker.call(move |m| m.set_lighting(blue)).unwrap();
+        manager.corsair_changed(&on);
+        assert_eq!(manager.status().corsair[0].lighting, Some(blue));
+        assert!(!manager.sync_corsair_status(), "still active: no status change");
+
+        // Confirmation timeout runs inside the worker thread's tick() and switches back to hardware mode.
+        worker
+            .call(|m| {
+                m.expire_confirmation_for_test();
+                Ok(())
+            })
+            .unwrap();
+        // Before polling syncs, the cached status still reports blue (issue #519).
+        assert_eq!(manager.status().corsair[0].lighting, Some(blue));
+        assert!(manager.sync_corsair_status(), "background release must be reported as a status change");
+        assert_eq!(manager.status().corsair[0].lighting, None);
+        assert!(!manager.sync_corsair_status(), "already synced: no second change");
+
+        // Confirmed lighting stays on across syncs.
+        let on = worker.call(move |m| m.set_lighting(blue)).unwrap();
+        manager.corsair_changed(&on);
+        assert!(worker.call(|m| Ok(m.keep_lighting())).unwrap());
+        assert!(!manager.sync_corsair_status());
+        assert_eq!(manager.status().corsair[0].lighting, Some(blue));
+        let _ = worker.call(|m| m.close());
     }
 }
