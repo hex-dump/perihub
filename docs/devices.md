@@ -1312,7 +1312,7 @@ unplugging is not known (the vendor's page has no save), so it is treated as kep
 
 ## EVision keyboards
 
-🧪 Experimental on `320f:505b`, `320f:5000` and `320f:5064`, 👁 read-only on the other ids, **on Windows only for now**. A Redragon K580 (`320f:5000`, [issue #117](https://github.com/hex-dump/perihub/issues/117)) and a Glorious GMMK TKL (`320f:5064`, [issue #218](https://github.com/hex-dump/perihub/issues/218)) have been read with PeriHub; no one has tried changing a keyboard yet.
+✅ Supported on `320f:5000` ([issue #520](https://github.com/hex-dump/perihub/issues/520)) and `320f:5064` ([issue #218](https://github.com/hex-dump/perihub/issues/218)), 🧪 experimental on `320f:505b`, 👁 read-only on the other ids, **on Windows only for now**. A Redragon K580 (`320f:5000`, [issue #117](https://github.com/hex-dump/perihub/issues/117)) was read with PeriHub (and tried with brightness 5 and per-key/key-remap writes); on #520 a clean brightness save test (100 % to 75 %, read-back, restore and undo) passed on `320f:5000`, and on #218 lighting, per-key colours and key remaps were confirmed on a Glorious GMMK TKL (`320f:5064`).
 These are keyboards on an EVision controller, which many brands use (the Surmen V400 of
 [issue #80](https://github.com/hex-dump/perihub/issues/80) is a `320f:505b`). The protocol is described in
 [protocols/evision.md](protocols/evision.md) from facts found in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)'s EVision
@@ -1358,7 +1358,7 @@ keyboard did not.
 | Keyboard | USB ID | Opened on Linux | Level |
 |---|---|---|---|
 | EVision RGB keyboard 320f 505b | `320f:505b` | — | 🧪 Experimental |
-| EVision RGB keyboard 320f 5000 | `320f:5000` | — | 🧪 Experimental |
+| EVision RGB keyboard 320f 5000 | `320f:5000` | — | ✅ Supported |
 | EVision RGB keyboard 320f 502a | `320f:502a` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
 | EVision RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |

@@ -6618,13 +6618,17 @@
       "brand": "EVision",
       "name": "RGB keyboard 320f 5000",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/evision-rgb-keyboard-320f-5000.html",
       "usb_ids": [
         "320f:5000"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "JakeMasterr",
+        "issue": 520
       }
     },
     {
