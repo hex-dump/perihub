@@ -11,7 +11,7 @@
   "recorded_by": "PeriHub 0.18.1 on linux x86_64",
   "source": "issue #509, test report of an ASUS TUF Gaming Mini WL Mouse Miku (0b05:1c57, 2.4 GHz receiver, PeriHub 0.18.1 on linux x86_64), the transcript as the report holds it",
   "notes": [
-    "First ASUS mouse tried with PeriHub on real hardware. 12 00 carries receiver firmware 1.00.02 at bytes 4-6, ff ff at bytes 12-13, and mouse firmware 1.00.04 at bytes 14-16. 12 04 02 carries four equal X/Y DPI pairs (400/800/1600/3200). 12 03 carries 0x32 (50%) brightness and RGB #2ed9c3 before the tester saved #f10084 with 50 03. Recorded before the 12 07 battery read was added."
+    "First ASUS mouse tried with PeriHub on real hardware. 12 00 carries receiver firmware 1.00.02 at bytes 4-6, ff ff at bytes 12-13, and mouse firmware 1.00.04 at bytes 14-16. 12 04 02 carries four equal X/Y DPI pairs (400/800/1600/3200). 12 03 carries 0x32 (50/255, ~20% on the 0-255 brightness scale confirmed by 0xff in comment #3 of #509) and RGB #2ed9c3 before the tester saved #f10084 with 50 03. Recorded before the 12 07 battery read was added."
   ],
   "expect": {
     "firmware": "1.00.04",
@@ -32,7 +32,7 @@
       "leds": [
         {
           "mode": 0,
-          "brightness": 50,
+          "brightness": 20,
           "color": "#2ed9c3"
         }
       ]

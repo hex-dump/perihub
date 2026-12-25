@@ -1,0 +1,77 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "0b05",
+    "product_id": "1c57",
+    "name": "ASUS TUF Gaming Mini WL Mouse Miku"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on linux x86_64",
+  "source": "issue #509 comment #3, test report of an ASUS TUF Gaming Mini WL Mouse Miku (0b05:1c57, 2.4 GHz receiver, Linux, test build test/asus-miku-509 commit 8b0b05a)",
+  "notes": [
+    "Follow-up report with the 12 07 battery read (0x48 = 72 %, not charging). 12 03 returned byte 5 = 0xff (255) at 100 % brightness, confirming the 0-255 brightness scale (BRIGHTNESS_255, matching libratbag RAW_BRIGHTNESS) rather than LED_V2 0-100 %. Tester confirmed firmware 1.00.04, receiver firmware 1.00.02, profile 1 of 5, DPI 400/800/1600/3200 (800 active), 1000 Hz polling, 12 ms debounce, angle snapping off, 72 % battery, buttons and colour #ff00d4."
+  ],
+  "expect": {
+    "firmware": "1.00.04",
+    "battery": {
+      "level": 72,
+      "charging": false
+    },
+    "readable": true,
+    "editable": true,
+    "problem": null,
+    "active_profile": 1,
+    "active_dpi": 2,
+    "details": [
+      ["Receiver firmware", "1.00.02"]
+    ],
+    "settings": {
+      "dpi_levels": [400, 800, 1600, 3200],
+      "polling_hz": 1000,
+      "options": {
+        "angle_snapping": 0,
+        "debounce": 2
+      },
+      "leds": [
+        {
+          "mode": 0,
+          "brightness": 100,
+          "color": "#ff00d4"
+        }
+      ]
+    },
+    "limits": {
+      "dpi": { "min": 100, "max": 12000, "step": 100 },
+      "polling_hz": [125, 250, 500, 1000]
+    }
+  },
+  "events": [
+    {"op":"write","data":"00 12","len":65},
+    {"op":"read","data":"12 00 00 00 02 00 01 00 05 07 00 02 ff ff 04 00 01","len":64},
+    {"op":"write","data":"00 12 04","len":65},
+    {"op":"read","data":"12 04 00 00 ff ff ff ff ff ff ff ff 03 00 02","len":64},
+    {"op":"write","data":"00 12 04 02","len":65},
+    {"op":"read","data":"12 04 02 00 07 00 07 00 0f 00 0f 00 1f 00 1f 00 3f 00 3f","len":64},
+    {"op":"write","data":"00 12 03","len":65},
+    {"op":"read","data":"12 03 00 00 00 ff ff 00 d4","len":64},
+    {"op":"write","data":"00 12 05","len":65},
+    {"op":"read","data":"12 05 00 00 f0 01 f1 01 f2 01 e4 01 e5 01 e6 01 e8 01 e9 01","len":64},
+    {"op":"write","data":"00 12 07","len":65},
+    {"op":"read","data":"12 07 00 00 48 02 14 97 0f 00 00 01","len":64},
+    {"op":"mark","text":"latest reading"},
+    {"op":"write","data":"00 12","len":65},
+    {"op":"read","data":"12 00 00 00 02 00 01 00 05 07 00 02 ff ff 04 00 01","len":64},
+    {"op":"write","data":"00 12 04","len":65},
+    {"op":"read","data":"12 04 00 00 ff ff ff ff ff ff ff ff 03 00 02","len":64},
+    {"op":"write","data":"00 12 04 02","len":65},
+    {"op":"read","data":"12 04 02 00 07 00 07 00 0f 00 0f 00 1f 00 1f 00 3f 00 3f","len":64},
+    {"op":"write","data":"00 12 03","len":65},
+    {"op":"read","data":"12 03 00 00 00 ff ff 00 d4","len":64},
+    {"op":"write","data":"00 12 05","len":65},
+    {"op":"read","data":"12 05 00 00 f0 01 f1 01 f2 01 e4 01 e5 01 e6 01 e8 01 e9 01","len":64},
+    {"op":"write","data":"00 12 07","len":65},
+    {"op":"read","data":"12 07 00 00 48 02 14 94 0f 00 00 01","len":64}
+  ]
+}

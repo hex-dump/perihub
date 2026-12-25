@@ -382,8 +382,9 @@ const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ),
     (
         "asus-tuf-gaming-mini-wl-mouse-miku.json",
-        "issue #509: recorded by 0.18.1 before the 12 07 battery read was added; its real answers are checked by \
-         `peripheral::asus`'s tests",
+        "issue #509: recorded by 0.18.1 before the 12 07 battery read was added; the mouse is replayed in full from \
+         asus-tuf-gaming-mini-wl-mouse-miku-509.json (issue #509 comment #3), and this file stays for the earlier \
+         0x32 brightness reading checked by `peripheral::asus`'s tests",
     ),
 ];
 
