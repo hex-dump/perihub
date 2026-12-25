@@ -494,5 +494,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub może przywrócić tylko to, co sam wysłał. Efekt, jaki klawiatura miała przed pierwszą zmianą w PeriHub, ustawił {software} (lub sama klawiatura) i nie jest znany, więc nie można go przywrócić.",
   "mouse.blind.unknown.notSent": "PeriHub nie wysłał jeszcze żadnego efektu. Efekt, który klawiatura pokazuje teraz, ustawił {software} (lub sama klawiatura): PeriHub nie może go odczytać, więc nie przywróci go po zmianie. Jeśli chcesz go odtworzyć, zapisz go wcześniej w {software}.",
   "mouse.blind.outdated": "Jeśli od tego czasu zmieniłeś efekt gdzie indziej, to, co PeriHub wysłał jako ostatnie, jest nieaktualne.",
+  "mouse.blind.takeover.note": "Eksperymentalne: podświetlenie programowe tylko dla tej sesji, niezapisywane w klawiaturze.",
+  "mouse.blind.takeover.title": "Eksperymentalne. PeriHub przejmuje podświetlenie urządzenia {name} na czas tej sesji,",
+  "mouse.blind.takeover.body": "bez zapisywania czegokolwiek w jego pamięci. Najpierw zamknij {software} lub inne programy Corsair. Gdy PeriHub steruje podświetleniem, własne przyciski jasności, blokady Windows i profili na klawiaturze nie działają samodzielnie. PeriHub pyta, czy klawisze nadal piszą, i oddaje klawiaturę po 15 sekundach bez odpowiedzi, przy błędzie, z menu w zasobniku lub przy zamknięciu. Jeśli coś wygląda źle, odłącz i podłącz klawiaturę ponownie.",
+  "mouse.blind.takeover.active": "PeriHub steruje podświetleniem w tej sesji.",
   "mouse.macro.step.scrollDown": "Przewiń w dół {amount}",
 } as Record<string, string>;

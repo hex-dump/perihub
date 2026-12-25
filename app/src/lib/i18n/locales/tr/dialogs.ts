@@ -100,4 +100,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Güvenlik",
   "dialogs.whatsNew.heading.removed": "Kaldırılanlar",
   "dialogs.whatsNew.heading.limitations": "Bilinen sınırlamalar",
+  "dialogs.peripheral.titleTakeover": "{device} aydınlatmasının kontrolü devralınsın mı?",
+  "dialogs.peripheral.introTakeover": "PeriHub, {device} ile nasıl iletişim kuracağını gerçek bir cihazdaki testten değil, yayımlanmış belgelerden ({source}) bilir. Klavyenin belleğine hiçbir şey yazılmaz: aydınlatma yalnızca bu oturum boyunca geçerlidir.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub, iCUE gibi klavyeyi yazılım moduna almak zorundadır. Bu mod açıkken klavyenin kendi parlaklık, Windows kilidi ve profil tuşları kendiliğinden çalışmaz ve bir sorun olursa kontrol geri verilene veya klavye çıkarılıp takılana kadar tuşlar yazmayı bırakabilir.",
+  "dialogs.peripheral.protectTakeover": "bu cihaz için yalnızca listesindeki komutları gönderir, ürün yazılımına dokunan hiçbir komut göndermez, tuşların yazmaya devam etmesi için tuş giriş tablosunu gönderir ve iCUE veya başka bir Corsair programı çalışırken başlamayı reddeder. Kontrolü devraldıktan sonra tuşların hâlâ yazıp yazmadığını sorar ve yanıt gelmezse 15 saniye sonra, bir hata oluştuğunda, sistem tepsisi menüsünden veya PeriHub kapatıldığında klavyeyi kendiliğinden geri verir.",
+  "dialogs.peripheral.noteTakeover": "Tuşlar yazmayı bırakırsa veya ışıklar geri gelmezse 15 saniye bekleyin ya da klavyeyi çıkarıp yeniden takın.",
 } as Record<string, string>;

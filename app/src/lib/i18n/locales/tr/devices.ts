@@ -736,4 +736,6 @@ export default {
   "devices.gkeys.presses.one": "{count} basış",
   "devices.gkeys.presses.other": "{count} basış",
   "devices.logitech.noticeGkeys": "PeriHub, {name} aygıtını bildirdiği özelliklerden tanır. G tuşlarını kullanabilir; bunu böyle bir {kind} üzerinde henüz kimse denemedi. Geri kalan her şey yalnızca okunur. Çalışsın ya da çalışmasın, PeriHub'ın GitHub sayfasındaki bir test raporu yardımcı olur.",
+  "devices.peripheral.checkTakeover": "birkaç tuşa basın, medya tuşlarını ve ses tekerleğini deneyin ve ışıkları kontrol edin",
+  "devices.peripheral.givenBack": "Klavye kendi ayarlarına geri döndü.",
 } as Record<string, string>;

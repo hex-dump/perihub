@@ -12,11 +12,15 @@
     source: string;
     /** A setting the device keeps and cannot report: nothing can be backed up, read back or undone by PeriHub. */
     unreadable?: boolean;
+    /** Session-only lighting that takes control of the keyboard in software mode (not saved to memory). */
+    takesOver?: boolean;
+    /** PeriHub runs as a Flatpak and cannot see whether another Corsair program runs. */
+    sandboxed?: boolean;
     onconfirm: () => void;
     onclose: () => void;
   }
 
-  let { device, source, unreadable = false, onconfirm, onclose }: Props = $props();
+  let { device, source, unreadable = false, takesOver = false, sandboxed = false, onconfirm, onclose }: Props = $props();
 
   let understood = $state(false);
 
@@ -29,9 +33,23 @@
 
 <div class="backdrop">
   <div class="dialog col" role="dialog" aria-modal="true" aria-labelledby="save-title" use:trapFocus>
-    <h2 id="save-title">{t("dialogs.peripheral.title", { device })}</h2>
-    <p>{t("dialogs.peripheral.intro", { device, source })}</p>
-    {#if unreadable}
+    <h2 id="save-title">{t(takesOver ? "dialogs.peripheral.titleTakeover" : "dialogs.peripheral.title", { device })}</h2>
+    <p>{t(takesOver ? "dialogs.peripheral.introTakeover" : "dialogs.peripheral.intro", { device, source })}</p>
+    {#if takesOver}
+      <ul>
+        <li>
+          <b>{t("dialogs.peripheral.wrongLabel")}</b>
+          {t("dialogs.peripheral.wrongTakeover")}
+        </li>
+        <li>
+          <b>{t("dialogs.peripheral.protectLabel")}</b>
+          {t("dialogs.peripheral.protectTakeover")}
+        </li>
+      </ul>
+      {#if sandboxed}
+        <p><b>{t("devices.corsair.flatpakLead")}</b> {t("devices.corsair.flatpakBody")}</p>
+      {/if}
+    {:else if unreadable}
       <ul>
         <li>
           <b>{t("dialogs.peripheral.wrongLabel")}</b>
@@ -56,11 +74,11 @@
         </li>
       </ul>
     {/if}
-    <p class="muted small">{t("dialogs.peripheral.note", { device })}</p>
+    <p class="muted small">{t(takesOver ? "dialogs.peripheral.noteTakeover" : "dialogs.peripheral.note", { device })}</p>
     <NoWarranty {device} bind:accepted={understood} />
     <div class="row end">
       <button data-autofocus onclick={onclose}>{t("dialogs.cancel")}</button>
-      <button class="primary" disabled={!understood} onclick={onconfirm}>{t("dialogs.peripheral.save")}</button>
+      <button class="primary" disabled={!understood} onclick={onconfirm}>{t(takesOver ? "devices.corsair.turnOn" : "dialogs.peripheral.save")}</button>
     </div>
   </div>
 </div>

@@ -493,5 +493,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub solo puede restaurar lo que envió él mismo. El efecto que tenía el teclado antes del primer cambio de PeriHub lo definió {software} (o el propio teclado) y no se conoce, así que no se puede restaurar.",
   "mouse.blind.unknown.notSent": "PeriHub aún no ha enviado ningún efecto. El efecto que muestra ahora el teclado lo definió {software} (o el propio teclado): PeriHub no puede leerlo, así que no puede restaurarlo tras un cambio. Anótalo antes en {software} si quieres recuperarlo.",
   "mouse.blind.outdated": "Si has cambiado el efecto en otro sitio desde entonces, lo último que envió PeriHub está desactualizado.",
+  "mouse.blind.takeover.note": "Experimental: iluminación por software solo para esta sesión, sin guardar en el teclado.",
+  "mouse.blind.takeover.title": "Experimental. PeriHub toma el control de la iluminación del {name} durante esta sesión,",
+  "mouse.blind.takeover.body": "sin guardar nada en su memoria. Cierra primero {software} u otros programas de Corsair. Mientras PeriHub controla las luces, los botones de brillo, bloqueo de Windows y perfil del teclado dejan de actuar por sí solos. PeriHub pregunta si las teclas siguen escribiendo y devuelve el teclado tras 15 segundos sin respuesta, ante un error, desde la bandeja o al salir. Si algo se ve mal, desconecta el teclado y vuelve a conectarlo.",
+  "mouse.blind.takeover.active": "PeriHub controla la iluminación durante esta sesión.",
   "mouse.macro.step.scrollDown": "Desplazar hacia abajo {amount}",
 } as const;

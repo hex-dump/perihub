@@ -746,4 +746,6 @@ export default {
   "devices.gkeys.presses.many": "{count} naciśnięć",
   "devices.gkeys.presses.other": "{count} naciśnięcia",
   "devices.logitech.noticeGkeys": "PeriHub rozpoznaje {name} po funkcjach, które zgłasza. Może używać jego klawiszy G, których nikt jeszcze nie wypróbował na urządzeniu takim jak {kind}; wszystko inne jest tylko odczytywane. Niezależnie od tego, czy działa, raport testowy na stronie GitHub PeriHub pomaga.",
+  "devices.peripheral.checkTakeover": "naciśnij kilka klawiszy, wypróbuj klawisze multimedialne i pokrętło głośności oraz sprawdź podświetlenie",
+  "devices.peripheral.givenBack": "Klawiatura wróciła do własnych ustawień.",
 } as const;

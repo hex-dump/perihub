@@ -79,7 +79,7 @@ enum Entry {
 struct MenuFacts {
     update: Option<String>,
     batteries: Vec<String>,
-    /// A Corsair device has experimental lighting on, or PeriHub drives a Logitech keyboard's lights.
+    /// A Corsair device has experimental lighting on (of either protocol), or PeriHub drives a Logitech keyboard's lights.
     experimental: bool,
     read_only: bool,
     /// The mouse's name and what it can be switched to.
@@ -167,8 +167,9 @@ fn menu_facts(app: &AppHandle) -> MenuFacts {
     };
     if let Some(state) = app.try_state::<crate::AppState>() {
         let status = state.manager.status();
-        facts.experimental =
-            status.corsair.iter().any(|d| d.lighting.is_some()) || state.manager.drives_logitech_lights();
+        facts.experimental = status.corsair.iter().any(|d| d.lighting.is_some())
+            || status.peripherals.iter().any(|p| p.taken_over)
+            || state.manager.drives_logitech_lights();
         if let (Some(mouse), Some(choices)) = (&status.mouse, crate::quick::mouse_choices()) {
             facts.mouse = Some((mouse.model.clone(), choices));
         }
@@ -249,12 +250,13 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Quits PeriHub after releasing the keys a running software macro holds, giving a Corsair mouse
+/// Quits PeriHub after releasing the keys a running software macro holds, giving a Corsair device
 /// with experimental lighting back to its own settings, and a Logitech keyboard its own lights.
 pub fn quit(app: &AppHandle) {
     app.state::<crate::AppState>().game_lighting.shutdown();
     app.state::<crate::AppState>().soft.stop_all_and_wait();
     app.state::<crate::AppState>().manager.release_corsair();
+    app.state::<crate::AppState>().manager.release_peripherals();
     app.state::<crate::AppState>().manager.release_logitech(false);
     app.exit(0);
 }

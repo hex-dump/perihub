@@ -492,5 +492,9 @@ export default {
   "mouse.blind.unknown.sent": "PeriHub kann nur zurücksetzen, was es selbst gesendet hat. Der Effekt, den die Tastatur vor der ersten Änderung durch PeriHub hatte, wurde von {software} (oder von der Tastatur selbst) gesetzt und ist nicht bekannt, daher kann er nicht zurückgesetzt werden.",
   "mouse.blind.unknown.notSent": "PeriHub hat noch keinen Effekt gesendet. Der Effekt, den die Tastatur jetzt zeigt, wurde von {software} (oder von der Tastatur selbst) gesetzt: PeriHub kann ihn nicht lesen und daher nach einer Änderung nicht zurücksetzen. Notiere ihn zuerst in {software}, wenn du ihn wiederherstellen möchtest.",
   "mouse.blind.outdated": "Wenn du den Effekt seitdem anderswo geändert hast, ist das zuletzt von PeriHub Gesendete veraltet.",
+  "mouse.blind.takeover.note": "Experimentell: Software-Beleuchtung nur für diese Sitzung, nicht in der Tastatur gespeichert.",
+  "mouse.blind.takeover.title": "Experimentell. PeriHub übernimmt die Beleuchtung der {name} für diese Sitzung,",
+  "mouse.blind.takeover.body": "ohne etwas im Speicher abzulegen. Schließe zuerst {software} oder andere Corsair-Programme. Solange PeriHub die Beleuchtung steuert, wirken die eigenen Tasten für Helligkeit, Windows-Sperre und Profile nicht selbstständig. PeriHub fragt, ob die Tasten noch tippen, und gibt die Tastatur ohne Antwort nach 15 Sekunden, bei Fehlern, über das Infobereich-Menü oder beim Beenden zurück. Wenn etwas nicht stimmt, stecke die Tastatur ab und wieder an.",
+  "mouse.blind.takeover.active": "PeriHub steuert die Beleuchtung für diese Sitzung.",
   "mouse.macro.step.scrollDown": "{amount} nach unten scrollen",
 } as Record<string, string>;

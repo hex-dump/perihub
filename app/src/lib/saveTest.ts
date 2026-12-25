@@ -276,7 +276,11 @@ function lightingPlan(info: PeripheralInfo): PlanResult | null {
   const colour = info.blind.find((b) => b.id === k.colour && b.kind.type === "color");
   if (!colour) return { none: WHY.noValue };
   const back = lightingBack(info, k);
+  const takesOver = !!info.takes_over;
   const way: Protection = back.replug ? "backReplug" : !back.own ? "backResend" : back.resend.length ? "backOwnResend" : "backOwn";
+  const protections: Protection[] = [...FAMILY_PROTECTIONS["keyboard-lighting"]];
+  if (takesOver) protections.push("giveBack", "otherPrograms");
+  protections.push(way);
   return {
     plan: {
       family: "keyboard-lighting",
@@ -284,11 +288,12 @@ function lightingPlan(info: PeripheralInfo): PlanResult | null {
       from: "",
       to: colour.last?.value === TEST_COLOUR ? OTHER_TEST_COLOUR : TEST_COLOUR,
       next: () => null,
-      // The keyboard forgets it when unplugged: nothing to check after unplugging, and no undo of PeriHub's own.
+      // The keyboard forgets it when unplugged: nothing to check after unplugging. A keyboard PeriHub takes over
+      // gives itself back after 20 seconds unless kept (only checked when it started on its own lighting).
       persists: null,
-      undo: false,
+      undo: takesOver && !back.resend.length,
       visual: true,
-      protections: [...FAMILY_PROTECTIONS["keyboard-lighting"], way],
+      protections,
     },
   };
 }
@@ -480,7 +485,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
       return tg.info.editable ? { save: true, replug: true, undo: true } : none;
     case "peripheral": {
       const i = tg.info;
-      if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: false };
+      if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: !!i.takes_over };
       return i.editable && !i.problem && i.readable ? { save: true, replug: i.can_save, undo: true } : none;
     }
     case "logitech": {
@@ -752,7 +757,7 @@ function device(c: Change, io: WriteTestApi): Device {
       };
       let back: LightingBack | null = null;
       return {
-        read: async () => "",
+        read: async () => ((await io.status()).peripherals.find((p) => p.key === c.key)?.taken_over ? "on" : ""),
         write: async (v) => {
           // What goes back is what PeriHub had sent when the test began, as the page shows it, before its colour.
           if (!back) {
@@ -767,8 +772,13 @@ function device(c: Change, io: WriteTestApi): Device {
           if (!back || back.replug) return;
           for (const [id, value] of back.own ? [back.own, ...back.resend] : back.resend) await send(id, value);
         },
-        keep: async () => {},
-        undoNow: async () => {},
+        keep: async () => {
+          const info = (await io.status()).peripherals.find((p) => p.key === c.key);
+          if (info?.takes_over && info.taken_over) await io.peripheralKeepChanges(c.key);
+        },
+        undoNow: async () => {
+          await io.peripheralUndo(c.key);
+        },
         present: (s) => s.peripherals.some((p) => p.key === c.key),
         wayBack: () => back,
       };

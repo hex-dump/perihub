@@ -97,4 +97,9 @@ export default {
   "dialogs.whatsNew.heading.security": "安全",
   "dialogs.whatsNew.heading.removed": "已移除",
   "dialogs.whatsNew.heading.limitations": "已知限制",
+  "dialogs.peripheral.titleTakeover": "接管 {device} 的灯光控制？",
+  "dialogs.peripheral.introTakeover": "PeriHub 依据公开文档（{source}）与 {device} 通信，尚未在真机上测试。不会向键盘内存写入任何内容，灯光仅在本次会话期间有效。",
+  "dialogs.peripheral.wrongTakeover": "PeriHub 必须像 iCUE 一样将键盘切换到软件模式。开启期间，键盘自带的亮度、Windows 锁和配置文件按键不会自行生效；若出现异常，在交还控制权或重新插拔键盘之前，按键可能无法输入。",
+  "dialogs.peripheral.protectTakeover": "它只发送该设备列表中的命令，绝不发送任何涉及固件的命令，会发送按键输入表以保证按键继续输入，并在 iCUE 或其他 Corsair 程序运行时拒绝启动。接管后会询问按键是否仍能输入；若 15 秒内未确认、发生错误、从托盘菜单关闭或退出 PeriHub 时，会自动交还键盘。",
+  "dialogs.peripheral.noteTakeover": "如果按键无法输入或灯光没有恢复，请等待 15 秒，或拔下键盘再重新插上。",
 } as const;

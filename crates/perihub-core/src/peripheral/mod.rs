@@ -489,6 +489,13 @@ pub struct PeripheralInfo {
     /// end (one entry per id): what game lighting uses to know what to send again to give a device back, and what
     /// the save test of Test my device sends again to put a keyboard's lighting back (saveTest.ts).
     pub blind_order: Vec<&'static str>,
+    /// Sending a setting takes the device over, and it could stop typing meanwhile (see `task::Driver::takes_over`): the
+    /// page asks for the No warranty box first, and then whether it still works.
+    pub takes_over: bool,
+    /// PeriHub has taken the device over and not given it back.
+    pub taken_over: bool,
+    /// PeriHub has just taken the device over, and gives it back in seconds unless the user keeps it.
+    pub on_trial: bool,
 }
 
 /// The HID calls the drivers use: a device, or a simulated one in the tests.

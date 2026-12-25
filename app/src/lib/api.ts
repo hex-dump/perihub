@@ -1264,6 +1264,13 @@ export interface PeripheralInfo {
   transcript?: string;
   /** A keyboard's physical layout, when its protocol has a read for it. */
   layout?: DeviceLayout | null;
+  /** Sending a setting takes the device over, and it could stop typing meanwhile: the page asks for the No warranty
+   * box first, and then whether it still works. */
+  takes_over?: boolean;
+  /** PeriHub has taken the device over and not given it back. */
+  taken_over?: boolean;
+  /** PeriHub has just taken the device over, and gives it back in seconds unless the user keeps it. */
+  on_trial?: boolean;
 }
 
 export interface CorsairInfo {

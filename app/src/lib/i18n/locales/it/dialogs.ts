@@ -103,4 +103,9 @@ export default {
   "dialogs.whatsNew.heading.security": "Sicurezza",
   "dialogs.whatsNew.heading.removed": "Rimosso",
   "dialogs.whatsNew.heading.limitations": "Limiti noti",
+  "dialogs.peripheral.titleTakeover": "Prendere il controllo dell'illuminazione di {device}?",
+  "dialogs.peripheral.introTakeover": "PeriHub sa come comunicare con {device} da documentazione pubblica ({source}), non da prove su un dispositivo reale. Nulla viene scritto nella memoria della tastiera: l'illuminazione vale solo per questa sessione.",
+  "dialogs.peripheral.wrongTakeover": "PeriHub deve mettere la tastiera in modalità software, come fa iCUE. Mentre è attiva, i tasti della tastiera per luminosità, blocco Windows e profilo non agiscono da soli e, in caso di errore, i tasti potrebbero smettere di scrivere finché la tastiera non viene restituita o scollegata.",
+  "dialogs.peripheral.protectTakeover": "invia solo i comandi della propria lista per questo dispositivo, mai comandi sul firmware, invia la tabella di input dei tasti così che continuino a scrivere e rifiuta di avviarsi mentre iCUE o un altro programma Corsair è aperto. Dopo aver preso il controllo chiede se i tasti scrivono ancora e restituisce la tastiera da solo dopo 15 secondi senza risposta, in caso di errore, dal menu dell'area di notifica o alla chiusura di PeriHub.",
+  "dialogs.peripheral.noteTakeover": "Se i tasti smettono di scrivere o le luci non tornano, attendi 15 secondi oppure scollega e ricollega la tastiera.",
 } as Record<string, string>;

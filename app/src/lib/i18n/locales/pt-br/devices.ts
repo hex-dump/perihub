@@ -741,4 +741,6 @@ export default {
   "devices.gkeys.presses.many": "{count} de pressionamentos",
   "devices.gkeys.presses.other": "{count} pressionamentos",
   "devices.logitech.noticeGkeys": "O PeriHub reconhece o {name} pelos recursos que ele informa. Ele pode usar as teclas G, que ninguém testou em um {kind} assim ainda; todo o resto é apenas lido. Funcione ou não, um relatório de teste na página do PeriHub no GitHub ajuda.",
+  "devices.peripheral.checkTakeover": "digite algumas teclas, teste as teclas multimídia e a roda de volume e verifique as luzes",
+  "devices.peripheral.givenBack": "O teclado voltou para as próprias configurações.",
 } as const;

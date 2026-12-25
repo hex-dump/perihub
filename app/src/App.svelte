@@ -739,7 +739,7 @@
             sandboxed={status.sandboxed}
           />{/key}
       {:else if page === "peripheral"}
-        {#key peripheralShown?.key}<Peripheral info={peripheralShown} error={status.peripheral_error} />{/key}
+        {#key peripheralShown?.key}<Peripheral info={peripheralShown} error={status.peripheral_error} sandboxed={status.sandboxed} />{/key}
       {:else if page === "qmk"}
         <QmkKeyboards keyboards={status.qmk} onopen={(key) => go("peripheral", peripheralTab(key))} />
       {:else if page === "report"}

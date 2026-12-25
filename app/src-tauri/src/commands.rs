@@ -631,6 +631,7 @@ pub fn turn_off_experimental(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         app.state::<AppState>().manager.release_corsair();
+        app.state::<AppState>().manager.release_peripherals();
         app.state::<AppState>().manager.release_logitech(true);
         {
             let state = app.state::<AppState>();
@@ -683,6 +684,10 @@ pub async fn g300_undo_last_write(state: State<'_, AppState>) -> CmdResult<G300I
 pub(crate) fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
     let manager = &app.state::<AppState>().manager;
     manager.peripheral_changed(info);
+    // "Turn off experimental lighting" is in the tray menu while PeriHub holds the device.
+    if info.takes_over {
+        crate::window::refresh_menu(app);
+    }
     let _ = app.emit("devices-changed", manager.status());
 }
 
@@ -765,9 +770,12 @@ async fn refresh_after_send(app: &AppHandle, key: String) {
 /// The user keeps a change to a device of another brand: the core stops counting down to undo it. `false`: it was undone
 /// already.
 #[tauri::command]
-pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) -> CmdResult<bool> {
-    let manager = state.manager.clone();
-    blocking(move || manager.peripheral(&key)?.call(|p| Ok(p.keep_changes()))).await
+pub async fn peripheral_keep_changes(app: AppHandle, key: String) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let (kept, info) =
+        blocking(move || manager.peripheral(&key)?.call(|p| Ok((p.keep_changes(), p.info.clone())))).await?;
+    peripheral_changed(&app, &info);
+    Ok(kept)
 }
 
 /// Puts back the settings from before the last change to a device of another brand.
@@ -775,9 +783,13 @@ pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) ->
 pub async fn peripheral_undo(app: AppHandle, key: String) -> CmdResult<PeripheralInfo> {
     writes_allowed()?;
     let manager = app.state::<AppState>().manager.clone();
-    let info = blocking(move || manager.peripheral(&key)?.call(|p| p.undo_last_change())).await?;
-    peripheral_changed(&app, &info);
-    Ok(info)
+    let result = blocking({
+        let key = key.clone();
+        move || manager.peripheral(&key)?.call(|p| p.undo_last_change())
+    })
+    .await;
+    refresh_after_send(&app, key).await;
+    result
 }
 
 // ---- Corsair mice and keyboards (experimental) ----
@@ -1041,6 +1053,7 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     if on && !perihub_core::writes::read_only() {
         state.game_lighting.suspend(true);
         state.manager.release_corsair();
+        state.manager.release_peripherals();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
