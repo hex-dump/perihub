@@ -253,6 +253,7 @@ export const LAYOUT_HEIGHT = 6.25;
 
 export const G502_HERO = 0xc08b;
 export const G502_X_WIRELESS = 0xc098;
+export const G502_X_PLUS = 0xc095;
 export const G502_HERO_WIRELESS = 0xc08d;
 
 export function isG502(productId: number): boolean {
@@ -305,9 +306,31 @@ function g502ButtonNames(): string[] {
   ];
 }
 
+/**
+ * The G502 X PLUS's buttons in the order of its profile slots, which is not the G502 HERO's: its factory profile has
+ * DPI Shift before forward, tilt left before tilt right and both before the DPI buttons. A tester pressed 5, 9, 10 and
+ * 11 (issue #490).
+ */
+function g502XPlusButtonNames(): string[] {
+  return [
+    t("mouse.click.left"),
+    t("mouse.click.right"),
+    t("mouse.g502.wheelClick"),
+    t("mouse.click.back"),
+    t("mouse.fn.sniper"),
+    t("mouse.click.forward"),
+    t("mouse.g502.tiltLeft"),
+    t("mouse.g502.tiltRight"),
+    t("mouse.g502.profileSwitch"),
+    t("mouse.fn.dpiUp"),
+    t("mouse.fn.dpiDown"),
+  ];
+}
+
 /** Labels of the models that have a list; the other models get generic names. */
 function modelButtonNames(productId: number): string[] | undefined {
   if (isG502(productId)) return g502ButtonNames();
+  if (productId === G502_X_PLUS) return g502XPlusButtonNames();
   if (productId === G604) return g604ButtonNames();
   return undefined;
 }
