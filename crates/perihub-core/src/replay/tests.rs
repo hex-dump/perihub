@@ -404,7 +404,7 @@ fn every_transcript_replays_and_reads_what_it_expects() {
         let mut wrong = Vec::new();
         differences("", expect, &read, &mut wrong);
         assert!(wrong.is_empty(), "{name}:\n{}\nread: {read:#}", wrong.join("\n"));
-        assert!(!replay.sent().is_empty(), "{name}: nothing was sent");
+        assert!(!replay.sent().is_empty() || replay.features_read() > 0, "{name}: nothing was sent or read");
     }
 }
 

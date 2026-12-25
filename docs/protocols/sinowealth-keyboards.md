@@ -1,12 +1,13 @@
 # SinoWealth keyboards with the USB id 258a:013b
 
-How PeriHub reads the lighting in use from the keyboards that answer to `258a:013b`. **Nobody has tried one with
-PeriHub's driver yet.** It reads one report and changes nothing.
+How PeriHub reads the lighting in use from the keyboards that answer to `258a:013b`. PeriHub reads one report and changes
+nothing. A CYBERLYNX AG63 (issue #516) has been read with PeriHub 0.18.1 on Windows; the meaning of the values is not
+yet confirmed on it.
 
 `258a` is SinoWealth, who makes the controller. The id is not a model: an AJAZZ AK820 (the white-light version with a
-cable), a T-Dagger Bora Lite, an AJAZZ / NACODEX NK68 and a MageGee MK Star 61 all have it, and so do others. None of
-them says which one it is (the USB strings of an AK820 and of the keyboard of issue #361 are the same, "Sino Wealth"
-and "USB Keyboard"), so PeriHub names the keyboard by its id.
+cable), a T-Dagger Bora Lite, an AJAZZ / NACODEX NK68, a MageGee MK Star 61 and a CYBERLYNX AG63 all have it, and so do
+others. None of them says which one it is (the USB strings of an AK820 and of the keyboard of issue #361 are the same,
+"Sino Wealth" and "USB Keyboard"), so PeriHub names the keyboard by its id.
 
 ## Sources
 
@@ -33,6 +34,9 @@ No code was copied. Only what someone saw on a keyboard is used.
   uses it only as a reason to say less.
 - **The device request of issue #361** (PeriHub 0.15.0 on Windows): the report descriptors, and the answers to the reads
   PeriHub makes for a request, also seen in the USB recording that came with it.
+- **The test report of issue #516** (PeriHub 0.18.1 on Windows, CYBERLYNX AG63): the first report from PeriHub's driver.
+  It confirms the report descriptor of collection `0a` (`06 00 ff 09 01 a1 01 85 0a 09 00 15 00 26 ff 00 75 08 95 29 b1
+  02 c0`, 42 bytes) and the same shape of feature report `0a` (`93` at byte 9, `0a` at byte 14, zeros after it).
 
 Left out on purpose, although they are about the same id: projects whose facts come from disassembling a keyboard's
 firmware or a maker's program (the firmware analysis of a Machenike keyboard and the programs that cite it, and
@@ -82,6 +86,16 @@ What came back in issue #361:
 
 The answer of issue #361 has this shape: effect 1, speed 3, brightness 4. Nobody wrote down what the keyboard was doing at
 that moment, so it confirms the shape of the report and not the meaning of the values.
+
+What came back in issue #516 (CYBERLYNX AG63, PeriHub 0.18.1 on Windows):
+
+```
+0a 01 01 02 03 00 00 00 00 93 00 00 00 00 0a 00 … 00   (42 bytes)
+```
+
+It has the same shape (`93` in byte 9, `0a` in byte 14, zeros from byte 15 on). PeriHub reads it as effect 1, speed
+`4 of 5, or 2 of 5 on an NK68`, brightness `3 of 5`. The tester did not report the active lighting values on the
+keyboard or send a capture of the official software, so it stays read-only on Windows.
 
 The reads of report `05` and `0b` got no answer in issue #361, and `09` came back empty: PeriHub asks for none of them.
 

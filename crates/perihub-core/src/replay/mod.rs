@@ -547,6 +547,11 @@ impl Replay {
         self.0.lock().unwrap().sent.clone()
     }
 
+    /// How many feature reports were read from the simulated device.
+    pub fn features_read(&self) -> usize {
+        self.0.lock().unwrap().features.iter().map(|f| f.used).sum()
+    }
+
     /// The requests of the transcript the code never sent, in hex.
     pub fn unused(&self) -> Vec<String> {
         let s = self.0.lock().unwrap();
