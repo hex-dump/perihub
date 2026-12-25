@@ -374,6 +374,14 @@ the wireless ones also through their receiver (Slipstream `1ba6`, `1bdc`, `2b00`
 HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). The SCIMITAR ELITE WIRELESS SE is supported (issue #239); the other newer models remain experimental.
 
 - PeriHub reads the firmware, polling rate and DPI.
+- **Experimental DPI and polling rate on mice**: behind the No warranty box, backed up, verified by
+  read-back and undone after 15 seconds unless kept, and refused while iCUE, OpenRGB, ckb-next or
+  OpenLinkHub runs. DPI is written in the mouse's current mode (never switching to software mode),
+  refusing mice with separate X and Y DPI so axes are never overwritten. Polling rate (`0x01`) is
+  USB-cable only (never behind a wireless receiver, and left read-only on the M75 AIR WIRELESS),
+  capped at 1000 Hz except on the four wired 8000 Hz AXON models (M65 RGB ULTRA, M75, SABRE RGB
+  PRO, SABRE PRO CS). The SABRE V2 PRO family uses a non-Bragi protocol and stays read-only for DPI
+  and polling rate. Not tried on real hardware with PeriHub yet.
 - **Experimental lighting**, for the session only: one colour on every LED or key, at your own risk.
   The device goes back to its own settings when you turn it off, when PeriHub quits and as soon as
   anything fails. Nothing is written to its memory.

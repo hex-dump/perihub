@@ -1,7 +1,10 @@
 <script lang="ts">
-  // A Corsair mouse or keyboard: what PeriHub reads from it, and experimental lighting for this session.
+  // A Corsair mouse or keyboard: what PeriHub reads from it, experimental lighting for this session,
+  // and (on Bragi mice) experimental DPI and USB-cable polling rate settings behind No warranty + 15 s undo.
   import { onDestroy } from "svelte";
   import { api, debounce, errorText, type CorsairInfo } from "../lib/api";
+  import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
+  import { trapFocus } from "../lib/focusTrap";
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
@@ -32,9 +35,64 @@
   // svelte-ignore state_referenced_locally
   let color = $state(info?.lighting ?? "#ff6a00");
 
+  // Experimental DPI and polling rate controls (mice only).
+  let dpiDraft = $state<number | null>(null);
+  let pollingDraft = $state<number | null>(null);
+  let settingsBusy = $state<string | null>(null);
+  let settingsError = $state<string | null>(null);
+  let settingsMessage = $state<string | null>(null);
+  let pendingAction = $state<{ kind: "dpi"; value: number } | { kind: "polling"; value: number } | null>(null);
+  let settingsUnderstood = $state(false);
+  let confirmSettings = $state(false);
+  let reconnecting = $state(false);
+  let otherPrograms = $state<string[]>([]);
+  let sawBackendReconnect = false;
+
   const on = $derived(!!info?.lighting);
   const noun = $derived(info?.kind === "keyboard" ? t("devices.corsair.nounKeyboard") : t("devices.corsair.nounMouse"));
 
+  const dpiLimits = $derived(info?.kind === "mouse" && !info.read_only ? (info.dpi_limits ?? null) : null);
+  const pollingRates = $derived(info?.kind === "mouse" && !info.read_only ? (info.polling_rates_hz ?? []) : []);
+  const showPerformance = $derived(info?.kind === "mouse" && !info.read_only && (!!dpiLimits || pollingRates.length > 0));
+  const dpiValue = $derived(dpiDraft ?? info?.dpi ?? dpiLimits?.min ?? 800);
+  const pollingValue = $derived(pollingDraft ?? info?.polling_hz ?? null);
+  const dpiValid = $derived(
+    !!dpiLimits &&
+      Number.isInteger(dpiValue) &&
+      dpiValue >= dpiLimits.min &&
+      dpiValue <= dpiLimits.max &&
+      (dpiValue - dpiLimits.min) % dpiLimits.step === 0,
+  );
+  const dpiChanged = $derived(dpiValid && dpiValue !== info?.dpi);
+  const pollingChanged = $derived(pollingValue !== null && pollingRates.includes(pollingValue) && pollingValue !== info?.polling_hz);
+  const settingsOnTrial = $derived(confirmSettings || !!info?.on_trial);
+  const blockedByOtherProgram = $derived(otherPrograms.length > 0);
+
+  function refreshOtherPrograms() {
+    if (!info) {
+      otherPrograms = [];
+      return;
+    }
+    api.corsairOtherPrograms?.()
+      .then((list) => {
+        otherPrograms = list;
+      })
+      .catch(() => {
+        /* ignore probe errors; the core always re-checks before writing */
+      });
+  }
+
+  $effect(() => {
+    if (info?.product_id != null) refreshOtherPrograms();
+  });
+
+  $effect(() => {
+    if (info?.reconnecting) sawBackendReconnect = true;
+    else if (sawBackendReconnect || info?.on_trial) {
+      sawBackendReconnect = false;
+      reconnecting = false;
+    }
+  });
 
   async function run(label: string, task: () => Promise<unknown>) {
     busy = label;
@@ -47,6 +105,21 @@
       return false;
     } finally {
       busy = null;
+    }
+  }
+
+  async function runSettings<T>(label: string, task: () => Promise<T>): Promise<T | null> {
+    settingsBusy = label;
+    settingsError = null;
+    settingsMessage = null;
+    try {
+      return await task();
+    } catch (e) {
+      settingsError = errorText(e);
+      refreshOtherPrograms();
+      return null;
+    } finally {
+      settingsBusy = null;
     }
   }
 
@@ -72,6 +145,82 @@
     await run(t("devices.corsair.giving", { noun }), () => api.corsairLightingOff(info!.product_id));
   }
 
+  const settingsKey = () => `corsair-settings:${info!.product_id}`;
+
+  function requestDpi() {
+    if (!info || !dpiChanged) return;
+    if (noWarrantyAccepted(settingsKey())) void applyDpi(dpiValue);
+    else {
+      settingsUnderstood = false;
+      pendingAction = { kind: "dpi", value: dpiValue };
+    }
+  }
+
+  function requestPolling() {
+    if (!info || !pollingChanged || pollingValue === null) return;
+    if (noWarrantyAccepted(settingsKey())) void applyPolling(pollingValue);
+    else {
+      settingsUnderstood = false;
+      pendingAction = { kind: "polling", value: pollingValue };
+    }
+  }
+
+  function confirmPendingAction() {
+    if (!info || !pendingAction) return;
+    const action = pendingAction;
+    pendingAction = null;
+    settingsUnderstood = false;
+    acceptNoWarranty(settingsKey());
+    if (action.kind === "dpi") void applyDpi(action.value);
+    else void applyPolling(action.value);
+  }
+
+  async function applyDpi(value: number) {
+    if (!info) return;
+    const res = await runSettings(t("devices.corsair.applyingDpi"), () => api.corsairSetDpi(info!.product_id, value));
+    dpiDraft = null;
+    if (res?.on_trial) confirmSettings = true;
+  }
+
+  async function applyPolling(hz: number) {
+    if (!info) return;
+    const res = await runSettings(t("devices.corsair.applyingPolling"), () => api.corsairSetPollingRate(info!.product_id, hz));
+    pollingDraft = null;
+    if (res) {
+      if (res.reconnecting) {
+        reconnecting = true;
+        confirmSettings = false;
+      } else {
+        reconnecting = false;
+        confirmSettings = !!res.on_trial;
+      }
+    }
+  }
+
+  async function keepSettings() {
+    confirmSettings = false;
+    if (!info) return;
+    try {
+      if (await api.corsairKeepSettings(info.product_id)) {
+        settingsMessage = t("devices.corsair.settingsKept");
+      } else {
+        settingsError = t("dialogs.keep.late");
+      }
+    } catch (e) {
+      settingsError = t("devices.corsair.settingsKeepFailed", { error: errorText(e) });
+    }
+  }
+
+  async function undoSettings() {
+    confirmSettings = false;
+    if (!info) return;
+    const res = await runSettings(t("devices.peripheral.puttingBack"), () => api.corsairUndoSettings(info!.product_id));
+    if (res) {
+      if (res.reconnecting) reconnecting = true;
+      else settingsMessage = t("devices.corsair.settingsUndone");
+    }
+  }
+
   const sendColor = debounce((value: string) => {
     // Unplugged, or given back to its own lighting, in the meantime.
     if (!info || !on) return;
@@ -84,6 +233,9 @@
     if (on) sendColor(value);
   }
 
+  function dialogKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") pendingAction = null;
+  }
 
   /** What the device reports, in the heading. */
   const metrics = $derived.by(() => {
@@ -128,10 +280,19 @@
     {/if}
   </ExperimentalNotice>
 
-  {#if info.mode === 2}
+  {#if blockedByOtherProgram}
+    <div class="notice error mode" role="alert">
+      <b>{t("devices.corsair.programRunning", { programs: otherPrograms.join(", ") })}</b>
+      {t("devices.corsair.programRunningBody", { noun })}
+    </div>
+  {:else if info.mode === 2}
     <div class="notice info mode">
       {t("devices.corsair.otherProgram", { noun })}
     </div>
+  {/if}
+
+  {#if info.pending_undo}
+    <p class="small pending"><b>{t("devices.peripheral.pendingLead")}</b> {t("devices.peripheral.pendingTail")}</p>
   {/if}
 
   {#if info.kind === "keyboard"}
@@ -147,6 +308,91 @@
 
   <div class="dev-grid">
     <div class="dev-col">
+      {#if showPerformance}
+        <Section
+          title={t("devices.peripheral.performance")}
+          meta={dpiLimits ? t("devices.peripheral.dpiRange", { min: dpiLimits.min, max: dpiLimits.max, step: dpiLimits.step }) : undefined}
+          note={t("devices.corsair.perfNote")}
+        >
+          <div class="settings">
+            {#if dpiLimits}
+              <div class="setting">
+                <label class="label" for="corsair-dpi-num">{t("devices.corsair.dpi")}</label>
+                <div class="row dpi-row">
+                  <input
+                    type="range"
+                    aria-label={t("devices.corsair.dpi")}
+                    min={dpiLimits.min}
+                    max={dpiLimits.max}
+                    step={dpiLimits.step}
+                    value={dpiValue}
+                    disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                    oninput={(e) => (dpiDraft = Number(e.currentTarget.value))}
+                  />
+                  <input
+                    id="corsair-dpi-num"
+                    type="number"
+                    min={dpiLimits.min}
+                    max={dpiLimits.max}
+                    step={dpiLimits.step}
+                    value={dpiValue}
+                    disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                    oninput={(e) => (dpiDraft = Number(e.currentTarget.value))}
+                  />
+                  <button
+                    type="button"
+                    class="primary"
+                    disabled={!dpiChanged || !!settingsBusy || readOnly.on || settingsOnTrial || reconnecting || blockedByOtherProgram}
+                    onclick={requestDpi}
+                  >
+                    {t("devices.corsair.applyDpi")}
+                  </button>
+                </div>
+              </div>
+            {/if}
+
+            {#if pollingRates.length > 0}
+              <div class="setting">
+                <span class="label" id="corsair-poll-label">{t("devices.peripheral.pollingRate")}</span>
+                <div class="row wrap poll-row">
+                  <div class="segmented mono" role="group" aria-labelledby="corsair-poll-label">
+                    {#each pollingRates as hz (hz)}
+                      <button
+                        type="button"
+                        class={{ active: pollingValue === hz }}
+                        aria-pressed={pollingValue === hz}
+                        disabled={!!settingsBusy || readOnly.on || settingsOnTrial || reconnecting}
+                        onclick={() => (pollingDraft = hz)}
+                      >
+                        {t("devices.common.hz", { hz })}
+                      </button>
+                    {/each}
+                  </div>
+                  <button
+                    type="button"
+                    class="primary"
+                    disabled={!pollingChanged || !!settingsBusy || readOnly.on || settingsOnTrial || reconnecting || blockedByOtherProgram}
+                    onclick={requestPolling}
+                  >
+                    {t("devices.corsair.applyPolling")}
+                  </button>
+                </div>
+                <p class="small muted">{t("devices.corsair.pollingReconnectHint")}</p>
+              </div>
+            {:else if info.receiver && dpiLimits}
+              <p class="small muted">{t("devices.corsair.pollingCableOnly")}</p>
+            {/if}
+
+            {#if reconnecting || info.reconnecting}
+              <div class="notice info" role="status">{t("devices.corsair.reconnecting")}</div>
+            {/if}
+            {#if settingsBusy}<p class="small muted" role="status">{settingsBusy}</p>{/if}
+            {#if settingsError}<div class="notice error" role="alert">{settingsError}</div>{/if}
+            {#if settingsMessage}<div class="notice ok">{settingsMessage}</div>{/if}
+          </div>
+        </Section>
+      {/if}
+
       <Section title={t("devices.peripheral.whatRead")}>
         <dl>
           <dt>{t("devices.corsair.connection")}</dt><dd>{info.receiver ? t("devices.corsair.receiver") : t("devices.corsair.cable")}</dd>
@@ -215,7 +461,43 @@
     </div>
   </div>
 
-  {#if confirmWorks && on}
+  {#if pendingAction}
+    <div class="backdrop">
+      <div
+        class="dialog col"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="corsair-settings-ask-title"
+        tabindex="-1"
+        onkeydown={dialogKeydown}
+        use:trapFocus
+      >
+        <h2 id="corsair-settings-ask-title">{t("devices.corsair.settingsAskTitle", { device: `Corsair ${info.model}` })}</h2>
+        <p>{t("devices.corsair.settingsAskBody")}</p>
+        <p>{t("devices.corsair.otherProgramsClick", { noun })}</p>
+        {#if sandboxed}
+          <p><b>{t("devices.corsair.flatpakLead")}</b> {t("devices.corsair.flatpakBody")}</p>
+        {/if}
+        <NoWarranty device={`Corsair ${info.model}`} bind:accepted={settingsUnderstood} />
+        <div class="row end">
+          <button data-autofocus onclick={() => (pendingAction = null)}>{t("dialogs.cancel")}</button>
+          <button class="primary" disabled={!settingsUnderstood || !!settingsBusy || readOnly.on || blockedByOtherProgram} onclick={confirmPendingAction}>
+            {t("devices.corsair.settingsConfirm")}
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if settingsOnTrial}
+    <KeepChangesDialog
+      model={info.model}
+      undoText={t("devices.peripheral.undoText")}
+      checkText={t("devices.corsair.checkMouse")}
+      onkeep={keepSettings}
+      onundo={undoSettings}
+    />
+  {:else if confirmWorks && on}
     <KeepChangesDialog
       model={info.model}
       undoText={t("devices.corsair.undoText", { noun })}
@@ -233,6 +515,11 @@
 <style>
   .mode {
     margin-bottom: 18px;
+  }
+
+  .pending {
+    margin-bottom: 14px;
+    color: var(--warn);
   }
 
   dl {
@@ -254,6 +541,42 @@
     margin: 0 0 10px;
   }
 
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .setting {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .label {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .dpi-row {
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .dpi-row input[type="range"] {
+    flex: 1 1 140px;
+  }
+
+  .dpi-row input[type="number"] {
+    width: 96px;
+  }
+
+  .poll-row {
+    gap: 10px;
+    align-items: center;
+  }
+
   .lighting {
     display: flex;
     flex-direction: column;
@@ -272,5 +595,37 @@
   .end {
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: var(--scrim);
+    backdrop-filter: blur(3px);
+  }
+
+  .dialog {
+    width: min(600px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    gap: 12px;
+    padding: 24px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-modal);
+  }
+
+  .dialog h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .dialog p {
+    margin: 0;
   }
 </style>

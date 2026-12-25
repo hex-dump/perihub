@@ -1295,6 +1295,18 @@ export interface CorsairInfo {
   read_errors: string[];
   /** The colour shown on every LED while experimental lighting is on ("#rrggbb"). */
   lighting: string | null;
+  /** Documented DPI range when experimental DPI changes are available on this mouse. */
+  dpi_limits?: { min: number; max: number; step: number } | null;
+  /** Documented USB-cable polling rates in Hz when experimental polling rate changes are available. */
+  polling_rates_hz?: number[];
+  /** An experimental DPI or polling rate change is counting down to undo unless kept. */
+  on_trial?: boolean;
+  /** Which experimental setting is currently on trial. */
+  trial_setting?: "dpi" | "polling_rate" | null;
+  /** A previous unconfirmed DPI or polling rate change is still waiting to be undone. */
+  pending_undo?: boolean;
+  /** The mouse disconnected on USB while applying a polling rate change and is expected to reconnect. */
+  reconnecting?: boolean;
   /** A keyboard's physical layout, read from it. */
   layout?: DeviceLayout | null;
   /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
@@ -1589,6 +1601,18 @@ export const api = {
   /** The mouse still works: the core stops counting down to give it back. */
   corsairKeepLighting: (productId: number) =>
     invoke<boolean>("corsair_keep_lighting", { productId }),
+  /** Sets the DPI of a Corsair Bragi mouse (experimental): backed up, read back, and undone unless kept. */
+  corsairSetDpi: (productId: number, dpi: number) =>
+    invoke<CorsairInfo>("corsair_set_dpi", { productId, dpi }),
+  /** Sets the USB-cable polling rate of a Corsair Bragi mouse (experimental). */
+  corsairSetPollingRate: (productId: number, hz: number) =>
+    invoke<CorsairInfo>("corsair_set_polling_rate", { productId, hz }),
+  /** Keeps the last experimental DPI or polling rate change on a Corsair mouse. */
+  corsairKeepSettings: (productId: number) =>
+    invoke<boolean>("corsair_keep_settings", { productId }),
+  /** Puts back the DPI or polling rate saved before the last unconfirmed change. */
+  corsairUndoSettings: (productId: number) =>
+    invoke<CorsairInfo>("corsair_undo_settings", { productId }),
   /** Programs running now that drive Corsair devices, such as "Corsair iCUE": the lighting is refused while one runs. */
   corsairOtherPrograms: () => invoke<string[]>("corsair_other_programs"),
   /** Keeps an experimental save: the core stops counting down to undo it. */

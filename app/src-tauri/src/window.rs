@@ -167,7 +167,7 @@ fn menu_facts(app: &AppHandle) -> MenuFacts {
     };
     if let Some(state) = app.try_state::<crate::AppState>() {
         let status = state.manager.status();
-        facts.experimental = status.corsair.iter().any(|d| d.lighting.is_some())
+        facts.experimental = status.corsair.iter().any(|d| d.lighting.is_some() || d.on_trial)
             || status.peripherals.iter().any(|p| p.taken_over)
             || state.manager.drives_logitech_lights();
         if let (Some(mouse), Some(choices)) = (&status.mouse, crate::quick::mouse_choices()) {
