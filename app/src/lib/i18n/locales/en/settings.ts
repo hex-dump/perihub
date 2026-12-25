@@ -334,6 +334,7 @@ export default {
   "settings.wizard.save.what.level": "the DPI of level {level} of profile {profile}",
   "settings.wizard.save.what.dpiLevel": "the DPI of level {level}",
   "settings.wizard.save.what.brightness": "the brightness of {light}",
+  "settings.wizard.save.what.polling": "the polling rate",
   "settings.wizard.save.what.dpi": "the DPI in use",
   "settings.wizard.save.what.lighting": "the lighting",
   "settings.wizard.save.safeTitle": "How PeriHub looks after your {name}",

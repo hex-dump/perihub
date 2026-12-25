@@ -334,6 +334,7 @@ export default {
   "settings.wizard.save.what.level": "{profile}. profilin {level}. seviyesinin DPI",
   "settings.wizard.save.what.dpiLevel": "{level}. seviyenin DPI",
   "settings.wizard.save.what.brightness": "{light} parlaklığı",
+  "settings.wizard.save.what.polling": "yoklama hızı",
   "settings.wizard.save.what.dpi": "kullanımdaki DPI",
   "settings.wizard.save.what.lighting": "aydınlatma",
   "settings.wizard.save.safeTitle": "PeriHub {name} cihazına nasıl özen gösterir",

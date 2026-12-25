@@ -125,7 +125,7 @@ const FAMILY_PROTECTIONS: Record<Family, Protection[]> = {
 export type Change =
   | { family: "logitech-memory"; productId: number; profile: number; level: number; experimental: boolean }
   | { family: "g300"; profile: number; level: number }
-  | { family: "peripheral"; key: string; setting: "dpi" | "brightness"; index: number; save: boolean; light: string }
+  | { family: "peripheral"; key: string; setting: "dpi" | "brightness" | "polling"; index: number; save: boolean; light: string }
   | { family: "logitech-receiver"; receiverId: number; slot: number; savedDpi: number | null }
   | { family: "corsair"; productId: number }
   | { family: "keyboard-lighting"; key: string };
@@ -188,6 +188,13 @@ function nextPercent(from: number, step: number): number | null {
   if (step <= 0) return null;
   if (from + step <= 100) return from + step;
   return from - step >= 0 ? from - step : null;
+}
+
+/** The next polling rate in the device's list (up, or down at the top). */
+function nextRate(from: number, rates: number[]): number | null {
+  const at = rates.indexOf(from);
+  if (at < 0) return null;
+  return rates[at + 1] ?? rates[at - 1] ?? null;
 }
 
 const G300_DPI = { min: 250, max: 2500, step: 250, list: [] };
@@ -397,6 +404,13 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
     const to = next(from);
     if (to !== null) return plan({ ...base, setting: "brightness", index, light: info.limits.leds[index].name }, from, to, next);
   }
+  const rates = info.limits.polling_hz;
+  if (info.settings.polling_hz !== null && rates.length > 1) {
+    const from = info.settings.polling_hz;
+    const next = (v: number) => nextRate(v, rates);
+    const to = next(from);
+    if (to !== null) return plan({ ...base, setting: "polling", index: 0, light: "" }, from, to, next);
+  }
   return { none: WHY.noValue };
 }
 
@@ -509,7 +523,9 @@ export function changeText(plan: Pick<SaveTestPlan, "change">): string {
     case "peripheral":
       return c.setting === "dpi"
         ? t("settings.wizard.save.what.dpiLevel", { level: c.index + 1 })
-        : t("settings.wizard.save.what.brightness", { light: c.light });
+        : c.setting === "brightness"
+          ? t("settings.wizard.save.what.brightness", { light: c.light })
+          : t("settings.wizard.save.what.polling");
     case "logitech-receiver":
       return t("settings.wizard.save.what.dpi");
     case "corsair":
@@ -518,10 +534,14 @@ export function changeText(plan: Pick<SaveTestPlan, "change">): string {
   }
 }
 
-/** A value as the tester sees it: "1600 DPI", "40 %", or the colour's name. */
+/** A value as the tester sees it: "1600 DPI", "40 %", "1000 Hz", or the colour's name. */
 export function valueText(plan: Pick<SaveTestPlan, "change" | "visual">, value: number | string): string {
   if (plan.visual) return colorName(String(value));
-  return plan.change.family === "peripheral" && plan.change.setting === "brightness" ? value + " %" : value + " DPI";
+  if (plan.change.family === "peripheral") {
+    if (plan.change.setting === "brightness") return value + " %";
+    if (plan.change.setting === "polling") return value + " Hz";
+  }
+  return value + " DPI";
 }
 
 // ---- Running it ----
@@ -700,12 +720,17 @@ function device(c: Change, io: WriteTestApi): Device {
     }
     case "peripheral": {
       const valueOf = (info: PeripheralInfo) =>
-        c.setting === "dpi" ? info.settings.dpi_levels[c.index] : (info.settings.leds[c.index]?.brightness ?? NaN);
+        c.setting === "dpi"
+          ? info.settings.dpi_levels[c.index]
+          : c.setting === "brightness"
+            ? (info.settings.leds[c.index]?.brightness ?? NaN)
+            : (info.settings.polling_hz ?? NaN);
       const write = async (v: number | string) => {
         const info = await io.peripheralInfo(c.key);
         const wanted = clone(info.settings);
         if (c.setting === "dpi") wanted.dpi_levels[c.index] = Number(v);
-        else wanted.leds[c.index].brightness = Number(v);
+        else if (c.setting === "brightness") wanted.leds[c.index].brightness = Number(v);
+        else wanted.polling_hz = Number(v);
         await io.peripheralChange(c.key, wanted, c.save, info.active_profile);
       };
       return {

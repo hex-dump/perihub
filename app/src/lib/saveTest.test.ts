@@ -8,7 +8,8 @@ import type {
 } from "./api";
 import { candidates, type Answer, type Probed } from "./reportWizard";
 import {
-  handOverUnfinished, initialChecks, OLD_UNFINISHED_KEY, protectionText, runSaveTest, saveTestOffers, saveTestPlan, unfinishedText,
+  changeText, handOverUnfinished, initialChecks, OLD_UNFINISHED_KEY, protectionText, runSaveTest, saveTestOffers, saveTestPlan,
+  unfinishedText, valueText,
   type Change, type SaveTestPlan, type TestControl, type TestStep, type UnfinishedResult, type UnfinishedTest, type Waiting,
   type WriteTestApi,
 } from "./saveTest";
@@ -161,6 +162,23 @@ describe("the plan and the panel, by family", () => {
     const p = planOf(probe({ peripherals: [peripheral] }));
     expect([p.from, p.to, p.persists]).toEqual([800, 900, "device"]);
     expect(planOf(probe({ peripherals: [{ ...peripheral, can_save: false }] })).persists).toBe(null);
+    // When neither DPI nor LED brightness is writable (e.g. an ASUS mouse with DPI_COLORS + RAW_BRIGHTNESS),
+    // fall back to polling rate instead of offering no save test at all.
+    const pollingOnly: PeripheralInfo = {
+      ...peripheral,
+      key: "0b05:1a1a",
+      model: "ROG Chakram X",
+      settings: { dpi_levels: [400, 800, 1600, 3200], polling_hz: 1000, options: { debounce: 2 }, leds: [{ mode: 0, brightness: null, color: "#00ff00" }] },
+      limits: { dpi: null, polling_hz: [125, 250, 500, 1000], options: [], leds: [{ name: "LED 1", modes: [[0, "Static"]], brightness_step: null, color: true }] },
+    };
+    const pollPlan = planOf(probe({ peripherals: [pollingOnly] }));
+    expect([pollPlan.change, pollPlan.from, pollPlan.to, pollPlan.persists, pollPlan.undo]).toEqual([
+      { family: "peripheral", key: "0b05:1a1a", setting: "polling", index: 0, save: true, light: "" },
+      1000, 500, "device", true,
+    ]);
+    expect(changeText(pollPlan)).toBe("the polling rate");
+    expect(valueText(pollPlan, 1000)).toBe("1000 Hz");
+    expect(whyNot(probe({ peripherals: [{ ...pollingOnly, limits: { ...pollingOnly.limits, polling_hz: [1000] } }] }))).toBe("settings.wizard.save.why.noValue");
     const r = planOf(probe({ receivers: [bolt] }, { live: { dpi: 1000, saved_dpi: null } as LogitechLive }));
     expect([r.from, r.to, r.persists, r.undo]).toEqual([1000, 1050, "app", false]);
     expect(r.protections).toEqual(["sameSave", "putsBack", "validDpi", "readBackDpi", "ownDpi"]);
@@ -866,6 +884,66 @@ describe("what PeriHub did with an unfinished test", () => {
       "G502 HERO: a save test was interrupted, and the DPI of level 2 of profile 1 is still 1650 DPI. Read-only mode is on: turn it off and PeriHub puts 1600 DPI back.",
     );
     expect(text({ kind: "already", test, value: 1600 })).toContain("was already back to 1600 DPI");
+    const pollTest: UnfinishedTest = {
+      device: "ASUS ROG Chakram X", at: 1,
+      change: { family: "peripheral", key: "0b05:1a1a", setting: "polling", index: 0, save: true, light: "" },
+      from: 1000, to: 500,
+    };
+    expect(text({ kind: "restored", test: pollTest, value: 1000 })).toBe(
+      "ASUS ROG Chakram X: a save test was interrupted. PeriHub put the polling rate back to 1000 Hz.",
+    );
+  });
+
+  it("runs a polling-rate save test round trip (write, replug, restore, undo) when DPI and brightness are read-only", async () => {
+    let currentRate = 1000;
+    let plugged = true;
+    let undoIn: number | null = null;
+    const makeInfo = (): PeripheralInfo => ({
+      ...peripheral,
+      key: "0b05:1a1a",
+      model: "ROG Chakram X",
+      settings: { dpi_levels: [400, 800, 1600, 3200], polling_hz: currentRate, options: {}, leds: [] },
+      limits: { dpi: null, polling_hz: [125, 250, 500, 1000], options: [], leds: [] },
+    });
+    const io = {
+      ...rust,
+      readOnly: vi.fn(async () => false),
+      status: vi.fn(async () => status({ peripherals: plugged ? [makeInfo()] : [] })),
+      peripheralInfo: vi.fn(async () => makeInfo()),
+      peripheralChange: vi.fn(async (_k: string, wanted: PeripheralInfo["settings"]) => {
+        currentRate = wanted.polling_hz!;
+        undoIn = 2;
+        return makeInfo();
+      }),
+      peripheralKeepChanges: vi.fn(async () => { undoIn = null; return true; }),
+      peripheralUndo: vi.fn(async () => { currentRate = 1000; undoIn = null; return makeInfo(); }),
+    } as unknown as WriteTestApi;
+    const ctl: TestControl = {
+      skip: false,
+      cancelled: false,
+      progress(_steps, w) {
+        if (w?.kind === "unplug") plugged = false;
+        if (w?.kind === "plug") plugged = true;
+      },
+      ask: async () => "yes",
+      sleep: async () => {
+        if (undoIn !== null && --undoIn <= 0) {
+          undoIn = null;
+          currentRate = 1000;
+        }
+      },
+    };
+    const result = await runSaveTest(planOf(probe({ peripherals: [makeInfo()] })), io, { replug: true, undo: true }, ctl);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed", restored: "passed", undo_restored: "passed",
+    });
+    expect(result.lines[0]).toBe("Save test (run by PeriHub after the tester agreed, peripheral): the polling rate, 1000 Hz -> 500 Hz, saved to the device's memory");
+    expect(result.lines).toContain("  write_roundtrip: passed (read back 500 Hz)");
+    expect(result.lines).toContain("  kept_after_replug: passed (read back 500 Hz)");
+    expect(result.lines).toContain("  restored: passed (read back 1000 Hz)");
+    expect(result.lines).toContain("  undo_restored: passed (read back 1000 Hz)");
+    expect(currentRate).toBe(1000);
+    expect(notes).toEqual([]);
   });
 
   it("points to the backups on the mouse page only, and says why the value did not go back", () => {
