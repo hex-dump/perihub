@@ -819,8 +819,10 @@ was copied.
   [mk-star-61-rgb](https://github.com/JanGunar/mk-star-61-rgb) (no license given). That the NK68 has them in another order,
   from [nk68_ctl](https://github.com/ehfz/nk68_ctl) (MIT). The commits are in `docs/protocols/sinowealth-keyboards.md`.
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
-  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's protocol, with the
-  K70 MAX's lighting resource and data format (see `docs/protocols/corsair-bragi.md`); from ckb-next also the
+  [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's Bragi protocol, including
+  lighting resources and data formats (such as the K70 MAX's `0x22`), mouse DPI properties (`0x20`, `0x21`/`0x22`)
+  and ranges, polling rate codes (`0x01`, values `1`–`7`), USB reconnect and wireless receiver constraints, and
+  which models use a non-Bragi protocol (see `docs/protocols/corsair-bragi.md`); from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its
   [corsair-protocol](https://github.com/ckb-next/corsair-protocol) notes (CC BY-SA 4.0, facts only, none of the text
   reproduced), the older protocol of the Corsair K55 RGB: the identification, the two switches and the zone colours
