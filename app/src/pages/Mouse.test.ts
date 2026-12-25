@@ -1093,6 +1093,18 @@ describe("a read-only mouse without lights (G502 X)", () => {
   });
 });
 
+describe("DPI levels", () => {
+  it("picks the default level by its value and saves it", async () => {
+    await open({ ...info });
+    const levels = screen.getByRole("combobox", { name: "Default" }) as HTMLSelectElement;
+    const other = levels.value === "0" ? "1" : "0";
+    await fireEvent.change(levels, { target: { value: other } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ default_dpi_index: Number(other) }));
+  });
+});
+
 describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #363)", () => {
   it("keeps the profile's 1000 Hz rate shown and selectable alongside the 125 Hz rate from 0x8060", async () => {
     await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, report_rates_ms: [8] });
@@ -1116,9 +1128,10 @@ describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #
 });
 
 describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
-  it("takes the nearest value the mouse offers", async () => {
+  it("takes the nearest value the mouse offers and shows the range without a step", async () => {
     const list = [100, 101, 102, 1000, 1010, 1020, 43800, 44000];
     await open({ ...info, dpi: { min: 100, max: 44000, step: 0, list } });
+    expect(screen.getByText("100–44000 DPI")).toBeTruthy();
     const level = screen.getAllByRole("spinbutton")[0] as HTMLInputElement;
     for (const [typed, taken] of [[1013, 1010], [50000, 44000], [1018, 1020], [20, 100]]) {
       await fireEvent.change(level, { target: { value: String(typed) } });

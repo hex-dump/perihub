@@ -88,7 +88,7 @@
 </script>
 
 <script lang="ts">
-  import { HEIGHT, place, WIDTH, type Point, type Spot } from "../lib/mouseLabels";
+  import { HEIGHT, place, STUB, WIDTH, type Point, type Spot } from "../lib/mouseLabels";
   import type { MouseLights } from "../lib/mouseLights";
 
   interface Props {
@@ -100,6 +100,8 @@
     /** The mouse from its left, with only its side buttons. */
     side?: boolean;
     lights?: MouseLights;
+    /** Height of the mouse in pixels. */
+    height?: number;
     selected?: number;
     hovered?: number | null;
     /** Where the labels go, once the drawing is measured. */
@@ -107,14 +109,16 @@
     onpick?: (button: number) => void;
     onhover?: (button: number | null) => void;
   }
-  let { productId, model, count = 0, side = false, lights, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
+  let { productId, model, count = 0, side = false, lights, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
 
   let art = $state("");
   /** The logo and the lights once more, above the shading of the shell: a light has no shadow on it. */
   const glow = $derived(lights?.logo || lights?.main ? (art.match(/<path class="m-(logo|light)[^>]*>/g) ?? []).join("") : "");
   let host = $state<SVGGElement>();
   let fit = $state("");
-  const height = $derived(Math.max(HEIGHT, ...spots.map((s) => s.y + 28)));
+  const width = $derived((WIDTH * height) / HEIGHT);
+  /** More room below when the labels need it. */
+  const tall = $derived(Math.max(height, ...spots.map((s) => s.y + 28)));
 
   $effect(() => {
     let current = true;
@@ -139,9 +143,9 @@
     // Nothing is drawn, and nothing can be measured, in the tests.
     if (!host.getBBox) return;
     const d = host.getBBox();
-    const scale = Math.min((HEIGHT - 8) / d.height, (WIDTH - 40) / d.width);
-    const left = (WIDTH - d.width * scale) / 2 - d.x * scale;
-    const top = (HEIGHT - d.height * scale) / 2 - d.y * scale;
+    const scale = Math.min((height - 8) / d.height, (width - 40) / d.width);
+    const left = (width - d.width * scale) / 2 - d.x * scale;
+    const top = (height - d.height * scale) / 2 - d.y * scale;
     fit = `translate(${left} ${top}) scale(${scale})`;
     const points = Array.from({ length: count }, (_, i): Point | null => {
       const el = find(`button${i}-at`) ?? find(`button${i}`) ?? null;
@@ -149,7 +153,7 @@
       return b && { x: left + (b.x + b.w / 2) * scale, y: top + (b.y + b.h / 2) * scale };
     });
     const beside = sideButtons(productId);
-    spots = side ? place(points, beside) : place(points).filter((s) => !beside.includes(s.button));
+    spots = side ? place(points, beside, [], height) : place(points, undefined, beside, height);
   });
 
   $effect(() => {
@@ -170,7 +174,7 @@
 
 <!-- The labels beside it are the buttons to use with a keyboard or a screen reader. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<svg width={WIDTH} {height} viewBox="0 0 {WIDTH} {height}" aria-hidden="true" style:--logo={lights?.logo} style:--light={lights?.main}
+<svg {width} height={tall} viewBox="0 0 {width} {tall}" aria-hidden="true" style:--logo={lights?.logo} style:--light={lights?.main}
   onclick={(e) => { const b = buttonAt(e); if (b !== null) onpick?.(b); }}
   onpointermove={(e) => onhover?.(buttonAt(e))} onpointerleave={() => onhover?.(null)}>
   <defs>
@@ -197,7 +201,7 @@
   {#each [...spots].sort((a, b) => Number(a.button === selected) - Number(b.button === selected)) as s (s.button)}
     {#if s.at}
       <g class="lead" class:on={s.button === selected} class:over={s.button === hovered}>
-        <path d="M{s.side === 'left' ? 0 : WIDTH} {s.y}H{s.side === 'left' ? 18 : WIDTH - 18}L{s.at.x} {s.at.y}" />
+        <path d="M{s.side === 'left' ? 0 : width} {s.y}H{s.side === 'left' ? STUB : width - STUB}L{s.at.x} {s.at.y}" />
         <circle cx={s.at.x} cy={s.at.y} r="3" />
       </g>
     {/if}
@@ -212,6 +216,8 @@
     display: block;
     overflow: visible;
   }
+  /* On a pale mouse the wheel and the buttons need a lighter tone than their gaps. */
+  :global([data-theme="light"]) svg { --m-key: color-mix(in srgb, var(--kb-cap) 82%, var(--text)); }
   .lit { filter: url(#mouse-volume); }
   /* On a pale mouse that shading turns into dirty edges. */
   :global([data-theme="light"]) .lit { filter: drop-shadow(0 8px 12px rgb(20 20 18 / .22)); }
