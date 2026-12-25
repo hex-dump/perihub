@@ -1134,6 +1134,37 @@ describe("Profile format 10 (issue #490)", () => {
     expect(screen.getByTestId("polling-both")).toBeTruthy();
   });
 
+  it("calls a model confirmed with its cable supported, and keeps the box and the undo", async () => {
+    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: true, cable_confirmed: true };
+    await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect(screen.getByText("Confirmed with the USB cable.")).toBeTruthy();
+    expect(screen.queryByText("Experimental")).toBeNull();
+    expect(screen.queryByText("Read-only")).toBeNull();
+    // The profile list stays off, as on a format nobody has tested.
+    expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("over its USB cable with PeriHub and it worked");
+    expect(dialog.textContent).not.toContain("never saved to");
+    expect(dialog.textContent).not.toContain("over the radio");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
+  it("through the receiver, is read-only and asks for the cable", async () => {
+    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: false, cable_confirmed: true, receiver: true, writable: false };
+    await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect(screen.getByText(/nobody has tried it through a receiver yet/)).toBeTruthy();
+    expect(screen.getByText("Read-only")).toBeTruthy();
+    expect(screen.queryByText("Confirmed with the USB cable.")).toBeNull();
+  });
+
   it("leaves the other formats as they are", async () => {
     await open(info);
     expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);

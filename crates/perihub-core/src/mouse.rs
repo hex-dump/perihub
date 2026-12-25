@@ -48,10 +48,11 @@ pub fn writable_memory(profile_format: u8, sector_size: u16) -> bool {
 
 /// Whether a memory format (profile format, sector size) was saved to on a real mouse, with its USB
 /// cable: the table is `confirmed::MEMORY`, where `cargo xtask confirm` adds the formats testers
-/// confirm. The memory format decides how a save is laid out, not the model.
+/// confirm. The memory format decides how a save is laid out, not the model. Format 10 is excluded
+/// even though it is listed in `confirmed::MEMORY` (issue #490): see [`confirmed::FORMAT_10_CABLE`].
 #[cfg(not(test))]
 fn tested_memory(profile_format: u8, sector_size: u16) -> bool {
-    confirmed::memory_tested(profile_format, sector_size)
+    profile_format != FORMAT_10 && confirmed::memory_tested(profile_format, sector_size)
 }
 
 /// The memory formats the tests of this crate (the mouse tests and the replays of the transcripts) treat as saved
@@ -109,6 +110,11 @@ pub struct MouseInfo {
     /// is a tested one. Like `bluetooth_confirmed`, it changes what the interface and the test report say, not how
     /// saves work: `experimental` stays set, with the No warranty box, the read-back and the 15-second undo.
     pub receiver_confirmed: bool,
+    /// The mouse reports memory format 10 and a tester saved to this model in it with the USB cable
+    /// ([`confirmed::FORMAT_10_CABLE`], the G502 X PLUS of issue #490). It changes what the interface and the test
+    /// report say, not what PeriHub does: `verified` stays off and `experimental` stays set with the cable, and through a
+    /// receiver the mouse is only read.
+    pub cable_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
@@ -360,8 +366,10 @@ impl Support {
 }
 
 /// What PeriHub does with a mouse, from the memory format it reports:
-/// - a tested memory (see [`tested_memory`]), or a model tested as a whole (not in format 10, which came to the
-///   G502 X Wireless with a firmware newer than the one that was tested): supported;
+/// - a tested memory (see [`tested_memory`]), or a model tested as a whole: supported. Never format 10: a tester
+///   confirmed DPI levels and the polling rate in it, with the cable of one model (issue #490), which does not cover
+///   its buttons and macros, a receiver, or the G502 X Wireless that newer firmware moved to it (issue #125). It keeps
+///   the undo everywhere and is only read over the radio ([`MouseInfo::cable_confirmed`] says what was confirmed);
 /// - another memory PeriHub can write: experimental saves, if `untested_saves` (the interface asks
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
@@ -375,11 +383,36 @@ impl Support {
 /// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
 /// none, not even a profile switch.
 pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_saves: bool) -> Support {
+    support_with(model, onboard, radio, untested_saves, tested_memory(onboard.profile_format, onboard.sector_size))
+}
+
+fn support_with(
+    model: &MouseModel,
+    onboard: &OnboardInfo,
+    radio: bool,
+    untested_saves: bool,
+    tested_memory: bool,
+) -> Support {
     let known = writable_memory(onboard.profile_format, onboard.sector_size);
-    let model_tested = model.verified && onboard.profile_format != FORMAT_10;
-    let tested = known && (model_tested || tested_memory(onboard.profile_format, onboard.sector_size));
+    let tested = known && onboard.profile_format != FORMAT_10 && (model.verified || tested_memory);
     let writable = known && if radio { tested && untested_saves } else { tested || untested_saves };
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
+}
+
+/// Whether a mouse connected through a LIGHTSPEED receiver counts as confirmed on that connection:
+/// format 10 never does, even though it is listed in `confirmed::MEMORY` (issue #490).
+fn receiver_confirmed_with(
+    radio: bool,
+    writable_format: bool,
+    profile_format: u8,
+    tested_memory: bool,
+    model_id: u16,
+) -> bool {
+    radio
+        && writable_format
+        && profile_format != FORMAT_10
+        && tested_memory
+        && confirmed::lightspeed_confirmation(LOGITECH_VENDOR, model_id).is_some()
 }
 
 /// The USB vendor id of Logitech, the first of a Bluetooth confirmation's ids.
@@ -744,10 +777,16 @@ impl MouseTask {
             bluetooth: if dev.is_over_bluetooth() { model.bluetooth_id } else { None },
             bluetooth_confirmed: dev.is_over_bluetooth()
                 && model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id)),
-            receiver_confirmed: dev.is_behind_receiver()
+            receiver_confirmed: receiver_confirmed_with(
+                dev.is_behind_receiver(),
+                support.writable_format,
+                onboard.profile_format,
+                tested_memory(onboard.profile_format, onboard.sector_size),
+                model.product_id,
+            ),
+            cable_confirmed: onboard.profile_format == FORMAT_10
                 && support.writable_format
-                && tested_memory(onboard.profile_format, onboard.sector_size)
-                && confirmed::lightspeed_confirmation(LOGITECH_VENDOR, model.product_id).is_some(),
+                && confirmed::format_10_cable_confirmed(LOGITECH_VENDOR, model.product_id),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.tested,
@@ -794,8 +833,8 @@ impl MouseTask {
     }
 
     /// The reads of mice with the extended features, and the profiles of memory format 7 as lines
-    /// for the test report. On an unknown/unwritable memory format, and on format 10 until somebody saved to it,
-    /// also reads profile 1 and factory profile 1 once (read-only) so its layout lands in the test report
+    /// for the test report. On an unknown/unwritable memory format, and on format 10, which is confirmed on one
+    /// model with its cable only, also reads profile 1 and factory profile 1 once (read-only) so its layout lands in the test report
     /// transcript. Nothing is written.
     fn read_extended(&mut self) -> Result<()> {
         let mut reads = ExtendedReads::read(&mut self.dev)?;
@@ -812,9 +851,7 @@ impl MouseTask {
                     Err(error) => reads.errors.push(format!("profile {number}: {error}")),
                 }
             }
-        } else if (!self.info.writable_format || (format == FORMAT_10 && !self.info.verified))
-            && self.sector_size() >= 16
-        {
+        } else if (!self.info.writable_format || format == FORMAT_10) && self.sector_size() >= 16 {
             let size = self.sector_size();
             let user_sector = !self.factory_memory() && self.profile_count() >= 1;
             let rom_sector = self.info.onboard.rom_profile_count >= 1;
@@ -2244,6 +2281,11 @@ mod tests {
         let read_only = Support { tested: false, experimental: false, writable: false, writable_format: true };
         // The G502 X Wireless was tested as a whole with its older firmware: that says nothing about this format.
         for model in [G502_X_PLUS, G502_X_WIRELESS].map(model_of) {
+            // Its line in confirmed::MEMORY (issue #490) opens nothing: not a receiver, the command line or another model.
+            for (radio, untested_saves) in [(false, true), (false, false), (true, true), (true, false)] {
+                let confirmed = support_with(model, &format_10, radio, untested_saves, true);
+                assert_eq!(confirmed, support(model, &format_10, radio, untested_saves), "{}", model.name);
+            }
             assert_eq!(support(model, &format_10, false, true), experimental, "{}", model.name);
             assert_eq!(support(model, &format_10, false, false), read_only, "{}: the command line", model.name);
             assert_eq!(support(model, &format_10, true, true), read_only, "{}: through a receiver", model.name);
@@ -2256,6 +2298,11 @@ mod tests {
                 assert_eq!(support, Support { writable_format: false, ..read_only }, "{}", model.name);
             }
         }
+        // The G502 X Wireless is in confirmed::LIGHTSPEED (issue #385), and (10, 255) is in confirmed::MEMORY
+        // (issue #490): through a receiver in format 10 it still must never count as receiver_confirmed.
+        assert!(confirmed::memory_tested(FORMAT_10, 255));
+        assert!(!receiver_confirmed_with(true, true, FORMAT_10, true, G502_X_WIRELESS));
+        assert!(receiver_confirmed_with(true, true, 3, true, G502_X_WIRELESS));
         assert!(writable_memory(10, 255) && !writable_memory(10, 256) && !writable_memory(10, 254));
         // The other formats are written in both sizes, as before.
         assert!((1..=5).all(|format| writable_memory(format, 255) && writable_memory(format, 256)));
@@ -3489,6 +3536,8 @@ mod tests {
                 let (mut task, sim) = open_sim_through(format_10_with_a_list(), product_id, untested_saves, receiver);
                 assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
                 assert!(!task.info.verified && !task.info.receiver_confirmed && !task.info.switches_back);
+                // The model a tester saved to with its cable (issue #490), and not the other one.
+                assert_eq!(task.info.cable_confirmed, product_id == G502_X_PLUS);
                 // Profile 1 and factory profile 1 go in the test report until the format is confirmed.
                 let reads = |address: &str| task.info.transcript.contains(&format!("5b {address}"));
                 assert!(reads("00 01") && reads("01 01"));

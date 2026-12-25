@@ -2,7 +2,7 @@
 //! firmware MPM 27.01.0022). Its first report, through its LIGHTSPEED receiver, holds a blank profile list and factory
 //! profile 1: nothing had been saved to it. The second, with its cable, holds profile 1 as Logitech's Onboard Memory
 //! Manager saved it, with the values its owner set there. Another list of this format comes from the G502 X Wireless of
-//! issue #125.
+//! issue #125. The last two hold the profile before and after PeriHub's own saves.
 
 use perihub_core::hidpp::profile::{
     ButtonAction, LedEffect, ProfileSettings, crc_ccitt, crc_is_valid, directory_sectors, is_blank_directory,
@@ -15,6 +15,10 @@ const BUTTONS: usize = 11;
 const FORMAT_10: &str = "logitech-g502-x-plus-format10-receiver.json";
 /// The same mouse after a profile was saved to it.
 const FORMAT_10_SAVED: &str = "logitech-g502-x-plus-format10.json";
+/// Later, through its receiver, with 250 Hz saved for the cable and 500 Hz for the receiver.
+const FORMAT_10_RECEIVER_500: &str = "logitech-g502-x-plus-format10-receiver-500.json";
+/// And with its cable, after PeriHub saved DPI level 3 and the polling rate.
+const FORMAT_10_BY_PERIHUB: &str = "logitech-g502-x-plus-format10-by-perihub.json";
 const FORMAT_5: &str = "logitech-g502-x-plus-receiver.json";
 
 fn hex(text: &str) -> Vec<u8> {
@@ -122,6 +126,45 @@ fn the_saved_profile_holds_what_was_set_in_logitech_s_software() {
     assert_eq!(saved[86..96], saved[3..13], "X and Y were linked");
     assert_eq!((wired.default_dpi_index, wired.shift_dpi_index), (2, 0));
     assert_eq!(wired.buttons[6], ButtonAction::Mouse { button: 3 });
+}
+
+/// The answer of a mouse to the polling rate in use (0x8061, at 0x0e, function 2): an index.
+fn rate_in_use(file: &str) -> u8 {
+    let path = format!("{}/tests/fixtures/transcripts/{file}", env!("CARGO_MANIFEST_DIR"));
+    let transcript: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let answers = transcript["events"].as_array().unwrap().iter().filter(|e| e["op"] == "read");
+    let mut found = answers.map(|e| hex(e["data"].as_str().unwrap())).filter(|d| d[2..4] == [0x0e, 0x2b]);
+    found.next().expect("the mouse was asked")[4]
+}
+
+#[test]
+fn what_perihub_saved_to_the_mouse_is_what_its_code_writes() {
+    // Before PeriHub's saves: as Logitech's tool left it, but for byte 0 (ff after G HUB had been open) and the CRC.
+    let before = sector(FORMAT_10_RECEIVER_500, 0x0c, 1);
+    let from_tool = saved_profile();
+    let changed = |a: &[u8], b: &[u8]| (0..SECTOR_SIZE).filter(|&i| a[i] != b[i]).collect::<Vec<_>>();
+    assert_eq!(changed(&from_tool, &before), [0, 253, 254]);
+    assert_eq!(before[0], 0xff);
+
+    // The two saves the tester kept: level 3 from 1250 to 1600, then 1000 Hz.
+    let mut after = before.clone();
+    let mut settings = ProfileSettings::parse_format10(&after, BUTTONS, false).unwrap();
+    assert_eq!(settings.report_rate_ms, 4);
+    settings.dpi_levels[2] = 1600;
+    settings.apply_format10(&mut after, false).unwrap();
+    settings.report_rate_ms = 1;
+    settings.apply_format10(&mut after, false).unwrap();
+    assert_eq!(after, sector(FORMAT_10_BY_PERIHUB, 0x0c, 1), "byte for byte what the mouse holds");
+    assert_eq!(changed(&before, &after), [7, 8, 20, 21, 90, 91, 253, 254]);
+    assert_eq!((after[0], after[253], after[254]), (0xff, 0x86, 0x0b));
+}
+
+#[test]
+fn byte_20_is_the_rate_of_the_receiver_and_byte_21_of_the_cable() {
+    // Restarted on its receiver, the mouse runs at the rate of byte 20; on its cable, at that of byte 21.
+    let through_receiver = sector(FORMAT_10_RECEIVER_500, 0x0c, 1);
+    assert_eq!((through_receiver[20], through_receiver[21], rate_in_use(FORMAT_10_RECEIVER_500)), (2, 1, 2));
+    assert_eq!((saved_profile()[20], saved_profile()[21], rate_in_use(FORMAT_10_SAVED)), (2, 1, 1));
 }
 
 #[test]

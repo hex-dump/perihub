@@ -447,6 +447,9 @@ export interface MouseInfo {
   bluetooth_confirmed?: boolean;
   /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
   receiver_confirmed?: boolean;
+  /** Memory format 10 (issue #490), on a model a tester saved to with its USB cable: it changes what is said, not the
+   * safeguards. Also set through a receiver, where the mouse is only read. */
+  cable_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */
