@@ -39,9 +39,9 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | G915 X keyboard, on its cable (#377, Linux; #476, Windows) | `046d:c359` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
-| G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); Linux typing status unconfirmed, so kept closed on Linux |
+| G910 keyboard, on its cable (#374, Windows) | `046d:c335` | 1 | `000c/0001`, `ff43/0602` (id 11, 20B), `ff43/0604` (id 12, 64B); moved to its own driver ([logitech-g910.md](logitech-g910.md)), kept closed on Linux |
 | MX Keys Mini keyboard, over Bluetooth (Windows) | `046d:b369`, release 0x0007 | none | `0001/0006` (keyboard, report id 1), `000c/0001` (consumer keys, id 3), `ff43/0202` (HID++, report id 11: 20 bytes in and out) |
-| G515 LS TKL keyboard, over Bluetooth (Windows, [#496](https://github.com/hex-dump/perihub/issues/496)) | `046d:b390`, release 0x0011 | none | `0001/0002` (mouse, id 15), `0001/0006` (keyboard, id 18), `000c/0001` (consumer keys, id 03), `ff43/0202` (HID++, id 11, 20 bytes in and out), `ff47/0001` (feature report id f0, 5 bytes; unknown, PeriHub does not use it) |
+| G515 LS TKL keyboard, over Bluetooth (Windows, [#496](https://github.com/hex-dump/perihub/issues/496), [#504](https://github.com/hex-dump/perihub/issues/504)) | `046d:b390`, release 0x0011 | none | `0001/0002` (mouse, id 15), `0001/0006` (keyboard, id 18), `000c/0001` (consumer keys, id 03), `ff43/0202` (HID++, id 11, 20 bytes in and out), `ff47/0001` (feature report id f0, 5 bytes; unknown, PeriHub does not use it) |
 | Signature M650 L mouse, over Bluetooth (Windows, [#360](https://github.com/hex-dump/perihub/issues/360)) | `046d:b02a`, release 0x0014 | none | `0001/0002` (mouse, id 02), `ff43/0202` (HID++, id 11, 20 bytes in and out) |
 
 Known only from other projects' lists, not yet from a report (so PeriHub only reads them, and keeps them closed on
@@ -82,12 +82,19 @@ on Windows, and the HID++ one (`ff43/0202`, only the long report) is opened like
 hidraw node holds the three collections, so the keyboard's typing is on it: PeriHub does not open it, as for the
 PRO K/DA. The device sleeps when idle and does not answer; PeriHub asks again every 30 seconds.
 
-The same holds for the G515 LS TKL, with five collections. Its id over Bluetooth is not settled: the keyboard of the
-request names itself `G515_LS_TKL` there and has `b390`, while the G515 LS TKL of issue #253 and the one in Solaar's
-device dump both list `b389` in their device info (`0x0003`). No other source used here gives `b390`, and no G515 has
-answered PeriHub over Bluetooth yet, so this connection is only read, though the lights are driven on the cable and
-behind the receiver. A test report shows which ids and features the keyboard lists itself. `b389` is not in PeriHub's
-table: nobody has reported a keyboard connected with it.
+The same holds for the G515 LS TKL (`046d:b390`, named `G515 Lightspeed TKL Tactile` by its owner in #496), with five
+collections. The clean Windows report in [#504](https://github.com/hex-dump/perihub/issues/504) (PeriHub 0.18.1) settled
+the id difference from #253: its own `0x0003` device info lists `b390` (Bluetooth Low Energy), `40b4` (receiver) and
+`c355` (USB cable), whereas the unit in #253 listed `b389` instead of `b390`. Over Bluetooth it exposes the same
+lighting features, zone, effects and 95 keys as behind the receiver (`8071 v4`, `8081 v0`, `8040 v0`, `8101 v0`), and
+every host-mode request fits in the 20-byte report (`0x11`), so PeriHub drives its lights in RAM on Windows as
+experimental (startup/shutdown effects and light timers are not saved over Bluetooth). Linux stays closed because one
+hidraw node holds typing and HID++ together. `b389` is not in PeriHub's table: nobody has reported a keyboard connected
+with it.
+
+The G910 Orion Spectrum (`046d:c335`, issue #374) was read here until it got the PRO K/DA driver (parameterized by
+`Board`): see [logitech-g910.md](logitech-g910.md). It stays in `CLOSED_ON_LINUX` so Linux still lists it as closed
+because of typing on interface 1.
 
 The Signature M650 L reports only mouse and HID++ collections. Its Bluetooth node on Linux can therefore be opened without exposing typing. PeriHub uses the long HID++ report and keeps the connection read-only. The Windows request provides descriptors only. Battery and DPI readings still need a device test.
 
@@ -128,8 +135,9 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
 
-**The G815, the G515 LS TKL and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451 and #476; the
-G515 LS TKL gets on its cable what it already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
-gets what a G915 behind its receiver gets, as experimental: the lights in host mode and the G, M and MR keys (see
-[logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). The connection opens
+**The G815, the G515 LS TKL (cable and Bluetooth on Windows) and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451, #476 and #504; the
+G515 LS TKL gets on its cable and over Bluetooth in RAM what it already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
+gets what a G915 behind its receiver gets, as experimental: the lights in host mode and (where listed) the G, M and MR keys (see
+[logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). Over Bluetooth (`046d:b390`),
+what the keyboard keeps in its own memory (startup/shutdown effects and light timers) is neither offered nor saved. The connection opens
 read-only, and only the Host access of a keyboard whose features allow it lifts that, after the No warranty box.

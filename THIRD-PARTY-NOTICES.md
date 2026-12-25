@@ -707,12 +707,19 @@ was copied.
   the order of their effects, that its lights go to the host through the mode of its onboard profiles and the claim of
   0x8071, and that its G keys are diverted with 0x8010 (see `docs/protocols/logitech-keyboard-lighting.md`); on master, its
   list of keyboard ids (`src/classes/Keyboard.h`): the G512, G513, G610, G810 and both G910 ids (see
-  `docs/protocols/logitech-usb-hidpp.md`).
+  `docs/protocols/logitech-usb-hidpp.md`); for the G910 Orion Spectrum (`046d:c335`), the `0x0f` and `0x10` feature
+  indexes, commit and startup mode packets, that it addresses indicators at `0x0c` (left out because `0x0c` is DFU
+  control on `c335`), and issues #45, #52, #63 and #64 documenting firmware hangs on overlapping writes without waiting
+  (see `docs/protocols/logitech-g910.md`).
+- [keyleds](https://github.com/keyleds/keyleds) (GPL-3.0), commit `1713616`: for the G910 Orion Spectrum (`046d:c335`),
+  the `0x8080` block types, issue #15 (empty key blocks), and issue #17 (media keys are on/off only, logo and badge
+  follow the logo zone, and Game and Light are not RGB-capable) (see `docs/protocols/logitech-g910.md`). No code was
+  copied.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its unified Logitech HID++ 2.0 controller
   (`Controllers/LogitechController/LogitechHIDPP20Controller`, master of 2026-11) and its merge requests 3360, 3485, 3547
   and 3761: the read functions of HID++ 0x8080 and its key types, that its colours go out as very long reports on a
   collection of their own, that each write is answered, the keys of the G PRO, that these keyboards ignore the intensity
-  of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md`).
+  of an effect, and that 0x8070's effect info gives the effect's default period (see `docs/protocols/logitech-pro-kda.md` and `docs/protocols/logitech-g910.md`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its list of Logitech USB ids
   (`Controllers/LogitechController/LogitechControllerDetect.cpp`, master of 2026-12): that the G515 LS TKL is `046d:c355`
   on its cable and `40b4` behind a LIGHTSPEED receiver (see `docs/protocols/logitech-keyboard-lighting.md`); at release
@@ -777,7 +784,7 @@ was copied.
   `0x8100` (`research/8100-onboard-profiles.md`): which LED block of a profile drove which zone in its tests on a
   G502 SE HERO (see `docs/protocols/logitech-onboard-profiles.md`). From the same folder, "x8070 - Color LED Effects"
   version 7, "x8060 - Report Rate", "x4522 - Disable Keys By Usage" and "x40A2 Fn Inversion": the functions, parameters
-  and persistence bytes PeriHub sends to the PRO K/DA (see `docs/protocols/logitech-pro-kda.md`).
+  and persistence bytes PeriHub sends to the PRO K/DA and G910 Orion Spectrum (see `docs/protocols/logitech-pro-kda.md` and `docs/protocols/logitech-g910.md`).
 - [libhidpp](https://github.com/cvuchener/hidpp) (GPL-3.0), `src/libhidpp/hidpp20/ProfileFormat.cpp` and
   `profile_format.md`: the profile formats it documents (1 to 3) and the names it gives the two LED blocks of a
   profile, logo and side (see `docs/protocols/logitech-onboard-profiles.md`).

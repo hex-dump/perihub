@@ -94,7 +94,7 @@ pub enum Protocol {
     LogitechG213,
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
-    LogitechProKda,
+    LogitechProKda(&'static logitech_pro_kda::Board),
     Mchose,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
@@ -173,7 +173,7 @@ pub fn opened_on_linux(model: &Model) -> bool {
         Protocol::Wraith(_)
         | Protocol::Evision(_)
         | Protocol::LogitechG213
-        | Protocol::LogitechProKda
+        | Protocol::LogitechProKda(_)
         | Protocol::SinowealthKeyboard
         | Protocol::SinowealthReceiver
         | Protocol::Mchose

@@ -317,11 +317,15 @@ offered, and the connection refuses anything but reads. The test report has ever
   lights driven behind its LIGHTSPEED receiver ([issue #253](https://github.com/hex-dump/perihub/issues/253)), by the
   features it lists, and gets the same on its cable, behind the **No warranty** box. No report from its cable yet: kept
   closed on Linux until a descriptor shows what interface 1 carries.
-- **G515 LS TKL** keyboard over Bluetooth (`046d:b390`, [issue #496](https://github.com/hex-dump/perihub/issues/496)): 👁
-  read-only, on Windows only. Its HID++ collection (`ff43/0202`) has a path of its own there; on Linux one device node also
-  holds the typing, so it is left closed. PeriHub reads its name, firmware, features, battery, layout and lighting. Its lights
-  are not driven on this connection until a test report shows what it answers. The G515 LS TKL of issue #253 lists another
-  Bluetooth id, `b389`, which PeriHub does not know yet ([protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)).
+- **G515 LS TKL** keyboard over Bluetooth (`046d:b390`, [issue #496](https://github.com/hex-dump/perihub/issues/496),
+  [issue #504](https://github.com/hex-dump/perihub/issues/504)): 🧪 experimental, on Windows only, RAM-only lighting. Its
+  HID++ collection (`ff43/0202`, 20-byte report `11` only) has a path of its own on Windows; on Linux one device node also
+  holds the typing, so it is left closed. The clean test report in #504 shows the same lighting features, zone, effects and
+  95 keys as behind the LIGHTSPEED receiver (#253), and lists `b390`, `40b4` and `c355` as its own ids (whereas #253 listed
+  `b389` instead of `b390`). PeriHub drives its lights in RAM behind the **No warranty** box, and gives them back when it
+  stops; the startup/shutdown effects and light timers are not saved over Bluetooth. No change has been tried over
+  Bluetooth yet ([protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md),
+  [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md)).
 - **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
   [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
   its name, firmware and brightness, and its lighting answers are those of the G915 X LS, so PeriHub can drive its lights
@@ -351,10 +355,8 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G316 X 75 | `046d:c36a` | interface 2 | 👁 Read-only |
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
-| G515 LS TKL | `046d:c355` | — | 🧪 Experimental |
-| G515 LS TKL | `046d:b390` | — | 👁 Read-only |
+| G515 LS TKL | `046d:c355`, `046d:b390` | — | 🧪 Experimental |
 | G915 X | `046d:c359` | interface 2 | 🧪 Experimental |
-| G910 | `046d:c335` | — | 👁 Read-only |
 | G512 | `046d:c342` | — | 👁 Read-only |
 | G512 RGB | `046d:c33c` | — | 👁 Read-only |
 | G610 Orion | `046d:c333`, `046d:c338` | — | 👁 Read-only |
@@ -978,10 +980,21 @@ changed, and wait for the next test.
   so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
   **Not opened (typing)**, with a page that says why and a test report with its collections and report descriptors.
 
+- **G910 Orion Spectrum** (`046d:c335`, [issue #374](https://github.com/hex-dump/perihub/issues/374)): 🧪 experimental, on
+  Windows only, using the same driver parameterized by `Board` ([protocols/logitech-g910.md](protocols/logitech-g910.md)).
+  PeriHub reads its name, firmware, feature table, polling rate, layout code, `0x8070 v3` zones (keys and logo), and
+  `0x8080 v0` keys and G keys (never `0x0002` media keys, `0x0010` logo/badge, or `0x0040` indicators, because index `0x0c`
+  is `0x00c1` DFU control on this model). It changes zone effects (or fixed colours and non-colour effects if `0x8070`
+  cannot read back what plays), per-key colours, polling rate and game mode keys, pausing 2 ms after each write. If
+  `0x8070` reads back saved effects, **Save to memory** stores both zones; otherwise it saves only the startup effect if
+  readable. The G910 Orion Spark (`046d:c32b`) stays read-only until a report confirms its feature table. No change has
+  been tried on a real G910 yet; Linux stays closed until a descriptor confirms interface 1.
+
 <!-- generated: table logitech-pro-kda -->
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | PRO K/DA | `046d:c339` | — |
+| G910 | `046d:c335` | — |
 <!-- end generated -->
 
 ## Logitech G600
