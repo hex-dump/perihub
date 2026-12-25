@@ -82,7 +82,19 @@ fn polling_hz(value: u32) -> Option<u16> {
 
 impl CorsairTask {
     /// Reads what it can without changing anything. A device that answers nothing at all is an error.
-    pub fn open(mut dev: BragiDevice, model: &'static CorsairModel) -> Result<Self> {
+    pub fn open(dev: BragiDevice, model: &'static CorsairModel) -> Result<Self> {
+        Self::open_inner(dev, model, None)
+    }
+
+    /// Opens the device on `channel` of a receiver (see [`CorsairTask::open`]).
+    pub fn open_behind(dev: BragiDevice, model: &'static CorsairModel, receiver: u16, channel: u8) -> Result<Self> {
+        Self::open_inner(dev, model, Some((receiver, channel)))
+    }
+
+    fn open_inner(mut dev: BragiDevice, model: &'static CorsairModel, receiver: Option<(u16, u8)>) -> Result<Self> {
+        if let Some((_, channel)) = receiver {
+            dev.set_channel(channel);
+        }
         dev.set_label(format!("Corsair {}", model.name));
         let mut errors = Vec::new();
         let mut answered = false;
@@ -149,19 +161,30 @@ impl CorsairTask {
         if !answered {
             return Err(Error::Protocol(format!("the device did not answer ({})", errors.join("; "))));
         }
+        let battery = if receiver.is_some() {
+            match dev.property(property::BATTERY) {
+                Ok(v) => Some((v / 10).min(100) as u8),
+                Err(e) => {
+                    errors.push(format!("battery: {e}"));
+                    None
+                }
+            }
+        } else {
+            None
+        };
         let mut info = CorsairInfo {
             product_id: model.product_id,
             model: model.name.into(),
             kind: model.kind,
             tested: crate::confirmed::usb_confirmed(super::CORSAIR, model.product_id),
             read_only: super::models::reads_only(model.product_id),
-            receiver: None,
+            receiver: receiver.map(|(id, _)| id),
             leds: model.leds,
             firmware,
             mode,
             polling_hz: polling.and_then(polling_hz),
             dpi: dpi.map(|v| v as u16),
-            battery: None,
+            battery,
             read_errors: errors,
             lighting: None,
             layout,
@@ -176,6 +199,9 @@ impl CorsairTask {
             info.dpi,
             info.read_errors
         );
+        if receiver.is_some() {
+            log::info!("Corsair {}: battery {:?}%", info.model, info.battery);
+        }
         let device = crate::replay::Device {
             vendor_id: format!("{:04x}", super::CORSAIR),
             product_id: format!("{:04x}", model.product_id),
@@ -189,27 +215,10 @@ impl CorsairTask {
             format: model.lighting,
             last_keep_alive: Instant::now(),
             confirm_by: None,
-            channel: None,
+            channel: receiver.map(|(_, ch)| ch),
             last_presence_check: Instant::now(),
             closed: false,
         })
-    }
-
-    /// Opens the device on `channel` of a receiver (see [`CorsairTask::open`]).
-    pub fn open_behind(mut dev: BragiDevice, model: &'static CorsairModel, receiver: u16, channel: u8) -> Result<Self> {
-        dev.set_channel(channel);
-        let mut task = Self::open(dev, model)?;
-        task.info.battery = match task.dev.property(property::BATTERY) {
-            Ok(v) => Some((v / 10).min(100) as u8),
-            Err(e) => {
-                task.info.read_errors.push(format!("battery: {e}"));
-                None
-            }
-        };
-        log::info!("Corsair {}: battery {:?}%", task.info.model, task.info.battery);
-        task.info.receiver = Some(receiver);
-        task.channel = Some(channel);
-        Ok(task)
     }
 
     /// Shows one colour on every LED (experimental). The first time it takes the device into
@@ -303,6 +312,11 @@ impl CorsairTask {
 
     pub fn info(&self) -> CorsairInfo {
         self.info.clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn expire_confirmation_for_test(&mut self) {
+        self.confirm_by = Some(Instant::now());
     }
 }
 
@@ -772,5 +786,61 @@ mod tests {
         task.close().unwrap();
         drop(task);
         assert!(fake.sent.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn open_behind_records_battery_and_masks_channel_unit_id() {
+        #[derive(Clone, Default)]
+        struct SlipstreamMouse {
+            sent: Arc<Mutex<Vec<Vec<u8>>>>,
+        }
+        impl Transport for SlipstreamMouse {
+            fn write(&self, data: &[u8]) -> Result<()> {
+                self.sent.lock().unwrap().push(data[1..].to_vec());
+                Ok(())
+            }
+            fn read_timeout(&self, buf: &mut [u8], _millis: i32) -> Result<usize> {
+                let last = self.sent.lock().unwrap().last().unwrap().clone();
+                buf.fill(0);
+                buf[1] = last[1];
+                match (last[0], last[2]) {
+                    (0x08, 0x36) => {
+                        buf[3] = 0x02;
+                        buf[10..14].copy_from_slice(&[0xF1, 0x1B, 0x02, 0x10]);
+                        buf[14..30].copy_from_slice(b"CANARYUNITID1234");
+                    }
+                    (0x09, 0x12) => buf[3..5].copy_from_slice(&[0xF1, 0x1B]),
+                    (0x09, 0x13) => buf[3..6].copy_from_slice(&[5, 6, 25]),
+                    (0x09, 0x03) => buf[3] = 1,
+                    (0x09, 0x01) => buf[3] = 4,
+                    (0x09, 0x21) => buf[3..5].copy_from_slice(&1200u16.to_le_bytes()),
+                    (0x09, 0x0F) => buf[3..5].copy_from_slice(&410u16.to_le_bytes()),
+                    _ => buf[2] = 0x05,
+                }
+                Ok(64)
+            }
+        }
+        let mut dev = BragiDevice::new(SlipstreamMouse::default(), 64);
+        assert_eq!(dev.connected_channels().unwrap(), [1]);
+        dev.set_channel(1);
+        assert_eq!(dev.product_id().unwrap(), 0x1BF1);
+        let model = models::find(0x1BF1).unwrap();
+        let task = CorsairTask::open_behind(dev, model, 0x1BDC, 1).unwrap();
+        assert_eq!(task.info.firmware.as_deref(), Some("5.6.25"));
+        assert_eq!(task.info.polling_hz, Some(1000));
+        assert_eq!(task.info.dpi, Some(1200));
+        assert_eq!(task.info.battery, Some(41));
+        assert!(task.info.read_errors.is_empty());
+        // The transcript holds the 0x0f battery read and masks the 16-byte id from 0x36.
+        assert!(task.info.transcript.contains("\"00 09 02 0f\""), "{}", task.info.transcript);
+        assert!(!task.info.transcript.contains("43 41 4e 41"), "{}", task.info.transcript);
+        let t = crate::replay::Transcript::from_json(&task.info.transcript).unwrap();
+        assert_eq!(t.slot, Some(1));
+        let replay = crate::replay::Replay::new(&t, crate::replay::Classifier::Bragi).unwrap();
+        let replayed =
+            CorsairTask::open_behind(BragiDevice::new(replay.collection(crate::replay::MAIN), 64), model, 0x1BDC, 1)
+                .unwrap();
+        assert_eq!(replayed.info.battery, Some(41));
+        assert!(replayed.info.read_errors.is_empty());
     }
 }
