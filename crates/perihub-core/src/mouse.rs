@@ -765,6 +765,13 @@ impl MouseTask {
         for zone in led_zones.iter_mut().filter(|z| z.feature == feature::COLOR_LED_EFFECTS) {
             zone.slot = crate::hidpp::profile_led_slot(model.product_id, zone.index, zone.location);
         }
+        for zone in led_zones.iter_mut().filter(|z| z.feature == feature::RGB_EFFECTS) {
+            if let Some((slot, effects)) =
+                crate::hidpp::rgb_profile_light(model.product_id, onboard.profile_format, zone.index)
+            {
+                (zone.slot, zone.saved_effects) = (Some(slot), effects.to_vec());
+            }
+        }
         let sw_leds = read_sw_leds(dev, &led_zones, &features, &mut read_errors).step("reading its lights")?;
         let info = MouseInfo {
             product_id: model.product_id,
@@ -1774,7 +1781,7 @@ impl MouseTask {
     /// On a model not tested as a whole, LED slots that are not the slot of one of the mouse's zones keep
     /// their bytes: PeriHub only knows what they mean on the G502 HERO.
     fn check_led_slots(&self, sector: &[u8], settings: &ProfileSettings) -> Result<()> {
-        let current = ProfileSettings::parse(sector, self.info.onboard.button_count as usize)?;
+        let current = self.parse_profile(sector)?;
         let zones: Vec<u8> = self.info.led_zones.iter().filter_map(|z| z.slot).collect();
         if unknown_led_slots_changed(&current, settings, &zones) {
             return Err(Error::Invalid("this mouse has no such LED zone".into()));
@@ -2031,7 +2038,7 @@ impl MouseTask {
             .ok_or_else(|| Error::Invalid(format!("LED zone {zone}")))?;
         if zone.feature != feature::COLOR_LED_EFFECTS {
             return Err(Error::Invalid(
-                "this mouse's lights (0x8071) are only read: PeriHub neither previews nor changes them".into(),
+                "PeriHub does not preview this mouse's lights (0x8071): it only reads them there".into(),
             ));
         }
         self.dev.preview_led_effect(&zone, effect)?;
@@ -3498,6 +3505,68 @@ mod tests {
         // The list is left alone.
         assert!(task.set_profile_enabled(2, true).is_err());
         assert!(sim.lock().unwrap().written.is_empty());
+        forget_test_files();
+    }
+
+    #[test]
+    fn the_light_of_a_g502_x_plus_in_format_10_is_saved_and_undone() {
+        let (fake, sim) = sim_transport(format_10_as_saved(), None);
+        let requests = fake.written.clone();
+        let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+        let mut task = MouseTask::open(dev, model_of(G502_X_PLUS), true).unwrap();
+        assert_eq!(zones_of(&task.info), [(0, 1, feature::RGB_EFFECTS, Some(1))]);
+        // What the mouse lists, and what its profile holds besides.
+        let zone = &task.info.led_zones[0];
+        assert_eq!((&zone.effects[..], &zone.saved_effects[..]), (&[0, 1, 10, 3][..], &[4, 0x0F, 0x10][..]));
+
+        let before = sim.lock().unwrap().user.clone();
+        let current = task.state().unwrap().profiles[0].settings.clone();
+        assert_eq!(current.leds, [LedEffect::PulsarPoint, LedEffect::PulsarPoint]);
+        for effect in [
+            LedEffect::Fixed { color: crate::color::Rgb { r: 0x12, g: 0x34, b: 0x56 } },
+            LedEffect::Wave,
+            LedEffect::Off,
+        ] {
+            let mut settings = current.clone();
+            settings.leds[1] = effect.clone();
+            sim.lock().unwrap().written.clear();
+            let saved = task.save_profile(1, &settings).unwrap();
+            assert_eq!(saved.profiles[0].settings.leds, [effect.clone(), effect], "both blocks");
+            {
+                let mouse = sim.lock().unwrap();
+                assert_eq!(mouse.written, [1]);
+                let changed = (0..255).filter(|&i| mouse.user[1][i] != before[1][i]);
+                assert!(changed.clone().count() > 8 && changed.clone().all(|i| (208..255).contains(&i)));
+            }
+            task.undo_last_write().unwrap();
+            assert_eq!(sim.lock().unwrap().user, before, "every sector is back");
+        }
+        // The other block alone is not the light, and 0x8071 itself is still only read.
+        let mut settings = current.clone();
+        settings.leds[0] = LedEffect::Off;
+        assert!(task.save_profile(1, &settings).unwrap_err().to_string().contains("no such LED zone"));
+        assert!(task.preview_led(0, &LedEffect::Off).is_err());
+        let index = G502_X_PLUS_490.iter().position(|&f| f == feature::RGB_EFFECTS).unwrap() as u8;
+        for request in requests.lock().unwrap().iter().filter(|r| r[2] == index) {
+            assert_eq!(request[3] >> 4, 0, "{request:02x?}");
+        }
+        forget_test_files();
+    }
+
+    #[test]
+    fn the_light_of_another_format_or_another_model_is_only_shown() {
+        // The same lights on a G502 X PLUS with older firmware, and on a mouse of format 10 that nobody has tried.
+        let mut format_5 = format_10_as_saved();
+        format_5.onboard.profile_format = 5;
+        for (sim, product_id) in [(format_5, G502_X_PLUS), (format_10_as_saved(), G502_X_WIRELESS)] {
+            let (mut task, sim) = open_sim(sim, product_id, true);
+            assert_eq!(zones_of(&task.info), [(0, 1, feature::RGB_EFFECTS, None)]);
+            assert!(task.info.led_zones[0].saved_effects.is_empty());
+            let mut settings = task.state().unwrap().profiles[0].settings.clone();
+            settings.leds[1] = LedEffect::Off;
+            assert!(task.save_profile(1, &settings).unwrap_err().to_string().contains("no such LED zone"));
+            assert!(sim.lock().unwrap().written.is_empty());
+        }
         forget_test_files();
     }
 

@@ -914,13 +914,13 @@ describe("Lighting", () => {
     { index: 1, location: 2, effects: ALL_EFFECTS, feature: 0x8070, slot: 1 },
   ];
 
-  async function openLighting(leds: ProfileSettings["leds"], ledZones = zones) {
+  async function openLighting(leds: ProfileSettings["leds"], ledZones = zones, product_id = info.product_id) {
     api.mouseState.mockImplementation(async () => {
       const s = state();
       for (const p of s.profiles) p.settings.leds = structuredClone(leds);
       return s;
     });
-    render(Mouse, { props: { info: { ...info, led_zones: ledZones }, error: null, asleep: null, initialTab: "lighting" } });
+    render(Mouse, { props: { info: { ...info, product_id, led_zones: ledZones }, error: null, asleep: null, initialTab: "lighting" } });
     await wait(0);
   }
 
@@ -997,6 +997,45 @@ describe("Lighting", () => {
     expect(screen.getByText("PeriHub cannot control the lighting of this mouse.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Breathing" })).toBeNull();
     expect(api.previewLed).not.toHaveBeenCalled();
+  });
+
+  // The G502 X PLUS in profile format 10: the mouse lists four effects, its profile holds three more.
+  const plusZone: LedZone = { index: 0, location: 1, effects: [0, 1, 10, 3], feature: 0x8071, slot: 1, saved_effects: [4, 15, 16] };
+  const buttonsOf = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent?.trim());
+
+  it("offers every effect a G502 X PLUS profile holds, and saves the one picked (issue #490)", async () => {
+    api.saveProfile.mockImplementation(async () => state());
+    await openLighting([{ mode: "pulsar_point" }, { mode: "pulsar_point" }], [plusZone], 0xc095);
+    const card = cardOf("Main lighting");
+    expect(buttonsOf(card)).toEqual([
+      "Off", "Fixed", "Breathing", "Color cycle", "Color wave", "Pulsar Point", "Neutron Null",
+    ]);
+    expect(within(card).getByRole("button", { name: "Pulsar Point" }).classList).toContain("active");
+    expect(screen.queryByText(/previewed on the mouse/)).toBeNull();
+    expect(screen.getByText(/once you press “Save to mouse”/)).toBeTruthy();
+
+    await fireEvent.click(within(card).getByRole("button", { name: "Color wave" }));
+    expect(within(card).queryAllByRole("slider")).toEqual([]);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(PREVIEW_WAIT);
+    expect(api.saveProfile.mock.calls.at(-1)?.[1].leds[1]).toEqual({ mode: "wave" });
+    expect(api.previewLed).not.toHaveBeenCalled();
+  });
+
+  it("starts breathing and the colour cycle of that light at the 5 seconds Logitech's tool saves", async () => {
+    await openLighting([{ mode: "neutron_null" }, { mode: "neutron_null" }], [plusZone], 0xc095);
+    const card = cardOf("Main lighting");
+    for (const name of ["Breathing", "Color cycle"]) {
+      await fireEvent.click(within(card).getByRole("button", { name }));
+      expect(within(card).getByText("Cycle duration: 5.0 s")).toBeTruthy();
+    }
+  });
+
+  it("offers no colour wave where a profile is not known to hold one, even if the mouse lists it", async () => {
+    await openLighting([RED, RED], [{ ...zones[0], effects: [0, 1, 4] }]);
+    expect(buttonsOf(cardOf("DPI indicator"))).toEqual(["Off", "Fixed"]);
+    expect(screen.getByText(/previewed on the mouse/)).toBeTruthy();
+    expect(screen.queryByText(/once you press “Save to mouse”/)).toBeNull();
   });
 
   it("lists a zone whose profile slot PeriHub does not know, next to the editors of the others", async () => {

@@ -24,12 +24,16 @@
   let error = $state<string | null>(null);
 
   type Mode = LedEffect["mode"];
-  // HID++ effect codes: 0 off, 1 fixed, 10 breathing, 3 color cycle.
-  const MODES: { mode: Exclude<Mode, "raw">; id: number; label: string }[] = [
+  // HID++ effect codes: 0 off, 1 fixed, 10 breathing, 3 color cycle. The `saved` ones are offered only on a zone whose
+  // profile holds them (`saved_effects`), not because the mouse lists them; two have the names Logitech gives them.
+  const MODES: { mode: Exclude<Mode, "raw">; id: number; label: string; saved?: true }[] = [
     { mode: "off", id: 0, get label() { return t("mouse.light.mode.off"); } },
     { mode: "fixed", id: 1, get label() { return t("mouse.light.mode.fixed"); } },
     { mode: "breathing", id: 10, get label() { return t("mouse.light.mode.breathing"); } },
     { mode: "cycle", id: 3, get label() { return t("mouse.light.mode.cycle"); } },
+    { mode: "wave", id: 4, saved: true, get label() { return t("mouse.light.mode.wave"); } },
+    { mode: "pulsar_point", id: 0x0f, saved: true, label: "Pulsar Point" },
+    { mode: "neutron_null", id: 0x10, saved: true, label: "Neutron Null" },
   ];
 
   /** A zone the editor shows: the profile has its LED slot. */
@@ -40,10 +44,10 @@
   const others = $derived(info.led_zones.filter((z) => !inProfile(z)));
   /** Zones of 0x8070 are previewed in the mouse's RAM; PeriHub never sends 0x8071 anything but reads. */
   const previewable = (z: LedZone) => z.feature === COLOR_LED_EFFECTS;
-  const modeId = (effect: LedEffect) => MODES.find((m) => m.mode === effect.mode)?.id ?? -1;
-  const supports = (zone: LedZone, effect: LedEffect) => zone.effects.includes(modeId(effect));
+  const modesOf = (zone: LedZone) => MODES.filter((m) => (m.saved ? (zone.saved_effects ?? []) : zone.effects).includes(m.id));
+  const supports = (zone: LedZone, effect: LedEffect) => modesOf(zone).some((m) => m.mode === effect.mode);
   /** The modes every zone can show: the only ones offered while the zones are in sync. */
-  const sharedModes = $derived(MODES.filter((m) => zones.every((z) => z.effects.includes(m.id))));
+  const sharedModes = $derived(MODES.filter((m) => zones.every((z) => modesOf(z).includes(m))));
   const same = (a: LedEffect, b: LedEffect) => JSON.stringify(a) === JSON.stringify(b);
 
   /**
@@ -107,13 +111,17 @@
   function changeMode(zone: SlotZone, mode: Mode) {
     const current = settings.leds[zone.slot];
     const color = colorOf(current);
-    const period = "period_ms" in current ? current.period_ms : 4000;
+    // Logitech's software saves 5 seconds in the profiles of a mouse with 0x8071.
+    const period = "period_ms" in current ? current.period_ms : previewable(zone) ? 4000 : 5000;
     const brightness = "brightness" in current ? current.brightness : 100;
     switch (mode) {
       case "off": return set(targets(zone), { mode: "off" });
       case "fixed": return set(targets(zone), { mode: "fixed", color });
       case "breathing": return set(targets(zone), { mode: "breathing", color, period_ms: period, brightness });
       case "cycle": return set(targets(zone), { mode: "cycle", period_ms: period, brightness });
+      case "wave":
+      case "pulsar_point":
+      case "neutron_null": return set(targets(zone), { mode });
     }
   }
 
@@ -160,7 +168,7 @@
           zone,
           title: zoneName(zone),
           subtitle: "",
-          modes: MODES.filter((m) => zone.effects.includes(m.id)),
+          modes: modesOf(zone),
         })),
   );
 
@@ -172,6 +180,9 @@
       case "fixed": return t("mouse.light.d.fixed", { color: e.color });
       case "breathing": return t("mouse.light.d.breathing", { color: e.color, period: s(e.period_ms), brightness: e.brightness });
       case "cycle": return t("mouse.light.d.cycle", { period: s(e.period_ms), brightness: e.brightness });
+      case "wave":
+      case "pulsar_point":
+      case "neutron_null": return MODES.find((m) => m.mode === e.mode)!.label;
       case "raw": return t("mouse.light.d.raw", { code: e.bytes[0].toString(16).padStart(2, "0") });
     }
   }
@@ -184,11 +195,14 @@
 </script>
 
 <div class="col gap">
-  {#if zones.length}
+  {#if zones.some(previewable)}
     <p class="muted small">
       {t("mouse.light.preview")}
       {t("mouse.light.previewActive")}
     </p>
+  {/if}
+  {#if zones.some((z) => !previewable(z))}
+    <p class="muted small">{t("mouse.light.savedOnly")}</p>
   {/if}
   {#if canSync}
     <label class="row small sync">
@@ -292,6 +306,7 @@
 
   .segmented {
     align-self: flex-start;
+    flex-wrap: wrap;
   }
 
   .sync {

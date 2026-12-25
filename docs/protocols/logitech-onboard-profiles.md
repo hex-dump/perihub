@@ -355,6 +355,37 @@ three more reports:
 - **The lights show the DPI level** for a couple of seconds after DPI up or down, then go back to the profile's effect.
   The setup guide gives levels 1 to 5 as white, orange, teal, yellow and magenta; the tester saw teal on level 3.
 
+### Its lighting (issue #490)
+
+The same owner saved each effect of Logitech's Onboard Memory Manager 2.7.4428 to profile 1, one after the other, and read
+the profile back from the mouse after each save. Only bytes 208 to 252 and the CRC changed. The tool writes the same in
+both LED blocks (208, 219), the same effect at half brightness in both alternate ones (230, 241), and byte 252:
+
+| Effect in the tool | LED blocks | Alternate blocks | 252 | What the tester saw on the strip at the back |
+|---|---|---|---|---|
+| Off | `00` | `00` | `00` | no light |
+| Fixed, full red | `01 FF 00 00 02` | `01 7F 00 00 02` | `00` | red |
+| Breathing, a sky blue | `0A 00 AA FF 13 88 00 64` | `0A 00 55 7F 13 88 00 32` | `00` | bright to dark and back |
+| Cycling | `03 00 00 00 00 00 13 88 64` | `03 00 00 00 00 00 13 88 32` | `00` | one colour after another |
+| Color Wave | `04 00 00 00 00 00 00 88 01 64 13` | `04 00 00 00 00 00 00 88 01 32 13` | `03` | several colours at once, moving from left to right |
+| Pulsar Point | `0F 00 00 00 00 00 00 00 64` | `0F 00 00 00 00 00 00 00 32` | `03` | purple mostly on the left and blue mostly on the right, each pushing into the other |
+| Neutron Null | `10 00 00 00 00 00 00 00 64` | `10 00 00 00 00 00 00 00 32` | `03` | blue and purple, then purple, with a dimmer purple moving from right to left |
+
+(The rest of each block is `00`.)
+
+- **The parameters are those of Logitech's table for `0x8070`** (see [logitech-pro-kda.md](logitech-pro-kda.md)): a colour
+  as red, green and blue; 2 after a fixed one, which shows it at once; the period in milliseconds, 5000 in all three, high
+  byte first but split for the wave (low byte at 7, high byte at 10); the wave's direction, 1, horizontal; and the
+  brightness as a percentage. The tool offers a colour for Fixed and Breathing, and no other setting.
+- **The alternate blocks are the lighting of a mouse that is not in use.** The factory profile has Pulsar Point in the LED
+  blocks and Neutron Null, at 100, in the alternate ones. With that profile the tester left the mouse alone on its receiver,
+  and within 90 seconds the strip went from the one to the other. The timeouts at 28 to 31 are 60 and 300 seconds.
+- The small light on top did not change with the fixed colour. Logitech's setup guide shows it with the colour of the DPI
+  level.
+- Byte 252 is `03` with the three effects that move by themselves in several colours, and in the factory profile.
+- Solaar calls `0x0F` and `0x10` "signature 1" and "signature 2". Which of the two LED blocks the mouse shows is not
+  known from this: libratbag takes the second (its `G502X_PLUS` quirk).
+
 ### What the sources say
 
 - **libratbag** refuses format 10 (it takes 1 to 5) and says nothing about it.
@@ -366,10 +397,10 @@ three more reports:
 
 ### What was not observed
 
-Lighting changed with PeriHub, a macro that goes on in a second sector, a save through the receiver, any save to a G502 X
-Wireless or another model, the order of the G502 X Wireless's slots, a profile list written by PeriHub, 256-byte sectors,
-what the `0x10` lighting blocks mean, and a profile with fewer
-than five DPI levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
+Lighting changed with PeriHub, a period, a brightness or a direction other than those in the table above, a macro that goes
+on in a second sector, a save through the receiver, any save to a G502 X Wireless or another model, the order of the
+G502 X Wireless's slots, a profile list written by PeriHub, 256-byte sectors, and a profile with fewer than five DPI
+levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
 Memory Manager wrote, which fits the milliseconds of the other formats, and nothing seen depends on it.
 
 ### What PeriHub does with it
@@ -386,8 +417,12 @@ Memory Manager wrote, which fits the milliseconds of the other formats, and noth
 - **A mouse nothing was saved to is not written at all**, as with every untested format: PeriHub could not put the
   blank list back, so the save is refused and says to save a profile once with Logitech G HUB or Onboard Memory
   Manager. The mouse of issue #358 was in this state, and that of issue #490 before its owner did so.
-- A save writes the fields of format 5 and the CRC. The two lighting blocks (`0x0F`), the alternate ones (`0x10`),
-  byte 252 and the slots past the mouse's buttons keep their bytes.
+- A save writes the fields of format 5 and the CRC. The slots past the mouse's buttons keep their bytes, and so do the
+  lighting blocks, the alternate ones and byte 252, unless the lighting is what was changed.
+- **The lighting of the G502 X PLUS** can be changed: the seven effects of the table, as Logitech's tool writes them, in all
+  four blocks and byte 252. The page shows the second LED block. The period and the brightness of Breathing and Cycling can
+  be set as on other mice; the three effects with `03` in byte 252 have no settings. There is no preview, since nothing is
+  sent to `0x8071` but reads. The lighting of another model, or of a G502 X PLUS with format 5, is only shown.
 - A DPI level must be one of the values of `0x2202`, or one the profile already holds; 44000 (`E0 AB`) fits the two
   bytes of a level. There is no DPI preview without `0x2201`.
 - The page shows the X axis. A level that is changed is saved on both axes, and one left alone keeps its Y, also when it is
@@ -518,7 +553,8 @@ The G903 HERO lists `0x8071` (RGB effects) and not `0x8070` (colour LED effects)
     staying red. So on that mouse block 0 is the logo (zone 1, location 2) and block 1 the DPI indicator (zone 0,
     location 1), as logirgb found. The profile was saved back as it was afterwards.
 
-  So PeriHub does not tie a `0x8071` zone to a profile LED block. The mouse page lists the zones, where they are and
+  So PeriHub does not tie a `0x8071` zone to a profile LED block, except on the G502 X PLUS in format 10, whose
+  lighting was read back after each effect ([above](#its-lighting-issue-490)). Of the others, the mouse page lists the zones, where they are and
   the effects each one offers, and what the two LED blocks of the profile hold, and changes neither: a save keeps the
   LED blocks of a `0x8071` mouse byte for byte. The test report lists the zones with "(8071)" and "no profile
   slot". A tester who says which light shows what, compared with the profile's blocks, can settle it.

@@ -48,7 +48,8 @@
         "feature": 32881,
         "index": 0,
         "location": 1,
-        "slot": null
+        "slot": 1,
+        "saved_effects": [4, 15, 16]
       }
     ],
     "model": "G502 X PLUS",
