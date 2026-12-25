@@ -256,7 +256,8 @@ unplugging and switching back to the LIGHTSPEED receiver. Profile format 5 in 25
 Written with the USB cable only, in 255-byte sectors only, with the safeguards of an untested format; read-only through a receiver.
 It has the layout of format 5, with a Y axis for the DPI levels and a polling rate for each connection in bytes that
 format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. A tester saved DPI
-levels and the polling rate to a G502 X PLUS with PeriHub ([below](#saved-with-perihub-issue-490)).
+levels, the polling rate, buttons, a G-Shift layer and macros to a G502 X PLUS with PeriHub
+([below](#saved-with-perihub-issue-490)).
 
 ### What was observed
 
@@ -330,7 +331,29 @@ three more reports:
 - **Byte 0 of profile 1 went from `01` to `FF`** before PeriHub had saved anything. G HUB had been open in between, so it was probably
   that. The mouse worked the same, and PeriHub left the byte as it was.
 - Three answers in the cable report (`11 FF 0A …`, software id `F`) belong to another program that was using the per-key
-  lighting (`0x8081`). PeriHub passes over them.
+  lighting (`0x8081`). PeriHub passes over them. It was most likely the Logitech LampArray Service, which G HUB had left
+  behind, with a filter driver under the mouse for Windows' Dynamic Lighting: a cable report made after both were removed
+  has no such answers.
+- **Buttons and the G-Shift layer work**, tried a day later with the same build and the cable. With button 5 as G-Shift,
+  button 9 as the key A and button 9 in the G-Shift layer as volume up, the save changed bytes 49 (`07` to `0B`), 64–67
+  (`80 02 00 04`), 128–131 (`80 03 00 E9`) and the CRC, and the buttons did what was set. So the G-Shift slots start at
+  byte 96, as in format 5.
+- **Macros work**, in macro format 1. A second save put one of each kind PeriHub writes on buttons 9 to 11, all in sector 6:
+
+  | Button | Slot | Kind | Commands in sector 6 | What it typed |
+  |---|---|---|---|---|
+  | 9 | `00 06 00 00` | once | five keys, each `43`, `40 00 32`, `44`, with `40 00 32` between them, then `FF` | `hello` once |
+  | 10 | `00 06 00 3A` | while held | `43 00 05 40 00 32 44 00 05 02 FF` | `b` until the button was released |
+  | 11 | `00 06 00 45` | press and release | `43 00 06 40 00 32 44 00 06 01 43 00 07 40 00 32 44 00 07 FF` | `c` when pressed, `d` when released |
+
+  They also ran through the receiver with PeriHub closed. Restoring the backup made before both saves took the
+  functions away again.
+- **The slots of the G502 X PLUS** are 1 left click, 2 right click, 3 wheel click, 4 back (G4), 5 DPI Shift (G6),
+  6 forward (G5), 7 tilt left, 8 tilt right, 9 profile cycling (G9), 10 DPI up (G8), 11 DPI down (G7): the order is that
+  of its factory profile, the names are those of Logitech's setup guide, and the tester pressed 5, 9, 10 and 11. The G502
+  HERO has forward in 5, DPI Shift in 6, DPI down and up in 7 and 8, and tilt right and left in 10 and 11.
+- **The lights show the DPI level** for a couple of seconds after DPI up or down, then go back to the profile's effect.
+  The setup guide gives levels 1 to 5 as white, orange, teal, yellow and magenta; the tester saw teal on level 3.
 
 ### What the sources say
 
@@ -343,16 +366,17 @@ three more reports:
 
 ### What was not observed
 
-Buttons, macros or lighting changed with PeriHub, a save through the receiver, any save to a G502 X Wireless or another
-model, a profile list written by PeriHub, 256-byte sectors, what the `0x10` lighting blocks mean, and a profile with fewer
+Lighting changed with PeriHub, a macro that goes on in a second sector, a save through the receiver, any save to a G502 X
+Wireless or another model, the order of the G502 X Wireless's slots, a profile list written by PeriHub, 256-byte sectors,
+what the `0x10` lighting blocks mean, and a profile with fewer
 than five DPI levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
 Memory Manager wrote, which fits the milliseconds of the other formats, and nothing seen depends on it.
 
 ### What PeriHub does with it
 
 - **The confirmation of issue #490 changes what is said, not what is allowed.** The format is in `confirmed::MEMORY`, but
-  `support` in `mouse.rs` does not count it as tested, since the report covers DPI and polling rate on one model with
-  its cable: a tested format would also open saves through the receiver, the profile list, and every model, without
+  `support` in `mouse.rs` does not count it as tested, since the reports cover one model with its cable, and not its
+  lighting: a tested format would also open saves through the receiver, the profile list, and every model, without
   the undo. The models of `confirmed::FORMAT_10_CABLE` (the G502 X PLUS) are called confirmed with the cable; the No warranty
   box, the read-back and the undo stay.
 - The format decides, not the model: any other mouse that reports format 10 in 255-byte sectors is experimental with its
