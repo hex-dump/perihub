@@ -253,10 +253,10 @@ unplugging and switching back to the LIGHTSPEED receiver. Profile format 5 in 25
 
 ## Profile format 10 (newer firmware of the G502 X PLUS and G502 X Wireless)
 
-Written as an **experimental** feature with the USB cable, in 255-byte sectors only; read-only through a receiver.
+Written with the USB cable only, in 255-byte sectors only, with the safeguards of an untested format; read-only through a receiver.
 It has the layout of format 5, with a Y axis for the DPI levels and a polling rate for each connection in bytes that
-format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. **Nobody has saved
-to this format with PeriHub yet.**
+format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. A tester saved DPI
+levels and the polling rate to a G502 X PLUS with PeriHub ([below](#saved-with-perihub-issue-490)).
 
 ### What was observed
 
@@ -296,6 +296,42 @@ to this format with PeriHub yet.**
 - The DPI goes from 100 to 44000, with the same values on both axes (`0x2202`; 957 of them, not evenly spaced), and
   the mouse has neither `0x2201` nor `0x8060`: its rates come from `0x8061` (125 to 1000 Hz on both connections).
 
+### Saved with PeriHub (issue #490)
+
+The same owner ran the save test and two saves of their own with the USB cable (test build `1f60378` on Windows), and sent
+three more reports:
+
+- **The save test passed all five checks** with the receiver unplugged from the PC: 1260 DPI written and read back, found
+  again and still there after a replug, 1250 put back, and the 15-second undo. PeriHub's backups showed all 16 sectors as
+  they were before the test.
+- **DPI level 3 from 1250 to 1600** was kept after a replug, and the pointer was faster on both axes. **The polling rate
+  to 1000 Hz** was kept too and took effect without a restart: the highest rate in the Mouse tester page went from 250 to
+  963 Hz with the cable, and was 936 Hz through the receiver.
+- The two saves changed only bytes 7–8 and 90–91 (`E2 04` to `40 06`, level 3 on X and Y), 20–21 (`02 01` to `03 03`)
+  and the CRC (`86 0B`). The cable and the receiver report made afterwards hold the same profile, and PeriHub's code
+  gives those same 255 bytes (`logitech-g502-x-plus-format10-by-perihub.json`, `g502x_plus_format10.rs`).
+- **Byte 20 is the receiver's rate and byte 21 the cable's.** With `02 01` saved, the mouse restarted on its receiver said
+  it ran at 500 Hz (`logitech-g502-x-plus-format10-receiver-500.json`), and with its cable, in the earlier report, at 250 Hz.
+- **The mouse does not change rate when the connection changes.** With 250 Hz for the cable and 500 Hz for the receiver,
+  in this order:
+
+  | What was done | Connection | Rate |
+  |---|---|---|
+  | the mouse restarted on its receiver | receiver | 500 Hz (its answer) |
+  | the cable plugged in | cable | 500 Hz (its answer) |
+  | a profile saved with PeriHub | cable | 250 Hz (highest in Mouse tester) |
+  | the cable unplugged, the mouse left on | receiver | 250 Hz (highest in Mouse tester) |
+
+  So it seems to take the rate of the connection it is on when it starts or when a profile is saved, and to keep it. PeriHub saves
+  the same rate for both, so this only shows when other software set two different ones: the rate on the mouse page is then
+  the saved one, which may not be the one in use.
+- **The mouse loads a written profile by itself**: PeriHub sent no reload after these saves (`Reload::Stay`, with one
+  profile enabled).
+- **Byte 0 of profile 1 went from `01` to `FF`** before PeriHub had saved anything. G HUB had been open in between, so it was probably
+  that. The mouse worked the same, and PeriHub left the byte as it was.
+- Three answers in the cable report (`11 FF 0A …`, software id `F`) belong to another program that was using the per-key
+  lighting (`0x8081`). PeriHub passes over them.
+
 ### What the sources say
 
 - **libratbag** refuses format 10 (it takes 1 to 5) and says nothing about it.
@@ -307,14 +343,19 @@ to this format with PeriHub yet.**
 
 ### What was not observed
 
-A sector written by PeriHub, 256-byte sectors, what the `0x10` lighting blocks mean, a profile with fewer than five DPI
-levels (so what goes in the Y axis of a level that is not used), and the mouse running at the rate of byte 20: that this
-byte is the receiver's comes from the value set in the tool. Byte 0 is 1 in every profile seen, which fits the
-milliseconds of the other formats on a mouse that ran at 1000 Hz with its factory profile.
+Buttons, macros or lighting changed with PeriHub, a save through the receiver, any save to a G502 X Wireless or another
+model, a profile list written by PeriHub, 256-byte sectors, what the `0x10` lighting blocks mean, and a profile with fewer
+than five DPI levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
+Memory Manager wrote, which fits the milliseconds of the other formats, and nothing seen depends on it.
 
 ### What PeriHub does with it
 
-- The format decides, not the model: any mouse that reports format 10 in 255-byte sectors is experimental with its
+- **The confirmation of issue #490 changes what is said, not what is allowed.** The format is in `confirmed::MEMORY`, but
+  `support` in `mouse.rs` does not count it as tested, since the report covers DPI and polling rate on one model with
+  its cable: a tested format would also open saves through the receiver, the profile list, and every model, without
+  the undo. The models of `confirmed::FORMAT_10_CABLE` (the G502 X PLUS) are called confirmed with the cable; the No warranty
+  box, the read-back and the undo stay.
+- The format decides, not the model: any other mouse that reports format 10 in 255-byte sectors is experimental with its
   cable. That includes the G502 X Wireless, which was tested as a whole with format 3 (`support` in `mouse.rs`): it
   gets the undo and the lighting block check too, and is not taken back from software control by itself. Format 10 in
   256-byte sectors is only read (`writable_memory`).

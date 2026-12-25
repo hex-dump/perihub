@@ -82,7 +82,7 @@ DEVICE_REQUEST = "https://github.com/hex-dump/perihub/issues/new?template=device
 TESTED_ON = {
     "devices/steelseries-apex-3-tkl.html": "on Windows and on Linux",
     "devices/logitech-g502-hero.html": "on Windows and on Linux",
-    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to format 10, which nobody has saved to yet.
+    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to format 10, which nobody has saved to on this model yet.
     "devices/logitech-g502-x-wireless.html": "on Windows (nobody has saved to one on Linux yet)",
     "devices/corsair-scimitar-rgb.html": "on Windows (DPI write, restore and timed undo; no reconnect test)",
     "devices/corsair-scimitar-elite-wireless-se.html": "on Windows through its wireless receiver",
@@ -166,6 +166,8 @@ MEMORY_SEEN = {
     (5, 255): "G502 X PLUS",
     (10, 255): "G502 X PLUS with newer firmware",
 }
+# Formats a tester saved to in part: still experimental in the table, with what was confirmed (mouse::support in mouse.rs).
+MEMORY_PARTLY = {(10, 255): "DPI and polling rate confirmed there with the cable"}
 
 
 # The press kit (press.html): its numbers come from the same tables as the device list, and its logo files from the app.
@@ -1339,7 +1341,9 @@ def memory_matrix(tested: list) -> str:
                 continue
             seen = MEMORY_SEEN.get((fmt, size))
             note = f"<small>as on the {seen}</small>" if seen else ""
-            if (fmt, size) in done:
+            if (fmt, size) in MEMORY_PARTLY and (fmt, size) in done:
+                note = f"<small>as on the {seen}; {MEMORY_PARTLY[(fmt, size)]}</small>"
+            if (fmt, size) in done and (fmt, size) not in MEMORY_PARTLY:
                 cells.append(f'<td class="ok" data-label="{size}-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported{note}</td>')
             else:
                 cells.append(f'<td class="test" data-label="{size}-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental{note}</td>')
@@ -1403,6 +1407,7 @@ def onboard_guide(all_models: list, tested: list) -> dict:
         + (f" (the {MEMORY_SEEN[(f, s)]}'s, " if (f, s) in MEMORY_SEEN else " (")
         + f"{confirmed_by(i, login)})"
         for f, s, i, login in sorted(tested)
+        if (f, s) not in MEMORY_PARTLY
     ]
     return {
         "OB_COUNT": str(len(onboard)),
