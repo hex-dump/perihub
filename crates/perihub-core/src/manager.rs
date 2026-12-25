@@ -2424,25 +2424,36 @@ impl Manager {
         }
     }
 
-    /// Keeps `slots.corsair` in step when a Corsair thread gives the device back in the background
-    /// (confirmation timeout or another Corsair program starting). Returns `true` if any cached
-    /// status changed.
+    /// Keeps `slots.corsair` in step when a Corsair thread gives the device back or finishes an
+    /// automatic undo in the background (confirmation timeout or another Corsair program
+    /// starting). Returns `true` if any cached status changed.
     fn sync_corsair_status(&self) -> bool {
+        let snapshot = |info: &CorsairInfo| {
+            (
+                info.lighting,
+                info.on_trial,
+                info.trial_setting,
+                info.pending_undo,
+                info.dpi,
+                info.polling_hz,
+                info.reconnecting,
+            )
+        };
         let watch: Vec<_> = self
             .slots
             .lock_recover()
             .corsair
             .iter()
-            .filter(|(_, _, info)| info.lighting.is_some())
-            .map(|(_, w, info)| (w.id(), w.clone(), info.lighting))
+            .filter(|(_, _, info)| info.lighting.is_some() || info.on_trial || info.pending_undo || info.reconnecting)
+            .map(|(_, w, info)| (w.id(), w.clone(), snapshot(info)))
             .collect();
         let mut changed = false;
         for (id, worker, before) in watch {
             if let Ok(latest) = worker.call(|m| Ok(m.info())) {
                 let mut slots = self.slots.lock_recover();
                 if let Some((_, _, current)) = slots.corsair.iter_mut().find(|(_, w, _)| w.id() == id)
-                    && current.lighting == before
-                    && current.lighting != latest.lighting
+                    && snapshot(current) == before
+                    && snapshot(current) != snapshot(&latest)
                 {
                     *current = latest;
                     changed = true;
@@ -2494,15 +2505,16 @@ impl Manager {
             changed |= self.open_corsair_receiver(api, &receiver);
         }
         for (device, model) in new {
+            let unit = unit_serial(corsair::CORSAIR, model.product_id, device.serial_number());
             let result = device
                 .open_device(api)
                 .map_err(Error::from)
-                .and_then(|dev| CorsairTask::open(BragiDevice::new(dev, model.packet), model));
+                .and_then(|dev| CorsairTask::open_managed(BragiDevice::new(dev, model.packet), model, unit));
             let mut slots = self.slots.lock_recover();
             match result {
                 Ok(task) => {
                     let info = task.info();
-                    log::info!("Corsair {} connected (experimental support, read-only)", info.model);
+                    log::info!("Corsair {} connected (experimental support)", info.model);
                     slots.corsair.push((device.path().to_owned(), Worker::spawn("perihub-corsair", task), info));
                     slots.corsair_error = None;
                     changed = true;
@@ -2530,6 +2542,7 @@ impl Manager {
     /// `true` if the status changed.
     fn open_corsair_receiver(&self, api: &HidApi, receiver: &DeviceInfo) -> bool {
         let path = receiver.path().to_owned();
+        let unit = unit_serial(corsair::CORSAIR, receiver.product_id(), receiver.serial_number());
         let result = receiver.open_device(api).map_err(Error::from).and_then(|dev| {
             let mut dev = BragiDevice::new(dev, corsair::PACKET);
             for channel in dev.connected_channels()? {
@@ -2551,7 +2564,8 @@ impl Manager {
                 }
                 match own.or_else(|| corsair::models::find(id)) {
                     Some(model) => {
-                        return CorsairTask::open_behind(dev, model, receiver.product_id(), channel).map(Some);
+                        return CorsairTask::open_behind_managed(dev, model, receiver.product_id(), channel, unit)
+                            .map(Some);
                     }
                     None => log::info!("Corsair receiver, channel {channel}: device {id:04x} is not supported yet"),
                 }
@@ -2589,13 +2603,14 @@ impl Manager {
         }
     }
 
-    /// Gives every Corsair device with experimental lighting back to its own settings (tray menu,
-    /// quitting PeriHub, installing an update).
+    /// Gives every Corsair device with experimental lighting back to its own settings and undoes
+    /// any still-unconfirmed experimental DPI/polling change (tray menu, quitting PeriHub,
+    /// read-only mode, installing an update).
     pub fn release_corsair(&self) {
         let workers: Vec<_> = self.slots.lock_recover().corsair.iter().map(|(_, w, _)| w.clone()).collect();
         for worker in workers {
             worker.settle(RELEASE_SETTLE);
-            if let Ok(info) = worker.call(|m| m.turn_off_lighting()) {
+            if let Ok(info) = worker.call(|m| m.release_for_shutdown()) {
                 self.corsair_changed(&info);
             }
         }
