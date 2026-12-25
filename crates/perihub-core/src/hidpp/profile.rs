@@ -21,6 +21,8 @@ const LED_LEN: usize = 11;
 pub const DPI_SLOTS: usize = 5;
 pub const BUTTON_SLOTS: usize = 16;
 pub const LED_SLOTS: usize = 2;
+/// The LED slot of the G502 X PLUS's one light in profile format 10 (see [`super::rgb_profile_light`]).
+pub const G502_X_PLUS_LED_SLOT: u8 = 1;
 /// Sector size of the G502 HERO PeriHub was verified on.
 pub const VERIFIED_SECTOR_SIZE: usize = 256;
 /// Smallest sector PeriHub writes. Some mice of the same models report 255 bytes instead of
@@ -225,6 +227,13 @@ pub enum LedEffect {
         period_ms: u16,
         brightness: u8,
     },
+    /// Colours moving sideways ("Color Wave" in Logitech's tool). This one and the next two are only known as that
+    /// tool saves them in profile format 10, without settings.
+    Wave,
+    /// The G502 X PLUS's factory effect, "Pulsar Point" in Logitech's tool.
+    PulsarPoint,
+    /// The G502 X PLUS's factory effect while it is not in use, "Neutron Null" in Logitech's tool.
+    NeutronNull,
     /// Unsupported effect: kept byte for byte.
     Raw {
         bytes: [u8; LED_LEN],
@@ -272,6 +281,10 @@ impl LedEffect {
                 out[6..8].copy_from_slice(&period_ms.to_be_bytes());
                 out[8] = intensity(brightness);
             }
+            // Offsets 7 and 10 are the period (5000 ms), 8 the direction (horizontal) and 9 the brightness.
+            Self::Wave => out = [0x04, 0, 0, 0, 0, 0, 0, 0x88, 0x01, 0x64, 0x13],
+            Self::PulsarPoint => out = [0x0F, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0],
+            Self::NeutronNull => out = [0x10, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0],
             Self::Raw { bytes } => out = bytes,
         }
         out
@@ -368,6 +381,11 @@ impl ProfileSettings {
         {
             return Err(Error::Invalid("incomplete profile".into()));
         }
+        // Only seen saved in format 10, which writes its lighting itself.
+        if self.leds.iter().any(|led| matches!(led, LedEffect::Wave | LedEffect::PulsarPoint | LedEffect::NeutronNull))
+        {
+            return Err(Error::Invalid("this mouse's memory format has no such lighting effect".into()));
+        }
         sector[OFF_REPORT_RATE] = self.report_rate_ms;
         sector[OFF_DEFAULT_DPI] = self.default_dpi_index;
         sector[OFF_SHIFT_DPI] = self.shift_dpi_index;
@@ -397,12 +415,15 @@ impl ProfileSettings {
         if let Some(hz) = super::extended_rate_hz(index).filter(|&hz| hz <= 1000) {
             settings.report_rate_ms = (1000 / hz) as u8;
         }
+        settings.leds = (0..LED_SLOTS).map(|i| format10::decode_led(&sector[OFF_LEDS + LED_LEN * i..])).collect();
         Ok(settings)
     }
 
     /// [`Self::apply`] on a format 10 profile, for settings read with [`Self::parse_format10`] on the same connection.
     /// A DPI level that changed is written on both axes, and one left alone keeps its Y. A polling rate that changed is
     /// written for both connections, since the page shows one. Byte 0 stays as it is, as Logitech's software leaves it.
+    /// A light that changed is written as Logitech's software does: the same in both LED blocks, at half brightness in the
+    /// two for a mouse not in use, and byte 252 with it. Otherwise all of these bytes stay as they are.
     pub fn apply_format10(&self, sector: &mut [u8], wireless: bool) -> Result<()> {
         use format10 as f;
         if self.buttons.len() > f::BUTTON_SLOTS {
@@ -421,7 +442,13 @@ impl ProfileSettings {
             .iter()
             .position(|&hz| u32::from(hz) * u32::from(self.report_rate_ms) == 1000)
             .ok_or_else(|| Error::Invalid(format!("polling interval {} ms", self.report_rate_ms)))?;
-        self.apply(sector)?;
+        let lighting = match (self.leds.get(f::LED_SLOT), old.leds.get(f::LED_SLOT)) {
+            (Some(new), Some(now)) if new != now => Some(f::encode_lighting(new)?),
+            _ if self.leds != old.leds => return Err(Error::Invalid("this mouse has no such LED zone".into())),
+            _ => None,
+        };
+        Self { leds: Self::parse(&before, self.buttons.len())?.leds, ..self.clone() }.apply(sector)?;
+        sector[f::LIGHTING].copy_from_slice(lighting.as_ref().map_or(&before[f::LIGHTING], |new| &new[..]));
         sector[OFF_REPORT_RATE] = before[OFF_REPORT_RATE];
         let unused = OFF_DPI + 2 * self.dpi_levels.len()..OFF_DPI + 2 * DPI_SLOTS;
         sector[unused.clone()].copy_from_slice(&before[unused]);
@@ -447,6 +474,10 @@ impl ProfileSettings {
 /// to 5, whose layout it has otherwise, leave blank. From a profile Logitech's Onboard Memory Manager saved to the
 /// mouse of issue #490; see `docs/protocols/logitech-onboard-profiles.md`.
 mod format10 {
+    use super::{LED_LEN, LedEffect, OFF_LEDS};
+    use crate::color::Rgb;
+    use crate::error::{Error, Result};
+
     /// The polling rate through the receiver and with the cable, as `0x8061` indexes.
     pub const RATE_WIRELESS: usize = 20;
     pub const RATE_WIRED: usize = 21;
@@ -454,6 +485,67 @@ mod format10 {
     pub const DPI_Y: usize = 86;
     /// The button slots before the Y axis.
     pub const BUTTON_SLOTS: usize = 13;
+    /// The LED block shown and changed: libratbag finds the one light of the G502 X PLUS in the second. Logitech's
+    /// software writes both alike, and so does PeriHub.
+    pub const LED_SLOT: usize = super::G502_X_PLUS_LED_SLOT as usize;
+    /// The two LED blocks, two more for a mouse not in use, and a byte that says whether the effect is an animation of
+    /// its own.
+    pub const LIGHTING: std::ops::Range<usize> = OFF_LEDS..OFF_LEDS + LIGHTING_LEN;
+    const LIGHTING_LEN: usize = 4 * LED_LEN + 1;
+
+    /// An LED block as Logitech's software writes it, and as [`LedEffect::decode`] knows it from other formats.
+    pub fn decode_led(block: &[u8]) -> LedEffect {
+        let block = &block[..LED_LEN];
+        let named = [LedEffect::Wave, LedEffect::PulsarPoint, LedEffect::NeutronNull];
+        if let Some(effect) = named.into_iter().find(|effect| effect.encode() == *block) {
+            return effect;
+        }
+        match block {
+            // A fixed colour that shows at once, without a ramp.
+            [0x01, r, g, b, 0x02, rest @ ..] if rest.iter().all(|&v| v == 0) => {
+                LedEffect::Fixed { color: Rgb::new(*r, *g, *b) }
+            }
+            _ => LedEffect::decode(block),
+        }
+    }
+
+    /// Everything in [`LIGHTING`] for an effect.
+    pub fn encode_lighting(effect: &LedEffect) -> Result<[u8; LIGHTING_LEN]> {
+        let (in_use, idle) = (encode_led(effect, 1)?, encode_led(effect, 2)?);
+        let animation = matches!(effect, LedEffect::Wave | LedEffect::PulsarPoint | LedEffect::NeutronNull);
+        let mut out = [0; LIGHTING_LEN];
+        for (block, bytes) in out.as_chunks_mut::<LED_LEN>().0.iter_mut().zip([in_use, in_use, idle, idle]) {
+            *block = bytes;
+        }
+        out[LIGHTING_LEN - 1] = if animation { 0x03 } else { 0x00 };
+        Ok(out)
+    }
+
+    /// One LED block, with its colour and its brightness divided by `dim`. 100 % is written as such, not as the 0 that
+    /// means the default.
+    fn encode_led(effect: &LedEffect, dim: u8) -> Result<[u8; LED_LEN]> {
+        let level = |percent: u8| (percent.clamp(1, 100) / dim).max(1);
+        let dimmed = |c: Rgb| Rgb::new(c.r / dim, c.g / dim, c.b / dim);
+        let mut out = effect.encode();
+        match *effect {
+            LedEffect::Off => {}
+            LedEffect::Fixed { color } => {
+                out[1..4].copy_from_slice(&dimmed(color).to_bytes());
+                out[4] = 0x02;
+            }
+            LedEffect::Breathing { color, brightness, .. } => {
+                out[1..4].copy_from_slice(&dimmed(color).to_bytes());
+                out[7] = level(brightness);
+            }
+            LedEffect::Cycle { brightness, .. } => out[8] = level(brightness),
+            LedEffect::Wave => out[9] = level(100),
+            LedEffect::PulsarPoint | LedEffect::NeutronNull => out[8] = level(100),
+            LedEffect::Raw { .. } => {
+                return Err(Error::Invalid("a lighting effect PeriHub does not know cannot be saved".into()));
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Writes a button binding. A special function that is already there keeps its last two bytes.

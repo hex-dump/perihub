@@ -4,6 +4,7 @@
 //! Manager saved it, with the values its owner set there. Another list of this format comes from the G502 X Wireless of
 //! issue #125. The last two hold the profile before and after PeriHub's own saves.
 
+use perihub_core::color::Rgb;
 use perihub_core::hidpp::profile::{
     ButtonAction, LedEffect, ProfileSettings, crc_ccitt, crc_is_valid, directory_sectors, is_blank_directory,
     parse_directory, write_crc,
@@ -238,4 +239,128 @@ fn what_would_not_fit_the_format_is_refused_and_leaves_the_sector_alone() {
         assert!(error.contains(&format!("polling interval {interval} ms")), "{error}");
     }
     assert_eq!(after, before);
+}
+
+/// Profile 1 of the mouse of issue #490 after its owner saved each lighting effect with Logitech's Onboard Memory
+/// Manager 2.7.4428, one after the other, read back from the mouse each time: the effect, both LED blocks (208, 219),
+/// both alternate ones (230, 241), byte 252 and the CRC. Nothing else in the profile changed.
+#[rustfmt::skip]
+fn lighting_from_the_tool() -> Vec<(LedEffect, &'static str, &'static str, u8, u16)> {
+    vec![
+        (LedEffect::Fixed { color: Rgb::new(0xff, 0, 0) }, "01 ff 00 00 02 00 00 00 00 00 00", "01 7f 00 00 02 00 00 00 00 00 00", 0x00, 0x71c6),
+        (LedEffect::Breathing { color: Rgb::new(0, 0xaa, 0xff), period_ms: 5000, brightness: 100 }, "0a 00 aa ff 13 88 00 64 00 00 00", "0a 00 55 7f 13 88 00 32 00 00 00", 0x00, 0x73c7),
+        (LedEffect::Cycle { period_ms: 5000, brightness: 100 }, "03 00 00 00 00 00 13 88 64 00 00", "03 00 00 00 00 00 13 88 32 00 00", 0x00, 0x8433),
+        (LedEffect::Wave, "04 00 00 00 00 00 00 88 01 64 13", "04 00 00 00 00 00 00 88 01 32 13", 0x03, 0x9adb),
+        (LedEffect::NeutronNull, "10 00 00 00 00 00 00 00 64 00 00", "10 00 00 00 00 00 00 00 32 00 00", 0x03, 0x18e2),
+        (LedEffect::Off, "00 00 00 00 00 00 00 00 00 00 00", "00 00 00 00 00 00 00 00 00 00 00", 0x00, 0x0c50),
+        (LedEffect::PulsarPoint, "0f 00 00 00 00 00 00 00 64 00 00", "0f 00 00 00 00 00 00 00 32 00 00", 0x03, 0x77a9),
+    ]
+}
+
+/// The profile those effects were saved to: the one PeriHub had saved, with DPI level 3 changed to 2400.
+fn profile_before_the_lighting() -> Vec<u8> {
+    let mut sector = sector(FORMAT_10_BY_PERIHUB, 0x0c, 1);
+    let mut settings = ProfileSettings::parse_format10(&sector, BUTTONS, false).unwrap();
+    settings.dpi_levels[2] = 2400;
+    settings.apply_format10(&mut sector, false).unwrap();
+    sector
+}
+
+/// The profile as the mouse held it after each effect of [`lighting_from_the_tool`].
+fn profiles_with_each_effect() -> Vec<(LedEffect, Vec<u8>)> {
+    let before = profile_before_the_lighting();
+    let with = |(effect, block, idle, animation, crc): (LedEffect, &str, &str, u8, u16)| {
+        let mut sector = before.clone();
+        sector[208..252].copy_from_slice(&[hex(block), hex(block), hex(idle), hex(idle)].concat());
+        sector[252] = animation;
+        sector[253..].copy_from_slice(&crc.to_be_bytes());
+        assert!(crc_is_valid(&sector), "{effect:?}: the CRC the mouse held is that of these bytes");
+        (effect, sector)
+    };
+    lighting_from_the_tool().into_iter().map(with).collect()
+}
+
+#[test]
+fn each_lighting_effect_is_saved_byte_for_byte_as_logitech_s_tool_saves_it() {
+    let mut mouse = profile_before_the_lighting();
+    for (effect, expected) in profiles_with_each_effect() {
+        let mut settings = ProfileSettings::parse_format10(&mouse, BUTTONS, false).unwrap();
+        settings.leds[1] = effect.clone();
+        settings.apply_format10(&mut mouse, false).unwrap();
+        assert_eq!(mouse, expected, "{effect:?}");
+        assert_eq!(ProfileSettings::parse_format10(&mouse, BUTTONS, true).unwrap().leds, [effect.clone(), effect]);
+    }
+}
+
+#[test]
+fn the_factory_lighting_is_pulsar_point_and_a_save_of_something_else_leaves_every_lighting_byte() {
+    let factory = profile_before_the_lighting();
+    let read = ProfileSettings::parse_format10(&factory, BUTTONS, false).unwrap();
+    assert_eq!(read.leds, [LedEffect::PulsarPoint, LedEffect::PulsarPoint]);
+    // Neutron Null while the mouse is not in use, at full brightness: only the factory profile has that.
+    let mut profiles = vec![factory];
+    profiles.extend(profiles_with_each_effect().into_iter().map(|(_, sector)| sector));
+    for before in profiles {
+        let mut after = before.clone();
+        let mut settings = ProfileSettings::parse_format10(&before, BUTTONS, false).unwrap();
+        settings.dpi_levels[0] = 500;
+        settings.apply_format10(&mut after, false).unwrap();
+        assert_eq!(after[208..253], before[208..253], "{:?}", settings.leds);
+        assert_ne!(after[3..5], before[3..5]);
+    }
+}
+
+#[test]
+fn the_idle_lighting_is_half_as_bright_and_never_the_default_brightness() {
+    // 0 means the default, 100: half of 1 must not become that.
+    let mut sector = profile_before_the_lighting();
+    let mut settings = ProfileSettings::parse_format10(&sector, BUTTONS, false).unwrap();
+    settings.leds[1] = LedEffect::Breathing { color: Rgb::new(10, 0, 255), period_ms: 3000, brightness: 1 };
+    settings.apply_format10(&mut sector, false).unwrap();
+    assert_eq!(sector[219..230], hex("0a 0a 00 ff 0b b8 00 01 00 00 00"));
+    assert_eq!(sector[241..252], hex("0a 05 00 7f 0b b8 00 01 00 00 00"));
+    settings.leds[1] = LedEffect::Cycle { period_ms: 20000, brightness: 40 };
+    settings.apply_format10(&mut sector, false).unwrap();
+    assert_eq!((sector[227], sector[249]), (40, 20));
+}
+
+#[test]
+fn an_effect_other_software_stored_another_way_is_read_and_kept_as_it_is() {
+    // Made up: a fixed colour without the 2 in its fifth byte, and an effect nobody has named.
+    for (block, effect) in [
+        ("01 12 34 56 00 00 00 00 00 00 00", LedEffect::Fixed { color: Rgb::new(0x12, 0x34, 0x56) }),
+        ("0b 01 02 03 04 05 06 07 08 09 0a", LedEffect::Raw { bytes: [11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }),
+    ] {
+        let mut before = profile_before_the_lighting();
+        before[219..230].copy_from_slice(&hex(block));
+        write_crc(&mut before);
+        let settings = ProfileSettings::parse_format10(&before, BUTTONS, false).unwrap();
+        assert_eq!(settings.leds, [LedEffect::PulsarPoint, effect]);
+        let mut after = before.clone();
+        settings.apply_format10(&mut after, false).unwrap();
+        assert_eq!(after, before);
+    }
+}
+
+#[test]
+fn lighting_that_cannot_be_saved_is_refused_and_leaves_the_sector_alone() {
+    let before = profile_before_the_lighting();
+    let current = ProfileSettings::parse_format10(&before, BUTTONS, false).unwrap();
+    // Bytes PeriHub cannot name, and the first block alone: the page shows the second.
+    for (slot, effect) in [(1, LedEffect::Raw { bytes: [11; 11] }), (0, LedEffect::Off)] {
+        let mut settings = current.clone();
+        settings.leds[slot] = effect;
+        let mut after = before.clone();
+        assert!(settings.apply_format10(&mut after, false).is_err(), "slot {slot}");
+        assert_eq!(after, before);
+    }
+    // The other formats: nobody has seen these three effects saved in them.
+    for effect in [LedEffect::Wave, LedEffect::PulsarPoint, LedEffect::NeutronNull] {
+        let mut after = before.clone();
+        let mut settings = ProfileSettings::parse(&before, BUTTONS).unwrap();
+        settings.leds[1] = effect;
+        let error = settings.apply(&mut after).unwrap_err().to_string();
+        assert!(error.contains("lighting effect"), "{error}");
+        assert_eq!(after, before);
+    }
 }

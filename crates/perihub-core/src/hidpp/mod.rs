@@ -466,8 +466,11 @@ pub struct LedZone {
     pub feature: u16,
     /// The LED slot of the onboard profile that holds the zone's effect, if PeriHub knows it: for 0x8070 the mouse
     /// sets it from the light the zone is (see [`profile_led_slot`]); for 0x8071 it stays `None` and the zone is
-    /// only shown (docs/protocols/logitech-onboard-profiles.md).
+    /// only shown, but for the one [`rgb_profile_light`] knows (docs/protocols/logitech-onboard-profiles.md).
     pub slot: Option<u8>,
+    /// Effects a profile can hold for this zone although the mouse does not list them in `effects`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub saved_effects: Vec<u16>,
 }
 
 /// The wired G502 HERO (and G502 SE HERO), whose profile keeps its two lights the other way round from its 0x8070
@@ -493,6 +496,19 @@ pub fn profile_led_slot(product_id: u16, index: u8, location: u16) -> Option<u8>
         _ => index,
     };
     ((slot as usize) < profile::LED_SLOTS).then_some(slot)
+}
+
+const G502_X_PLUS: u16 = 0xC095;
+
+/// The profile LED slot of 0x8071 zone `index`, and the effects a profile holds for it that the mouse does not list:
+/// colour wave, Pulsar Point and Neutron Null.
+///
+/// Only for the G502 X PLUS in profile format 10. Its owner saved each effect with Logitech's Onboard Memory Manager
+/// and read the profile back (issue #490). Which slot is which light on other mice of 0x8071 is not known, and nobody
+/// has read these effects from a profile of format 5.
+pub fn rgb_profile_light(product_id: u16, profile_format: u8, index: u8) -> Option<(u8, &'static [u16])> {
+    matches!((product_id, profile_format, index), (G502_X_PLUS, 10, 0))
+        .then_some((profile::G502_X_PLUS_LED_SLOT, &[0x04, 0x0F, 0x10]))
 }
 
 /// A light without colour that a mouse reports through 0x1300, read only: a group of LEDs of one kind, such as the
@@ -1607,6 +1623,7 @@ impl HidppDevice {
                 feature: feature::COLOR_LED_EFFECTS,
                 // Which light the zone is depends on the model: the mouse sets it (`profile_led_slot`).
                 slot: None,
+                saved_effects: Vec::new(),
             });
         }
         Ok(zones)
@@ -1631,6 +1648,7 @@ impl HidppDevice {
                 effects,
                 feature: feature::RGB_EFFECTS,
                 slot: None,
+                saved_effects: Vec::new(),
             });
         }
         Ok(zones)
