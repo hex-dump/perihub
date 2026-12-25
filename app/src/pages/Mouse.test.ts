@@ -1093,6 +1093,18 @@ describe("a read-only mouse without lights (G502 X)", () => {
   });
 });
 
+describe("DPI levels", () => {
+  it("picks the default level by its value and saves it", async () => {
+    await open({ ...info });
+    const levels = screen.getByRole("combobox", { name: "Default" }) as HTMLSelectElement;
+    const other = levels.value === "0" ? "1" : "0";
+    await fireEvent.change(levels, { target: { value: other } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ default_dpi_index: Number(other) }));
+  });
+});
+
 describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #363)", () => {
   it("keeps the profile's 1000 Hz rate shown and selectable alongside the 125 Hz rate from 0x8060", async () => {
     await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, report_rates_ms: [8] });
