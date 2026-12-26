@@ -622,11 +622,9 @@
       </MouseMemory>
     {:else if at === "dpi"}
       <fieldset disabled={!editable}>{@render dpi()}</fieldset>
-    {:else if at === "lighting"}
-      <fieldset disabled={!editable}>{@render lighting()}</fieldset>
     {:else}
       <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
-        activeProfile={selected === mouse.active_profile} macroSpace={mouse.macro_space} readOnly={!editable} />
+        activeProfile={selected === mouse.active_profile} macroSpace={mouse.macro_space} readOnly={!editable} children={{ buttons: undefined, lighting }[at]} />
     {/if}
   </Rail>
 
