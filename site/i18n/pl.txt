@@ -1260,6 +1260,9 @@ Otwórz <b>Test my device</b> w PeriHub. Możesz pominąć opcjonalny test zapis
 @5b2012f5 Choose a report form · Check your mode
 <a href="%%ROOT%%help-test.html#report-paths">Wybierz formularz (EN)</a> · <a href="%%ROOT%%#devices">Sprawdź model (EN)</a>
 
+@ac2aaba3 If PeriHub helped you, you can support the €23 monthly Claude Code subscription.
+Jeśli PeriHub ci pomógł, możesz <a href="https://buymeacoffee.com/hexdump1">wesprzeć miesięczną subskrypcję Claude Code za 23 €</a>.
+
 @slug tools.html
 narzedzia.html
 

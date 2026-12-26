@@ -129,6 +129,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 - ❓ [FAQ](#faq)
 - ⚠️ [Known limitations](#known-limitations)
 - 🤝 [Help and contributing](#help-and-contributing)
+- [Support PeriHub](#support-the-project)
 - 📜 [Credits and license](#credits-and-license)
 
 ## Quick start
@@ -582,7 +583,7 @@ The interface is in English. More languages are planned.
 
 ### Support the project
 
-PeriHub is free. If it spared you an official app and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/hexdump1). It is entirely optional and unlocks nothing: it helps buy new devices to add. Testing PeriHub on your hardware helps just as much.
+I use Claude Code to develop PeriHub. My subscription costs €23 a month. If PeriHub helped you, you can [contribute once or monthly from €1](https://buymeacoffee.com/hexdump1) toward that renewal. Every feature stays free. You can also help by [testing a device you own](https://perihub.eu/help-test.html).
 
 ### Thank you
 

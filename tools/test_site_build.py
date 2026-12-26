@@ -461,6 +461,53 @@ class SiteBuildPhase5Test(unittest.TestCase):
         rows = load_build_module().rows_of(row("A", "a, cable") + row("A", "a, Bluetooth") + row("B", "b"))
         self.assertEqual([(rows[n]["does"], rows[n]["count"]) for n in ("A", "B")], [("a, cable", 1), ("b", 1)])
 
+    def test_support_section_and_footer_links(self) -> None:
+        index_html = (ROOT / "site" / "index.html").read_text()
+        support = index_html.split('<section id="support"')[1].split("</section>")[0]
+        self.assertIn(
+            "I use Claude Code to develop PeriHub. My subscription costs €23 a month. "
+            "If PeriHub helped you, you can contribute once or monthly from €1. Every feature stays free.",
+            support,
+        )
+        self.assertNotIn("support-card", support)
+        self.assertNotIn("<progress", support)
+        self.assertNotIn('role="progressbar"', support)
+        primary_links = re.findall(r'<a class="btn primary" href="([^"]+)">(.*?)</a>', support, re.S)
+        self.assertEqual(len(primary_links), 1)
+        self.assertEqual(primary_links[0][0], "https://buymeacoffee.com/hexdump1")
+        self.assertEqual(self.build.visible(primary_links[0][1]), "Support PeriHub")
+        self.assertIn('<a href="help-test.html">Test a device</a>', support)
+        self.assertIn('<a href="https://github.com/hex-dump/perihub">Star on GitHub</a>', support)
+
+        index_footer = index_html.split('<footer class="site-foot">')[1].split("</footer>")[0]
+        self.assertIn('<a href="https://buymeacoffee.com/hexdump1">Support PeriHub</a>', index_footer)
+
+        shared_footer = (ROOT / "site" / "partials" / "footer.html").read_text()
+        self.assertIn('<a href="%%ROOT%%#support">Support</a>', shared_footer)
+        for code in self.build.LANGS:
+            tr = self.build.load_language(code)
+            rendered, missing, _ = self.build.translate_page(shared_footer, tr, {"GitHub", "PeriHub"}, "Disclaimer.")
+            self.assertEqual(missing, [], f"footer.html missing translation in {code}")
+            self.assertIn('href="%%ROOT%%#support"', rendered, f"footer.html lost #support link in {code}")
+
+    def test_field_reports_support_note_and_locales(self) -> None:
+        source = (ROOT / "site" / "field-reports.html").read_text()
+        contribute = source.split('<section id="contribute">')[1].split("</section>")[0]
+        self.assertIn(
+            'If PeriHub helped you, you can <a href="https://buymeacoffee.com/hexdump1">'
+            "support the €23 monthly Claude Code subscription</a>.",
+            contribute,
+        )
+        for code, expected_cost in (("de", "23 €"), ("pl", "23 €")):
+            tr = self.build.load_language(code)
+            rendered, missing, _ = self.build.translate_page(source, tr, set(), "")
+            self.assertEqual(missing, [], f"field-reports.html missing translation in {code}")
+            loc_contribute = rendered.split('<section id="contribute">')[1].split("</section>")[0]
+            m = re.search(r'<a href="https://buymeacoffee\.com/hexdump1">(.*?)</a>', loc_contribute)
+            self.assertIsNotNone(m, f"field-reports.html missing buymeacoffee link in {code}")
+            self.assertIn(expected_cost, m.group(1), f"field-reports.html missing cost in {code}")
+            self.assertNotIn("support the €23 monthly Claude Code subscription", loc_contribute)
+
     def test_full_site_build(self) -> None:
         if not (ROOT / "docs" / "social-preview.png").is_file() or not (ROOT / "docs" / "screenshots").is_dir():
             self.skipTest("docs/ assets (from assets branch) are not present in this checkout")

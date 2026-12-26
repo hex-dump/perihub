@@ -1260,6 +1260,9 @@ Teile ein Ergebnis von deinem Gerät
 @5b2012f5 Choose a report form · Check your mode
 <a href="%%ROOT%%help-test.html#report-paths">Berichtsformular auswählen (EN)</a> · <a href="%%ROOT%%#devices">Modell prüfen (EN)</a>
 
+@ac2aaba3 If PeriHub helped you, you can support the €23 monthly Claude Code subscription.
+Wenn dir PeriHub geholfen hat, kannst du <a href="https://buymeacoffee.com/hexdump1">das monatliche Claude-Code-Abo für 23 € unterstützen</a>.
+
 @slug tools.html
 werkzeuge.html
 
