@@ -5,6 +5,7 @@
   // channel, after PeriHub checked that nothing typed arrives there.
   import { onMount } from "svelte";
   import { api, errorText, type QmkAccess, type QmkKeyboard } from "../lib/api";
+  import Back from "../components/Back.svelte";
   import Status from "../components/Status.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import { t } from "../lib/i18n/index.svelte";
@@ -70,6 +71,7 @@
 </script>
 
 <header class="page-head">
+  <Back />
   <h1>{t("devices.qmk.title")}</h1>
   <Status kind="experimental" label={t("devices.qmk.experimental")} chip />
 </header>

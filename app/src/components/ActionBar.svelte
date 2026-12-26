@@ -38,6 +38,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 10px;
     padding: 14px 0;
     background: var(--bg);

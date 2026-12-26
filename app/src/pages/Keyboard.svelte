@@ -6,6 +6,7 @@
   import KeyboardKeys from "./KeyboardKeys.svelte";
   import KeyboardLayout from "../components/KeyboardLayout.svelte";
   import LitKeyboard from "../components/LitKeyboard.svelte";
+  import Back from "../components/Back.svelte";
   import Status from "../components/Status.svelte";
   import { APEX_3_TKL, keyboardSize } from "../lib/keyboardLayout.svelte";
   import { detectSize, formFactorLabel } from "../lib/keyboardFormFactor";
@@ -57,6 +58,7 @@
 </script>
 
 <header class="page-head device-head">
+  <Back />
   <div class="col tight grow">
     <h1>SteelSeries Apex 3 TKL</h1>
     <span class="muted small">

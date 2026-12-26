@@ -18,6 +18,7 @@
   import { currentLanguage, t } from "../lib/i18n/index.svelte";
   import UsbRecorder from "../components/UsbRecorder.svelte";
   import ManualCopy from "../components/ManualCopy.svelte";
+  import More from "../components/More.svelte";
   import NoChannel from "../components/NoChannel.svelte";
   import { copyText } from "../lib/clipboard";
   import GithubSend from "../components/GithubSend.svelte";
@@ -194,8 +195,11 @@
 
 <p class="lead">
   {#if alone}<b>{t("settings.report.none")}</b>{/if}
-  {t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}
+  {t("settings.report.short")}
 </p>
+<div class="about">
+  <More><span>{t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}</span></More>
+</div>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 {#if manual}<ManualCopy text={manual} />{/if}
 
@@ -319,6 +323,8 @@
 {/if}
 
 <style>
+  .about { margin: -8px 0 var(--space-5); }
+
   .recorder-slot {
     margin-top: 10px;
   }

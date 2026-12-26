@@ -2900,6 +2900,7 @@ dependencies = [
 name = "perihub-core"
 version = "0.18.1"
 dependencies = [
+ "base64 0.23.1",
  "dirs 7.0.0",
  "evdev",
  "getrandom 0.4.4",
@@ -2909,6 +2910,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "windows 0.101.0",
  "windows-sys 0.101.0",
  "xkbcommon",
  "zbus 5.19.0",
