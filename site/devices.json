@@ -5667,13 +5667,17 @@
       "brand": "Razer",
       "name": "BlackWidow V4 X",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-blackwidow-v4-x.html",
       "usb_ids": [
         "1532:0293"
       ],
       "linux": {
         "kind": "closed"
+      },
+      "confirmed_by": {
+        "login": "Freedomfox22",
+        "issue": 528
       },
       "note": "backlight brightness, game mode, macro light, lighting effects (saved in the keyboard) and one colour, not saved"
     },

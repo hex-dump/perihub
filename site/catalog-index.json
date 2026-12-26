@@ -10579,7 +10579,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-v4-x.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:0293"
       ],
@@ -10595,9 +10595,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "Freedomfox22",
+            "issue": 528,
+            "confirmed_ids": [
+              "1532:0293"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
