@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   mouseState: vi.fn(),
   mouseLive: vi.fn(),
+  factorySettings: vi.fn(),
   previewDpi: vi.fn(),
   previewLed: vi.fn(),
   revertPreview: vi.fn(),
@@ -270,6 +271,162 @@ describe("the list of profiles", () => {
     await wait(0);
     expect(screen.getByRole("button", { name: "Profiles: Desktop" })).toBeTruthy();
     api.profiles.mockReset();
+  });
+});
+
+describe("the menu of a button", () => {
+  const click = (button: number) => ({ type: "mouse" as const, button });
+  const off = { type: "disabled" as const };
+  const three = (): MouseState => {
+    const s = state();
+    for (const p of s.profiles) p.settings.buttons = [click(1), click(2), click(4)];
+    return s;
+  };
+  const start = async (mouse = info) => {
+    api.mouseState.mockImplementation(async () => three());
+    api.saveProfile.mockImplementation(async (n: number, saved: ProfileSettings) => {
+      const s = three();
+      s.profiles[n - 1].settings = saved;
+      return s;
+    });
+    api.factorySettings.mockResolvedValue({ ...settings(), buttons: [click(1), click(2), click(5)] });
+    const rules = [{ lighting: null, name: "PEAK", app: "peak.exe", mouse_profile: 2 }];
+    api.profiles.mockResolvedValue({ support: { kind: "supported", desktop: "Windows" }, focused: null, recent: [], presets: [], profiles: { enabled: true, rules, other_mouse_profile: 1 } });
+    api.appIcons.mockResolvedValue({});
+    await open(mouse, "buttons-1");
+  };
+  afterEach(() => api.profiles.mockReset());
+  const label = (i: number) => [...document.querySelectorAll<HTMLElement>(".labels .label")].find((l) => l.querySelector("[aria-hidden]")!.textContent === `G${i + 1}`)!;
+  const menu = async (i: number) => {
+    const allowed = await fireEvent.contextMenu(label(i));
+    await wait(0);
+    expect(allowed).toBe(false);
+  };
+  const item = (name: string | RegExp) => screen.getByRole("menuitem", { name });
+  const choose = async (name: string | RegExp) => { await fireEvent.click(item(name)); await wait(50); };
+  const does = () => [0, 1, 2].map((i) => label(i).querySelector("strong")!.textContent);
+  const save = async () => { await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" })); await wait(0); };
+
+  it("disables, undoes and goes back to the original without writing to the mouse", async () => {
+    await start();
+    const before = does();
+    await menu(2);
+    expect(api.factorySettings).toHaveBeenCalledExactlyOnceWith(1);
+    await choose("Disable");
+    expect(does()[2]).toBe("Disabled");
+    expect(screen.queryByRole("menu")).toBeNull();
+    await menu(2);
+    await choose(/^Undo change/);
+    expect(does()).toEqual(before);
+    await menu(2);
+    expect(screen.queryByRole("menuitem", { name: /^Undo change/ })).toBeNull();
+    await choose("Back to original Forward");
+    expect(does()[2]).toBe("Forward");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("copies, pastes and swaps", async () => {
+    await start();
+    const [left, right, back] = does();
+    await menu(1);
+    expect(item("Paste function").getAttribute("aria-disabled")).toBe("true");
+    await choose("Copy function");
+    await menu(2);
+    await choose(`Paste function ${right}`);
+    expect(does()).toEqual([left, right, right]);
+    await menu(2);
+    await choose(/^Undo change/);
+    await menu(0);
+    await choose("Swap with");
+    await choose(`G3 ${back}`);
+    expect(does()).toEqual([back, right, left]);
+  });
+
+  it("never leaves the mouse without its left click", async () => {
+    await start();
+    await menu(0);
+    expect(item("Disable Only left click").getAttribute("aria-disabled")).toBe("true");
+    await choose("Disable Only left click");
+    expect(screen.getByRole("menu")).toBeTruthy();
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    // Swapped here, the other profile would lose its own.
+    await menu(0);
+    await choose("Swap with");
+    await choose(/^G3/);
+    await menu(0);
+    await choose("Use also in");
+    expect(item(/^PEAK/).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("gives the button to another profile, saved with the same Save", async () => {
+    await start();
+    await menu(2);
+    await choose("Disable");
+    await menu(2);
+    await choose("Use also in");
+    await choose("PEAK");
+    expect(screen.getByText("G3 also in PEAK. Not saved yet.")).toBeTruthy();
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await save();
+    expect(api.saveProfile.mock.calls.map(([n, s]) => [n, s.buttons])).toEqual([[1, [click(1), click(2), off]], [2, [click(1), click(2), off]]]);
+    expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("asks to keep each profile before saving the next where a save can be undone", async () => {
+    acceptNoWarranty(`${info.product_id}-radio`);
+    await start({ ...info, verified: true, experimental: true, receiver: true });
+    await menu(2);
+    await choose("Disable");
+    await menu(2);
+    await choose("Use also in");
+    await choose("PEAK");
+    await save();
+    expect(api.saveProfile.mock.calls.map(([n]) => n)).toEqual([1]);
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(api.saveProfile.mock.calls.map(([n]) => n)).toEqual([1, 2]);
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Keep changes" })).toBeNull();
+  });
+
+  it("saves no other profile when the first is undone", async () => {
+    acceptNoWarranty(`${info.product_id}-radio`);
+    await start({ ...info, verified: true, experimental: true, receiver: true });
+    await menu(2);
+    await choose("Disable");
+    await menu(2);
+    await choose("Use also in");
+    await choose("PEAK");
+    await save();
+    await fireEvent.click(screen.getByRole("button", { name: "Undo now" }));
+    await wait(0);
+    expect(api.undoLastWrite).toHaveBeenCalledOnce();
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the profile that could not be saved, and Discard drops it", async () => {
+    await start();
+    await menu(1);
+    await choose("Copy function");
+    await menu(1);
+    await choose("Use also in");
+    await choose("PEAK");
+    api.saveProfile.mockRejectedValue("the mouse did not answer");
+    await save();
+    const discard = screen.getByRole("button", { name: "Discard" }) as HTMLButtonElement;
+    expect(discard.disabled).toBe(false);
+    await fireEvent.click(discard);
+    await wait(0);
+    expect(discard.disabled).toBe(true);
+  });
+
+  it("does not open where nothing can be changed", async () => {
+    await start({ ...info, verified: false, writable: false });
+    await menu(1);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

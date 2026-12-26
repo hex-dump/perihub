@@ -11,6 +11,7 @@
   import { macroLibrary, macroSummary } from "../lib/macros";
   import { GLOSSARY } from "../lib/glossary";
   import ActionPicker from "../components/ActionPicker.svelte";
+  import ButtonMenu from "../components/ButtonMenu.svelte";
   import SoftMacros from "../components/SoftMacros.svelte";
 
   interface Props {
@@ -23,11 +24,16 @@
     macroSpace: number;
     /** The controls are disabled; the Normal / G-Shift switch still works, to look at the G-Shift layer. */
     readOnly?: boolean;
+    /** What the mouse has saved for this profile. */
+    saved?: ProfileSettings | null;
+    /** The other profiles a button can be given to, with their settings. */
+    others?: { number: number; name: string; settings: ProfileSettings }[];
+    onshare?: (profiles: number[], layer: "buttons" | "gshift_buttons", button: number, action: ButtonAction) => void;
     /** The settings beside the drawing, in place of those of its buttons. */
     children?: Snippet;
   }
 
-  let { info, settings = $bindable(), profiles, profileNumber, macroSpace, readOnly = false, children }: Props = $props();
+  let { info, settings = $bindable(), profiles, profileNumber, macroSpace, readOnly = false, saved = null, others = [], onshare, children }: Props = $props();
   let layer = $state<"normal" | "gshift">("normal");
   let keys = $state<KeyInfo[]>([]);
   let soft = $state<SoftMacrosInfo | null>(null);
@@ -106,6 +112,37 @@
   function update(i: number, action: ButtonAction) {
     settings[layerKey][i] = action;
   }
+
+  let menu = $state<{ x: number; y: number; button: number } | null>(null);
+  let copied = $state.raw<ButtonAction | null>(null);
+  /** The factory settings of the profile, read from the mouse the first time the menu opens. */
+  let factory = $state.raw<{ number: number; settings: ProfileSettings } | null>(null);
+
+  function openMenu(e: MouseEvent, button: number) {
+    e.preventDefault();
+    if (readOnly || !list[button]) return;
+    pick(button);
+    menu = { x: e.clientX, y: e.clientY, button };
+    const number = profileNumber;
+    if (factory?.number !== number)
+      api.factorySettings(number).then((s) => { if (number === profileNumber) factory = { number, settings: s }; }, () => {});
+  }
+
+  /** For another button or profile: a macro PeriHub can read gets its own place in memory when it is saved. */
+  function copyOf(action: ButtonAction): ButtonAction {
+    const copy = $state.snapshot(action) as ButtonAction;
+    return copy.type === "macro" && copy.content ? { ...copy, sector: 0, offset: 0 } : copy;
+  }
+
+  const isClick = (a: ButtonAction) => a.type === "mouse" && a.button === 1;
+  const keepsClick = (s: ProfileSettings, button: number) =>
+    layer === "gshift" || isClick(list[button]) || s.buttons.some((a, i) => i !== button && isClick(a));
+
+  function swap(a: number, b: number) {
+    const [first, second] = [$state.snapshot(list[a]), $state.snapshot(list[b])] as ButtonAction[];
+    update(a, second);
+    update(b, first);
+  }
 </script>
 
 {#snippet labels(side: "left" | "right")}
@@ -115,7 +152,7 @@
       {@const action = describe(list[spot.button])}
       <button style="top: {spot.y}px" class="label" class:on={spot.button === shown} class:off={list[spot.button].type === "disabled"}
         class:over={dragged && spot.button === hovered} ondragover={(e) => over(e, spot.button)} ondrop={(e) => drop(e, spot.button)}
-        aria-pressed={spot.button === shown} onclick={() => pick(spot.button)}
+        aria-pressed={spot.button === shown} onclick={() => pick(spot.button)} oncontextmenu={(e) => openMenu(e, spot.button)}
         onpointerenter={() => (hovered = spot.button)} onpointerleave={() => (hovered = null)}>
         <strong title={name === action ? action : `${name}: ${action}`}>{action}</strong>
         <!-- The line to the drawing says which button it is: its name is for screen readers. -->
@@ -153,7 +190,7 @@
         <MouseDrawing productId={info.product_id} side={fromSide} lights={profileLights(info.product_id, info.led_zones, settings.leds)} />
       {:else}
         {@render labels("left")}
-        <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} ondragto={over} ondropon={drop} />
+        <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onmenu={openMenu} onhover={(n) => (hovered = n)} ondragto={over} ondropon={drop} />
         {@render labels("right")}
       {/if}
     </div>
@@ -177,6 +214,16 @@
     </div>
   </div>
 </div>
+{#if menu}
+  {@const { x, y, button } = menu}
+  {#key menu}
+    <ButtonMenu {x} {y} {button} {list} {copied} {code} {describe} saved={saved?.[layerKey][button]} needsClick={layer === "normal"}
+      original={factory?.number === profileNumber ? factory.settings[layerKey][button] ?? null : null}
+      targets={others.map((p) => ({ number: p.number, name: p.name, allowed: keepsClick(p.settings, button) }))}
+      onchange={(a) => update(button, copyOf(a))} oncopy={(a) => (copied = copyOf(a))} onswap={(other) => swap(button, other)}
+      onshare={(numbers) => onshare?.(numbers, layerKey, button, copyOf(list[button]))} onpoint={(b) => (hovered = b)} onclose={() => (menu = null)} />
+  {/key}
+{/if}
 {#if !children && soft && soft.macros.length > 0}<fieldset disabled={readOnly}><SoftMacros info={soft} onchange={refreshSoft} /></fieldset>{/if}
 
 <style>

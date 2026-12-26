@@ -23,6 +23,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **The Top bar layout** opens on your devices, each with its drawing, state and battery. The mouse page shows one section at a time (buttons, DPI, lighting and memory), with DPI levels dragged along a scale and the profiles by app at the top. Test my device and the mouse tester are under Tools.
 - **Settings and the mouse tester show one section at a time**, and the notice that another program is running is one line that opens with a click.
 - **Functions of the mouse buttons in tabs**, with the Top bar layout: Commands, Keys, Macros and System, with a search over all of them and the button (G1, G2…) that has each one already. A key or combination is assigned by pressing it, and any function can be dragged onto a button of the drawing.
+- **A menu for each mouse button** with a right click on the drawing or its label, in the Top bar layout: copy, paste, swap, use it in other profiles, turn it off, or go back to the factory function.
 
 ### Changed
 - **The mouse page shows the mouse itself**: the Logitech mice with onboard profiles have their own drawing, with what each button does beside it. Click a button on the drawing or its label to change it. Most of them also have a view from their side for the thumb buttons, and the logo and the lights show the colour of the profile. The main Razer and SteelSeries mice are drawn beside their settings.

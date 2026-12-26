@@ -191,6 +191,7 @@ export const answers: Record<string, unknown> = {
     profiles: { enabled: true, rules: [{ app: "cs2.exe", lighting: "Gaming", mouse_profile: 2 }, { app: "code.exe", lighting: "Work", mouse_profile: 1 }] },
   },
   mouse_get_state: mouseState,
+  mouse_factory_settings: mouseState.profiles[0].settings,
   mouse_live: live,
   mouse_backups: [],
   soft_get: macros,
@@ -574,6 +575,7 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
     if (query.get("state") === "experimental") Object.assign(mouse, { verified: false, experimental: true });
     if (query.get("state") === "readonly") Object.assign(mouse, { verified: false, writable: false, writable_format: false });
     answers.mouse_save_profile = mouseState;
+    answers.mouse_factory_settings = make(1, [800], click(4), fn("dpi_shift"), click(5), fn("dpi_up"), fn("dpi_down")).settings;
     localStorage.setItem("perihub.profileNames", JSON.stringify({ "046d:c098": { 1: "Desktop", 2: "Rainbow Six Siege", 3: "Marvel Rivals" } }));
   }
 }

@@ -244,6 +244,12 @@ pub async fn mouse_get_state(state: State<'_, AppState>) -> CmdResult<MouseState
     blocking(move || manager.mouse()?.call(|m| m.state())).await
 }
 
+#[tauri::command]
+pub async fn mouse_factory_settings(state: State<'_, AppState>, number: u8) -> CmdResult<ProfileSettings> {
+    let manager = state.manager.clone();
+    blocking(move || manager.mouse()?.call(move |m| m.factory_settings(number))).await
+}
+
 /// Active profile and DPI, read again while the mouse page is open: the mouse's buttons change them.
 #[tauri::command]
 pub async fn mouse_live(state: State<'_, AppState>) -> CmdResult<MouseLive> {
@@ -1337,6 +1343,7 @@ mod tests {
         "kb_delete_preset",
         "kb_system_layout",
         "mouse_get_state",
+        "mouse_factory_settings",
         "mouse_live",
         "logitech_live",
         // Without host mode it only stops PeriHub taking the lights; giving them back is refused by

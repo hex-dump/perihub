@@ -20,11 +20,13 @@
     onselect: (n: number) => void;
     /** The app whose profile was opened: another one may use the same slot. */
     opened?: string | null;
+    /** The profiles of the list by slot, for the page: apps that share one are together. */
+    listed?: { number: number; name: string }[];
     /** Opens the list to choose an app that gets a profile. */
     onapps?: () => void;
   }
 
-  let { deviceKey, profiles, active, selected, unsaved, disabled, onselect, opened: asked, onapps }: Props = $props();
+  let { deviceKey, profiles, active, selected, unsaved, disabled, onselect, opened: asked, listed = $bindable([]), onapps }: Props = $props();
   let opened = $state(false);
   let root = $state<HTMLElement>();
   /** Null where PeriHub cannot see which app is in front. */
@@ -43,6 +45,15 @@
   const title = $derived(
     app ? app.name || app.app : selected === desktop ? t("settings.appProfiles.outside") : profileName(deviceKey, selected) || slot(selected),
   );
+
+  $effect(() => {
+    const names = new Map([[desktop, t("settings.appProfiles.outside")]]);
+    for (const r of apps ?? []) {
+      const n = r.mouse_profile!;
+      names.set(n, [names.get(n), r.name || r.app].filter(Boolean).join(", "));
+    }
+    listed = [...names].map(([number, name]) => ({ number, name }));
+  });
 
   onMount(() => {
     api.profiles?.()?.then((i) => {

@@ -113,12 +113,14 @@
     /** Where the labels go, once the drawing is measured. */
     spots?: Spot[];
     onpick?: (button: number) => void;
+    /** A right click on a button. */
+    onmenu?: (e: MouseEvent, button: number) => void;
     onhover?: (button: number | null) => void;
     /** Something is dragged over a button of the drawing, or dropped on it. */
     ondragto?: (e: DragEvent, button: number | null) => void;
     ondropon?: (e: DragEvent, button: number | null) => void;
   }
-  let { productId, model, count = 0, side = false, lights, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover, ondragto, ondropon }: Props = $props();
+  let { productId, model, count = 0, side = false, lights, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onmenu, onhover, ondragto, ondropon }: Props = $props();
 
   let art = $state("");
   /** The logo and the lights once more, above the shading of the shell: a light has no shadow on it. */
@@ -185,6 +187,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <svg {width} height={tall} viewBox="0 0 {width} {tall}" aria-hidden="true" style:--logo={lights?.logo} style:--light={lights?.main}
   onclick={(e) => { const b = buttonAt(e); if (b !== null) onpick?.(b); }}
+  oncontextmenu={(e) => { const b = buttonAt(e); if (b !== null) onmenu?.(e, b); }}
   onpointermove={(e) => onhover?.(buttonAt(e))} onpointerleave={() => onhover?.(null)}
   ondragover={(e) => ondragto?.(e, buttonAt(e))} ondrop={(e) => ondropon?.(e, buttonAt(e))}>
   <defs>

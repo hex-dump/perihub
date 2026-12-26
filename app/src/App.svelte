@@ -490,7 +490,14 @@
       },
     };
   }
+  /** The browser the window is made of would reload the page, and lose the changes not saved. */
+  function keepPage(e: KeyboardEvent) {
+    if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) e.preventDefault();
+  }
 </script>
+
+<!-- Nor its menu (Back, Refresh, Print): a part of the app with a menu of its own opens it itself. -->
+<svelte:window oncontextmenu={(e) => e.preventDefault()} onkeydown={keepPage} />
 
 <div class="shell" class:side={prefs.layout === "sidebar"}>
   {#if prefs.layout === "sidebar"}

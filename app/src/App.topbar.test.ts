@@ -321,6 +321,14 @@ describe("First screen", () => {
   });
 });
 
+it("shows no menu of the browser, and does not reload", async () => {
+  render(App);
+  expect(await fireEvent.contextMenu(document.body)).toBe(false);
+  expect(await fireEvent.keyDown(window, { key: "F5" })).toBe(false);
+  expect(await fireEvent.keyDown(window, { key: "r", ctrlKey: true })).toBe(false);
+  expect(await fireEvent.keyDown(window, { key: "r" })).toBe(true);
+});
+
 describe("Navigation", () => {
   const kda = {
     slot: 0xff,
