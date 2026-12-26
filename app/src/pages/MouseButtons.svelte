@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
   import {
     api, type ButtonAction, type KeyInfo, type MouseInfo, type MouseProfile, type ProfileSettings, type SoftMacrosInfo,
@@ -25,11 +25,9 @@
     macroSpace: number;
     /** The controls are disabled; the Normal / G-Shift switch still works, to look at the G-Shift layer. */
     readOnly?: boolean;
-    /** What goes under the button's editor, beside the drawing. */
-    children?: Snippet;
   }
 
-  let { info, settings = $bindable(), profiles, profileNumber, activeProfile = false, macroSpace, readOnly = false, children }: Props = $props();
+  let { info, settings = $bindable(), profiles, profileNumber, activeProfile = false, macroSpace, readOnly = false }: Props = $props();
   // The drawing takes the height that the window leaves under the profiles and the notices, above the bar that saves.
   let windowHeight = $state(780);
   let bench = $state<HTMLElement>();
@@ -148,7 +146,6 @@
       {/if}
     </div>
   </div>
-  <fieldset class="rest" disabled={readOnly}>{@render children?.()}</fieldset>
 </div>
 {#if soft && soft.macros.length > 0}<fieldset disabled={readOnly}><SoftMacros info={soft} onchange={refreshSoft} /></fieldset>{/if}
 
@@ -157,15 +154,13 @@
 
   .bench {
     display: grid;
-    grid-template: "view edit" auto "view rest" 1fr / minmax(0, 1fr) clamp(296px, 26%, 400px);
+    grid-template: "view edit" / minmax(0, 1fr) clamp(296px, 26%, 400px);
     gap: 0 28px;
     align-items: start;
   }
 
   .edit { grid-area: edit; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; scroll-margin: 12px; }
-  .rest { grid-area: rest; display: flex; flex-direction: column; }
-  .rest :global(section) { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-  .edit h2, .rest :global(h2) { font-size: 15px; }
+  .edit h2 { font-size: 15px; }
 
   .view {
     grid-area: view;
@@ -224,9 +219,8 @@
 
   /* The editor stays above the drawing: in the smallest window both are in sight. */
   @media (max-width: 1150px) {
-    .bench { grid-template: "edit" "view" "rest" / minmax(0, 1fr); }
+    .bench { grid-template: "edit" "view" / minmax(0, 1fr); }
     .edit { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-    .rest { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; padding-top: 14px; }
   }
 
   /* Zoomed in: the labels go under the drawing, without their lines. */
@@ -236,6 +230,5 @@
     .view :global(.lead) { display: none; }
     .labels { grid-row: 2; }
     .label { position: static; transform: none; height: auto; min-height: 40px; }
-    .rest { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

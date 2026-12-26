@@ -90,6 +90,9 @@ for (const { brand, name, kind, level, variants, aliases } of models) {
   }
 }
 
+brands.sort((a, b) => a.brand.localeCompare(b.brand, "en"));
+for (const b of brands) b.models.sort((x, y) => x.name.localeCompare(y.name, "en", { numeric: true }));
+
 export function hardwareMatches(normalizedId: string) {
   return revisions.get(normalizedId) ?? [];
 }

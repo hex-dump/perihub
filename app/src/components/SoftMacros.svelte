@@ -6,6 +6,7 @@
   import { softSummary } from "../lib/macros";
   import ConfirmButton from "./ConfirmButton.svelte";
   import Status from "./Status.svelte";
+  import More from "./More.svelte";
   import KeyAccessPermission from "./KeyAccessPermission.svelte";
 
   interface Props {
@@ -41,11 +42,9 @@
   }
 </script>
 
-<div class="card col">
+<div class="soft col">
   <h2>{t("mouse.action.software")}</h2>
-  <p class="muted small">
-    {t("mouse.soft.intro")}
-  </p>
+  <More>{t("mouse.soft.intro")}</More>
 
   {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
@@ -122,6 +121,8 @@
 </div>
 
 <style>
+  .soft { padding-top: 16px; border-top: 1px solid var(--line); }
+
   .tight {
     gap: 2px;
   }

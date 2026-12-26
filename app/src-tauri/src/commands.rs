@@ -27,7 +27,7 @@ use crate::AppState;
 
 type CmdResult<T> = Result<T, String>;
 
-/// The links of the Support and Community entries in the sidebar, the GitHub Discussions feedback link, and the public pages the Game
+/// The links of the Support and Community entries in the bar, the GitHub Discussions feedback link, and the public pages the Game
 /// lighting page points to (SteelSeries' support articles on quitting and uninstalling GG, and the GameSense SDK).
 const SUPPORT_URLS: &[&str] = &[
     "https://buymeacoffee.com/hexdump1",

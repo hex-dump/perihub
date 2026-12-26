@@ -23,7 +23,7 @@
   import { isGenericDeviceName } from "../lib/genericDeviceName";
 
   interface Props {
-    /** No supported device is connected: this page is all the sidebar shows. */
+    /** No supported device is connected: this page is all there is to show. */
     alone: boolean;
     /** "vvvv:pppp" of the devices PeriHub lists by other means (QMK keyboards). */
     shown: string[];

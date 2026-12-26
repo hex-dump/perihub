@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import Back from "../components/Back.svelte";
   import Icon from "../components/Icon.svelte";
   import Menu from "../components/Menu.svelte";
   import { appList, saveAppList } from "../lib/appList.svelte";
@@ -15,9 +16,11 @@
     status: DeviceStatus;
     /** Opens the page of the mouse on one of its profiles. */
     onslot?: (n: number, app?: string) => void;
+    /** Opened from the page of the mouse: only to choose an app, which gets a profile and goes back there. */
+    choosing?: boolean;
   }
 
-  let { status, onslot }: Props = $props();
+  let { status, onslot, choosing = false }: Props = $props();
   let info = $state<ProfilesInfo | null>(null);
   let profiles = $state<AppProfiles>({ enabled: false, rules: [] });
   let focused = $state<string | null>(null);
@@ -188,13 +191,16 @@
   const isHidden = (a: InstalledGame) => !!appList.hidden[a.app.toLowerCase()];
   const free = $derived(withoutRule.filter((a) => !isHidden(a)));
   const hiddenApps = $derived(withoutRule.filter(isHidden));
-  const countOf = (k: AppKind) => free.filter((a) => a.kind === k).length;
+  /** The apps with a rule are with the others while one is being chosen. */
+  const given = $derived(choosing ? profiles.rules : []);
+  const countOf = (k: AppKind) => free.filter((a) => a.kind === k).length + given.filter((r) => kindOf(r) === k).length;
   const kinds = $derived(ORDER.filter(countOf));
   const at = $derived(tab === "hidden" ? (hiddenApps.length ? tab : kinds[0]) : tab && kinds.includes(tab) ? tab : kinds[0]);
   const query = $derived(search.trim().toLowerCase());
   const matches = (name: string, app: string) => name.toLowerCase().includes(query) || app.toLowerCase().includes(query);
   /** A search looks in every category. */
   const shown = $derived(query ? free.filter((a) => matches(a.name, a.app)) : at === "hidden" ? hiddenApps : free.filter((a) => a.kind === at));
+  const shownGiven = $derived(given.filter((r) => (query ? matches(nameOf(r), r.app) : at === kindOf(r))));
   /** Used lately, and in no list: the way to add an app that nothing here finds. */
   const unlisted = $derived(recentApps.filter((a) => ruleOf(a) < 0 && !withoutRule.some((w) => same(w.app, a))).slice(0, 3));
 
@@ -334,6 +340,7 @@
     try {
       read(await api.setProfileEnabled(n, true));
       error = null;
+      if (choosing) await configure(n);
     } catch (e) {
       error = errorText(e);
     }
@@ -412,16 +419,20 @@
       const listed = withoutRule.find((a) => same(a.app, program));
       if (listed) {
         picked = { id: listed.id };
+        if (choosing) await give(picked);
         return;
       }
     }
     ruleFor(program, from);
     changed();
+    if (choosing) await give(picked);
   }
 
   function escape() {
     if (removing) removing = null;
     else if (picked) close();
+    else if (choosing && search) search = "";
+    else if (choosing) location.hash = "#mouse";
   }
 
   /** Asks for a program's file: to add it, or to change the one of what is open. */
@@ -489,7 +500,7 @@
 
 {#snippet tile(program: string, file: string | null | undefined, name: string, open: () => void, note: string | null, remove?: string, onremove?: () => void, onconfigure?: (() => void) | null)}
   <li class="tile">
-    <button class="open" aria-haspopup="dialog" title={program} onclick={open}>
+    <button class="open" aria-haspopup={choosing ? undefined : "dialog"} title={program} onclick={open}>
       {@render picture(program, name, file)}
       <span class="name">{name}</span>
       {#if note}<span class="slot">{note}</span>{/if}
@@ -500,7 +511,8 @@
 {/snippet}
 
 <header class="page-head">
-  <h1 class="grow">{t("settings.appProfiles.title")}</h1>
+  {#if choosing}<Back href="#mouse" label={mouse?.model} />{/if}
+  <h1 class="grow">{choosing ? t("mouse.page.chooseApp") : t("settings.appProfiles.title")}</h1>
   {#if info?.support.kind === "supported"}
     <label class="master">
       <span>{t("settings.appProfiles.switch")}</span>
@@ -536,6 +548,7 @@
     {:else}
       {@const windows = info.support.desktop === "Windows"}
       <div class="main">
+          {#if !choosing}
           <section>
             <h2>{t("settings.appProfiles.withProfile")}</h2>
             <ul class="grid">
@@ -561,17 +574,18 @@
               </p>
             {/if}
           </section>
+          {/if}
 
           <section>
-            <div class="bar">
-              <h2>{t("settings.appProfiles.addProfile")}</h2>
-              <input type="search" placeholder={t("settings.appProfiles.search")} aria-label={t("settings.appProfiles.search")} bind:value={search} />
+            <div class="bar" class:choosing>
+              {#if !choosing}<h2>{t("settings.appProfiles.addProfile")}</h2>{/if}
+              <input type="search" {@attach (field) => { if (choosing) field.focus(); }} placeholder={t("settings.appProfiles.search")} aria-label={t("settings.appProfiles.search")} bind:value={search} />
               <Menu id="add-app" label={t("settings.appProfiles.addApp")}>
                 {#snippet children(close)}
                   {#if windows}
                     <button onclick={() => { close(); choose(true); }}>{t("settings.appProfiles.browse")}</button>
                     <button onclick={() => { close(); scan(); }}>{t("settings.appProfiles.scan")}</button>
-                  {:else}
+                  {:else if !choosing}
                     <button onclick={() => { close(); add(""); }}>{t("settings.appProfiles.appOrGame")}</button>
                   {/if}
                   <button onclick={() => { close(); look(); }}>{t("settings.appProfiles.again")}</button>
@@ -598,8 +612,11 @@
                   <button aria-pressed={!query && at === "hidden"} onclick={() => { tab = "hidden"; search = ""; }}>{t("settings.appProfiles.hidden")} <span>{hiddenApps.length}</span></button>
                 {/if}
               </div>
-              {#if shown.length}
+              {#if shown.length || shownGiven.length}
                 <ul class="grid">
+                  {#each shownGiven as r (r.app)}
+                    {@render tile(r.app, r.path, nameOf(r), () => give({ rule: profiles.rules.indexOf(r) }), r.mouse_profile ? t("settings.appProfiles.withProfile") : null)}
+                  {/each}
                   {#each shown as a (a.id)}
                     {#if isHidden(a)}
                       <li class="tile">
@@ -607,6 +624,8 @@
                           {@render picture(a.app, a.name, a.exe)}<span class="name">{a.name}</span><span class="slot">{t("settings.appProfiles.show")}</span>
                         </button>
                       </li>
+                    {:else if choosing}
+                      {@render tile(a.app, a.exe, a.name, () => give({ id: a.id }), null)}
                     {:else}
                       {@render tile(a.app, a.exe, a.name, () => (picked = { id: a.id }), null, t("settings.appProfiles.hide", { name: a.name }), () => hide(a, true))}
                     {/if}
@@ -628,7 +647,7 @@
 
       {#if removing}
         <RemoveDialog name={nameOf(removing)} oncancel={() => (removing = null)} onremove={removeRule} />
-      {:else if picked === "desktop" || rule || app}
+      {:else if choosing ? full || (slot && !profileEnabled(slot)) : picked === "desktop" || rule || app}
         {@const open = rule ?? app}
         {@const file = rule ? rule.path : app?.exe}
         <!-- Everything is kept as it is changed, so a click outside only closes. -->
@@ -830,6 +849,7 @@
 
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
   .bar input { flex: 1; min-width: 150px; max-width: 340px; margin-left: auto; }
+  .bar.choosing input { max-width: none; min-height: 46px; margin: 0; font-size: 16px; }
   .bar :global(.pop) { right: 0; left: auto; }
   .recent { display: flex; flex-direction: column; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
   .recent > span { padding: 0 10px 4px; }

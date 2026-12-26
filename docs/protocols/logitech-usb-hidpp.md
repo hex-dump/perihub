@@ -177,5 +177,5 @@ Safety rules for dynamically discovered devices:
 - **Non-HID++ 2.0 devices:** a USB device that explicitly answers HID++ 1.x or a HID++ 1.0 error is not probed again
   until replugged, and a silent USB candidate stops after bounded retries (`DYNAMIC_USB_MAX_TRIES`). Until a
   dynamically discovered device answers HID++ 2.0 (or is listed as closed for typing on Linux), it stays out of the
-  device sidebar and remains available in Send a report. Once shown on its own page, it is removed from the unknown
+  list of devices and remains available in Send a report. Once shown on its own page, it is removed from the unknown
   device list so it is never duplicated.

@@ -186,6 +186,10 @@ export const answers: Record<string, unknown> = {
   kb_system_layout: { legends: "us", name: "us", source: "localectl", physical: "ansi" },
   kb_backups: [],
   kb_get_presets: [],
+  profiles_get: {
+    support: { kind: "supported", desktop: "Windows" }, focused: "cs2.exe", recent: ["cs2.exe", "code.exe"], presets: ["Gaming", "Work"],
+    profiles: { enabled: true, rules: [{ app: "cs2.exe", lighting: "Gaming", mouse_profile: 2 }, { app: "code.exe", lighting: "Work", mouse_profile: 1 }] },
+  },
   mouse_get_state: mouseState,
   mouse_live: live,
   mouse_backups: [],
@@ -194,6 +198,8 @@ export const answers: Record<string, unknown> = {
   app_read_only: false,
   app_write_log: [],
   update_available: null,
+  mouse_preview_dpi: null,
+  mouse_revert_preview: null,
   update_just_installed: null,
   app_open_release_notes: null,
   game_lighting_get: gameLighting,
@@ -201,7 +207,7 @@ export const answers: Record<string, unknown> = {
 };
 
 // ?devices=more: also a low battery on the mouse, an experimental Corsair mouse, an experimental Razer mouse
-// and a read-only keyboard of another brand, to look at every kind of device state in the sidebar. The
+// and a read-only keyboard of another brand, to look at every kind of device state on the first screen. The
 // screenshots of the Corsair and Razer pages of the website are taken with it.
 if (typeof location !== "undefined" && new URLSearchParams(location.search).get("devices") === "more") {
   // &quiet: no one-time prompt to send a test report, as if it had been shown already (the screenshots).
@@ -425,7 +431,7 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
   } as PeripheralInfo);
   status.qmk = [
     { key: "feed:0001", vendor_id: 0xfeed, product_id: 1, brand: "Keychron", name: "Q1", vial: true, enabled: true, open: true, denied: false },
-    { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "Custom", name: "Lily58", vial: false, enabled: false, open: false, denied: false },
+    { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "SONiX", name: "2.4G Dongle", vial: false, enabled: false, open: false, denied: false },
   ] as typeof status.qmk;
   const none = { min: 0, max: 0, step: 0, list: [] as number[] };
   const device = (slot: number, name: string, kind: number, extra: Record<string, unknown>) => ({
@@ -570,4 +576,16 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
     answers.mouse_save_profile = mouseState;
     localStorage.setItem("perihub.profileNames", JSON.stringify({ "046d:c098": { 1: "Desktop", 2: "Rainbow Six Siege", 3: "Marvel Rivals" } }));
   }
+}
+
+// ?g300: a Logitech G300 with its three profiles.
+if (typeof location !== "undefined" && new URLSearchParams(location.search).has("g300")) {
+  const key = (modifiers: number, usage: number) => ({ type: "key" as const, modifiers, key: usage });
+  status.g300 = {
+    product_id: 0xc246, model: "G300", active_profile: 1, active_level: 1, active_raw: "", editable: true, pending_undo: false,
+    profiles: [1, 2, 3].map((number) => ({
+      number, color: "#ffffff", report_rate_hz: 1000, dpi_levels: [500, 1000, 1500, 2500], default_level: 1, shift_dpi: null, shift_byte: 0x40, raw: "",
+      buttons: [{ type: "mouse", button: 1 }, { type: "mouse", button: 2 }, { type: "mouse", button: 3 }, key(3, 0x2b), key(1, 0x2b), key(1, 0x19), key(1, 0x06), { type: "profile_cycle" }, { type: "dpi_default" }],
+    })),
+  };
 }
