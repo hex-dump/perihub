@@ -230,6 +230,7 @@ fn main() {
                 config.logitech_looks.clone(),
                 config.logitech_drive.clone(),
                 config.qmk_keyboards.clone(),
+                config.uses,
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
@@ -368,6 +369,7 @@ fn main() {
             unifying_access::unifying_grant_access,
             unifying_access::unifying_revoke_access,
             commands::mouse_get_state,
+            commands::mouse_factory_settings,
             commands::mouse_live,
             commands::logitech_live,
             commands::logitech_set_dpi,
@@ -417,7 +419,13 @@ fn main() {
             commands::profiles_get,
             commands::profiles_set,
             commands::profiles_setup_focus,
-            commands::games_installed,
+            commands::apps_installed,
+            commands::app_choose,
+            commands::app_choose_folder,
+            commands::apps_open,
+            commands::app_set_icon,
+            commands::apps_seen,
+            commands::app_icons,
             game_lighting::game_lighting_get,
             game_lighting::game_lighting_status,
             game_lighting::game_lighting_set,
@@ -432,6 +440,7 @@ fn main() {
             commands::app_read_only,
             commands::app_config_problem,
             commands::app_set_read_only,
+            commands::app_set_uses,
             commands::app_write_log,
             commands::app_clear_write_log,
             commands::app_open_log_folder,

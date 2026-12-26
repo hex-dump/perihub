@@ -109,6 +109,8 @@ fn run(args: &[&str]) -> Result<()> {
         Default::default(),
         Vec::new(),
         Vec::new(),
+        // What is asked here is asked by name, whatever the window is used with.
+        Default::default(),
         Box::new(|_| {}),
     );
     wait_for_devices(&manager);

@@ -67,7 +67,7 @@ A map is one JSON object (format 1). Shipped maps are the files in `crates/perih
 | `family` | `"evision"`. |
 | `id` | 1 to 48 lower-case letters, digits and hyphens. What the choice is saved under. |
 | `name` | What the list shows, at most 80 characters, one line. |
-| `size` | `"60"`, `"65"`, `"75"`, `"tkl"` or `"100"`. |
+| `size` | `"60"`, `"65"`, `"75"`, `"tkl"`, `"96"` or `"100"`. |
 | `layout` | `"ansi"`, `"iso"`, `"jis"`, `"abnt"` or `"mixed"` (keys of both ANSI and ISO). |
 | `controllers` | USB ids (`"320f:5064"`, lower case) it is meant for, at most 16; empty: any keyboard of the family. A map made for another id is still listed, marked. |
 | `verified` | A tester checked it on a keyboard of this kind. Only maintainers set it: a map of the user's own is always saved as `false`. |

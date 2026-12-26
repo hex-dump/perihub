@@ -2,10 +2,12 @@ import { LANGUAGE_KEY, currentLanguage, detectLanguage, isLanguageChoice, loadLa
 import {
   ACCENT_KEY,
   CORNERS_KEY,
+  LAYOUT_KEY,
   THEME_KEY,
   applyToDocument,
   isAccent,
   isCornerStyle,
+  isLayout,
   isTheme,
   isLinux,
   setNativeTheme,
@@ -13,6 +15,7 @@ import {
   systemQuery,
   type AccentId,
   type CornerStyle,
+  type LayoutId,
   type ThemeChoice,
 } from "./theme";
 
@@ -32,6 +35,7 @@ export const prefs = $state({
   theme: saved<ThemeChoice>(THEME_KEY, isTheme, "system"),
   accent: saved<AccentId>(ACCENT_KEY, isAccent, "orange"),
   corners: saved<CornerStyle>(CORNERS_KEY, isCornerStyle, "rounded"),
+  layout: saved<LayoutId>(LAYOUT_KEY, isLayout, "sidebar"),
   language: saved<LanguageChoice>(LANGUAGE_KEY, isLanguageChoice, "system"),
 });
 
@@ -55,7 +59,7 @@ function store(key: string, value: string) {
 export function setTheme(theme: ThemeChoice) {
   prefs.theme = theme;
   store(THEME_KEY, theme);
-  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
   void setNativeTheme(theme);
 }
 
@@ -74,23 +78,29 @@ export async function initLanguage() {
 export function setAccent(accent: AccentId) {
   prefs.accent = accent;
   store(ACCENT_KEY, accent);
-  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
 }
 
 export function setCorners(corners: CornerStyle) {
   prefs.corners = corners;
   store(CORNERS_KEY, corners);
-  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
+}
+
+export function setLayout(layout: LayoutId) {
+  prefs.layout = layout;
+  store(LAYOUT_KEY, layout);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
 }
 
 /** Shows the saved theme, accent and corner style, and follows the system while the theme is "System". Call once at startup. */
 export function initTheme(): () => void {
-  applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+  applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
   // The system is already what the window follows, unless a choice made it differ or it cannot (Linux).
   if (prefs.theme !== "system" || isLinux()) void setNativeTheme(prefs.theme);
   const onChange = () => {
     if (prefs.theme !== "system") return;
-    applyToDocument(prefs.theme, prefs.accent, prefs.corners);
+    applyToDocument(prefs.theme, prefs.accent, prefs.corners, prefs.layout);
     if (isLinux()) void setNativeTheme(prefs.theme);
   };
   const query = systemQuery();

@@ -1668,6 +1668,13 @@ impl MouseTask {
         Ok(state)
     }
 
+    /// What a profile is from the factory, without changing it.
+    pub fn factory_settings(&mut self, number: u8) -> Result<ProfileSettings> {
+        self.check_number(number)?;
+        let sector = self.read_factory_sector(number)?;
+        self.parse_profile(&sector)
+    }
+
     pub fn restore_factory_profile(&mut self, number: u8) -> Result<MouseState> {
         self.check_writable()?;
         self.check_number(number)?;
@@ -4599,6 +4606,20 @@ mod tests {
 
     /// The command line cannot count down to an undo: a save from it must never leave one pending, or the next
     /// opening of the mouse would put the backup back and the save would be lost without a word.
+    #[test]
+    fn the_factory_settings_are_read_without_writing() {
+        let (mut task, sim) = open_sim(Sim::g502(), G502_HERO, false);
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        sim.lock().unwrap().written.clear();
+        let factory = task.factory_settings(2).unwrap();
+        assert!(sim.lock().unwrap().written.is_empty());
+        assert_ne!(task.state().unwrap().profiles[1].settings, factory);
+        assert_eq!(task.restore_factory_profile(2).unwrap().profiles[1].settings, factory);
+        assert!(task.factory_settings(9).is_err());
+        forget_test_files();
+    }
+
     #[test]
     fn the_command_line_never_leaves_a_save_waiting_to_be_undone() {
         let cases = [

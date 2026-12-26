@@ -186,7 +186,12 @@ export const answers: Record<string, unknown> = {
   kb_system_layout: { legends: "us", name: "us", source: "localectl", physical: "ansi" },
   kb_backups: [],
   kb_get_presets: [],
+  profiles_get: {
+    support: { kind: "supported", desktop: "Windows" }, focused: "cs2.exe", recent: ["cs2.exe", "code.exe"], presets: ["Gaming", "Work"],
+    profiles: { enabled: true, rules: [{ app: "cs2.exe", lighting: "Gaming", mouse_profile: 2 }, { app: "code.exe", lighting: "Work", mouse_profile: 1 }] },
+  },
   mouse_get_state: mouseState,
+  mouse_factory_settings: mouseState.profiles[0].settings,
   mouse_live: live,
   mouse_backups: [],
   soft_get: macros,
@@ -194,6 +199,8 @@ export const answers: Record<string, unknown> = {
   app_read_only: false,
   app_write_log: [],
   update_available: null,
+  mouse_preview_dpi: null,
+  mouse_revert_preview: null,
   update_just_installed: null,
   app_open_release_notes: null,
   game_lighting_get: gameLighting,
@@ -201,7 +208,7 @@ export const answers: Record<string, unknown> = {
 };
 
 // ?devices=more: also a low battery on the mouse, an experimental Corsair mouse, an experimental Razer mouse
-// and a read-only keyboard of another brand, to look at every kind of device state in the sidebar. The
+// and a read-only keyboard of another brand, to look at every kind of device state on the first screen. The
 // screenshots of the Corsair and Razer pages of the website are taken with it.
 if (typeof location !== "undefined" && new URLSearchParams(location.search).get("devices") === "more") {
   // &quiet: no one-time prompt to send a test report, as if it had been shown already (the screenshots).
@@ -425,7 +432,7 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
   } as PeripheralInfo);
   status.qmk = [
     { key: "feed:0001", vendor_id: 0xfeed, product_id: 1, brand: "Keychron", name: "Q1", vial: true, enabled: true, open: true, denied: false },
-    { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "Custom", name: "Lily58", vial: false, enabled: false, open: false, denied: false },
+    { key: "4653:0001", vendor_id: 0x4653, product_id: 1, brand: "SONiX", name: "2.4G Dongle", vial: false, enabled: false, open: false, denied: false },
   ] as typeof status.qmk;
   const none = { min: 0, max: 0, step: 0, list: [] as number[] };
   const device = (slot: number, name: string, kind: number, extra: Record<string, unknown>) => ({
@@ -533,4 +540,54 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
   answers.logitech_live = { battery: null, dpi: null, saved_dpi: null, lighting: { brightness: 80, on: true, control: 3 },
     host: { look, power: "full", idle_events: 0, active_events: 0, retaken: 0, shown: 1, resets: 0 }, gave_back: null, saved_look: look,
     host_log: null, drive_at_start: false, waiting: null, retaken: 0, shown: 1, resets: 0 };
+}
+
+// ?mouse=g502x (&profiles=1 | 3): a G502 X Wireless whose active profile is a game, for the drawing of the mouse page.
+{
+  const query = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
+  // ?id=c094&model=G%20Pro&buttons=5: another Logitech mouse, for its drawing.
+  if (query.get("id")) {
+    Object.assign(mouse, { product_id: parseInt(query.get("id")!, 16), model: query.get("model") ?? "Mouse", led_zones: [] });
+    const n = Number(query.get("buttons") ?? 11);
+    const fill = (b: unknown[]) => Array.from({ length: n }, (_, i) => b[i] ?? { type: "disabled" });
+    for (const p of profiles) Object.assign(p.settings, { buttons: fill(p.settings.buttons), gshift_buttons: fill(p.settings.gshift_buttons) });
+  }
+  if (query.get("mouse") === "g502x") {
+    Object.assign(mouse, { product_id: 0xc098, model: "G502 X Wireless", receiver: true, led_zones: [], firmware: [{ kind: 0, name: "MPM", version: "30.00.0014" }] });
+    const click = (button: number) => ({ type: "mouse", button });
+    const key = (key: number, modifiers = 0) => ({ type: "key", key, modifiers });
+    const fn = (name: string) => ({ type: "special", function: name });
+    const off = { type: "disabled" };
+    const make = (number: number, dpi: number[], back: unknown, sniper: unknown, forward: unknown, dpiUp: unknown, dpiDown: unknown) => ({
+      number, enabled: true,
+      settings: { ...JSON.parse(JSON.stringify(first)), leds: [], dpi_levels: dpi, default_dpi_index: 2, shift_dpi_index: 0,
+        buttons: [click(1), click(2), click(3), back, sniper, forward, fn("tilt_left"), fn("tilt_right"), fn("profile_cycle"), dpiUp, dpiDown] },
+    });
+    const all = [
+      make(1, [700, 1100, 1250, 1850, 2400], key(27, 1), key(6, 1), key(25, 1), key(40), key(4, 1)),
+      make(2, [800, 1100, 1250, 1650, 2300], click(4), key(15), key(14), off, off),
+      make(3, [800, 1100, 1250, 1500, 2050], key(6), key(28), key(9), off, off),
+    ].slice(0, Number(query.get("profiles") ?? 3)) as unknown as MouseProfile[];
+    const active = Math.min(2, all.length);
+    Object.assign(mouseState, { profiles: all, active_profile: active, active_dpi_index: 2, current_dpi: 1250 });
+    Object.assign(live, { active_profile: active, active_dpi_index: 2, current_dpi: 1250, battery: { percent: 78, estimated: false, state: "discharging" } });
+    mouse.onboard.profile_count = all.length;
+    if (query.get("state") === "experimental") Object.assign(mouse, { verified: false, experimental: true });
+    if (query.get("state") === "readonly") Object.assign(mouse, { verified: false, writable: false, writable_format: false });
+    answers.mouse_save_profile = mouseState;
+    answers.mouse_factory_settings = make(1, [800], click(4), fn("dpi_shift"), click(5), fn("dpi_up"), fn("dpi_down")).settings;
+    localStorage.setItem("perihub.profileNames", JSON.stringify({ "046d:c098": { 1: "Desktop", 2: "Rainbow Six Siege", 3: "Marvel Rivals" } }));
+  }
+}
+
+// ?g300: a Logitech G300 with its three profiles.
+if (typeof location !== "undefined" && new URLSearchParams(location.search).has("g300")) {
+  const key = (modifiers: number, usage: number) => ({ type: "key" as const, modifiers, key: usage });
+  status.g300 = {
+    product_id: 0xc246, model: "G300", active_profile: 1, active_level: 1, active_raw: "", editable: true, pending_undo: false,
+    profiles: [1, 2, 3].map((number) => ({
+      number, color: "#ffffff", report_rate_hz: 1000, dpi_levels: [500, 1000, 1500, 2500], default_level: 1, shift_dpi: null, shift_byte: 0x40, raw: "",
+      buttons: [{ type: "mouse", button: 1 }, { type: "mouse", button: 2 }, { type: "mouse", button: 3 }, key(3, 0x2b), key(1, 0x2b), key(1, 0x19), key(1, 0x06), { type: "profile_cycle" }, { type: "dpi_default" }],
+    })),
+  };
 }

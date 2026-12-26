@@ -31,7 +31,7 @@ pub struct LightingPreset {
 }
 
 /// What to change while an app is in focus.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AppRule {
     /// Window class on Linux, executable name on Windows (compared ignoring case).
     pub app: String,
@@ -39,6 +39,17 @@ pub struct AppRule {
     pub lighting: Option<String>,
     /// Onboard profile to activate on the mouse, or `None` to keep it as it is.
     pub mouse_profile: Option<u8>,
+    /// What the user calls it, and the kind it is listed under; `None`: as it is found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<crate::apps::AppKind>,
+    /// Windows: the program's file, for its icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Windows: the game's folder. Any program inside it is the game, unless it has a rule of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -46,6 +57,32 @@ pub struct AppRule {
 pub struct AppProfiles {
     pub enabled: bool,
     pub rules: Vec<AppRule>,
+    /// Mouse profile while no rule matches, or `None` to go back to the one it had.
+    pub other_mouse_profile: Option<u8>,
+    /// The app whose mouse profile stays on, whatever is in focus and even with `enabled` off.
+    pub pinned: Option<String>,
+}
+
+impl AppProfiles {
+    /// The mouse profile that stays on, while the app it is of has a rule with one.
+    pub fn pinned_profile(&self) -> Option<u8> {
+        let app = self.pinned.as_deref()?;
+        self.rules.iter().find(|r| r.app.trim().eq_ignore_ascii_case(app.trim()))?.mouse_profile
+    }
+
+    /// The mouse profile for the app in focus: its rule's, or the one for everywhere else.
+    pub fn mouse_profile_for(&self, app: Option<&str>) -> Option<u8> {
+        app.and_then(|app| self.rule_for(app)).map_or(self.other_mouse_profile, |r| r.mouse_profile)
+    }
+
+    /// The rule of the app in focus: its own, or else that of the game whose folder it is in.
+    pub fn rule_for(&self, app: &str) -> Option<&AppRule> {
+        self.rules.iter().find(|r| r.app.trim().eq_ignore_ascii_case(app)).or_else(|| {
+            let path = crate::app_icons::path_of(app)?;
+            let path = path.to_string_lossy();
+            self.rules.iter().find(|r| r.folder.as_deref().is_some_and(|f| crate::apps::inside(&path, f)))
+        })
+    }
 }
 
 /// Lighting driven by games (see [`crate::game_lighting`]). Off until the user turns it on.
@@ -92,6 +129,29 @@ impl Default for GameLightingConfig {
     }
 }
 
+/// The kinds of device PeriHub is used with. One that is off is not opened, so nothing is set on it, and no page lists
+/// it; what was saved for it stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DeviceUses {
+    pub mouse: bool,
+    pub keyboard: bool,
+}
+
+impl Default for DeviceUses {
+    fn default() -> Self {
+        Self { mouse: true, keyboard: true }
+    }
+}
+
+impl DeviceUses {
+    /// Whether a Logitech device of this kind is used (see `HidppDevice::device_type`). As in the interface, one that
+    /// is not a keyboard or a numpad goes with the mice.
+    pub fn logitech(self, kind: Option<u8>) -> bool {
+        if matches!(kind, Some(0 | 2)) { self.keyboard } else { self.mouse }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -134,6 +194,8 @@ pub struct AppConfig {
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
     /// app and the command line both follow it.
     pub read_only: bool,
+    /// Whether PeriHub is used with mice, keyboards or both.
+    pub uses: DeviceUses,
     /// Notifications about the battery of wireless devices.
     pub battery: crate::battery::BatteryAlerts,
     /// PeriHub already said, the first time the window was closed, that it keeps running in the tray.
@@ -165,6 +227,7 @@ impl Default for AppConfig {
             led_map_choices: std::collections::HashMap::new(),
             user_led_maps: Vec::new(),
             read_only: false,
+            uses: DeviceUses::default(),
             battery: Default::default(),
             close_hint_shown: false,
             update_notified: None,
@@ -515,6 +578,16 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    #[test]
+    fn mice_and_keyboards_are_used_unless_the_settings_turn_them_off() {
+        let old: AppConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.uses, DeviceUses { mouse: true, keyboard: true });
+        let config: AppConfig = serde_json::from_str(r#"{"uses":{"keyboard":false}}"#).unwrap();
+        assert_eq!(config.uses, DeviceUses { mouse: true, keyboard: false });
+        let kinds = [Some(0), Some(2), Some(3), Some(5), None];
+        assert_eq!(kinds.map(|kind| config.uses.logitech(kind)), [false, false, true, true, true]);
     }
 
     #[test]

@@ -74,7 +74,7 @@
 </script>
 
 <section class="col supported" aria-labelledby="supported-devices">
-  <h3 id="supported-devices">{t("shell.supported.title")}</h3>
+  <h3 id="supported-devices" class="sr-only">{t("shell.supported.title")}</h3>
   <p class="muted small">{t("shell.supported.intro", { total, brands: brands.length })}</p>
 
   <div class="finder col">

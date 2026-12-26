@@ -10,10 +10,12 @@
   import { readOnly, setReadOnly, writeTime } from "../lib/readOnly.svelte";
   import UpdateNotice from "../components/UpdateNotice.svelte";
   import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
+  import Rail, { type RailItem } from "../components/Rail.svelte";
   import TestReport from "../components/TestReport.svelte";
   import SupportedDevices from "../components/SupportedDevices.svelte";
-  import { ACCENTS, CORNERS, THEMES } from "../lib/theme";
-  import { prefs, setAccent, setCorners, setLanguage, setTheme } from "../lib/prefs.svelte";
+  import More from "../components/More.svelte";
+  import { ACCENTS, CORNERS, LAYOUTS, THEMES } from "../lib/theme";
+  import { prefs, setAccent, setCorners, setLanguage, setLayout, setTheme } from "../lib/prefs.svelte";
   import { LANGUAGES, type LanguageChoice } from "../lib/i18n/languages";
 
   interface Props {
@@ -65,6 +67,18 @@
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   });
+
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
+
+  async function use(kind: "mouse" | "keyboard", box: HTMLInputElement) {
+    try {
+      await api.setUses({ ...uses, [kind]: box.checked });
+      error = null;
+    } catch (e) {
+      box.checked = uses[kind];
+      error = errorText(e);
+    }
+  }
 
   /** The writes of this session, newest first, read when the list is opened. */
   let writes = $state<WriteEntry[]>([]);
@@ -127,11 +141,14 @@
     }
   }
 
-  function jumpTo(section: string) {
-    const panel = document.getElementById("settings-" + section);
-    panel?.focus({ preventScroll: true });
-    panel?.scrollIntoView?.({ block: "start" });
-  }
+  let section = $state("appearance");
+  const sections: RailItem[] = $derived([
+    { id: "appearance", label: t("settings.page.appearance"), icon: "palette" },
+    { id: "startup", label: t("settings.page.startup"), icon: "power" },
+    { id: "readOnly", label: t("settings.page.readOnly"), icon: "lock" },
+    { id: "devices", label: t("settings.page.devices"), icon: "mouse" },
+    { id: "about", label: t("settings.page.about"), icon: "info", news: updates.available ? t("shell.nav.update") : undefined },
+  ]);
 </script>
 
 <header class="page-head">
@@ -144,17 +161,8 @@
 
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
-<nav class="sections" aria-label={t("settings.page.title")}>
-  <button onclick={() => jumpTo("appearance")}>{t("settings.page.appearance")}</button>
-  <button onclick={() => jumpTo("startup")}>{t("settings.page.startup")}</button>
-  <button onclick={() => jumpTo("readOnly")}>{t("settings.page.readOnly")}</button>
-  <button onclick={() => jumpTo("devices")}>{t("settings.page.devices")}</button>
-  <button onclick={() => jumpTo("about")}>{t("settings.page.about")}</button>
-</nav>
-
-<div class="settings-grid">
-  <div class="settings-col">
-    <section class="panel-group" id="settings-appearance" tabindex="-1">
+<Rail label={t("settings.page.title")} items={sections} at={section} onpick={(id) => (section = id)}>
+    <section class="panel-group" hidden={section !== "appearance"}>
       <h2>{t("settings.page.appearance")}</h2>
       <div class="col theme-block">
         <span class="label" id="theme-label">{t("settings.page.theme")}</span>
@@ -194,12 +202,34 @@
           {/each}
         </div>
       </div>
-      <div class="setting-row">
+      <!-- Each choice is drawn as it leaves the window: the one in use beside the other. -->
+      {#snippet windowOf(layout: string, corners: string)}
+        <span class="mini {layout} {corners}" aria-hidden="true">
+          <span class="m-nav"><i></i><i></i><i></i></span>
+          <span class="m-page"><b></b><b></b><em></em></span>
+        </span>
+      {/snippet}
+      <div class="col theme-block">
+        <span class="label" id="layout-label">{t("settings.page.layout")}</span>
+        <div class="pair" role="group" aria-labelledby="layout-label">
+          {#each LAYOUTS as layout (layout.id)}
+            <button class="theme-card" class:active={prefs.layout === layout.id} aria-pressed={prefs.layout === layout.id}
+              onclick={() => setLayout(layout.id)}>
+              {@render windowOf(layout.id, prefs.corners)}
+              <span class="theme-name">{layout.label}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="col theme-block">
         <span class="label" id="corners-label">{t("settings.page.corners")}</span>
-        <div class="segmented" role="group" aria-labelledby="corners-label">
+        <div class="pair" role="group" aria-labelledby="corners-label">
           {#each CORNERS as corner (corner.id)}
-            <button class:active={prefs.corners === corner.id} aria-pressed={prefs.corners === corner.id}
-              onclick={() => setCorners(corner.id)}>{corner.label}</button>
+            <button class="theme-card" class:active={prefs.corners === corner.id} aria-pressed={prefs.corners === corner.id}
+              onclick={() => setCorners(corner.id)}>
+              {@render windowOf(prefs.layout, corner.id)}
+              <span class="theme-name">{corner.label}</span>
+            </button>
           {/each}
         </div>
       </div>
@@ -217,18 +247,18 @@
       </p>
     </section>
 
-    <section class="panel-group" id="settings-startup" tabindex="-1">
+    <section class="panel-group" hidden={section !== "startup"}>
       <h2>{t("settings.page.startup")}</h2>
       {#if settings}
-        <label class="row">
-          <input type="checkbox" checked={settings.autostart}
+        <label class="setting-row switch-row">
+          <span>{t("settings.page.autostart")}</span>
+          <input type="checkbox" class="switch" checked={settings.autostart}
             onchange={(e) => update({ autostart: e.currentTarget.checked }, e.currentTarget)} />
-          {t("settings.page.autostart")}
         </label>
-        <label class="row">
-          <input type="checkbox" checked={settings.start_hidden}
+        <label class="setting-row switch-row">
+          <span>{t("settings.page.startHidden")}</span>
+          <input type="checkbox" class="switch" checked={settings.start_hidden}
             onchange={(e) => update({ start_hidden: e.currentTarget.checked }, e.currentTarget)} />
-          {t("settings.page.startHidden")}
         </label>
       {/if}
       {#if settings?.no_tray_reason}
@@ -243,10 +273,10 @@
 
       <h2>{t("settings.page.battery")}</h2>
       {#if settings}
-        <label class="row">
-          <input type="checkbox" checked={settings.battery.enabled}
+        <label class="setting-row switch-row">
+          <span>{t("settings.page.batteryLow")}</span>
+          <input type="checkbox" class="switch" checked={settings.battery.enabled}
             onchange={(e) => updateBattery({ enabled: e.currentTarget.checked }, e.currentTarget)} />
-          {t("settings.page.batteryLow")}
         </label>
         <label class="setting-row">
           <span class="label">{t("settings.page.lowBelow")}</span>
@@ -257,66 +287,22 @@
             {/each}
           </select>
         </label>
-        <label class="row">
-          <input type="checkbox" checked={settings.battery.full} disabled={!settings.battery.enabled}
+        <label class="setting-row switch-row">
+          <span>{t("settings.page.batteryFull")}</span>
+          <input type="checkbox" class="switch" checked={settings.battery.full} disabled={!settings.battery.enabled}
             onchange={(e) => updateBattery({ full: e.currentTarget.checked }, e.currentTarget)} />
-          {t("settings.page.batteryFull")}
         </label>
       {/if}
       <p class="muted small">
         {t("settings.page.batteryNote")}
       </p>
-
-      {#if settings?.package_manager === "Scoop"}
-        <hr class="sep" />
-        <h2>{t("settings.page.updates")}</h2>
-        <p class="small">{t("settings.page.scoop")}<code>scoop update perihub</code>.</p>
-      {:else if settings?.package_manager === "Microsoft Store"}
-        <hr class="sep" />
-        <h2>{t("settings.page.updates")}</h2>
-        <p class="small">{t("settings.page.microsoftStore")}</p>
-      {:else if settings?.updates_supported || settings?.update_notice}
-        <hr class="sep" />
-        <h2>{t("settings.page.updates")}</h2>
-        <label class="row">
-          <input type="checkbox" checked={settings.check_updates}
-            onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
-          {t("settings.page.checkUpdates")}
-        </label>
-        <div class="row wrap">
-          {#if updates.available}
-            <span>{t("settings.page.available", { version: updates.available.version })}</span>
-            {#if settings.updates_supported}
-              <button class="primary" disabled={updates.installing} onclick={installUpdate}>
-                {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
-              </button>
-            {/if}
-          {:else}
-            <button disabled={updates.checking} onclick={checkForUpdate}>
-              {updates.checking ? t("settings.page.checking") : t("settings.page.checkNow")}
-            </button>
-            {#if updates.checked}<span class="muted small">{t("settings.page.latest", { version })}</span>{/if}
-          {/if}
-        </div>
-        {#if updates.installing}<p class="muted small">{installNote()}</p>{/if}
-        {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
-        {#if !settings.updates_supported && updates.available?.notice}
-          <UpdateNotice info={updates.available} />
-        {/if}
-        <p class="muted small">
-          {settings.updates_supported ? t("settings.page.updatesNote") : t("settings.page.noticeOnly")}
-        </p>
-      {/if}
     </section>
-  </div>
-
-  <div class="settings-col">
-    <section class="panel-group" id="settings-readOnly" tabindex="-1">
+    <section class="panel-group" hidden={section !== "readOnly"}>
       <h2>{t("settings.page.readOnly")}</h2>
-      <label class="row">
-        <input type="checkbox" checked={readOnly.on} disabled={switching}
+      <label class="setting-row switch-row">
+        <span>{t("settings.page.readOnlyLabel")}</span>
+        <input type="checkbox" class="switch" checked={readOnly.on} disabled={switching}
           onchange={(e) => toggleReadOnly(e.currentTarget)} />
-        {t("settings.page.readOnlyLabel")}
       </label>
       <p class="muted small">
         {t("settings.page.readOnlyNote")}
@@ -348,14 +334,25 @@
       </details>
     </section>
 
-    <section class="panel-group" id="settings-devices" tabindex="-1">
+    <section class="panel-group" hidden={section !== "devices"}>
+      <h2>{t("settings.page.useWith")}</h2>
+      {#each ["mouse", "keyboard"] as const as kind (kind)}
+        <label class="setting-row switch-row">
+          <span>{t(`devices.kind.${kind}`)}</span>
+          <input type="checkbox" class="switch" checked={uses[kind]} onchange={(e) => use(kind, e.currentTarget)} />
+        </label>
+      {/each}
+      <p class="muted small">{t("settings.page.useWithNote")}</p>
+
+      <hr class="sep" />
+
       <h2>{t("settings.page.devices")}</h2>
       <div class="small">
         {#each lines as line, i (i)}
           <div>{line}</div>
         {/each}
       </div>
-      <SupportedDevices />
+      <More label={t("shell.supported.title")}><SupportedDevices /></More>
       <p class="small">{t("settings.page.missing.a")}<a href="#report">{t("settings.page.missing.b")}</a>.</p>
       <p class="muted small">
         {t("settings.page.quitOthers")}
@@ -437,7 +434,7 @@
       </details>
     </section>
 
-    <section class="panel-group" id="settings-about" tabindex="-1">
+    <section class="panel-group" hidden={section !== "about"}>
       <h2>{t("settings.page.about")}</h2>
       <div class="row wrap about">
         <div class="col about-text">
@@ -452,9 +449,49 @@
           <button onclick={() => (showCredits = true)}>{t("settings.page.credits")}</button>
         </div>
       </div>
+
+      {#if settings?.package_manager === "Scoop"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.scoop")}<code>scoop update perihub</code>.</p>
+      {:else if settings?.package_manager === "Microsoft Store"}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <p class="small">{t("settings.page.microsoftStore")}</p>
+      {:else if settings?.updates_supported || settings?.update_notice}
+        <hr class="sep" />
+        <h2>{t("settings.page.updates")}</h2>
+        <label class="setting-row switch-row">
+          <span>{t("settings.page.checkUpdates")}</span>
+          <input type="checkbox" class="switch" checked={settings.check_updates}
+            onchange={(e) => update({ check_updates: e.currentTarget.checked }, e.currentTarget)} />
+        </label>
+        <div class="row wrap">
+          {#if updates.available}
+            <span>{t("settings.page.available", { version: updates.available.version })}</span>
+            {#if settings.updates_supported}
+              <button class="primary" disabled={updates.installing} onclick={installUpdate}>
+                {updates.installing ? installingText(updates.progress) : t("settings.page.updateRestart")}
+              </button>
+            {/if}
+          {:else}
+            <button disabled={updates.checking} onclick={checkForUpdate}>
+              {updates.checking ? t("settings.page.checking") : t("settings.page.checkNow")}
+            </button>
+            {#if updates.checked}<span class="muted small">{t("settings.page.latest", { version })}</span>{/if}
+          {/if}
+        </div>
+        {#if updates.installing}<p class="muted small">{installNote()}</p>{/if}
+        {#if updates.error}<div class="notice error" role="alert">{updates.error}</div>{/if}
+        {#if !settings.updates_supported && updates.available?.notice}
+          <UpdateNotice info={updates.available} />
+        {/if}
+        <p class="muted small">
+          {settings.updates_supported ? t("settings.page.updatesNote") : t("settings.page.noticeOnly")}
+        </p>
+      {/if}
     </section>
-  </div>
-</div>
+</Rail>
 
 {#if showNotes && currentNotes}
   <WhatsNewDialog notes={currentNotes} onclose={() => (showNotes = false)} />
@@ -472,29 +509,18 @@
     gap: 3px;
   }
 
-  .settings-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
-    gap: 20px 28px;
-    align-items: start;
-  }
-
-  .settings-col {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-width: 0;
-  }
-
   .panel-group {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 18px 20px;
+    gap: 14px;
+    max-width: 760px;
+    padding: 24px;
     background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: 14px;
   }
+  .panel-group[hidden] { display: none; }
+
+  .switch-row { flex-wrap: nowrap; min-height: 32px; }
 
   .setting-row {
     display: flex;
@@ -596,6 +622,21 @@
     display: block;
   }
 
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .mini { --r: 9px; display: grid; height: 84px; overflow: hidden; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r); }
+  .mini.sharp { --r: 0; }
+  .mini.sidebar { grid-template-columns: 26% 1fr; }
+  .mini.topbar { grid-template-rows: 22px 1fr; }
+  .m-nav { display: flex; gap: 6px; padding: 8px; background: var(--sidebar); border: 0 solid var(--line); }
+  .sidebar .m-nav { flex-direction: column; border-right-width: 1px; }
+  .topbar .m-nav { align-items: center; border-bottom-width: 1px; }
+  .m-nav i { flex: none; width: 24px; height: 5px; background: var(--line-strong); border-radius: calc(var(--r) / 3); }
+  .sidebar .m-nav i { width: 100%; height: 9px; }
+  .m-nav i:first-child { background: var(--accent); }
+  .m-page { display: grid; grid-template: 1fr 14px / 1fr 1fr; gap: 6px; padding: 8px; }
+  .m-page b { background: var(--panel-3); border: 1px solid var(--line-strong); border-radius: var(--r); }
+  .m-page em { grid-column: 2; background: var(--accent); border-radius: calc(var(--r) * .7); }
+
   .theme-name {
     font-size: 13px;
     font-weight: 600;
@@ -658,8 +699,6 @@
     color: var(--warn);
   }
 
-  .sections { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-  .sections button { font-size: 13px; padding: 6px 10px; }
   .panel-group { scroll-margin-top: 12px; }
   .panel-group:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>

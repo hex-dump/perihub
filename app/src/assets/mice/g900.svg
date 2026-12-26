@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 201 400">
+<path class="m-body" d="M78 0H122Q165 8 190 38Q197 70 192 120L198 190Q202 230 200 290Q196 340 170 372Q142 400 100 400Q58 400 30 372Q4 340 0 290Q-1 230 3 190L8 120Q3 70 10 38Q36 8 78 0Z"/>
+<path id="button0" class="m-shell" d="M78 2Q38 9 12 40Q6 70 10 120L6 190L58 206L70 156L80 120Z"/>
+<path id="button1" class="m-shell" d="M122 2Q162 9 188 40Q194 70 190 120L194 190L142 206L130 156L120 120Z"/>
+<path class="m-body" d="M80 2H120V120L146 196L122 234H78L54 196L80 120Z"/>
+<rect class="m-gap" x="85" y="46" width="30" height="70" rx="8"/>
+<g id="button2"><rect class="m-key-top" x="89" y="50" width="22" height="62" rx="6"/><path class="m-ridges" d="M93.4 54.8h13.2M93.4 59.8h13.2M93.4 64.8h13.2M93.4 69.8h13.2M93.4 74.8h13.2M93.4 79.8h13.2M93.4 84.8h13.2M93.4 89.8h13.2M93.4 94.8h13.2M93.4 99.8h13.2M93.4 104.8h13.2"/></g>
+<path id="button9" class="m-key-top" d="M80 74V86L73 80Z"/>
+<path id="button10" class="m-key-top" d="M120 74V86L127 80Z"/>
+<rect class="m-key-top" x="88" y="122" width="24" height="22" rx="5"/>
+<path id="button7" class="m-key-top" d="M82 154L97 157V180L90 184Z"/>
+<path id="button8" class="m-key-top" d="M118 154L103 157V180L110 184Z"/>
+<path class="m-seam" d="M91 192L94 212M100 192V213M109 192L106 212"/>
+<path id="button4" class="m-key-top" d="M6 156L16 160L17 206L3 206Z"/>
+<path id="button3" class="m-key-top" d="M3 212L17 212L30 280L22 284Q8 252 3 212Z"/>
+<path id="button6" class="m-key-top" d="M194 156L184 160L183 206L197 206Z"/>
+<path id="button5" class="m-key-top" d="M197 212L183 212L170 280L178 284Q192 252 197 212Z"/>
+<path class="m-seam" d="M22 206L78 234M178 206L122 234M24 296Q34 336 30 366M176 296Q166 336 170 366"/>
+<path class="m-light" d="M91 192L94 212M100 192V213M109 192L106 212"/>
+<path class="m-logo" transform="translate(80 284.15) scale(0.95)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<circle id="button0-at" class="m-at" cx="42" cy="80" r="1"/>
+<circle id="button1-at" class="m-at" cx="158" cy="80" r="1"/>
+</svg>

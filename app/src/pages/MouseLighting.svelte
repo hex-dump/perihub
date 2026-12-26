@@ -290,9 +290,13 @@
     gap: 16px;
   }
 
+  /* Beside the drawing there is room for one or two in a row. */
   .segmented {
     align-self: flex-start;
+    flex-wrap: wrap;
   }
+
+  .card { padding: 14px; }
 
   .sync {
     align-self: flex-start;
@@ -305,7 +309,8 @@
   }
 
   .sliders {
-    gap: 30px;
+    flex-wrap: wrap;
+    gap: 12px 30px;
   }
 
   .zones {
