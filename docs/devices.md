@@ -1406,28 +1406,28 @@ keyboard did not.
 
 ## SinoWealth keyboards
 
-👁 Read-only, **on Windows only for now**, and nobody has tried it with PeriHub yet. `258a:013b` is the id of a SinoWealth
-controller that several brands put in their keyboards: an AJAZZ AK820, a T-Dagger Bora Lite, an MK Star 61 and an NK68 all have
-it. PeriHub therefore names the keyboard by its id. The one read it makes is described in
-[protocols/sinowealth-keyboards.md](protocols/sinowealth-keyboards.md) from facts that [hideck](https://github.com/darel919/hideck) (MIT) and
-[T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense) found on real keyboards: no code was copied. The keyboard of
-[issue #361](https://github.com/hex-dump/perihub/issues/361) gave a report of the same shape.
+👁 Read-only, **on Windows only for now**, and nobody has tried them with PeriHub yet. Both ids belong to SinoWealth
+controllers that several brands share, so PeriHub names each keyboard by its id:
 
-- PeriHub reads the lighting: the effect, as the keyboard's own number, the speed and the brightness. It reads them again every
-  5 seconds, so a change made with the Fn shortcuts shows after a few seconds.
-- The effects have no names: no source saw them on a keyboard and named them.
-- The NK68 is described with another order of the same bytes, and the report does not say which order a keyboard uses.
-  Where the two differ, PeriHub shows both values ("4, or 1 on an NK68").
-- An answer of any other shape is shown as "unexpected answer", without values. A keyboard with this id that does not declare
-  the lighting report is asked for nothing.
-- Nothing can be changed, and PeriHub sends no command: it only asks for that report.
-- **Not opened on Linux.** The lighting report is on interface 1 together with a keyboard collection, and Linux has one
+- `258a:013b` (AJAZZ AK820, T-Dagger Bora Lite, MK Star 61, NK68 and others): described in
+  [protocols/sinowealth-keyboards.md](protocols/sinowealth-keyboards.md) from facts that [hideck](https://github.com/darel919/hideck) (MIT) and
+  [T-Dagger Lighting Control Panel](https://github.com/OBSTar-debug/T-Dagger-Lighting-Control-Panel) (Unlicense) found on real keyboards: no code was copied. The keyboard of
+  [issue #361](https://github.com/hex-dump/perihub/issues/361) gave a report of the same shape. PeriHub reads the lighting (effect number, speed and brightness) every 5 seconds, with no commands sent. Where the NK68 layout differs, both values are shown ("4, or 1 on an NK68").
+- `258a:010c` (Kreo Swarm, AULA F75/F99/F87 Pro, LEOBOG Hi75C Pro, Redragon K686 Eisa Pro, the BY Tech Gaming Keyboard of
+  [issue #558](https://github.com/hex-dump/perihub/issues/558) and others): described in
+  [protocols/sinowealth-keyboard-10c.md](protocols/sinowealth-keyboard-10c.md) from facts in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later, commit `be4e3c0`, no code copied) and the descriptors of issue #558. PeriHub sends only the read-only identification command on feature report `0x06` (520 bytes) and shows the model ID byte in hex plus the matching model name when known. Direct lighting writes have no read-back and are not implemented.
+
+- An answer of any other shape is shown as "unexpected answer", without values. A keyboard with either id that does not declare
+  the expected vendor report is asked for nothing.
+- Nothing can be changed on either keyboard.
+- **Not opened on Linux.** Their vendor reports are on interface 1 together with a keyboard collection, and Linux has one
   hidraw node per interface: a udev rule would let any program running as you read what is typed.
 
 <!-- generated: table sinowealth-keyboard -->
 | Keyboard | USB ID | Opened on Linux |
 |---|---|---|
 | keyboard 258a 013b | `258a:013b` | — |
+| keyboard 258a 010c | `258a:010c` | — |
 <!-- end generated -->
 
 ## Keyboards with QMK firmware (Vial, VIA)

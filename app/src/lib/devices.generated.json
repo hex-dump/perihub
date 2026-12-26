@@ -1853,6 +1853,11 @@
           "name": "keyboard 258a 013b",
           "kind": "keyboard",
           "level": "read_only"
+        },
+        {
+          "name": "keyboard 258a 010c",
+          "kind": "keyboard",
+          "level": "read_only"
         }
       ]
     },
