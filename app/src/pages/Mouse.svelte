@@ -515,7 +515,7 @@
   >
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver && info.writable_format}
-      <b>{t("mouse.page.roRadio.title")}</b> {t(info.cable_confirmed ? "mouse.page.roRadio.cableOk" : "mouse.page.roRadio.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+      <b>{t("mouse.page.roRadio.title")}</b> {t("mouse.page.roRadio.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {:else}
       <b>{t("mouse.page.ro.title")}</b> {t("mouse.page.ro.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {/if}
@@ -546,6 +546,7 @@
       receiver={info.receiver}
       receiverConfirmed={radioConfirmed}
       {cableConfirmed}
+      listOff={!!info.cable_confirmed}
       bluetooth={overBluetooth}
       bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}

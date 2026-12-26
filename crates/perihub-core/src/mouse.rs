@@ -94,7 +94,7 @@ pub struct MouseInfo {
     pub experimental: bool,
     /// A save to this mouse was neither kept nor undone (PeriHub was closed, or the mouse
     /// unplugged, during the countdown), and the mouse cannot be written to now: the backup goes
-    /// back when it can be (with its cable, or through its receiver on a tested memory).
+    /// back when it can be (with its cable, or through its receiver where PeriHub saves that way).
     pub pending_undo: bool,
     /// Connected through a LIGHTSPEED receiver instead of its cable.
     pub receiver: bool,
@@ -111,9 +111,9 @@ pub struct MouseInfo {
     /// saves work: `experimental` stays set, with the No warranty box, the read-back and the 15-second undo.
     pub receiver_confirmed: bool,
     /// The mouse reports memory format 10 and a tester saved to this model in it with the USB cable
-    /// ([`confirmed::FORMAT_10_CABLE`], the G502 X PLUS of issue #490). It changes what the interface and the test
-    /// report say, not what PeriHub does: `verified` stays off and `experimental` stays set with the cable, and through a
-    /// receiver the mouse is only read.
+    /// ([`confirmed::FORMAT_10_CABLE`], the G502 X PLUS of issue #490). With the cable it changes what the interface and
+    /// the test report say, not what PeriHub does: `verified` stays off and `experimental` stays set. Through a receiver
+    /// it is what lets the interface save, as an experimental feature (see [`support`]).
     pub cable_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
@@ -370,19 +370,20 @@ impl Support {
 ///   confirmed DPI levels, the polling rate, buttons, G-Shift, single-sector macros and lighting in it, with the cable
 ///   of one model (issue #490), which does not cover multi-sector macros, the profile list, a receiver, or the G502 X
 ///   Wireless that newer firmware moved to it (issue #125). It keeps
-///   the undo everywhere and is only read over the radio ([`MouseInfo::cable_confirmed`] says what was confirmed);
+///   the undo everywhere ([`MouseInfo::cable_confirmed`] says what was confirmed);
 /// - another memory PeriHub can write: experimental saves, if `untested_saves` (the interface asks
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
 ///
 /// Through a LIGHTSPEED receiver, as G HUB does, but only on a tested memory, and each save is undone unless the
 /// user keeps it, as an experimental one: a write over the radio can stop halfway. A memory nobody has tested is not
-/// tried over the radio on top of that. The models a tester saved to that way ([`confirmed::LIGHTSPEED`]) are called
+/// tried over the radio on top of that: in format 10 only the models a tester saved to with their cable are
+/// ([`tried_format_10`]). The models a tester saved to that way ([`confirmed::LIGHTSPEED`]) are called
 /// confirmed instead of experimental, with the same safeguards.
 ///
-/// Over Bluetooth (`radio` too), the same, but nothing at all without `untested_saves`: no write of any kind has
-/// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
-/// none, not even a profile switch.
+/// Over Bluetooth ([`bluetooth_support`]), the same on a tested memory, but nothing at all without `untested_saves`: no
+/// write of any kind has been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer
+/// the undo, sends none, not even a profile switch.
 pub fn support(model: &MouseModel, onboard: &OnboardInfo, radio: bool, untested_saves: bool) -> Support {
     support_with(model, onboard, radio, untested_saves, tested_memory(onboard.profile_format, onboard.sector_size))
 }
@@ -396,8 +397,17 @@ fn support_with(
 ) -> Support {
     let known = writable_memory(onboard.profile_format, onboard.sector_size);
     let tested = known && onboard.profile_format != FORMAT_10 && (model.verified || tested_memory);
-    let writable = known && if radio { tested && untested_saves } else { tested || untested_saves };
+    let radio_saves = tested || tried_format_10(model, onboard);
+    let writable = known && if radio { radio_saves && untested_saves } else { tested || untested_saves };
     Support { tested, experimental: writable && (!tested || radio), writable, writable_format: known }
+}
+
+/// Whether a mouse reports format 10 and is a model a tester saved to in it with its cable
+/// ([`confirmed::FORMAT_10_CABLE`]). Its layout is known to be right there, so the radio is the only thing left to try,
+/// as on a tested memory. Logitech's Onboard Memory Manager saved to that same mouse through its receiver, and the
+/// profile was the one PeriHub had written with the cable for the same change (issue #490).
+fn tried_format_10(model: &MouseModel, onboard: &OnboardInfo) -> bool {
+    onboard.profile_format == FORMAT_10 && confirmed::format_10_cable_confirmed(LOGITECH_VENDOR, model.product_id)
 }
 
 /// Whether a mouse connected through a LIGHTSPEED receiver counts as confirmed on that connection:
@@ -419,10 +429,15 @@ fn receiver_confirmed_with(
 /// The USB vendor id of Logitech, the first of a Bluetooth confirmation's ids.
 const LOGITECH_VENDOR: u16 = 0x046d;
 
-/// [`support`] over Bluetooth Low Energy: as through a receiver, and read-only without `untested_saves`.
+/// [`support`] over Bluetooth Low Energy: as through a receiver on a tested memory, and read-only on any other (format 10
+/// too, on every model) and without `untested_saves`.
 pub fn bluetooth_support(model: &MouseModel, onboard: &OnboardInfo, untested_saves: bool) -> Support {
     let support = support(model, onboard, true, untested_saves);
-    if untested_saves { support } else { Support { tested: false, experimental: false, writable: false, ..support } }
+    if untested_saves && support.tested {
+        support
+    } else {
+        Support { tested: false, experimental: false, writable: false, ..support }
+    }
 }
 
 /// Below this charge a save over the radio (a receiver or Bluetooth) is refused: a mouse that turns off halfway
@@ -792,9 +807,7 @@ impl MouseTask {
                 tested_memory(onboard.profile_format, onboard.sector_size),
                 model.product_id,
             ),
-            cable_confirmed: onboard.profile_format == FORMAT_10
-                && support.writable_format
-                && confirmed::format_10_cable_confirmed(LOGITECH_VENDOR, model.product_id),
+            cable_confirmed: support.writable_format && tried_format_10(model, &onboard),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.tested,
@@ -1278,7 +1291,8 @@ impl MouseTask {
     /// those of the macros this save replaces, are never overwritten: if writing stops halfway,
     /// every profile still points to intact macros. Replaced macros free their sectors for the
     /// next save. While a macro in the mouse cannot be followed to its end, no sector is known to be
-    /// free and new macros are refused.
+    /// free and new macros are refused. In format 10 a macro over two sectors has no report on any connection (issue
+    /// #490), so over the radio a new one stays in one sector, or is refused if it is longer.
     fn place_macros(&mut self, settings: &mut ProfileSettings) -> Result<Vec<(u8, Vec<u8>)>> {
         let buttons = self.info.onboard.button_count as usize;
         let mut cache = HashMap::new();
@@ -1338,6 +1352,15 @@ impl MouseTask {
                 "profile {n} has a macro that PeriHub cannot read to its end, so it cannot tell which memory is free for a new macro. Nothing was saved. Give the button with that macro another function and save, then add the new macro"
             )));
         }
+        let one_sector = self.info.onboard.profile_format == FORMAT_10 && self.info.over_radio();
+        let most = self.sector_size() as usize - 2;
+        let too_long =
+            |a: &&mut ButtonAction| matches!(a, ButtonAction::Macro { content: Some(m), .. } if m.size() > most);
+        if one_sector && new.iter().any(too_long) {
+            return Err(Error::Invalid(format!(
+                "a new macro is longer than {most} bytes, and in this memory format nobody has tried one that long through a receiver yet. Nothing was saved. Make the macro shorter, or connect the USB cable to save it"
+            )));
+        }
         let free = (self.profile_count() + 1..self.info.onboard.sector_count).filter(|s| !used.contains(s));
         let mut packer = Packer::new(free, self.sector_size());
         let mut placed: Vec<(Macro, (u8, u16))> = Vec::new();
@@ -1347,7 +1370,8 @@ impl MouseTask {
             let address = match placed.iter().find(|(m, _)| m == content) {
                 Some((_, address)) => *address,
                 None => {
-                    let address = packer.place(content).map_err(|e| {
+                    let address = if one_sector { packer.place_in_one_sector(content) } else { packer.place(content) };
+                    let address = address.map_err(|e| {
                         if !replaces {
                             return e;
                         }
@@ -2280,23 +2304,25 @@ mod tests {
     }
 
     /// Format 10 (the G502 X PLUS of issue #490, the G502 X Wireless of issue #125), whose factory profile is that of
-    /// format 5: experimental with the cable, read-only through a receiver, and only in 255-byte sectors.
+    /// format 5: experimental with the cable, through a receiver only on the model a tester saved to with its cable, and
+    /// only in 255-byte sectors.
     #[test]
-    fn format_10_is_experimental_with_the_cable_and_only_in_255_byte_sectors() {
+    fn format_10_is_experimental_with_the_cable_and_through_the_receiver_of_the_model_that_was_tried() {
         let (_, g502) = g502_memory();
         let format_10 = OnboardInfo { profile_format: 10, sector_size: 255, ..g502.clone() };
         let experimental = Support { tested: false, experimental: true, writable: true, writable_format: true };
         let read_only = Support { tested: false, experimental: false, writable: false, writable_format: true };
         // The G502 X Wireless was tested as a whole with its older firmware: that says nothing about this format.
         for model in [G502_X_PLUS, G502_X_WIRELESS].map(model_of) {
-            // Its line in confirmed::MEMORY (issue #490) opens nothing: not a receiver, the command line or another model.
+            // Its line in confirmed::MEMORY (issue #490) opens nothing: that of confirmed::FORMAT_10_CABLE does.
             for (radio, untested_saves) in [(false, true), (false, false), (true, true), (true, false)] {
                 let confirmed = support_with(model, &format_10, radio, untested_saves, true);
                 assert_eq!(confirmed, support(model, &format_10, radio, untested_saves), "{}", model.name);
             }
             assert_eq!(support(model, &format_10, false, true), experimental, "{}", model.name);
             assert_eq!(support(model, &format_10, false, false), read_only, "{}: the command line", model.name);
-            assert_eq!(support(model, &format_10, true, true), read_only, "{}: through a receiver", model.name);
+            let receiver = if model.product_id == G502_X_PLUS { experimental } else { read_only };
+            assert_eq!(support(model, &format_10, true, true), receiver, "{}: through a receiver", model.name);
             assert_eq!(support(model, &format_10, true, false), read_only, "{}", model.name);
             assert_eq!(bluetooth_support(model, &format_10, true), read_only, "{}", model.name);
             // 256-byte sectors were never seen in this format: not written on any connection.
@@ -3554,6 +3580,154 @@ mod tests {
         forget_test_files();
     }
 
+    /// Issue #490: Logitech's Onboard Memory Manager saved to this mouse through its receiver, and PeriHub had saved to it
+    /// with its cable. Over the radio it is an experimental feature, with everything that protects such a save.
+    #[test]
+    fn a_g502_x_plus_in_format_10_is_saved_to_through_its_receiver_and_undone() {
+        let (mut task, sim) = open_sim_through(format_10_as_saved(), G502_X_PLUS, true, true);
+        assert!(task.info.receiver && task.info.writable && task.info.writable_format && task.info.experimental);
+        assert!(!task.info.verified && !task.info.receiver_confirmed && !task.info.switches_back);
+        assert!(task.info.cable_confirmed, "the cable is what a tester confirmed");
+
+        let before = sim.lock().unwrap().user.clone();
+        let mut settings = task.state().unwrap().profiles[0].settings.clone();
+        assert_eq!(settings.report_rate_ms, 2, "the rate of the receiver, 500 Hz");
+        settings.dpi_levels[4] = 5000;
+        settings.report_rate_ms = 1;
+        settings.leds[1] = LedEffect::Wave;
+        let saved = task.save_profile(1, &settings).unwrap().profiles[0].settings.clone();
+        assert_eq!((saved.dpi_levels, saved.report_rate_ms), (settings.dpi_levels.clone(), 1), "read back");
+        assert_eq!(saved.leds, [LedEffect::Wave, LedEffect::Wave]);
+        assert!(task.pending_undo_path().exists(), "the 15-second undo is armed");
+        {
+            let mouse = sim.lock().unwrap();
+            assert_eq!(mouse.written, [1], "the profile only");
+            let levels = [400, 850, 1250, 2600, 5000];
+            assert_eq!((axis(&mouse.user[1], 3), axis(&mouse.user[1], 86)), (levels, levels), "X and Y");
+            assert_eq!(mouse.user[1][20..22], [3, 3], "the rate of both connections");
+            assert!(profile::crc_is_valid(&mouse.user[1]));
+        }
+        task.undo_last_write().unwrap();
+        assert_eq!(sim.lock().unwrap().user, before, "every sector is back");
+        assert!(!task.pending_undo_path().exists());
+        // The profile list is left alone, as with the cable.
+        assert!(task.set_profile_enabled(2, true).is_err());
+        assert_eq!(sim.lock().unwrap().user, before);
+        forget_test_files();
+    }
+
+    /// A macro that goes on in a second sector has no report in format 10 on any connection (issue #490): it is not tried
+    /// over the radio on top of that.
+    #[test]
+    fn a_macro_longer_than_a_sector_needs_the_cable_in_format_10() {
+        use crate::hidpp::macros::MacroStep;
+        // 42 key presses and the end: the 253 bytes of a sector before its CRC. One command more is too long.
+        let fits = typing(42);
+        let mut long = fits.clone();
+        long.press.push(MacroStep::Noop);
+        assert_eq!((fits.size(), long.size()), (253, 254));
+
+        let (mut task, sim) = open_sim_through(format_10_as_saved(), G502_X_PLUS, true, true);
+        let state = task.state().unwrap();
+        let before = sim.lock().unwrap().user.clone();
+        let error = task.save_profile(1, &with_macro(&state, 1, long.clone())).unwrap_err().to_string();
+        assert!(error.contains("longer than 253 bytes") && error.contains("USB cable"), "{error}");
+        assert!(error.contains("Nothing was saved"), "{error}");
+        assert_eq!(sim.lock().unwrap().user, before);
+        assert!(!task.pending_undo_path().exists());
+        let saved = task.save_profile(1, &with_macro(&state, 1, fits.clone())).unwrap();
+        let ButtonAction::Macro { content, .. } = &saved.profiles[0].settings.buttons[5] else { panic!("no macro") };
+        assert_eq!(content.as_ref(), Some(&fits));
+        assert_eq!(sim.lock().unwrap().written.len(), 2, "one macro sector and the profile");
+        forget_test_files();
+
+        // With the cable it is saved, as before.
+        let (mut task, sim) = open_sim(format_10_as_saved(), G502_X_PLUS, true);
+        let state = task.state().unwrap();
+        task.save_profile(1, &with_macro(&state, 1, long)).unwrap();
+        assert_eq!(sim.lock().unwrap().written.len(), 3, "two macro sectors and the profile");
+        forget_test_files();
+    }
+
+    /// Macros are written one after the other, and one that does not fit in the rest of a sector goes on in the next: not
+    /// through this receiver, where each short macro stays in one sector.
+    #[test]
+    fn short_macros_are_not_split_over_two_sectors_through_the_receiver_in_format_10() {
+        let two = |state: &MouseState| {
+            let mut settings = with_macro(state, 1, typing(30));
+            settings.buttons[7] = ButtonAction::Macro { sector: 0, offset: 0, content: Some(typing(31)) };
+            settings
+        };
+        for receiver in [true, false] {
+            let (mut task, sim) = open_sim_through(format_10_as_saved(), G502_X_PLUS, true, receiver);
+            let state = task.state().unwrap();
+            let saved = task.save_profile(1, &two(&state)).unwrap().profiles[0].settings.clone();
+            let mouse = sim.lock().unwrap();
+            for (button, count) in [(5, 30), (7, 31)] {
+                let ButtonAction::Macro { sector, offset, content } = &saved.buttons[button] else {
+                    panic!("no macro")
+                };
+                assert_eq!(content.as_ref(), Some(&typing(count)));
+                let read = |id: u16| Ok(mouse.user[id as usize].clone());
+                let sectors = macros::sectors_used(read, *sector, *offset).unwrap();
+                let split = !receiver && button == 7;
+                assert_eq!(sectors.len(), if split { 2 } else { 1 }, "receiver {receiver}, button {button}");
+            }
+            assert_eq!(mouse.written.len(), 3, "two macro sectors and the profile");
+            drop(mouse);
+            forget_test_files();
+        }
+    }
+
+    #[test]
+    fn a_g502_x_plus_in_format_10_with_a_low_battery_is_not_saved_to_through_its_receiver() {
+        let mut sim = format_10_as_saved();
+        sim.features = Box::leak([G502_X_PLUS_490, &[feature::BATTERY_STATUS]].concat().into_boxed_slice());
+        sim.battery = vec![0x0A, 0x05, 0x00]; // 10 %, discharging
+        let (mut task, sim) = open_sim_through(sim, G502_X_PLUS, true, true);
+        let mut settings = task.state().unwrap().profiles[0].settings.clone();
+        settings.dpi_levels[4] = 5000;
+        let error = task.save_profile(1, &settings).unwrap_err().to_string();
+        assert!(error.contains("nothing was saved: the battery is at 10%"), "{error}");
+        assert!(sim.lock().unwrap().written.is_empty() && !task.pending_undo_path().exists());
+        forget_test_files();
+    }
+
+    /// The mouse goes away once the profile is written, before it is read back: out of range, turned off or unplugged. The
+    /// backup goes back by itself on whichever connection it is back.
+    #[test]
+    fn a_g502_x_plus_in_format_10_that_goes_away_during_a_save_gets_its_backup_back_on_either_connection() {
+        for (saved_through_receiver, back_through_receiver) in [(true, true), (true, false), (false, true)] {
+            let mut sim = format_10_as_saved();
+            sim.asleep_after_writes = Some(1);
+            let (mut task, sim) = open_sim_through(sim, G502_X_PLUS, true, saved_through_receiver);
+            let before = sim.lock().unwrap().user.clone();
+            let mut settings = task.state().unwrap().profiles[0].settings.clone();
+            settings.dpi_levels[4] = 5000;
+            let error = task.save_profile(1, &settings).unwrap_err().to_string();
+            assert!(error.contains("stopped answering in the middle of the save"), "{error}");
+            assert_ne!(sim.lock().unwrap().user[1], before[1], "the new profile is in the mouse");
+            assert!(task.pending_undo_path().exists(), "the save is marked as not kept");
+            drop(task);
+
+            {
+                let mut mouse = sim.lock().unwrap();
+                mouse.gone.store(false, Ordering::SeqCst);
+                mouse.asleep_after_writes = None;
+            }
+            let fake = sim_connection(&sim, None);
+            let dev = if back_through_receiver {
+                HidppDevice::behind_receiver(fake, None, 1, true)
+            } else {
+                HidppDevice::new(fake, models::WIRED_INDEX, true)
+            };
+            let task = MouseTask::open(dev.unwrap(), model_of(G502_X_PLUS), true).unwrap();
+            assert_eq!(sim.lock().unwrap().user, before, "{saved_through_receiver} {back_through_receiver}");
+            assert!(!task.pending_undo_path().exists() && !task.info.pending_undo);
+            forget_test_files();
+        }
+    }
+
     #[test]
     fn the_light_of_another_format_or_another_model_is_only_shown() {
         // The same lights on a G502 X PLUS with older firmware, and on a mouse of format 10 that nobody has tried.
@@ -3600,9 +3774,10 @@ mod tests {
     }
 
     #[test]
-    fn a_mouse_with_profile_format_10_is_only_read_through_a_receiver_or_from_the_command_line() {
-        for product_id in [G502_X_PLUS, G502_X_WIRELESS] {
-            for (untested_saves, receiver) in [(true, true), (false, true), (false, false)] {
+    fn a_mouse_with_profile_format_10_is_only_read_from_the_command_line_and_through_an_untried_receiver() {
+        // Through its receiver, the interface saves to the model a tester saved to with its cable (issue #490) only.
+        for (product_id, in_the_interface) in [(G502_X_PLUS, None), (G502_X_WIRELESS, Some((true, true)))] {
+            for (untested_saves, receiver) in in_the_interface.into_iter().chain([(false, true), (false, false)]) {
                 let (mut task, sim) = open_sim_through(format_10_with_a_list(), product_id, untested_saves, receiver);
                 assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
                 assert!(!task.info.verified && !task.info.receiver_confirmed && !task.info.switches_back);

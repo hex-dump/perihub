@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "Cosa resta disattivato:",
   "dialogs.experimental.offReceiver": "attivare o disattivare i profili. Per questo usa il cavo USB.",
   "dialogs.experimental.offFormat": "attivare o disattivare i profili e salvare tramite un ricevitore LIGHTSPEED. Usa il cavo USB.",
+  "dialogs.experimental.offProfileList": "attivare o disattivare i profili.",
+  "dialogs.experimental.offLongMacros": "attivare o disattivare i profili, e le nuove macro più lunghe di {bytes} byte, che richiedono il cavo USB.",
   "dialogs.experimental.noteReceiver": "PeriHub lo chiede solo prima del tuo primo salvataggio nel {model} tramite il suo ricevitore. Che funzioni o no, invia un rapporto di test del mouse.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub lo chiede solo prima del tuo primo salvataggio sul {model} tramite il suo ricevitore.",
   "dialogs.experimental.noteFormat": "PeriHub lo chiede solo prima del tuo primo salvataggio nel {model}. Che funzioni o no, invia un rapporto di test del mouse: un solo rapporto rende testato questo formato di memoria per tutti i mouse che lo usano.",

@@ -479,10 +479,10 @@ describe("runSaveTest", () => {
     }
   });
 
-  /** A G502 X PLUS with memory format 10, its receiver plugged in too (#490): unplugged, it is back at once through the
+  /** A G502 X Wireless with memory format 10, its receiver plugged in too (#490): unplugged, it is back at once through the
    * receiver, where PeriHub only reads that format. `replugs`: the tester then connects the cable when asked for it. */
   function cableThenReadOnlyReceiver(replugs: boolean) {
-    const wired = { ...mouse, model: "G502 X PLUS", product_id: 0xc095, experimental: true, verified: false };
+    const wired = { ...mouse, model: "G502 X Wireless", product_id: 0xc098, experimental: true, verified: false };
     const radio = { ...wired, experimental: false, writable: false, receiver: true };
     let now: MouseInfo | null = wired;
     let dpi = 800;

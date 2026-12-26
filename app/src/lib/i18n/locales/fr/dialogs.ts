@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "Ce qui reste désactivé :",
   "dialogs.experimental.offReceiver": "l'activation et la désactivation des profils. Utilisez le câble USB pour cela.",
   "dialogs.experimental.offFormat": "l'activation et la désactivation des profils, ainsi que l'enregistrement via un récepteur LIGHTSPEED. Utilisez le câble USB.",
+  "dialogs.experimental.offProfileList": "l'activation et la désactivation des profils.",
+  "dialogs.experimental.offLongMacros": "l'activation et la désactivation des profils, ainsi que les nouvelles macros de plus de {bytes} octets, qui nécessitent le câble USB.",
   "dialogs.experimental.noteReceiver": "PeriHub ne pose cette question qu'avant votre premier enregistrement dans la {model} via son récepteur. Que cela fonctionne ou non, envoyez un rapport de test de la souris.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub ne pose cette question qu’avant votre premier enregistrement dans la {model} via son récepteur.",
   "dialogs.experimental.noteFormat": "PeriHub ne pose cette question qu'avant votre premier enregistrement dans la {model}. Que cela fonctionne ou non, envoyez un rapport de test de la souris : un seul rapport suffit pour que ce format de mémoire soit testé pour toutes les souris qui l'utilisent.",

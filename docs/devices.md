@@ -81,7 +81,9 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     layout is that of format 5 with a few more fields. A tester saved DPI levels, the polling rate, buttons, G-Shift,
     single-sector macros and all seven lighting effects to a G502 X PLUS with its cable, and they stayed, so PeriHub calls
     that model confirmed with the cable. The box and the undo stay, because multi-sector macros, the profile list and the
-    G502 X Wireless have no report yet, and through a receiver this format is only read.
+    G502 X Wireless have no report yet. Through its receiver that model is saved to as an experimental feature, which
+    nobody has confirmed yet, and new macros longer than 253 bytes need the cable; on other models this format is only
+    read there.
   - 👁 **any other format**: read-only.
 
   The test report shows the format of your mouse, and one report makes a format tested for every
@@ -91,7 +93,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   of the factory profiles. With an untested one PeriHub does not create it: save a profile once
   with Logitech G HUB or Onboard Memory Manager first.
 - **Wireless models** are also recognized through their LIGHTSPEED receiver (`046d:c539`, `c53a`,
-  `c53d`, `c53f`, `c541`, `c543`, `c545`, `c547` or `c54d`). With a tested memory format PeriHub
+  `c53d`, `c53f`, `c541`, `c543`, `c545`, `c547` or `c54d`). With a tested memory format, or format 10 on a G502 X PLUS, PeriHub
   switches the profile and DPI level, and saves over the radio as G HUB does (No warranty box,
   15-second undo, not below 15% battery); otherwise it only reads. Saving through a receiver is **confirmed** on the
   models a tester saved to that way: the G502 LIGHTSPEED ([issue #28](https://github.com/hex-dump/perihub/issues/28)),

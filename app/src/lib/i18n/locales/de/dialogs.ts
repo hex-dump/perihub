@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "Was ausgeschaltet bleibt:",
   "dialogs.experimental.offReceiver": "das Aktivieren und Deaktivieren von Profilen. Nimm dafür das USB-Kabel.",
   "dialogs.experimental.offFormat": "das Aktivieren und Deaktivieren von Profilen sowie das Speichern über einen LIGHTSPEED-Empfänger. Nimm das USB-Kabel.",
+  "dialogs.experimental.offProfileList": "das Aktivieren und Deaktivieren von Profilen.",
+  "dialogs.experimental.offLongMacros": "das Aktivieren und Deaktivieren von Profilen sowie neue Makros mit mehr als {bytes} Byte, die das USB-Kabel brauchen.",
   "dialogs.experimental.noteReceiver": "PeriHub fragt das nur vor deinem ersten Speichern in die {model} über ihren Empfänger. Ob es klappt oder nicht, sende bitte einen Maus-Testbericht.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub fragt das nur vor deinem ersten Speichern in die {model} über ihren Empfänger.",
   "dialogs.experimental.noteFormat": "PeriHub fragt das nur vor deinem ersten Speichern in die {model}. Ob es klappt oder nicht, sende bitte einen Maus-Testbericht: Ein Bericht macht dieses Speicherformat für jede Maus getestet, die es verwendet.",

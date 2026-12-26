@@ -100,6 +100,14 @@ describe("candidates", () => {
     expect(new Set(list.map((c) => c.id)).size).toBe(list.length);
   });
 
+  it("calls a mouse confirmed with its cable supported there, and experimental through its receiver (issue #490)", () => {
+    const plus = { ...mouse, model: "G502 X PLUS", product_id: 0xc095, verified: false, experimental: true, cable_confirmed: true };
+    const state = (m: MouseInfo) => candidates(status({ mouse: m }), []).map((c) => c.state);
+    expect(state(plus)).toEqual(["Supported"]);
+    expect(state({ ...plus, receiver: true })).toEqual(["Experimental"]);
+    expect(state({ ...plus, receiver: true, receiver_confirmed: true })).toEqual(["Supported"]);
+  });
+
   it("offers a receiver with nothing paired that answers, but not a Unifying receiver Linux keeps closed", () => {
     expect(candidates(status({ receivers: [receiver([])] }), []).map((c) => c.name)).toEqual(["Logi Bolt receiver"]);
     expect(candidates(status({ receivers: [receiver([], { unifying: true, denied: true })] }), [])).toEqual([]);
