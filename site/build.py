@@ -903,7 +903,16 @@ def setup_guide(m: dict, more: dict) -> str:
     if not guide or m["level"] not in ("supported", "by_memory_format"):
         return ""
     items = "".join(f"<li>{esc(step)}</li>" for step in guide["steps"])
-    evidence = f'\n      <div class="note"><p>{guide["evidence"]}</p></div>' if guide.get("evidence") else ""
+    ev = guide.get("evidence")
+    evidence = ""
+    if ev:
+        evidence = (
+            '\n      <div class="setup-proof">'
+            f'\n        <p class="setup-proof-title"><b>{esc(ev["title"])}</b></p>'
+            f'\n        <p>{esc(ev["text"])}</p>'
+            f'\n        <p class="setup-proof-meta"><a href="{esc(ev["link_href"])}">{esc(ev["link_text"])}</a> · <span class="small">{esc(ev["meta"])}</span></p>'
+            "\n      </div>"
+        )
     return (
         '    <section class="section" id="setup"><div class="wrap capabilities">\n'
         f'      <h2>{esc(guide["title"])}</h2>\n'

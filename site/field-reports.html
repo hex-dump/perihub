@@ -14,7 +14,7 @@
           <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Device testing</a></p>
         </div>
         <h1>What happens after you save a mouse profile?</h1>
-        <p class="lead">A G305 owner saved 850 DPI and checked the value again after reconnecting. It held. Other owners tested Bluetooth saves on a G604, DPI undo on a SCIMITAR RGB, and cable-only lighting saves on a G502 X PLUS test build.</p>
+        <p class="lead">Four Windows owners checked whether saved DPI, Bluetooth writes, timed undo and cable-only lighting changes held on real mice.</p>
         <p class="guide-stamp">Four Windows reports · Reviewed 26 December 2026</p>
       </div>
     </header>
@@ -61,11 +61,11 @@
         </section>
 
         <section id="g502-x-plus">
-          <h2>G502 X PLUS · Could the owner save lighting on format 10?</h2>
-          <p>On Windows over a USB cable, a G502 X PLUS with firmware <b>27.01.0022</b> reported <b>profile format 10</b>. PeriHub could not save lighting for this profile format. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental cable-only lighting saves.</p>
-          <p>On test build <b>4386f16</b>, the owner tried all seven lighting effects and confirmed undo and idle lighting. <b>PeriHub 0.18.1</b> did not include this change.</p>
-          <p>Profile format 10 remains read-only through the LIGHTSPEED receiver. This test is separate from the earlier DPI save on Linux with format 5 (<a href="https://github.com/hex-dump/perihub/issues/149">issue #149</a>).</p>
-          <p><a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a></p>
+          <h2>G502 X PLUS · All seven lighting effects worked</h2>
+          <p>A Windows user saved each effect over USB, checked the lights at idle and confirmed that undo worked.</p>
+          <p>PeriHub couldn’t save lighting on profile format 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental saves over USB. The receiver still allows reading only.</p>
+          <p class="small report-meta">Firmware 27.01.0022 · Test build 4386f16. This change was absent from 0.18.1.</p>
+          <p><a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux DPI report, format 5 (#149)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a></p>
         </section>
 
         <section id="contribute">

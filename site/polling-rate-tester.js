@@ -468,6 +468,7 @@
     const zeroDtEl = doc.getElementById("polling-zero-dt") || rootEl.querySelector("[data-polling-zero-dt]");
     const progressEl = doc.getElementById("polling-progress") || rootEl.querySelector("[data-polling-progress]");
     const warningsEl = doc.getElementById("polling-warnings") || rootEl.querySelector("[data-polling-warnings]");
+    const interpretationEl = doc.getElementById("polling-interpretation") || rootEl.querySelector("[data-polling-interpretation]");
 
     if (!pad || !startBtn) return null;
 
@@ -541,6 +542,15 @@
           warningsEl.append(el(doc, "li", "", msg));
         }
         warningsEl.hidden = warningsEl.children.length === 0;
+      }
+
+      if (interpretationEl) {
+        const showInterpretation =
+          !isRunning &&
+          (res.status === "complete" || res.status === "stopped") &&
+          typeof res.medianHz === "number" &&
+          Number.isFinite(res.medianHz);
+        interpretationEl.hidden = !showInterpretation;
       }
 
       pad.classList.toggle("is-running", isRunning);

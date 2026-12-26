@@ -1173,8 +1173,8 @@ Windows-Tests mit G305, G604, SCIMITAR RGB und G502 X PLUS: DPI nach Wiederverbi
 @2eae3df4 What happens after you save a mouse pr
 Was passiert nach dem Speichern eines Mausprofils?
 
-@e63f4682 A G305 owner saved 850 DPI and checked the value again after reconnecting. It held. Other owners tested Bluetooth saves on a G604, DPI undo on a SCIMITAR RGB, and cable-only lighting saves on a G502 X PLUS test build.
-Ein Nutzer speicherte 850 DPI auf seiner G305. Nach dem erneuten Anschließen waren es immer noch 850 DPI. Weitere Nutzer testeten das Speichern über Bluetooth mit der G604, das Rückgängigmachen von DPI mit der SCIMITAR RGB und das Speichern der Beleuchtung per Kabel mit einem Test-Build auf der G502 X PLUS.
+@47c6dc3a Four Windows owners checked whether saved DPI, Bluetooth writes, timed undo and cable-only lighting changes held on real mice.
+Vier Windows-Nutzer prüften an echten Mäusen, ob gespeicherte DPI-Werte, Bluetooth-Schreibvorgänge, zeitgesteuertes Rückgängigmachen und Beleuchtungsänderungen über Kabel erhalten blieben.
 
 @0d9602a7 Four Windows reports · Reviewed 26 December 2026
 Vier Windows-Berichte · Geprüft am 26. Dezember 2026
@@ -1254,20 +1254,20 @@ Die Prüfungen fanden in einer einzigen Sitzung statt. Ob die Maus den neuen DPI
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">DPI-Test (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB einrichten (EN)</a>
 
-@eaceae15 G502 X PLUS · Could the owner save lighting on format 10?
-G502 X PLUS · Ließ sich die Beleuchtung bei Format 10 speichern?
+@672232ec G502 X PLUS · All seven lighting effects worked
+G502 X PLUS · Alle sieben Beleuchtungseffekte funktionierten
 
-@d87e58bd On Windows over a USB cable, a G502 X PLUS with firmware <b>27.01.0022</b> reported <b>profile format 10</b>. PeriHub could not save lighting for this profile format. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental cable-only lighting saves.
-Unter Windows über ein USB-Kabel meldete eine G502 X PLUS mit Firmware <b>27.01.0022</b> das <b>Profilformat 10</b>. PeriHub konnte für dieses Profilformat keine Beleuchtung speichern. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> ergänzte experimentelles Speichern der Beleuchtung nur über Kabel.
+@f74daa04 A Windows user saved each effect over USB, checked the lights at idle and confirmed that undo worked.
+Ein Windows-Nutzer speicherte jeden Effekt über USB, prüfte die Beleuchtung im Leerlauf und bestätigte, dass das Rückgängigmachen funktionierte.
 
-@4fa1506f On test build <b>4386f16</b>, the owner tried all seven lighting effects and confirmed undo and idle lighting. <b>PeriHub 0.18.1</b> did not include this change.
-Mit dem Test-Build <b>4386f16</b> probierte der Nutzer alle sieben Beleuchtungseffekte aus und bestätigte das Rückgängigmachen sowie die Beleuchtung im Leerlauf. <b>PeriHub 0.18.1</b> enthielt diese Änderung nicht.
+@069f71c9 PeriHub couldn’t save lighting on profile format 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental saves over USB. The receiver still allows reading only.
+PeriHub konnte bei Profilformat 10 keine Beleuchtung speichern. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> ergänzte experimentelles Speichern über USB. Über den Empfänger ist weiterhin nur Lesen möglich.
 
-@dda936a7 Profile format 10 remains read-only through the LIGHTSPEED receiver. This test is separate from the earlier DPI save on Linux with format 5 (<a href="https://github.com/hex-dump/perihub/issues/149">issue #149</a>).
-Profilformat 10 bleibt über den LIGHTSPEED-Empfänger schreibgeschützt. Dieser Test ist getrennt vom früheren DPI-Speichertest mit Format 5 unter Linux (<a href="https://github.com/hex-dump/perihub/issues/149">Issue #149</a>).
+@070c7155 Firmware 27.01.0022 · Test build 4386f16. This change was absent from 0.18.1.
+Firmware 27.01.0022 · Test-Build 4386f16. Diese Änderung war in 0.18.1 noch nicht enthalten.
 
-@410fb690 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
-<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Beleuchtungstest (EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS einrichten (EN)</a>
+@ac7238e7 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux DPI report, format 5 (#149)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
+<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Beleuchtungstest (EN)</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux-DPI-Bericht, Format 5 (#149, EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS einrichten (EN)</a>
 
 @f4da0dcf Share a result from your device
 Teile ein Ergebnis von deinem Gerät
@@ -1833,8 +1833,11 @@ Messwerte werden für Perzentilberechnungen im Speicher begrenzt, während die Z
 @db53732a This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.
 Diese Seite bewertet oder klassifiziert keine Mäuse (etwa als „1000 Hz Gaming“). Vergleiche die Werte mit den Einstellungen deiner Maus in PeriHub oder der Hersteller-App.
 
-@3e716b4e <b>How to read the result:</b> A 1000 Hz profile can produce a lower reading here. This test counts events the browser receives, not raw USB polling. The <b>median</b> shows a typical sample. Brief slowdowns can lower the <b>average</b>. Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
-<b>So liest du das Ergebnis:</b> Ein 1000-Hz-Profil kann hier einen niedrigeren Wert liefern. Dieser Test zählt Ereignisse, die den Browser erreichen, nicht die rohe USB-Abfragerate. Der <b>Median</b> zeigt einen typischen Messwert. Kurze Verlangsamungen können den <b>Durchschnitt</b> senken. Prüfe die aktive Verbindung getrennt vom gespeicherten Profil: Eine <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> lief über Bluetooth bei etwa 133 Hz, obwohl 1000 Hz gespeichert waren. <a href="#below-1000-hz">Warum liegt mein Wert unter 1000 Hz?</a>
+@3137c3de The <b>median</b> shows your typical event rate. Brief slowdowns can lower the <b>average</b>. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
+Der <b>Median</b> zeigt deine typische Ereignisrate. Kurze Verlangsamungen können den <b>Durchschnitt</b> senken. <a href="#below-1000-hz">Warum liegt mein Wert unter 1000 Hz?</a>
+
+@28458f60 Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved.
+Prüfe die aktive Verbindung getrennt vom gespeicherten Profil: Eine <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> lief über Bluetooth bei etwa 133 Hz, obwohl 1000 Hz gespeichert waren.
 
 @f0a4f914 Why is my reading below 1000 Hz?
 Warum liegt mein Wert unter 1000 Hz?
