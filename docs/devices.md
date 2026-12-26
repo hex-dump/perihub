@@ -78,9 +78,10 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     unless you keep it. Enabling or disabling profiles stays off.
     Format 10 (a G502 X PLUS or G502 X Wireless with newer firmware,
     [issue #490](https://github.com/hex-dump/perihub/issues/490)) is one of these in 255-byte sectors only: its
-    layout is that of format 5 with a few more fields. A tester saved DPI levels and the polling rate to a G502 X PLUS with
-    its cable, and both stayed, so PeriHub calls that model confirmed with the cable. The box and the undo stay, because buttons,
-    macros, lighting and the G502 X Wireless have no report yet, and through a receiver this format is only read.
+    layout is that of format 5 with a few more fields. A tester saved DPI levels, the polling rate, buttons, G-Shift,
+    single-sector macros and all seven lighting effects to a G502 X PLUS with its cable, and they stayed, so PeriHub calls
+    that model confirmed with the cable. The box and the undo stay, because multi-sector macros, the profile list and the
+    G502 X Wireless have no report yet, and through a receiver this format is only read.
   - 👁 **any other format**: read-only.
 
   The test report shows the format of your mouse, and one report makes a format tested for every

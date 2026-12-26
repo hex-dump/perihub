@@ -1177,6 +1177,8 @@ describe("Profile format 10 (issue #490)", () => {
     const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: true, cable_confirmed: true };
     await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
     expect(screen.getByText("Confirmed with the USB cable.")).toBeTruthy();
+    expect(screen.getByText(/all seven lighting effects/)).toBeTruthy();
+    expect(screen.queryByText(/Nobody has reported on its buttons, macros or lighting/)).toBeNull();
     expect(screen.queryByText("Experimental")).toBeNull();
     expect(screen.queryByText("Read-only")).toBeNull();
     // The profile list stays off, as on a format nobody has tested.
@@ -1186,6 +1188,8 @@ describe("Profile format 10 (issue #490)", () => {
     await wait(0);
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("over its USB cable with PeriHub and it worked");
+    expect(dialog.textContent).toContain("single-sector macros and lighting");
+    expect(dialog.textContent).toContain("Multi-sector macros, the profile list and other models");
     expect(dialog.textContent).not.toContain("never saved to");
     expect(dialog.textContent).not.toContain("over the radio");
     expect(api.saveProfile).not.toHaveBeenCalled();

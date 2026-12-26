@@ -396,7 +396,8 @@ sectors before each save, so the backups hold what every save before them left i
   D0 00 0F` in the alternate blocks) was faster and dimmer, and Color cycle at 15 seconds and 30 % (`03 00 00 00 00 00 3A
   98 1E`, and `0F` for the brightness in the alternate blocks) slower and dimmer.
 - **The idle lighting follows**: with the fixed orange and `7F 29 00` in the alternate blocks, the strip dimmed when the
-  mouse was left alone on its receiver, and was bright again when it was moved.
+  mouse was left alone on its receiver, and was bright again when it was moved. That profile is kept in
+  `logitech-g502-x-plus-format10-by-perihub-lighting.json` and checked byte for byte in `g502x_plus_format10.rs`.
 - A save of DPI level 5 alone left the lighting bytes as they were. An Off that was not kept was undone after 15 seconds,
   and a backup restored afterwards: both times all 16 sectors were as before.
 
