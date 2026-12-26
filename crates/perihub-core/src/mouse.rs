@@ -367,8 +367,9 @@ impl Support {
 
 /// What PeriHub does with a mouse, from the memory format it reports:
 /// - a tested memory (see [`tested_memory`]), or a model tested as a whole: supported. Never format 10: a tester
-///   confirmed DPI levels and the polling rate in it, with the cable of one model (issue #490), which does not cover
-///   its buttons and macros, a receiver, or the G502 X Wireless that newer firmware moved to it (issue #125). It keeps
+///   confirmed DPI levels, the polling rate, buttons, G-Shift, single-sector macros and lighting in it, with the cable
+///   of one model (issue #490), which does not cover multi-sector macros, the profile list, a receiver, or the G502 X
+///   Wireless that newer firmware moved to it (issue #125). It keeps
 ///   the undo everywhere and is only read over the radio ([`MouseInfo::cable_confirmed`] says what was confirmed);
 /// - another memory PeriHub can write: experimental saves, if `untested_saves` (the interface asks
 ///   whether to keep each one; the command line never saves to such a mouse);

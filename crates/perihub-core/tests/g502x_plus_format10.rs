@@ -20,6 +20,8 @@ const FORMAT_10_SAVED: &str = "logitech-g502-x-plus-format10.json";
 const FORMAT_10_RECEIVER_500: &str = "logitech-g502-x-plus-format10-receiver-500.json";
 /// And with its cable, after PeriHub saved DPI level 3 and the polling rate.
 const FORMAT_10_BY_PERIHUB: &str = "logitech-g502-x-plus-format10-by-perihub.json";
+/// Later, with its cable, after PeriHub saved Fixed orange (#FF5200) lighting.
+const FORMAT_10_BY_PERIHUB_LIGHTING: &str = "logitech-g502-x-plus-format10-by-perihub-lighting.json";
 const FORMAT_5: &str = "logitech-g502-x-plus-receiver.json";
 
 fn hex(text: &str) -> Vec<u8> {
@@ -290,6 +292,21 @@ fn each_lighting_effect_is_saved_byte_for_byte_as_logitech_s_tool_saves_it() {
         assert_eq!(mouse, expected, "{effect:?}");
         assert_eq!(ProfileSettings::parse_format10(&mouse, BUTTONS, true).unwrap().leds, [effect.clone(), effect]);
     }
+}
+
+#[test]
+fn the_lighting_transcript_matches_fixed_orange_saved_by_perihub_byte_for_byte() {
+    let mut sector_bytes = profile_before_the_lighting();
+    let mut settings = ProfileSettings::parse_format10(&sector_bytes, BUTTONS, false).unwrap();
+    let fixed_orange = LedEffect::Fixed { color: Rgb::new(0xff, 0x52, 0x00) };
+    settings.leds[1] = fixed_orange.clone();
+    settings.apply_format10(&mut sector_bytes, false).unwrap();
+    assert_eq!(sector_bytes, sector(FORMAT_10_BY_PERIHUB_LIGHTING, 0x0c, 1));
+    assert_eq!((sector_bytes[253], sector_bytes[254]), (0x23, 0x49));
+    assert_eq!(
+        ProfileSettings::parse_format10(&sector_bytes, BUTTONS, true).unwrap().leds,
+        [fixed_orange.clone(), fixed_orange]
+    );
 }
 
 #[test]

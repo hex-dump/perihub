@@ -87,8 +87,9 @@ pub const LIGHTSPEED: &[UsbConfirmation] = &[
 ];
 
 /// Logitech mice a tester saved to with their USB cable in memory format 10, the one format whose confirmation covers
-/// only the model that was tried: what was checked is a DPI level and the polling rate on a G502 X PLUS (issue #490), not
-/// buttons, macros or lighting blocks, nor another model (the G502 X Wireless of issue #125 has the format too). The
+/// only the model that was tried: DPI levels, the polling rate, buttons, G-Shift, single-sector macros and all seven
+/// lighting effects were checked on a G502 X PLUS with its USB cable (issue #490), not multi-sector macros, the profile
+/// list, receiver saves, nor another model (the G502 X Wireless of issue #125 has the format too). The
 /// interface and the test report call that connection confirmed; everything else stays as on an untested format (the
 /// safeguards of a save, the profile list left alone, read-only through a receiver and from the command line). Edited
 /// by hand, like [`BLUETOOTH`].
