@@ -36,6 +36,7 @@
     setProfileName,
   } from "../lib/profileNames.svelte";
   import MousePerformance from "./MousePerformance.svelte";
+  import MouseAssign from "./MouseAssign.svelte";
   import MouseDpi from "./MouseDpi.svelte";
   import MouseButtons from "./MouseButtons.svelte";
   import MouseLighting from "./MouseLighting.svelte";
@@ -716,11 +717,9 @@
       </MouseMemory>
     {:else if at === "dpi"}
       <fieldset disabled={!editable}>{@render dpi()}</fieldset>
-    {:else if at === "lighting"}
-      <fieldset disabled={!editable}>{@render lighting()}</fieldset>
     {:else}
-      <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
-        macroSpace={mouse.macro_space} readOnly={!editable} />
+    <MouseAssign {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
+          macroSpace={mouse.macro_space} readOnly={!editable} children={{ buttons: undefined, lighting }[at]} />
     {/if}
   </Rail>
   {/if}

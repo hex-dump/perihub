@@ -442,12 +442,51 @@ describe("the sections of the page", () => {
     catalog();
     await open(info, "");
     expect(screen.queryByRole("spinbutton")).toBeNull();
-    await fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "disabled" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Right click" }));
     await showSection("DPI");
     await changeFirstLevel(1000);
     await showSection("Buttons");
     await fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.getByRole("button", { name: "Left click" })).toBeTruthy();
+    // Its label beside the drawing, and the choice in the list.
+    expect(screen.getAllByRole("button", { name: "Left click" }).map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+  });
+
+  it("looking at a group of functions changes nothing, and a command is saved as its keys", async () => {
+    catalog();
+    api.mouseState.mockImplementation(async () => {
+      const s = state();
+      for (const p of s.profiles) p.settings.buttons = [{ type: "mouse", button: 1 }, { type: "mouse", button: 1 }];
+      return s;
+    });
+    await open(info, "buttons");
+    const save = screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement;
+    await fireEvent.click(screen.getByRole("button", { name: "Keys" }));
+    expect(save.disabled).toBe(true);
+    await fireEvent.click(screen.getByRole("button", { name: "Commands" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await fireEvent.click(save);
+    await wait(0);
+    expect(api.saveProfile.mock.calls[0][1].buttons).toEqual([{ type: "key", modifiers: 1, key: 6 }, { type: "mouse", button: 1 }]);
+  });
+
+  const saved = async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    return api.saveProfile.mock.calls[0][1].buttons;
+  };
+
+  it("assigns the combination pressed, and a modifier alone only waits", async () => {
+    catalog();
+    await open(info, "buttons");
+    await fireEvent.click(screen.getByRole("button", { name: "Keys" }));
+    const capture = screen.getByRole("button", { name: /press a key/ });
+    await fireEvent.keyDown(capture, { code: "KeyC", key: "c" });
+    expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(capture);
+    await fireEvent.keyDown(capture, { code: "ShiftLeft", key: "Shift", shiftKey: true });
+    expect(capture.getAttribute("aria-pressed")).toBe("true");
+    await fireEvent.keyDown(capture, { code: "Enter", key: "Enter", shiftKey: true });
+    expect((await saved())[0]).toEqual({ type: "key", modifiers: 2, key: 0x28 });
   });
 
   it("moves a DPI level along the scale, and by the mouse's own step with the arrow keys", async () => {
@@ -476,4 +515,20 @@ describe("the sections of the page", () => {
     expect(screen.getByTestId("polling-both")).toBeTruthy();
   });
 
+  it("finds a function by its name, and a function dragged onto a button is its function", async () => {
+    catalog();
+    api.mouseState.mockImplementation(async () => {
+      const s = state();
+      for (const p of s.profiles) p.settings.buttons = [{ type: "mouse", button: 1 }, { type: "mouse", button: 2 }];
+      return s;
+    });
+    await open(info, "buttons");
+    await fireEvent.input(screen.getByRole("searchbox"), { target: { value: "MUTE" } });
+    const mute = screen.getByRole("button", { name: "Mute" });
+    await fireEvent.dragStart(mute);
+    const label = screen.getAllByRole("button", { name: "Right click" }).find((b) => b.closest(".labels"))!;
+    await fireEvent.dragOver(label);
+    await fireEvent.drop(label);
+    expect(await saved()).toEqual([{ type: "mouse", button: 1 }, { type: "consumer", usage: 0xe2 }]);
+  });
 });

@@ -347,6 +347,40 @@ export const MOUSE_CLICKS: { button: number; label: string }[] = [
   { button: 5, get label() { return t("mouse.click.forward"); } },
 ];
 
+const CTRL = 1;
+/** What people know by its name, not by its keys. The letter is the one on the keycap: its key depends on the layout. */
+/** A shortcut most programs know, by the letter its key types (its place changes with the layout) or by the key itself. */
+export interface Command { modifiers: number; letter?: string; usage?: number; window?: boolean; label: string }
+const [SHIFTED, ALTED, WINDOWS] = [0x02, 0x04, 0x08];
+
+export const COMMANDS: Command[] = [
+  { modifiers: CTRL, letter: "C", get label() { return t("mouse.command.copy"); } },
+  { modifiers: CTRL, letter: "V", get label() { return t("mouse.command.paste"); } },
+  { modifiers: CTRL, letter: "X", get label() { return t("mouse.command.cut"); } },
+  { modifiers: CTRL, letter: "A", get label() { return t("mouse.command.selectAll"); } },
+  { modifiers: CTRL, letter: "Z", get label() { return t("mouse.command.undo"); } },
+  { modifiers: CTRL, letter: "Y", get label() { return t("mouse.command.redo"); } },
+  { modifiers: CTRL, letter: "S", get label() { return t("mouse.command.save"); } },
+  { modifiers: CTRL, letter: "F", get label() { return t("mouse.command.find"); } },
+  { modifiers: CTRL, letter: "N", get label() { return t("mouse.command.new"); } },
+  { modifiers: CTRL, letter: "O", get label() { return t("mouse.command.open"); } },
+  { modifiers: CTRL, letter: "T", get label() { return t("mouse.command.newTab"); } },
+  { modifiers: CTRL, letter: "W", get label() { return t("mouse.command.closeTab"); } },
+  { modifiers: CTRL, usage: 0x2b, get label() { return t("mouse.command.nextTab"); } },
+  { modifiers: CTRL | SHIFTED, usage: 0x2b, get label() { return t("mouse.command.previousTab"); } },
+  // The keypad's + and -: the others move with the layout.
+  { modifiers: CTRL, usage: 0x57, get label() { return t("mouse.command.zoomIn"); } },
+  { modifiers: CTRL, usage: 0x56, get label() { return t("mouse.command.zoomOut"); } },
+  { modifiers: CTRL, usage: 0x27, get label() { return t("mouse.command.zoomReset"); } },
+  { modifiers: ALTED, usage: 0x2b, window: true, get label() { return t("mouse.command.switchWindow"); } },
+  { modifiers: WINDOWS, letter: "D", window: true, get label() { return t("mouse.command.showDesktop"); } },
+  { modifiers: WINDOWS, letter: "L", window: true, get label() { return t("mouse.command.lock"); } },
+  { modifiers: 0, usage: 0x46, window: true, get label() { return t("mouse.command.screenshot"); } },
+];
+
+export const commandOf = (modifiers: number, key: number) =>
+  COMMANDS.find((c) => c.modifiers === modifiers && (c.usage ? c.usage === key : c.letter === keyLabel(key)));
+
 export const SPECIAL_FUNCTIONS: { value: SpecialFunction; label: string }[] = [
   { value: "dpi_up", get label() { return t("mouse.fn.dpiUp"); } },
   { value: "dpi_down", get label() { return t("mouse.fn.dpiDown"); } },
