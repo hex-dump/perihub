@@ -91,8 +91,8 @@ const state = (): MouseState => ({
 const PREVIEW_WAIT = 300;
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-async function open(mouse = info) {
-  const page = render(Mouse, { props: { info: mouse, error: null, asleep: null } });
+async function open(mouse = info, initialTab?: string) {
+  const page = render(Mouse, { props: { info: mouse, error: null, asleep: null, initialTab } });
   await wait(0);
   return page;
 }
@@ -122,6 +122,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("opens on the profile the address asks for", async () => {
+  await open(info, "buttons-2");
+  expect(screen.getByRole("button", { name: /^Profile 2/ }).getAttribute("aria-pressed")).toBe("true");
 });
 
 describe("Discard", () => {
@@ -167,6 +172,7 @@ describe("pending previews", () => {
     await open();
     await changeFirstLevel(1000);
 
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Make active" }));
     await wait(PREVIEW_WAIT);
 
@@ -484,7 +490,8 @@ describe("enabling and disabling profiles", () => {
   it("puts the box back when the mouse refuses the change", async () => {
     api.setProfileEnabled.mockRejectedValue("at least one profile must stay enabled");
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
     await wait(0);
@@ -500,10 +507,11 @@ describe("enabling and disabling profiles", () => {
       return next;
     });
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     await fireEvent.click(box);
     await wait(0);
-    expect((screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1].checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement).checked).toBe(false);
   });
 });
 
@@ -1090,6 +1098,18 @@ describe("a read-only mouse without lights (G502 X)", () => {
   });
 });
 
+describe("DPI levels", () => {
+  it("picks the default level by its value and saves it", async () => {
+    await open({ ...info });
+    const levels = screen.getByRole("combobox", { name: "Default" }) as HTMLSelectElement;
+    const other = levels.value === "0" ? "1" : "0";
+    await fireEvent.change(levels, { target: { value: other } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ default_dpi_index: Number(other) }));
+  });
+});
+
 describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #363)", () => {
   it("keeps the profile's 1000 Hz rate shown and selectable alongside the 125 Hz rate from 0x8060", async () => {
     await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, report_rates_ms: [8] });
@@ -1128,7 +1148,7 @@ describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
 describe("Profile format 10 (issue #490)", () => {
   it("keeps the number of DPI levels and says that a rate is saved for both connections", async () => {
     await open({ ...info, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
-    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "+ Add level" })).toBeNull();
     for (const remove of screen.getAllByLabelText("Remove level")) expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("levels-fixed")).toBeTruthy();
     expect(screen.getByTestId("polling-both")).toBeTruthy();
@@ -1167,7 +1187,7 @@ describe("Profile format 10 (issue #490)", () => {
 
   it("leaves the other formats as they are", async () => {
     await open(info);
-    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "+ Add level" })).toBeTruthy();
     expect(screen.queryByTestId("levels-fixed")).toBeNull();
     expect(screen.queryByTestId("polling-both")).toBeNull();
   });

@@ -750,7 +750,7 @@
       {:else if page === "tester"}
         <MouseTester />
       {:else if page === "profiles"}
-        <AppProfiles {status} />
+        <AppProfiles {status} onslot={(n) => go("mouse", `buttons-${n}`)} />
       {:else if page === "game-lighting"}
         <GameLighting />
       {:else if page === "settings"}
