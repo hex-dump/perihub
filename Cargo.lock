@@ -2910,6 +2910,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "windows 0.101.0",
  "windows-sys 0.101.0",
  "xkbcommon",
  "zbus 5.19.0",

@@ -555,6 +555,51 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
 .segmented button:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
 .segmented button.active, .segmented button.active:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); font-weight: 650; }
 
+/* An on/off checkbox drawn as a switch: it stays a checkbox for keyboards and screen readers. */
+input[type="checkbox"].switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel-3);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+input[type="checkbox"].switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.12s;
+}
+input[type="checkbox"].switch:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"].switch:checked::before { background: var(--on-accent); transform: translateX(18px); }
+input[type="checkbox"].switch:disabled { cursor: default; }
+input[type="checkbox"].switch.big { width: 50px; height: 28px; }
+input[type="checkbox"].switch.big::before { width: 22px; height: 22px; }
+input[type="checkbox"].switch.big:checked::before { transform: translateX(22px); }
+input[type="checkbox"].switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"].switch, input[type="checkbox"].switch::before { transition: none; } }
+
+/* The switch that turns a whole page on, at the end of its title. */
+.master {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-weight: 600;
+}
+
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 
 /* Unsaved changes, next to the button that saves them. */

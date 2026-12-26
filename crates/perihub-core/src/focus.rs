@@ -73,6 +73,14 @@ pub fn watch(on_change: impl FnMut(Option<String>) + Send + 'static) -> bool {
     thread::Builder::new().name("perihub-focus".into()).spawn(run).is_ok()
 }
 
+/// The files of the programs with a window open now. Windows only: elsewhere a program is known by its window.
+pub fn open_programs() -> Vec<String> {
+    #[cfg(windows)]
+    return windows::open_programs();
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
 /// Undoes what watching left on the desktop (the KWin script), when PeriHub quits. Nothing to undo
 /// elsewhere: GNOME's extension stays installed, it is the user's.
 pub fn stop() {
@@ -169,20 +177,23 @@ mod windows {
     use std::thread;
     use std::time::Duration;
 
-    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HWND};
     use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowThreadProcessId,
+        IsWindowVisible,
+    };
+    use windows_sys::core::BOOL;
 
     const POLL: Duration = Duration::from_millis(500);
 
-    /// File name of the foreground window's executable, e.g. `cs2.exe`.
-    fn foreground_exe() -> Option<String> {
+    /// The program of a window.
+    fn program_of(window: HWND) -> Option<String> {
         // SAFETY: plain Win32 calls; the buffer and its length are passed together and the
         // process handle is closed before returning.
         unsafe {
-            let window = GetForegroundWindow();
             if window.is_null() {
                 return None;
             }
@@ -203,11 +214,42 @@ mod windows {
             if ok == 0 {
                 return None;
             }
-            let path = String::from_utf16_lossy(&path[..len as usize]);
-            let app = path.rsplit('\\').next()?.to_lowercase();
-            crate::app_icons::saw(&app, &path);
-            Some(app)
+            Some(String::from_utf16_lossy(&path[..len as usize]))
         }
+    }
+
+    /// File name of the foreground window's executable, e.g. `cs2.exe`.
+    fn foreground_exe() -> Option<String> {
+        // SAFETY: a call without arguments.
+        let path = program_of(unsafe { GetForegroundWindow() })?;
+        let app = path.rsplit('\\').next()?.to_lowercase();
+        crate::app_icons::saw(&app, &path);
+        Some(app)
+    }
+
+    /// The programs with a window open, except those of Windows itself, from the one used last.
+    pub fn open_programs() -> Vec<String> {
+        unsafe extern "system" fn each(window: HWND, out: isize) -> BOOL {
+            // SAFETY: `out` is the list below, alive during the call; the window is only asked about.
+            unsafe {
+                let shown = IsWindowVisible(window) != 0 && GetWindowTextLengthW(window) > 0;
+                if shown && GetWindow(window, GW_OWNER).is_null() {
+                    (*(out as *mut Vec<HWND>)).push(window);
+                }
+            }
+            1
+        }
+        let mut windows: Vec<HWND> = Vec::new();
+        // SAFETY: the callback is only used during the call.
+        unsafe { EnumWindows(Some(each), &raw mut windows as isize) };
+        let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let mut programs: Vec<String> = Vec::new();
+        for path in windows.into_iter().filter_map(program_of) {
+            if !crate::apps::inside(&path, &system) && !programs.contains(&path) {
+                programs.push(path);
+            }
+        }
+        programs
     }
 
     pub fn run(mut on_change: impl FnMut(Option<String>)) {

@@ -10,6 +10,7 @@ pub mod config;
 pub mod confirmed;
 pub mod conflicts;
 pub mod corsair;
+pub mod custom_icons;
 pub mod effects;
 pub mod error;
 pub mod feature_reports;

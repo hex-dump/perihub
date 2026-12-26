@@ -37,13 +37,17 @@ pub fn path_of(app: &str) -> Option<PathBuf> {
 /// The icons found for these apps (as the rules name them); an app without one is left out.
 pub fn app_icons(apps: &[String]) -> HashMap<String, String> {
     if cfg!(windows) && apps.iter().any(|a| path_of(a).is_none()) {
-        crate::apps::installed();
+        crate::apps::installed(&[]);
     }
     apps.iter()
         .filter_map(|app| {
-            let (kind, bytes) = match app.trim().to_lowercase().strip_prefix("steam_app_") {
-                Some(id) => ("jpeg", games::steam_icon(id)?),
-                None => ("x-icon", program_icon(&path_of(app)?)?),
+            let chosen = crate::custom_icons::of(app).and_then(|icon| std::fs::read(icon).ok());
+            let (kind, bytes) = match chosen {
+                Some(icon) => ("x-icon", icon),
+                None => match app.trim().to_lowercase().strip_prefix("steam_app_") {
+                    Some(id) => ("jpeg", games::steam_icon(id)?),
+                    None => ("x-icon", program_icon(&path_of(app)?)?),
+                },
             };
             Some((app.clone(), format!("data:image/{kind};base64,{}", STANDARD.encode(bytes))))
         })
@@ -127,8 +131,7 @@ fn best(group: &[u8]) -> Option<&[u8; ENTRY]> {
 }
 
 /// An .ico file with one picture: the entry of the program's list, with the place of the picture for its id.
-#[cfg(any(windows, test))]
-fn ico(entry: &[u8], picture: &[u8]) -> Vec<u8> {
+pub(crate) fn ico(entry: &[u8], picture: &[u8]) -> Vec<u8> {
     let mut file = vec![0, 0, 1, 0, 1, 0];
     file.extend_from_slice(&entry[..8]);
     file.extend_from_slice(&(picture.len() as u32).to_le_bytes());

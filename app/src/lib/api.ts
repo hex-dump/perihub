@@ -74,11 +74,23 @@ export interface AppRule {
   lighting: string | null;
   /** Mouse onboard profile to activate, or null to keep it as it is. */
   mouse_profile: number | null;
+  /** What the user calls it, and the kind it is listed under, when changed or added by hand. */
+  name?: string;
+  kind?: AppKind;
+  /** Windows: the program's file and the game's folder. Any program in the folder is the game. */
+  path?: string;
+  folder?: string;
 }
+
+export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
 
 export interface AppProfiles {
   enabled: boolean;
   rules: AppRule[];
+  /** Mouse profile while no rule matches, or null to go back to the one it had. */
+  other_mouse_profile?: number | null;
+  /** The app whose mouse profile stays on whatever is in focus, even with `enabled` off. */
+  pinned?: string | null;
 }
 
 export type FocusSupport =
@@ -97,9 +109,17 @@ export interface ProfilesInfo {
   profiles: AppProfiles;
   /** Names of the saved lightings. */
   presets: string[];
+  /** When each rule last gave the mouse its profile since PeriHub started, by its app in lowercase. */
+  activated?: Record<string, number>;
+  /** The apps with an icon the user chose, in lowercase. */
+  custom_icons?: string[];
 }
 
-export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
+/** The desktop shortcuts that changed with an app's icon, and those Windows did not let change. */
+export interface IconChange {
+  shortcuts: string[];
+  refused: string[];
+}
 
 export interface InstalledGame {
   name: string;
@@ -112,6 +132,9 @@ export interface InstalledGame {
   /** Why it is not certain. */
   note: string | null;
   kind: AppKind;
+  /** The program's file and the game's folder, when they are known. */
+  exe: string | null;
+  folder: string | null;
 }
 
 export type GsiGame = "cs2" | "dota2";
@@ -1602,8 +1625,21 @@ export const api = {
   profiles: () => invoke<ProfilesInfo>("profiles_get"),
   setProfiles: (profiles: AppProfiles) =>
     invoke<void>("profiles_set", { profiles }),
-  /** Games installed through Steam, the Epic Games Launcher, Lutris and Heroic (reads their files only). */
-  installedApps: () => invoke<InstalledGame[]>("apps_installed"),
+  /** The games and, on Windows, the other programs installed here and those in these folders, or files (reads
+   * files and the registry only). */
+  installedApps: (folders: string[]) => invoke<InstalledGame[]>("apps_installed", { folders }),
+  /** Windows: the name and file of programs seen in focus; one never seen is left out. */
+  appsSeen: (apps: string[]) => invoke<InstalledGame[]>("apps_seen", { apps }),
+  /** Asks for a folder to look for programs in; null if nothing was chosen. */
+  chooseFolder: () => invoke<string | null>("app_choose_folder"),
+  /** Windows: asks for a program's file, first in the folder of `beside`; null if nothing was chosen. */
+  chooseApp: (beside?: string | null) => invoke<InstalledGame | null>("app_choose", { beside }),
+  /** Windows: the programs with a window open now. */
+  openApps: () => invoke<InstalledGame[]>("apps_open"),
+  /** Gives an app a picture (a PNG of 256 by 256 in base64) as its icon, or its own back with null. On Windows its
+   * shortcuts on the desktop change too: those that open `exe` or have one of these names. */
+  setAppIcon: (app: string, exe: string | null, names: string[], picture: string | null) =>
+    invoke<IconChange>("app_set_icon", { app, exe, names, picture }),
   /** The icon of each of these apps as a data: address; an app without one is left out. */
   appIcons: (apps: string[]) => invoke<Record<string, string>>("app_icons", { apps }),
   /** Runs the step a "setup" FocusSupport offers; resolves with what to tell the user. */

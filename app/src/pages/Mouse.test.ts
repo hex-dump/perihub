@@ -91,8 +91,8 @@ const state = (): MouseState => ({
 const PREVIEW_WAIT = 300;
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-async function open(mouse = info) {
-  const page = render(Mouse, { props: { info: mouse, error: null, asleep: null } });
+async function open(mouse = info, initialTab?: string) {
+  const page = render(Mouse, { props: { info: mouse, error: null, asleep: null, initialTab } });
   await wait(0);
   return page;
 }
@@ -122,6 +122,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("opens on the profile the address asks for", async () => {
+  await open(info, "buttons-2");
+  expect(screen.getByRole("button", { name: /^Profile 2/ }).getAttribute("aria-pressed")).toBe("true");
 });
 
 describe("Discard", () => {

@@ -302,7 +302,7 @@ pub(crate) fn not_the_program(file: &str) -> bool {
 /// The program of an installed game, from its folder, and whether it is the only candidate.
 /// Unreal games start from a small program in the folder that starts the real one in
 /// Binaries/Win64, which is the one with the window: that one is preferred.
-fn game_exe(folder: &Path) -> Option<(PathBuf, bool)> {
+pub(crate) fn game_exe(folder: &Path) -> Option<(PathBuf, bool)> {
     let mut exes = exes_in(folder);
     if exes.iter().any(|e| e.2) {
         exes.retain(|e| e.2);
