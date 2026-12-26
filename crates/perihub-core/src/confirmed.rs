@@ -55,6 +55,7 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x1532, 0x00b7, 327, "radulescubg"),
     usb(0x1532, 0x022b, 436, "H3xx1st"),
     usb(0x1532, 0x026b, 479, "locos11"),
+    usb(0x1532, 0x0293, 528, "Freedomfox22"),
     usb(0x1b1c, 0x1b1e, 320, "scott-force"),
     usb(0x1b1c, 0x1b3c, 430, "itsABR4R"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),

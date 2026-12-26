@@ -1707,7 +1707,7 @@
         {
           "name": "BlackWidow V4 X",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Ornata V3 X",
