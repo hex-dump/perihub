@@ -1815,17 +1815,14 @@ Liczba próbek jest ograniczana w pamięci do obliczeń percentyli, podczas gdy 
 @db53732a This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.
 Ta strona nie ocenia ani nie klasyfikuje myszy (np. jako „1000 Hz gaming”). Porównaj wynik z ustawieniami swojej myszy w PeriHub lub aplikacji producenta.
 
+@3e716b4e <b>How to read the result:</b> A 1000 Hz profile can produce a lower reading here. This test counts events the browser receives, not raw USB polling. The <b>median</b> shows a typical sample. Brief slowdowns can lower the <b>average</b>. Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
+<b>Jak czytać wynik:</b> Profil 1000 Hz może dać tutaj niższy odczyt. Ten test liczy zdarzenia docierające do przeglądarki, a nie surowy odczyt USB. <b>Mediana</b> pokazuje typową próbkę. Krótkie spowolnienia mogą obniżyć <b>średnią</b>. Sprawdź aktywne połączenie oddzielnie od zapisanego profilu: jedna <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> przez Bluetooth osiągała około 133 Hz mimo zapisanych 1000 Hz. <a href="#below-1000-hz">Dlaczego wynik jest niższy niż 1000 Hz?</a>
+
 @f0a4f914 Why is my reading below 1000 Hz?
 Dlaczego wynik jest niższy niż 1000 Hz?
 
-@f8ac555d Compare the median with the setting of your mouse. A mouse sends nothing while it stands still, so every slow moment pulls the average down.
-Porównaj medianę z ustawieniem swojej myszy. Mysz nic nie wysyła, gdy stoi w miejscu, więc każda wolniejsza chwila obniża średnią.
-
 @67593294 We tried this page with a wired G502 HERO in Chromium on Linux, for three seconds. It showed a median of 1000 Hz and an average of 921 Hz. The system itself received 920 events per second from the mouse in the same trial. Windows and other browsers have not been compared this way yet.
 Przetestowaliśmy tę stronę z przewodową G502 HERO w Chromium w Linuksie przez trzy sekundy. Pokazała medianę 1000 Hz i średnią 921 Hz. System w tej samej próbie odebrał od myszy 920 zdarzeń na sekundę. Windows i inne przeglądarki nie zostały jeszcze w ten sposób porównane.
-
-@b3a0a77e If the median is low too, check the active connection. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.
-Jeśli mediana też jest niska, sprawdź aktywne połączenie. <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> może zapisywać profil 1000 Hz, podczas gdy jej połączenie Bluetooth osiąga maksymalnie około 133 Hz.
 
 @024d37b7 Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.
 Powtórz próbę dwukrotnie przy tym samym połączeniu i płynnym ruchu. Porównaj wszystkie trzy wyniki oraz liczbę próbek. Jeśli różnią się znacznie, podaj zakres zamiast najwyższej wartości.
