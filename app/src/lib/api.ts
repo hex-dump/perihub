@@ -1617,6 +1617,8 @@ export const api = {
   mouseLiveLogoRgb: () => invoke<Rgb | null>("mouse_live_logo_rgb"),
   saveProfile: (number: number, settings: ProfileSettings) =>
     invoke<MouseState>("mouse_save_profile", { number, settings }),
+  /** What a profile is from the factory: only read. */
+  factorySettings: (number: number) => invoke<ProfileSettings>("mouse_factory_settings", { number }),
   restoreFactory: (number: number) =>
     invoke<MouseState>("mouse_restore_factory", { number }),
   mouseBackups: () => invoke<BackupEntry[]>("mouse_backups"),

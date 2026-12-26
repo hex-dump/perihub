@@ -15,6 +15,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **A bar at the top instead of the sidebar**: PeriHub opens on your devices, each with its drawing, state and battery. The mouse page shows one section at a time (buttons, DPI, lighting and memory), with DPI levels dragged along a scale and the profiles by app at the top. Test my device and the mouse tester are under Tools.
 - **Settings and the mouse tester show one section at a time**, and the notice that another program is running is one line that opens with a click.
 - **Functions of the mouse buttons in tabs**: Commands, Keys, Macros and System, with a search over all of them and the button (G1, G2…) that has each one already. A key or combination is assigned by pressing it, and any function can be dragged onto a button of the drawing.
+- **A menu for each mouse button** with a right click on the drawing or its label: copy, paste, swap, use it in other profiles, turn it off, or go back to the factory function.
 
 ### Performance
 - **Sending a device report** now checks recent GitHub changes and matching issues instead of downloading the entire issue history on every submission. PeriHub checks the current issue before adding your report and keeps the draft open if the connection fails.

@@ -7,6 +7,7 @@
     errorText,
     needsReadback,
     type Battery,
+    type ButtonAction,
     type MouseInfo,
     type MouseState,
     type ProfileSettings,
@@ -147,10 +148,27 @@
     if (info?.experimental) confirmKeep = true;
   }
 
+  /** More profiles wait for the one just saved to be kept. */
+  let saveRest = false;
+  let saveEpoch = 0;
+
+  /** They wait for that save only, never for a later one or another mouse: they stay unsaved until the next Save. */
+  function stopBatch() {
+    saveRest = false;
+    saveEpoch++;
+  }
+  onDestroy(stopBatch);
+
   async function keep() {
+    const resume = saveRest;
+    const epoch = saveEpoch;
+    saveRest = false;
     confirmKeep = false;
     try {
-      if (await api.keepChanges()) return;
+      if (await api.keepChanges()) {
+        if (resume && epoch === saveEpoch && writable) await saveNow();
+        return;
+      }
       const state = await run(t("mouse.page.readingProfiles"), api.mouseState);
       if (state) {
         previewing = false;
@@ -165,6 +183,7 @@
   }
 
   async function undo() {
+    stopBatch();
     confirmKeep = false;
     busy = t("mouse.page.puttingBack");
     error = message = null;
@@ -242,6 +261,7 @@
     selected = number;
     draft = clone(drafts[number] ?? mouse!.profiles.find((p) => p.number === number)!.settings);
     delete drafts[number];
+    delete shared[number];
   }
 
   // The mouse as it was when its profiles were read. Every device status carries the mouse in a new
@@ -254,16 +274,20 @@
       loadedFor = now;
       // The mouse was opened again (unplugged, or back through its receiver): the core undoes a
       // save that was not kept when it can.
+      stopBatch();
       confirmKeep = false;
       pendingWrite = null;
       drafts = {};
+      shared = {};
       readProfiles();
     }
     if (!info) {
+      stopBatch();
       loadedFor = null;
       mouse = null;
       draft = null;
       drafts = {};
+      shared = {};
     }
   });
 
@@ -290,6 +314,25 @@
     message = null;
   }
 
+  /** The profiles of the list, and the ones given a button of another: what each had unsaved before, to discard it. */
+  let listed = $state<{ number: number; name: string }[]>([]);
+  let shared = $state<Record<number, ProfileSettings | null>>({});
+  const sharing = $derived(Object.keys(shared).length > 0);
+  const settingsOf = (n: number) => drafts[n] ?? mouse!.profiles.find((p) => p.number === n)!.settings;
+  const others = $derived(listed.filter((p) => p.number !== selected && mouse?.profiles.some((q) => q.number === p.number))
+    .map((p) => ({ ...p, settings: settingsOf(p.number) })));
+
+  function share(numbers: number[], layer: "buttons" | "gshift_buttons", button: number, action: ButtonAction) {
+    for (const n of numbers) {
+      if (!(n in shared)) shared[n] = drafts[n] ? clone(drafts[n]) : null;
+      const next = clone(settingsOf(n));
+      next[layer][button] = clone(action);
+      drafts[n] = next;
+    }
+    const names = numbers.map((n) => listed.find((p) => p.number === n)!.name).join(", ");
+    message = t("mouse.menu.shared", { button: `G${button + 1}`, profiles: names });
+  }
+
   const isUnsaved = (n: number) => (n === selected ? dirty : !!drafts[n]);
 
   function save() {
@@ -299,20 +342,42 @@
   async function saveNow() {
     if (!draft) return;
     previewEpoch++;
-    const settings = clone(draft);
-    const next = await run(t("mouse.page.saving", { n: selected }), () => api.saveProfile(selected, settings));
-    if (next) {
+    const writes: [number, ProfileSettings][] = Object.keys(shared).map((n) => [Number(n), clone(drafts[Number(n)])]);
+    if (dirty) writes.unshift([selected, clone(draft)]);
+    const saved: string[] = [];
+    stopBatch();
+    const epoch = saveEpoch;
+    for (const [n, settings] of writes) {
+      const next = await run(t("mouse.page.saving", { n }), () => api.saveProfile(n, settings));
+      // What is left stays unsaved, to try it again.
+      if (!next || epoch !== saveEpoch) return;
       previewing = false;
+      if (n !== selected) {
+        delete drafts[n];
+        delete shared[n];
+      }
       adopt(next);
-      message = t("mouse.page.saved", { n: selected });
-      askToKeep();
+      saved.push(t("mouse.page.saved", { n }));
+      message = saved.join(" ");
+      // Only the last save can be undone: each one is kept before the next.
+      if (info?.experimental) {
+        saveRest = writes.length > 1;
+        break;
+      }
     }
+    askToKeep();
   }
 
   async function discard() {
     // The page goes back at once, whatever the mouse answers.
+    stopBatch();
     previewEpoch++;
     draft = clone(savedSettings!);
+    for (const n of Object.keys(shared).map(Number)) {
+      if (shared[n]) drafts[n] = shared[n];
+      else delete drafts[n];
+    }
+    shared = {};
     await revertPreview();
   }
 
@@ -321,6 +386,7 @@
   }
 
   async function factoryNow() {
+    stopBatch();
     previewEpoch++;
     const next = await run(t("mouse.page.restoring", { n: selected }), () => api.restoreFactory(selected));
     if (next) {
@@ -334,6 +400,7 @@
   let showBackups = $state(false);
 
   async function restoreBackup(id: string) {
+    stopBatch();
     previewEpoch++;
     busy = t("mouse.page.restoringBackup");
     error = message = null;
@@ -423,7 +490,7 @@
   {#if info && mouse}
     {#if draft}
       <MouseProfiles {deviceKey} profiles={mouse.profiles} active={mouse.active_profile} {selected} unsaved={isUnsaved}
-        disabled={!!busy} onselect={selectProfile} opened={openedApp} {onapps} />
+        disabled={!!busy} onselect={selectProfile} opened={openedApp} bind:listed {onapps} />
     {/if}
     <div class="telemetry" aria-label={t("mouse.page.liveState")}>
       {#if battery}
@@ -624,7 +691,7 @@
       <fieldset disabled={!editable}>{@render dpi()}</fieldset>
     {:else}
       <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
-        activeProfile={selected === mouse.active_profile} macroSpace={mouse.macro_space} readOnly={!editable} children={{ buttons: undefined, lighting }[at]} />
+        activeProfile={selected === mouse.active_profile} macroSpace={mouse.macro_space} readOnly={!editable} saved={savedSettings} {others} onshare={share} children={{ buttons: undefined, lighting }[at]} />
     {/if}
   </Rail>
 
@@ -637,11 +704,11 @@
       <span class="saved small" role="status">{message}</span>
     {:else if leftClickMissing}
       <span class="warn small">{t("mouse.page.leftMissing")}</span>
-    {:else if dirty}
+    {:else if dirty || sharing}
       <span class="unsaved">{t("mouse.page.unsaved")}</span>
     {/if}
-    <button disabled={!dirty || !!busy} onclick={discard}>{t("mouse.page.discard")}</button>
-    <button class="primary" disabled={!dirty || !!busy || leftClickMissing || !writable} onclick={save}
+    <button disabled={!(dirty || sharing) || !!busy} onclick={discard}>{t("mouse.page.discard")}</button>
+    <button class="primary" disabled={!(dirty || sharing) || !!busy || leftClickMissing || !writable} onclick={save}
       title={t("mouse.page.saveTitle")}>
       {t("mouse.page.saveToMouse")}
     </button>
