@@ -214,7 +214,7 @@ Not on the list? Open a [device request](https://github.com/hex-dump/perihub/iss
 
 ### Everything else
 
-- **App profiles**: while a game or an app is in focus, PeriHub can switch the keyboard lighting and the mouse profile, and switch back afterwards. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME (Wayland and X11; GNOME 45 or newer, through a small GNOME Shell extension that the App profiles page helps you install). PeriHub only reads the app's identifier (the executable name or window class), never window titles or contents.
+- **App profiles**: while a game or an app is in focus, PeriHub can switch the keyboard lighting and the mouse profile, and switch back afterwards. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME (Wayland and X11; GNOME 45 or newer, through a small GNOME Shell extension that the App profiles page helps you install). PeriHub only reads the app's identifier (the executable name or window class), never window titles or contents. To list what you can choose, it reads the launchers' own files and, on Windows, the Start menu and the games Windows has recognized; the list stays on your computer, and only the apps you choose are saved.
 - **Backups**: before saving a Logitech onboard profile, PeriHub backs it up, and **Backups…** puts it back.
 - **Updates in one click** on Windows, signed, and only when you choose.
 

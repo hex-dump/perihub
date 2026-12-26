@@ -100,9 +100,11 @@ export interface ProfilesInfo {
   presets: string[];
 }
 
+export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
+
 export interface InstalledGame {
   name: string;
-  /** "Steam", "Epic", "Lutris" or "Heroic". */
+  /** "Steam", "Epic", "Lutris" or "Heroic"; empty when no launcher lists it. */
   launcher: string;
   /** Executable name on Windows, window class on Linux. */
   app: string;
@@ -110,6 +112,9 @@ export interface InstalledGame {
   certain: boolean;
   /** Why it is not certain. */
   note: string | null;
+  kind: AppKind;
+  /** The program's file, when it is known: two programs may share the name in `app`. */
+  exe: string | null;
 }
 
 export type GsiGame = "cs2" | "dota2";
@@ -1638,7 +1643,9 @@ export const api = {
   setProfiles: (profiles: AppProfiles) =>
     invoke<void>("profiles_set", { profiles }),
   /** Games installed through Steam, the Epic Games Launcher, Lutris and Heroic (reads their files only). */
-  installedGames: () => invoke<InstalledGame[]>("games_installed"),
+  installedApps: () => invoke<InstalledGame[]>("apps_installed"),
+  /** The icon of each of these apps as a data: address; an app without one is left out. */
+  appIcons: (apps: string[]) => invoke<Record<string, string>>("app_icons", { apps }),
   /** Runs the step a "setup" FocusSupport offers; resolves with what to tell the user. */
   setupFocus: () => invoke<string>("profiles_setup_focus"),
   onFocus: (handler: (app: string | null) => void): Promise<UnlistenFn> =>
