@@ -403,7 +403,9 @@ HARPOON, DARK CORE RGB PRO and IRONCLAW receivers; not yet the Slipstream V2). T
   button, and leaves the game mode button dark: the longer data that lights it hung a keyboard in another project's test.
   In the first test on a real unit (Linux, `test/k70-pro-tkl-508@4843e33`), the colour change and restore worked and the
   game mode knob stayed dark, **but the volume knob and the two buttons beside it did not respond while software lighting
-  was active**; normal typing and staying lit past one minute are not yet confirmed, so it stays experimental.
+  was active**; in a follow-up comment (2026-12-26), the tester confirmed that normal typing continued to work and the
+  lighting stayed on for more than a minute after confirmation, and it stays experimental because of the volume knob and
+  the two buttons beside it.
 - **K60 RGB PRO TKL** (`1b1c:1bc7`, and the white one `1bed`): 👁 read-only, from the lists of OpenRGB and ckb-next. Its
   lighting stays closed until a tester confirms a keyboard of this generation.
 - With more than one device on the same receiver, PeriHub shows the first one only, for now.
