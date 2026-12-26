@@ -97,7 +97,7 @@ pub fn family(protocol: &Protocol) -> Option<&'static str> {
         Protocol::Wraith(_) => "wraith",
         Protocol::Sinowealth(_) => "glorious",
         Protocol::SinowealthReceiver => "sinowealth",
-        Protocol::SinowealthKeyboard => "sinowealth-keyboard",
+        Protocol::SinowealthKeyboard | Protocol::SinowealthKeyboard10c => "sinowealth-keyboard",
         // Apart: a keyboard that is only read is not confirmed like one whose lighting is sent (tools/triage.py).
         Protocol::CorsairLegacy(params) if params.read_only => "k70-rgb-mk2",
         Protocol::CorsairLegacy(_) => "k55-rgb",

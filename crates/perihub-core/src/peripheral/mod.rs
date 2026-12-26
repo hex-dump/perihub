@@ -34,6 +34,7 @@ pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
 pub mod sinowealth_keyboard;
+pub mod sinowealth_keyboard_10c;
 pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
@@ -105,6 +106,7 @@ pub enum Protocol {
     Sinowealth(sinowealth::Params),
     SinowealthReceiver,
     SinowealthKeyboard,
+    SinowealthKeyboard10c,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -139,6 +141,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(sinowealth::MODELS)
         .chain(sinowealth_receiver::MODELS)
         .chain(sinowealth_keyboard::MODELS)
+        .chain(sinowealth_keyboard_10c::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -175,6 +178,7 @@ pub fn opened_on_linux(model: &Model) -> bool {
         | Protocol::LogitechG213
         | Protocol::LogitechProKda(_)
         | Protocol::SinowealthKeyboard
+        | Protocol::SinowealthKeyboard10c
         | Protocol::SinowealthReceiver
         | Protocol::Mchose
         | Protocol::AttackShark => false,

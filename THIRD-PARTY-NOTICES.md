@@ -699,7 +699,9 @@ was copied.
   `docs/protocols/keyboard-layouts.md`), and the Logitech G213's USB id, the collection that takes its lighting commands,
   its five lighting areas, the bytes of its lighting commands and that its answer is read after each (see
   `docs/protocols/logitech-g213.md`), and that the Logitech G815's HID++ collections are on interface 1, usage page
-  `ff43`, usages `0602` (20-byte reports) and `0604` (64-byte reports) (see `docs/protocols/logitech-usb-hidpp.md`).
+  `ff43`, usages `0602` (20-byte reports) and `0604` (64-byte reports) (see `docs/protocols/logitech-usb-hidpp.md`),
+  and, commit `be4e3c0`, the SinoWealth `258a:010c` 520-byte feature report `0x06`, identification command, model ID byte
+  table and unimplemented streaming direct lighting format (see `docs/protocols/sinowealth-keyboard-10c.md`).
 - [g810-led](https://github.com/MatMoul/g810-led) (GPL-3.0), commit efa3c35: the same lighting commands as sent to the
   Logitech G213 (`src/classes/Keyboard.cpp`, `Keyboard.h`): the numbers of the effect groups and of the wave variants,
   that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`);

@@ -372,29 +372,29 @@ fn sibling_collections(
     opened
 }
 
-/// Opens the collection of a SinoWealth keyboard that declares its lighting report: five of them have the same usage
+/// Opens the collection of a SinoWealth keyboard that declares its vendor report: several of them have the same usage
 /// page and usage on Windows. If none does, the first one is opened: the driver sees it in its descriptor, asks the
 /// keyboard for nothing and says so.
 fn open_sinowealth_keyboard(
     api: &HidApi,
     devices: &[DeviceInfo],
     device: &DeviceInfo,
+    match_descriptor: fn(&[u8]) -> bool,
 ) -> Result<Box<dyn peripheral::Hid>> {
     let first = device.open_device(api)?;
     #[cfg(not(windows))]
     {
-        let _ = devices;
+        let _ = (devices, match_descriptor);
         Ok(Box::new(first))
     }
     #[cfg(windows)]
     {
         let mut opened = sibling_collections(api, devices, device, first);
         let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
-        let lighting = opened.iter().position(|dev| {
-            dev.get_report_descriptor(&mut buf)
-                .is_ok_and(|n| peripheral::sinowealth_keyboard::has_lighting_report(&buf[..n.min(buf.len())]))
+        let matched = opened.iter().position(|dev| {
+            dev.get_report_descriptor(&mut buf).is_ok_and(|n| match_descriptor(&buf[..n.min(buf.len())]))
         });
-        Ok(Box::new(opened.swap_remove(lighting.unwrap_or(0))))
+        Ok(Box::new(opened.swap_remove(matched.unwrap_or(0))))
     }
 }
 
@@ -2583,7 +2583,10 @@ impl Manager {
                 open_sinowealth(api, &devices, &device, config)
                     .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
             } else if matches!(model.protocol, Protocol::SinowealthKeyboard) {
-                open_sinowealth_keyboard(api, &devices, &device)
+                open_sinowealth_keyboard(api, &devices, &device, peripheral::sinowealth_keyboard::has_lighting_report)
+                    .and_then(|dev| PeripheralTask::open(dev, None, model, who, changes))
+            } else if matches!(model.protocol, Protocol::SinowealthKeyboard10c) {
+                open_sinowealth_keyboard(api, &devices, &device, peripheral::sinowealth_keyboard_10c::has_vendor_report)
                     .and_then(|dev| PeripheralTask::open(dev, None, model, who, changes))
             } else {
                 let short = match model.protocol {
