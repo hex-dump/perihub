@@ -534,3 +534,38 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).get(
     host: { look, power: "full", idle_events: 0, active_events: 0, retaken: 0, shown: 1, resets: 0 }, gave_back: null, saved_look: look,
     host_log: null, drive_at_start: false, waiting: null, retaken: 0, shown: 1, resets: 0 };
 }
+
+// ?mouse=g502x (&profiles=1 | 3): a G502 X Wireless whose active profile is a game, for the drawing of the mouse page.
+{
+  const query = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
+  // ?id=c094&model=G%20Pro&buttons=5: another Logitech mouse, for its drawing.
+  if (query.get("id")) {
+    Object.assign(mouse, { product_id: parseInt(query.get("id")!, 16), model: query.get("model") ?? "Mouse", led_zones: [] });
+    for (const p of profiles) p.settings.buttons.length = p.settings.gshift_buttons.length = Number(query.get("buttons") ?? 11);
+  }
+  if (query.get("mouse") === "g502x") {
+    Object.assign(mouse, { product_id: 0xc098, model: "G502 X Wireless", receiver: true, led_zones: [], firmware: [{ kind: 0, name: "MPM", version: "30.00.0014" }] });
+    const click = (button: number) => ({ type: "mouse", button });
+    const key = (key: number, modifiers = 0) => ({ type: "key", key, modifiers });
+    const fn = (name: string) => ({ type: "special", function: name });
+    const off = { type: "disabled" };
+    const make = (number: number, dpi: number[], back: unknown, sniper: unknown, forward: unknown, dpiUp: unknown, dpiDown: unknown) => ({
+      number, enabled: true,
+      settings: { ...JSON.parse(JSON.stringify(first)), leds: [], dpi_levels: dpi, default_dpi_index: 2, shift_dpi_index: 0,
+        buttons: [click(1), click(2), click(3), back, sniper, forward, fn("tilt_left"), fn("tilt_right"), fn("profile_cycle"), dpiUp, dpiDown] },
+    });
+    const all = [
+      make(1, [700, 1100, 1250, 1850, 2400], key(27, 1), key(6, 1), key(25, 1), key(40), key(4, 1)),
+      make(2, [800, 1100, 1250, 1650, 2300], click(4), key(15), key(14), off, off),
+      make(3, [800, 1100, 1250, 1500, 2050], key(6), key(28), key(9), off, off),
+    ].slice(0, Number(query.get("profiles") ?? 3)) as unknown as MouseProfile[];
+    const active = Math.min(2, all.length);
+    Object.assign(mouseState, { profiles: all, active_profile: active, active_dpi_index: 2, current_dpi: 1250 });
+    Object.assign(live, { active_profile: active, active_dpi_index: 2, current_dpi: 1250, battery: { percent: 78, estimated: false, state: "discharging" } });
+    mouse.onboard.profile_count = all.length;
+    if (query.get("state") === "experimental") Object.assign(mouse, { verified: false, experimental: true });
+    if (query.get("state") === "readonly") Object.assign(mouse, { verified: false, writable: false, writable_format: false });
+    answers.mouse_save_profile = mouseState;
+    localStorage.setItem("perihub.profileNames", JSON.stringify({ "046d:c098": { 1: "Desktop", 2: "Rainbow Six Siege", 3: "Marvel Rivals" } }));
+  }
+}

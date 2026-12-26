@@ -307,11 +307,11 @@ function g502ButtonNames(): string[] {
 }
 
 /**
- * The G502 X PLUS's buttons in the order of its profile slots, which is not the G502 HERO's: its factory profile has
+ * The buttons of the G502 X PLUS and G502 X LIGHTSPEED in the order of their profile slots, which is not the G502 HERO's: its factory profile has
  * DPI Shift before forward, tilt left before tilt right and both before the DPI buttons. A tester pressed 5, 9, 10 and
  * 11 (issue #490).
  */
-function g502XPlusButtonNames(): string[] {
+function g502XButtonNames(): string[] {
   return [
     t("mouse.click.left"),
     t("mouse.click.right"),
@@ -329,8 +329,8 @@ function g502XPlusButtonNames(): string[] {
 
 /** Labels of the models that have a list; the other models get generic names. */
 function modelButtonNames(productId: number): string[] | undefined {
+  if (productId === G502_X_PLUS || productId === G502_X_WIRELESS) return g502XButtonNames();
   if (isG502(productId)) return g502ButtonNames();
-  if (productId === G502_X_PLUS) return g502XPlusButtonNames();
   if (productId === G604) return g604ButtonNames();
   return undefined;
 }

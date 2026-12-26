@@ -579,94 +579,59 @@
 {/if}
 
 {#if info && mouse && draft}
-  <div class="profiles">
+  <div class="profiles" role="group" aria-label={t("mouse.page.profilesLabel")}>
     {#each mouse.profiles as profile (profile.number)}
       {@const active = profile.number === mouse.active_profile}
       {@const customName = profileName(deviceKey, profile.number)}
-      <div class="profile" class:selected={profile.number === selected} class:disabled={!profile.enabled}>
-        <button class="pick" aria-pressed={profile.number === selected} onclick={() => selectProfile(profile.number)} disabled={!!busy}
-          title={profile.number === selected ? t("mouse.page.shownBelow") : t("mouse.page.showEdit")}>
-          <span class="title">
-            <strong>{t("mouse.page.profileN", { n: profile.number })}</strong>
-            {#if active}<Status kind="ok" label={t("mouse.page.active")} title={t("mouse.page.activeTitle")} />{/if}
-          </span>
-          {#if customName}
-            <span class="custom-name" title={customName}>{customName}</span>
-          {/if}
-          <span class="specs">{t("mouse.page.dpiLevels", { levels: profile.settings.dpi_levels.join(" / ") })}</span>
-          <span class="specs">{profile.settings.report_rate_hz ? `${profile.settings.report_rate_hz} Hz` : reportRateLabel(profile.settings.report_rate_ms)}</span>
+      <button class="profile" class:selected={profile.number === selected} class:active class:disabled={!profile.enabled}
+        aria-pressed={profile.number === selected} onclick={() => selectProfile(profile.number)} disabled={!!busy}>
+        <strong title={customName}>{customName || t("mouse.page.profileN", { n: profile.number })}</strong>
+        <span class="marks">
+          {#if active}<Status kind="ok" label={t("mouse.page.onMouse")} title={t("mouse.page.activeTitle")} />{/if}
+          {#if editable && profile.number === selected}<span class="editing">
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 13l.7-3L10.500 3.200l2.300 2.300L6 12.300z" /></svg>{t("mouse.page.editing")}</span>{/if}
           {#if drafts[profile.number]}<span class="unsaved">{t("mouse.page.unsaved")}</span>{/if}
-        </button>
-        <div class="actions">
-          <label class="row enabled" title={t("mouse.page.enabledTitle")}>
-            <input
-              type="checkbox"
-              checked={profile.enabled}
-              disabled={!!busy || !writable || !info.verified || info.experimental || overBluetooth}
-              title={!info.verified
-                ? t("mouse.page.needsFormat")
-                : info.experimental || overBluetooth
-                  ? t("mouse.page.needsCable")
-                  : undefined}
-              onchange={(e) => toggleEnabled(profile.number, e.target as HTMLInputElement)}
-            />
-            {t("mouse.page.enabled")}
-          </label>
-          {#if !active}
-            <button class="tiny" disabled={!!busy || !profile.enabled || !editable} onclick={() => activate(profile.number)}>
-              {t("mouse.page.makeActive")}
-            </button>
-          {/if}
-        </div>
-      </div>
+        </span>
+      </button>
     {/each}
   </div>
 
-  <div class="profile-label-bar">
-    <label class="profile-label-field" for="profile-custom-name">
-      <span>{t("mouse.page.nameFor", { n: selected })}</span>
-      <input
-        id="profile-custom-name"
-        type="text"
-        aria-label={t("mouse.page.nameAria", { n: selected })}
-        placeholder={t("mouse.page.namePlaceholder")}
-        maxlength={MAX_PROFILE_NAME_LENGTH}
-        value={selectedCustomName}
-        disabled={!!busy}
-        oninput={(e) => setProfileName(deviceKey, selected, (e.target as HTMLInputElement).value)}
-      />
+  {@const current = mouse.profiles.find((p) => p.number === selected)!}
+  <div class="profile-bar">
+    <input id="profile-custom-name" type="text" aria-label={t("mouse.page.nameAria", { n: selected })} title={t("mouse.page.nameNote")}
+      placeholder={t("mouse.page.profileN", { n: selected })} maxlength={MAX_PROFILE_NAME_LENGTH} value={selectedCustomName} disabled={!!busy}
+      oninput={(e) => setProfileName(deviceKey, selected, (e.target as HTMLInputElement).value)} />
+    <label class="row enabled" title={t("mouse.page.enabledTitle")}>
+      <input type="checkbox" checked={current.enabled} disabled={!!busy || !writable || !info.verified || info.experimental || overBluetooth}
+        title={!info.verified ? t("mouse.page.needsFormat") : info.experimental || overBluetooth ? t("mouse.page.needsCable") : undefined}
+        onchange={(e) => toggleEnabled(selected, e.target as HTMLInputElement)} />
+      {t("mouse.page.enabled")}
     </label>
-    {#if selectedCustomName}
-      <button class="tiny ghost" disabled={!!busy} onclick={() => setProfileName(deviceKey, selected, "")}>{t("mouse.page.clear")}</button>
+    <div class="grow"></div>
+    {#if selected !== mouse.active_profile}
+      <button disabled={!!busy || !current.enabled || !editable} onclick={() => activate(selected)}>{t("mouse.page.makeActive")}</button>
     {/if}
-    <span class="small muted">{t("mouse.page.nameNote")}</span>
   </div>
 
   {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
   <div class="mouse-workspace">
-    <div class="workspace-col">
-      <fieldset disabled={!editable}>
+    <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
+      macroSpace={mouse.macro_space} readOnly={!editable}>
+      {#key previewEpoch + ":" + selected}
+        <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
+          activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null}
+          savedRateMs={current.settings.report_rate_ms ?? null} />
+      {/key}
+    </MouseButtons>
+    {#if hasLights}
+      <fieldset class="sub-pane" disabled={!editable}>
+        <h2 class="pane-heading">{t("mouse.page.lighting")}</h2>
         {#key previewEpoch}
-          <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
-            activeLevel={selected === mouse.active_profile ? mouse.active_dpi_index : null}
-            savedRateMs={mouse.profiles.find((p) => p.number === selected)?.settings.report_rate_ms ?? null} />
+          <MouseLighting {info} bind:settings={draft} onpreview={() => (previewing = true)} />
         {/key}
-        {#if hasLights}
-          <div class="sub-pane">
-            <h2 class="pane-heading">{t("mouse.page.lighting")}</h2>
-            {#key previewEpoch}
-              <MouseLighting {info} bind:settings={draft} onpreview={() => (previewing = true)} />
-            {/key}
-          </div>
-        {/if}
       </fieldset>
-    </div>
-    <div class="workspace-col">
-      <h2 class="pane-heading">{t("mouse.page.buttons")}</h2>
-      <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
-        macroSpace={mouse.macro_space} readOnly={!editable} />
-    </div>
+    {/if}
   </div>
 
   <ActionBar>
@@ -715,145 +680,33 @@
     gap: 4px;
   }
 
-  .profiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
+  .profiles { display: flex; gap: 6px; }
 
   .profile {
+    flex: 1 1 0;
     min-width: 0;
-    overflow-wrap: anywhere;
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 13px 15px;
-    background: var(--panel);
-  }
-
-  @supports (grid-template-rows: subgrid) {
-    .profile {
-      display: grid;
-      grid-row: span 2;
-      grid-template-rows: subgrid;
-    }
-    .pick { align-self: start; }
-    .actions { align-self: start; }
-  }
-
-  .profile.selected {
-    background: var(--selection);
-    box-shadow: inset 0 2px var(--accent);
-  }
-
-  .profile.selected strong {
-    color: var(--accent-2);
-  }
-
-  .profile.disabled .pick {
-    opacity: 0.5;
-  }
-
-  .pick {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 3px;
-    background: transparent;
-    border: none;
-    padding: 0;
+    gap: 2px 12px;
+    padding: 10px 12px;
     text-align: left;
-    font-weight: 400;
+    background: var(--panel);
+    border-color: var(--line);
+    border-radius: var(--radius);
   }
 
-  .pick:hover:not(:disabled) {
-    background: transparent;
-  }
+  .profile strong { max-width: 100%; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile.active { box-shadow: inset 0 -3px var(--ok); }
+  .profile.selected { background: var(--selection); border-color: var(--accent); }
+  .profile.disabled strong { color: var(--faint); }
+  .marks { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+  .editing { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-2); }
+  .editing path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px 6px;
-    margin-bottom: 1px;
-  }
-
-  .title strong {
-    font-size: 16px;
-    letter-spacing: -.025em;
-  }
-
-  .custom-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .specs {
-    text-wrap: balance;
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding-top: 4px;
-  }
-
-  .enabled { min-height: 27px; }
-
-  .actions button {
-    background: transparent;
-    padding: 4px 7px;
-    font-size: 12px;
-  }
-
-  .profile-label-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-    padding: 12px 0;
-    margin-bottom: 8px;
-  }
-
-  .profile-label-field {
-    max-width: 100%;
-    flex-wrap: wrap;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text);
-  }
-
-  .profile-label-field input {
-    width: min(160px, 100%);
-    padding: 5px 10px;
-    font-size: 13px;
-  }
-
-  .tiny {
-    padding: 3px 10px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
+  .profile-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0; }
+  .profile-bar input[type="text"] { width: 200px; }
 
   .enabled {
     gap: 6px;
@@ -865,21 +718,7 @@
     margin-bottom: 14px;
   }
 
-  .mouse-workspace {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-    gap: 24px 32px;
-    align-items: start;
-    padding: 20px 0 28px;
-    flex: 1 0 auto;
-  }
-
-  .workspace-col {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
+  .mouse-workspace { padding: 8px 0 16px; flex: 1 0 auto; }
 
   .sub-pane {
     padding-top: 20px;
@@ -926,11 +765,4 @@
     flex-wrap: wrap;
   }
 
-  @media (max-height: 760px), (max-width: 1200px) {
-    .profiles { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); }
-    .profile { padding: 8px; gap: 6px; }
-    .actions { padding-top: 6px; }
-    .title strong { font-size: 14px; }
-    .profile-label-bar { margin-bottom: 0; }
-  }
 </style>
