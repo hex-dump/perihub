@@ -505,11 +505,9 @@ class SiteBuildPhase5Test(unittest.TestCase):
     def test_support_section_and_footer_links(self) -> None:
         index_html = (ROOT / "site" / "index.html").read_text()
         support = index_html.split('<section id="support"')[1].split("</section>")[0]
-        self.assertIn(
-            "I use Claude Code to develop PeriHub. My subscription costs €23 a month. "
-            "If PeriHub helped you, you can contribute once or monthly from €1. Every feature stays free.",
-            support,
-        )
+        self.assertIn('<p class="lead">If PeriHub helps you, you can support my work.</p>', support)
+        self.assertNotIn("Claude", support)
+        self.assertNotIn("€", support)
         self.assertNotIn("support-card", support)
         self.assertNotIn("<progress", support)
         self.assertNotIn('role="progressbar"', support)
@@ -535,19 +533,27 @@ class SiteBuildPhase5Test(unittest.TestCase):
         source = (ROOT / "site" / "field-reports.html").read_text()
         contribute = source.split('<section id="contribute">')[1].split("</section>")[0]
         self.assertIn(
-            'If PeriHub helped you, you can <a href="https://buymeacoffee.com/hexdump1">'
-            "support the €23 monthly Claude Code subscription</a>.",
+            'If PeriHub helps you, you can <a href="https://buymeacoffee.com/hexdump1">support my work</a>.',
             contribute,
         )
-        for code, expected_cost in (("de", "23 €"), ("pl", "23 €")):
+        self.assertNotIn("Claude", contribute)
+        self.assertNotIn("€", contribute)
+        for code, expected_prefix, expected_link in (
+            ("de", "Wenn dir PeriHub hilft, kannst du ", "meine Arbeit unterstützen"),
+            ("pl", "Jeśli PeriHub Ci pomaga, możesz ", "wesprzeć moją pracę"),
+        ):
             tr = self.build.load_language(code)
             rendered, missing, _ = self.build.translate_page(source, tr, set(), "")
             self.assertEqual(missing, [], f"field-reports.html missing translation in {code}")
             loc_contribute = rendered.split('<section id="contribute">')[1].split("</section>")[0]
-            m = re.search(r'<a href="https://buymeacoffee\.com/hexdump1">(.*?)</a>', loc_contribute)
-            self.assertIsNotNone(m, f"field-reports.html missing buymeacoffee link in {code}")
-            self.assertIn(expected_cost, m.group(1), f"field-reports.html missing cost in {code}")
-            self.assertNotIn("support the €23 monthly Claude Code subscription", loc_contribute)
+            self.assertIn(
+                f'{expected_prefix}<a href="https://buymeacoffee.com/hexdump1">{expected_link}</a>.',
+                loc_contribute,
+                f"field-reports.html missing localized support note in {code}",
+            )
+            self.assertNotIn("support my work", loc_contribute)
+            self.assertNotIn("Claude", loc_contribute)
+            self.assertNotIn("€", loc_contribute)
 
     def test_full_site_build(self) -> None:
         if not (ROOT / "docs" / "social-preview.png").is_file() or not (ROOT / "docs" / "screenshots").is_dir():
