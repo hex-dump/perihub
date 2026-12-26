@@ -6,16 +6,18 @@
 //! detection reports: the executable name on Windows, the window class on Linux. A game's window
 //! class cannot be known without running it, so each game says whether the id is certain.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::apps::AppKind;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledGame {
     pub name: String,
-    /// "Steam", "Epic", "Lutris" or "Heroic".
+    /// "Steam", "Epic", "Lutris" or "Heroic"; empty when no launcher lists it.
     pub launcher: String,
     /// What to put in the rule: the executable name (Windows) or the window class (Linux).
     pub app: String,
@@ -23,6 +25,11 @@ pub struct InstalledGame {
     pub certain: bool,
     /// Why the id is not certain, in plain words.
     pub note: Option<String>,
+    pub kind: AppKind,
+    /// The program's file, when it is known: its icon is read from it.
+    pub exe: Option<PathBuf>,
+    /// The game's own folder on Windows: any program inside it is the game.
+    pub folder: Option<PathBuf>,
 }
 
 /// Where to look. Separate from the real folders so the tests can use a fake home.
@@ -128,6 +135,29 @@ pub fn steam_libraries() -> Vec<PathBuf> {
     steam_library_dirs(&real_places())
 }
 
+/// The small square picture Steam keeps of a game: <id>/<hash>.jpg, or <id>_icon.jpg in an older Steam.
+pub(crate) fn steam_icon(appid: &str) -> Option<Vec<u8>> {
+    steam_icon_in(&real_places(), appid)
+}
+
+fn steam_icon_in(places: &Places, appid: &str) -> Option<Vec<u8>> {
+    if appid.is_empty() || !appid.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let is_hash = |p: &Path| {
+        p.extension().is_some_and(|e| e == "jpg")
+            && p.file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    steam_roots(places).into_iter().find_map(|root| {
+        let cache = root.join("appcache/librarycache");
+        let pictures = fs::read_dir(cache.join(appid)).into_iter().flatten().flatten().map(|e| e.path());
+        let icon = pictures.into_iter().find(|p| is_hash(p));
+        fs::read(icon.unwrap_or_else(|| cache.join(format!("{appid}_icon.jpg")))).ok()
+    })
+}
+
 fn steam(places: &Places) -> Vec<InstalledGame> {
     let libraries = steam_library_dirs(places);
 
@@ -180,18 +210,24 @@ fn steam_linux(name: &str, appid: &str, steamapps: &Path) -> InstalledGame {
              start it and check \"App in focus\"."
                 .into()
         }),
+        kind: AppKind::Game,
+        exe: None,
+        folder: None,
     }
 }
 
 /// On Windows the manifest does not name the executable: take it from the game's folder.
 fn steam_windows(name: &str, folder: &Path) -> Option<InstalledGame> {
-    let (app, certain) = game_exe(folder)?;
+    let (exe, certain) = game_exe(folder)?;
     Some(InstalledGame {
         name: name.to_string(),
         launcher: "Steam".into(),
-        app,
+        app: exe.file_name()?.to_string_lossy().into_owned(),
         certain,
         note: (!certain).then(|| "Several programs in the game's folder: this is the biggest one.".into()),
+        kind: AppKind::Game,
+        exe: Some(exe),
+        folder: Some(folder.to_path_buf()),
     })
 }
 
@@ -223,50 +259,57 @@ const NOT_THE_GAME: [&str; 19] = [
 const NOT_GAME_FOLDERS: [&str; 5] = ["redist", "directx", "dotnet", "installer", "prereq"];
 
 /// How deep below the game's folder to look: Unreal games keep the real program in
-/// <Name>/Binaries/Win64.
-const EXE_DEPTH: usize = 3;
+/// <Name>/Binaries/Win64, and some put all of it one folder deeper.
+const EXE_DEPTH: usize = 4;
 
-/// Every program of a game's folder that may be the game: (size, file name, is an Unreal
-/// "-Win64-Shipping" program). The game's folder is searched down to [`EXE_DEPTH`] levels.
-fn exes_in(folder: &Path) -> Vec<(u64, String, bool)> {
-    fn walk(dir: &Path, depth: usize, out: &mut Vec<(u64, String, bool)>, budget: &mut usize) {
-        let Ok(entries) = fs::read_dir(dir) else { return };
+/// Every program of a game's folder that may be the game: (size, file, is an Unreal
+/// "-Win64-Shipping" program). The game's folder is searched down to [`EXE_DEPTH`] levels, the nearest first, so
+/// that a big folder deep down never uses up the budget before the programs above it are seen.
+fn exes_in(folder: &Path) -> Vec<(u64, PathBuf, bool)> {
+    let mut out = Vec::new();
+    let mut budget = 20_000;
+    let mut folders = VecDeque::from([(folder.to_path_buf(), 0)]);
+    while let Some((dir, depth)) = folders.pop_front() {
+        let Ok(entries) = fs::read_dir(dir) else { continue };
         let mut entries: Vec<_> = entries.flatten().collect();
         entries.sort_by_key(|e| e.file_name());
         for e in entries {
-            if *budget == 0 {
-                return;
+            if budget == 0 {
+                return out;
             }
-            *budget -= 1;
-            let file = e.file_name().to_string_lossy().into_owned();
-            let lower = file.to_lowercase();
+            budget -= 1;
+            let lower = e.file_name().to_string_lossy().to_lowercase();
             let Ok(kind) = e.file_type() else { continue };
             if kind.is_dir() {
                 if depth < EXE_DEPTH && !NOT_GAME_FOLDERS.iter().any(|s| lower.contains(s)) {
-                    walk(&e.path(), depth + 1, out, budget);
+                    folders.push_back((e.path(), depth + 1));
                 }
             } else if lower.ends_with(".exe") && !NOT_THE_GAME.iter().any(|s| lower.contains(s)) {
                 let shipping = lower.ends_with("-shipping.exe");
-                out.push((e.metadata().map(|m| m.len()).unwrap_or(0), file, shipping));
+                out.push((e.metadata().map(|m| m.len()).unwrap_or(0), e.path(), shipping));
             }
         }
     }
-    let mut out = Vec::new();
-    walk(folder, 0, &mut out, &mut 20_000);
     out
+}
+
+/// Whether this file (lowercase) is an uninstaller or another helper, by its name.
+#[cfg(any(windows, test))]
+pub(crate) fn not_the_program(file: &str) -> bool {
+    NOT_THE_GAME.iter().any(|s| file.contains(s))
 }
 
 /// The program of an installed game, from its folder, and whether it is the only candidate.
 /// Unreal games start from a small program in the folder that starts the real one in
 /// Binaries/Win64, which is the one with the window: that one is preferred.
-fn game_exe(folder: &Path) -> Option<(String, bool)> {
+fn game_exe(folder: &Path) -> Option<(PathBuf, bool)> {
     let mut exes = exes_in(folder);
     if exes.iter().any(|e| e.2) {
         exes.retain(|e| e.2);
     }
-    exes.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    exes.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.file_name().cmp(&b.1.file_name())));
     let mut seen = HashSet::new();
-    exes.retain(|e| seen.insert(e.1.to_lowercase()));
+    exes.retain(|e| seen.insert(e.1.file_name().map(|n| n.to_ascii_lowercase())));
     let certain = exes.len() == 1;
     exes.into_iter().next().map(|e| (e.1, certain))
 }
@@ -292,7 +335,11 @@ fn steam_registry() -> Vec<PathBuf> {
 
 /// A text value of the registry, or None when it is missing or not text.
 #[cfg(windows)]
-fn registry_string(root: windows_sys::Win32::System::Registry::HKEY, key: &str, value: &str) -> Option<String> {
+pub(crate) fn registry_string(
+    root: windows_sys::Win32::System::Registry::HKEY,
+    key: &str,
+    value: &str,
+) -> Option<String> {
     use windows_sys::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
     let (key, value) = (wide(key), wide(value));
@@ -332,6 +379,43 @@ fn registry_string(root: windows_sys::Win32::System::Registry::HKEY, key: &str, 
     }
 }
 
+/// The names of the keys inside a key of the registry; none when it is missing.
+#[cfg(windows)]
+pub(crate) fn registry_keys(root: windows_sys::Win32::System::Registry::HKEY, key: &str) -> Vec<String> {
+    use windows_sys::Win32::System::Registry::{KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW};
+    let key: Vec<u16> = key.encode_utf16().chain([0]).collect();
+    let mut open = std::ptr::null_mut();
+    let mut names = Vec::new();
+    // SAFETY: the key's name ends with a zero, the buffer is passed with its length (a key's name has 255 characters
+    // at most) and the key is closed before returning.
+    unsafe {
+        if RegOpenKeyExW(root, key.as_ptr(), 0, KEY_READ, &mut open) != 0 {
+            return names;
+        }
+        for index in 0.. {
+            let mut name = [0u16; 256];
+            let mut len = name.len() as u32;
+            let none = std::ptr::null_mut();
+            let status = RegEnumKeyExW(
+                open,
+                index,
+                name.as_mut_ptr(),
+                &mut len,
+                std::ptr::null(),
+                none,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            if status != 0 {
+                break;
+            }
+            names.push(String::from_utf16_lossy(&name[..len as usize]));
+        }
+        RegCloseKey(open);
+    }
+    names
+}
+
 // ---- Epic Games Launcher (Windows) ----
 
 /// The games of the Epic Games Launcher: it writes one JSON file per installed item in
@@ -365,24 +449,40 @@ fn parse_epic(v: &serde_json::Value) -> Option<InstalledGame> {
     let window = str_of(v, "MainWindowProcessName").and_then(file_name);
     let launch_name = window.clone().or(launch.clone())?;
     let mut app = launch_name;
+    let folder = str_of(v, "InstallLocation").map(PathBuf::from);
+    let mut exe = folder.as_ref().zip(str_of(v, "LaunchExecutable")).map(|(f, e)| f.join(e));
     let mut certain = true;
     let mut note = None;
     if window.is_none()
-        && let Some(folder) = str_of(v, "InstallLocation").map(PathBuf::from)
+        && let Some(folder) = &folder
     {
         // Unreal games start from a small program that starts the real one, which has the window.
-        let mut shipping: Vec<(u64, String, bool)> = exes_in(&folder).into_iter().filter(|e| e.2).collect();
+        let mut shipping: Vec<(u64, PathBuf, bool)> = exes_in(folder).into_iter().filter(|e| e.2).collect();
         shipping.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let already = shipping.iter().any(|e| e.1.eq_ignore_ascii_case(&app));
-        if !already && let Some(first) = shipping.first() {
-            app = first.1.clone();
+        let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned());
+        let already = shipping.iter().any(|e| name(&e.1).is_some_and(|n| n.eq_ignore_ascii_case(&app)));
+        if !already
+            && let Some(first) = shipping.first()
+            && let Some(first_name) = name(&first.1)
+        {
+            app = first_name;
+            exe = Some(first.1.clone());
             if shipping.len() > 1 {
                 certain = false;
                 note = Some("Several programs in the game's folder: this is the biggest one.".to_string());
             }
         }
     }
-    Some(InstalledGame { name: name.to_string(), launcher: "Epic".into(), app, certain, note })
+    Some(InstalledGame {
+        name: name.to_string(),
+        launcher: "Epic".into(),
+        app,
+        certain,
+        note,
+        kind: AppKind::Game,
+        exe,
+        folder,
+    })
 }
 
 // ---- Valve's text format (VDF / ACF) ----
@@ -581,6 +681,9 @@ fn parse_lutris(src: &str, file_stem: &str) -> Option<InstalledGame> {
         } else {
             "Native games choose their own window class: start the game and check \"App in focus\".".into()
         }),
+        kind: AppKind::Game,
+        exe: None,
+        folder: None,
     })
 }
 
@@ -647,7 +750,8 @@ fn heroic(places: &Places) -> Vec<InstalledGame> {
             && let Some(map) = v.as_object()
         {
             for (key, g) in map {
-                let exe = str_of(g, "executable").and_then(file_name);
+                let folder = Path::new(str_of(g, "install_path").unwrap_or_default());
+                let exe = str_of(g, "executable").map(|e| folder.join(e));
                 let title = str_of(g, "title").unwrap_or(key);
                 games.extend(heroic_game(places, title, exe, str_of(g, "platform")));
             }
@@ -673,7 +777,7 @@ fn heroic(places: &Places) -> Vec<InstalledGame> {
                     continue;
                 }
                 let install = g.get("install").unwrap_or(g);
-                let exe = str_of(install, "executable").and_then(file_name);
+                let exe = str_of(install, "executable").map(PathBuf::from);
                 let title = str_of(g, "title").or(str_of(g, "app_name")).unwrap_or_default();
                 games.extend(heroic_game(places, title, exe, str_of(install, "platform")));
             }
@@ -684,7 +788,7 @@ fn heroic(places: &Places) -> Vec<InstalledGame> {
     games
 }
 
-fn gog_executable(install: &Path) -> Option<String> {
+fn gog_executable(install: &Path) -> Option<PathBuf> {
     let mut infos: Vec<PathBuf> = fs::read_dir(install)
         .ok()?
         .flatten()
@@ -697,11 +801,11 @@ fn gog_executable(install: &Path) -> Option<String> {
     let info = read_json(infos.first()?)?;
     let tasks = info.get("playTasks")?.as_array()?;
     let task = tasks.iter().find(|t| t.get("isPrimary").and_then(|p| p.as_bool()) == Some(true)).or(tasks.first())?;
-    str_of(task, "path").and_then(file_name)
+    str_of(task, "path").map(|p| install.join(p))
 }
 
-fn heroic_game(places: &Places, title: &str, exe: Option<String>, platform: Option<&str>) -> Option<InstalledGame> {
-    let app = exe?;
+fn heroic_game(places: &Places, title: &str, exe: Option<PathBuf>, platform: Option<&str>) -> Option<InstalledGame> {
+    let app = file_name(&exe.as_ref()?.to_string_lossy())?;
     if title.is_empty() {
         return None;
     }
@@ -717,7 +821,16 @@ fn heroic_game(places: &Places, title: &str, exe: Option<String>, platform: Opti
             Some("Native games choose their own window class: start the game and check \"App in focus\".".to_string()),
         )
     };
-    Some(InstalledGame { name: title.to_string(), launcher: "Heroic".into(), app, certain, note })
+    Some(InstalledGame {
+        name: title.to_string(),
+        launcher: "Heroic".into(),
+        app,
+        certain,
+        note,
+        kind: AppKind::Game,
+        exe,
+        folder: None,
+    })
 }
 
 #[cfg(test)]
@@ -816,9 +929,26 @@ mod tests {
         let games = find(&places);
         assert_eq!(games.len(), 1);
         assert_eq!((games[0].app.as_str(), games[0].certain), ("eldenring.exe", true));
+        assert!(games[0].exe.as_ref().is_some_and(|e| e.is_file()), "{games:?}");
         put(game.join("launcher.exe"), "0123456789012345678");
         let games = find(&places);
         assert_eq!((games[0].app.as_str(), games[0].certain), ("launcher.exe", false));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn steam_icon_in_both_layouts() {
+        let root = temp("steam-icon");
+        let cache = root.join("Steam/appcache/librarycache");
+        put(cache.join("730/header.jpg"), "banner");
+        put(cache.join("730/07b806ae95311ba727fd4783332f751aeaea92da.jpg"), "new");
+        put(cache.join("570_icon.jpg"), "old");
+        let places = Places { windows: true, program_files: vec![root.clone()], ..Places::default() };
+        assert_eq!(steam_icon_in(&places, "730").as_deref(), Some(&b"new"[..]));
+        assert_eq!(steam_icon_in(&places, "570").as_deref(), Some(&b"old"[..]));
+        assert_eq!(steam_icon_in(&places, "440"), None);
+        assert_eq!(steam_icon_in(&places, "../730"), None);
+        assert_eq!(steam_icon_in(&places, ""), None);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -942,6 +1072,14 @@ mod tests {
         let unreal = library.join("steamapps/common/UnrealThing");
         put(unreal.join("Thing.exe"), "0123");
         put(unreal.join("Thing/Binaries/Win64/Thing-Win64-Shipping.exe"), "0123456789012345");
+        // The same, one folder deeper (Marvel Rivals).
+        put(
+            library.join("steamapps/appmanifest_3.acf"),
+            "\"AppState\" { \"appid\" \"3\" \"name\" \"Deep Thing\" \"installdir\" \"DeepThing\" }",
+        );
+        let deep = library.join("steamapps/common/DeepThing");
+        put(deep.join("Deep_Launcher.exe"), "0123456789012345678901234567");
+        put(deep.join("DeepGame/Deep/Binaries/Win64/Deep-Win64-Shipping.exe"), "0123");
         put(unreal.join("Engine/Binaries/Win64/CrashReportClient.exe"), "0123456789012345678901234567");
         // A manifest without a folder name never takes another game's program.
         put(library.join("steamapps/appmanifest_2.acf"), "\"AppState\" { \"appid\" \"2\" \"name\" \"No Folder\" }");
@@ -954,6 +1092,7 @@ mod tests {
             [
                 // Two programs outside Redist folders: the bigger one, and not sure.
                 row("Cyberpunk 2077", "REDprelauncher.exe", false),
+                row("Deep Thing", "Deep-Win64-Shipping.exe", true),
                 row("Unreal Thing", "Thing-Win64-Shipping.exe", true),
             ]
         );

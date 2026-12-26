@@ -917,11 +917,16 @@ pub async fn profiles_get(app: AppHandle) -> CmdResult<ProfilesInfo> {
     .map_err(|e| e.to_string())
 }
 
-/// The games installed through Steam, the Epic Games Launcher, Lutris and Heroic, for suggesting rules.
-/// Reads files only (and, on Windows, where Steam is installed from the registry).
+/// The games and programs installed on this computer, for suggesting rules (see [`perihub_core::apps`]).
 #[tauri::command]
-pub async fn games_installed() -> CmdResult<Vec<perihub_core::games::InstalledGame>> {
-    blocking(|| Ok(perihub_core::games::installed_games())).await
+pub async fn apps_installed() -> CmdResult<Vec<perihub_core::games::InstalledGame>> {
+    blocking(|| Ok(perihub_core::apps::installed())).await
+}
+
+/// The icons of these apps, for the rules of App profiles; an app without one is left out.
+#[tauri::command]
+pub async fn app_icons(apps: Vec<String>) -> CmdResult<std::collections::HashMap<String, String>> {
+    blocking(move || Ok(perihub_core::app_icons::app_icons(&apps))).await
 }
 
 /// The one-time step that makes detecting the focused app possible (on GNOME: installing and
@@ -1279,7 +1284,8 @@ mod tests {
         "app_open_support_link",
         "app_open_release_notes",
         "app_quit",
-        "games_installed",
+        "apps_installed",
+        "app_icons",
     ];
 
     /// The commands of this file, with their bodies.
