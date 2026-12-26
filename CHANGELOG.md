@@ -10,6 +10,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **Logitech PRO X2 SUPERSTRIKE, read-only** ([#616](https://github.com/hex-dump/perihub/issues/616)): a tester's report showed the PRO X2 SUPERSTRIKE (wireless id `40bd` behind a `c54d` receiver, cable id `c0a8` reported in `0x0003`, not yet tested on a cable or on Linux) as an unknown device, so PeriHub listed its features but could not read its active DPI, polling rate in use, or onboard profile sectors. It is now a known model, kept strictly read-only because it reports **profile format 8** (16 sectors of 255 bytes, 5 profiles, 1 factory, 5 buttons), whose layout is not documented yet. PeriHub reads its `0x2202` DPI (100 to 44000, 957 values, both axes) and active DPI, `0x8061` polling rates (125 to 8000 Hz through the receiver) and active rate, battery (`0x1004`), and records profile 1 and factory profile 1 read-only for the next test report. Saving and onboard mode switching stay off. The report is kept as the replay test `logitech-pro-x2-superstrike-receiver.json`.
 - Corsair SCIMITAR RGB ELITE confirmed on real hardware by a tester ([#375](https://github.com/hex-dump/perihub/issues/375)): now supported.
 
+### Added
+- **App profiles are now a page of apps**: click an app or game to give it a mouse profile of its own, and **Set up** opens that profile on the mouse page. A profile can be used in several apps, or kept on. You can change an app's name, category, program and icon, scan a folder for more, and take apps off the list. On Windows a game is recognized by its folder, whatever its program is called.
+
 ### Performance
 - **Sending a device report** now checks recent GitHub changes and matching issues instead of downloading the entire issue history on every submission. PeriHub checks the current issue before adding your report and keeps the draft open if the connection fails.
 

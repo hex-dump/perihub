@@ -1,6 +1,6 @@
 <script lang="ts">
   import ActionBar from "../components/ActionBar.svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
   import {
     api,
@@ -47,7 +47,7 @@
     initialTab?: string;
   }
 
-  let { info, error: connectError, asleep, receivers = [], unopened = [], initialTab: _initialTab }: Props = $props();
+  let { info, error: connectError, asleep, receivers = [], unopened = [], initialTab }: Props = $props();
   /** Paired devices PeriHub can only describe: their notice replaces the connection error. */
   const unsupported = $derived(receivers.some((r) => r.unsupported.length > 0));
   /** The mouse behind this receiver has a report of its own, which says more than the receiver's. */
@@ -79,6 +79,8 @@
    * with only lights without colour (0x1300) has the section too, to show them.
    */
   const hasLights = $derived(!!info && (info.led_zones.length > 0 || (info.sw_leds?.length ?? 0) > 0));
+  /** The profile the address asks for: "buttons-2". */
+  let askedProfile = untrack(() => Number(initialTab?.split("-")[1]));
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
@@ -220,6 +222,8 @@
     const exists = (number: number) => next.profiles.some((p) => p.number === number);
     // While another program controls the mouse no profile is active (0): the selection stays.
     if (!keepSelection && exists(next.active_profile)) selected = next.active_profile;
+    if (exists(askedProfile)) selected = askedProfile;
+    askedProfile = 0;
     if (!exists(selected)) selected = next.profiles[0].number;
     delete drafts[selected];
     show(selected);
