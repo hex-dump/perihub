@@ -1162,10 +1162,10 @@ Bezpłatne i otwarte oprogramowanie
 testy-profili-myszy.html
 
 @title field-reports.html
-Zapisywanie i przywracanie profili myszy | PeriHub
+Testy zapisu profili, podświetlenia i cofania | PeriHub
 
 @description field-reports.html
-Trzy testy w Windows na G305, G604 i SCIMITAR RGB. Sprawdź DPI po ponownym podłączeniu, zapis przez Bluetooth i cofanie zmian.
+Testy w Windows na G305, G604, SCIMITAR RGB i G502 X PLUS: DPI po ponownym podłączeniu, zapis przez Bluetooth, cofanie zmian i podświetlenie.
 
 @fba357bb PeriHub / Device testing
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Testowanie urządzeń (EN)</a>
@@ -1173,11 +1173,11 @@ Trzy testy w Windows na G305, G604 i SCIMITAR RGB. Sprawdź DPI po ponownym pod�
 @2eae3df4 What happens after you save a mouse pr
 Co się dzieje po zapisaniu profilu myszy?
 
-@bf3ea9a5 A G305 owner saved 850 DPI and checked
-Użytkownik G305 zapisał 850 DPI. Po ponownym podłączeniu mysz nadal zgłaszała 850 DPI. Właściciel G604 sprawdził zapis przez Bluetooth, a właściciel SCIMITAR RGB przetestował cofanie zmiany DPI.
+@47c6dc3a Four Windows owners checked whether saved DPI, Bluetooth writes, timed undo and cable-only lighting changes held on real mice.
+Czterech użytkowników systemu Windows sprawdziło na prawdziwych myszach, czy zapisane DPI, zapis przez Bluetooth, cofanie z licznikiem czasu oraz zmiany podświetlenia po kablu działają poprawnie.
 
-@c52b9f5a Three Windows reports · Reviewed 22 De
-Trzy raporty z systemu Windows · Sprawdzono 22 grudnia 2026 r.
+@0d9602a7 Four Windows reports · Reviewed 26 December 2026
+Cztery raporty z systemu Windows · Sprawdzono 26 grudnia 2026 r.
 
 @7e439c35 On this page
 Na tej stronie
@@ -1193,6 +1193,9 @@ Testy użytkowników
 
 @595281fa SCIMITAR RGB · Undo
 <a href="#scimitar">SCIMITAR RGB · Cofanie zmian</a>
+
+@7fc3740d <a href="#g502-x-plus">G502 X PLUS · Lighting</a>
+<a href="#g502-x-plus">G502 X PLUS · Podświetlenie</a>
 
 @46e50114 Share a result
 <a href="#contribute">Prześlij wynik</a>
@@ -1250,6 +1253,21 @@ Wszystkie próby wykonano w jednej sesji. Aby sprawdzić, czy mysz zachowuje now
 
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">Raport DPI (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">Konfiguracja SCIMITAR RGB (EN)</a>
+
+@672232ec G502 X PLUS · All seven lighting effects worked
+G502 X PLUS · Wszystkie siedem efektów podświetlenia zadziałało
+
+@f74daa04 A Windows user saved each effect over USB, checked the lights at idle and confirmed that undo worked.
+Użytkownik systemu Windows zapisał każdy efekt po USB, sprawdził podświetlenie w stanie bezczynności i potwierdził działanie cofania zmian.
+
+@069f71c9 PeriHub couldn’t save lighting on profile format 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental saves over USB. The receiver still allows reading only.
+PeriHub nie potrafił zapisać podświetlenia w formacie profilu 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> dodał eksperymentalny zapis po USB. Odbiornik nadal pozwala wyłącznie na odczyt.
+
+@070c7155 Firmware 27.01.0022 · Test build 4386f16. This change was absent from 0.18.1.
+Oprogramowanie układowe 27.01.0022 · Kompilacja testowa 4386f16. Tej zmiany nie było w wersji 0.18.1.
+
+@ac7238e7 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux DPI report, format 5 (#149)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
+<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Raport podświetlenia (EN)</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Raport DPI na Linuksie, format 5 (#149, EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">Konfiguracja G502 X PLUS (EN)</a>
 
 @f4da0dcf Share a result from your device
 Prześlij wynik ze swojego urządzenia
@@ -1815,8 +1833,11 @@ Liczba próbek jest ograniczana w pamięci do obliczeń percentyli, podczas gdy 
 @db53732a This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.
 Ta strona nie ocenia ani nie klasyfikuje myszy (np. jako „1000 Hz gaming”). Porównaj wynik z ustawieniami swojej myszy w PeriHub lub aplikacji producenta.
 
-@3e716b4e <b>How to read the result:</b> A 1000 Hz profile can produce a lower reading here. This test counts events the browser receives, not raw USB polling. The <b>median</b> shows a typical sample. Brief slowdowns can lower the <b>average</b>. Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
-<b>Jak czytać wynik:</b> Profil 1000 Hz może dać tutaj niższy odczyt. Ten test liczy zdarzenia docierające do przeglądarki, a nie surowy odczyt USB. <b>Mediana</b> pokazuje typową próbkę. Krótkie spowolnienia mogą obniżyć <b>średnią</b>. Sprawdź aktywne połączenie oddzielnie od zapisanego profilu: jedna <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> przez Bluetooth osiągała około 133 Hz mimo zapisanych 1000 Hz. <a href="#below-1000-hz">Dlaczego wynik jest niższy niż 1000 Hz?</a>
+@3137c3de The <b>median</b> shows your typical event rate. Brief slowdowns can lower the <b>average</b>. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
+<b>Mediana</b> pokazuje typową częstotliwość zdarzeń. Krótkie spowolnienia mogą obniżyć <b>średnią</b>. <a href="#below-1000-hz">Dlaczego wynik jest niższy niż 1000 Hz?</a>
+
+@28458f60 Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved.
+Sprawdź aktywne połączenie oddzielnie od zapisanego profilu: jedna <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> przez Bluetooth osiągała około 133 Hz mimo zapisanych 1000 Hz.
 
 @f0a4f914 Why is my reading below 1000 Hz?
 Dlaczego wynik jest niższy niż 1000 Hz?

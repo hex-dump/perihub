@@ -229,11 +229,17 @@
       "guide": {
         "title": "Change G305 DPI through the LIGHTSPEED receiver",
         "steps": [
-          "Plug in the paired receiver and wake the mouse. On Windows, quit G HUB. Select the G305 in PeriHub and note the current DPI. The wireless ID 4074 identifies the mouse, not the USB receiver.",
-          "Check the memory format and battery. If PeriHub shows read-only access, stop here. Saving requires a tested format and at least 15% battery.",
-          "If saving is available, adjust one DPI level and save. Test the pointer immediately. Keep the change within 15 seconds or let PeriHub undo it."
+          "Connect the receiver, wake the G305 and quit G HUB on Windows. Note the current DPI. ID 4074 identifies the mouse.",
+          "Check for a tested format and at least 15% battery. Stop if the profile is read-only.",
+          "Save one DPI change. Try it now and confirm within 15 seconds, or let PeriHub undo it."
         ],
-        "evidence": "On one G305 with profile format 3, a Windows tester using PeriHub 0.17.0 saved 850 DPI over LIGHTSPEED. After reconnecting, the mouse still reported 850 DPI. Manual restore and timed undo each returned it to 800 DPI. Other memory formats and Linux wireless saves are not verified by this report. <a href=\"%%ROOT%%field-reports.html#g305\">See all five G305 save checks</a>."
+        "evidence": {
+          "title": "850 DPI after reconnecting",
+          "text": "A G305 on Windows kept the change over LIGHTSPEED. Manual restore and timed undo both returned it to 800 DPI.",
+          "link_text": "View all five checks",
+          "link_href": "%%ROOT%%field-reports.html#g305",
+          "meta": "Format 3 · PeriHub 0.17.0"
+        }
       },
       "notes": [
         {
@@ -452,7 +458,8 @@
         {
           "title": "Confirmed test and remaining limits",
           "text": [
-            "Format 5 in 255-byte sectors is confirmed for cable saves. Writing through the LIGHTSPEED receiver remains experimental."
+            "Format 5 (255-byte sectors) supports cable saves. Receiver saves are experimental.",
+            "Format 10 is read-only through the receiver. Lighting saves require a USB cable and were unavailable in PeriHub 0.18.1."
           ]
         }
       ],
@@ -461,6 +468,11 @@
           "issue": 149,
           "where": "PeriHub 0.11.1 test build on Linux, USB cable",
           "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
+        },
+        {
+          "issue": 490,
+          "where": "Windows, USB cable · Test build 4386f16",
+          "text": "All seven lighting effects, idle lighting and undo worked on format 10. <a href=\"../field-reports.html#g502-x-plus\">Read the lighting report</a>."
         }
       ],
       "guide": {

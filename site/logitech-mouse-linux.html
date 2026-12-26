@@ -70,27 +70,42 @@
         </div>
         <ol class="levels" role="list">
           <li class="level lv-ok">
-            <h3><span class="led ok" aria-hidden="true"></span>Supported</h3>
-            <p class="level-means">Representative models confirmed on real hardware, with Linux and Windows reports distinguished below.</p>
+            <h3><span class="led ok" aria-hidden="true"></span>Tested on hardware</h3>
+            <p class="level-means">Check which operating system the owner used.</p>
             <ul class="models">
-              <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g300.html">G300</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO <span>Linux</span></a></li>
+              <li><a href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless <span>Windows</span></a></li>
+              <li><a href="%%ROOT%%devices/logitech-g300.html">G300 <span>Windows</span></a></li>
             </ul>
-            <p class="level-note"><b>Tested on Linux:</b> the G502 HERO (format 2) is tested on Linux, and profile format 5 was confirmed on Linux via the G502 X PLUS USB cable (issue #149). The G203 LIGHTSYNC (<code>046d:c092</code>) also retained a saved DPI after reconnecting on Linux (issue #326). <b>Windows-only reports so far:</b> the G502 X Wireless (format 3 via USB cable, issue #15) and the G300 (issue #21) were confirmed by users on Windows; we have no Linux save report for either model yet. Newer firmware on a G502 X Wireless or G502 X PLUS can switch it to profile format 10, which is experimental on the USB cable (No warranty box and 15-second undo) and read-only through a receiver.</p>
+            <p class="level-note">We have no Linux save report for the G300 or G502 X Wireless yet.</p>
+            <details class="level-details">
+              <summary>Tests by model</summary>
+              <p><b>Linux saves:</b> G502 HERO (format 2), G502 X PLUS over USB cable (format 5, issue #149) and G203 LIGHTSYNC (<code>046d:c092</code>, saved DPI kept after reconnecting, issue #326).</p>
+              <p><b>Windows-only reports:</b> G502 X Wireless (format 3 over USB cable, issue #15) and G300 (issue #21). Neither has a Linux save report yet.</p>
+              <p><b>Newer firmware:</b> a G502 X Wireless or G502 X PLUS can switch to profile format 10, which is experimental on the USB cable (No warranty box and 15-second undo) and read-only through a receiver.</p>
+            </details>
           </li>
           <li class="level lv-dep">
             <h3><span class="led dep" aria-hidden="true"></span>Depends on the mouse</h3>
-            <p class="level-means">Check which memory format or protocol your mouse reports.</p>
+            <p class="level-means">Check the profile format and connection before saving.</p>
             <ul class="models">
               <li><a href="%%ROOT%%devices/logitech-g-pro.html">G Pro</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g305.html">G305</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g402.html">G402</a></li>
               <li><a href="%%ROOT%%devices/logitech-g403.html">G403</a></li>
+              <li><a href="%%ROOT%%devices/logitech-g604.html">G604</a></li>
               <li><a href="%%ROOT%%devices/logitech-g703.html">G703</a></li>
               <li><a href="%%ROOT%%devices/logitech-g903.html">G903</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g305.html">G305</a></li>
-              <li><a href="%%ROOT%%devices/logitech-g604.html">G604</a></li>
             </ul>
-            <p class="level-note">For the wired USB <a href="%%ROOT%%devices/logitech-g402.html">G402</a> (<code>046d:c07e</code>), check the reported memory format before changing DPI. Tested USB-cable formats are format 2 (256-byte sectors) and formats 3, 4 and 5 (255-byte sectors); other 1–5 sector layouts and format 10 (255-byte sectors, cable only) are experimental (No warranty box, 15-second undo, profile enable/disable off, and no first-time profile list creation). <b>Wireless and experimental:</b> through a LIGHTSPEED receiver, tested formats use the same safeguards plus a 15% battery minimum (tester-confirmed on G502 LIGHTSPEED, G Pro X Superlight, G502 X Wireless and G305; experimental on other models), and the G604 has Windows-confirmed Bluetooth saves (issue #43; BLE holds polling to about 133 Hz). The G600, older HID++ 1.0 G500s/G700s (RAM-only DPI on cable), and MX mice without onboard profiles on Logi Bolt or Unifying receivers (RAM-only DPI, wheels and buttons while PeriHub runs) are experimental. <b>Read-only:</b> format 6 (G309 LIGHTSPEED), format 7 (PRO 2 LIGHTSPEED, PRO X 2 DEX, PRO X 2, G304 X LIGHTSPEED), <code>0x8071</code>-only lighting (such as G903 HERO), older G9/G9x/G500/G700, Nano receivers, Signature M650 L and unlisted HID++ 2.0 mice are read-only (G400s is not supported). Unifying receivers need an optional udev rule on Linux because paired keyboards share the same interface; Solaar's rule already opens them.</p>
+            <p class="level-note">For the wired G402, look for USB ID <code>046d:c07e</code>.</p>
+            <details class="level-details">
+              <summary>Formats and wireless limits</summary>
+              <p><b>USB cable formats:</b> format 2 (256-byte sectors) and formats 3, 4 and 5 (255-byte sectors) are tested. Other 1–5 sector layouts and format 10 (255-byte sectors, cable only) are experimental (No warranty box, 15-second undo, profile enable/disable off, and no first-time profile list creation).</p>
+              <p><b>Wireless saves:</b> through a LIGHTSPEED receiver, tested formats use the same safeguards plus a 15% battery minimum (tester-confirmed on G502 LIGHTSPEED, G Pro X Superlight, G502 X Wireless and G305; experimental on other models). The G604 has Windows-confirmed Bluetooth saves (issue #43; BLE holds polling to about 133 Hz).</p>
+              <p><b>Other experimental models:</b> G600, older HID++ 1.0 G500s/G700s (RAM-only DPI on cable), and MX mice without onboard profiles on Logi Bolt or Unifying receivers (RAM-only DPI, wheels and buttons while PeriHub runs).</p>
+              <p><b>Read-only and unsupported:</b> format 6 (G309 LIGHTSPEED), format 7 (PRO 2 LIGHTSPEED, PRO X 2 DEX, PRO X 2, G304 X LIGHTSPEED), <code>0x8071</code>-only lighting (such as G903 HERO), older G9/G9x/G500/G700, Nano receivers, Signature M650 L and unlisted HID++ 2.0 mice are read-only; G400s is not supported.</p>
+              <p><b>Linux Unifying note:</b> Unifying receivers need an optional udev rule on Linux because paired keyboards share the same interface; Solaar's rule already opens them.</p>
+            </details>
           </li>
         </ol>
       </div>

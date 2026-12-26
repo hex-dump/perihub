@@ -1204,6 +1204,94 @@ test("polling tester localizes statuses, units, singular/plural warnings, and in
   assert.equal(enPage.byId["polling-hz"].textContent, "N/A");
 });
 
+test("polling tester shows #polling-interpretation only on complete or stopped with valid numeric median", () => {
+  const ids = [
+    "polling-tester",
+    "polling-pad",
+    "polling-start",
+    "polling-stop",
+    "polling-retry",
+    "polling-status",
+    "polling-hz",
+    "polling-median",
+    "polling-warnings",
+    "polling-interpretation",
+  ];
+  const origSetTimeout = globalThis.setTimeout;
+  const origClearTimeout = globalThis.clearTimeout;
+  let pendingTimeoutFn = null;
+  globalThis.setTimeout = (fn) => {
+    pendingTimeoutFn = fn;
+    return 1;
+  };
+  globalThis.clearTimeout = () => {
+    pendingTimeoutFn = null;
+  };
+  try {
+    const page = fakeI18nPage(ids);
+    const interp = page.byId["polling-interpretation"];
+    interp.hidden = true;
+    pollingTester.init(page.doc);
+
+    // Idle: hidden.
+    assert.equal(interp.hidden, true);
+
+    // Running: hidden.
+    page.byId["polling-start"].fire("click");
+    assert.equal(interp.hidden, true);
+
+    // Stopped without enough samples (medianHz === null): hidden.
+    page.byId["polling-stop"].fire("click");
+    assert.equal(page.byId["polling-median"].textContent, "N/A");
+    assert.equal(interp.hidden, true);
+
+    // Interrupted (even with valid samples): hidden.
+    page.byId["polling-start"].fire("click");
+    for (let i = 0; i < 40; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 20, pointerType: "mouse" });
+    }
+    page.byId["polling-pad"].fire("pointerleave");
+    assert.equal(page.byId["polling-status"].textContent, "Interrupted");
+    assert.equal(interp.hidden, true);
+
+    // Insufficient (timer finishes with too few events): hidden.
+    page.byId["polling-start"].fire("click");
+    page.byId["polling-pad"].fire("mousemove", { timeStamp: 10, pointerType: "mouse" });
+    assert.equal(typeof pendingTimeoutFn, "function");
+    pendingTimeoutFn();
+    assert.equal(page.byId["polling-status"].textContent, "Not enough movement");
+    assert.equal(interp.hidden, true);
+
+    // Stopped early with valid numeric median: shown.
+    page.byId["polling-start"].fire("click");
+    for (let i = 0; i < 20; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 2, pointerType: "mouse" });
+    }
+    assert.equal(interp.hidden, true);
+    page.byId["polling-stop"].fire("click");
+    assert.equal(page.byId["polling-status"].textContent, "Stopped early");
+    assert.equal(page.byId["polling-median"].textContent, "500 Hz");
+    assert.equal(interp.hidden, false);
+
+    // Retry hides interpretation again while running.
+    page.byId["polling-retry"].fire("click");
+    assert.equal(interp.hidden, true);
+
+    // Complete with valid numeric median: shown.
+    for (let i = 0; i < 60; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 10, pointerType: "mouse" });
+    }
+    assert.equal(interp.hidden, true);
+    pendingTimeoutFn();
+    assert.equal(page.byId["polling-status"].textContent, "Complete");
+    assert.equal(page.byId["polling-median"].textContent, "100 Hz");
+    assert.equal(interp.hidden, false);
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+    globalThis.clearTimeout = origClearTimeout;
+  }
+});
+
 test("tool scripts fall back cleanly to English on malformed or non-object #tool-strings JSON", () => {
   for (const badRaw of ["{invalid json", "[]", '"string"', '{"Left button": 42, "Ready": null}']) {
     const mPage = fakeI18nPage(["mouse-tester", "mouse-test-pad", "mouse-buttons"], badRaw);

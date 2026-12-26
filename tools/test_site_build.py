@@ -92,10 +92,20 @@ class SiteBuildPhase5Test(unittest.TestCase):
         pages = self.build.load_device_pages(self.all_models)["models"]
         for entry in ("help-test.html", "press.html"):
             self.assertIn('href="field-reports.html"', (site / entry).read_text())
+        help_test = (site / "help-test.html").read_text()
+        self.assertNotIn("See what three mouse owners tested", help_test)
+        self.assertIn("Reviewed 26 December 2026", article)
+        self.assertNotIn("Three Windows reports", article)
+        en_title, en_desc = self.build.ARTICLES["field-reports.html"]
+        self.assertNotIn("three", en_title.lower())
+        self.assertNotIn("three", en_desc.lower())
+        self.assertLessEqual(len(en_title), self.build.TITLE_MAX)
+        self.assertLessEqual(len(en_desc), self.build.DESCRIPTION_MAX)
         for slug, anchor, issue in [
             ("logitech-g305", "g305", 363),
             ("logitech-g604", "g604", 43),
             ("corsair-scimitar-rgb", "scimitar", 320),
+            ("logitech-g502-x-plus", "g502-x-plus", 490),
         ]:
             section = article.split(f'<section id="{anchor}">')[1].split("</section>")[0]
             self.assertIn(f"issues/{issue}", section)
@@ -104,6 +114,30 @@ class SiteBuildPhase5Test(unittest.TestCase):
             reports = pages[self.build.full_name(model)]["reports"]
             report = next(r for r in reports if r.get("issue") == issue)
             self.assertIn(f'field-reports.html#{anchor}"', report["text"])
+        g502xp = article.split('<section id="g502-x-plus">')[1].split("</section>")[0]
+        for token in (
+            "G502 X PLUS · All seven lighting effects worked",
+            "27.01.0022",
+            "profile format 10",
+            "https://github.com/hex-dump/perihub/pull/526",
+            "https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969",
+            "https://github.com/hex-dump/perihub/issues/149",
+            "4386f16",
+            "0.18.1",
+            "reading only",
+        ):
+            self.assertIn(token, g502xp)
+        g502xp_reports = pages["Logitech G502 X PLUS"]["reports"]
+        r149 = next(r for r in g502xp_reports if r.get("issue") == 149)
+        self.assertEqual(r149["where"], "PeriHub 0.11.1 test build on Linux, USB cable")
+        self.assertEqual(
+            r149["text"],
+            "A DPI level added over USB stayed in onboard memory after switching back to the receiver.",
+        )
+        r490 = next(r for r in g502xp_reports if r.get("issue") == 490)
+        self.assertEqual(r490["where"], "Windows, USB cable · Test build 4386f16")
+        self.assertIn("All seven lighting effects, idle lighting and undo worked on format 10.", r490["text"])
+        self.assertIn('<a href="../field-reports.html#g502-x-plus">Read the lighting report</a>', r490["text"])
 
     def test_field_report_translation_coverage_and_sources(self):
         page = "field-reports.html"
@@ -119,12 +153,19 @@ class SiteBuildPhase5Test(unittest.TestCase):
             for url in re.findall(r'href="([^"]+)"', source):
                 self.assertIn(f'href="{url}"', output)
             # Translations may repeat a number in prose. Compare each case independently.
-            for anchor in ("g305", "g604", "scimitar"):
+            for anchor in ("g305", "g604", "scimitar", "g502-x-plus"):
                 def measurements(text):
                     block = text.split(f'<section id="{anchor}">')[1].split("</section>")[0]
-                    return set(re.findall(r"\b(?:[0-9]+ (?:DPI|Hz|ms)|72|0\.\d+\.\d+)\b", self.build.visible(block)))
+                    return set(
+                        re.findall(
+                            r"\b(?:[0-9]+ (?:DPI|Hz|ms)|72|0\.\d+\.\d+|27\.01\.0022|4386f16)\b",
+                            self.build.visible(block),
+                        )
+                    )
 
                 self.assertEqual(measurements(output), measurements(source))
+            self.assertNotIn("Drei", tr["description field-reports.html"])
+            self.assertNotIn("Trzy", tr["description field-reports.html"])
 
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
         for page, brand in [
@@ -429,7 +470,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
         self.assertEqual(en_article["url"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["mainEntityOfPage"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["datePublished"], "2026-12-22")
-        self.assertNotIn("dateModified", en_article)
+        self.assertEqual(en_article["dateModified"], "2026-12-26")
 
         for code in ("de", "pl"):
             tr = self.build.load_language(code)
@@ -445,7 +486,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn("(EN)", trail["itemListElement"][1]["name"])
             self.assertEqual(article["@type"], "TechArticle")
             self.assertNotIn("datePublished", article)
-            self.assertNotIn("dateModified", article)
+            self.assertEqual(article["dateModified"], "2026-12-26")
             self.assertEqual(article["inLanguage"], code)
             self.assertNotIn(en_h1, article["headline"])
             self.assertEqual(article["description"], desc)
@@ -582,7 +623,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
             g305_main = g305_html.split("<main", 1)[1].split("</main>", 1)[0]
             self.assertLess(g305_main.index('id="setup"'), g305_main.index("Available features"))
             self.assertLess(
-                g305_main.index("On one G305 with profile format 3"),
+                g305_main.index("850 DPI after reconnecting"),
                 g305_main.index("Available features"),
             )
             self.assertIn('href="../field-reports.html#g305"', g305_main)
@@ -592,14 +633,17 @@ class SiteBuildPhase5Test(unittest.TestCase):
         pages = self.build.load_device_pages(self.all_models)["models"]
         g305 = next(m for m in self.all_models if m["page"] == "devices/logitech-g305.html")
         guide_html = self.build.setup_guide(g305, pages["Logitech G305"])
+        self.assertIn('class="setup-proof"', guide_html)
+        self.assertNotIn('class="note"', guide_html)
+        self.assertIn("<b>850 DPI after reconnecting</b>", guide_html)
         self.assertIn(
-            "On one G305 with profile format 3, a Windows tester using PeriHub 0.17.0 saved 850 DPI over LIGHTSPEED. "
-            "After reconnecting, the mouse still reported 850 DPI. Manual restore and timed undo each returned it to 800 DPI.",
+            "A G305 on Windows kept the change over LIGHTSPEED. Manual restore and timed undo both returned it to 800 DPI.",
             guide_html,
         )
-        self.assertIn('href="%%ROOT%%field-reports.html#g305"', guide_html)
+        self.assertIn('<a href="%%ROOT%%field-reports.html#g305">View all five checks</a>', guide_html)
+        self.assertIn("Format 3 · PeriHub 0.17.0", guide_html)
+        self.assertNotIn("Linux", guide_html.split('class="setup-proof"', 1)[1].split("</div>", 1)[0])
         self.assertNotIn("logitech-onboard-memory.html", guide_html)
-        self.assertIn("Other memory formats and Linux wireless saves are not verified", guide_html)
         desc = self.build.description(g305, None)
         self.assertLessEqual(len(desc), self.build.DESCRIPTION_MAX)
         self.assertIn("850 DPI", desc)
@@ -610,6 +654,29 @@ class SiteBuildPhase5Test(unittest.TestCase):
             if name != "Logitech G305":
                 self.assertNotIn("evidence", more.get("guide", {}), f"unexpected guide.evidence on {name}")
 
+    def test_logitech_mouse_linux_model_levels(self) -> None:
+        source = (ROOT / "site" / "logitech-mouse-linux.html").read_text()
+        models_sec = source.split('<section class="alt-sec board" id="models">', 1)[1].split("</section>", 1)[0]
+        self.assertIn('<h3><span class="led ok" aria-hidden="true"></span>Tested on hardware</h3>', models_sec)
+        self.assertIn("Check which operating system the owner used.", models_sec)
+        self.assertIn("Check the profile format and connection before saving.", models_sec)
+        self.assertIn("We have no Linux save report for the G300 or G502 X Wireless yet.", models_sec)
+        self.assertIn("For the wired G402, look for USB ID <code>046d:c07e</code>.", models_sec)
+        ok_models = models_sec.split('class="level lv-ok"', 1)[1].split("</ul>", 1)[0]
+        self.assertIn('href="%%ROOT%%devices/logitech-g502-hero.html">G502 HERO <span>Linux</span></a>', ok_models)
+        self.assertIn('href="%%ROOT%%devices/logitech-g502-x-wireless.html">G502 X Wireless <span>Windows</span></a>', ok_models)
+        self.assertIn('href="%%ROOT%%devices/logitech-g300.html">G300 <span>Windows</span></a>', ok_models)
+        dep_models = models_sec.split('class="level lv-dep"', 1)[1].split("</ul>", 1)[0]
+        dep_names = re.findall(r'<a href="%%ROOT%%devices/[^"]+">([^<]+)</a>', dep_models)
+        self.assertEqual(dep_names, ["G Pro", "G305", "G402", "G403", "G604", "G703", "G903"])
+        self.assertIn('href="%%ROOT%%devices/logitech-g402.html"', dep_models)
+        self.assertEqual(models_sec.count('<details class="level-details">'), 2)
+        self.assertNotIn('<details class="level-details" open', models_sec)
+        self.assertIn("<summary>Tests by model</summary>", models_sec)
+        self.assertIn("<summary>Formats and wireless limits</summary>", models_sec)
+        for fact in ("issue #149", "issue #326", "issue #15", "issue #21", "issue #43", "15% battery", "format 10", "Unifying"):
+            self.assertIn(fact, models_sec)
+
     def test_polling_tester_interpretation_and_locales(self) -> None:
         source = (ROOT / "site" / "mouse-polling-rate-tester.html").read_text()
         metrics_pos = source.index('id="polling-metrics"')
@@ -617,19 +684,17 @@ class SiteBuildPhase5Test(unittest.TestCase):
         method_pos = source.index('id="method"')
         self.assertLess(metrics_pos, interp_pos)
         self.assertLess(interp_pos, method_pos)
-        interp_block = source[interp_pos:method_pos]
-        self.assertNotIn("hidden", interp_block.split(">", 1)[0])
-        self.assertIn('href="#below-1000-hz"', interp_block)
-        self.assertIn('href="%%ROOT%%devices/logitech-g604.html#setup"', interp_block)
-        self.assertIn("133 Hz", interp_block)
-        self.assertIn("median", interp_block)
-        self.assertIn("average", interp_block)
-        self.assertIn("Brief slowdowns can lower the <b>average</b>.", interp_block)
-        self.assertNotIn("any slow moment", interp_block)
+        interp_line = source[interp_pos:method_pos].splitlines()[0]
+        self.assertIn("hidden", interp_line.split(">", 1)[0])
+        self.assertNotIn('class="note"', interp_line)
+        self.assertIn("The <b>median</b> shows your typical event rate. Brief slowdowns can lower the <b>average</b>.", interp_line)
+        self.assertIn('href="#below-1000-hz"', interp_line)
+        self.assertNotIn("logitech-g604.html#setup", interp_line)
         self.assertIn('<h3 id="below-1000-hz">Why is my reading below 1000 Hz?</h3>', source)
-        # G604 Bluetooth explanation was moved up, not duplicated in #method.
-        method_block = source[method_pos:].split("Related links")[0]
-        self.assertNotIn("logitech-g604.html#setup", method_block)
+        below_block = source.split('<h3 id="below-1000-hz">', 1)[1].split("Related links", 1)[0]
+        self.assertIn('href="%%ROOT%%devices/logitech-g604.html#setup"', below_block)
+        self.assertIn("133 Hz", below_block)
+        self.assertIn("1000 Hz", below_block)
         for code in ("de", "pl"):
             tr = self.build.load_language(code)
             rendered, missing, _ = self.build.translate_page(source, tr, set(), "")
@@ -637,6 +702,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn('href="#below-1000-hz"', rendered)
             self.assertIn('id="below-1000-hz"', rendered)
             self.assertIn('href="%%ROOT%%devices/logitech-g604.html#setup"', rendered)
+            self.assertNotIn("3e716b4e", tr)
             self.assertNotIn("f8ac555d", tr)
             self.assertNotIn("b3a0a77e", tr)
             self.assertNotIn("324f33c8", tr)
