@@ -391,8 +391,10 @@ handles 0 and 1 with the same result. Tested on a real UK English ISO K70 PRO TK
 with test build `test/k70-pro-tkl-508@4843e33` on Linux (issue 508, 2026-12-26): opening `0x22` and writing 125 LEDs
 succeeded (6 writes ok, 0 refused), the keys changed colour, the game mode knob stayed dark as intended, and turning
 custom lighting off restored the keyboard's original lighting (`00:32:38` to `00:32:46`). However, the tester reported that
-the volume knob and the two buttons beside it did not work while software mode (`0x03` = 2) was active. Normal typing and
-staying lit past one minute after confirmation were not yet confirmed, so it remains experimental.
+the volume knob and the two buttons beside it did not work while software mode (`0x03` = 2) was active. In a follow-up
+comment (issue 508, 2026-12-26), the tester confirmed that normal typing continued to work while custom lighting was
+active and that the lighting stayed on for more than a minute after confirmation. It remains experimental because the
+volume knob and the two buttons beside it stop responding in software mode (`0x03` = 2).
 
 PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
 
