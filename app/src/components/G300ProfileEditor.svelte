@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watchUnsaved } from "../lib/unsaved.svelte";
   // Edits one G300 profile (experimental editing). Only what the G300 can store is offered: 8 light
   // colours, 4 report rates, DPI from 250 to 2500 in steps of 250, and the functions of its buttons.
   // The left and right buttons keep what they have; a button set to something PeriHub cannot write
@@ -90,6 +91,7 @@
         buttons: original.buttons,
       }),
   );
+  watchUnsaved(() => !unchanged);
 
   /** A button whose current function cannot be picked again: it can only be kept. */
   function onlyKept(b: G300Button): boolean {

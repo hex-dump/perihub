@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   onUpdate: vi.fn(),
   installUpdate: vi.fn(),
   setReadOnly: vi.fn(),
+  setUses: vi.fn(),
   writeLog: vi.fn(),
   clearWriteLog: vi.fn(),
   githubStatus: vi.fn(),
@@ -69,6 +70,10 @@ const status: DeviceStatus = {
 
 const autostartBox = () => screen.getByRole("checkbox", { name: /Start PeriHub when I log in/ }) as HTMLInputElement;
 
+/** Opens a section of the page, as a click beside it does. */
+const show = (name: string) =>
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", { name }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   api.appSettings.mockResolvedValue(settings(true));
@@ -95,6 +100,7 @@ describe("Settings", () => {
       { time: 0, device: "G502 HERO", kind: "HID++ 0x2201 function 3", data: "00 03 20", bytes: 3, result: "refused (read-only mode)" },
     ]);
     render(Settings, { props: { status } });
+    await show("Read-only mode");
     const box = screen.getByRole("checkbox", { name: /Read-only mode/ }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     box.checked = true;
@@ -112,10 +118,25 @@ describe("Settings", () => {
     readOnly.on = false;
   });
 
+  it("turns a kind of device off, and puts its switch back when that fails", async () => {
+    render(Settings, { status });
+    await show("Devices");
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect([box("Mouse").checked, box("Keyboard").checked]).toEqual([true, true]);
+    api.setUses.mockResolvedValueOnce(undefined);
+    await fireEvent.click(box("Keyboard"));
+    expect(api.setUses).toHaveBeenCalledWith({ mouse: true, keyboard: false });
+    api.setUses.mockRejectedValueOnce("the settings could not be saved");
+    await fireEvent.click(box("Mouse"));
+    await waitFor(() => expect(box("Mouse").checked).toBe(true));
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
+  });
+
   it("puts the box back when read-only mode cannot be changed", async () => {
     readOnly.on = false;
     api.setReadOnly.mockRejectedValue("the settings could not be saved");
     render(Settings, { props: { status } });
+    await show("Read-only mode");
     const box = screen.getByRole("checkbox", { name: /Read-only mode/ }) as HTMLInputElement;
     box.checked = true;
     await fireEvent.change(box);
@@ -137,6 +158,7 @@ describe("Settings", () => {
   it("saves the battery limit and the switches, and keeps the rest of the settings", async () => {
     api.setAppSettings.mockImplementation(async (s: AppSettings) => s);
     render(Settings, { props: { status } });
+    await show("Startup");
     const limit = (await screen.findByRole("combobox", { name: "Low below" })) as HTMLSelectElement;
     expect(limit.value).toBe("15");
     await fireEvent.change(limit, { target: { value: "30" } });
@@ -153,6 +175,7 @@ describe("Settings", () => {
   it("turns the limit off with the battery switch, and shows a limit set in the file", async () => {
     api.appSettings.mockResolvedValue({ ...settings(true), battery: { enabled: false, low_percent: 12, full: false } });
     render(Settings, { props: { status } });
+    await show("Startup");
     const limit = (await screen.findByRole("combobox", { name: "Low below" })) as HTMLSelectElement;
     expect(limit.disabled).toBe(true);
     expect(limit.value).toBe("12");
@@ -162,6 +185,7 @@ describe("Settings", () => {
   it("puts the limit back when it cannot be saved", async () => {
     api.setAppSettings.mockRejectedValue("cannot save");
     render(Settings, { props: { status } });
+    await show("Startup");
     const limit = (await screen.findByRole("combobox", { name: "Low below" })) as HTMLSelectElement;
     await fireEvent.change(limit, { target: { value: "30" } });
     await waitFor(() => expect(limit.value).toBe("15"));
@@ -182,12 +206,14 @@ describe("Settings", () => {
     unmount();
     api.appSettings.mockResolvedValue(settings(false));
     render(Settings, { props: { status } });
+    await show("Startup");
     await waitFor(() => expect(autostartBox().checked).toBe(false));
     expect(document.body.textContent).not.toContain("Test build");
   });
 
   it("reads autostart again when the window comes back, as Task Manager can change it", async () => {
     render(Settings, { props: { status } });
+    await show("Startup");
     await waitFor(() => expect(autostartBox().checked).toBe(true));
 
     api.appSettings.mockResolvedValue(settings(false));
@@ -198,6 +224,7 @@ describe("Settings", () => {
 
   it("stops reading it once the page is closed", async () => {
     const page = render(Settings, { props: { status } });
+    await show("Startup");
     await waitFor(() => expect(autostartBox().checked).toBe(true));
     page.unmount();
     api.appSettings.mockClear();
@@ -212,6 +239,9 @@ describe("Settings", () => {
     api.installUpdate.mockReturnValue(new Promise(() => {}));
     updates.available = { version: "0.8.2" };
     render(Settings, { props: { status } });
+    // It opens on Appearance; About says that an update waits.
+    expect(screen.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe("true");
+    await fireEvent.click(screen.getByRole("button", { name: /^About.*Update$/ }));
     const button = await screen.findByRole("button", { name: "Update and restart" });
     expect(document.body.textContent).not.toContain("installs the update without any window");
     await fireEvent.click(button);
@@ -225,6 +255,7 @@ describe("Settings", () => {
     api.appSettings.mockResolvedValue({ ...settings(true), update_notice: "appimage", check_updates: true });
     updates.available = { version: "0.8.2", notice: "appimage" };
     render(Settings, { props: { status } });
+    await fireEvent.click(screen.getByRole("button", { name: /^About/ }));
     expect(await screen.findByRole("heading", { name: "Updates" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open the release page" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Update and restart" })).toBeNull();
@@ -237,6 +268,7 @@ describe("Settings", () => {
 
   it("opens the release notes of this version from What's new, and Esc closes them", async () => {
     render(Settings, { props: { status } });
+    await show("About");
     const button = await screen.findByRole("button", { name: "What's new" });
     button.focus();
     await fireEvent.click(button);
@@ -249,6 +281,7 @@ describe("Settings", () => {
 
   it("opens the credits in a dialog that Esc closes, and focus goes back to the button", async () => {
     render(Settings, { props: { status } });
+    await show("About");
     const button = screen.getByRole("button", { name: "Credits" });
     expect(screen.queryByRole("dialog")).toBeNull();
     button.focus();
@@ -269,6 +302,7 @@ describe("Settings", () => {
 
   it("closes the credits with the Close button, and keeps Tab inside", async () => {
     render(Settings, { props: { status } });
+    await show("About");
     const button = screen.getByRole("button", { name: "Credits" });
     button.focus();
     await fireEvent.click(button);
@@ -288,6 +322,7 @@ describe("Settings", () => {
   it("signs out of GitHub, and says where to revoke PeriHub's access", async () => {
     api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
     render(Settings, { props: { status } });
+    await show("Devices");
     await waitFor(() => expect(screen.getByRole("button", { name: "Sign out of GitHub" })).toBeTruthy());
     expect(document.body.textContent).toContain("kept in the system's keyring");
     api.githubStatus.mockResolvedValue({ configured: true, signed_in: false, remembered: false });
@@ -302,13 +337,16 @@ describe("Settings", () => {
   it("says nothing of GitHub in a build that cannot send to it", async () => {
     render(Settings, { props: { status } });
     await waitFor(() => expect(api.githubStatus).toHaveBeenCalled());
+    await show("Devices");
     expect(screen.queryByRole("button", { name: "Sign out of GitHub" })).toBeNull();
     expect(document.body.textContent).not.toContain("Send to GitHub");
   });
 
   it("offers the test report only with a mouse connected", async () => {
     render(Settings, { props: { status } });
+    await show("Startup");
     await waitFor(() => expect(autostartBox().checked).toBe(true));
+    await show("Devices");
     expect(screen.queryByRole("button", { name: "Copy test report" })).toBeNull();
   });
 });

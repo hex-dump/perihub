@@ -74,11 +74,23 @@ export interface AppRule {
   lighting: string | null;
   /** Mouse onboard profile to activate, or null to keep it as it is. */
   mouse_profile: number | null;
+  /** What the user calls it, and the kind it is listed under, when changed or added by hand. */
+  name?: string;
+  kind?: AppKind;
+  /** Windows: the program's file and the game's folder. Any program in the folder is the game. */
+  path?: string;
+  folder?: string;
 }
+
+export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
 
 export interface AppProfiles {
   enabled: boolean;
   rules: AppRule[];
+  /** Mouse profile while no rule matches, or null to go back to the one it had. */
+  other_mouse_profile?: number | null;
+  /** The app whose mouse profile stays on whatever is in focus, even with `enabled` off. */
+  pinned?: string | null;
 }
 
 export type FocusSupport =
@@ -97,11 +109,21 @@ export interface ProfilesInfo {
   profiles: AppProfiles;
   /** Names of the saved lightings. */
   presets: string[];
+  /** When each rule last gave the mouse its profile since PeriHub started, by its app in lowercase. */
+  activated?: Record<string, number>;
+  /** The apps with an icon the user chose, in lowercase. */
+  custom_icons?: string[];
+}
+
+/** The desktop shortcuts that changed with an app's icon, and those Windows did not let change. */
+export interface IconChange {
+  shortcuts: string[];
+  refused: string[];
 }
 
 export interface InstalledGame {
   name: string;
-  /** "Steam", "Epic", "Lutris" or "Heroic". */
+  /** "Steam", "Epic", "Lutris" or "Heroic"; empty when no launcher lists it. */
   launcher: string;
   /** Executable name on Windows, window class on Linux. */
   app: string;
@@ -109,6 +131,10 @@ export interface InstalledGame {
   certain: boolean;
   /** Why it is not certain. */
   note: string | null;
+  kind: AppKind;
+  /** The program's file and the game's folder, when they are known. */
+  exe: string | null;
+  folder: string | null;
 }
 
 export type GsiGame = "cs2" | "dota2";
@@ -609,6 +635,13 @@ export interface DeviceStatus {
   sandboxed: boolean;
   /** The first detection pass is over: until then empty lists mean "not looked at yet", not "nothing there". */
   scanned: boolean;
+  /** The kinds of device PeriHub is used with: one that is off is not opened, nor in the lists above. */
+  uses?: DeviceUses;
+}
+
+export interface DeviceUses {
+  mouse: boolean;
+  keyboard: boolean;
 }
 
 /** A device paired with a receiver that PeriHub does not support yet, as far as it could be read. */
@@ -1535,6 +1568,8 @@ export const api = {
   mouseLive: () => invoke<MouseLive>("mouse_live"),
   saveProfile: (number: number, settings: ProfileSettings) =>
     invoke<MouseState>("mouse_save_profile", { number, settings }),
+  /** What a profile is from the factory: only read. */
+  factorySettings: (number: number) => invoke<ProfileSettings>("mouse_factory_settings", { number }),
   restoreFactory: (number: number) =>
     invoke<MouseState>("mouse_restore_factory", { number }),
   mouseBackups: () => invoke<BackupEntry[]>("mouse_backups"),
@@ -1599,8 +1634,23 @@ export const api = {
   profiles: () => invoke<ProfilesInfo>("profiles_get"),
   setProfiles: (profiles: AppProfiles) =>
     invoke<void>("profiles_set", { profiles }),
-  /** Games installed through Steam, the Epic Games Launcher, Lutris and Heroic (reads their files only). */
-  installedGames: () => invoke<InstalledGame[]>("games_installed"),
+  /** The games and, on Windows, the other programs installed here and those in these folders, or files (reads
+   * files and the registry only). */
+  installedApps: (folders: string[]) => invoke<InstalledGame[]>("apps_installed", { folders }),
+  /** Windows: the name and file of programs seen in focus; one never seen is left out. */
+  appsSeen: (apps: string[]) => invoke<InstalledGame[]>("apps_seen", { apps }),
+  /** Asks for a folder to look for programs in; null if nothing was chosen. */
+  chooseFolder: () => invoke<string | null>("app_choose_folder"),
+  /** Windows: asks for a program's file, first in the folder of `beside`; null if nothing was chosen. */
+  chooseApp: (beside?: string | null) => invoke<InstalledGame | null>("app_choose", { beside }),
+  /** Windows: the programs with a window open now. */
+  openApps: () => invoke<InstalledGame[]>("apps_open"),
+  /** Gives an app a picture (a PNG of 256 by 256 in base64) as its icon, or its own back with null. On Windows its
+   * shortcuts on the desktop change too: those that open `exe` or have one of these names. */
+  setAppIcon: (app: string, exe: string | null, names: string[], picture: string | null) =>
+    invoke<IconChange>("app_set_icon", { app, exe, names, picture }),
+  /** The icon of each of these apps as a data: address; an app without one is left out. */
+  appIcons: (apps: string[]) => invoke<Record<string, string>>("app_icons", { apps }),
   /** Runs the step a "setup" FocusSupport offers; resolves with what to tell the user. */
   setupFocus: () => invoke<string>("profiles_setup_focus"),
   onFocus: (handler: (app: string | null) => void): Promise<UnlistenFn> =>
@@ -1624,6 +1674,8 @@ export const api = {
   /** Read-only mode: nothing that changes a device is sent to it. */
   readOnly: () => invoke<boolean>("app_read_only"),
   setReadOnly: (on: boolean) => invoke<boolean>("app_set_read_only", { on }),
+  /** The kinds of device to use PeriHub with. The status that follows says it too. */
+  setUses: (uses: DeviceUses) => invoke<void>("app_set_uses", { uses }),
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
   /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.

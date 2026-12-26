@@ -8,10 +8,13 @@
   import { softSummary } from "../lib/macros";
   import { APEX_3_TKL, keyboardLayout } from "../lib/keyboardLayout.svelte";
   import ConfirmButton from "../components/ConfirmButton.svelte";
+  import ActionBar from "../components/ActionBar.svelte";
+  import More from "../components/More.svelte";
   import { keymapRestoreMessage } from "../lib/backups";
   import KeyAccessPermission from "../components/KeyAccessPermission.svelte";
   import SoftMacros from "../components/SoftMacros.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
+  import { watchUnsaved } from "../lib/unsaved.svelte";
   import { t, type MessageKey } from "../lib/i18n/index.svelte";
 
   interface Props {
@@ -150,6 +153,7 @@
       Object.entries(d).map(([usage, binding]): KeyChange => ({ layer: l, source: Number(usage), binding })),
     ),
   );
+  watchUnsaved(() => pending.length > 0);
 
   async function save() {
     busy = t("devices.keys.saving");
@@ -331,7 +335,10 @@
       />
     {/if}
 
-    <div class="row">
+    <More>{t("devices.keys.storedNote")}</More>
+    {#if soft}<SoftMacros info={soft} onchange={refreshSoft} />{/if}
+
+    <ActionBar>
       <ConfirmButton class="danger" disabled={!!busy || readOnly.on} onconfirm={resetAll} confirmLabel={t("devices.keys.resetConfirm")}>
         {t("devices.keys.resetAll")}
       </ConfirmButton>
@@ -343,12 +350,7 @@
       {/if}
       <button class="primary" disabled={!pending.length || !!busy || readOnly.on} onclick={save}
         title={t("devices.keys.saveTitle")}>{t("devices.keys.save")}</button>
-    </div>
-    <p class="muted small">
-      {t("devices.keys.storedNote")}
-    </p>
-
-    {#if soft}<SoftMacros info={soft} onchange={refreshSoft} />{/if}
+    </ActionBar>
   {/if}
 </div>
 

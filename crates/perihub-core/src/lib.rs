@@ -1,13 +1,16 @@
 //! PeriHub: configure the SteelSeries Apex 3 TKL and Logitech G502 HERO without GG or G HUB.
 
 pub mod apex;
+pub mod app_icons;
 pub mod app_profiles;
+pub mod apps;
 pub mod battery;
 pub mod color;
 pub mod config;
 pub mod confirmed;
 pub mod conflicts;
 pub mod corsair;
+pub mod custom_icons;
 pub mod effects;
 pub mod error;
 pub mod feature_reports;

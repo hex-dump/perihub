@@ -6,6 +6,7 @@
     var theme = localStorage.getItem("perihub.theme");
     var accent = localStorage.getItem("perihub.accent");
     var corners = localStorage.getItem("perihub.corners");
+    var layout = localStorage.getItem("perihub.pageLayout");
     // Linux: the app's answer first (see __PERIHUB_SYSTEM_THEME__ in src/lib/theme.ts), WebKitGTK's matchMedia can be wrong.
     var system = window.__PERIHUB_SYSTEM_THEME__;
     var resolved;
@@ -18,6 +19,7 @@
     root.dataset.theme = resolved;
     if (accent && /^[a-z]+$/.test(accent)) root.dataset.accent = accent;
     if (corners === "rounded" || corners === "sharp") root.dataset.corners = corners;
+    root.dataset.layout = layout === "topbar" ? "topbar" : "sidebar";
   } catch (e) {
     /* storage unavailable: the dark theme */
   }
