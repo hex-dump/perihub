@@ -44,7 +44,7 @@ const retro = { ...dark, ...block(':root[data-theme="retro"]') };
 
 /** The accents as they are on each theme: [name, theme values]. Orange is the theme's own. */
 function accentsOf(theme: "dark" | "light" | "oled" | "nordic" | "retro") {
-  const base = themes[theme];
+  const base = themes[theme] ?? dark;
   const isLight = theme === "light";
   return ACCENTS.map(({ id }) => {
     const own =
@@ -57,6 +57,8 @@ function accentsOf(theme: "dark" | "light" | "oled" | "nordic" | "retro") {
 }
 
 const themes = { dark, light, oled, nordic, retro } as const;
+/** The dark theme of the layout with the bar at the top. */
+const topbar = { ...dark, ...block(':root[data-layout="topbar"][data-theme="dark"]') };
 
 /** The status colors (see styles.css), which never follow the accent. */
 const STATUS = ["ok", "warn", "bad", "readonly", "experimental"] as const;
@@ -78,7 +80,7 @@ function oklab([r, g, b]: Rgb): [number, number, number] {
 }
 const distance = (a: Rgb, b: Rgb) => Math.hypot(...oklab(a).map((x, i) => x - oklab(b)[i]));
 
-describe.each(Object.entries(themes))("%s palette", (name, v) => {
+describe.each(Object.entries({ ...themes, topbar }))("%s palette", (name, v) => {
   const surfaces = ["--bg", "--panel", "--panel-2", "--panel-3", "--field"] as const;
   const at = (k: string) => hex(v[k]);
 

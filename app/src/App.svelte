@@ -1,40 +1,6 @@
-<script lang="ts">
-  import { onMount } from "svelte";
-  import { currentLanguage, t } from "./lib/i18n/index.svelte";
-  import { api, errorText, type DeviceStatus } from "./lib/api";
-  import { uniqueBy } from "./lib/unique";
-  import { dismissNotice, openNotice, updates } from "./lib/updates.svelte";
-  import UpdateNotice from "./components/UpdateNotice.svelte";
-  import { followReadOnly, readOnly, setReadOnly } from "./lib/readOnly.svelte";
-  import Keyboard from "./pages/Keyboard.svelte";
-  import AppProfiles from "./pages/AppProfiles.svelte";
-  import GameLighting from "./pages/GameLighting.svelte";
-  import Mouse from "./pages/Mouse.svelte";
-  import CorsairDevice from "./pages/CorsairDevice.svelte";
-  import LogitechDevice from "./pages/LogitechDevice.svelte";
-  import { kindIcon, kindName } from "./lib/logitechFeatures";
-  import type { ReceiverReport, UnsupportedReceiverDevice } from "./lib/api";
-  import G300 from "./pages/G300.svelte";
-  import Peripheral from "./pages/Peripheral.svelte";
-  import QmkKeyboards from "./pages/QmkKeyboards.svelte";
-  import Settings from "./pages/Settings.svelte";
-  import DeviceReport from "./pages/DeviceReport.svelte";
-  import TestWizard from "./pages/TestWizard.svelte";
-  import MouseTester from "./pages/MouseTester.svelte";
-  import Icon from "./components/Icon.svelte";
-  import Status from "./components/Status.svelte";
-  import Community from "./components/Community.svelte";
-  import WhatsNewDialog from "./components/WhatsNewDialog.svelte";
-  import type { ReleaseNotes } from "./lib/changelog";
-  import { notesToShow } from "./lib/whatsNew";
-  import { getVersion } from "@tauri-apps/api/app";
-  import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
-  import type { MissingStep } from "./lib/testHistory";
-  import logo from "../icon.svg";
-  import { logInterfaceError } from "./lib/interfaceErrors";
-  import { handOverUnfinished, unfinishedText, valueText, type UnfinishedResult } from "./lib/saveTest";
-
-  type Page =
+<script lang="ts" module>
+  export type Page =
+    | "devices"
     | "keyboard"
     | "mouse"
     | "g300"
@@ -48,7 +14,51 @@
     | "profiles"
     | "game-lighting"
     | "settings";
+</script>
+
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { currentLanguage, t } from "./lib/i18n/index.svelte";
+  import { api, errorText, type DeviceStatus } from "./lib/api";
+  import { uniqueBy } from "./lib/unique";
+  import { dismissNotice, openNotice, updates } from "./lib/updates.svelte";
+  import UpdateNotice from "./components/UpdateNotice.svelte";
+  import { followReadOnly, readOnly, setReadOnly } from "./lib/readOnly.svelte";
+  import { unsaved } from "./lib/unsaved.svelte";
+  import LeaveDialog from "./components/LeaveDialog.svelte";
+  import Devices from "./pages/Devices.svelte";
+  import Keyboard from "./pages/Keyboard.svelte";
+  import AppProfiles from "./pages/AppProfiles.svelte";
+  import GameLighting from "./pages/GameLighting.svelte";
+  import BriefNotice from "./components/BriefNotice.svelte";
+  import Mouse from "./pages/Mouse.svelte";
+  import CorsairDevice from "./pages/CorsairDevice.svelte";
+  import LogitechDevice from "./pages/LogitechDevice.svelte";
+  import type { ReceiverReport, UnsupportedReceiverDevice } from "./lib/api";
+  import G300 from "./pages/G300.svelte";
+  import Peripheral from "./pages/Peripheral.svelte";
+  import QmkKeyboards from "./pages/QmkKeyboards.svelte";
+  import Settings from "./pages/Settings.svelte";
+  import DeviceReport from "./pages/DeviceReport.svelte";
+  import TestWizard from "./pages/TestWizard.svelte";
+  import MouseTester from "./pages/MouseTester.svelte";
+  import Icon from "./components/Icon.svelte";
+  import Sidebar from "./components/Sidebar.svelte";
+  import { prefs } from "./lib/prefs.svelte";
+  import Menu from "./components/Menu.svelte";
+  import Community from "./components/Community.svelte";
+  import WhatsNewDialog from "./components/WhatsNewDialog.svelte";
+  import type { ReleaseNotes } from "./lib/changelog";
+  import { notesToShow } from "./lib/whatsNew";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
+  import type { MissingStep } from "./lib/testHistory";
+  import logo from "../icon.svg";
+  import { logInterfaceError } from "./lib/interfaceErrors";
+  import { handOverUnfinished, unfinishedText, valueText, type UnfinishedResult } from "./lib/saveTest";
+
   const PAGES: Page[] = [
+    "devices",
     "keyboard",
     "mouse",
     "g300",
@@ -65,10 +75,10 @@
   ];
 
   // Navigation through the URL hash (#page or #page:tab), so a page can be opened directly. Without
-  // one, the first device found is shown once PeriHub has looked (see `firstPage`).
-  function fromHash(): [Page | null, string | undefined] {
+  // one, the devices are shown.
+  function fromHash(): [Page, string | undefined] {
     const [p, tab] = location.hash.slice(1).split(":");
-    return [PAGES.includes(p as Page) ? (p as Page) : null, tab || undefined];
+    return [PAGES.includes(p as Page) ? (p as Page) : "devices", tab || undefined];
   }
 
   /** Why the settings file was not used at start-up, until the user closes the message. */
@@ -110,7 +120,7 @@
   }
 
   let [initialPage, initialTab] = fromHash();
-  let page = $state<Page | null>(initialPage);
+  let page = $state<Page>(initialPage);
   let tab = $state<string | undefined>(initialTab);
 
   /** The device the "Test my device" wizard starts with, when the prompt for an unconfirmed device opened it. */
@@ -118,11 +128,41 @@
   /** And the step the prompt asks for: what this computer has not sent for that device yet. */
   let wizardStartAt = $state<MissingStep | null>(null);
 
+  /** The app whose mouse profile was opened from the list of apps. */
+  let openedApp = $state<string | null>(null);
+  function openProfile(section: string, n: number, app?: string) {
+    openedApp = app ?? null;
+    go("mouse", `${section}-${n}`);
+  }
+
+  /** Where the user asked to go while the page had unsaved changes. */
+  let leaving = $state<{ page: Page; tab?: string } | null>(null);
+  /** The address of the page on screen, to go back to it when leaving is refused. */
+  let address = location.hash;
+
+  /** Whether the page shown now is the one asked for, also when it was opened without an address. */
+  const isHere = (next: Page, nextTab?: string) =>
+    next === page &&
+    nextTab === (tab ?? (page === "peripheral" && peripheralShown ? peripheralTab(peripheralShown.key) : undefined));
+
   function go(next: Page, nextTab?: string) {
+    if (unsaved.on && !isHere(next, nextTab)) {
+      leaving = { page: next, tab: nextTab };
+      return;
+    }
     if (next !== "wizard") wizardStart = wizardStartAt = null;
     page = next;
     tab = nextTab;
-    history.replaceState(null, "", nextTab ? `#${next}:${nextTab}` : `#${next}`);
+    address = nextTab ? `#${next}:${nextTab}` : `#${next}`;
+    // Each page is a step of the history: Back, also the mouse's own button, returns to the one before.
+    if (address !== location.hash) history.pushState(null, "", address);
+  }
+
+  function leave() {
+    const to = leaving!;
+    leaving = null;
+    unsaved.on = false;
+    go(to.page, to.tab);
   }
 
   let status = $state<DeviceStatus>({
@@ -177,8 +217,8 @@
       null,
   );
 
-  // The sidebar lists only the devices that are there: connected, asleep, or there but not opened
-  // (the error says why, such as a missing permission). With none, it offers a report instead.
+  // Only the devices that are there have a card: connected, asleep, or there but not opened (the error
+  // says why, such as a missing permission). With none, the first screen offers a report instead.
   const keyboardThere = $derived(!!(status.keyboard || status.keyboard_error || status.unsupported_keyboard));
   // A receiver without a device page of its own is there too: the mouse page says what it answered,
   // with a test report. Not a Unifying receiver Linux keeps closed: its rule is optional, for those
@@ -199,10 +239,11 @@
       peripheralThere ||
       status.qmk.length > 0,
   );
+  /** A device's own page, or the list of them. */
+  const onDevice = $derived(!["wizard", "tester", "profiles", "game-lighting", "settings"].includes(page));
   /** Until the first detection pass is over, nothing is listed: no report offered for devices not looked at yet. */
   let loaded = $state(false);
 
-  /** The page shown when none was asked for: the first device in the sidebar, or the report. */
   function firstPage(): Page {
     if (keyboardThere) return "keyboard";
     if (mouseThere) return "mouse";
@@ -214,11 +255,15 @@
     return "report";
   }
 
+  // The sidebar lists the devices: without a page of their own, the first one opens.
+  $effect(() => {
+    if (prefs.layout === "sidebar" && loaded && page === "devices") page = firstPage();
+  });
+
   function received(next: DeviceStatus) {
     status = next;
     // The backend answers at once, with empty lists, before its first pass has looked at the devices.
     loaded = next.scanned;
-    if (loaded && page === null) page = firstPage();
   }
 
   // A one-time prompt for a device nobody has confirmed yet: one at a time, remembered as soon as it
@@ -351,7 +396,15 @@
     const unlistenSaveTest = api.onSaveTestResults(() => void api.saveTestResults().then(showUnfinished, () => {}));
     const onHash = () => {
       const [next, nextTab] = fromHash();
-      page = next ?? (loaded ? firstPage() : null);
+      // A page asking whether to keep a save counts down to its undo: Back must not close it.
+      const asking = !!document.querySelector('[role="alertdialog"]');
+      if (!isHere(next, nextTab) && (asking || unsaved.on)) {
+        history.pushState(null, "", address || location.pathname + location.search);
+        if (!asking) leaving = { page: next, tab: nextTab };
+        return;
+      }
+      address = location.hash;
+      page = next;
       tab = nextTab;
     };
     window.addEventListener("hashchange", onHash);
@@ -439,197 +492,44 @@
   }
 </script>
 
-<div class="shell">
+<div class="shell" class:side={prefs.layout === "sidebar"}>
+  {#if prefs.layout === "sidebar"}
+    <Sidebar {status} {page} {loaded} {anyDevice} {keyboardThere} {mouseThere} {logitechDevices} {logitechShown} {corsairShown}
+      {peripheralShown} {logitechKey} {peripheralTab} {hex} onopen={go} />
+  {:else}
   <nav aria-label={t("shell.nav.label")}>
     <div class="brand">
       <img class="logo" src={logo} alt="" />
       <span>PeriHub</span>
     </div>
 
-    <h3>{t("shell.nav.devices")}</h3>
-    {#if loaded && !anyDevice}
-      <button class:active={page === "report"} aria-current={page === "report" ? "page" : undefined} onclick={() => go("report")}>
-        <Icon name="report" />
-        <span class="col tight">
-          <span class="name">{t("shell.nav.sendReport")}</span>
-          <Status kind="idle" label={t("shell.nav.noDevice")} />
-        </span>
-      </button>
-    {/if}
-    {#if keyboardThere || page === "keyboard"}
-      <button class:active={page === "keyboard"} aria-current={page === "keyboard" ? "page" : undefined} onclick={() => go("keyboard")}>
-        <Icon name="keyboard" />
-        <span class="col tight">
-          <span class="name">{!status.keyboard && status.unsupported_keyboard ? status.unsupported_keyboard : "Apex 3 TKL"}</span>
-          {#if status.keyboard}
-            <Status kind="ok" label={t("shell.status.connected")} />
-          {:else if status.unsupported_keyboard}
-            <Status kind="idle" label={t("shell.status.notSupportedYet")} />
-          {:else if status.keyboard_error}
-            <Status kind="warn" label={t("shell.status.notOpened")} />
-          {:else}
-            <Status kind="idle" label={t("shell.status.notConnected")} />
-          {/if}
-        </span>
-      </button>
-    {/if}
-    {#if mouseThere || page === "mouse"}
-      <button class:active={page === "mouse"} aria-current={page === "mouse" ? "page" : undefined} onclick={() => go("mouse")}>
-        <Icon name="mouse" />
-        <span class="col tight">
-          <span class="name">{status.mouse?.model ?? status.mouse_asleep ?? t("shell.nav.logitechMouse")}</span>
-          {#if status.mouse}
-            <Status kind="ok" label={t("shell.status.connected")} />
-          {:else if status.mouse_asleep}
-            <Status kind="asleep" label={t("shell.status.asleep")} />
-          {:else if status.mouse_error}
-            <Status kind="warn" label={t("shell.status.notOpened")} />
-          {:else}
-            <Status kind="idle" label={t("shell.status.notConnected")} />
-          {/if}
-        </span>
-      </button>
-    {/if}
-
-    {#if status.g300 || status.g300_error || page === "g300"}
-      <button class:active={page === "g300"} aria-current={page === "g300" ? "page" : undefined} onclick={() => go("g300")}>
-        <Icon name="mouse" />
-        <span class="col tight">
-          <span class="name">Logitech G300</span>
-          <Status kind={status.g300 ? "ok" : "idle"} label={status.g300 ? t("shell.status.connected") : t("shell.status.notConnected")} />
-        </span>
-      </button>
-    {/if}
-    {#each logitechDevices as { receiver, device } (logitechKey(receiver, device))}
-      <button
-        class:active={page === "logitech" && logitechShown?.device === device}
-        aria-current={page === "logitech" && logitechShown?.device === device ? "page" : undefined}
-        onclick={() => go("logitech", logitechKey(receiver, device))}
-      >
-        <Icon name={kindIcon(device.kind)} />
-        <span class="col tight">
-          <span class="name">Logitech {device.name ?? kindName(device.kind)}</span>
-          {#if !receiver.open_slots.includes(device.slot)}
-            <!-- A device on its own connection that PeriHub never opened (its node carries typing) is not faulty: it is closed on purpose. -->
-            {#if receiver.direct && !receiver.reachable}
-              <Status kind="readonly" label={t("shell.status.closedTyping")} />
-            {:else}
-              <Status kind="asleep" label={receiver.direct ? t("shell.status.notAnswering") : t("shell.status.asleep")} />
-            {/if}
-          {:else if device.dpi && !device.onboard && !device.read_only}
-            <Status kind="experimental" label={t("shell.status.experimental")} />
-          {:else}
-            <Status kind="readonly" label={t("shell.status.readOnly")} />
-          {/if}
-        </span>
-      </button>
-    {/each}
-    {#each status.corsair as device (device.product_id)}
-      <button
-        class:active={page === "corsair" && corsairShown?.product_id === device.product_id}
-        aria-current={page === "corsair" && corsairShown?.product_id === device.product_id ? "page" : undefined}
-        onclick={() => go("corsair", hex(device.product_id))}
-      >
-        <Icon name={device.kind} />
-        <span class="col tight">
-          <span class="name">Corsair {device.model}</span>
-          <Status
-            kind={device.tested ? "ok" : "experimental"}
-            label={device.receiver
-              ? device.tested ? t("shell.status.testedWireless") : t("shell.status.experimentalWireless")
-              : device.tested ? t("shell.status.tested") : t("shell.status.experimental")}
-          />
-        </span>
-      </button>
-    {/each}
-    {#each status.peripherals as device (device.key)}
-      <button
-        class:active={page === "peripheral" && peripheralShown?.key === device.key}
-        aria-current={page === "peripheral" && peripheralShown?.key === device.key ? "page" : undefined}
-        onclick={() => go("peripheral", peripheralTab(device.key))}
-      >
-        <Icon name={device.kind} />
-        <span class="col tight">
-          <span class="name">{device.brand} {device.model}</span>
-          {#if device.tested}
-            <Status kind="ok" label={t("shell.status.tested")} />
-          {:else}
-            <Status kind={device.editable ? "experimental" : "readonly"} label={device.editable ? t("shell.status.experimental") : t("shell.status.readOnly")} />
-          {/if}
-        </span>
-      </button>
-    {/each}
-    {#if status.qmk.length > 0}
-      <button class:active={page === "qmk"} aria-current={page === "qmk" ? "page" : undefined} onclick={() => go("qmk")}>
-        <Icon name="keyboard" />
-        <span class="col tight">
-          <span class="name">{t("devices.qmk.title")}</span>
-          <Status kind="ok" label={t("shell.status.found", { count: status.qmk.length })} />
-        </span>
-      </button>
-    {/if}
-    {#if status.peripherals.length === 0 && status.peripheral_error}
-      <button class:active={page === "peripheral"} aria-current={page === "peripheral" ? "page" : undefined} onclick={() => go("peripheral")}>
-        <Icon name="mouse" />
-        <span class="col tight">
-          <span class="name">{t("shell.nav.otherDevice")}</span>
-          <Status kind="warn" label={t("shell.status.notOpened")} />
-        </span>
-      </button>
-    {/if}
-    {#if status.corsair.length === 0 && (status.corsair_error || page === "corsair")}
-      <button class:active={page === "corsair"} aria-current={page === "corsair" ? "page" : undefined} onclick={() => go("corsair")}>
-        <Icon name="mouse" />
-        <span class="col tight">
-          <span class="name">Corsair</span>
-          <Status kind="idle" label={t("shell.status.notConnected")} />
-        </span>
-      </button>
-    {/if}
-
-    {#if anyDevice && page === "report"}
-      <button class="active" aria-current="page">
-        <Icon name="report" />
-        <span class="name">{t("shell.nav.sendReport")}</span>
-      </button>
-    {/if}
-
-    <h3>{t("shell.nav.tools")}</h3>
-    <button
-      class:active={page === "wizard"}
-      aria-current={page === "wizard" ? "page" : undefined}
-      onclick={() => {
-        wizardStart = wizardStartAt = null;
-        go("wizard");
-      }}
-    >
-      <Icon name="report" />
-      <span class="name">{t("shell.nav.testDevice")}</span>
-    </button>
-    <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => go("tester")}>
-      <Icon name="mouse" />
-      <span class="name">{t("shell.nav.mouseTester")}</span>
-    </button>
-    <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => go("profiles")}>
-      <Icon name="profiles" />
-      <span class="name">{t("shell.nav.appProfiles")}</span>
-    </button>
-    <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>
-      <Icon name="star" />
-      <span class="name">{t("gameLighting.nav")}</span>
-    </button>
-    <div class="grow"></div>
-    <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
-      <Icon name="settings" />
-      <!-- The update chip goes under the name: next to it, a long word (Aggiornamento, Atualização) ran out of the
-           sidebar at its narrowest. -->
-      <span class="col tight settings-label">
-        <span class="name">{t("shell.nav.settings")}</span>
-        {#if updates.available}<span class="chip accent update">{t("shell.nav.update")}</span>{/if}
-      </span>
-    </button>
+    <button class:active={onDevice} aria-current={page === "devices" ? "page" : onDevice ? "true" : undefined} onclick={() => go("devices")}>{t("shell.nav.devices")}</button>
+    <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => go("profiles")}>{t("shell.nav.appProfiles")}</button>
+    <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>{t("gameLighting.nav")}</button>
+    <Menu id="tools" label={t("shell.nav.tools")} active={page === "wizard" || page === "tester"}>
+      {#snippet children(close)}
+        <button class:active={page === "wizard"} aria-current={page === "wizard" ? "page" : undefined}
+          onclick={() => {
+            close();
+            wizardStart = wizardStartAt = null;
+            go("wizard");
+          }}><Icon name="report" />{t("shell.nav.testDevice")}</button>
+        <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined}
+          onclick={() => {
+            close();
+            go("tester");
+          }}><Icon name="mouse" />{t("shell.nav.mouseTester")}</button>
+      {/snippet}
+    </Menu>
     <Community />
+    <button class="settings" class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined}
+      title={t("shell.nav.settings")} onclick={() => go("settings")}>
+      <span class="sr-only">{t("shell.nav.settings")}</span>
+      {#if updates.available}<span class="chip accent">{t("shell.nav.update")}</span>{/if}
+      <Icon name="gear" size={22} />
+    </button>
   </nav>
+  {/if}
 
   <main use:smoothWheel={page + ":" + (tab ?? "")}>
     <div class="content">
@@ -697,23 +597,24 @@
         {#if readOnlyError}<div class="notice error" role="alert">{t("shell.readOnly.offFailed", { error: readOnlyError })}</div>{/if}
       {/if}
       {#each status.conflicts as name (name)}
-        <div class="notice error conflict">
-          {#if name === "Logitech Gaming Software"}
-            <b>{t("shell.conflict.title", { name })}</b> {t("shell.conflict.lgs")}
-          {:else}
-            <b>{t("shell.conflict.title", { name })}</b> {t("shell.conflict.generic")}
-          {/if}
-        </div>
+        <BriefNotice title={t("shell.conflict.title", { name })} hint={t("shell.conflict.hint")}>
+          {name === "Logitech Gaming Software" ? t("shell.conflict.lgs") : t("shell.conflict.generic")}
+        </BriefNotice>
       {/each}
       <!-- A page that throws says so here, and the others still open (issue #40). -->
       {#key page}<svelte:boundary onerror={(e) => logInterfaceError(`page ${page}`, e)}>
-      {#if page === "keyboard"}
+      {#if page === "devices" && anyDevice}
+        <Devices {status} {mouseThere} onopen={go}
+          logitech={logitechDevices.map((d) => ({ ...d, tab: logitechKey(d.receiver, d.device) }))} />
+      {:else if page === "keyboard"}
         {#key tab}<Keyboard
             info={status.keyboard}
             error={status.keyboard_error}
             unsupported={status.unsupported_keyboard}
             initialTab={tab}
           />{/key}
+      {:else if page === "mouse" && tab === "choose" && status.mouse}
+        <AppProfiles {status} choosing onslot={(n, app) => openProfile("buttons", n, app)} />
       {:else if page === "mouse"}
         {#key tab}<Mouse
             info={status.mouse}
@@ -722,6 +623,8 @@
             receivers={status.receivers.filter((r) => !r.direct)}
             unopened={status.mouse_unopened}
             initialTab={tab}
+            {openedApp}
+            onapps={status.mouse?.verified ? () => go("mouse", "choose") : undefined}
           />{/key}
       {:else if page === "g300"}
         <G300 info={status.g300} error={status.g300_error} />
@@ -742,7 +645,7 @@
         {#key peripheralShown?.key}<Peripheral info={peripheralShown} error={status.peripheral_error} sandboxed={status.sandboxed} />{/key}
       {:else if page === "qmk"}
         <QmkKeyboards keyboards={status.qmk} onopen={(key) => go("peripheral", peripheralTab(key))} />
-      {:else if page === "report"}
+      {:else if page === "report" || page === "devices"}
         <!-- Until the devices were looked at, "no device found" would be a guess. -->
         {#if loaded}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
       {:else if page === "wizard"}
@@ -750,7 +653,7 @@
       {:else if page === "tester"}
         <MouseTester />
       {:else if page === "profiles"}
-        <AppProfiles {status} />
+        <AppProfiles {status} onslot={(n, app) => openProfile("buttons", n, app)} />
       {:else if page === "game-lighting"}
         <GameLighting />
       {:else if page === "settings"}
@@ -767,6 +670,10 @@
   </main>
 </div>
 
+{#if leaving}
+  <LeaveDialog onstay={() => (leaving = null)} onleave={leave} />
+{/if}
+
 {#if whatsNew}
   <WhatsNewDialog notes={whatsNew} onclose={closeWhatsNew} />
 {/if}
@@ -774,79 +681,36 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: clamp(200px, 18vw, 244px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
   }
+  .shell.side { grid-template: minmax(0, 1fr) / clamp(200px, 18vw, 244px) minmax(0, 1fr); }
 
   nav {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 20px 14px 16px;
-    background: var(--sidebar);
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-    scroll-behavior: smooth;
-  }
-
-  nav h3 {
-    margin: 24px 10px 6px;
-    color: var(--accent-2);
-  }
-
-  nav .brand + h3 {
-    margin-top: 12px;
-    padding-top: 0;
-    border-top: none;
-  }
-
-  nav button {
-    position: relative;
-    display: flex;
     align-items: center;
-    gap: 12px;
-    text-align: left;
+    gap: 4px;
+    padding: 10px clamp(20px, 3vw, 44px);
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--line);
+  }
+
+  nav > button, nav :global(.toggle) {
+    padding: 9px 13px;
     background: transparent;
-    border: 1px solid transparent;
-    padding: 10px;
+    border: none;
+    border-radius: 8px;
     font-weight: 500;
     color: var(--muted);
+    white-space: nowrap;
   }
-
-  nav button:hover:not(:disabled),
-  nav button:focus-visible {
+  nav > button:hover:not(:disabled), nav :global(.toggle:hover), nav :global(.toggle[aria-expanded="true"]) {
     background: var(--panel-2);
-    border-color: transparent;
     color: var(--text);
   }
+  nav > button.active, nav :global(.toggle.active) { color: var(--accent); }
 
-  nav button.active,
-  nav button.active:hover:not(:disabled) {
-    background: var(--panel-2);
-    border-color: var(--line-strong);
-    color: var(--text);
-  }
-
-  nav button.active > :global(svg) {
-    color: var(--accent);
-  }
-
-  nav button :global(svg) {
-    flex: none;
-  }
-
-  .name {
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .tight {
-    gap: 1px;
-  }
-
-  .conflict {
-    margin-bottom: 18px;
-  }
+  .settings { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 
   .read-only {
     justify-content: space-between;
@@ -868,32 +732,19 @@
     margin-bottom: 18px;
   }
 
-  .settings-label {
-    min-width: 0;
-    align-items: flex-start;
-  }
-
-  .update {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
     font-weight: 700;
-    font-size: 22px;
+    font-size: 19px;
     letter-spacing: -0.04em;
-    margin-bottom: 10px;
-    padding: 0 10px;
+    margin-right: 18px;
   }
 
   .logo {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
 
   main {
@@ -915,16 +766,15 @@
     flex-direction: column;
   }
 
-  @media (max-width: 820px) {
-    .shell {
-      grid-template-columns: 184px minmax(0, 1fr);
-    }
+  @media (max-width: 1100px) {
+    .brand { margin-right: 6px; }
+    .brand span { display: none; }
   }
 
+  @media (max-width: 820px) { .shell.side { grid-template-columns: 184px minmax(0, 1fr); } }
+
   @media (max-height: 740px) {
-    nav { padding: 10px; gap: 2px; }
-    nav h3, nav .brand + h3 { margin-top: 8px; padding-top: 6px; }
-    nav button { padding-block: 6px; }
+    nav { padding-block: 6px; }
     main { --pad-y: 14px; }
   }
 </style>

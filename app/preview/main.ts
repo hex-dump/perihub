@@ -1,12 +1,14 @@
 import { mount } from "svelte";
 import App from "../src/App.svelte";
 import "../src/styles.css";
-import { initTheme, setAccent, setCorners, setTheme } from "../src/lib/prefs.svelte";
+import { loadLanguage } from "../src/lib/i18n/index.svelte";
+import { initTheme, setAccent, setCorners, setLayout, setTheme } from "../src/lib/prefs.svelte";
 
 // The dark theme with the orange accent whatever the colors of the computer taking the screenshots,
 // unless the address asks for others (?theme=light&accent=blue), to look at them.
 const query = new URLSearchParams(location.search);
 setTheme((query.get("theme") ?? "dark") as Parameters<typeof setTheme>[0]);
+if (query.get("layout") === "topbar") setLayout("topbar");
 setAccent((query.get("accent") ?? "orange") as Parameters<typeof setAccent>[0]);
 if (query.get("corners")) setCorners(query.get("corners") as Parameters<typeof setCorners>[0]);
 initTheme();
@@ -19,9 +21,26 @@ if (query.has("settle")) {
   document.head.append(hold);
 }
 
+// ?lang=es and ?edit=3: the language, and the profile to open on the mouse page.
+await loadLanguage((query.get("lang") ?? "en") as Parameters<typeof loadLanguage>[0]);
+if (query.get("edit")) {
+  const timer = setInterval(() => {
+    const cards = document.querySelectorAll<HTMLElement>(".profile");
+    if (cards.length) (cards[Number(query.get("edit")) - 1]?.click(), clearInterval(timer));
+  }, 50);
+}
+
 mount(App, { target: document.getElementById("app")! });
 
-// ?open=community: click the sidebar entry once the page is up, to show its panel in a screenshot.
+// ?side: the mouse seen from its side, where there is a drawing of it.
+if (query.has("side")) {
+  const timer = setInterval(() => {
+    const b = document.querySelector<HTMLElement>(".angle button:last-child");
+    if (b) (b.click(), clearInterval(timer));
+  }, 100);
+}
+
+// ?open=community: click the bar's entry once the page is up, to show its panel in a screenshot.
 if (query.get("open") === "community") {
   const timer = setInterval(() => {
     const b = [...document.querySelectorAll("nav button")].find((x) => x.textContent?.trim() === "Community") as HTMLElement | undefined;
