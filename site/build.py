@@ -773,8 +773,8 @@ def model_title(m: dict) -> str:
 
 MEMORY_MODEL_DESCRIPTIONS = {
     "devices/logitech-g305.html": (
-        "Check G305 DPI and memory format via LIGHTSPEED. A Windows tester saved and restored DPI. "
-        "Check Linux USB access before changing settings."
+        "On one format-3 G305 over LIGHTSPEED, a Windows tester saved 850 DPI, kept it after reconnecting, "
+        "and restored 800 DPI. Check your format and Linux access."
     ),
     "devices/logitech-g502-x-plus.html": (
         "Save G502 X PLUS DPI over USB on Linux with a tested memory format. "
@@ -902,10 +902,11 @@ def setup_guide(m: dict, more: dict) -> str:
     if not guide or m["level"] not in ("supported", "by_memory_format"):
         return ""
     items = "".join(f"<li>{esc(step)}</li>" for step in guide["steps"])
+    evidence = f'\n      <div class="note"><p>{guide["evidence"]}</p></div>' if guide.get("evidence") else ""
     return (
         '    <section class="section" id="setup"><div class="wrap capabilities">\n'
         f'      <h2>{esc(guide["title"])}</h2>\n'
-        f'      <div><ol class="steps">{items}</ol>\n'
+        f'      <div><ol class="steps">{items}</ol>{evidence}\n'
         '      <a href="#get">Get PeriHub</a> · <a href="%%ROOT%%#devices">Check another device</a></div>\n'
         '    </div></section>'
     )

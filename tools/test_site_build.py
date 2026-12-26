@@ -578,6 +578,68 @@ class SiteBuildPhase5Test(unittest.TestCase):
                     re.findall(r'property="og:locale:alternate" content="([^"]+)"', text),
                     alts,
                 )
+            g305_html = (out / "devices" / "logitech-g305.html").read_text()
+            g305_main = g305_html.split("<main", 1)[1].split("</main>", 1)[0]
+            self.assertLess(g305_main.index('id="setup"'), g305_main.index("Available features"))
+            self.assertLess(
+                g305_main.index("On one G305 with profile format 3"),
+                g305_main.index("Available features"),
+            )
+            self.assertIn('href="../field-reports.html#g305"', g305_main)
+            self.assertEqual(g305_main.count("logitech-onboard-memory.html"), 1)
+
+    def test_g305_setup_evidence_and_meta_description(self) -> None:
+        pages = self.build.load_device_pages(self.all_models)["models"]
+        g305 = next(m for m in self.all_models if m["page"] == "devices/logitech-g305.html")
+        guide_html = self.build.setup_guide(g305, pages["Logitech G305"])
+        self.assertIn(
+            "On one G305 with profile format 3, a Windows tester using PeriHub 0.17.0 saved 850 DPI over LIGHTSPEED. "
+            "After reconnecting, the mouse still reported 850 DPI. Manual restore and timed undo each returned it to 800 DPI.",
+            guide_html,
+        )
+        self.assertIn('href="%%ROOT%%field-reports.html#g305"', guide_html)
+        self.assertNotIn("logitech-onboard-memory.html", guide_html)
+        self.assertIn("Other memory formats and Linux wireless saves are not verified", guide_html)
+        desc = self.build.description(g305, None)
+        self.assertLessEqual(len(desc), self.build.DESCRIPTION_MAX)
+        self.assertIn("850 DPI", desc)
+        self.assertIn("800 DPI", desc)
+        self.assertIn("format-3", desc)
+        self.assertIn("Linux", desc)
+        for name, more in pages.items():
+            if name != "Logitech G305":
+                self.assertNotIn("evidence", more.get("guide", {}), f"unexpected guide.evidence on {name}")
+
+    def test_polling_tester_interpretation_and_locales(self) -> None:
+        source = (ROOT / "site" / "mouse-polling-rate-tester.html").read_text()
+        metrics_pos = source.index('id="polling-metrics"')
+        interp_pos = source.index('id="polling-interpretation"')
+        method_pos = source.index('id="method"')
+        self.assertLess(metrics_pos, interp_pos)
+        self.assertLess(interp_pos, method_pos)
+        interp_block = source[interp_pos:method_pos]
+        self.assertNotIn("hidden", interp_block.split(">", 1)[0])
+        self.assertIn('href="#below-1000-hz"', interp_block)
+        self.assertIn('href="%%ROOT%%devices/logitech-g604.html#setup"', interp_block)
+        self.assertIn("133 Hz", interp_block)
+        self.assertIn("median", interp_block)
+        self.assertIn("average", interp_block)
+        self.assertIn("Brief slowdowns can lower the <b>average</b>.", interp_block)
+        self.assertNotIn("any slow moment", interp_block)
+        self.assertIn('<h3 id="below-1000-hz">Why is my reading below 1000 Hz?</h3>', source)
+        # G604 Bluetooth explanation was moved up, not duplicated in #method.
+        method_block = source[method_pos:].split("Related links")[0]
+        self.assertNotIn("logitech-g604.html#setup", method_block)
+        for code in ("de", "pl"):
+            tr = self.build.load_language(code)
+            rendered, missing, _ = self.build.translate_page(source, tr, set(), "")
+            self.assertEqual(missing, [], f"missing polling tester translations in {code}")
+            self.assertIn('href="#below-1000-hz"', rendered)
+            self.assertIn('id="below-1000-hz"', rendered)
+            self.assertIn('href="%%ROOT%%devices/logitech-g604.html#setup"', rendered)
+            self.assertNotIn("f8ac555d", tr)
+            self.assertNotIn("b3a0a77e", tr)
+            self.assertNotIn("324f33c8", tr)
 
 
 if __name__ == "__main__":

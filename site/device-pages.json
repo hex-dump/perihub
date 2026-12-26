@@ -232,7 +232,8 @@
           "Plug in the paired receiver and wake the mouse. On Windows, quit G HUB. Select the G305 in PeriHub and note the current DPI. The wireless ID 4074 identifies the mouse, not the USB receiver.",
           "Check the memory format and battery. If PeriHub shows read-only access, stop here. Saving requires a tested format and at least 15% battery.",
           "If saving is available, adjust one DPI level and save. Test the pointer immediately. Keep the change within 15 seconds or let PeriHub undo it."
-        ]
+        ],
+        "evidence": "On one G305 with profile format 3, a Windows tester using PeriHub 0.17.0 saved 850 DPI over LIGHTSPEED. After reconnecting, the mouse still reported 850 DPI. Manual restore and timed undo each returned it to 800 DPI. Other memory formats and Linux wireless saves are not verified by this report. <a href=\"%%ROOT%%field-reports.html#g305\">See all five G305 save checks</a>."
       },
       "notes": [
         {

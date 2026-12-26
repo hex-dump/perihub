@@ -65,6 +65,10 @@
         </dl>
 
         <ul id="polling-warnings" class="tool-warnings" hidden></ul>
+
+        <div class="note" id="polling-interpretation">
+          <p><b>How to read the result:</b> A 1000 Hz profile can produce a lower reading here. This test counts events the browser receives, not raw USB polling. The <b>median</b> shows a typical sample. Brief slowdowns can lower the <b>average</b>. Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a></p>
+        </div>
       </div>
     </section>
 
@@ -79,10 +83,8 @@
             <li>Samples are capped in memory for percentile calculations while counters stay exact.</li>
             <li>This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.</li>
           </ul>
-          <h3>Why is my reading below 1000 Hz?</h3>
-          <p>Compare the median with the setting of your mouse. A mouse sends nothing while it stands still, so every slow moment pulls the average down.</p>
+          <h3 id="below-1000-hz">Why is my reading below 1000 Hz?</h3>
           <p>We tried this page with a wired G502 HERO in Chromium on Linux, for three seconds. It showed a median of 1000 Hz and an average of 921 Hz. The system itself received 920 events per second from the mouse in the same trial. Windows and other browsers have not been compared this way yet.</p>
-          <p>If the median is low too, check the active connection. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.</p>
           <p>Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.</p>
         </div>
         <div>
