@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 400">
+<path class="m-body" d="M104 40L56 67Q50 68 47 73L25 139L28 153L21 174L22 197Q6 206 3 222Q-3 258 -2 286Q28 316 44 346Q66 386 104 397Q150 404 176 382Q204 356 208 320Q211 300 206 270Q200 200 204 150Q206 90 194 66Q170 40 133 32L141 62H104Z"/>
+<path class="m-seam" d="M12 218L6 284M22 238L17 298"/>
+<path id="button0" class="m-shell" d="M104 40L56 67L52 197Q54 226 60 245L110 221L103 80Z"/>
+<path id="button1" class="m-shell" d="M133 32Q172 42 193 66Q204 90 202 150Q198 190 191 224L142 206V62Z"/>
+<path class="m-body" d="M103 62H141L142 229L112 241L109 220Z"/>
+<rect class="m-gap" x="108" y="94" width="31" height="68" rx="8"/>
+<g id="button2" transform="translate(0 6)"><rect class="m-key-top" x="112" y="92" width="23" height="60" rx="6"/><path class="m-ridges" d="M116.6 96.8h13.8M116.6 101.8h13.8M116.6 106.8h13.8M116.6 111.8h13.8M116.6 116.8h13.8M116.6 121.8h13.8M116.6 126.8h13.8M116.6 131.8h13.8M116.6 136.8h13.8M116.6 141.8h13.8M116.6 146.8h13.8"/></g>
+<path id="button10" class="m-key-top" d="M102 122V134L95 128Z"/>
+<path id="button9" class="m-key-top" d="M145 122V134L152 128Z"/>
+<rect class="m-key-top" x="114" y="173" width="22" height="18" rx="3"/>
+<path id="button8" class="m-key-top" d="M118 199H134Q136 199 136 201L133 221Q133 223 131 223H122Q120 223 120 221L116 201Q116 199 118 199Z"/>
+<path class="m-shell" d="M34 169L59 243L42 254L32 174Z"/>
+<path class="m-seam" d="M42 210L44 204M45 224L47 216M47 238L51 228"/>
+<path id="button7" class="m-key-top" d="M56 68L53 129L29 132L48 73Q50 69 56 68Z"/>
+<path id="button6" class="m-key-top" d="M28 138L53 135L51 196L47 199Z"/>
+<path id="button5" class="m-key-top" d="M30 154L24 158L20 173L28 171L34 169Z"/>
+<path id="button4" class="m-key-top" d="M20 178L29 176L39 232L28 233Z"/>
+<path id="button3" class="m-key-top" d="M29 238L38 237L49 294L40 291Z"/>
+<path class="m-body" d="M43 266L112 241L142 229L191 224Q189 262 205 288Q207 310 196 338Q160 352 131 336Q124 326 104 320Q74 310 56 292Q47 281 43 266Z"/>
+<path class="m-seam" d="M50 300Q90 322 112 332Q126 340 126 360V400"/>
+<path class="m-light" d="M42 210L44 204M45 224L47 216M47 238L51 228"/>
+<path class="m-logo" transform="translate(69 270) scale(0.8)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<circle id="button2-at" class="m-at" cx="123.5" cy="108" r="1"/>
+<circle id="button0-at" class="m-at" cx="78" cy="76" r="1"/>
+<circle id="button1-at" class="m-at" cx="172" cy="100" r="1"/>
+<circle id="button6-at" class="m-at" cx="44" cy="148" r="1"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 201 400">
+<path class="m-body" d="M100.500 0Q44 2 11 42Q5 60 3 110Q6 180 6 225Q0 270 0 310Q8 398 100.500 400Q193 398 201 310Q201 270 195 225Q195 180 198 110Q196 60 190 42Q157 2 100.500 0Z"/>
+<path id="button0" class="m-shell" d="M99 2Q46 4 13 44Q13 110 20 174Q21 181 28 181H99Z"/>
+<path id="button1" class="m-shell" d="M102 2Q155 4 188 44Q188 110 181 174Q180 181 173 181H102Z"/>
+<rect class="m-gap" x="85" y="44" width="31" height="68" rx="12"/>
+<g id="button2"><rect class="m-key-top" x="91" y="49" width="19" height="58" rx="8"/><path class="m-ridges" d="M94.8 55.4h11.4M94.8 60.4h11.4M94.8 65.4h11.4M94.8 70.4h11.4M94.8 75.4h11.4M94.8 80.4h11.4M94.8 85.4h11.4M94.8 90.4h11.4M94.8 95.4h11.4M94.8 100.4h11.4"/></g>
+<path id="button4" class="m-key-top" d="M4 124L13 124L15 176L6 178Z"/>
+<path id="button3" class="m-key-top" d="M6 184L15 183L16 238Q8 242 6 234Z"/>
+<path class="m-dots" d="M100.500 204h.01"/>
+<path class="m-logo" transform="translate(79.5 279.85) scale(1.05)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<circle id="button0-at" class="m-at" cx="54" cy="92" r="1"/>
+<circle id="button1-at" class="m-at" cx="147" cy="92" r="1"/>
+</svg>
