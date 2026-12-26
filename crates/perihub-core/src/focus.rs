@@ -204,7 +204,9 @@ mod windows {
                 return None;
             }
             let path = String::from_utf16_lossy(&path[..len as usize]);
-            path.rsplit('\\').next().map(str::to_lowercase)
+            let app = path.rsplit('\\').next()?.to_lowercase();
+            crate::app_icons::saw(&app, &path);
+            Some(app)
         }
     }
 
