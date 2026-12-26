@@ -1162,10 +1162,10 @@ Bezpłatne i otwarte oprogramowanie
 testy-profili-myszy.html
 
 @title field-reports.html
-Zapisywanie i przywracanie profili myszy | PeriHub
+Testy zapisu profili, podświetlenia i cofania | PeriHub
 
 @description field-reports.html
-Trzy testy w Windows na G305, G604 i SCIMITAR RGB. Sprawdź DPI po ponownym podłączeniu, zapis przez Bluetooth i cofanie zmian.
+Testy w Windows na G305, G604, SCIMITAR RGB i G502 X PLUS: DPI po ponownym podłączeniu, zapis przez Bluetooth, cofanie zmian i podświetlenie.
 
 @fba357bb PeriHub / Device testing
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Testowanie urządzeń (EN)</a>
@@ -1173,11 +1173,11 @@ Trzy testy w Windows na G305, G604 i SCIMITAR RGB. Sprawdź DPI po ponownym pod�
 @2eae3df4 What happens after you save a mouse pr
 Co się dzieje po zapisaniu profilu myszy?
 
-@bf3ea9a5 A G305 owner saved 850 DPI and checked
-Użytkownik G305 zapisał 850 DPI. Po ponownym podłączeniu mysz nadal zgłaszała 850 DPI. Właściciel G604 sprawdził zapis przez Bluetooth, a właściciel SCIMITAR RGB przetestował cofanie zmiany DPI.
+@e63f4682 A G305 owner saved 850 DPI and checked the value again after reconnecting. It held. Other owners tested Bluetooth saves on a G604, DPI undo on a SCIMITAR RGB, and cable-only lighting saves on a G502 X PLUS test build.
+Użytkownik G305 zapisał 850 DPI. Po ponownym podłączeniu mysz nadal zgłaszała 850 DPI. Inni właściciele przetestowali zapis przez Bluetooth na G604, cofanie zmiany DPI na SCIMITAR RGB oraz zapis podświetlenia po kablu w kompilacji testowej dla G502 X PLUS.
 
-@c52b9f5a Three Windows reports · Reviewed 22 De
-Trzy raporty z systemu Windows · Sprawdzono 22 grudnia 2026 r.
+@0d9602a7 Four Windows reports · Reviewed 26 December 2026
+Cztery raporty z systemu Windows · Sprawdzono 26 grudnia 2026 r.
 
 @7e439c35 On this page
 Na tej stronie
@@ -1193,6 +1193,9 @@ Testy użytkowników
 
 @595281fa SCIMITAR RGB · Undo
 <a href="#scimitar">SCIMITAR RGB · Cofanie zmian</a>
+
+@7fc3740d <a href="#g502-x-plus">G502 X PLUS · Lighting</a>
+<a href="#g502-x-plus">G502 X PLUS · Podświetlenie</a>
 
 @46e50114 Share a result
 <a href="#contribute">Prześlij wynik</a>
@@ -1250,6 +1253,21 @@ Wszystkie próby wykonano w jednej sesji. Aby sprawdzić, czy mysz zachowuje now
 
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">Raport DPI (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">Konfiguracja SCIMITAR RGB (EN)</a>
+
+@eaceae15 G502 X PLUS · Could the owner save lighting on format 10?
+G502 X PLUS · Czy udało się zapisać podświetlenie w formacie 10?
+
+@d87e58bd On Windows over a USB cable, a G502 X PLUS with firmware <b>27.01.0022</b> reported <b>profile format 10</b>. PeriHub could not save lighting for this profile format. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental cable-only lighting saves.
+W systemie Windows po kablu USB mysz G502 X PLUS z oprogramowaniem układowym <b>27.01.0022</b> zgłosiła <b>format profilu 10</b>. PeriHub nie potrafił zapisać podświetlenia dla tego formatu profilu. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> dodał eksperymentalny zapis podświetlenia wyłącznie po kablu.
+
+@4fa1506f On test build <b>4386f16</b>, the owner tried all seven lighting effects and confirmed undo and idle lighting. <b>PeriHub 0.18.1</b> did not include this change.
+W kompilacji testowej <b>4386f16</b> właściciel wypróbował wszystkie siedem efektów podświetlenia oraz potwierdził cofanie zmian i podświetlenie w stanie bezczynności. Wersja <b>PeriHub 0.18.1</b> nie zawierała tej zmiany.
+
+@dda936a7 Profile format 10 remains read-only through the LIGHTSPEED receiver. This test is separate from the earlier DPI save on Linux with format 5 (<a href="https://github.com/hex-dump/perihub/issues/149">issue #149</a>).
+Format profilu 10 pozostaje tylko do odczytu przez odbiornik LIGHTSPEED. Ten test jest oddzielny od wcześniejszego zapisu DPI w formacie 5 w systemie Linux (<a href="https://github.com/hex-dump/perihub/issues/149">zgłoszenie #149</a>).
+
+@410fb690 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
+<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Raport podświetlenia (EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">Konfiguracja G502 X PLUS (EN)</a>
 
 @f4da0dcf Share a result from your device
 Prześlij wynik ze swojego urządzenia

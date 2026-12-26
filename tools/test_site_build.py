@@ -92,10 +92,20 @@ class SiteBuildPhase5Test(unittest.TestCase):
         pages = self.build.load_device_pages(self.all_models)["models"]
         for entry in ("help-test.html", "press.html"):
             self.assertIn('href="field-reports.html"', (site / entry).read_text())
+        help_test = (site / "help-test.html").read_text()
+        self.assertNotIn("See what three mouse owners tested", help_test)
+        self.assertIn("Reviewed 26 December 2026", article)
+        self.assertNotIn("Three Windows reports", article)
+        en_title, en_desc = self.build.ARTICLES["field-reports.html"]
+        self.assertNotIn("three", en_title.lower())
+        self.assertNotIn("three", en_desc.lower())
+        self.assertLessEqual(len(en_title), self.build.TITLE_MAX)
+        self.assertLessEqual(len(en_desc), self.build.DESCRIPTION_MAX)
         for slug, anchor, issue in [
             ("logitech-g305", "g305", 363),
             ("logitech-g604", "g604", 43),
             ("corsair-scimitar-rgb", "scimitar", 320),
+            ("logitech-g502-x-plus", "g502-x-plus", 490),
         ]:
             section = article.split(f'<section id="{anchor}">')[1].split("</section>")[0]
             self.assertIn(f"issues/{issue}", section)
@@ -104,6 +114,25 @@ class SiteBuildPhase5Test(unittest.TestCase):
             reports = pages[self.build.full_name(model)]["reports"]
             report = next(r for r in reports if r.get("issue") == issue)
             self.assertIn(f'field-reports.html#{anchor}"', report["text"])
+        g502xp = article.split('<section id="g502-x-plus">')[1].split("</section>")[0]
+        for token in (
+            "27.01.0022",
+            "profile format 10",
+            "https://github.com/hex-dump/perihub/pull/526",
+            "https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969",
+            "https://github.com/hex-dump/perihub/issues/149",
+            "4386f16",
+            "0.18.1",
+            "read-only",
+        ):
+            self.assertIn(token, g502xp)
+        g502xp_reports = pages["Logitech G502 X PLUS"]["reports"]
+        r149 = next(r for r in g502xp_reports if r.get("issue") == 149)
+        self.assertEqual(r149["where"], "PeriHub 0.11.1 test build on Linux, USB cable")
+        self.assertEqual(
+            r149["text"],
+            "A DPI level added over USB stayed in onboard memory after switching back to the receiver.",
+        )
 
     def test_field_report_translation_coverage_and_sources(self):
         page = "field-reports.html"
@@ -119,12 +148,19 @@ class SiteBuildPhase5Test(unittest.TestCase):
             for url in re.findall(r'href="([^"]+)"', source):
                 self.assertIn(f'href="{url}"', output)
             # Translations may repeat a number in prose. Compare each case independently.
-            for anchor in ("g305", "g604", "scimitar"):
+            for anchor in ("g305", "g604", "scimitar", "g502-x-plus"):
                 def measurements(text):
                     block = text.split(f'<section id="{anchor}">')[1].split("</section>")[0]
-                    return set(re.findall(r"\b(?:[0-9]+ (?:DPI|Hz|ms)|72|0\.\d+\.\d+)\b", self.build.visible(block)))
+                    return set(
+                        re.findall(
+                            r"\b(?:[0-9]+ (?:DPI|Hz|ms)|72|0\.\d+\.\d+|27\.01\.0022|4386f16)\b",
+                            self.build.visible(block),
+                        )
+                    )
 
                 self.assertEqual(measurements(output), measurements(source))
+            self.assertNotIn("Drei", tr["description field-reports.html"])
+            self.assertNotIn("Trzy", tr["description field-reports.html"])
 
     def test_brand_boards_cover_each_model_once_at_its_catalog_level(self):
         for page, brand in [
@@ -429,7 +465,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
         self.assertEqual(en_article["url"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["mainEntityOfPage"], self.build.BASE_URL + "field-reports.html")
         self.assertEqual(en_article["datePublished"], "2026-12-22")
-        self.assertNotIn("dateModified", en_article)
+        self.assertEqual(en_article["dateModified"], "2026-12-26")
 
         for code in ("de", "pl"):
             tr = self.build.load_language(code)
@@ -445,7 +481,7 @@ class SiteBuildPhase5Test(unittest.TestCase):
             self.assertIn("(EN)", trail["itemListElement"][1]["name"])
             self.assertEqual(article["@type"], "TechArticle")
             self.assertNotIn("datePublished", article)
-            self.assertNotIn("dateModified", article)
+            self.assertEqual(article["dateModified"], "2026-12-26")
             self.assertEqual(article["inLanguage"], code)
             self.assertNotIn(en_h1, article["headline"])
             self.assertEqual(article["description"], desc)

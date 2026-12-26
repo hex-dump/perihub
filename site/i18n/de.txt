@@ -1162,10 +1162,10 @@ Kostenlos und quelloffen
 mausprofile-praxistests.html
 
 @title field-reports.html
-Mausprofile speichern und wiederherstellen | PeriHub
+Mausprofile, Beleuchtung und Rückgängig-Tests | PeriHub
 
 @description field-reports.html
-Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten Anschließen, beim Speichern über Bluetooth und beim Rückgängigmachen passiert.
+Windows-Tests mit G305, G604, SCIMITAR RGB und G502 X PLUS: DPI nach Wiederverbinden, Bluetooth-Schreiben, zeitgesteuertes Rückgängigmachen und Beleuchtung.
 
 @fba357bb PeriHub / Device testing
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Gerät testen (EN)</a>
@@ -1173,11 +1173,11 @@ Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten
 @2eae3df4 What happens after you save a mouse pr
 Was passiert nach dem Speichern eines Mausprofils?
 
-@bf3ea9a5 A G305 owner saved 850 DPI and checked
-Ein Nutzer speicherte 850 DPI auf seiner G305. Nach dem erneuten Anschließen waren es immer noch 850 DPI. Zwei weitere Nutzer testeten das Speichern über Bluetooth mit der G604 und das Rückgängigmachen einer DPI-Änderung mit der SCIMITAR RGB.
+@e63f4682 A G305 owner saved 850 DPI and checked the value again after reconnecting. It held. Other owners tested Bluetooth saves on a G604, DPI undo on a SCIMITAR RGB, and cable-only lighting saves on a G502 X PLUS test build.
+Ein Nutzer speicherte 850 DPI auf seiner G305. Nach dem erneuten Anschließen waren es immer noch 850 DPI. Weitere Nutzer testeten das Speichern über Bluetooth mit der G604, das Rückgängigmachen von DPI mit der SCIMITAR RGB und das Speichern der Beleuchtung per Kabel mit einem Test-Build auf der G502 X PLUS.
 
-@c52b9f5a Three Windows reports · Reviewed 22 De
-Drei Windows-Berichte · Geprüft am 22. Dezember 2026
+@0d9602a7 Four Windows reports · Reviewed 26 December 2026
+Vier Windows-Berichte · Geprüft am 26. Dezember 2026
 
 @7e439c35 On this page
 Auf dieser Seite
@@ -1193,6 +1193,9 @@ Praxistests
 
 @595281fa SCIMITAR RGB · Undo
 <a href="#scimitar">SCIMITAR RGB · Rückgängig</a>
+
+@7fc3740d <a href="#g502-x-plus">G502 X PLUS · Lighting</a>
+<a href="#g502-x-plus">G502 X PLUS · Beleuchtung</a>
 
 @46e50114 Share a result
 <a href="#contribute">Ergebnis teilen</a>
@@ -1250,6 +1253,21 @@ Die Prüfungen fanden in einer einzigen Sitzung statt. Ob die Maus den neuen DPI
 
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">DPI-Test (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB einrichten (EN)</a>
+
+@eaceae15 G502 X PLUS · Could the owner save lighting on format 10?
+G502 X PLUS · Ließ sich die Beleuchtung bei Format 10 speichern?
+
+@d87e58bd On Windows over a USB cable, a G502 X PLUS with firmware <b>27.01.0022</b> reported <b>profile format 10</b>. PeriHub could not save lighting for this profile format. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental cable-only lighting saves.
+Unter Windows über ein USB-Kabel meldete eine G502 X PLUS mit Firmware <b>27.01.0022</b> das <b>Profilformat 10</b>. PeriHub konnte für dieses Profilformat keine Beleuchtung speichern. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> ergänzte experimentelles Speichern der Beleuchtung nur über Kabel.
+
+@4fa1506f On test build <b>4386f16</b>, the owner tried all seven lighting effects and confirmed undo and idle lighting. <b>PeriHub 0.18.1</b> did not include this change.
+Mit dem Test-Build <b>4386f16</b> probierte der Nutzer alle sieben Beleuchtungseffekte aus und bestätigte das Rückgängigmachen sowie die Beleuchtung im Leerlauf. <b>PeriHub 0.18.1</b> enthielt diese Änderung nicht.
+
+@dda936a7 Profile format 10 remains read-only through the LIGHTSPEED receiver. This test is separate from the earlier DPI save on Linux with format 5 (<a href="https://github.com/hex-dump/perihub/issues/149">issue #149</a>).
+Profilformat 10 bleibt über den LIGHTSPEED-Empfänger schreibgeschützt. Dieser Test ist getrennt vom früheren DPI-Speichertest mit Format 5 unter Linux (<a href="https://github.com/hex-dump/perihub/issues/149">Issue #149</a>).
+
+@410fb690 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
+<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Beleuchtungstest (EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS einrichten (EN)</a>
 
 @f4da0dcf Share a result from your device
 Teile ein Ergebnis von deinem Gerät

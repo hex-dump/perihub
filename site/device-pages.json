@@ -452,7 +452,7 @@
         {
           "title": "Confirmed test and remaining limits",
           "text": [
-            "Format 5 in 255-byte sectors is confirmed for cable saves. Writing through the LIGHTSPEED receiver remains experimental."
+            "Format 5 in 255-byte sectors is confirmed for cable saves. Writing through the LIGHTSPEED receiver remains experimental. Profile format 10 is read-only through the LIGHTSPEED receiver."
           ]
         }
       ],
@@ -461,6 +461,11 @@
           "issue": 149,
           "where": "PeriHub 0.11.1 test build on Linux, USB cable",
           "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
+        },
+        {
+          "issue": 490,
+          "where": "Test build 4386f16 (PR #526, not in 0.18.1) on Windows, USB cable",
+          "text": "Firmware 27.01.0022 with profile format 10: the owner tested all seven lighting effects, undo and idle lighting over the cable. Format 10 remains read-only through the LIGHTSPEED receiver. <a href=\"../field-reports.html#g502-x-plus\">Read the lighting field report</a>."
         }
       ],
       "guide": {

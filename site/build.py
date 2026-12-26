@@ -103,9 +103,9 @@ TESTED_ON = {
 # past that (check_snippet).
 ARTICLES = {
     "field-reports.html": (
-        "Mouse profile saves and undo: three Windows tests | PeriHub",
-        "See what owners verified on a Logitech G305, G604 and Corsair SCIMITAR RGB. "
-        "Compare DPI after reconnecting, Bluetooth writes and timed undo.",
+        "Mouse profile saves, lighting and undo on Windows | PeriHub",
+        "See what Windows owners verified on a G305, G604, SCIMITAR RGB and G502 X PLUS: "
+        "DPI after reconnecting, Bluetooth writes, timed undo and lighting.",
     ),
     "g-hub-alternative.html": (
         "G HUB Alternative for Windows and Linux | PeriHub",
@@ -357,6 +357,7 @@ def field_reports_json_ld(rendered_html: str, description_text: str, rel: str, c
         "inLanguage": code,
         # Only the English publication date is documented (PR #448).
         **({"datePublished": "2026-12-22"} if code == "en" else {}),
+        "dateModified": "2026-12-26",
         "author": {"@type": "Organization", "name": "PeriHub", "url": BASE_URL},
         "publisher": {
             "@type": "Organization",
