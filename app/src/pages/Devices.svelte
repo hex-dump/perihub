@@ -2,7 +2,7 @@
   // The first screen: a card for each device that is there, drawn as it is. A click opens its page.
   import { api, type Battery, type DeviceStatus, type ReceiverReport, type UnsupportedReceiverDevice } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
-  import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize } from "../lib/keyboardColors";
+  import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize, qmkSize } from "../lib/keyboardColors";
   import { detectSize, type DetectedSize } from "../lib/keyboardFormFactor";
   import { keyboardCaps } from "../lib/keyboardGeometry";
   import { APEX_3_TKL, keyboardLayout, keyboardSize } from "../lib/keyboardLayout.svelte";
@@ -116,9 +116,11 @@
       list.push({ page: "peripheral", name: t("shell.nav.otherDevice"), kind: "warn", state: t("shell.status.notOpened") });
     // One that PeriHub opened has its own page, and its card above.
     for (const k of status.qmk.filter((k) => !status.peripherals.some((d) => d.key === k.key))) {
+      const size = qmkSize({ brand: k.brand, model: k.name });
+      const known = keyboardSize(k.key, size).from !== "guess";
       list.push({
-        page: "qmk", name: `${k.brand} ${k.name}`, kind: "ok", state: t("shell.status.connected"),
-        keyboard: { key: k.key, size: detectSize(`${k.brand} ${k.name}`) },
+        page: "qmk", name: `${k.brand} ${k.name}`, kind: known ? "ok" : "idle",
+        state: known ? t("shell.status.connected") : t("devices.qmk.chooseSize"), keyboard: { key: k.key, size },
       });
     }
     return list;
@@ -139,6 +141,8 @@
       <span class="picture" aria-hidden="true">
         {#if card.mouse}
           <MouseDrawing productId={card.mouse.id} model={card.mouse.model} />
+        {:else if card.keyboard && keyboardSize(card.keyboard.key, card.keyboard.size).from === "guess"}
+          <Icon name="keyboard" size={96} />
         {:else if card.keyboard}
           {@const layout = keyboardLayout(card.keyboard.key, null)}
           <span class="board">

@@ -256,10 +256,12 @@ const SIZE_FROM: Record<DetectedSize["from"], MessageKey> = {
   keys: "devices.layout.sizeKeys",
   model: "devices.layout.sizeModel",
   map: "ledMap.sizeMap",
+  guess: "devices.layout.sizeGuess",
 };
 
 /** Where the size comes from, in a sentence for the page. */
 export function sizeSource(size: KeyboardSize, tx: Tx = t): string {
+  if (size.from === "you" && size.detected.from === "guess") return tx("devices.layout.setByYou");
   return size.from === "you"
     ? tx("devices.layout.sizeYou", { detected: formFactorLabel(size.detected.size) })
     : tx(SIZE_FROM[size.from]);

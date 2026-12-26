@@ -1211,7 +1211,7 @@ export type BlindValue =
 
 /** An LED map (the core's ledmap::LedMap, docs/led-maps.md): the key under each LED of a keyboard. */
 export type LedKey = number | "fn";
-export type LedMapSize = "60" | "65" | "75" | "tkl" | "100";
+export type LedMapSize = "60" | "65" | "75" | "tkl" | "96" | "100";
 export type LedMapLayout = "ansi" | "iso" | "jis" | "abnt" | "mixed";
 export interface LedMap {
   format: number;

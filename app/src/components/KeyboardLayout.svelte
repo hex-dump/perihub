@@ -22,7 +22,6 @@
   }
 
   let { deviceKey, device = null, size: detectedSize, variant }: Props = $props();
-  let editing = $state(false);
 
   // The user may have switched layouts since the last keyboard page.
   onMount(() => void loadSystemLayout(true));
@@ -30,6 +29,10 @@
   const layout = $derived(keyboardLayout(deviceKey, device));
   const detected = $derived(keyboardLayout(null, device));
   const size = $derived(keyboardSize(deviceKey, detectedSize));
+  const guess = $derived(size.from === "guess");
+  // Open until the size is chosen, when the keyboard does not say it.
+  let toggled = $state<boolean | null>(null);
+  const editing = $derived(toggled ?? guess);
   const choice = $derived<LayoutChoice>(layouts.choices[deviceKey] ?? {});
   const count = $derived(keyboardCaps(size.size, layout.physical, variant).length);
 
@@ -41,24 +44,27 @@
 <div class="col layout">
   <div class="row small muted">
     <span class="grow">
-      {t("devices.layoutBar.layout")} <b class="name">{layoutName(layout)}</b>, <b class="name">{formFactorLabel(size.size)}</b>{t("devices.layoutBar.keys", { count })}, {layoutStatus(layout)}
+      {t("devices.layoutBar.layout")} <b class="name">{layoutName(layout)}</b>{#if !guess}, <b class="name">{formFactorLabel(size.size)}</b>{t("devices.layoutBar.keys", { count })}{/if}, {layoutStatus(layout)}
     </span>
-    <button type="button" class="ghost tiny" aria-expanded={editing} onclick={() => (editing = !editing)}>{editing ? t("devices.layoutBar.done") : t("devices.layoutBar.change")}</button>
+    <button type="button" class="ghost tiny" aria-expanded={editing} onclick={() => (toggled = !editing)}>{editing ? t("devices.layoutBar.done") : t("devices.layoutBar.change")}</button>
   </div>
   {#if editing}
     <div class="row small wrap">
+      <span class="row" role="group" aria-label={t("devices.layoutBar.size")}>
+        {t("devices.layoutBar.size")}
+        <span class="segmented">
+          {#each FORM_FACTORS as f (f)}
+            {@const on = !guess && size.size === f}
+            <button type="button" class:active={on} aria-pressed={on} title={t("devices.layoutBar.keys", { count: keyboardCaps(f, layout.physical, variant).length }).replace(/^\P{N}+/u, "")}
+              onclick={() => { toggled = true; pick("size", detectedSize.from !== "guess" && f === detectedSize.size ? "" : f); }}>{formFactorLabel(f)}</button>
+          {/each}
+        </span>
+      </span>
       <label class="row">
         {t("devices.layoutBar.shape")}
         <select value={choice.physical ?? ""} onchange={(e) => pick("physical", (e.target as HTMLSelectElement).value)}>
           <option value="">{t("devices.layoutBar.detected", { name: physicalName(detected.physical) })}</option>
           {#each PHYSICALS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
-        </select>
-      </label>
-      <label class="row">
-        {t("devices.layoutBar.size")}
-        <select value={choice.size ?? ""} onchange={(e) => pick("size", (e.target as HTMLSelectElement).value)}>
-          <option value="">{t("devices.layoutBar.detected", { name: formFactorLabel(detectedSize.size) })}</option>
-          {#each FORM_FACTORS as f (f)}<option value={f}>{formFactorLabel(f)}</option>{/each}
         </select>
       </label>
       <label class="row">
@@ -69,7 +75,7 @@
         </select>
       </label>
     </div>
-    <p class="muted small">{layoutSources(layout, device)} {t("devices.layoutBar.sizeFrom", { size: formFactorLabel(size.size), source: sizeSource(size) })}</p>
+    <p class="muted small">{layoutSources(layout, device)} {guess ? sizeSource(size) : t("devices.layoutBar.sizeFrom", { size: formFactorLabel(size.size), source: sizeSource(size) })}</p>
   {/if}
 </div>
 
