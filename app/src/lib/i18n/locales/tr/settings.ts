@@ -323,6 +323,8 @@ export default {
   "settings.page.refresh": "Yenile",
   "settings.page.clear": "Temizle",
   "settings.page.devices": "Cihazlar",
+  "settings.page.useWith": "PeriHub'ı şununla kullan",
+  "settings.page.useWithNote": "Kapattığın gizlenir ve PeriHub onda hiçbir şeyi değiştirmez. Ayarları saklanır.",
   "settings.page.missing.a": "Fareniz veya klavyeniz görünmüyor mu? ",
   "settings.page.missing.b": "Cihaz için rapor gönder",
   "settings.page.quitOthers": "PeriHub'ı kullanırken SteelSeries GG, Logitech G HUB ve Logitech Gaming Software'i kapatın. Aynı cihazla iletişim kuran iki program birbirini engeller.",

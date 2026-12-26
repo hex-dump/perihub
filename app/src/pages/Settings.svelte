@@ -68,6 +68,18 @@
     return () => window.removeEventListener("focus", refresh);
   });
 
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
+
+  async function use(kind: "mouse" | "keyboard", box: HTMLInputElement) {
+    try {
+      await api.setUses({ ...uses, [kind]: box.checked });
+      error = null;
+    } catch (e) {
+      box.checked = uses[kind];
+      error = errorText(e);
+    }
+  }
+
   /** The writes of this session, newest first, read when the list is opened. */
   let writes = $state<WriteEntry[]>([]);
   let switching = $state(false);
@@ -323,6 +335,17 @@
     </section>
 
     <section class="panel-group" hidden={section !== "devices"}>
+      <h2>{t("settings.page.useWith")}</h2>
+      {#each ["mouse", "keyboard"] as const as kind (kind)}
+        <label class="setting-row switch-row">
+          <span>{t(`devices.kind.${kind}`)}</span>
+          <input type="checkbox" class="switch" checked={uses[kind]} onchange={(e) => use(kind, e.currentTarget)} />
+        </label>
+      {/each}
+      <p class="muted small">{t("settings.page.useWithNote")}</p>
+
+      <hr class="sep" />
+
       <h2>{t("settings.page.devices")}</h2>
       <div class="small">
         {#each lines as line, i (i)}

@@ -635,6 +635,13 @@ export interface DeviceStatus {
   sandboxed: boolean;
   /** The first detection pass is over: until then empty lists mean "not looked at yet", not "nothing there". */
   scanned: boolean;
+  /** The kinds of device PeriHub is used with: one that is off is not opened, nor in the lists above. */
+  uses?: DeviceUses;
+}
+
+export interface DeviceUses {
+  mouse: boolean;
+  keyboard: boolean;
 }
 
 /** A device paired with a receiver that PeriHub does not support yet, as far as it could be read. */
@@ -1667,6 +1674,8 @@ export const api = {
   /** Read-only mode: nothing that changes a device is sent to it. */
   readOnly: () => invoke<boolean>("app_read_only"),
   setReadOnly: (on: boolean) => invoke<boolean>("app_set_read_only", { on }),
+  /** The kinds of device to use PeriHub with. The status that follows says it too. */
+  setUses: (uses: DeviceUses) => invoke<void>("app_set_uses", { uses }),
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
   /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.

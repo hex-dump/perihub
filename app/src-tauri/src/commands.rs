@@ -1187,6 +1187,23 @@ pub async fn app_set_read_only(app: AppHandle, on: bool) -> CmdResult<bool> {
     Ok(perihub_core::writes::read_only())
 }
 
+/// The kinds of device PeriHub is used with. One turned off is closed at the next detection pass.
+#[tauri::command]
+pub fn app_set_uses(app: AppHandle, uses: perihub_core::config::DeviceUses) -> CmdResult<()> {
+    let state = app.state::<AppState>();
+    {
+        let mut config = state.config.lock().unwrap();
+        let before = std::mem::replace(&mut config.uses, uses);
+        if let Err(e) = config.save() {
+            config.uses = before;
+            return Err(e.to_string());
+        }
+    }
+    state.manager.set_uses(uses);
+    let _ = app.emit("devices-changed", state.manager.status());
+    Ok(())
+}
+
 /// The writes sent to the devices in this session, and those refused, oldest first.
 #[tauri::command]
 pub fn app_write_log() -> Vec<WriteEntry> {
@@ -1378,6 +1395,7 @@ mod tests {
         "app_read_only",
         "app_config_problem",
         "app_set_read_only",
+        "app_set_uses",
         "app_write_log",
         "app_clear_write_log",
         "app_open_log_folder",

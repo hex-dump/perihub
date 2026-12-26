@@ -223,8 +223,9 @@
   // A receiver without a device page of its own is there too: the mouse page says what it answered,
   // with a test report. Not a Unifying receiver Linux keeps closed: its rule is optional, for those
   // who look for it.
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
   const receiverAlone = $derived(
-    status.receivers.some((r) => r.unsupported.length === 0 && !(r.unifying && r.denied)),
+    uses.mouse && status.receivers.some((r) => r.unsupported.length === 0 && !(r.unifying && r.denied)),
   );
   const mouseThere = $derived(!!(status.mouse || status.mouse_error || status.mouse_asleep || receiverAlone));
   const g300There = $derived(!!(status.g300 || status.g300_error));
@@ -252,6 +253,7 @@
     if (corsairThere) return "corsair";
     if (peripheralThere) return "peripheral";
     if (status.qmk.length > 0) return "qmk";
+    if (!uses.mouse && !uses.keyboard) return "settings";
     return "report";
   }
 
@@ -512,7 +514,7 @@
 
     <button class:active={onDevice} aria-current={page === "devices" ? "page" : onDevice ? "true" : undefined} onclick={() => go("devices")}>{t("shell.nav.devices")}</button>
     <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => go("profiles")}>{t("shell.nav.appProfiles")}</button>
-    <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>{t("gameLighting.nav")}</button>
+    {#if uses.keyboard}<button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>{t("gameLighting.nav")}</button>{/if}
     <Menu id="tools" label={t("shell.nav.tools")} active={page === "wizard" || page === "tester"}>
       {#snippet children(close)}
         <button class:active={page === "wizard"} aria-current={page === "wizard" ? "page" : undefined}
@@ -521,11 +523,11 @@
             wizardStart = wizardStartAt = null;
             go("wizard");
           }}><Icon name="report" />{t("shell.nav.testDevice")}</button>
-        <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined}
+        {#if uses.mouse}<button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined}
           onclick={() => {
             close();
             go("tester");
-          }}><Icon name="mouse" />{t("shell.nav.mouseTester")}</button>
+          }}><Icon name="mouse" />{t("shell.nav.mouseTester")}</button>{/if}
       {/snippet}
     </Menu>
     <Community />
@@ -654,7 +656,13 @@
         <QmkKeyboards keyboards={status.qmk} onopen={(key) => go("peripheral", peripheralTab(key))} />
       {:else if page === "report" || page === "devices"}
         <!-- Until the devices were looked at, "no device found" would be a guess. -->
-        {#if loaded}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
+        {#if loaded && !(uses.mouse && uses.keyboard)}
+          <div class="notice info row off">
+            <span class="grow">{t(uses.mouse ? "shell.off.keyboard" : uses.keyboard ? "shell.off.mouse" : "shell.off.both")}</span>
+            <button class="tiny" onclick={() => go("settings")}>{t("shell.nav.settings")}</button>
+          </div>
+        {/if}
+        {#if loaded && (uses.mouse || uses.keyboard)}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
       {:else if page === "wizard"}
         {#key wizardStart}<TestWizard {status} start={wizardStart} startAt={wizardStartAt} />{/key}
       {:else if page === "tester"}
@@ -726,7 +734,7 @@
     margin-bottom: 18px;
   }
 
-  .confirm {
+  .confirm, .off {
     align-items: center;
     gap: 10px;
     margin-bottom: 18px;

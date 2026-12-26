@@ -32,6 +32,7 @@
 
   let { status, page, loaded, anyDevice, keyboardThere, mouseThere, logitechDevices, logitechShown, corsairShown, peripheralShown,
     logitechKey, peripheralTab, hex, onopen }: Props = $props();
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
 </script>
 
 <nav aria-label={t("shell.nav.label")}>
@@ -41,7 +42,7 @@
   </div>
 
   <h3>{t("shell.nav.devices")}</h3>
-  {#if loaded && !anyDevice}
+  {#if loaded && !anyDevice && (uses.mouse || uses.keyboard)}
     <button class:active={page === "report"} aria-current={page === "report" ? "page" : undefined} onclick={() => onopen("report")}>
       <Icon name="report" />
       <span class="col tight">
@@ -197,18 +198,18 @@
     <Icon name="report" />
     <span class="name">{t("shell.nav.testDevice")}</span>
   </button>
-  <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => onopen("tester")}>
+  {#if uses.mouse}<button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => onopen("tester")}>
     <Icon name="mouse" />
     <span class="name">{t("shell.nav.mouseTester")}</span>
-  </button>
+  </button>{/if}
   <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => onopen("profiles")}>
     <Icon name="profiles" />
     <span class="name">{t("shell.nav.appProfiles")}</span>
   </button>
-  <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => onopen("game-lighting")}>
+  {#if uses.keyboard}<button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => onopen("game-lighting")}>
     <Icon name="star" />
     <span class="name">{t("gameLighting.nav")}</span>
-  </button>
+  </button>{/if}
   <div class="grow"></div>
   <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => onopen("settings")}>
     <Icon name="settings" />

@@ -785,7 +785,7 @@
                     <p class="muted small">{t("settings.appProfiles.focus.a")}<code>{focused ?? t("settings.appProfiles.none")}</code> {t("settings.appProfiles.windowClass")}</p>
                     {#if installed(open.app)?.note}<p class="muted small">{installed(open.app)?.note}</p>{/if}
                   {/if}
-                  {#if info.presets.length || rule?.lighting}
+                  {#if status.uses?.keyboard !== false && (info.presets.length || rule?.lighting)}
                     <label class="field">{t("settings.appProfiles.colLighting")}
                       <select value={rule?.lighting ?? ""} onchange={(e) => setLighting(value(e) || null)}>
                         <option value="">{t("settings.appProfiles.dontChange")}</option>

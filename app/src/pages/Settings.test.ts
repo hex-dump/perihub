@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   onUpdate: vi.fn(),
   installUpdate: vi.fn(),
   setReadOnly: vi.fn(),
+  setUses: vi.fn(),
   writeLog: vi.fn(),
   clearWriteLog: vi.fn(),
   githubStatus: vi.fn(),
@@ -115,6 +116,20 @@ describe("Settings", () => {
     await waitFor(() => expect(details.querySelectorAll("li")).toHaveLength(2));
     expect(details.querySelector("li")!.textContent).toContain("refused (read-only mode)");
     readOnly.on = false;
+  });
+
+  it("turns a kind of device off, and puts its switch back when that fails", async () => {
+    render(Settings, { status });
+    await show("Devices");
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect([box("Mouse").checked, box("Keyboard").checked]).toEqual([true, true]);
+    api.setUses.mockResolvedValueOnce(undefined);
+    await fireEvent.click(box("Keyboard"));
+    expect(api.setUses).toHaveBeenCalledWith({ mouse: true, keyboard: false });
+    api.setUses.mockRejectedValueOnce("the settings could not be saved");
+    await fireEvent.click(box("Mouse"));
+    await waitFor(() => expect(box("Mouse").checked).toBe(true));
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
   });
 
   it("puts the box back when read-only mode cannot be changed", async () => {

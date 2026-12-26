@@ -321,6 +321,8 @@ export default {
   "settings.page.refresh": "刷新",
   "settings.page.clear": "清除",
   "settings.page.devices": "设备",
+  "settings.page.useWith": "PeriHub 用于",
+  "settings.page.useWithNote": "关闭的设备会被隐藏，PeriHub 不会对其进行任何更改。其设置会保留。",
   "settings.page.missing.a": "找不到你的鼠标或键盘？",
   "settings.page.missing.b": "为它发送报告",
   "settings.page.quitOthers": "使用 PeriHub 时请退出 SteelSeries GG、Logitech G HUB 和 Logitech Gaming Software：两个程序同时与同一设备通信会互相干扰。",

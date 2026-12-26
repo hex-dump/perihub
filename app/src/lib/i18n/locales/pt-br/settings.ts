@@ -325,6 +325,8 @@ export default {
   "settings.page.refresh": "Atualizar",
   "settings.page.clear": "Limpar",
   "settings.page.devices": "Dispositivos",
+  "settings.page.useWith": "Usar o PeriHub com",
+  "settings.page.useWithNote": "O que você desativar fica oculto e o PeriHub não altera nada nele. As configurações são mantidas.",
   "settings.page.missing.a": "Seu mouse ou teclado não aparece? ",
   "settings.page.missing.b": "Envie um relatório dele",
   "settings.page.quitOthers": "Feche o SteelSeries GG, o Logitech G HUB e o Logitech Gaming Software enquanto usa o PeriHub: dois programas falando com o mesmo dispositivo atrapalham um ao outro.",

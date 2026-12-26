@@ -230,6 +230,7 @@ fn main() {
                 config.logitech_looks.clone(),
                 config.logitech_drive.clone(),
                 config.qmk_keyboards.clone(),
+                config.uses,
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
@@ -439,6 +440,7 @@ fn main() {
             commands::app_read_only,
             commands::app_config_problem,
             commands::app_set_read_only,
+            commands::app_set_uses,
             commands::app_write_log,
             commands::app_clear_write_log,
             commands::app_open_log_folder,
