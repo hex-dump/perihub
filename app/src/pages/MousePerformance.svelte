@@ -2,7 +2,8 @@
   import { onDestroy } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
   import { api, debounce, type MouseInfo, type ProfileSettings } from "../lib/api";
-  import { reportRateLabel } from "../lib/keys";
+  import { isFormat10, MAX_LEVELS, removeLevel, snapDpi } from "../lib/dpi";
+  import PollingRate from "../components/PollingRate.svelte";
   import Term from "../components/Term.svelte";
 
   interface Props {
@@ -18,23 +19,7 @@
   let { info, settings = $bindable(), onpreview, activeLevel = null, savedRateMs = null }: Props = $props();
 
   const caps = $derived(info.dpi);
-  const rateOptions = $derived.by(() => {
-    if (!info.report_rates_ms.length) return [];
-    const rates = new Set(info.report_rates_ms);
-    if (info.receiver && info.product_id === 0x4074 && rates.size === 1 && rates.has(8) && savedRateMs === 1) rates.add(1);
-    return [...rates].sort((a, b) => a - b);
-  });
-  const MAX_LEVELS = 5;
-  // Profile format 10 (issue #490): apply_format10 refuses another number of levels, and saves one rate for both connections.
-  const format10 = $derived(info.onboard.profile_format === 10 && info.writable);
-
-  const snap = (value: number) => {
-    // Values that are not evenly spaced come as a list: the nearest one.
-    if (caps.list.length) return caps.list.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best));
-    const step = caps.step || 1;
-    const snapped = Math.round((value - caps.min) / step) * step + caps.min;
-    return Math.min(caps.max, Math.max(caps.min, snapped));
-  };
+  const format10 = $derived(isFormat10(info));
 
   const preview = debounce((dpi: number) => {
     // Marked before sending, so that reverting also covers a preview on its way.
@@ -43,20 +28,13 @@
   }, 150);
 
   function setLevel(i: number, value: number) {
-    settings.dpi_levels[i] = snap(value);
+    settings.dpi_levels[i] = snapDpi(caps, value);
     preview(settings.dpi_levels[i]);
   }
 
   function addLevel() {
     const last = settings.dpi_levels[settings.dpi_levels.length - 1] ?? 800;
-    settings.dpi_levels.push(snap(Math.min(caps.max, last * 2)));
-  }
-
-  function removeLevel(i: number) {
-    settings.dpi_levels.splice(i, 1);
-    const n = settings.dpi_levels.length;
-    if (settings.default_dpi_index >= n) settings.default_dpi_index = n - 1;
-    if (settings.shift_dpi_index >= n) settings.shift_dpi_index = 0;
+    settings.dpi_levels.push(snapDpi(caps, last * 2));
   }
 
   // Logarithmic slider scale: more precision at low DPI, the values people actually use.
@@ -88,7 +66,7 @@
       oninput={(e) => setLevel(shown, fromSlider(Number((e.target as HTMLInputElement).value)))} />
     <input type="number" class="mono" aria-label="DPI" min={caps.min} max={caps.max} step={caps.step || 1} value={settings.dpi_levels[shown]}
       onchange={(e) => setLevel(shown, Number((e.target as HTMLInputElement).value))} />
-    <button class="ghost remove" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(shown)} aria-label={t("mouse.perf.remove")} title={t("mouse.perf.remove")}>✕</button>
+    <button class="ghost remove" disabled={format10 || settings.dpi_levels.length <= 1} onclick={() => removeLevel(settings, shown)} aria-label={t("mouse.perf.remove")} title={t("mouse.perf.remove")}>✕</button>
   </div>
   <div class="roles">
     <label class="field"><span>{t("mouse.perf.default")}</span>
@@ -108,27 +86,7 @@
   <p class="muted small desc">{t("mouse.perf.desc")}</p>
 </section>
 <section>
-  <h2><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
-    {#if typeof info.bluetooth === "number"}
-      <div class="notice info" data-testid="polling-bluetooth">{t("mouse.perf.pollingBluetooth")}</div>
-    {/if}
-    {#if format10}
-      <p class="muted small" data-testid="polling-both">{t("mouse.perf.pollingBoth")}</p>
-    {/if}
-    {#if rateOptions.length > 0}
-      <div class="segmented mono">
-        {#each rateOptions as ms (ms)}
-          <button class:active={settings.report_rate_ms === ms} onclick={() => (settings.report_rate_ms = ms)}>
-            {reportRateLabel(ms)}
-          </button>
-        {/each}
-      </div>
-    {:else}
-      <div class="notice info">
-        {t("mouse.perf.pollingFixed")}
-        {#if settings.report_rate_hz}{t("mouse.perf.pollingUses", { hz: settings.report_rate_hz })}{/if}
-      </div>
-    {/if}
+  <PollingRate {info} bind:settings {savedRateMs} />
 </section>
 
 <style>
@@ -148,6 +106,4 @@
   .desc { margin: 0; }
   /* At the default height the explanation would push the polling rate out of sight: the words above have it as a tip. */
   @media (max-height: 880px) { .desc { display: none; } }
-  .segmented { align-self: stretch; }
-  .segmented button { flex: 1; padding-inline: 4px; }
 </style>

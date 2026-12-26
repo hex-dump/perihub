@@ -39,6 +39,8 @@
   --on-accent: #1a0d05;
   --accent: rgb(var(--accent-rgb));
   --accent-2: rgb(var(--accent-2-rgb));
+  /* One colour for each DPI level, the same whatever the accent. */
+  --dpi-1: #f4f4f5; --dpi-2: #ff7a2e; --dpi-3: #2de0c8; --dpi-4: #f2d62b; --dpi-5: #d773f5;
   --accent-soft: rgb(var(--accent-rgb) / 0.12);
   /* Things that are dark on purpose (the lit keyboard and light strip), a dot for "not active". */
   --stage: #08090c;
@@ -86,10 +88,29 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The layout with the bar at the top (data-layout, Settings): what is chosen is a lighter surface, with the accent
+   only on its text or edge, and its dark theme sets the cards more apart. */
+:root[data-layout="topbar"] {
+  --sidebar: var(--bg);
+  --selection: var(--panel-3);
+}
+:root[data-layout="topbar"][data-theme="dark"] {
+  --panel: #17181a;
+  --panel-2: #1f2023;
+  --panel-3: #2b2c30;
+  --field: #0e0e10;
+  --line: #27282c;
+  --line-strong: #424449;
+  --line-hover: #686a71;
+  --muted: #babbc0;
+  --faint: #9c9da3;
+}
+
 /* Light theme (Warm Paper): darker colors on pale surfaces. Text is at least 4.5:1 on every surface and the
    borders of controls 3:1 (tested in theme.test.ts). The theme is on <html data-theme>, set before the first
    paint by public/theme-init.js and then by prefs.svelte.ts. */
 :root[data-theme="light"] {
+  --dpi-1: #3b3b3f; --dpi-2: #b84300; --dpi-3: #00776a; --dpi-4: #7a6400; --dpi-5: #9318b8;
   --sidebar: var(--panel);
   --bg: #f4f3ef;
   --panel: #ffffff;
@@ -373,6 +394,9 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
 }
 
 /* Page titles and live readings share the page surface at every window width. */
+/* Only for a screen reader. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -382,6 +406,7 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
   margin-bottom: 22px;
   border-bottom: 1px solid var(--line);
 }
+[data-layout="topbar"] .page-head { padding-bottom: 0; border-bottom: none; }
 .page-head h1 {
   margin: 0;
   font-size: clamp(23px, 2vw, 29px);
@@ -403,16 +428,19 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
   text-transform: uppercase;
 }
 .metric-label { color: var(--muted); }
+[data-layout="topbar"] .metric-label { font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .metric-val {
-  font: 650 18px/1.15 ui-monospace, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.035em;
+  letter-spacing: -.02em;
 }
 .metric-val.live { color: var(--accent); }
 .metric-val.low, .metric.battery.low .metric-val { color: var(--warn); }
 .metric-sep { width: 1px; height: 32px; background: var(--line); }
 @media (max-width: 1150px), (max-height: 740px) {
-  .page-head { padding-bottom: 13px; margin-bottom: 15px; }
+  .page-head { margin-bottom: 15px; }
   .device-head .telemetry { gap: 10px 14px; }
   .metric-val { font-size: 15px; }
 }
@@ -554,6 +582,7 @@ label:has(> input[type="checkbox"], > input[type="radio"]) { cursor: pointer; }
 .segmented button { border: none; background: transparent; padding: 5px 14px; border-radius: 6px; color: var(--muted); }
 .segmented button:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
 .segmented button.active, .segmented button.active:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+[data-layout="topbar"] .segmented button.active, [data-layout="topbar"] .segmented button.active:hover:not(:disabled) { background: var(--selection); color: var(--accent-2); }
 
 /* An on/off checkbox drawn as a switch: it stays a checkbox for keyboards and screen readers. */
 input[type="checkbox"].switch {
@@ -610,3 +639,21 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; 
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 3px solid var(--bg); }
 ::-webkit-scrollbar-thumb:hover { background: var(--line-hover); }
+
+/* The editor of a device's section: a panel of one height in every section, and what it changes beside it. */
+.workbench { --bench: max(410px, calc(100vh - 280px)); display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+.workbench > .side { box-sizing: border-box; min-width: 0; height: var(--bench); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 20px 20px 12px; background: var(--panel); border-radius: 14px; }
+.workbench > .side section { display: flex; flex-direction: column; gap: 14px; }
+.workbench > .side section + section { margin-top: 32px; }
+.workbench > .side h2 { font-size: 20px; }
+.workbench > .stage { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-width: 0; min-height: var(--bench); }
+.workbench .switches { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 20px; }
+/* A list of choices: what it is at the left, what has it already at the right. */
+.workbench .rows { display: flex; flex-direction: column; }
+.workbench .line { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 8px 2px; font-size: 14px; font-weight: 500; line-height: 1.25; text-align: left; background: transparent; border: 0 solid var(--line); border-bottom-width: 1px; border-radius: 0; }
+.workbench .line:hover:not(:disabled) { background: transparent; border-color: var(--text); }
+.workbench .line.on, .workbench .line.on:hover:not(:disabled) { color: var(--accent-2); border-color: var(--accent); }
+.workbench .line .used { flex: none; margin-left: auto; font-size: 13px; font-weight: 600; }
+/* The room of a bigger window goes to what is edited. */
+@media (min-width: 1500px) { .workbench { grid-template-columns: 380px minmax(0, 1fr); } }
+@media (max-width: 1100px) { .workbench { grid-template-columns: 290px minmax(0, 1fr); column-gap: 16px; } .workbench > .side { padding: 16px 16px 8px; } }

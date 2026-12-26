@@ -43,8 +43,14 @@
     [/Sensei (310|TEN)/, "sensei"],
   ];
 
+  /** A Logitech mouse that is asleep has only its name: "G502 X PLUS" is drawn as "g502-x". */
+  const named = (model: string) => {
+    const slug = model.toLowerCase().replaceAll(" ", "-") + "-";
+    return Object.keys(DRAWINGS).filter((n) => slug.startsWith(n + "-")).sort((a, b) => b.length - a.length)[0];
+  };
+
   export const nameOf = (productId: number, model = "") =>
-    Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? MODELS.find(([name]) => name.test(model))?.[1] ?? "generic";
+    Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? MODELS.find(([name]) => name.test(model))?.[1] ?? named(model) ?? "generic";
 
   /**
    * The mice that have a second drawing, "<name>-side.svg", from their left, and the buttons that are picked on it because

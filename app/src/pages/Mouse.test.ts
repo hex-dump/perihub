@@ -126,7 +126,7 @@ afterEach(() => {
 
 it("opens on the profile the address asks for", async () => {
   await open(info, "buttons-2");
-  expect(screen.getByRole("button", { name: /^Profile 2/ }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: /^Slot 2/ }).getAttribute("aria-pressed")).toBe("true");
 });
 
 describe("Discard", () => {
@@ -172,7 +172,7 @@ describe("pending previews", () => {
     await open();
     await changeFirstLevel(1000);
 
-    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /Slot 2/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Make active" }));
     await wait(PREVIEW_WAIT);
 
@@ -184,7 +184,7 @@ describe("pending previews", () => {
     await open();
     await changeFirstLevel(1000);
 
-    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /Slot 2/ }));
     await wait(PREVIEW_WAIT);
 
     expect(api.previewDpi).not.toHaveBeenCalled();
@@ -228,14 +228,14 @@ describe("the saved message", () => {
 
   it("appears next to the Save button, so the page does not move", async () => {
     await save();
-    const message = screen.getByText("Profile 1 saved to the mouse.");
+    const message = screen.getByText("Slot 1 saved to the mouse.");
     expect(message.closest("footer")).toBe(screen.getByRole("button", { name: "Save to mouse" }).closest("footer"));
   });
 
   it("goes away after a few seconds", async () => {
     await save();
     await wait(4000);
-    expect(screen.queryByText("Profile 1 saved to the mouse.")).toBeNull();
+    expect(screen.queryByText("Slot 1 saved to the mouse.")).toBeNull();
   });
 });
 
@@ -298,7 +298,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info: null, error: note, asleep: null, receivers: [bolt] } });
     await wait(0);
     expect(screen.getByText("MX Master 3S is paired with your Logi Bolt receiver.")).toBeTruthy();
-    expect(screen.getByText(/Its page in the sidebar shows what it can do/)).toBeTruthy();
+    expect(screen.getByText(/Its own page shows what it can do/)).toBeTruthy();
     expect(screen.queryByText(note)).toBeNull();
   });
 
@@ -420,7 +420,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
 });
 
 describe("unsaved changes", () => {
-  const profile = (n: number) => screen.getByRole("button", { name: new RegExp(`^Profile ${n}`) });
+  const profile = (n: number) => screen.getByRole("button", { name: new RegExp(`^Slot ${n}`) });
 
   it("are there again after looking at another profile, and only that one is saved", async () => {
     await open();
@@ -490,7 +490,7 @@ describe("enabling and disabling profiles", () => {
   it("puts the box back when the mouse refuses the change", async () => {
     api.setProfileEnabled.mockRejectedValue("at least one profile must stay enabled");
     await open();
-    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /Slot 2/ }));
     const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
@@ -507,7 +507,7 @@ describe("enabling and disabling profiles", () => {
       return next;
     });
     await open();
-    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /Slot 2/ }));
     const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     await fireEvent.click(box);
     await wait(0);
@@ -612,10 +612,10 @@ describe("a memory format nobody has tested", () => {
   it("asks before a factory reset too", async () => {
     await open(firstTime(0xc080));
     await fireEvent.click(screen.getByRole("button", { name: "Factory settings" }));
-    await fireEvent.click(screen.getByRole("button", { name: "Reset this profile?" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Reset this slot?" }));
     await wait(0);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Reset this profile" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Reset this slot" })).toBeTruthy();
     expect(api.restoreFactory).not.toHaveBeenCalled();
   });
 
@@ -1090,7 +1090,7 @@ describe("a read-only mouse without lights (G502 X)", () => {
   it("lets you set an in-app profile name without writing to the mouse", async () => {
     localStorage.clear();
     await open(readOnly);
-    const input = screen.getByRole("textbox", { name: "Name for Profile 1" });
+    const input = screen.getByRole("textbox", { name: "Name for slot 1" });
     await fireEvent.input(input, { target: { value: "FPS" } });
     expect(screen.getByText("FPS")).toBeTruthy();
     expect(api.saveProfile).not.toHaveBeenCalled();
