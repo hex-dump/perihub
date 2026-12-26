@@ -25,6 +25,7 @@ vi.hoisted(() => {
 import type { DeviceStatus, ReportDevice } from "./lib/api";
 import { deviceRequestUrl } from "./lib/testReport";
 import App from "./App.svelte";
+import { setLayout } from "./lib/prefs.svelte";
 import { updates } from "./lib/updates.svelte";
 
 const empty = (): DeviceStatus => ({
@@ -679,5 +680,27 @@ describe("A save test that did not finish", () => {
     await wait();
     const notice = document.querySelector(".save-test-unfinished.warn")?.textContent ?? "";
     expect(notice).toContain("Read-only mode is on: turn it off and PeriHub puts 500 DPI back.");
+  });
+});
+
+describe("The layout chosen in Settings", () => {
+  afterEach(() => setLayout("sidebar"));
+
+  it("moves the pages from the side to the top and back, on the same page, and is kept", async () => {
+    calls.status = vi.fn(async () => ({ ...empty(), g300_error: "Access denied" }));
+    calls.appSettings = vi.fn(async () => ({ system: "linux x86_64", battery: { enabled: true, low_percent: 20, full: false } }));
+    updates.available = null;
+    location.hash = "#settings";
+    render(App);
+    await wait();
+    expect(screen.getByRole("button", { name: /Logitech G300/ })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Top bar" }));
+    expect(screen.queryByRole("button", { name: /Logitech G300/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tools" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(localStorage.getItem("perihub.pageLayout")).toBe("topbar");
+    expect(document.documentElement.dataset.layout).toBe("topbar");
+    await fireEvent.click(screen.getByRole("button", { name: "Sidebar" }));
+    expect(screen.getByRole("button", { name: /Logitech G300/ })).toBeTruthy();
   });
 });

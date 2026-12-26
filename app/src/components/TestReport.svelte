@@ -85,7 +85,7 @@
 
 <div class="row wrap" class:compact>
   {#if compact}
-    <button type="button" class="primary" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
+    <button type="button" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={openForm}>
       {t("settings.testReport.send")}
     </button>
     <button type="button" class="ghost" disabled={!version} onpointerenter={loadWrites} onfocus={loadWrites} onclick={copy}>

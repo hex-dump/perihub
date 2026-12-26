@@ -1,6 +1,7 @@
 <script lang="ts">
   // Tests of the mouse in this window: polling rate, DPI and clicks. Read-only: nothing is sent to the
   // mouse, the page only looks at the events the window receives.
+  import Rail, { type RailItem } from "../components/Rail.svelte";
   import { onMount } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
   import Term from "../components/Term.svelte";
@@ -170,6 +171,13 @@
       if (document.pointerLockElement) document.exitPointerLock();
     };
   });
+
+  let section = $state("polling");
+  const sections: RailItem[] = $derived([
+    { id: "polling", label: t("mouse.perf.pollingRate"), icon: "pulse" },
+    { id: "dpi", label: t("mouse.tester.dpiCheck"), icon: "dpi" },
+    { id: "clicks", label: t("mouse.tester.clickTest"), icon: "mouse" },
+  ]);
 </script>
 
 <header class="page-head">
@@ -180,8 +188,8 @@
   {t("mouse.tester.lead")}
 </p>
 
-<div class="col gap">
-  <section class="card col">
+<Rail label={t("mouse.tester.title")} items={sections} at={section} onpick={(id) => (section = id)}>
+  <section class="card col" hidden={section !== "polling"}>
     <div class="row">
       <h2 class="grow"><Term term="polling">{t("mouse.perf.pollingRate")}</Term></h2>
       <button type="button" class="tiny" onclick={resetPolling}>{t("mouse.tester.reset")}</button>
@@ -218,7 +226,7 @@
     {/if}
   </section>
 
-  <section class="card col">
+  <section class="card col" hidden={section !== "dpi"}>
     <h2>{t("mouse.tester.dpiCheck")}</h2>
     <p class="muted small">
       {t("mouse.tester.dpiHelp")}
@@ -276,7 +284,7 @@
     {#if dpiNote}<p class="muted small">{dpiNote}</p>{/if}
   </section>
 
-  <section class="card col">
+  <section class="card col" hidden={section !== "clicks"}>
     <div class="row">
       <h2 class="grow">{t("mouse.tester.clickTest")}</h2>
       <button type="button" class="tiny" onclick={resetClicks}>{t("mouse.tester.reset")}</button>
@@ -333,28 +341,26 @@
       </ul>
     {/if}
   </section>
-</div>
+</Rail>
 
 <style>
-  .gap {
-    gap: 18px;
-    margin-top: 18px;
-  }
+  .card { max-width: 900px; padding: 24px; border: none; border-radius: 14px; }
+  .card[hidden] { display: none; }
 
   .pad {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 160px;
+    height: clamp(180px, 38vh, 380px);
     border: 1px dashed var(--line-strong);
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--panel-2);
     user-select: none;
     touch-action: none;
   }
 
   .pad.dpi {
-    height: 90px;
+    height: clamp(120px, 26vh, 260px);
     cursor: pointer;
   }
 
@@ -387,9 +393,9 @@
   }
 
   .stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 28px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 4px 28px;
   }
 
   .stat {

@@ -10,6 +10,8 @@
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
+  import DeviceStage from "../components/DeviceStage.svelte";
+  import { brandLights } from "../lib/mouseLights";
   import NoteChip from "../components/NoteChip.svelte";
   import ActionBar from "../components/ActionBar.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -26,6 +28,7 @@
   import { keyActionLabel, type KeyCap } from "../lib/keys";
   import KeyRemap from "../components/KeyRemap.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
+  import { watchUnsaved } from "../lib/unsaved.svelte";
   import { MAX_PROFILE_NAME_LENGTH, profileName, setProfileName } from "../lib/profileNames.svelte";
   import { t } from "../lib/i18n/index.svelte";
 
@@ -74,6 +77,7 @@
   let draftProfile: number | null = null;
   const shown = $derived(draft ?? info?.settings ?? null);
   const changed = $derived(!!draft && !!info && JSON.stringify(draft) !== JSON.stringify(info.settings));
+  watchUnsaved(() => changed);
 
   // Another device, or the same one opened again: what was read and edited before is old.
   const opened = $derived(initial ? `${initial.key}-${initial.editable}` : "gone");
@@ -497,6 +501,7 @@
     {/if}
 
     {#if !info.readable}
+      <DeviceStage mouse={info.kind === "mouse"} model={info.model}>
       <div class="dev-grid">
         <div class="dev-col">
           {#if info.details?.length}
@@ -513,7 +518,9 @@
           </Section>
         </div>
       </div>
+      </DeviceStage>
     {:else}
+      <DeviceStage mouse={info.kind === "mouse"} model={info.model} lights={brandLights(info.limits.leds, shown.leds)}>
       <div class="dev-grid">
         <div class="dev-col">
           {#if shown.dpi_levels.length > 0 || info.limits.dpi || shown.polling_hz !== null || info.limits.polling_hz.length > 0 || info.limits.options.length > 0}
@@ -651,6 +658,7 @@
           </div>
         {/if}
       </div>
+      </DeviceStage>
 
       {#if shown.key_colors?.length && info.kind !== "keyboard"}
         <div class="wide">
@@ -741,18 +749,16 @@
   .settings {
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }
+
+  .setting + .setting { border-top: 1px solid var(--line); }
 
   .setting {
     display: grid;
     grid-template-columns: minmax(110px, 30%) 1fr;
     align-items: center;
     gap: 8px 16px;
-    padding: 8px 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    padding: 8px 0;
   }
 
   .label,
@@ -764,7 +770,6 @@
   }
 
   .mono {
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
     font-variant-numeric: tabular-nums;
   }
 

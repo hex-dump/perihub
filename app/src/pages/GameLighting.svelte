@@ -20,6 +20,7 @@
   import { t, type MessageKey } from "../lib/i18n/index.svelte";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
+  import { watchUnsaved } from "../lib/unsaved.svelte";
   import type { StatusKind } from "../lib/status";
 
   const DISCUSSIONS_URL = "https://github.com/hex-dump/perihub/discussions";
@@ -84,6 +85,7 @@
   /** The game whose effects and setup are shown under the games. */
   let picked = $state<LightingGame>("cs2");
   let dirty = $derived(!!info && JSON.stringify(info.config) !== JSON.stringify(draft));
+  watchUnsaved(() => dirty);
   let canPreview = $derived(
     !!info &&
       !!status &&
@@ -403,7 +405,7 @@
         {#if plan}
           <div class="setup">
             {#if plan.file}
-              <code class="path">{plan.file}</code>
+              {#if plan.state === "foreign" || plan.state === "missing"}<code class="path">{plan.file}</code>{/if}
               {#if plan.state === "foreign"}
                 <span class="muted small">{t("gameLighting.foreign")}</span>
               {:else if plan.state === "missing"}
@@ -417,6 +419,10 @@
                     if (plan.file) accept(await api.removeGameLighting(plan.game, plan.file));
                   })}>{t("gameLighting.remove")}</button>
                 </div>
+                <details class="small">
+                  <summary>{t("dialogs.notice.details")}</summary>
+                  <code class="path">{plan.file}</code>
+                </details>
               {/if}
             {:else}
               <span class="muted small">{t("gameLighting.notFound")}</span>
@@ -541,16 +547,6 @@
   .head-text { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; }
   .head-text p { max-width: 78ch; }
   .title { gap: 12px; flex-wrap: wrap; }
-  .master {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--panel);
-    font-weight: 600;
-  }
   .live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-block: 16px 4px; color: var(--muted); }
   .notice { margin-top: 12px; }
 
@@ -558,9 +554,9 @@
   .picker { display: grid; gap: 14px; margin-top: 24px; }
   .games-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-  .game { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  .game { position: relative; border: 1px solid transparent; border-radius: var(--radius); background: var(--panel); }
   .game:hover { border-color: var(--line-hover); }
-  .game.picked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .game.picked { border-color: var(--accent); }
   /* The picked card points at the panel under it. */
   .game.picked::after {
     content: "";
@@ -570,8 +566,8 @@
     width: 14px;
     height: 14px;
     background: var(--panel);
-    border-right: 2px solid var(--accent);
-    border-bottom: 2px solid var(--accent);
+    border-right: 1px solid var(--accent);
+    border-bottom: 1px solid var(--accent);
     transform: rotate(45deg);
   }
   .pick {
@@ -594,9 +590,8 @@
   .panel {
     display: grid;
     gap: 20px;
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    padding: 24px;
+    border-radius: 14px;
     background: var(--panel);
   }
   .setup { display: grid; justify-items: start; gap: 8px; }
@@ -607,6 +602,9 @@
   .fx { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 12px 7px 8px; border-radius: var(--radius-sm); background: var(--panel-2); }
   .fx-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .fx.off .fx-name span { color: var(--muted); }
+  /* The effect's own colour is what counts here: its switch is neutral. */
+  .fx .switch:checked { background: var(--text); border-color: var(--text); }
+  .fx .switch:checked::before { background: var(--panel); }
 
   /* The effect's colour on a keycap, as on the drawn keyboard: the cap is the colour picker. */
   .cap {
@@ -621,7 +619,7 @@
     cursor: pointer;
   }
   input.cap:hover:not(:disabled) { border-color: var(--line-hover); background: var(--kb-cap-hover); }
-  input.cap:focus-visible, .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input.cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .cap::-webkit-color-swatch-wrapper { padding: 0; }
   .cap::-webkit-color-swatch { border: 0; border-radius: 3px; box-shadow: 0 0 10px -1px var(--c); }
   .cap::-moz-color-swatch { border: 0; border-radius: 3px; }
@@ -636,41 +634,6 @@
     background: linear-gradient(90deg, #ff0000, #ffff00 50%, #00dc28);
   }
   .fx.off .cap.health::before { filter: saturate(0.4) brightness(0.65); }
-
-  /* An on/off checkbox drawn as a switch: it stays a checkbox for keyboards and screen readers. */
-  .switch {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 42px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background: var(--panel-3);
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-  }
-  .switch::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.12s;
-  }
-  .switch:checked { background: var(--accent); border-color: var(--accent); }
-  .switch:checked::before { background: var(--on-accent); transform: translateX(18px); }
-  .switch:disabled { cursor: default; }
-  .switch.big { width: 50px; height: 28px; }
-  .switch.big::before { width: 22px; height: 22px; }
-  .switch.big:checked::before { transform: translateX(22px); }
-  @media (prefers-reduced-motion: reduce) {
-    .switch, .switch::before { transition: none; }
-  }
 
   .lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 24px 40px; margin-top: 32px; }
   .devices { display: grid; margin: 0; padding: 0; border: 0; }

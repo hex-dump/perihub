@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241 400">
+<path class="m-body" d="M106 0Q66 6 40 44Q28 80 12 140Q-2 190 2 230Q10 290 40 350Q58 396 84 400H158Q184 396 202 350Q232 290 240 230Q243 190 230 140Q214 80 202 44Q176 6 136 0Z"/>
+<path id="button0" class="m-shell" d="M108 2Q70 8 42 46Q28 100 16 182L108 122Z"/>
+<path id="button1" class="m-shell" d="M134 2Q172 8 200 46Q214 100 226 182L134 122Z"/>
+<path class="m-body" d="M108 2H134V118H108Z"/>
+<path class="m-dots" d="M116 29h10"/>
+<rect class="m-gap" x="108" y="60" width="26" height="68" rx="10"/>
+<g id="button2"><rect class="m-key-top" x="112" y="64" width="18" height="60" rx="8"/><path class="m-ridges" d="M115.6 70.4h10.8M115.6 75.4h10.8M115.6 80.4h10.8M115.6 85.4h10.8M115.6 90.4h10.8M115.6 95.4h10.8M115.6 100.4h10.8M115.6 105.4h10.8M115.6 110.4h10.8M115.6 115.4h10.8"/></g>
+<rect id="button5" class="m-key-top" x="112" y="153" width="18" height="48" rx="9"/>
+<path id="button3" class="m-key-top" d="M20 126L28 128L16 182L4 186Q8 152 20 126Z"/>
+<path id="button4" class="m-key-top" d="M4 192L15 189Q15 226 22 264L11 252Q3 220 4 192Z"/>
+<path class="m-seam" d="M24 190Q26 270 66 392M218 190Q216 270 176 392"/>
+<path class="m-logo" transform="translate(98 304.55) scale(1.15)" d="M22 0A22 23 0 0 0 22 46V36.6A13 13.6 0 0 1 22 9.4ZM21 19.4H40V40.6H31V28.6H21Z"/>
+<circle id="button0-at" class="m-at" cx="72" cy="86" r="1"/>
+<circle id="button1-at" class="m-at" cx="170" cy="86" r="1"/>
+</svg>

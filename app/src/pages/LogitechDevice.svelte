@@ -9,6 +9,7 @@
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
+  import DeviceStage from "../components/DeviceStage.svelte";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { receiverTest } from "../lib/testReport";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -247,6 +248,7 @@
     </div>
   {/each}
 
+  <DeviceStage mouse={device.kind === 3} productId={receiver.direct ? receiver.product_id : device.wireless_id}>
   <div class="dev-grid">
     <div class="dev-col">
       {#if changeable && device.dpi}
@@ -403,6 +405,7 @@
       </Section>
     </div>
   </div>
+  </DeviceStage>
 
   <!-- Linux only: the way to remove the optional rule that opened the receiver. -->
   {#if receiver.unifying && !navigator.userAgent.includes("Windows")}
