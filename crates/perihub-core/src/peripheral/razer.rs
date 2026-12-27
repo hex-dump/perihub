@@ -31,6 +31,16 @@ const NOSTORE: u8 = 0x00;
 const VARSTORE: u8 = 0x01;
 const DPI_MIN: u16 = 100;
 const DPI_STEP: u16 = 50;
+/// Razer mice documented by Razer with 1-DPI step adjustments (Focus Pro 35K Gen-2 and Focus Pro 45K
+/// optical sensors; `1532:00C1` also returned 872 DPI in issue #538). Other Razer mice keep `DPI_STEP`.
+const DPI_STEP_1: &[u16] = &[
+    0x00BE, 0x00BF, // DeathAdder V4 Pro (Wired / Wireless)
+    0x00C0, 0x00C1, // Viper V3 Pro (Wired / Wireless)
+    0x00CB, // Basilisk V3 35K
+    0x00CC, 0x00CD, // Basilisk V3 Pro 35K (Wired / Wireless)
+    0x00D6, 0x00D7, // Basilisk V3 Pro 35K Phantom Green Edition (Wired / Wireless)
+    0x00DE, 0x00DF, // Viper V3 Pro SE (Wired / Wireless)
+];
 
 /// (class, id) of the commands, at bytes 6 and 7 of the report.
 const GET_FIRMWARE: [u8; 2] = [0x00, 0x81];
@@ -221,6 +231,7 @@ pub fn request(tid: u8, command: [u8; 2], size: u8, args: &[u8]) -> [u8; REPORT]
 
 pub struct Razer {
     p: Params,
+    product_id: u16,
     /// The brightness of each light as first read, in 0–255: an undo puts back exactly that, not
     /// the nearest percent.
     first_raw: Vec<Option<u8>>,
@@ -228,7 +239,11 @@ pub struct Razer {
 
 impl Razer {
     pub fn new(p: Params) -> Self {
-        Self { p, first_raw: Vec::new() }
+        Self { p, product_id: 0, first_raw: Vec::new() }
+    }
+
+    fn dpi_step(&self) -> u16 {
+        if DPI_STEP_1.contains(&self.product_id) { 1 } else { DPI_STEP }
     }
 
     fn brightness_commands(&self) -> Option<([u8; 2], [u8; 2])> {
@@ -318,6 +333,10 @@ impl Driver for Razer {
         Ok(())
     }
 
+    fn identify(&mut self, _vendor_id: u16, product_id: u16) {
+        self.product_id = product_id;
+    }
+
     fn source(&self) -> &'static str {
         "OpenRazer (facts only)"
     }
@@ -356,7 +375,7 @@ impl Driver for Razer {
             settings.dpi_levels = vec![x];
             // Different X and Y DPI are shown as X and not changed.
             if tid.dpi_set == tid.dpi_get && self.p.dpi_max > 0 && x == y {
-                limits.dpi = Some(DpiLimits { min: DPI_MIN, max: self.p.dpi_max, step: DPI_STEP });
+                limits.dpi = Some(DpiLimits { min: DPI_MIN, max: self.p.dpi_max, step: self.dpi_step() });
             }
         }
         if let Some(t) = tid.poll_get {
@@ -1124,5 +1143,31 @@ mod tests {
         let Protocol::Razer(da) = deathadder_v2().protocol else { unreachable!() };
         assert!(da.battery.is_none());
         assert!(!Razer::new(da).commands().iter().any(|c| c.prefix.starts_with(&GET_BATTERY)));
+    }
+
+    #[test]
+    fn viper_v3_pro_uses_one_dpi_steps_and_round_trips_872() {
+        let state = wireless_state();
+        state.lock().unwrap().dpi = 872;
+        let mut task =
+            start_for_test(Box::new(dongle(state.clone())), viper_v3_pro_wireless(), 0x00C1, true, temp("dpi-step-1"))
+                .unwrap();
+        assert_eq!(task.info.settings.dpi_levels, [872]);
+        assert_eq!(task.info.limits.dpi, Some(DpiLimits { min: 100, max: 35000, step: 1 }));
+        let mut wanted = task.info.settings.clone();
+        wanted.dpi_levels = vec![873];
+        task.change(&wanted, false, None).unwrap();
+        assert_eq!(state.lock().unwrap().dpi, 873);
+        assert_eq!(task.info.settings.dpi_levels, [873]);
+        task.expire_undo();
+        crate::worker::DeviceTask::tick(&mut task).unwrap();
+        assert_eq!(state.lock().unwrap().dpi, 872, "back to 872 DPI");
+        // Confirm the wired Viper V3 Pro also advertises step 1.
+        let wired = find(0x1532, 0x00C0).unwrap();
+        let Protocol::Razer(p) = wired.protocol else { unreachable!() };
+        let mut driver = Razer::new(p);
+        driver.identify(0x1532, 0x00C0);
+        assert_eq!(driver.dpi_step(), 1);
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 }

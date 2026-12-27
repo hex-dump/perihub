@@ -380,7 +380,43 @@ const NEEDS_CAPTURE: &[(&str, &str)] = &[
         "razer-blackwidow-v4-x.json",
         "issue #169: needs a test report from a version that reads the macro light of the V4 X",
     ),
+    (
+        "asus-tuf-gaming-mini-wl-mouse-miku.json",
+        "issue #509: recorded by 0.18.1 before the 12 07 battery read was added; the mouse is replayed in full from \
+         asus-tuf-gaming-mini-wl-mouse-miku-509.json (issue #509 comment #3), and this file stays for the earlier \
+         0x32 brightness reading checked by `peripheral::asus`'s tests",
+    ),
+    (
+        "corsair-m75-wireless-receiver.json",
+        "issue #519: recorded by 0.18.1 before open_behind kept recording through the 0x0f battery read; its real \
+         channel, product id, firmware, mode, polling and DPI answers are checked by \
+         `the_corsair_m75_wireless_of_issue_519_reads_cleanly_from_its_transcript`",
+    ),
 ];
+
+/// Issue #519: a real Corsair M75 WIRELESS (1b1c:1bf1) on channel 1 of a SLIPSTREAM receiver (1b1c:1bdc).
+/// PeriHub 0.18.1 stopped recording before reading battery (0x0f), so this replays every recorded exchange directly.
+#[test]
+fn the_corsair_m75_wireless_of_issue_519_reads_cleanly_from_its_transcript() {
+    let t = fixture("corsair-m75-wireless-receiver.json");
+    let model = crate::corsair::models::find(0x1BF1).unwrap();
+    let replay = Replay::new(&t, Classifier::Bragi).unwrap();
+    let mut dev = BragiDevice::new(replay.collection(MAIN), model.packet);
+    assert_eq!(dev.connected_channels().unwrap(), [1]);
+    dev.set_channel(1);
+    assert_eq!(dev.product_id().unwrap(), 0x1BF1);
+    let task = CorsairTask::open(dev, model).unwrap();
+    let info = task.info();
+    assert_eq!(info.product_id, 0x1BF1);
+    assert_eq!(info.model, "M75 WIRELESS");
+    assert_eq!(info.firmware.as_deref(), Some("5.6.25"));
+    assert_eq!(info.mode, Some(1));
+    assert_eq!(info.polling_hz, Some(1000));
+    assert_eq!(info.dpi, Some(1200));
+    assert_eq!(info.leds, 2);
+    assert!(info.read_errors.is_empty(), "{:?}", info.read_errors);
+    assert!(replay.unused().is_empty(), "unused: {:?}", replay.unused());
+}
 
 #[test]
 fn every_transcript_replays_and_reads_what_it_expects() {
@@ -399,7 +435,7 @@ fn every_transcript_replays_and_reads_what_it_expects() {
         let mut wrong = Vec::new();
         differences("", expect, &read, &mut wrong);
         assert!(wrong.is_empty(), "{name}:\n{}\nread: {read:#}", wrong.join("\n"));
-        assert!(!replay.sent().is_empty(), "{name}: nothing was sent");
+        assert!(!replay.sent().is_empty() || replay.features_read() > 0, "{name}: nothing was sent or read");
     }
 }
 

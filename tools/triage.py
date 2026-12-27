@@ -72,11 +72,24 @@ UPSTREAM_URLS = {
     "openrazer": "https://github.com/openrazer/openrazer",
     "rivalcfg": "https://github.com/flozz/rivalcfg",
     "OpenRGB": "https://gitlab.com/CalcProgrammer1/OpenRGB",
+    "ckb-next": "https://github.com/ckb-next/ckb-next",
+    "OpenLinkHub": "https://github.com/jurkovic-nikola/OpenLinkHub",
+    "Solaar": "https://github.com/pwr-Solaar/Solaar",
 }
 # The vendors whose protocol a project documents and PeriHub's driver speaks, by project. A project that
 # lists an id of another vendor tells nothing PeriHub can build on: OpenRGB is for lights only, and its
 # ids are of many protocols PeriHub has no driver for.
-PROJECT_VENDORS = {"libratbag": {"046d"}, "openrazer": {"1532"}, "rivalcfg": {"1038"}}
+PROJECT_VENDORS = {
+    "libratbag": {"046d"},
+    "openrazer": {"1532"},
+    "rivalcfg": {"1038"},
+    "ckb-next": {"1b1c"},
+    "OpenLinkHub": {"1b1c"},
+    "Solaar": {"046d"},
+}
+# Projects whose Logitech support speaks HID++ on a vendor collection: a Logitech device with only standard
+# interfaces (046d:c077, issue #95) has nothing for them, whatever they list.
+LOGITECH_HIDPP_PROJECTS = frozenset({"libratbag", "Solaar"})
 # The (project, vendor) pairs whose table a generator writes from the project's source, so that
 # tools/auto_add.py can add an id to it without a person (it keeps the same pairs, GENERATORS: test_triage.py
 # checks they agree). Not the others: libratbag's Logitech devices have no generator (their drivers and
@@ -428,7 +441,7 @@ def request_verdict(usb: str, saw: str, names: str = "", upstream: dict[str, lis
     if not is_input and pages and (OTHER_WORDS.search(names) or other_page):
         return "not-input", False
     plain = all((page == GENERIC_DESKTOP and usage in PLAIN_DESKTOP_USAGES) or page == CONSUMER for page, usage in pages)
-    projects = [p for p in listed_by(usb, upstream or {}) if not (p == "libratbag" and usb.startswith(LOGITECH + ":"))]
+    projects = [p for p in listed_by(usb, upstream or {}) if not (p in LOGITECH_HIDPP_PROJECTS and usb.startswith(LOGITECH + ":"))]
     if not pages or not plain or not seen_whole(saw) or projects:
         return "ask", False
     return "no-channel", False
@@ -542,10 +555,10 @@ def next_steps(
         )
     documented = [p for p in projects if brand and usb.split(":")[0] in PROJECT_VENDORS.get(p, ())]
     vendor = vendor_interface(saw)
-    # libratbag's Logitech devices are set through HID++, on a vendor collection: a device with only standard ones
-    # (046d:c077, a plain optical mouse, issue #95) has nothing for that driver, whatever libratbag lists.
+    # libratbag's and Solaar's Logitech devices are set through HID++, on a vendor collection: a device with only
+    # standard ones (046d:c077, a plain optical mouse, issue #95) has nothing for that driver, whatever they list.
     if usb.startswith("046d:") and vendor is False:
-        documented = [p for p in documented if p != "libratbag"]
+        documented = [p for p in documented if p not in LOGITECH_HIDPP_PROJECTS]
     if documented:
         project = documented[0]
         steps = AUTO_TEST_BUILD_STEPS.format(level="experimental") if auto_addable(usb, upstream, devices, branches) else TEST_BUILD_STEPS
@@ -606,11 +619,12 @@ def next_steps(
     # An id a project lists never gets "needs captures" nor "no documentation". The one case that is not "ready to
     # add": libratbag lists a Logitech id, but the request shows no vendor collection for its HID++ driver (046d:c077,
     # issue #95, which libratbag gives to the MX Vertical too): a person checks which device it is.
-    if projects == ["libratbag"] and usb.startswith(LOGITECH + ":") and vendor is False:
+    if projects and set(projects) <= LOGITECH_HIDPP_PROJECTS and usb.startswith(LOGITECH + ":") and vendor is False:
+        project = projects[0]
         return (
-            f"Thanks! `{usb}` is not in PeriHub {latest} yet. [libratbag]({UPSTREAM_URLS['libratbag']}) lists this id, "
-            "but what PeriHub saw has only standard interfaces (mouse, keyboard, media keys) and not the HID++ one "
-            "libratbag's Logitech driver talks to, so it may be another model with the same id, or a mouse with "
+            f"Thanks! `{usb}` is not in PeriHub {latest} yet. [{project}]({UPSTREAM_URLS[project]}) lists this id, "
+            f"but what PeriHub saw has only standard interfaces (mouse, keyboard, media keys) and not the HID++ one "
+            f"{project}'s Logitech driver talks to, so it may be another model with the same id, or a mouse with "
             "nothing to set. A maintainer checks it: **no USB captures are needed** for that. If its official software "
             "does change settings on it (DPI, lighting, buttons...), please say which program and what it changes.",
             "needs maintainer",
@@ -866,12 +880,12 @@ TROUBLE = re.compile(
 # The families whose form checkbox says what PeriHub shows matches the device.
 OTHER_BRANDS = {
     "asus", "steelseries-mice", "razer", "razer-keyboard", "glorious", "roccat", "pulsar", "coolermaster", "nordic",
-    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark",
-    "k70-rgb-mk2",
+    "evga", "yjx", "wraith", "steelseries-apex", "scimitar-rgb", "attack-shark", "k70-rgb-mk2",
+    "evision", "mchose", "sinowealth", "sinowealth-keyboard", "logitech-hidpp10", "logitech-pro-kda", "g600",
 }
 SHOWS_OTHER = (
     "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, "
-    "QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
+    "MCHOSE, SinoWealth, QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
 )
 SHOWS_CORSAIR = ("Firmware version", "Polling rate (report rate)")
 SHOWS_CORSAIR_MOUSE = ("DPI (mice)",)
@@ -898,9 +912,10 @@ SAVING_MOUSE = (
     "A change I saved took effect on the device",
     "It was still there after unplugging the device and plugging it back in",
 )
-# What mouse.rs writes: profile formats 1 to 5, in 255- or 256-byte sectors.
-WRITABLE_FORMATS = (1, 2, 3, 4, 5)
+# What mouse.rs writes: profile formats 1 to 5 in 255- or 256-byte sectors, and format 10 in 255-byte ones.
+WRITABLE_FORMATS = (1, 2, 3, 4, 5, 10)
 WRITABLE_SECTORS = (255, 256)
+FORMAT_10_SECTORS = (255,)
 CHANGES_OK = ("Changes: available (experimental)", "Changes: off (read-only)")
 TRANSCRIPT = "Transcript (every request and answer"
 # The lines of the log of writes: the header counts the writes PeriHub refused (read-only mode), not a problem.
@@ -934,6 +949,12 @@ def app_report(answers: dict[str, str]) -> list[str] | None:
         end = next((i for i, line in enumerate(lines) if line.startswith(WRITES_HEADER)), len(lines) - 1)
         return lines[: end + 1]
     return None
+
+
+def writable_memory(profile_format: int, sector_size: int) -> bool:
+    """Whether PeriHub writes this memory: writable_memory in perihub-core's mouse.rs."""
+    sectors = FORMAT_10_SECTORS if profile_format == 10 else WRITABLE_SECTORS
+    return profile_format in WRITABLE_FORMATS and sector_size in sectors
 
 
 def tested_memory_formats(source: str) -> set[tuple[int, int]]:
@@ -1184,7 +1205,7 @@ def diagnose_mouse(
         reasons.append(_reason("missing_memory_line", "Mouse report has no valid 'Memory:' line.", usb=uid))
     else:
         fmt = (int(memory.group(1)), int(memory.group(2)))
-        if fmt in tested or fmt[0] not in WRITABLE_FORMATS or fmt[1] not in WRITABLE_SECTORS:
+        if fmt in tested or not writable_memory(*fmt):
             reasons.append(
                 _reason(
                     "unwritable_or_tested_format",
@@ -1505,11 +1526,115 @@ def triage(
         if from_form:
             if tested is None:
                 tested = tested_memory_formats(CONFIRMED_RS.read_text())
-            confirms = confirmation(answers, latest, devices, current, tested, branches, block)
-            if confirms and issue.get("number"):
-                result["confirm"] = confirms
+            diag = confirmation_diagnosis(answers, latest, devices, current, tested, branches, block)
+            if diag["confirmed"] and issue.get("number"):
+                result["confirm"] = diag["confirmed"]
                 result["issue"] = issue["number"]
+            elif diag["reasons"]:
+                result["diagnosis"] = diag["reasons"]
     return result
+
+
+def is_bot_user(user: dict | None) -> bool:
+    """Whether a GitHub user object represents a bot account."""
+    if not isinstance(user, dict):
+        return False
+    return user.get("type") == "Bot" or str(user.get("login", "")).endswith("[bot]")
+
+
+def comment_has_report(body: str) -> bool:
+    """Whether an issue comment carries a PeriHub machine report block or report header line."""
+    text = body or ""
+    return bool(BLOCK.search(text) or any(REPORT_FIRST.match(line.strip()) for line in text.splitlines()))
+
+
+def triage_comment(
+    issue: dict,
+    comment: dict,
+    latest: str,
+    devices: list[dict],
+    current: list[dict] | None = None,
+    tested: set[tuple[int, int]] | None = None,
+    branches: dict[str, list[dict]] | None = None,
+) -> dict:
+    """Evaluates a new issue_comment for automatic device/memory confirmation only.
+    Never returns a public comment, labels, auto_add or close action."""
+    empty = {"comment": None, "labels": []}
+    if not isinstance(issue, dict) or not isinstance(comment, dict):
+        return empty
+    if issue.get("pull_request") is not None:
+        return empty
+    if issue.get("state") != "open":
+        return empty
+    if is_bot_user(comment.get("user")):
+        return empty
+    body = comment.get("body") or ""
+    if not comment_has_report(body):
+        return empty
+
+    block = read_block(body)
+    if block and block.get("form") != "test":
+        return empty
+    stripped = without_block(body)
+    answers = fields(stripped)
+    lines = app_report(answers)
+    if lines is None:
+        raw = [line.rstrip() for line in stripped.splitlines() if not line.startswith("```")]
+        start = next((i for i, line in enumerate(raw) if REPORT_FIRST.match(line.strip())), None)
+        if start is not None:
+            report_lines = [line.strip() if i == 0 else line for i, line in enumerate(raw[start:])]
+            answers = dict(answers)
+            answers["Test report"] = "\n".join(report_lines)
+            lines = app_report(answers)
+    if lines is None and not block:
+        return empty
+    # Ignore plain-text device requests ("What PeriHub saw") pasted in comments: only test reports confirm.
+    if lines and not block and len(lines) > 1 and not (
+        lines[1].startswith(("Receiver: ", "Mouse: "))
+        or (lines[1].startswith("Device: ") and ", USB ID " in lines[1])
+    ):
+        return empty
+
+    answers = from_block(answers, block, lines)
+    current = devices if current is None else current
+    if tested is None:
+        tested = tested_memory_formats(CONFIRMED_RS.read_text())
+    diag = confirmation_diagnosis(answers, latest, devices, current, tested, branches, block)
+    result: dict = {"comment": None, "labels": []}
+    if diag["confirmed"] and issue.get("number"):
+        result["confirm"] = diag["confirmed"]
+        result["issue"] = issue["number"]
+        if type(comment.get("id")) is int and comment["id"] > 0:
+            result["comment_id"] = comment["id"]
+    elif diag["reasons"]:
+        result["diagnosis"] = diag["reasons"]
+    return result
+
+
+def _sanitize_md(text: str) -> str:
+    return " ".join(str(text).replace("<", "&lt;").replace(">", "&gt;").replace("`", "'").split())
+
+
+def summary_markdown(result: dict) -> str:
+    """Markdown for GITHUB_STEP_SUMMARY when a test report did not trigger auto-confirmation."""
+    reasons = result.get("diagnosis") or []
+    if result.get("confirm") or not reasons:
+        return ""
+    lines = ["### Auto-confirmation diagnosis", "", "This test report did not trigger automatic confirmation:", ""]
+    for r in reasons:
+        code = _sanitize_md(r.get("code", "unknown"))
+        msg = _sanitize_md(r.get("message", ""))
+        extra = []
+        if r.get("usb"):
+            extra.append(f"usb: `{_sanitize_md(r['usb'])}`")
+        if r.get("missing"):
+            extra.append("missing: " + ", ".join(_sanitize_md(m) for m in r["missing"]))
+        if r.get("branches"):
+            extra.append("branches: " + ", ".join(f"`{_sanitize_md(b)}`" for b in r["branches"]))
+        suffix = f" ({'; '.join(extra)})" if extra else ""
+        lines.append(f"- `{code}`: {msg}{suffix}")
+    lines.append("")
+    return "\n".join(lines)
 
 
 def receiver_ids(devices: list[dict]) -> frozenset[str]:
@@ -1567,10 +1692,20 @@ def related_line(
 def main() -> None:
     args = sys.argv[:]
     others: list[dict] = []
+    summary_path: Path | None = None
+    comment_mode = False
     if "--others" in args:
         i = args.index("--others")
         others = json.loads(Path(args[i + 1]).read_text())
         del args[i : i + 2]
+    if "--summary" in args:
+        i = args.index("--summary")
+        if args[i + 1]:
+            summary_path = Path(args[i + 1])
+        del args[i : i + 2]
+    if "--comment" in args:
+        args.remove("--comment")
+        comment_mode = True
     sys.argv = args
     if len(sys.argv) not in (3, 4, 5):
         sys.exit(__doc__)
@@ -1580,22 +1715,32 @@ def main() -> None:
     released = json.loads(Path(sys.argv[3]).read_text())["devices"] if len(sys.argv) >= 4 else current
     upstream = json.loads((ROOT / "tools/upstream-seen.json").read_text())
     branches = json.loads(Path(sys.argv[4]).read_text()) if len(sys.argv) == 5 else None
-    result = triage(event["issue"], sys.argv[2], released, current, upstream=upstream, branches=branches)
-    # A request or a report of a device other issues are about too gets one line saying so, in its answer or alone.
-    kinds = {label["name"] for label in event["issue"].get("labels", [])}
-    if others and not result.get("close") and (kinds | set(result["labels"])) & set(TYPES):
-        skip = receiver_ids(current + released)
-        same = related_line(
-            event["issue"].get("number", 0), primary_id(event["issue"], skip), others, datetime.now(timezone.utc), skip
+    if comment_mode or isinstance(event.get("comment"), dict):
+        result = triage_comment(
+            event.get("issue", {}), event.get("comment", {}), sys.argv[2], released, current, branches=branches
         )
-        if same:
-            result["comment"] = f"{result['comment']}\n\n{same}" if result["comment"] else same
-    if result["comment"]:
-        result["comment"] += f"\n\n<sub>Automatic answer from the repository's triage workflow.</sub>\n{MARK}"
-        if result.get("empty_report"):
-            result["comment"] += f"\n{EMPTY_REPORT}"
-        if result.get("asks_author"):
-            result["comment"] += f"\n{ASKS_AUTHOR}"
+    else:
+        result = triage(event["issue"], sys.argv[2], released, current, upstream=upstream, branches=branches)
+        # A request or a report of a device other issues are about too gets one line saying so, in its answer or alone.
+        kinds = {label["name"] for label in event["issue"].get("labels", [])}
+        if others and not result.get("close") and (kinds | set(result["labels"])) & set(TYPES):
+            skip = receiver_ids(current + released)
+            same = related_line(
+                event["issue"].get("number", 0), primary_id(event["issue"], skip), others, datetime.now(timezone.utc), skip
+            )
+            if same:
+                result["comment"] = f"{result['comment']}\n\n{same}" if result["comment"] else same
+        if result["comment"]:
+            result["comment"] += f"\n\n<sub>Automatic answer from the repository's triage workflow.</sub>\n{MARK}"
+            if result.get("empty_report"):
+                result["comment"] += f"\n{EMPTY_REPORT}"
+            if result.get("asks_author"):
+                result["comment"] += f"\n{ASKS_AUTHOR}"
+    if summary_path:
+        md = summary_markdown(result)
+        if md:
+            with summary_path.open("a", encoding="utf-8") as f:
+                f.write(md)
     print(json.dumps(result))
 
 

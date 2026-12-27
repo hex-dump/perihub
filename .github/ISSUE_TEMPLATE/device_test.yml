@@ -26,7 +26,7 @@ body:
     id: brand
     attributes:
       label: Brand
-      description: "Pick Other for Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, EVision, Attack Shark and any brand not listed."
+      description: "Pick Other for Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, EVision, Attack Shark, MCHOSE, SinoWealth and any brand not listed."
       options:
         - Logitech
         - SteelSeries
@@ -104,7 +104,7 @@ body:
         - label: "Bolt or Unifying: a wheel or button change took effect (SmartShift, scrolling direction, thumb wheel, button remapping)"
         - label: "Bolt or Unifying: after the device slept or was turned off and on, PeriHub set the wheels and buttons again"
         - label: "Bolt or Unifying: Back to the device's own wheels and buttons worked"
-        - label: "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
+        - label: "Other brands (ASUS, SteelSeries, Razer, Glorious, Roccat, Pulsar, Lamzu, Cooler Master, EVGA, YJX, Wraith, EVision, Attack Shark, MCHOSE, SinoWealth, QMK keyboards): the DPI levels, polling rate, lighting and buttons PeriHub shows match the device"
   - type: checkboxes
     id: saving
     attributes:

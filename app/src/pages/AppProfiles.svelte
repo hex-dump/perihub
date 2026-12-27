@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { copyText } from "../lib/clipboard";
-  import { api, debounce, errorText, type AppProfiles, type DeviceStatus, type InstalledGame, type ProfilesInfo } from "../lib/api";
+  import { api, debounce, errorText, type AppProfiles, type DeviceStatus, type AppKind, type InstalledGame, type ProfilesInfo } from "../lib/api";
     import { t } from "../lib/i18n/index.svelte";
   import { logitechMouseKey, profileName } from "../lib/profileNames.svelte";
 
@@ -22,6 +22,36 @@
   let gameSearch = $state("");
   let gameMessage = $state<string | null>(null);
 
+  let icons = $state<Record<string, string>>({});
+  /** The rule whose app is being typed: the others show their icon in its place. */
+  let editing = $state<number | null>(null);
+
+  const loadGames = () => api.installedApps().then((found) => (games = found));
+
+  /** What to ask the icon of an installed program by. */
+  const iconOf = (game: InstalledGame) => game.exe ?? game.app;
+
+  /** The icon and the game's name are only a help: without an icon, the field with the app stays. */
+  function loadIcons(apps: string[]) {
+    const wanted = apps.filter((a) => a.trim() && !icons[a]);
+    if (!wanted.length) return;
+    api.appIcons(wanted).then((found) => Object.assign(icons, found), () => {});
+    if (!games) loadGames().catch(() => {});
+  }
+
+  /** The name of the game, or of the program when no game or more than one has it. */
+  function appName(app: string) {
+    const found = (games ?? []).filter((g) => g.app.toLowerCase() === app.toLowerCase());
+    return found.length === 1 ? found[0].name : app;
+  }
+
+  /** The field that takes the place of an icon is ready to type in. */
+  function edit(node: HTMLInputElement) {
+    if (untrack(() => editing) === null) return;
+    node.focus();
+    node.select();
+  }
+
   /** PeriHub's own window: never a useful rule. */
   const SELF = ["perihub", "perihub.exe"];
 
@@ -38,6 +68,7 @@
       info = i;
       profiles = i.profiles;
       focused = i.focused;
+      loadIcons(i.profiles.rules.map((r) => r.app));
     }, (e) => (error = errorText(e)));
   }
 
@@ -95,15 +126,16 @@
     const used = new Set(profiles.rules.map((r) => r.app.toLowerCase()));
     const app = recentApps.find((a) => !used.has(a)) ?? "";
     profiles.rules.push({ app, lighting: null, mouse_profile: null });
+    loadIcons([app]);
     changed();
   }
 
   async function openGames() {
     pickingGame = !pickingGame;
     gameMessage = null;
-    if (!pickingGame || games) return;
+    if (!pickingGame) return;
     try {
-      games = await api.installedGames();
+      loadIcons((games ?? (await loadGames())).map(iconOf));
     } catch (e) {
       error = errorText(e);
       pickingGame = false;
@@ -129,12 +161,22 @@
 
   function removeRule(i: number) {
     profiles.rules.splice(i, 1);
+    editing = null;
     changed();
   }
 
   const shownGames = $derived.by(() => {
     const q = gameSearch.trim().toLowerCase();
     return (games ?? []).filter((g) => !q || g.name.toLowerCase().includes(q) || g.app.toLowerCase().includes(q));
+  });
+
+  const KINDS: Record<AppKind, string> = $derived({
+    game: t("settings.appProfiles.kind.game"),
+    office: t("settings.appProfiles.kind.office"),
+    design: t("settings.appProfiles.kind.design"),
+    code: t("settings.appProfiles.kind.code"),
+    internet: t("settings.appProfiles.kind.internet"),
+    other: t("settings.appProfiles.kind.rest"),
   });
 
   const value = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
@@ -193,8 +235,17 @@
             <span class="small muted">{t("settings.appProfiles.colMouse")}</span>
             <span></span>
             {#each profiles.rules as rule, i (i)}
-              <input list="recent-apps" aria-label={t("settings.appProfiles.appOrGame")} placeholder={info.support.desktop === "Windows" ? "game.exe" : t("settings.appProfiles.windowClass2")}
+              {#if icons[rule.app] && editing !== i}
+                {@const name = appName(rule.app)}
+                <button class="ghost app" title={rule.app} aria-label={`${t("settings.appProfiles.appOrGame")}: ${name}`} onclick={() => (editing = i)}>
+                  <img src={icons[rule.app]} alt="" />
+                  <span>{name}</span>
+                </button>
+              {:else}
+              <input {@attach edit} onfocus={() => (editing = i)} onblur={() => { editing = null; loadIcons([rule.app]); }}
+                list="recent-apps" aria-label={t("settings.appProfiles.appOrGame")} placeholder={info.support.desktop === "Windows" ? "game.exe" : t("settings.appProfiles.windowClass2")}
                 value={rule.app} oninput={(e) => { rule.app = value(e); changed(); }} />
+              {/if}
               <select value={rule.lighting ?? ""} onchange={(e) => { rule.lighting = value(e) || null; changed(); }}>
                 <option value="">{t("settings.appProfiles.dontChange")}</option>
                 {#each info.presets as name (name)}
@@ -222,26 +273,29 @@
         {/if}
         <div class="row">
           <button onclick={addRule}>{t("settings.appProfiles.addRule")}</button>
-          <button onclick={openGames}>{t("settings.appProfiles.addGames")}</button>
+          <button onclick={openGames}>{t("settings.appProfiles.addApp")}</button>
           <span class="small muted">{t("settings.appProfiles.newRule")}</span>
         </div>
         {#if pickingGame}
           <div class="col games">
-            <input type="search" placeholder={t("settings.appProfiles.searchGames")} aria-label={t("settings.appProfiles.searchGames")} bind:value={gameSearch} />
+            <input type="search" placeholder={t("settings.appProfiles.search")} aria-label={t("settings.appProfiles.search")} bind:value={gameSearch} />
             {#if gameMessage}<div class="notice info">{gameMessage}</div>{/if}
             {#if !games}
-              <p class="loading">{t("settings.appProfiles.lookingGames")}</p>
+              <p class="loading">{t("settings.appProfiles.looking")}</p>
             {:else if !games.length}
               <p class="muted small">{t("settings.appProfiles.noGames")}</p>
             {:else if !shownGames.length}
               <p class="muted small">{t("settings.appProfiles.noMatch")}</p>
             {:else}
               <ul class="game-list">
-                {#each shownGames as game (game.launcher + game.app + game.name)}
+                {#each shownGames as game (game)}
                   <li>
                     <button class="ghost game" onclick={() => addGame(game)}>
-                      <span>{game.name}</span>
-                      <span class="small muted">{game.launcher} · <code>{game.app}</code>{game.certain ? "" : t("settings.appProfiles.notSure")}</span>
+                      <span class="game-name">
+                        {#if icons[iconOf(game)]}<img src={icons[iconOf(game)]} alt="" />{:else}<span class="no-icon"></span>{/if}
+                        {game.name}
+                      </span>
+                      <span class="small muted">{game.launcher || KINDS[game.kind]} · <code>{game.app}</code>{game.certain ? "" : t("settings.appProfiles.notSure")}</span>
                     </button>
                     {#if game.note}<span class="small muted">{game.note}</span>{/if}
                   </li>
@@ -298,8 +352,41 @@
     overflow-y: auto;
   }
 
+  .app {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px;
+    text-align: left;
+  }
+
+  .app span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app img {
+    width: 40px;
+    height: 40px;
+    flex: none;
+  }
+
+  .game-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .game-name img,
+  .no-icon {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+
   .game {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     width: 100%;

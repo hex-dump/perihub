@@ -50,14 +50,17 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x1532, 0x0043, 285, "Hamza-beta"),
     usb(0x1532, 0x0067, 163, "culteasyup"),
     usb(0x1532, 0x0098, 323, "Finn3exe"),
+    usb(0x1532, 0x0099, 505, "Freedomfox22"),
     usb(0x1532, 0x00b6, 299, "radulescubg"),
     usb(0x1532, 0x00b7, 327, "radulescubg"),
     usb(0x1532, 0x022b, 436, "H3xx1st"),
     usb(0x1532, 0x026b, 479, "locos11"),
+    usb(0x1532, 0x0293, 528, "Freedomfox22"),
     usb(0x1b1c, 0x1b1e, 320, "scott-force"),
     usb(0x1b1c, 0x1b3c, 430, "itsABR4R"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),
     usb(0x2e3c, 0xc365, 301, "bandai223"),
+    usb(0x320f, 0x5000, 520, "JakeMasterr"),
     usb(0x320f, 0x5064, 218, "Tester798"),
 ];
 
@@ -83,6 +86,18 @@ pub const LIGHTSPEED: &[UsbConfirmation] = &[
     usb(0x046d, 0xc098, 385, "yinwenhao1995"),
 ];
 
+/// Logitech mice a tester saved to with their USB cable in memory format 10, the one format whose confirmation covers
+/// only the model that was tried: DPI levels, the polling rate, buttons, G-Shift, single-sector macros and all seven
+/// lighting effects were checked on a G502 X PLUS with its USB cable (issue #490), not multi-sector macros, the profile
+/// list, receiver saves, nor another model (the G502 X Wireless of issue #125 has the format too). The
+/// interface and the test report call that connection confirmed; everything else stays as on an untested format (the
+/// safeguards of a save, the profile list left alone, read-only through a receiver and from the command line). Edited
+/// by hand, like [`BLUETOOTH`].
+#[rustfmt::skip]
+pub const FORMAT_10_CABLE: &[UsbConfirmation] = &[
+    usb(0x046d, 0xc095, 490, "finite-infinium"),
+];
+
 /// Models confirmed by hand, before `cargo xtask confirm` existed, whose support is written in the driver and not
 /// listed in the table above: the website credits the tester (or the maintainer). Sorted like the others.
 #[rustfmt::skip]
@@ -97,13 +112,15 @@ pub const BY_HAND: &[UsbConfirmation] = &[
 /// the G502 HERO (before issues were used), format 3 in 255-byte sectors on the G502 X Wireless of
 /// issue #15. The memory format decides how a save is laid out, not the model: any mouse whose
 /// memory reports one of these counts as tested. The same model can change format with its
-/// firmware, so it is read from the mouse every time.
+/// firmware, so it is read from the mouse every time. Format 10 is the exception: it is listed, and
+/// `mouse::support` does not count it as tested (see [`FORMAT_10_CABLE`]).
 #[rustfmt::skip]
 pub const MEMORY: &[MemoryConfirmation] = &[
     memory(2, 256, 0, ""),
     memory(3, 255, 15, "Fomius"),
     memory(4, 255, 315, "scott-force"),
     memory(5, 255, 149, "noNyve"),
+    memory(10, 255, 490, "finite-infinium"),
 ];
 
 /// Whether a tester confirmed the device with this USB id.
@@ -119,6 +136,11 @@ pub fn credit(vendor_id: u16, product_ids: &[u16]) -> Option<&'static UsbConfirm
 /// Whether a tester saved to the mouse with this Bluetooth id over Bluetooth.
 pub fn bluetooth_confirmed(vendor_id: u16, bluetooth_id: u16) -> bool {
     BLUETOOTH.iter().any(|c| c.vendor_id == vendor_id && c.product_id == bluetooth_id)
+}
+
+/// Whether a tester saved to this model with its USB cable in memory format 10, by the id PeriHub lists it under.
+pub fn format_10_cable_confirmed(vendor_id: u16, model_id: u16) -> bool {
+    FORMAT_10_CABLE.iter().any(|c| c.vendor_id == vendor_id && c.product_id == model_id)
 }
 
 /// Who saved to a model through a LIGHTSPEED receiver, by the id PeriHub lists it under.
@@ -158,7 +180,7 @@ mod tests {
 
     #[test]
     fn tables_are_sorted_without_repeats() {
-        for table in [USB, BY_HAND, BLUETOOTH, LIGHTSPEED] {
+        for table in [USB, BY_HAND, BLUETOOTH, LIGHTSPEED, FORMAT_10_CABLE] {
             let usb: Vec<_> = table.iter().map(|c| (c.vendor_id, c.product_id)).collect();
             assert!(usb.windows(2).all(|w| w[0] < w[1]), "{usb:04x?}");
         }
@@ -187,7 +209,7 @@ mod tests {
                 && !l.ends_with('-')
                 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         };
-        for c in USB.iter().chain(BY_HAND).chain(BLUETOOTH).chain(LIGHTSPEED) {
+        for c in USB.iter().chain(BY_HAND).chain(BLUETOOTH).chain(LIGHTSPEED).chain(FORMAT_10_CABLE) {
             assert!(c.login.is_empty() == (c.issue == 0), "{:04x}:{:04x}", c.vendor_id, c.product_id);
             assert!(c.issue == 0 || valid(c.login), "{:04x}:{:04x}: {:?}", c.vendor_id, c.product_id, c.login);
         }
@@ -218,6 +240,18 @@ mod tests {
         assert_eq!(lightspeed_confirmation(0x046d, 0x4074).map(|c| c.issue), Some(363));
         // Listed under the cable id, not the receiver's.
         assert!(lightspeed_confirmation(0x046d, 0xc094).is_some() && lightspeed_confirmation(0x046d, 0x4093).is_none());
+    }
+
+    #[test]
+    fn format_10_is_confirmed_with_the_cable_of_the_model_that_was_tried_only() {
+        assert!(memory_tested(10, 255) && !memory_tested(10, 256));
+        // The G502 X PLUS by its cable id, not its receiver's; not the G502 X Wireless of issue #125.
+        assert!(format_10_cable_confirmed(0x046d, 0xc095) && !format_10_cable_confirmed(0x046d, 0x4099));
+        assert!(!format_10_cable_confirmed(0x046d, 0xc098));
+        for c in FORMAT_10_CABLE {
+            let model = crate::hidpp::models::MODELS.iter().find(|m| m.product_id == c.product_id);
+            assert!(model.is_some() && c.issue > 0, "{:04x}", c.product_id);
+        }
     }
 
     #[test]

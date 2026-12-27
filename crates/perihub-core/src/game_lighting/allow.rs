@@ -356,6 +356,9 @@ mod tests {
             transcript: String::new(),
             layout: None,
             blind_order: Vec::new(),
+            takes_over: false,
+            taken_over: false,
+            on_trial: false,
         }
     }
 

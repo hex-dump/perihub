@@ -1,31 +1,45 @@
 # ASUS ROG and TUF mice
 
-How PeriHub talks to ASUS ROG and TUF gaming mice. **No mouse has been tried with PeriHub yet**: everything here
-comes from the sources below, and every change PeriHub makes is experimental until someone confirms it.
+How PeriHub talks to ASUS ROG and TUF gaming mice. The first mouse tried with PeriHub on real hardware is an **ASUS
+TUF Gaming Mini WL Mouse Miku** (`0b05:1c57`, 2.4 GHz receiver, Linux, issue #509): the tester confirmed firmware
+`1.00.04`, receiver firmware `1.00.02`, profile 1 of 5, DPI levels `400 / 800 / 1600 / 3200` (800 active), polling rate
+`1000 Hz`, button response `12 ms`, angle snapping `Off`, battery `72 %`, buttons, LED colour changes (`#2ed9c3` →
+`#f10084` → `#ff00d4`), and saving LED settings to memory (`50 03`). Every other model still comes only from the
+sources below, and every change PeriHub makes stays experimental until a full clean report confirms it.
 
 Sources:
 
+- Real hardware report: issue #509 (`0b05:1c57`, ASUS TUF Gaming Mini WL Mouse Miku on its 2.4 GHz receiver, Linux).
 - [libratbag](https://github.com/libratbag/libratbag) (MIT): `src/asus.c`, `src/asus.h` and `src/driver-asus.c`,
-  © 2021 Kyoken, and the `data/devices/asus-*.device` files. The device table in
-  `crates/perihub-core/src/peripheral/asus.rs` is taken from those files (see `THIRD-PARTY-NOTICES.md`).
-- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), `AsusAuraMouseControllerDetect.cpp`
-  and `AsusAuraMouseController.cpp`: only facts were taken, no code. These are the interface number and usage page
-  of each mouse's configuration collection, and the 65-byte write (a report number 0, then 64 bytes). Its list of ASUS
-  mice (`AsusAuraMouseDevices.h`, master of 2026-12) also gives the ids of the mice in "Mice libratbag does not have"
-  below.
-- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), `app/Peripherals/Mouse/Models/*.cs`, master of 2026-12:
-  only facts were taken, no code. For the mice libratbag has no file for: how many DPI levels, profiles and lighting
-  zones each has, its DPI range and step, the top of its brightness, the interface it opens (its `mi_0N` path),
-  which mice are editions of another one, and which read DPI from the X and Y block and give each level a colour.
-- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253: only
-  facts, for the points named below about the Gladius II Core, the AimPoint and the Harpe Ace Mini.
+  © 2021 Kyoken, the `data/devices/asus-*.device` files, real-device debug logs in issues #1524 (Chakram X), #1674
+  (Chakram Core) and #1683 (Keris Wireless AimPoint wired), and pull requests #1880 and #1938 (which verified on real
+  hardware that `51 31` sets both X and Y on `SEPARATE_XY_DPI` mice and that `DPI_COLORS` mice carry 3 RGB indicator
+  bytes in bytes 6–8). The device table in `crates/perihub-core/src/peripheral/asus.rs` is taken from those files (see
+  `THIRD-PARTY-NOTICES.md`).
+- [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), `AsusAuraMouseControllerDetect.cpp`,
+  `AsusAuraMouseController.cpp` and `AsusAuraMouseDevices.h` (master of 2026-12): only facts were taken, no code.
+  These are the interface number and usage page of each mouse's configuration collection, the 65-byte write (a report
+  number 0, then 64 bytes), the firmware version byte offsets across wired and wireless generations (`12 00`), and the
+  ids of the mice in "Mice libratbag does not have" below.
+- [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), `app/Peripherals/Mouse/AsusMouse.cs`,
+  `app/Peripherals/Mouse/Models/*.cs` (master of 2026-12), and the USB descriptor and hardware test of `0b05:1c57` in
+  issue #5723: only facts were taken, no code. For the mice libratbag has no file for: how many DPI levels, profiles
+  and lighting zones each has, its DPI range and step, the top of its brightness, the interface it opens (`mi_0N`),
+  which mice are editions of another one, which read DPI from the X and Y block (`12 04 02`) and whether they carry a
+  per-level indicator colour, and the battery query (`12 07`, percentage vs 25% steps, charging byte).
+- [OpenMouse mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) (AGPL-3.0), commit 7f0c253 and
+  master: only facts, no code, for the points named below about the Gladius II Core, the AimPoint, the Harpe Ace Mini
+  (including `12 00` BCD firmware at bytes 14–16 and `12 07` battery/charging bytes), and the Gladius II ASCII firmware
+  at bytes 4–7.
 
 ## Transport
 
-- The mouse's configuration collection has the vendor usage page `0xFF01`. It is on USB interface 0 on most mice,
-  on interface 2 on the Gladius II (also the Origin, its editions and the Gladius II Wireless), Pugio, Strix Impact,
-  TUF Gaming M5 and TUF Gaming M3 Gen II, and on interface 1 on the TUF Gaming M3 (OpenRGB; G-Helper agrees for the
-  mice it has).
+- The mouse's configuration collection has the vendor usage page `0xFF01`. It is on USB interface 0 on most mice
+  (including the TUF Gaming Mini WL Mouse Miku `1c56`/`1c57`, confirmed by the `1c57` USB descriptor in G-Helper
+  issue #5723, where interface 0 holds only `0xFF01`, interface 1 is the mouse, and interface 2 holds the keyboard and
+  consumer collections), on interface 2 on the Gladius II (also the Origin, its editions and the Gladius II Wireless),
+  Pugio, Strix Impact, TUF Gaming M5 and TUF Gaming M3 Gen II, and on interface 1 on the TUF Gaming M3 (OpenRGB;
+  G-Helper agrees for the mice it has).
 - PeriHub sends an **output report** of 64 bytes with no report number (through hidapi: `00` followed by the 64
   bytes) and reads the answer, a 64-byte **input report**. OpenRGB drops any answer left waiting before it sends.
   PeriHub does the same.
@@ -43,6 +57,7 @@ Sources:
 | `12 03` | LEDs | byte 2: `00`, or the LED number on mice with separate LEDs | see below |
 | `12 04` | Settings | byte 2: `00`, or `02` for separate X and Y DPI | see below |
 | `12 05` | Button bindings | byte 2: group (`00`, or `01` for the second group) | see below |
+| `12 07` | Battery and power | — | byte 4: level (`0`–`100` % or `0`–`4` × 25 %), byte 9: charging (`> 0`) |
 | `51 31` | Set one setting | byte 2: field, bytes 4–5: value | |
 | `51 28` | Set one LED | byte 2: LED, 4: mode, 5: brightness, 6–8: red, green, blue | |
 | `51 21` | Set one button | bytes 4–5: button code, `01`; 6–7: action code, action type | |
@@ -58,7 +73,23 @@ switches to each profile in turn to read all of them, which is a change. PeriHub
 
 - Byte 10: active profile, from 0. On mice with the `STRIX_PROFILE` quirk, byte 9.
 - Byte 11: active DPI level, from 1 (0: none).
-- Firmware: bytes 15.14.13 (primary), and 6.5.4 (secondary, the receiver of wireless mice).
+- Firmware layout differs by generation and connection (confirmed across issue #509, libratbag issues #1524/#1674/#1683,
+  OpenRGB `AsusAuraMouseController.cpp`, and OpenMouse captures):
+  - **Newer wireless firmware** (bytes 12–13 are `ff ff`, as on `1c57` in #509, Chakram X `1a1a`, Keris Wireless
+    AimPoint `1a68`, Gladius III Wireless AimPoint `1a72`, and Harpe Ace Mini `1b65`): bytes 16.15.14 hold the mouse's
+    BCD version (`major.minor.build`, e.g. `04 00 01` → `1.00.04` in #509) and bytes 6.5.4 hold the receiver's BCD
+    version (with byte 7 = `00`, e.g. `02 00 01` → `1.00.02` in #509, matching `REV_0102` in the `1c57` USB
+    descriptor). When the same newer mouse is plugged in by cable (e.g. Keris Wireless AimPoint `1a66`), bytes 12–13
+    are still `ff ff`, bytes 14–16 are `00 00 00`, and bytes 6.5.4 hold the mouse's own version (`09 00 03` → `3.00.09`).
+  - **Older wireless firmware** (bytes 12–13 are not `ff ff`): bytes 15.14.13 hold the mouse's BCD version and bytes
+    6.5.4 hold the receiver's BCD version.
+  - **Wired mice whose upper slot is all zero**: bytes 6.5.4 hold the mouse's BCD version when byte 7 is `00` (e.g.
+    Chakram Core `07 00 01 00` → `1.00.07`), or bytes 4–7 hold four ASCII digits on the oldest wired generation such as
+    the Gladius II (`30 31 39 35` → `"0195"`).
+  - Reading bytes 15.14.13 unconditionally on newer wireless mice produced `"0.04.ff"` on #509 (`1c57`) and
+    `"12.11.ff"` on Chakram X because byte 13 is `ff`. PeriHub checks bytes 12–13 for `ff ff` to pick bytes 14–16 vs
+    13–15, validates BCD digits, falls back to bytes 4–6 (or ASCII 4–7) when the upper slot is empty, and reports the
+    receiver version separately in `details` when both slots carry valid versions.
 
 ### Settings (`12 04`, byte 2 = `00`)
 
@@ -79,18 +110,52 @@ levels and field 4 on one with four.
 - Button response (debounce): index into 4, 8, 12 … 32 ms.
 - Angle snapping: 0 off, 1 on.
 - With byte 2 = `02` (mice with `SEPARATE_XY_DPI`), bytes 4–19 hold four pairs of X and Y, 2 bytes each, stored the
-  same way. libratbag sets only one value per level on these mice, and it is not known whether that sets X, Y or
-  both, so **PeriHub does not change their DPI**.
+  same way (confirmed on `0b05:1c57` in issue #509: `07 00 07 00`, `0f 00 0f 00`, `1f 00 1f 00`, `3f 00 3f 00` =
+  400, 800, 1600, 3200 DPI).
+  - On mice **without** per-level DPI indicator colours (such as the TUF Gaming Mini WL Mouse Miku `1c56`/`1c57`: both
+    libratbag and G-Helper issue #5723 agree `51 31 <level> 00 <lo> <hi>` sets both X and Y with `(dpi - 50) / 50`),
+    PeriHub writes DPI with `51 31`, checks via `12 04 02` that both X and Y updated together (refusing and undoing
+    before saving if only X moved), and leaves DPI read-only whenever any level on the mouse already has X != Y so it
+    never flattens a custom X/Y split.
+  - On mice with per-level DPI indicator colours (`DPI_COLORS`: Chakram X, Gladius III Wireless AimPoint, Harpe Ace
+    Mini; libratbag PR #1938, G-Helper and OpenMouse), bytes 6–8 of `51 31` write the level's RGB colour and sending
+    zeros blanks it. PeriHub does not write DPI on `DPI_COLORS` mice yet.
 
 ### LEDs (`12 03`)
 
 - Most mice: one answer holds every LED, 5 bytes each from byte 4: mode, brightness, red, green, blue.
 - `SEPARATE_LEDS`: asked one LED at a time (byte 2 = LED). Its 5 bytes are at byte 4.
-- `LED_V2`: asked one LED at a time. Mode at byte 4, brightness at 5 (0–100 %), colour at 6–8.
-- Brightness: 0–4 on most mice. libratbag sends it unscaled on `RAW_BRIGHTNESS` mice, whose range is not known, so
-  **PeriHub keeps their brightness as it is**.
+- `LED_V2`: asked one LED at a time. Mode at byte 4, brightness at 5 (`0`–`100` %, step 1), colour at 6–8 (used by the
+  ROG Strix Impact III `1a88`).
+- `BRIGHTNESS_255`: brightness in byte 5 of `12 03` and `51 28` uses a `0`–`255` scale (as libratbag's
+  `ASUS_QUIRK_RAW_BRIGHTNESS` documents for `1c56`/`1c57`, MIT). On the TUF Gaming Mini WL Mouse Miku (`0b05:1c57`,
+  1 zone), issue #509 observed byte 5 = `0x32` (50/255 ≈ 20 %) in the first report and `0xff` (255/255 = 100 %) in the
+  follow-up report (comment #3), confirming the `0`–`255` scale rather than `LED_V2`'s `0`–`100` %. PeriHub scales
+  `0`–`255` ↔ `0`–`100` % with symmetric rounding (`(raw * 100 + 127) / 255` on read, `(pct * 255 + 50) / 100` on
+  write), so every `0`–`100` % value round-trips identically on read-back.
+- Brightness: 0–4 on most mice. On the remaining `RAW_BRIGHTNESS` mice (Chakram X, Gladius III, Gladius III Wireless,
+  Gladius III Wireless AimPoint), libratbag and G-Helper disagree on `0`–`255` vs `0`–`100` and none has been tried
+  with PeriHub yet, so **PeriHub keeps their brightness as it is**.
 - Modes, by number: 0 static, 1 breathing, 2 colour cycle, 3 rainbow wave, 4 reactive, 5 custom, 6 battery. The
   Pugio numbers them differently: 3 is its colour cycle. PeriHub offers only static, breathing and colour cycle.
+
+### Battery (`12 07`)
+
+From G-Helper (`AsusMouse.cs` and per-model overrides, including the `0b05:1c57` test in issue #5723) and OpenMouse
+(verified on real Harpe Ace Mini hardware); facts only, no code:
+
+- Request: `12 07` (64-byte output report, all remaining bytes zero).
+- Answer: bytes 0–1 echo `12 07`; byte 4 holds the battery level; byte 9 is non-zero while charging.
+  - Newer wireless models (`BATTERY_PCT`: Chakram X, Gladius III Wireless, Gladius III Wireless AimPoint, Harpe
+    Wireless, Harpe Ace Mini, Keris Wireless AimPoint, Spatha X, TUF Gaming Mini WL Mouse Miku): byte 4 is a direct
+    percentage `0`–`100` (confirmed on `0b05:1c57` in issue #509 comment #3: `12 07 00 00 48 02 14 97 0f 00 00 01` →
+    `0x48` = 72 %, not charging).
+  - Older wireless models (`BATTERY_STEPS`: Chakram, Gladius II Wireless, Keris Wireless, Pugio II, Strix Impact II
+    Wireless): byte 4 is `0`–`4`, multiplied by 25 for the percentage.
+  - ROG Strix Carry (`18b4`) uses byte 6 instead of byte 4 and is left without battery reading.
+- Wireless mice answer `0` when asleep or unavailable (OpenMouse, G-Helper), so PeriHub treats `0` while not charging
+  (or any out-of-range value, timeout, or `ff aa` refusal) as `None` without marking the mouse read-only. Wired-only
+  models are never sent `12 07`.
 
 ### Button bindings (`12 05`)
 
@@ -152,6 +217,5 @@ the Harpe Ace Mini behind the ROG Omni receiver.
 
 - The ROG Omni receiver (`0b05:1ace`) and the mice that use it (Strix Impact III Wireless): it is shared by several
   devices, uses report number 3, and may carry a keyboard's typing.
-- Switching profiles, button bindings, DPI on mice with separate X and Y DPI or whose sources disagree, and
-  brightness on `RAW_BRIGHTNESS` mice.
-- Battery: libratbag does not read it.
+- Switching profiles (`50 02`), button bindings (`51 21`), power settings (`51 37`), separate X/Y DPI editing, DPI on
+  `DPI_COLORS` mice or mice whose sources disagree, brightness on `RAW_BRIGHTNESS` mice, and battery on ROG Strix Carry.

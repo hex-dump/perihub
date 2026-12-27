@@ -554,6 +554,121 @@ fn different_title_or_body_creates_a_new_issue() {
     assert_eq!(seen.lock().unwrap().len(), 3);
 }
 
+#[test]
+fn comment_answers() {
+    let made = comment_outcome(42, 201, r#"{"id":98765,"html_url":"https://example.com/untrusted"}"#).unwrap();
+    assert_eq!(
+        made,
+        CreatedIssue { number: 42, url: "https://github.com/hex-dump/perihub/issues/42#issuecomment-98765".into() }
+    );
+    let no_id = comment_outcome(42, 201, r#"{}"#).unwrap();
+    assert_eq!(no_id, CreatedIssue { number: 42, url: "https://github.com/hex-dump/perihub/issues/42".into() });
+    assert_eq!(comment_outcome(42, 401, r#"{"message":"Bad credentials"}"#).unwrap_err().code, "signed_out");
+    assert_eq!(comment_outcome(42, 403, r#"{"message":"Forbidden"}"#).unwrap_err().code, "forbidden");
+    assert_eq!(comment_outcome(42, 404, r#"{"message":"Not Found"}"#).unwrap_err().code, "not_found");
+    assert_eq!(comment_outcome(42, 410, r#"{"message":"Issues are disabled"}"#).unwrap_err().code, "issues_off");
+    assert_eq!(comment_outcome(42, 422, r#"{"message":"Validation Failed"}"#).unwrap_err().code, "rejected");
+    assert_eq!(comment_outcome(42, 503, "").unwrap_err().detail, "GitHub answered 503");
+}
+
+#[test]
+fn posts_a_comment_on_an_existing_issue() {
+    let (endpoints, seen) = server(vec![(
+        201,
+        r#"{"id":555,"html_url":"https://github.com/hex-dump/perihub/issues/42#issuecomment-555"}"#,
+    )]);
+    let gh = github(endpoints, signed_in_vault());
+    let (first, second) = tauri::async_runtime::block_on(async {
+        let first = gh.create_comment(42, "### Test report\n\nAll good").await.unwrap();
+        let second = gh.create_comment(42, "### Test report\n\nAll good").await.unwrap();
+        (first, second)
+    });
+    assert_eq!(first.number, 42);
+    assert_eq!(first.url, "https://github.com/hex-dump/perihub/issues/42#issuecomment-555");
+    assert_eq!(second, first);
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    let req = &seen[0];
+    assert_eq!(req.path, "/repos/hex-dump/perihub/issues/42/comments");
+    assert_eq!(req.header("authorization"), Some("Bearer ghu_one"));
+    assert_eq!(req.header("x-github-api-version"), Some(API_VERSION));
+    assert!(req.header("user-agent").unwrap().starts_with("PeriHub/"));
+    let sent: serde_json::Value = serde_json::from_str(&req.body).unwrap();
+    assert_eq!(sent, serde_json::json!({ "body": "### Test report\n\nAll good" }));
+}
+
+#[test]
+fn comment_refreshes_expired_token() {
+    let (endpoints, seen) = server(vec![
+        (
+            200,
+            r#"{"access_token":"ghu_two","expires_in":28800,"refresh_token":"ghr_two","refresh_token_expires_in":15897600}"#,
+        ),
+        (201, r#"{"id":777}"#),
+    ]);
+    let vault = Arc::new(MemoryVault::default());
+    let old = Token {
+        access: "ghu_one".into(),
+        expires_at: Some(now() - 10),
+        refresh: Some("ghr_one".into()),
+        refresh_expires_at: Some(now() + 1000),
+    };
+    *vault.secret.lock().unwrap() = Some(serde_json::to_string(&old).unwrap());
+    let gh = github(endpoints, vault.clone());
+    let posted = tauri::async_runtime::block_on(async { gh.create_comment(15, "Follow-up report").await.unwrap() });
+    assert_eq!(posted.number, 15);
+    assert_eq!(posted.url, "https://github.com/hex-dump/perihub/issues/15#issuecomment-777");
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen[0].form()["grant_type"], "refresh_token");
+    assert_eq!(seen[1].path, "/repos/hex-dump/perihub/issues/15/comments");
+    assert_eq!(seen[1].header("authorization"), Some("Bearer ghu_two"));
+}
+
+#[test]
+fn comment_on_missing_issue_returns_not_found() {
+    let (endpoints, _) = server(vec![(404, r#"{"message":"Not Found"}"#)]);
+    let gh = github(endpoints, signed_in_vault());
+    let err = tauri::async_runtime::block_on(async { gh.create_comment(999999, "report").await.unwrap_err() });
+    assert_eq!(err.code, "not_found");
+    assert_eq!(err.detail, "Not Found (404)");
+}
+
+#[test]
+fn comment_validation_refuses_zero_empty_too_long_and_unconfigured() {
+    let (endpoints, seen) = server(vec![]);
+    let gh = github(endpoints.clone(), signed_in_vault());
+    tauri::async_runtime::block_on(async {
+        assert_eq!(gh.create_comment(0, "report").await.unwrap_err().code, "rejected");
+        assert_eq!(gh.create_comment(42, "   ").await.unwrap_err().code, "rejected");
+        assert_eq!(gh.create_comment(42, &"é".repeat(MAX_BODY + 1)).await.unwrap_err().code, "too_long");
+    });
+    let unconfigured = Github::with(PLACEHOLDER_CLIENT_ID, endpoints, signed_in_vault());
+    tauri::async_runtime::block_on(async {
+        assert_eq!(unconfigured.create_comment(42, "report").await.unwrap_err().code, "not_configured");
+    });
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn comment_hides_secret_tokens_in_error_detail() {
+    let (endpoints, _) =
+        server(vec![(422, r#"{"message":"Echoed ghu_secret_token_value and ghr_refresh_token_value"}"#)]);
+    let vault = Arc::new(MemoryVault::default());
+    let kept = Token {
+        access: "ghu_secret_token_value".into(),
+        expires_at: None,
+        refresh: Some("ghr_refresh_token_value".into()),
+        refresh_expires_at: None,
+    };
+    *vault.secret.lock().unwrap() = Some(serde_json::to_string(&kept).unwrap());
+    let gh = github(endpoints, vault);
+    let err = tauri::async_runtime::block_on(async { gh.create_comment(42, "report").await.unwrap_err() });
+    assert_eq!(err.code, "rejected");
+    assert!(!err.detail.contains("ghu_secret_token_value"));
+    assert!(!err.detail.contains("ghr_refresh_token_value"));
+    assert!(err.detail.contains("[hidden]"));
+}
+
 /// The real github.com, over TLS: an id no app has is told apart from a network failure. Run by hand
 /// (`cargo test -p perihub-app -- --ignored real_github`); it only asks for a device code GitHub refuses.
 #[test]

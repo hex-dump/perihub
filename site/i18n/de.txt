@@ -451,8 +451,14 @@ Auf der Geräteseite sendet <b>Try experimental lighting</b> auf eigenes Risiko 
 @da49fb3e Not offered
 Nicht angeboten
 
-@2e84c86b Most models do not offer DPI changes or on
-Die meisten Modelle bieten keine DPI-Änderungen oder Speichervorgänge im Gerät; SCIMITAR RGB ist bei DPI eine Ausnahme. Abtastrate und Tasten lassen sich nicht ändern. Andere Gerätesoftware zuerst schließen.
+@b68eff2a Experimental DPI and polling
+Experimentelle DPI und Abfragerate
+
+@ea0eeafb On newer Bragi mice, PeriHub offers expe
+Bei neueren Bragi-Mäusen bietet PeriHub experimentelle Änderungen für DPI (außer bei Modellen mit widersprüchlichen Quellen) und die Abfragerate über das USB-Kabel hinter dem Hinweis „Keine Garantie“, mit Sicherung, Rücklesen und 15-Sekunden-Rücknahme. Noch nicht auf echter Hardware geprüft.
+
+@84785d37 Button remapping, macros, onboard profil
+Tastenbelegung, Makros, Onboard-Profile, Änderungen der Abfragerate über Funkempfänger und DPI bei Modellen mit widersprüchlichen Quellen (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS) werden nicht angeboten. Andere Gerätesoftware zuerst schließen.
 
 @332f8269 With more than one device on the same re
 Bei mehr als einem Gerät am selben Empfänger wird nur das erste angezeigt.
@@ -475,8 +481,8 @@ Schließe das Gerät an und öffne <b>Test my device</b> in der Seitenleiste.
 @4c0c337e Can PeriHub replace iCUE today?
 Kann PeriHub iCUE heute ersetzen?
 
-@5d75f6e5 Not completely. Most Corsair models offer
-Nicht vollständig. Die meisten Corsair-Modelle bieten Lesezugriffe und Sitzungsbeleuchtung; SCIMITAR RGB unterstützt auch DPI-Änderungen im Gerätespeicher.
+@959827f6 Not completely. Most Corsair models offe
+Nicht vollständig. Die meisten Corsair-Modelle bieten Lesezugriffe und Sitzungsbeleuchtung, und neuere Bragi-Mäuse bieten zusätzlich experimentelle DPI- und USB-Kabel-Abfrageraten-Änderungen; SCIMITAR RGB hat bestätigte DPI-Änderungen im Gerätespeicher.
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub läuft unter Windows und Linux. Die hier beschriebenen Tests mit Corsair-Mäusen stammen von Windows. Prüfe die Funktionen deines Modells.
@@ -484,8 +490,8 @@ PeriHub läuft unter Windows und Linux. Die hier beschriebenen Tests mit Corsair
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 Kann ich es neben iCUE, OpenRGB oder ckb-next betreiben?
 
-@2fdb2d5d The experimental lighting is switched of
-Die experimentelle Beleuchtung wird abgeschaltet, solange iCUE, OpenRGB, ckb-next oder OpenLinkHub läuft, damit nicht zwei Programme um ein Gerät kämpfen.
+@bb4fabf7 Experimental lighting, DPI and polling r
+Experimentelle Beleuchtung sowie DPI- und Abfrageraten-Änderungen sind deaktiviert, solange iCUE, OpenRGB, ckb-next oder OpenLinkHub läuft, damit nicht zwei Programme um ein Gerät kämpfen.
 
 @d4334bf7 How do I get my Corsair model confirmed?
 Wie bekomme ich mein Corsair-Modell bestätigt?
@@ -713,8 +719,8 @@ Wohin LGS verschwunden ist
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub spricht über USB mit der Maus, mit dem Protokoll HID++ 1.0, geschrieben nach der öffentlichen Dokumentation des Protokolls in libratbag. Es liest, was die Maus speichert, und ändert nur, was auf dieser Seite aufgeführt ist. Der Windows-Installer ist %%EXE_SIZE%% groß. Es hat keine Hintergrunddienste, keine Werbung und kein Konto und steht unter der MIT-Lizenz.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Neuere G-Mäuse behalten ihre Einstellungen im Onboard-Speicher, und PeriHub liest das Speicherformat, das jede Maus meldet. Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt; ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell; ein neueres bleibt nur lesend. Auf der Seite deiner Maus steht, was zutrifft.
+@6538f8de Newer G mice keep their settings in onbo
+Neuere G-Mäuse behalten ihre Einstellungen im Onboard-Speicher, und PeriHub liest das Speicherformat, das jede Maus meldet. Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt; ein Format, das PeriHub schreiben kann, das aber noch niemand vollständig getestet hat, ist experimentell; jedes andere bleibt nur lesend. Auf der Seite deiner Maus steht, was zutrifft.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Unterstützt
@@ -731,8 +737,8 @@ Maus für Maus, was ohne LGS noch funktioniert und was PeriHub nicht anrührt: <
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Was die Maus behält, wenn G HUB weg ist, und wie PeriHub darin speichert: <a href="%%ROOT%%logitech-onboard-memory.html">Logitech-Onboard-Speicher ohne G HUB</a> (auf Englisch).
 
-@1adea279 A format already tested on another mouse
-Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand ausprobiert hat, ist experimentell, und neuere Formate bleiben nur lesend.
+@055113bf A format already tested on another mouse
+Ein Format, das schon an einer anderen Maus getestet wurde, gilt als unterstützt, etwa das Format 5 der G502 X PLUS. Ein Format, das PeriHub schreiben kann, das aber noch niemand vollständig getestet hat, etwa das Format 10 neuerer G502-X-Firmware, ist experimentell, und die übrigen Formate bleiben nur lesend.
 
 @929a28d2 Guides
 Ratgeber
@@ -1156,10 +1162,10 @@ Kostenlos und quelloffen
 mausprofile-praxistests.html
 
 @title field-reports.html
-Mausprofile speichern und wiederherstellen | PeriHub
+Mausprofile, Beleuchtung und Rückgängig-Tests | PeriHub
 
 @description field-reports.html
-Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten Anschließen, beim Speichern über Bluetooth und beim Rückgängigmachen passiert.
+Windows-Tests mit G305, G604, SCIMITAR RGB und G502 X PLUS: DPI nach Wiederverbinden, Bluetooth-Schreiben, zeitgesteuertes Rückgängigmachen und Beleuchtung.
 
 @fba357bb PeriHub / Device testing
 <a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Gerät testen (EN)</a>
@@ -1167,11 +1173,11 @@ Drei Windows-Tests mit G305, G604 und SCIMITAR RGB zeigen, was nach dem erneuten
 @2eae3df4 What happens after you save a mouse pr
 Was passiert nach dem Speichern eines Mausprofils?
 
-@bf3ea9a5 A G305 owner saved 850 DPI and checked
-Ein Nutzer speicherte 850 DPI auf seiner G305. Nach dem erneuten Anschließen waren es immer noch 850 DPI. Zwei weitere Nutzer testeten das Speichern über Bluetooth mit der G604 und das Rückgängigmachen einer DPI-Änderung mit der SCIMITAR RGB.
+@47c6dc3a Four Windows owners checked whether saved DPI, Bluetooth writes, timed undo and cable-only lighting changes held on real mice.
+Vier Windows-Nutzer prüften an echten Mäusen, ob gespeicherte DPI-Werte, Bluetooth-Schreibvorgänge, zeitgesteuertes Rückgängigmachen und Beleuchtungsänderungen über Kabel erhalten blieben.
 
-@c52b9f5a Three Windows reports · Reviewed 22 De
-Drei Windows-Berichte · Geprüft am 22. Dezember 2026
+@0d9602a7 Four Windows reports · Reviewed 26 December 2026
+Vier Windows-Berichte · Geprüft am 26. Dezember 2026
 
 @7e439c35 On this page
 Auf dieser Seite
@@ -1187,6 +1193,9 @@ Praxistests
 
 @595281fa SCIMITAR RGB · Undo
 <a href="#scimitar">SCIMITAR RGB · Rückgängig</a>
+
+@7fc3740d <a href="#g502-x-plus">G502 X PLUS · Lighting</a>
+<a href="#g502-x-plus">G502 X PLUS · Beleuchtung</a>
 
 @46e50114 Share a result
 <a href="#contribute">Ergebnis teilen</a>
@@ -1245,6 +1254,21 @@ Die Prüfungen fanden in einer einzigen Sitzung statt. Ob die Maus den neuen DPI
 @9e6d993c Read the DPI report · SCIMITAR RGB set
 <a href="https://github.com/hex-dump/perihub/issues/320">DPI-Test (EN)</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB einrichten (EN)</a>
 
+@672232ec G502 X PLUS · All seven lighting effects worked
+G502 X PLUS · Alle sieben Beleuchtungseffekte funktionierten
+
+@f74daa04 A Windows user saved each effect over USB, checked the lights at idle and confirmed that undo worked.
+Ein Windows-Nutzer speicherte jeden Effekt über USB, prüfte die Beleuchtung im Leerlauf und bestätigte, dass das Rückgängigmachen funktionierte.
+
+@069f71c9 PeriHub couldn’t save lighting on profile format 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental saves over USB. The receiver still allows reading only.
+PeriHub konnte bei Profilformat 10 keine Beleuchtung speichern. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> ergänzte experimentelles Speichern über USB. Über den Empfänger ist weiterhin nur Lesen möglich.
+
+@070c7155 Firmware 27.01.0022 · Test build 4386f16. This change was absent from 0.18.1.
+Firmware 27.01.0022 · Test-Build 4386f16. Diese Änderung war in 0.18.1 noch nicht enthalten.
+
+@ac7238e7 <a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux DPI report, format 5 (#149)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a>
+<a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Beleuchtungstest (EN)</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux-DPI-Bericht, Format 5 (#149, EN)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS einrichten (EN)</a>
+
 @f4da0dcf Share a result from your device
 Teile ein Ergebnis von deinem Gerät
 
@@ -1253,6 +1277,9 @@ Teile ein Ergebnis von deinem Gerät
 
 @5b2012f5 Choose a report form · Check your mode
 <a href="%%ROOT%%help-test.html#report-paths">Berichtsformular auswählen (EN)</a> · <a href="%%ROOT%%#devices">Modell prüfen (EN)</a>
+
+@166b5b06 If PeriHub helps you, you can support my work.
+Wenn dir PeriHub hilft, kannst du <a href="https://buymeacoffee.com/hexdump1">meine Arbeit unterstützen</a>.
 
 @slug tools.html
 werkzeuge.html
@@ -1806,17 +1833,17 @@ Messwerte werden für Perzentilberechnungen im Speicher begrenzt, während die Z
 @db53732a This page does not label or grade mice (for example as "1000 Hz gaming"). Compare against your mouse's own settings in PeriHub or its vendor app.
 Diese Seite bewertet oder klassifiziert keine Mäuse (etwa als „1000 Hz Gaming“). Vergleiche die Werte mit den Einstellungen deiner Maus in PeriHub oder der Hersteller-App.
 
+@3137c3de The <b>median</b> shows your typical event rate. Brief slowdowns can lower the <b>average</b>. <a href="#below-1000-hz">Why is my reading below 1000 Hz?</a>
+Der <b>Median</b> zeigt deine typische Ereignisrate. Kurze Verlangsamungen können den <b>Durchschnitt</b> senken. <a href="#below-1000-hz">Warum liegt mein Wert unter 1000 Hz?</a>
+
+@28458f60 Check the active connection separately from the saved profile: one <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> over Bluetooth ran at about 133 Hz with 1000 Hz saved.
+Prüfe die aktive Verbindung getrennt vom gespeicherten Profil: Eine <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> lief über Bluetooth bei etwa 133 Hz, obwohl 1000 Hz gespeichert waren.
+
 @f0a4f914 Why is my reading below 1000 Hz?
 Warum liegt mein Wert unter 1000 Hz?
 
-@f8ac555d Compare the median with the setting of your mouse. A mouse sends nothing while it stands still, so every slow moment pulls the average down.
-Vergleiche den Median mit der Einstellung deiner Maus. Eine Maus sendet nichts, solange sie stillsteht, daher zieht jeder langsame Moment den Durchschnitt nach unten.
-
 @67593294 We tried this page with a wired G502 HERO in Chromium on Linux, for three seconds. It showed a median of 1000 Hz and an average of 921 Hz. The system itself received 920 events per second from the mouse in the same trial. Windows and other browsers have not been compared this way yet.
 Wir haben diese Seite mit einer kabelgebundenen G502 HERO in Chromium unter Linux drei Sekunden lang getestet. Sie zeigte einen Median von 1000 Hz und einen Durchschnitt von 921 Hz. Das System selbst erhielt in demselben Test 920 Ereignisse pro Sekunde von der Maus. Windows und andere Browser wurden auf diese Weise noch nicht verglichen.
-
-@b3a0a77e If the median is low too, check the active connection. A <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604</a> can store a 1000 Hz profile while its Bluetooth connection tops out at about 133 Hz.
-Ist auch der Median niedrig, prüfe die aktive Verbindung. Eine <a href="%%ROOT%%devices/logitech-g604.html#setup">Logitech G604 (EN)</a> kann ein Profil mit 1000 Hz speichern, während ihre Bluetooth-Verbindung bei etwa 133 Hz endet.
 
 @024d37b7 Repeat the trial twice with the same connection and steady movement. Compare all three readings and sample counts. If they vary widely, report the range rather than the highest value.
 Wiederhole den Test zweimal mit derselben Verbindung und gleichmäßiger Bewegung. Vergleiche alle drei Werte und Messwertzahlen. Schwanken sie stark, gib die Spanne statt des Höchstwerts an.

@@ -34,16 +34,16 @@ describe("standard keyboards", () => {
 
   it("have the usual number of keys", () => {
     const count = (shape: Physical) => FORM_FACTORS.map((size) => standardCaps(size, shape).length);
-    // 60%, 65%, 75%, TKL, full size.
-    expect(count("ansi")).toEqual([61, 68, 83, 87, 104]);
-    expect(count("iso")).toEqual([62, 69, 84, 88, 105]);
-    expect(count("abnt")).toEqual([63, 70, 85, 89, 107]);
-    expect(count("jis")).toEqual([66, 73, 88, 92, 109]);
+    // 60%, 65%, 75%, TKL, 96%, full size.
+    expect(count("ansi")).toEqual([61, 68, 83, 87, 100, 104]);
+    expect(count("iso")).toEqual([62, 69, 84, 88, 101, 105]);
+    expect(count("abnt")).toEqual([63, 70, 85, 89, 103, 107]);
+    expect(count("jis")).toEqual([66, 73, 88, 92, 105, 109]);
   });
 
   it("are as wide as their size, every row reaching the edge", () => {
     const widths = FORM_FACTORS.map((size) => capsBounds(standardCaps(size, "iso")).width);
-    expect(widths).toEqual([15, 16, 16, 18.25, 22.5]);
+    expect(widths).toEqual([15, 16, 16, 18.25, 19, 22.5]);
     for (const size of FORM_FACTORS) {
       for (const shape of SHAPES) {
         // The typing block of 60%, TKL and full size boards is 15 units wide; a 65% or 75% board is 16 on every row.

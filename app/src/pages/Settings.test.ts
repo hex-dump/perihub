@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   onUpdate: vi.fn(),
   installUpdate: vi.fn(),
   setReadOnly: vi.fn(),
+  setUses: vi.fn(),
   writeLog: vi.fn(),
   clearWriteLog: vi.fn(),
   githubStatus: vi.fn(),
@@ -112,6 +113,19 @@ describe("Settings", () => {
     readOnly.on = false;
   });
 
+  it("turns a kind of device off, and puts its switch back when that fails", async () => {
+    render(Settings, { status });
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect([box("Mouse").checked, box("Keyboard").checked]).toEqual([true, true]);
+    api.setUses.mockResolvedValueOnce(undefined);
+    await fireEvent.click(box("Keyboard"));
+    expect(api.setUses).toHaveBeenCalledWith({ mouse: true, keyboard: false });
+    api.setUses.mockRejectedValueOnce("the settings could not be saved");
+    await fireEvent.click(box("Mouse"));
+    await waitFor(() => expect(box("Mouse").checked).toBe(true));
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
+  });
+
   it("puts the box back when read-only mode cannot be changed", async () => {
     readOnly.on = false;
     api.setReadOnly.mockRejectedValue("the settings could not be saved");
@@ -178,12 +192,12 @@ describe("Settings", () => {
   it("says in About which test build this is, and nothing in a release", async () => {
     api.appSettings.mockResolvedValue({ ...settings(false), build: "test/x@abc1234" });
     const { unmount } = render(Settings, { props: { status } });
-    await waitFor(() => expect(document.body.textContent).toContain("Test build test/x@abc1234"));
+    await waitFor(() => expect(document.getElementById("settings-about")!.textContent).toContain("Test build test/x@abc1234"));
     unmount();
     api.appSettings.mockResolvedValue(settings(false));
     render(Settings, { props: { status } });
     await waitFor(() => expect(autostartBox().checked).toBe(false));
-    expect(document.body.textContent).not.toContain("Test build");
+    expect(document.getElementById("settings-about")!.textContent).not.toContain("Test build");
   });
 
   it("reads autostart again when the window comes back, as Task Manager can change it", async () => {

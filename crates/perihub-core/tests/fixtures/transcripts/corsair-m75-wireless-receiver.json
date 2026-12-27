@@ -1,0 +1,45 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1bf1",
+    "name": "Corsair M75 WIRELESS"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "slot": 1,
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #519: test report of a Corsair M75 WIRELESS (1b1c:1bf1) behind SLIPSTREAM receiver 1b1c:1bdc (PeriHub 0.18.1 on windows x86_64)",
+  "notes": [
+    "Real Corsair M75 WIRELESS (1b1c:1bf1, 64-byte Bragi packets) on channel 1 of a SLIPSTREAM receiver (1b1c:1bdc), firmware 5.6.25, mode 1, 1000 Hz, 1200 DPI, 41% battery, 2 LEDs, zero read errors. The tester confirmed model, polling rate, DPI and battery (unsure about firmware). Bytes 14..30 of the 0x36 channel reply held a 16-byte ASCII hex device id and are masked as xx. PeriHub 0.18.1 stopped recording inside CorsairTask::open before open_behind read property 0x0f (battery), so the battery exchange is absent from this transcript."
+  ],
+  "expect": {
+    "dpi": 1200,
+    "firmware": "5.6.25",
+    "kind": "mouse",
+    "layout": null,
+    "leds": 2,
+    "lighting": null,
+    "mode": 1,
+    "model": "M75 WIRELESS",
+    "polling_hz": 1000,
+    "product_id": 7153,
+    "read_errors": [],
+    "receiver": 0
+  },
+  "events": [
+    {"op":"write","data":"00 08 02 36","len":65},
+    {"op":"read","data":"00 02 00 02 00 00 00 1b 00 00 f1 1b 02 10 xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx","len":64},
+    {"op":"write","data":"00 09 02 12","len":65},
+    {"op":"read","data":"01 02 00 f1 1b","len":64},
+    {"op":"write","data":"00 09 02 13","len":65},
+    {"op":"read","data":"01 02 00 05 06 19","len":64},
+    {"op":"write","data":"00 09 02 03","len":65},
+    {"op":"read","data":"01 02 00 01","len":64},
+    {"op":"write","data":"00 09 02 01","len":65},
+    {"op":"read","data":"01 02 00 04","len":64},
+    {"op":"write","data":"00 09 02 21","len":65},
+    {"op":"read","data":"01 02 00 b0 04","len":64}
+  ]
+}

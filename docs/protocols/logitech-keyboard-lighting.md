@@ -262,6 +262,24 @@ The tester wrote "light effects + brightness look good. no save button". PeriHub
 host mode (RAM only) and had nothing that writes to the keyboard. The specification above says what is left that the
 keyboard can keep: only the startup and shutdown effects (function 3) and the two light timers (function 7).
 
+### What a G515 LS TKL answered over Bluetooth (issue #504, 2026-12-24, Windows)
+
+The G515 Lightspeed TKL Tactile (`046d:b390`, firmware BL2 19.01.0011, type 5 00.00.0125, MPK 25.01.0011, HID++ 4.2)
+lists `b390` (Bluetooth Low Energy), `40b4` (receiver) and `c355` (USB) in `0x0003` function 0, with the exact same
+lighting features, `0x8040` reply (`00 64 05 03`), `0x8071` zone 0 and effects (`nvCapabilities 0x0063`,
+`extCapabilities 0x0026`), and 95 `0x8081` keys (`1-79, 97-111, 254`) as the unit in #253. Its startup effect is on
+(`#0bc7fd #80aaff`), its shutdown effect is on (`#ff0081 #80aaff`), and its light timers are 60 s and 300 s
+(`00 3c 01 2c`). Its `0x4540` layout code is `0x41` (65), left unnamed until the owner confirms the physical layout
+(see [keyboard-layouts.md](keyboard-layouts.md)).
+
+Over Bluetooth Low Energy, only the 20-byte report (id `0x11`) exists. Every host-mode call fits in 20 bytes: `0x8101`
+function 6 takes 1 parameter byte, `0x8040` function 2 takes 2, `0x8071` function 1 takes 13 (17 bytes total), `0x8081`
+function 6 takes `r g b` plus up to 13 key ids (16 parameter bytes, 20 bytes total), and `0x8081` function 7 takes 5.
+`HidppDevice::over_bluetooth` accepts answers on device index `0x00` as well as `0xFF`. So PeriHub drives the lights
+in RAM on Windows as experimental; startup/shutdown effects and light timers are not offered or saved over Bluetooth
+(`saves_light_memory` returns `false` when `is_over_bluetooth()`). Linux stays closed because typing shares the node.
+No change has been tried over Bluetooth yet.
+
 ## Saving what a keyboard keeps (experimental)
 
 `crates/perihub-core/src/hidpp/light_memory.rs`, written from the specification's functions 3 and 7 (see Sources). It is

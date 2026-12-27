@@ -12,6 +12,7 @@
   import { checkForUpdate, installUpdate, installNote, installingText, updates } from "../lib/updates.svelte";
   import TestReport from "../components/TestReport.svelte";
   import SupportedDevices from "../components/SupportedDevices.svelte";
+  import TryTestBuildModal from "../components/TryTestBuildModal.svelte";
   import { ACCENTS, CORNERS, THEMES } from "../lib/theme";
   import { prefs, setAccent, setCorners, setLanguage, setTheme } from "../lib/prefs.svelte";
   import { LANGUAGES, type LanguageChoice } from "../lib/i18n/languages";
@@ -27,6 +28,7 @@
   let version = $state("");
   let showCredits = $state(false);
   let showNotes = $state(false);
+  let showTestBuilds = $state(false);
 
   // Autostart can also change outside PeriHub, for example in Task Manager.
   async function refresh() {
@@ -65,6 +67,18 @@
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   });
+
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
+
+  async function use(kind: "mouse" | "keyboard", box: HTMLInputElement) {
+    try {
+      await api.setUses({ ...uses, [kind]: box.checked });
+      error = null;
+    } catch (e) {
+      box.checked = uses[kind];
+      error = errorText(e);
+    }
+  }
 
   /** The writes of this session, newest first, read when the list is opened. */
   let writes = $state<WriteEntry[]>([]);
@@ -307,6 +321,12 @@
           {settings.updates_supported ? t("settings.page.updatesNote") : t("settings.page.noticeOnly")}
         </p>
       {/if}
+
+      <hr class="sep" />
+
+      <h2>{t("settings.testBuilds.sectionTitle")}</h2>
+      <p class="muted small">{t("settings.testBuilds.sectionNote")}</p>
+      <button type="button" class="self-start" onclick={() => (showTestBuilds = true)}>{t("settings.testBuilds.button")}</button>
     </section>
   </div>
 
@@ -349,6 +369,17 @@
     </section>
 
     <section class="panel-group" id="settings-devices" tabindex="-1">
+      <h2>{t("settings.page.useWith")}</h2>
+      {#each ["mouse", "keyboard"] as const as kind (kind)}
+        <label class="row">
+          <input type="checkbox" checked={uses[kind]} onchange={(e) => use(kind, e.currentTarget)} />
+          {t(`devices.kind.${kind}`)}
+        </label>
+      {/each}
+      <p class="muted small">{t("settings.page.useWithNote")}</p>
+
+      <hr class="sep" />
+
       <h2>{t("settings.page.devices")}</h2>
       <div class="small">
         {#each lines as line, i (i)}
@@ -458,6 +489,10 @@
 
 {#if showNotes && currentNotes}
   <WhatsNewDialog notes={currentNotes} onclose={() => (showNotes = false)} />
+{/if}
+
+{#if showTestBuilds}
+  <TryTestBuildModal {status} onclose={() => (showTestBuilds = false)} />
 {/if}
 
 <!-- Loaded when first opened: most people never open the credits. -->

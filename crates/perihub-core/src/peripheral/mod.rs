@@ -34,6 +34,7 @@ pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
 pub mod sinowealth_keyboard;
+pub mod sinowealth_keyboard_10c;
 pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
@@ -94,7 +95,7 @@ pub enum Protocol {
     LogitechG213,
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
-    LogitechProKda,
+    LogitechProKda(&'static logitech_pro_kda::Board),
     Mchose,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
@@ -105,6 +106,7 @@ pub enum Protocol {
     Sinowealth(sinowealth::Params),
     SinowealthReceiver,
     SinowealthKeyboard,
+    SinowealthKeyboard10c,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -139,6 +141,7 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(sinowealth::MODELS)
         .chain(sinowealth_receiver::MODELS)
         .chain(sinowealth_keyboard::MODELS)
+        .chain(sinowealth_keyboard_10c::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -173,8 +176,9 @@ pub fn opened_on_linux(model: &Model) -> bool {
         Protocol::Wraith(_)
         | Protocol::Evision(_)
         | Protocol::LogitechG213
-        | Protocol::LogitechProKda
+        | Protocol::LogitechProKda(_)
         | Protocol::SinowealthKeyboard
+        | Protocol::SinowealthKeyboard10c
         | Protocol::SinowealthReceiver
         | Protocol::Mchose
         | Protocol::AttackShark => false,
@@ -489,6 +493,13 @@ pub struct PeripheralInfo {
     /// end (one entry per id): what game lighting uses to know what to send again to give a device back, and what
     /// the save test of Test my device sends again to put a keyboard's lighting back (saveTest.ts).
     pub blind_order: Vec<&'static str>,
+    /// Sending a setting takes the device over, and it could stop typing meanwhile (see `task::Driver::takes_over`): the
+    /// page asks for the No warranty box first, and then whether it still works.
+    pub takes_over: bool,
+    /// PeriHub has taken the device over and not given it back.
+    pub taken_over: bool,
+    /// PeriHub has just taken the device over, and gives it back in seconds unless the user keeps it.
+    pub on_trial: bool,
 }
 
 /// The HID calls the drivers use: a device, or a simulated one in the tests.

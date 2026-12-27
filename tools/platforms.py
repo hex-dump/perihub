@@ -79,6 +79,18 @@ MODEL_BLOCK = """    Model {{
     }},
 """
 
+MODEL_UNIT_BLOCK = """    Model {{
+        vendor_id: 0x{vendor},
+        product_ids: &[0x{product}],
+        brand: "{brand}",
+        name: "{name}",
+        kind: Kind::{kind},
+        interface: Some({interface}),
+        usage_page: Some(0x{usage_page:04X}),
+        protocol: {params},
+    }},
+"""
+
 PLATFORMS: tuple[Platform, ...] = (
     Platform(
         key="wraith",
@@ -132,6 +144,96 @@ PLATFORMS: tuple[Platform, ...] = (
             # a8a5 is the receiver's vendor id, a8a4 the cable's.
             params={"a8a5": "Params { receiver: true }", "a8a4": "Params { receiver: false }"},
         ),
+    ),
+    Platform(
+        key="sinowealth-keyboard",
+        name="SinoWealth keyboards",
+        driver="crates/perihub-core/src/peripheral/sinowealth_keyboard.rs",
+        vendors=frozenset({"258a"}),
+        # Interface 1, usage page ff00, usage 0001, feature report 0a of 42 bytes (with id byte): #361 and #516.
+        collections=(Collection(0xFF00, 0x0001, 1, (Report(0x0A, feature=42),)),),
+        sibling=Sibling(
+            brand="SinoWealth",
+            kind="keyboard",
+            fallback="keyboard {v} {p}",
+            entry=MODEL_UNIT_BLOCK.replace("{interface}", "INTERFACE").replace("0x{usage_page:04X}", "USAGE_PAGE")
+            .replace("{kind}", "Keyboard").replace("{brand}", "SinoWealth"),
+            params={"": "Protocol::SinowealthKeyboard"},
+            linux="On Linux it is not opened, like every SinoWealth keyboard: the vendor collection shares interface 1 "
+            "with the keyboard (Windows only for now).",
+        ),
+    ),
+    Platform(
+        key="sinowealth",
+        name="SinoWealth wireless mice (2.4 GHz receiver)",
+        driver="crates/perihub-core/src/peripheral/sinowealth_receiver.rs",
+        vendors=frozenset({"258a"}),
+        # Interface 1, usage page ff00, usage 0001, feature report 05 (8 bytes) and feature report 08 (520 bytes): #332.
+        collections=(Collection(0xFF00, 0x0001, 1, (Report(0x05, feature=8), Report(0x08, feature=520))),),
+        sibling=Sibling(
+            brand="SinoWealth",
+            kind="mouse",
+            fallback="wireless mouse {v} {p}",
+            entry=MODEL_UNIT_BLOCK.replace("{interface}", "1").replace("{usage_page:04X}", "FF00")
+            .replace("{kind}", "Mouse").replace("{brand}", "SinoWealth"),
+            params={"": "Protocol::SinowealthReceiver"},
+            linux="On Linux it is not opened, like the other SinoWealth receivers: interface 1 also holds a keyboard "
+            "collection (Windows only for now).",
+        ),
+    ),
+    Platform(
+        key="glorious",
+        name="Glorious mice (SinoWealth protocol)",
+        driver="crates/perihub-core/src/peripheral/sinowealth.rs",
+        # Only Glorious's own vendor id: generic 258a mice can speak other protocols (docs/protocols/sinowealth-glorious.md).
+        vendors=frozenset({"3794"}),
+        collections=(
+            Collection(0xFF00, 0x0001, None, (Report(0x05, feature=6), Report(0x04, feature=520))),
+            Collection(0xFF00, 0x0001, None, (Report(0x05, feature=6), Report(0x06, feature=520))),
+        ),
+    ),
+    Platform(
+        key="corsair-legacy",
+        name="Corsair legacy keyboards and mice",
+        driver="crates/perihub-core/src/peripheral/corsair_legacy.rs",
+        vendors=frozenset({"1b1c"}),
+        # Interface 1, usage page ffc2, usage 0004, no report id, 64 bytes in, out and feature: #255, #298, #412, #491.
+        # Keyboards (corsair_legacy.rs) and mice (corsair_legacy_mouse.rs) share this collection, so a person adds them.
+        collections=(Collection(0xFFC2, 0x0004, 1, (Report(0x00, 64, 64, 64),)),),
+    ),
+    Platform(
+        key="steelseries-apex",
+        name="SteelSeries Apex keyboards",
+        driver="crates/perihub-core/src/peripheral/steelseries_apex.rs",
+        vendors=frozenset({"1038"}),
+        # Interface 1, usage page ffc0, usage 0001, no report id, 64 bytes in and out, 642 (Gen 1, #111) or 512 (Apex 9 TKL, #376) feature.
+        collections=(
+            Collection(0xFFC0, 0x0001, 1, (Report(0x00, 64, 64, 642),)),
+            Collection(0xFFC0, 0x0001, 1, (Report(0x00, 64, 64, 512),)),
+        ),
+    ),
+    Platform(
+        key="mchose",
+        name="MCHOSE mice",
+        driver="crates/perihub-core/src/peripheral/mchose.rs",
+        vendors=frozenset({"3837", "5253"}),
+        # Interface 2, usage page ff01, usage 0001, feature reports 11 (21 bytes) and 12 (65 bytes), input/output 13 (21 bytes): #175.
+        collections=(
+            Collection(
+                0xFF01,
+                0x0001,
+                2,
+                (Report(0x11, 41, 0, 21), Report(0x12, 129, 0, 65), Report(0x13, 21, 21, 0)),
+            ),
+        ),
+    ),
+    Platform(
+        key="attack-shark",
+        name="Attack Shark mice",
+        driver="crates/perihub-core/src/peripheral/attack_shark.rs",
+        vendors=frozenset({"1d57"}),
+        # Interface 2, usage page 000b, usage 0000, feature report a0 (8 bytes) and 06 (9 bytes): docs/protocols/attack-shark-x11.md.
+        collections=(Collection(0x000B, 0x0000, 2, (Report(0xA0, feature=8), Report(0x06, feature=9))),),
     ),
     Platform(
         key="logitech",

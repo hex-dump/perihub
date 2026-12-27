@@ -1,6 +1,8 @@
-//! The Logitech PRO K/DA keyboard on its cable. The protocol is in `docs/protocols/logitech-pro-kda.md`, written from
-//! the keyboard's own answers (issue #40), Logitech's published HID++ specifications (0x8070, 0x8060, 0x4522, 0x40a2),
-//! and facts from g810-led, OpenRGB and Solaar (GPL: no code was copied). Its tester tried the test builds of issue #40.
+//! The Logitech PRO K/DA and G910 Orion Spectrum keyboards on their cable. The protocol is in
+//! `docs/protocols/logitech-pro-kda.md` and `docs/protocols/logitech-g910.md`, written from the keyboards' own answers
+//! (issues #40 and #374), Logitech's published HID++ specifications (0x8070, 0x8060, 0x4522, 0x40a2), and facts from
+//! g810-led, OpenRGB, keyleds and Solaar (GPL: no code was copied). The K/DA's tester tried the test builds of issue
+//! #40; nobody has tried a change on the G910 yet. What differs between the two is in [`Board`].
 //!
 //! The keyboard speaks HID++ 2.0 on a vendor collection of its own (usage page `ff43`, usage `0602`), and takes its
 //! colours per key as very long reports on the other one (`0604`). PeriHub reads everything it shows: the effect and
@@ -9,8 +11,8 @@
 //! 0), **Save to memory** stores the zones' effects (persistence 1) and reads them back from the keyboard's memory. The
 //! keys game mode turns off cannot be read back, so those are only sent, one at a time.
 //!
-//! The feature indexes are those the keyboard reported (and g810-led sends to on the G PRO): the list of commands is
-//! fixed before anything is read, so a keyboard that lists a feature elsewhere is only shown, with the reason.
+//! The feature indexes are those each keyboard reported (and g810-led sends to): the list of commands is fixed before
+//! anything is read, so a keyboard that lists a feature elsewhere is only shown, with the reason.
 //!
 //! On Linux one hidraw node carries every collection of an interface, so the node of interface 1 also carries what
 //! is typed: the keyboard is not opened there (see [`super::opened_on_linux`]).
@@ -55,34 +57,105 @@ const fn f(n: u8) -> u8 {
     (n << 4) | 0x0A
 }
 
-/// The feature indexes, as the K/DA lists them (issue #40); g810-led sends to 0c and 0d on the G PRO.
+/// The feature indexes both keyboards list alike (issues #40 and #374); the others are in [`Board`].
 const ROOT: u8 = 0x00;
 const FEATURE_SET: u8 = 0x01;
 const DEVICE_INFO: u8 = 0x02;
 const KEYS_OFF: u8 = 0x03;
 const NAME: u8 = 0x04;
 const LAYOUT: u8 = 0x06;
-const RATE: u8 = 0x08;
-const PER_KEY: u8 = 0x0C;
-const LEDS: u8 = 0x0D;
+/// The Fn inversion, which only the K/DA lists.
 const FN_SWAP: u8 = 0x11;
 
-/// The features PeriHub uses, with the index it sends them to.
-const USED: [(u16, u8, &str); 9] = [
-    (0x0001, FEATURE_SET, "feature set"),
-    (0x0003, DEVICE_INFO, "device information"),
-    (0x4522, KEYS_OFF, "game mode keys"),
-    (0x0005, NAME, "device name"),
-    (0x4540, LAYOUT, "keyboard layout"),
-    (0x8060, RATE, "report rate"),
-    (0x8080, PER_KEY, "per-key lighting"),
-    (0x8070, LEDS, "colour LED effects"),
-    (0x40A2, FN_SWAP, "Fn inversion"),
-];
+/// One keyboard of this family: where it lists the features PeriHub uses, and what its sources say of its lighting.
+#[derive(Debug)]
+pub struct Board {
+    /// The features PeriHub uses, with the index it sends them to.
+    used: &'static [(u16, u8, &'static str)],
+    /// Everything PeriHub may send to it.
+    commands: &'static [Command],
+    rate: u8,
+    per_key: u8,
+    leds: u8,
+    /// The key types of 0x8080 PeriHub asks about and sends.
+    key_types: &'static [u16],
+    key_note: &'static str,
+    /// The names the keyboard may give itself that PeriHub shows instead of the model's.
+    names: &'static [&'static str],
+    source: &'static str,
+    /// The keys' effect paints over the colours per key: it is stopped before them, and the logo's sent after them
+    /// (seen on the K/DA). The G910's sources send the colours alone.
+    stops_effect: bool,
+    /// How long PeriHub waits after a change, besides waiting for its answer.
+    pause: Duration,
+    /// A keyboard that cannot read back what it saved still gets its startup effect, which it can: alone.
+    startup_alone: bool,
+    /// A keyboard that cannot say which effect its zones play still gets one colour and the simple effects, sent only.
+    blind_lighting: bool,
+}
+
+/// The features at the same index on both keyboards, then the ones that are not.
+macro_rules! used {
+    ($rate:expr, $per_key:expr, $leds:expr $(, $more:expr)*) => {
+        &[
+            (0x0001, FEATURE_SET, "feature set"),
+            (0x0003, DEVICE_INFO, "device information"),
+            (0x4522, KEYS_OFF, "game mode keys"),
+            (0x0005, NAME, "device name"),
+            (0x4540, LAYOUT, "keyboard layout"),
+            (0x8060, $rate, "report rate"),
+            (0x8080, $per_key, "per-key lighting"),
+            (0x8070, $leds, "colour LED effects"),
+            $($more,)*
+        ]
+    };
+}
+
+/// The PRO K/DA (issue #40); g810-led sends to 0c and 0d on the G PRO.
+const PRO_KDA: Board = Board {
+    used: used!(0x08, 0x0C, 0x0D, (0x40A2, FN_SWAP, "Fn inversion")),
+    commands: PRO_KDA_COMMANDS,
+    rate: 0x08,
+    per_key: 0x0C,
+    leds: 0x0D,
+    key_types: &[0x0001, 0x0002, 0x0004, 0x0008, LOGO_KEYS, 0x0040],
+    key_note: "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys: PeriHub first stops the keys' effect for the session (experimental), so that it does not paint over them. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.",
+    // Several models use c339: only the exact names seen in #365 and #393.
+    names: &["PRO Gaming Keyboard", "PRO League of Legends"],
+    source: "Logitech's HID++ specifications, g810-led, OpenRGB and Solaar (facts only)",
+    stops_effect: true,
+    pause: Duration::ZERO,
+    startup_alone: false,
+    blind_lighting: false,
+};
+
+/// The G910 Orion Spectrum (issue #374); g810-led and keyleds send to 0f and 10. Its index 0c is the DFU control
+/// (00c1), where g810-led sends its indicator colours: nothing goes there (see [`G910_COMMANDS`]).
+const G910: Board = Board {
+    used: used!(0x0B, 0x0F, 0x10),
+    commands: G910_COMMANDS,
+    rate: 0x0B,
+    per_key: 0x0F,
+    leds: 0x10,
+    // The media keys (0002) are only on or off (keyleds), the logo and the badge (0010) have a zone of their own.
+    key_types: &[0x0001, 0x0004],
+    key_note: "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys. The last LEDs, without a key name, are the G keys, from G1. The media keys and the indicators have no colour of their own, and the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.",
+    names: &["G910 Orion Spectrum"],
+    source: "Logitech's HID++ specifications, g810-led, OpenRGB and keyleds (facts only)",
+    stops_effect: false,
+    // Its firmware stops when commands overlap within about a millisecond (g810-led's issues 45, 52, 63 and 64).
+    pause: Duration::from_millis(2),
+    startup_alone: true,
+    blind_lighting: true,
+};
 
 /// What the feature table's other entries are, where a public source names them (Solaar). PeriHub never calls them.
-const NAMES: [(u16, &str); 6] = [
+const NAMES: [(u16, &str); 10] = [
     (0x1E00, "enable hidden features"),
+    (0x00C1, "DFU control, unsigned (firmware updates)"),
+    (0x8010, "G keys"),
+    (0x8020, "M keys"),
+    (0x8030, "MR key"),
     (0x00C2, "DFU control, signed (firmware updates)"),
     (0x1802, "device reset"),
     (0x1806, "configurable device properties"),
@@ -98,57 +171,74 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send. Never: 0x8070 functions 6 to 13 and 15 (who drives the lights, the factory LED
-/// calibration, clearing a zone), function 5 with anything but the startup effect (demo mode leaves the keyboard
-/// without HID), 0x8080 functions 4 and up but 5, and every feature not in [`USED`] (firmware update, reset…).
-pub const COMMANDS: &[Command] = &[
-    read(&[LONG, DEVICE, ROOT, f(0)], "find a feature"),
-    read(&[LONG, DEVICE, ROOT, f(1)], "read the HID++ version"),
-    read(&[LONG, DEVICE, FEATURE_SET, f(0)], "count the features"),
-    read(&[LONG, DEVICE, FEATURE_SET, f(1)], "read a feature id"),
-    read(&[LONG, DEVICE, DEVICE_INFO, f(1)], "read a firmware"),
-    read(&[LONG, DEVICE, NAME, f(0)], "read the name's length"),
-    read(&[LONG, DEVICE, NAME, f(1)], "read the name"),
-    read(&[LONG, DEVICE, KEYS_OFF, f(0)], "read how many keys game mode turns off"),
-    read(&[LONG, DEVICE, LAYOUT, f(0)], "read the layout"),
-    read(&[LONG, DEVICE, RATE, f(0)], "read the polling rates"),
-    read(&[LONG, DEVICE, RATE, f(1)], "read the polling rate"),
-    read(&[LONG, DEVICE, PER_KEY, f(0)], "read the per-key lighting"),
-    read(&[LONG, DEVICE, PER_KEY, f(1)], "read a key type"),
-    read(&[LONG, DEVICE, PER_KEY, f(2)], "read colours per key"),
-    read(&[LONG, DEVICE, LEDS, f(0)], "read the lighting"),
-    read(&[LONG, DEVICE, LEDS, f(1)], "read a lighting zone"),
-    read(&[LONG, DEVICE, LEDS, f(2)], "read a zone's effect list"),
-    read(&[LONG, DEVICE, LEDS, f(4), 0x00, 0x01], "read the startup effect"),
-    read(&[LONG, DEVICE, LEDS, f(14)], "read a zone's effect"),
-    read(&[LONG, DEVICE, FN_SWAP, f(0)], "read the Fn inversion"),
-    change(&[LONG, DEVICE, RATE, f(2)], "set the polling rate"),
-    change(&[LONG, DEVICE, FN_SWAP, f(1)], "set the Fn inversion"),
-    change(&[LONG, DEVICE, KEYS_OFF, f(1)], "game mode: turn a key off"),
-    change(&[LONG, DEVICE, KEYS_OFF, f(2)], "game mode: turn a key back on"),
-    change(&[LONG, DEVICE, KEYS_OFF, f(3)], "game mode: turn every key back on"),
-    // Persistence 0 with Apply, 1 with Save to memory (byte 16).
-    change(&[LONG, DEVICE, LEDS, f(3)], "set a zone's effect"),
-    Command {
-        prefix: &[LONG, DEVICE, LEDS, f(5), 0x00, 0x01],
-        at: 0,
-        effect: Effect::Save,
-        name: "set the startup effect",
-    },
-    change(&[VERY_LONG, DEVICE, PER_KEY, f(3)], "set colours per key"),
-    change(&[LONG, DEVICE, PER_KEY, f(5)], "show the colours per key"),
-];
+/// Everything PeriHub may send to a keyboard, by the indexes that differ. Never: 0x8070 functions 6 to 13 and 15 (who
+/// drives the lights, the factory LED calibration, clearing a zone), function 5 with anything but the startup effect
+/// (demo mode leaves the keyboard without HID), 0x8080 functions 4 and up but 5, and every feature not in
+/// [`Board::used`] (firmware update, reset…).
+macro_rules! commands {
+    ($rate:expr, $per_key:expr, $leds:expr $(, $more:expr)*) => {
+        &[
+            read(&[LONG, DEVICE, ROOT, f(0)], "find a feature"),
+            read(&[LONG, DEVICE, ROOT, f(1)], "read the HID++ version"),
+            read(&[LONG, DEVICE, FEATURE_SET, f(0)], "count the features"),
+            read(&[LONG, DEVICE, FEATURE_SET, f(1)], "read a feature id"),
+            read(&[LONG, DEVICE, DEVICE_INFO, f(1)], "read a firmware"),
+            read(&[LONG, DEVICE, NAME, f(0)], "read the name's length"),
+            read(&[LONG, DEVICE, NAME, f(1)], "read the name"),
+            read(&[LONG, DEVICE, KEYS_OFF, f(0)], "read how many keys game mode turns off"),
+            read(&[LONG, DEVICE, LAYOUT, f(0)], "read the layout"),
+            read(&[LONG, DEVICE, $rate, f(0)], "read the polling rates"),
+            read(&[LONG, DEVICE, $rate, f(1)], "read the polling rate"),
+            read(&[LONG, DEVICE, $per_key, f(0)], "read the per-key lighting"),
+            read(&[LONG, DEVICE, $per_key, f(1)], "read a key type"),
+            read(&[LONG, DEVICE, $per_key, f(2)], "read colours per key"),
+            read(&[LONG, DEVICE, $leds, f(0)], "read the lighting"),
+            read(&[LONG, DEVICE, $leds, f(1)], "read a lighting zone"),
+            read(&[LONG, DEVICE, $leds, f(2)], "read a zone's effect list"),
+            read(&[LONG, DEVICE, $leds, f(4), 0x00, 0x01], "read the startup effect"),
+            read(&[LONG, DEVICE, $leds, f(14)], "read a zone's effect"),
+            change(&[LONG, DEVICE, $rate, f(2)], "set the polling rate"),
+            change(&[LONG, DEVICE, KEYS_OFF, f(1)], "game mode: turn a key off"),
+            change(&[LONG, DEVICE, KEYS_OFF, f(2)], "game mode: turn a key back on"),
+            change(&[LONG, DEVICE, KEYS_OFF, f(3)], "game mode: turn every key back on"),
+            // Persistence 0 with Apply, 1 with Save to memory (byte 16).
+            change(&[LONG, DEVICE, $leds, f(3)], "set a zone's effect"),
+            Command {
+                prefix: &[LONG, DEVICE, $leds, f(5), 0x00, 0x01],
+                at: 0,
+                effect: Effect::Save,
+                name: "set the startup effect",
+            },
+            change(&[VERY_LONG, DEVICE, $per_key, f(3)], "set colours per key"),
+            change(&[LONG, DEVICE, $per_key, f(5)], "show the colours per key"),
+            $($more,)*
+        ]
+    };
+}
 
-pub const MODELS: &[Model] = &[Model {
-    vendor_id: 0x046D,
-    product_ids: &[0xC339],
-    brand: "Logitech",
-    name: "PRO K/DA",
-    kind: Kind::Keyboard,
-    interface: Some(INTERFACE),
-    usage_page: Some(USAGE_PAGE),
-    protocol: Protocol::LogitechProKda,
-}];
+const PRO_KDA_COMMANDS: &[Command] = commands!(
+    0x08,
+    0x0C,
+    0x0D,
+    read(&[LONG, DEVICE, FN_SWAP, f(0)], "read the Fn inversion"),
+    change(&[LONG, DEVICE, FN_SWAP, f(1)], "set the Fn inversion")
+);
+const G910_COMMANDS: &[Command] = commands!(0x0B, 0x0F, 0x10);
+
+const fn model(product_ids: &'static [u16], name: &'static str, board: &'static Board) -> Model {
+    Model {
+        vendor_id: 0x046D,
+        product_ids,
+        brand: "Logitech",
+        name,
+        kind: Kind::Keyboard,
+        interface: Some(INTERFACE),
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::LogitechProKda(board),
+    }
+}
+
+pub const MODELS: &[Model] = &[model(&[0xC339], "PRO K/DA", &PRO_KDA), model(&[0xC335], "G910", &G910)];
 
 /// A long request.
 fn request(feature: u8, function: u8, params: &[u8]) -> Vec<u8> {
@@ -476,15 +566,13 @@ struct KeyLed {
     id: u8,
 }
 
-/// The key types of 0x8080 PeriHub asks about (OpenRGB): keys by HID usage, media, G keys, buttons, logo, indicators.
-const KEY_TYPES: [u16; 6] = [0x0001, 0x0002, 0x0004, 0x0008, LOGO_KEYS, 0x0040];
-/// The logo's key type.
+/// The logo's key type of 0x8080. The others (OpenRGB): 0001 keys by HID usage, 0002 media, 0004 G keys, 0008 buttons,
+/// 0040 indicators.
 const LOGO_KEYS: u16 = 0x0010;
 /// Entries in one answer of function 2, and in one write of function 3.
 const KEYS_PER_FRAME: usize = 14;
 /// The grid of the colours per key on the page.
 const COLUMNS: u8 = 16;
-const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys: PeriHub first stops the keys' effect for the session (experimental), so that it does not paint over them. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
 
 /// The keys game mode can turn off, by HID usage (keyboard page), as the choices of the game mode settings. The
 /// Windows and Menu keys are left out: Logitech's specification says game mode keeps them off whatever is sent.
@@ -582,6 +670,36 @@ const GAME_ON: &str = "game-mode-on";
 const GAME_RESET: &str = "game-mode-reset";
 const GAME_RESET_VALUE: &str = "Every key on again (the Windows key stays off)";
 
+/// The settings of a zone that is only sent to: one colour, and the effects that take none.
+struct BlindZone {
+    location: u16,
+    color: &'static str,
+    color_label: &'static str,
+    effect: &'static str,
+    effect_label: &'static str,
+}
+
+const BLIND_ZONES: [BlindZone; 2] = [
+    BlindZone {
+        location: 1,
+        color: "keys-color",
+        color_label: "Keys, one colour",
+        effect: "keys-effect",
+        effect_label: "Keys, effect",
+    },
+    BlindZone {
+        location: 2,
+        color: "logo-color",
+        color_label: "Logo, one colour",
+        effect: "logo-effect",
+        effect_label: "Logo, effect",
+    },
+];
+
+fn blind_modes(zone: &Zone) -> impl Iterator<Item = (u8, &'static str)> {
+    zone.modes(false).into_iter().filter(|(mode, _)| !takes_color(*mode))
+}
+
 const FN_SWAP_ID: &str = "fn-swap";
 const STARTUP_ID: &str = "startup";
 
@@ -595,8 +713,9 @@ struct Listed {
 /// What the keyboard answered the first time, kept: none of it changes while it is plugged in.
 #[derive(Debug)]
 struct Probe {
+    board: &'static Board,
     version: (u8, u8),
-    /// Each feature of [`USED`], where the keyboard lists it.
+    /// Each feature of [`Board::used`], where the keyboard lists it.
     listed: Vec<(u16, &'static str, Option<Listed>)>,
     /// The whole feature table: id, flags, version.
     table: Vec<(u16, u8, u8)>,
@@ -619,10 +738,11 @@ struct Probe {
     unread: Vec<String>,
 }
 
-impl Default for Probe {
-    fn default() -> Self {
+impl Probe {
+    fn new(board: &'static Board, version: (u8, u8)) -> Self {
         Self {
-            version: (0, 0),
+            board,
+            version,
             listed: Vec::new(),
             table: Vec::new(),
             name: None,
@@ -640,14 +760,12 @@ impl Default for Probe {
             unread: Vec::new(),
         }
     }
-}
 
-impl Probe {
     /// The feature is listed where PeriHub sends it.
     fn has(&self, id: u16) -> bool {
         self.listed
             .iter()
-            .any(|(i, _, l)| *i == id && l.is_some_and(|l| USED.iter().any(|u| u.0 == id && u.1 == l.index)))
+            .any(|(i, _, l)| *i == id && l.is_some_and(|l| self.board.used.iter().any(|u| u.0 == id && u.1 == l.index)))
     }
 
     fn version_of(&self, id: u16) -> u8 {
@@ -670,6 +788,7 @@ impl Probe {
 }
 
 pub struct ProKda {
+    board: &'static Board,
     probe: Option<Probe>,
     /// Per zone: what PeriHub keeps of its look (see [`Look`]), and what the keyboard reported last.
     looks: Vec<Look>,
@@ -678,6 +797,9 @@ pub struct ProKda {
     frame: Vec<Rgb>,
     /// PeriHub sent a frame of colours per key since it last sent an effect to the keys: they show it.
     per_key_shown: bool,
+    /// What the keys' zone reported right after that frame, on a keyboard whose effect is not stopped before it: while it
+    /// reports the same, no other effect was set and the colours show.
+    under_frame: Option<Playing>,
     /// The colours per key are read again at the next reading (after a frame was sent).
     frame_dirty: bool,
     /// The settings of the last reading, which a change must start from.
@@ -687,21 +809,43 @@ pub struct ProKda {
     saved_unreadable: bool,
     /// The keyboard answered the read of the effect a zone plays with an error: no lighting is shown or changed.
     effects_unreadable: bool,
+    /// The startup effect can be saved although the zones' effects cannot (see [`Board::startup_alone`]).
+    startup_alone: bool,
 }
 
 impl ProKda {
-    pub fn new() -> Self {
+    pub fn new(board: &'static Board) -> Self {
         Self {
+            board,
             probe: None,
             looks: Vec::new(),
             playing: Vec::new(),
             frame: Vec::new(),
             per_key_shown: false,
+            under_frame: None,
             frame_dirty: true,
             last: None,
             sent: Vec::new(),
             saved_unreadable: false,
             effects_unreadable: false,
+            startup_alone: false,
+        }
+    }
+
+    /// The zones' effects can be saved, and the save checked.
+    fn saves_effects(&self) -> bool {
+        self.probe.as_ref().is_some_and(Probe::can_save) && !self.saved_unreadable && !self.effects_unreadable
+    }
+
+    /// The zones PeriHub only sends to, on a keyboard that does not say which effect they play.
+    fn blind_zones(&self) -> &[Zone] {
+        match &self.probe {
+            Some(p)
+                if self.board.blind_lighting && p.has(0x8070) && (!p.effects_readable() || self.effects_unreadable) =>
+            {
+                &p.zones
+            }
+            _ => &[],
         }
     }
 
@@ -720,6 +864,7 @@ impl ProKda {
     fn send(&mut self, io: &mut Io, what: String, packet: &[u8]) -> Result<()> {
         let result = exchange(io, packet);
         self.note(what, &result);
+        std::thread::sleep(self.board.pause);
         result.map(|_| ())
     }
 
@@ -728,12 +873,12 @@ impl ProKda {
         if answer[2] != PING {
             return Err(Error::Protocol(format!("the ping came back as {:02x}", answer[2])));
         }
-        let mut probe = Probe { version: (answer[0], answer[1]), ..Default::default() };
+        let mut probe = Probe::new(self.board, (answer[0], answer[1]));
         if probe.version.0 < 2 {
             probe.problems.push(format!("the keyboard says HID++ {}.{}", probe.version.0, probe.version.1));
             return Ok(probe);
         }
-        for (id, index, name) in USED {
+        for &(id, index, name) in self.board.used {
             let r = call(io, ROOT, f(0), &id.to_be_bytes())?;
             let listed = (r[0] != 0).then_some(Listed { index: r[0], version: r[2] });
             if let Some(l) = listed
@@ -799,7 +944,7 @@ impl ProKda {
             }
         }
         if probe.has(0x8060) {
-            match soft(call(io, RATE, f(0), &[]))? {
+            match soft(call(io, self.board.rate, f(0), &[]))? {
                 Ok(r) => {
                     let mask = r[0];
                     probe.rates_ms = (0..8).filter(|bit| mask & (1 << bit) != 0).map(|bit| bit + 1).collect();
@@ -811,7 +956,7 @@ impl ProKda {
             }
         }
         if probe.has(0x8070) {
-            match soft(call(io, LEDS, f(0), &[]))? {
+            match soft(call(io, self.board.leds, f(0), &[]))? {
                 Ok(r) => Self::read_zones(io, &mut probe, &r)?,
                 Err(why) => probe.unread.push(format!("the lighting effects: the keyboard answered {why}")),
             }
@@ -819,7 +964,7 @@ impl ProKda {
         if probe.has(0x8080) {
             // The logo has a zone of its own: it keeps that zone's effect, and is left out of the colours per key.
             let logo_zone = probe.zones.iter().any(|z| z.location == 2);
-            probe.keys = match Self::key_list(io) {
+            probe.keys = match Self::key_list(io, self.board) {
                 Ok((keys, counts)) => {
                     probe.key_counts =
                         counts.into_iter().filter(|(kind, _)| !(logo_zone && *kind == LOGO_KEYS)).collect();
@@ -845,7 +990,7 @@ impl ProKda {
             probe.problems.push(format!("the keyboard says it has {count} lighting zones"));
         }
         'zones: for zone in 0..count.min(4) {
-            let z = match soft(call(io, LEDS, f(1), &[zone]))? {
+            let z = match soft(call(io, probe.board.leds, f(1), &[zone]))? {
                 Ok(z) => z,
                 Err(why) => {
                     probe.unread.push(format!("lighting zone {zone}: the keyboard answered {why}"));
@@ -858,7 +1003,7 @@ impl ProKda {
             }
             let mut effects = Vec::new();
             for effect in 0..z[3] {
-                let e = match soft(call(io, LEDS, f(2), &[zone, effect]))? {
+                let e = match soft(call(io, probe.board.leds, f(2), &[zone, effect]))? {
                     Ok(e) => e,
                     Err(why) => {
                         probe
@@ -886,12 +1031,12 @@ impl ProKda {
 
     /// The LEDs of 0x8080: the key types (function 0), how many keys each has (function 1), and the keys (function 2).
     /// Also returns how many keys function 1 gives each type, which says how many pages of function 2 to read.
-    fn key_list(io: &mut Io) -> Result<KeyList> {
-        let info = call(io, PER_KEY, f(0), &[])?;
+    fn key_list(io: &mut Io, board: &Board) -> Result<KeyList> {
+        let info = call(io, board.per_key, f(0), &[])?;
         let types = u16::from_be_bytes([info[0], info[1]]);
         let (mut keys, mut counts) = (Vec::new(), Vec::new());
-        for kind in KEY_TYPES.into_iter().filter(|t| types & t != 0) {
-            let count = match call(io, PER_KEY, f(1), &kind.to_be_bytes()) {
+        for kind in board.key_types.iter().copied().filter(|t| types & t != 0) {
+            let count = match call(io, board.per_key, f(1), &kind.to_be_bytes()) {
                 Ok(r) => u16::from_be_bytes([r[0], r[1]]) as usize,
                 Err(Error::Hidpp(_)) => continue,
                 Err(e) => return Err(e),
@@ -900,7 +1045,7 @@ impl ProKda {
                 continue;
             }
             counts.push((kind, count));
-            for (id, _) in Self::colors_of(io, kind, count)? {
+            for (id, _) in Self::colors_of(io, board, kind, count)? {
                 if keys.contains(&KeyLed { kind, id }) {
                     return Err(Error::Protocol(format!("key {kind:04x}/{id:02x} is listed twice")));
                 }
@@ -914,12 +1059,12 @@ impl ProKda {
     }
 
     /// The keys of one type and their colours (function 2, 14 a page).
-    fn colors_of(io: &mut Io, kind: u16, count: usize) -> Result<Vec<(u8, Rgb)>> {
+    fn colors_of(io: &mut Io, board: &Board, kind: u16, count: usize) -> Result<Vec<(u8, Rgb)>> {
         let mut out = Vec::new();
         for page in 0..count.div_ceil(KEYS_PER_FRAME).min(16) {
             let [t0, t1] = kind.to_be_bytes();
             let [s0, s1] = ((page * KEYS_PER_FRAME) as u16).to_be_bytes();
-            let answer = exchange(io, &request(PER_KEY, f(2), &[t0, t1, s0, s1, 0x00]))?;
+            let answer = exchange(io, &request(board.per_key, f(2), &[t0, t1, s0, s1, 0x00]))?;
             if answer.len() < 12 {
                 return Err(Error::Protocol(format!("the colours per key came in {} bytes", answer.len())));
             }
@@ -939,12 +1084,12 @@ impl ProKda {
             Some(Ok(keys)) if keys.len() == colors.len() => keys.clone(),
             _ => return Err(Error::Invalid("the colours per key were not read".into())),
         };
-        for kind in KEY_TYPES {
+        for &kind in self.board.key_types {
             let of_kind: Vec<(u8, Rgb)> =
                 keys.iter().zip(colors).filter(|(k, _)| k.kind == kind).map(|(k, c)| (k.id, *c)).collect();
             for chunk in of_kind.chunks(KEYS_PER_FRAME) {
                 let mut packet = vec![0u8; VERY_LONG_REPORT];
-                packet[..4].copy_from_slice(&[VERY_LONG, DEVICE, PER_KEY, f(3)]);
+                packet[..4].copy_from_slice(&[VERY_LONG, DEVICE, self.board.per_key, f(3)]);
                 packet[4..6].copy_from_slice(&kind.to_be_bytes());
                 packet[6..8].copy_from_slice(&(chunk.len() as u16).to_be_bytes());
                 for (i, (id, color)) in chunk.iter().enumerate() {
@@ -954,9 +1099,10 @@ impl ProKda {
                 self.send(io, format!("colours per key, type {kind:04x}, {} keys", chunk.len()), &packet)?;
             }
         }
-        self.send(io, "show the colours per key".into(), &request(PER_KEY, f(5), &[]))?;
+        self.send(io, "show the colours per key".into(), &request(self.board.per_key, f(5), &[]))?;
         self.frame = colors.to_vec();
         self.per_key_shown = true;
+        self.under_frame = None;
         self.frame_dirty = true;
         Ok(())
     }
@@ -972,7 +1118,11 @@ impl ProKda {
         let mut body = [0u8; 13];
         body[0] = zone as u8;
         body[1] = index;
-        self.send(io, format!("{name}: no effect, so that the colours per key stay"), &request(LEDS, f(3), &body))?;
+        self.send(
+            io,
+            format!("{name}: no effect, so that the colours per key stay"),
+            &request(self.board.leds, f(3), &body),
+        )?;
         if let Some(playing) = self.playing.get_mut(zone) {
             *playing = Some(Playing { index, params: [0; 10] });
         }
@@ -994,15 +1144,15 @@ impl ProKda {
         body[2..12].copy_from_slice(&params);
         body[12] = persistence;
         let what = format!("{name}: {}{}", mode_name(look.mode), if persistence == 0 { "" } else { ", saved" });
-        self.send(io, what, &request(LEDS, f(3), &body))?;
+        self.send(io, what, &request(self.board.leds, f(3), &body))?;
         let mut sent = [0u8; 12];
         sent.copy_from_slice(&body[..12]);
         Ok(sent)
     }
 
     /// The effect a zone plays (persistence 0) or has saved (1).
-    fn zone_effect(io: &mut Io, zone: usize, persistence: u8) -> Result<Playing> {
-        let r = call(io, LEDS, f(14), &[zone as u8, persistence])?;
+    fn zone_effect(&self, io: &mut Io, zone: usize, persistence: u8) -> Result<Playing> {
+        let r = call(io, self.board.leds, f(14), &[zone as u8, persistence])?;
         if r[0] != zone as u8 {
             return Err(Error::Protocol(format!("the effect of zone {zone} was answered for zone {}", r[0])));
         }
@@ -1028,7 +1178,7 @@ impl ProKda {
 
         // Polling rate.
         if probe.has(0x8060) && !probe.rates_ms.is_empty() {
-            match soft(call(io, RATE, f(1), &[]))? {
+            match soft(call(io, self.board.rate, f(1), &[]))? {
                 Ok(r) => {
                     let ms = r[0];
                     if probe.rates_ms.contains(&ms) {
@@ -1071,7 +1221,7 @@ impl ProKda {
         let mut now = Vec::new();
         if readable {
             for (i, zone) in zones.iter().enumerate() {
-                match Self::zone_effect(io, i, 0) {
+                match self.zone_effect(io, i, 0) {
                     Ok(playing) => now.push(playing),
                     Err(Error::Hidpp(code)) => {
                         unread.push(format!("the effect {} plays: the keyboard answered {code}", zone.name(i)));
@@ -1096,8 +1246,10 @@ impl ProKda {
             details.push((
                 "Lighting effects".into(),
                 format!(
-                    "the keyboard does not say which effect each zone plays (0x8070 version {}, extended capabilities {:04x}): not changed",
-                    probe.leds_version, probe.ext_caps
+                    "the keyboard does not say which effect each zone plays (0x8070 version {}, extended capabilities {:04x}): {}",
+                    probe.leds_version,
+                    probe.ext_caps,
+                    if self.board.blind_lighting { "PeriHub can only send one" } else { "not changed" }
                 ),
             ));
         }
@@ -1113,7 +1265,12 @@ impl ProKda {
                 // The colours per key show while the keys play no effect: PeriHub stops it before it sends them. An
                 // effect playing again (set by something else) paints over them.
                 if zone.location == 1 && self.per_key_shown {
-                    if effect.id == ID_OFF || zone.index_of(ID_OFF).is_none() {
+                    let shown = if self.board.stops_effect {
+                        effect.id == ID_OFF || zone.index_of(ID_OFF).is_none()
+                    } else {
+                        *self.under_frame.get_or_insert(playing) == playing
+                    };
+                    if shown {
                         look.mode = PER_KEY_MODE;
                     } else {
                         self.per_key_shown = false;
@@ -1122,7 +1279,7 @@ impl ProKda {
                 self.looks[i] = look;
                 self.playing[i] = Some(playing);
                 if saving {
-                    match Self::zone_effect(io, i, 1) {
+                    match self.zone_effect(io, i, 1) {
                         Ok(stored) => {
                             let text = match zone.effects.get(stored.index as usize) {
                                 Some(e) => {
@@ -1177,22 +1334,29 @@ impl ProKda {
 
         // Startup effect.
         // It is stored as soon as it is sent, so only Save to memory sets it: no use where saving is not offered.
-        if probe.startup() && saving {
-            match soft(call(io, LEDS, f(4), &[0x00, 0x01]))? {
+        self.startup_alone = false;
+        if probe.startup() && (saving || self.board.startup_alone) {
+            match soft(call(io, self.board.leds, f(4), &[0x00, 0x01]))? {
                 Ok(r) if r[0..2] != [0x00, 0x01] || r[2] > 2 => {
                     problems.push(format!("the startup effect was answered as {}", super::hex(&r[..3])));
                 }
                 Ok(r) => {
-                    settings.options.insert(STARTUP_ID.into(), u16::from(r[2]));
-                    let mut values = vec![(1, "On".to_string()), (2, "Off".to_string())];
-                    if r[2] == 0 {
-                        values.insert(0, (0, "On (never changed)".to_string()));
-                    }
+                    // 0 is "never changed", which is on. It cannot be set again (it asks for no change): shown as on,
+                    // so that an undo has something to send and to read back.
+                    settings.options.insert(STARTUP_ID.into(), u16::from(r[2].max(1)));
                     limits.options.push(Choice {
                         id: STARTUP_ID,
                         label: "Startup effect (Save to memory only)",
-                        values,
+                        values: vec![(1, "On".to_string()), (2, "Off".to_string())],
                     });
+                    self.startup_alone = !saving;
+                    if self.startup_alone {
+                        details.push((
+                            "Save to memory".into(),
+                            "saves only the startup effect: the keyboard does not read back a saved lighting effect"
+                                .into(),
+                        ));
+                    }
                 }
                 Err(why) => unread.push(format!("the startup effect: the keyboard answered {why}")),
             }
@@ -1205,7 +1369,7 @@ impl ProKda {
                 if self.frame_dirty || self.frame.len() != keys.len() {
                     let mut read = Vec::new();
                     for &(kind, count) in &probe.key_counts {
-                        match Self::colors_of(io, kind, count) {
+                        match Self::colors_of(io, self.board, kind, count) {
                             Ok(colors) => read.extend(colors.into_iter().map(|(id, c)| (kind, id, c))),
                             Err(Error::Hidpp(code)) => {
                                 unread.push(format!("the colours per key: the keyboard answered {code}"));
@@ -1241,7 +1405,7 @@ impl ProKda {
                         limits.key_colors = Some(KeyColorLimits {
                             columns: COLUMNS,
                             keys: keys.iter().map(key_action).collect(),
-                            note: KEY_NOTE.to_string(),
+                            note: self.board.key_note.to_string(),
                             map: None,
                             show_mode: None,
                         });
@@ -1271,7 +1435,7 @@ impl ProKda {
                 format!("code {code} (Solaar reads 1 as ANSI; PeriHub names a code once a test report confirms it)"),
             ));
         }
-        details.push(("Features".into(), feature_list(&probe.table)));
+        details.push(("Features".into(), feature_list(probe)));
         if !unread.is_empty() {
             details
                 .push(("Not read".into(), format!("{} (the rest of the page works without them)", unread.join("; "))));
@@ -1290,12 +1454,6 @@ impl ProKda {
 
     fn zone_of(&self, location: u16) -> Option<usize> {
         self.probe.as_ref()?.zones.iter().position(|z| z.location == location)
-    }
-}
-
-impl Default for ProKda {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -1319,11 +1477,18 @@ fn describe(look: &Look) -> String {
 }
 
 /// The feature table in words, for the details and the test report.
-fn feature_list(table: &[(u16, u8, u8)]) -> String {
+fn feature_list(probe: &Probe) -> String {
     let named = |id: u16| {
-        USED.iter().find(|u| u.0 == id).map(|u| u.2).or_else(|| NAMES.iter().find(|n| n.0 == id).map(|n| n.1))
+        probe
+            .board
+            .used
+            .iter()
+            .find(|u| u.0 == id)
+            .map(|u| u.2)
+            .or_else(|| NAMES.iter().find(|n| n.0 == id).map(|n| n.1))
     };
-    table
+    probe
+        .table
         .iter()
         .map(|&(id, flags, version)| {
             let hidden = if flags & 0x40 != 0 { ", hidden" } else { "" };
@@ -1347,20 +1512,16 @@ fn key_action(key: &KeyLed) -> Option<KeyAction> {
 
 impl Driver for ProKda {
     fn commands(&self) -> Vec<Command> {
-        COMMANDS.to_vec()
+        self.board.commands.to_vec()
     }
 
     fn model_variant(&self) -> Option<&'static str> {
-        // Several models use c339. Only substitute the exact names seen in #365 and #393.
-        match self.probe.as_ref()?.name.as_deref() {
-            Some("PRO Gaming Keyboard") => Some("PRO Gaming Keyboard"),
-            Some("PRO League of Legends") => Some("PRO League of Legends"),
-            _ => None,
-        }
+        let name = self.probe.as_ref()?.name.as_deref()?;
+        self.board.names.iter().copied().find(|n| *n == name)
     }
 
     fn source(&self) -> &'static str {
-        "Logitech's HID++ specifications, g810-led, OpenRGB and Solaar (facts only)"
+        self.board.source
     }
 
     fn profiles(&self) -> u8 {
@@ -1368,7 +1529,20 @@ impl Driver for ProKda {
     }
 
     fn can_save(&self) -> bool {
-        self.probe.as_ref().is_some_and(Probe::can_save) && !self.saved_unreadable && !self.effects_unreadable
+        self.saves_effects() || self.startup_alone
+    }
+
+    fn cannot_save(&self, from: &Settings, to: &Settings) -> Option<String> {
+        if !self.startup_alone {
+            return None;
+        }
+        let mut only_startup = from.clone();
+        if let Some(&startup) = to.options.get(STARTUP_ID) {
+            only_startup.options.insert(STARTUP_ID.into(), startup);
+        }
+        (only_startup == *from || only_startup != *to).then(|| {
+            "only the startup effect can be saved in this keyboard, because it does not read back a saved lighting effect. Change the startup effect alone and save it, and use Apply for the rest".into()
+        })
     }
 
     fn sent(&self) -> Vec<String> {
@@ -1376,18 +1550,43 @@ impl Driver for ProKda {
     }
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
-        if !self.probe.as_ref().is_some_and(|p| p.has(0x4522)) {
-            return Vec::new();
+        let mut settings = Vec::new();
+        for zone in self.blind_zones() {
+            let Some(b) = BLIND_ZONES.iter().find(|b| b.location == zone.location) else { continue };
+            if zone.index_of(u16::from(FIXED)).is_some() {
+                settings.push(BlindSetting::new(b.color, b.color_label, BlindKind::Color));
+            }
+            let values: Vec<String> = blind_modes(zone).map(|(_, name)| name.to_string()).collect();
+            if !values.is_empty() {
+                settings.push(BlindSetting::new(b.effect, b.effect_label, BlindKind::Choice { values }));
+            }
         }
-        let keys: Vec<String> = GAME_KEYS.iter().map(|(_, n)| n.to_string()).collect();
-        vec![
-            BlindSetting::new(GAME_OFF, "Game mode: also turn off", BlindKind::Choice { values: keys.clone() }),
-            BlindSetting::new(GAME_ON, "Game mode: turn back on", BlindKind::Choice { values: keys }),
-            BlindSetting::new(GAME_RESET, "Game mode", BlindKind::Choice { values: vec![GAME_RESET_VALUE.into()] }),
-        ]
+        if self.probe.as_ref().is_some_and(|p| p.has(0x4522)) {
+            let keys: Vec<String> = GAME_KEYS.iter().map(|(_, n)| n.to_string()).collect();
+            settings.extend([
+                BlindSetting::new(GAME_OFF, "Game mode: also turn off", BlindKind::Choice { values: keys.clone() }),
+                BlindSetting::new(GAME_ON, "Game mode: turn back on", BlindKind::Choice { values: keys }),
+                BlindSetting::new(GAME_RESET, "Game mode", BlindKind::Choice { values: vec![GAME_RESET_VALUE.into()] }),
+            ]);
+        }
+        settings
     }
 
     fn send_blind(&mut self, io: &mut Io, id: &str, value: &BlindValue) -> Result<()> {
+        if let Some(b) = BLIND_ZONES.iter().find(|b| id == b.color || id == b.effect) {
+            let not_here = || Error::Invalid(format!("{id} is not a setting of this keyboard"));
+            let zone = self.blind_zones().iter().position(|z| z.location == b.location).ok_or_else(not_here)?;
+            let (mode, color) = match value {
+                BlindValue::Color(color) if id == b.color => (FIXED, *color),
+                BlindValue::Choice(name) if id == b.effect => {
+                    let mode = blind_modes(&self.blind_zones()[zone]).find(|(_, n)| n == name).map(|(m, _)| m);
+                    (mode.ok_or_else(|| Error::Invalid(format!("{id}: {name}")))?, Rgb::WHITE)
+                }
+                _ => return Err(Error::Invalid(format!("{id}: wrong kind of value"))),
+            };
+            let look = Look { mode, color, sky: Rgb::BLACK, period: DEFAULT_PERIOD };
+            return self.send_effect(io, zone, &look, 0).map(|_| ());
+        }
         let BlindValue::Choice(name) = value else {
             return Err(Error::Invalid(format!("{id}: wrong kind of value")));
         };
@@ -1470,7 +1669,7 @@ impl Driver for ProKda {
                 .copied()
                 .find(|&ms| Some(1000 / u16::from(ms)) == to.polling_hz)
                 .ok_or_else(|| Error::Invalid(format!("polling rate {:?} Hz", to.polling_hz)))?;
-            self.send(io, format!("polling rate {ms} ms"), &request(RATE, f(2), &[ms]))?;
+            self.send(io, format!("polling rate {ms} ms"), &request(self.board.rate, f(2), &[ms]))?;
         }
         if let (Some(&a), Some(&b)) = (from.options.get(FN_SWAP_ID), to.options.get(FN_SWAP_ID))
             && a != b
@@ -1486,7 +1685,7 @@ impl Driver for ProKda {
             if !(1..=2).contains(&b) {
                 return Err(Error::Invalid("startup effect".into()));
             }
-            self.send(io, format!("startup effect {b}"), &request(LEDS, f(5), &[0x00, 0x01, b as u8]))?;
+            self.send(io, format!("startup effect {b}"), &request(self.board.leds, f(5), &[0x00, 0x01, b as u8]))?;
         }
 
         // The keys first (an effect, or the colours per key), then the other zones: the logo's effect comes after a
@@ -1513,7 +1712,7 @@ impl Driver for ProKda {
                 }
                 if old.mode != PER_KEY_MODE || colors_changed {
                     // The keys' effect stops first, or it paints over the frame (issue #40).
-                    if old.mode != PER_KEY_MODE {
+                    if old.mode != PER_KEY_MODE && self.board.stops_effect {
                         self.stop_effect(io, i)?;
                     }
                     self.send_frame(io, &to.key_colors)?;
@@ -1523,12 +1722,12 @@ impl Driver for ProKda {
                 self.looks[i] = look;
                 continue;
             }
-            // After a frame of colours per key, the other zones (the logo) get their effect again.
+            // After a frame of colours per key, the other zones (the logo) get their effect again (K/DA).
             let matters = old.mode != new.mode
                 || (takes_color(new.mode) && old.color != new.color)
                 || (takes_period(new.mode) && period_of(from) != period_of(to))
                 || (new.mode == STARLIGHT && sky_of(from) != sky_of(to))
-                || (frame_sent && new.mode & 0x80 == 0);
+                || (frame_sent && self.board.stops_effect && new.mode & 0x80 == 0);
             if matters {
                 self.send_effect(io, i, &look, 0)?;
                 if Some(i) == keys_zone {
@@ -1548,7 +1747,11 @@ impl Driver for ProKda {
     }
 
     fn save(&mut self, io: &mut Io) -> Result<()> {
-        if !self.can_save() {
+        // The startup effect is stored already: it is all that changed (see `cannot_save`).
+        if self.startup_alone {
+            return Ok(());
+        }
+        if !self.saves_effects() {
             return Err(Error::Invalid(
                 "this keyboard cannot read its saved lighting back, so PeriHub does not save it".into(),
             ));
@@ -1572,13 +1775,13 @@ impl Driver for ProKda {
                     self.send(
                         io,
                         format!("zone {zone}: effect {} as read, saved", playing.index),
-                        &request(LEDS, f(3), &body),
+                        &request(self.board.leds, f(3), &body),
                     )?;
                     body[..12].try_into().expect("12 bytes")
                 }
                 None => self.send_effect(io, zone, &look, 1)?,
             };
-            let stored = Self::zone_effect(io, zone, 1)?;
+            let stored = self.zone_effect(io, zone, 1)?;
             if stored.index != sent[1] || stored.params != sent[2..12] {
                 return Err(Error::Protocol(format!(
                     "zone {zone}: the keyboard's memory reads back effect {} with {} instead of what was saved",

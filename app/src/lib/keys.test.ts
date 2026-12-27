@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  G502_HERO, G502_HERO_WIRELESS, G502_X_WIRELESS, G604, LAYOUT_HEIGHT, LAYOUT_WIDTH, SPECIAL_FUNCTIONS, bindingLabel,
-  capLabel, isG502, keyActionLabel, keyLabel, layoutCaps, ledZoneName, mouseButtonName,
+  G502_HERO, G502_HERO_WIRELESS, G502_X_PLUS, G502_X_WIRELESS, G604, LAYOUT_HEIGHT, LAYOUT_WIDTH, SPECIAL_FUNCTIONS,
+  bindingLabel, capLabel, isG502, keyActionLabel, keyLabel, layoutCaps, ledZoneName, mouseButtonName,
 } from "./keys";
 import type { SpecialFunction } from "./api";
 import { PHYSICALS, type Physical } from "./keyboardLayout.svelte";
@@ -19,6 +19,16 @@ describe("mouseButtonName", () => {
     expect(mouseButtonName(G502_X_WIRELESS, 0)).toBe("Left click");
     expect(mouseButtonName(G502_X_WIRELESS, 5)).toBe("Sniper (DPI Shift)");
     expect(mouseButtonName(0xc08f, 0)).toBe("Button 1");
+  });
+
+  it("names the G502 X PLUS buttons in the order of its own profile (issue #490)", () => {
+    const names = Array.from({ length: 12 }, (_, i) => mouseButtonName(G502_X_PLUS, i));
+    expect(names).toEqual([
+      "Left click", "Right click", "Wheel click", "Back", "Sniper (DPI Shift)", "Forward", "Wheel tilt left",
+      "Wheel tilt right", "Profile switch", "DPI +", "DPI –",
+      // The mouse counts 11 buttons.
+      "Button 12",
+    ]);
   });
 });
 

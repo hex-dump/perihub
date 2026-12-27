@@ -10,6 +10,7 @@ function io(signedIn: boolean, configured = true) {
     githubSignInStart: vi.fn().mockResolvedValue({ user_code: "WDJB-MJHT", verification_uri: "https://github.com/login/device", expires_in: 900 }),
     githubSignInWait: vi.fn().mockResolvedValue(undefined),
     githubCreateIssue: vi.fn().mockResolvedValue(issue),
+    githubCreateComment: vi.fn().mockResolvedValue({ number: 12, url: "https://github.com/hex-dump/perihub/issues/12#issuecomment-1" }),
     githubOpen: vi.fn().mockResolvedValue(undefined),
   } satisfies GithubIo;
 }
@@ -73,6 +74,29 @@ describe("sending to GitHub", () => {
     );
     expect(githubErrorText({ code: "network", detail: "" })).toContain("could not reach GitHub");
     expect(githubErrorText({ code: "something new", detail: "x" })).toContain("GitHub answered with an error");
+    expect(githubErrorText({ code: "not_found", detail: "Not Found (404)" })).toContain("Issue not found");
     expect(githubErrorText("plain")).toBe("plain");
+  });
+
+  it("posts a comment on an existing issue when commentOn is given, retrying once on signed_out", async () => {
+    const app = io(true);
+    const comment = { number: 42, url: "https://github.com/hex-dump/perihub/issues/42#issuecomment-9" };
+    app.githubCreateComment
+      .mockRejectedValueOnce({ code: "signed_out", detail: "Bad credentials (401)" })
+      .mockResolvedValueOnce(comment);
+    const states: SendState[] = [];
+    expect(await sendToGithub(draft, app, (s) => states.push(s), 42)).toEqual(comment);
+    expect(app.githubCreateIssue).not.toHaveBeenCalled();
+    expect(app.githubCreateComment).toHaveBeenCalledTimes(2);
+    expect(app.githubCreateComment).toHaveBeenCalledWith(42, draft.body);
+    expect(states).toContainEqual({ kind: "code", code: "WDJB-MJHT", again: true });
+    expect(states.at(-1)).toEqual({ kind: "sent", issue: comment });
+  });
+
+  it("surfaces not_found and refuses invalid comment targets", async () => {
+    const app = io(true);
+    app.githubCreateComment.mockRejectedValueOnce({ code: "not_found", detail: "Not Found (404)" });
+    await expect(sendToGithub(draft, app, () => {}, 999)).rejects.toEqual({ code: "not_found", detail: "Not Found (404)" });
+    await expect(sendToGithub(draft, app, () => {}, 0)).rejects.toMatchObject({ code: "rejected" });
   });
 });

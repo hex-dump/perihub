@@ -69,7 +69,7 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
     list.push({
       id: `mouse:${m.product_id}`,
       name: `Logitech ${m.model}`,
-      state: m.experimental && !m.receiver_confirmed ? "Experimental" : m.verified ? "Supported" : "Read-only",
+      state: m.experimental ? (m.receiver_confirmed || m.cable_confirmed ? "Supported" : "Experimental") : m.verified ? "Supported" : "Read-only",
       kind: "mouse",
       target: { type: "mouse", mouse: m },
     });
@@ -110,7 +110,7 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
       list.push({
         id: `logitech:${hex(receiver.product_id)}-${device.slot}`,
         name: `Logitech ${device.name ?? kindName(device.kind, english)}`,
-        state: device.dpi && !device.onboard ? "Experimental" : "Read-only",
+        state: !device.read_only && device.dpi && !device.onboard ? "Experimental" : "Read-only",
         kind: logitechKind(device.kind),
         target: { type: "logitech", receiver, device },
       });
@@ -128,9 +128,12 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
       });
     }
   }
-  const qmk = status.qmk.map((k) => k.key);
+  const shown = new Set([
+    ...status.qmk.map((k) => k.key),
+    ...status.receivers.filter((r) => r.direct).map((r) => `046d:${hex(r.product_id)}`),
+  ]);
   for (const device of unknown) {
-    if (qmk.includes(reportUsbId(device))) continue;
+    if (shown.has(reportUsbId(device))) continue;
     // Not a mouse, keyboard or receiver (a headset, an audio card, a gamepad...): nothing to request, nothing to list.
     const request = requestVerdict(device);
     if (request.kind === "not-input") continue;
@@ -296,8 +299,9 @@ export function formAddress(
   system: string,
   recording: string | null = null,
   software = "",
+  model = "",
 ): string {
-  const address = builderAddress(c, live, version, system, recording, software);
+  const address = builderAddress(c, live, version, system, recording, software, model);
   // The test form's only dropdown: what the device is (the mouse's own builder fills it in already).
   if (address.includes(DEVICE_REQUEST) || address.includes("device-type=")) return address;
   const type = c.target.type === "receiver" ? "Receiver" : c.kind === "mouse" ? "Mouse" : c.kind === "keyboard" ? "Keyboard" : null;
@@ -311,6 +315,7 @@ function builderAddress(
   system: string,
   recording: string | null,
   software: string,
+  model: string,
 ): string {
   const t = c.target;
   switch (t.type) {
@@ -329,7 +334,7 @@ function builderAddress(
     case "receiver":
       return deviceTestFormUrl(receiverTest(t.receiver, null, version, system), version, system);
     case "unknown":
-      return deviceRequestUrl(t.device, version, system, recording, software);
+      return deviceRequestUrl(t.device, version, system, recording, software, model);
   }
 }
 
@@ -638,13 +643,13 @@ export function deviceMeta(c: Candidate): DeviceFacts {
       const d = tg.device;
       const receiver = "046d:" + hex(r.product_id);
       return {
-        usb: d.wireless_id == null ? receiver : "046d:" + hex(d.wireless_id),
+        usb: r.direct || d.wireless_id == null ? receiver : "046d:" + hex(d.wireless_id),
         receiver: r.direct ? null : receiver,
         slot: r.direct ? null : d.slot,
         kind,
         brand: "Logitech",
         name: c.name,
-        connection: r.direct ? "usb" : "receiver",
+        connection: r.direct ? (/bluetooth/i.test(r.name) ? "bluetooth" : "usb") : "receiver",
       };
     }
     case "receiver": {

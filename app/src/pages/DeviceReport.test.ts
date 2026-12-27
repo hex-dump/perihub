@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   saveReportFile: vi.fn(),
   githubStatus: vi.fn(),
   githubCreateIssue: vi.fn(),
+  githubCreateComment: vi.fn(),
   githubSignInStart: vi.fn(),
   githubSignInWait: vi.fn(),
   githubSignInCancel: vi.fn(),
@@ -46,6 +47,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
 
 beforeEach(() => {
+  localStorage.clear();
   vi.clearAllMocks();
   resetGithubSendForTest();
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
@@ -193,6 +195,25 @@ describe("Send a report for your device", () => {
     await waitFor(() => expect(api.openTestForm).toHaveBeenCalled());
     expect(api.openTestForm.mock.calls[0][0]).toContain("template=device_request.yml");
     expect(api.githubCreateIssue).not.toHaveBeenCalled();
+  });
+
+  it("shows exact model and official software fields for generic USB names and puts them in the request", async () => {
+    render(DeviceReport, { props: { alone: false, shown: [] } });
+    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
+    expect(document.body.textContent).toContain("This USB name is generic");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
+    await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "Ajazz Driver" } });
+    await fireEvent.click(request());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send to GitHub" })).toBeTruthy());
+    const shown = document.querySelector("pre")!.textContent!;
+    expect(shown).toContain("### Device model\n\nAjazz AK820");
+    expect(shown).toContain("Device: SONiX USB Keyboard");
+    expect(shown).toContain("Official software: Ajazz Driver");
+    expect(shown).toContain('"software":"Ajazz Driver"');
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await waitFor(() => expect(api.githubCreateIssue).toHaveBeenCalled());
+    const [title] = api.githubCreateIssue.mock.calls[0] as [string, string];
+    expect(title).toBe("Device request: Ajazz AK820");
   });
 
   it("opens the form at once in a build without the GitHub App, as before", async () => {

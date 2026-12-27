@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t, type MessageKey } from "./i18n/index.svelte";
 import type { Change, UnfinishedResult, UnfinishedTest } from "./saveTest";
+import type { DownloadedTestBuild, TestBuildsList } from "./testBuilds";
 
 // ---- Types shared with the Rust backend (same field names as serde) ----
 
@@ -99,9 +100,11 @@ export interface ProfilesInfo {
   presets: string[];
 }
 
+export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
+
 export interface InstalledGame {
   name: string;
-  /** "Steam", "Epic", "Lutris" or "Heroic". */
+  /** "Steam", "Epic", "Lutris" or "Heroic"; empty when no launcher lists it. */
   launcher: string;
   /** Executable name on Windows, window class on Linux. */
   app: string;
@@ -109,6 +112,9 @@ export interface InstalledGame {
   certain: boolean;
   /** Why it is not certain. */
   note: string | null;
+  kind: AppKind;
+  /** The program's file, when it is known: two programs may share the name in `app`. */
+  exe: string | null;
 }
 
 export type GsiGame = "cs2" | "dota2";
@@ -313,6 +319,10 @@ export type LedEffect =
   | { mode: "fixed"; color: Rgb }
   | { mode: "breathing"; color: Rgb; period_ms: number; brightness: number }
   | { mode: "cycle"; period_ms: number; brightness: number }
+  /** These three have no settings: only profile format 10 holds them (see `LedZone.saved_effects`). */
+  | { mode: "wave" }
+  | { mode: "pulsar_point" }
+  | { mode: "neutron_null" }
   | { mode: "raw"; bytes: number[] };
 
 export interface ProfileSettings {
@@ -374,6 +384,8 @@ export interface LedZone {
   feature: number;
   /** The LED slot of the onboard profile that holds the zone's effect, or null when PeriHub does not know it. */
   slot: number | null;
+  /** Effects a profile can hold for the zone although the mouse does not list them in `effects`. */
+  saved_effects?: number[];
 }
 
 /** A light without colour that a mouse reports through 0x1300 (LED software control): PeriHub only reads it. */
@@ -447,6 +459,9 @@ export interface MouseInfo {
   bluetooth_confirmed?: boolean;
   /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
   receiver_confirmed?: boolean;
+  /** Memory format 10 (issue #490), on a model a tester saved to with its USB cable: it changes what is said, not the
+   * safeguards. Also set through a receiver, where the mouse is only read. */
+  cable_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;
   /** Another program left the mouse under software control. */
@@ -606,6 +621,13 @@ export interface DeviceStatus {
   sandboxed: boolean;
   /** The first detection pass is over: until then empty lists mean "not looked at yet", not "nothing there". */
   scanned: boolean;
+  /** The kinds of device PeriHub is used with: one that is off is not opened, nor in the lists above. */
+  uses?: DeviceUses;
+}
+
+export interface DeviceUses {
+  mouse: boolean;
+  keyboard: boolean;
 }
 
 /** A device paired with a receiver that PeriHub does not support yet, as far as it could be read. */
@@ -1175,7 +1197,7 @@ export type BlindValue =
 
 /** An LED map (the core's ledmap::LedMap, docs/led-maps.md): the key under each LED of a keyboard. */
 export type LedKey = number | "fn";
-export type LedMapSize = "60" | "65" | "75" | "tkl" | "100";
+export type LedMapSize = "60" | "65" | "75" | "tkl" | "96" | "100";
 export type LedMapLayout = "ansi" | "iso" | "jis" | "abnt" | "mixed";
 export interface LedMap {
   format: number;
@@ -1261,6 +1283,13 @@ export interface PeripheralInfo {
   transcript?: string;
   /** A keyboard's physical layout, when its protocol has a read for it. */
   layout?: DeviceLayout | null;
+  /** Sending a setting takes the device over, and it could stop typing meanwhile: the page asks for the No warranty
+   * box first, and then whether it still works. */
+  takes_over?: boolean;
+  /** PeriHub has taken the device over and not given it back. */
+  taken_over?: boolean;
+  /** PeriHub has just taken the device over, and gives it back in seconds unless the user keeps it. */
+  on_trial?: boolean;
 }
 
 export interface CorsairInfo {
@@ -1285,6 +1314,18 @@ export interface CorsairInfo {
   read_errors: string[];
   /** The colour shown on every LED while experimental lighting is on ("#rrggbb"). */
   lighting: string | null;
+  /** Documented DPI range when experimental DPI changes are available on this mouse. */
+  dpi_limits?: { min: number; max: number; step: number } | null;
+  /** Documented USB-cable polling rates in Hz when experimental polling rate changes are available. */
+  polling_rates_hz?: number[];
+  /** An experimental DPI or polling rate change is counting down to undo unless kept. */
+  on_trial?: boolean;
+  /** Which experimental setting is currently on trial. */
+  trial_setting?: "dpi" | "polling_rate" | null;
+  /** A previous unconfirmed DPI or polling rate change is still waiting to be undone. */
+  pending_undo?: boolean;
+  /** The mouse disconnected on USB while applying a polling rate change and is expected to reconnect. */
+  reconnecting?: boolean;
   /** A keyboard's physical layout, read from it. */
   layout?: DeviceLayout | null;
   /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
@@ -1579,6 +1620,20 @@ export const api = {
   /** The mouse still works: the core stops counting down to give it back. */
   corsairKeepLighting: (productId: number) =>
     invoke<boolean>("corsair_keep_lighting", { productId }),
+  /** Sets the DPI of a Corsair Bragi mouse (experimental): backed up, read back, and undone unless kept. */
+  corsairSetDpi: (productId: number, dpi: number) =>
+    invoke<CorsairInfo>("corsair_set_dpi", { productId, dpi }),
+  /** Sets the USB-cable polling rate of a Corsair Bragi mouse (experimental). */
+  corsairSetPollingRate: (productId: number, hz: number) =>
+    invoke<CorsairInfo>("corsair_set_polling_rate", { productId, hz }),
+  /** Keeps the last experimental DPI or polling rate change on a Corsair mouse. */
+  corsairKeepSettings: (productId: number) =>
+    invoke<boolean>("corsair_keep_settings", { productId }),
+  /** Puts back the DPI or polling rate saved before the last unconfirmed change. */
+  corsairUndoSettings: (productId: number) =>
+    invoke<CorsairInfo>("corsair_undo_settings", { productId }),
+  /** Programs running now that drive Corsair devices, such as "Corsair iCUE": the lighting is refused while one runs. */
+  corsairOtherPrograms: () => invoke<string[]>("corsair_other_programs"),
   /** Keeps an experimental save: the core stops counting down to undo it. */
   keepChanges: () => invoke<boolean>("mouse_keep_changes"),
   /** Puts back the mouse memory saved before the last write. */
@@ -1588,7 +1643,9 @@ export const api = {
   setProfiles: (profiles: AppProfiles) =>
     invoke<void>("profiles_set", { profiles }),
   /** Games installed through Steam, the Epic Games Launcher, Lutris and Heroic (reads their files only). */
-  installedGames: () => invoke<InstalledGame[]>("games_installed"),
+  installedApps: () => invoke<InstalledGame[]>("apps_installed"),
+  /** The icon of each of these apps as a data: address; an app without one is left out. */
+  appIcons: (apps: string[]) => invoke<Record<string, string>>("app_icons", { apps }),
   /** Runs the step a "setup" FocusSupport offers; resolves with what to tell the user. */
   setupFocus: () => invoke<string>("profiles_setup_focus"),
   onFocus: (handler: (app: string | null) => void): Promise<UnlistenFn> =>
@@ -1612,6 +1669,8 @@ export const api = {
   /** Read-only mode: nothing that changes a device is sent to it. */
   readOnly: () => invoke<boolean>("app_read_only"),
   setReadOnly: (on: boolean) => invoke<boolean>("app_set_read_only", { on }),
+  /** The kinds of device to use PeriHub with. The status that follows says it too. */
+  setUses: (uses: DeviceUses) => invoke<void>("app_set_uses", { uses }),
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
   /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.
@@ -1658,6 +1717,8 @@ export const api = {
   githubSignInCancel: () => invoke<void>("github_sign_in_cancel"),
   githubSignOut: () => invoke<void>("github_sign_out"),
   githubCreateIssue: (title: string, body: string) => invoke<GithubIssue>("github_create_issue", { title, body }),
+  githubCreateComment: (issueNumber: number, body: string) =>
+    invoke<GithubIssue>("github_create_comment", { issueNumber, body }),
   /** "device": where the code is typed; "applications": where the user revokes PeriHub's access. */
   githubOpen: (page: "device" | "applications") => invoke<void>("github_open", { page }),
   githubOpenIssue: (number: number) => invoke<void>("github_open_issue", { number }),
@@ -1688,6 +1749,13 @@ export const api = {
   onUpdate: (handler: (update: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>("update-available", (event) => handler(event.payload)),
   installUpdate: () => invoke<void>("update_install"),
+  /** Active test builds published to the rolling `test-builds` prerelease (test_builds.rs). */
+  testBuildsList: () => invoke<TestBuildsList>("test_builds_list"),
+  testBuildsDownload: (branch: string, assetName: string) =>
+    invoke<DownloadedTestBuild>("test_builds_download", { branch, assetName }),
+  testBuildsOpen: (path: string, runInstaller: boolean) =>
+    invoke<void>("test_builds_open", { path, runInstaller }),
+  testBuildsOpenRelease: () => invoke<void>("test_builds_open_release"),
   /** Tells the tray and the notifications, which have no window of their own, the language of the interface. */
   setLanguage: (code: string) => invoke<void>("app_set_language", { code }),
   /** The version now running, once, when the installer of an update started PeriHub. */

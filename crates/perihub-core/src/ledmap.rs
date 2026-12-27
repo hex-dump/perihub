@@ -37,7 +37,7 @@ pub const EVISION: &str = "evision";
 pub const EVISION_DEFAULT: &str = "evision-default";
 
 /// The keyboard sizes, as the interface names them.
-pub const SIZES: [&str; 5] = ["60", "65", "75", "tkl", "100"];
+pub const SIZES: [&str; 6] = ["60", "65", "75", "tkl", "96", "100"];
 /// The physical layouts; "mixed" names the keys of both ANSI and ISO.
 pub const LAYOUTS: [&str; 5] = ["ansi", "iso", "jis", "abnt", "mixed"];
 

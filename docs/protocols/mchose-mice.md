@@ -1,12 +1,15 @@
 # MCHOSE mice behind the receiver 3837:100b
 
-How PeriHub asks the MCHOSE receiver `3837:100b` which mouse it serves. **Nobody has tried it with PeriHub yet**, and
-PeriHub only reads. The receiver was asked for in [issue #175](https://github.com/hex-dump/perihub/issues/175), where it
-calls itself "MCHOSE A7 V2 Ultra+".
+How PeriHub asks the MCHOSE receiver `3837:100b` which mouse it serves. PeriHub only reads this receiver. One read-only
+test report exists from Windows ([issue #530](https://github.com/hex-dump/perihub/issues/530), mouse id `3837:4021`),
+from the same reporter as [issue #175](https://github.com/hex-dump/perihub/issues/175), where the receiver calls itself
+"MCHOSE A7 V2 Ultra+".
 
-No recording of this receiver exists. What follows comes from a recording of **another MCHOSE mouse**, the L7 Pro+, on
-its cable and through another receiver. So PeriHub first checks that this receiver speaks the same protocol, then shows
-only what identifies the mouse. The settings are asked for and kept for the test report, but not shown.
+The framing below was first derived from recordings of **another MCHOSE mouse**, the L7 Pro+, on its cable and through
+another receiver. Issue #530 confirmed that receiver `3837:100b` speaks the same five read requests and answered all of
+them, but the model name, the firmware string mismatch marked by the tester, and the layout of the settings reply are
+not yet confirmed. So PeriHub still shows only what identifies the mouse, and keeps the settings answer for the test
+report.
 
 ## Sources
 
@@ -15,6 +18,8 @@ only what identifies the mouse. The settings are asked for and kept for the test
   L7 Pro+ (mouse firmware 5.32.5.0, receiver firmware 5.7.6.0), one setting changed in each. Pull request 275, which added
   them, says they were made on the cable (`3837:4015`) and through the receiver `5253:1020`.
 - The descriptors and feature reports of the receiver `3837:100b` in issue #175 (PeriHub 0.9.8, Windows).
+- One read-only transcript from receiver `3837:100b` with mouse id `3837:4021` in issue #530 (PeriHub 0.18.1, Windows),
+  saved as `crates/perihub-core/tests/fixtures/transcripts/mchose-100b-4021.json`.
 
 This page describes the recorded bytes in our own words, and `crates/perihub-core/src/peripheral/mchose.rs` was written
 from it. No code was copied. The same project also has notes and a driver partly taken from the vendor's own program: they
@@ -102,11 +107,47 @@ The answer to `06` also holds the battery on the L7 Pro+: percent at bytes 11 an
 reports it sends by itself (`13`, `e2`) have the battery at byte 5, the DPI stage at byte 6 and the mouse's name as text.
 PeriHub shows none of it for a mouse the recording does not cover.
 
+## Observed answers from receiver 3837:100b (issue #530)
+
+Replay fixture: `crates/perihub-core/tests/fixtures/transcripts/mchose-100b-4021.json` (PeriHub 0.18.1, Windows). All
+five requests received `13 e5 <cmd>` (after XOR `ff`) followed by a feature report of the expected length:
+
+| Report | Request | Answer after XOR `ff` (byte 0 is the report number) | Notes |
+| --- | --- | --- | --- |
+| `11` | `03` | `11 03 01 37 38 0b 10 01 00 …` | Receiver USB id `3837:100b` (little-endian at bytes 3-6); bytes 2 and 7 are `01`, bytes 8-20 are `00`, matching the L7 Pro+ shape |
+| `11` | `06` | `11 06 37 38 21 40 05 2e 02 04 09 08 00 08 00 …` | Mouse id `3837:4021` (little-endian at bytes 2-5). Bytes 6-9 are `05 2e 02 04` (decimal `5, 46, 2, 4`); on the L7 Pro+ recording bytes 6-9 were `20 05 05 00` (decimal `32, 5, 5, 0`). Bytes 10-13 are `09 08 00 08` (L7 Pro+: `09 64 00 64`). Meaning of bytes 6-13 on `3837:4021` is not confirmed |
+| `11` | `04` | `11 04 08 35 2e 34 36 2e 32 2e 34 00 …` | Length `08`, exact ASCII `"5.46.2.4"`, followed by zeros |
+| `11` | `04 aa` | `11 04 08 35 2e 31 37 2e 32 2e 30 00 …` | Length `08`, exact ASCII `"5.17.2.0"`, followed by zeros |
+| `12` | `67` | `12 67 00 21 31 01 29 02 ee 02 40 06 80 0c 00 19 10 a4 06 8e 08 01 00 00 00 00 10 00 00 00 20 00 00 00 30 00 00 00 40 00 00 00 50 00 00 00 00 00 00 00 00 00 80 29 02 ee 02 40 06 80 0c 00 19 10 a4` | 65 bytes total; compared with L7 Pro+ below |
+
+Firmware string note: `mchose.rs` does not reformat the version bytes. Both `04` answers are plain ASCII strings preceded
+by their length byte (`0x08`). In issue #530 the tester marked `[no]` for `5.46.2.4`, so we need to hear what version
+the official MCHOSE software displays for both the mouse and the receiver before changing how firmware is shown.
+
+Comparison of command `67` from `3837:4021` (issue #530) with the L7 Pro+ (`3837:4015`) recording (facts only, meanings
+on `3837:4021` are **not** confirmed yet):
+
+| Byte(s) | `3837:4021` (issue #530) | L7 Pro+ (`3837:4015`) | Observation |
+| --- | --- | --- | --- |
+| 2 | `00` | `00` | Same value (`00`) |
+| 3 | `21` (high `2`, low `1`) | `20` (high `2`, low `0`) | Low nibble matches byte 5 |
+| 4 | `31` (high `3`, low `1`) | `20` (high `2`, low `0`) | Low nibble matches byte 5 |
+| 5 | `01` | `00` | Matches low nibble of bytes 3 and 4 |
+| 6-17 | `29 02 ee 02 40 06 80 0c 00 19 10 a4` | `20 03 20 03 40 06 80 0c 00 19 90 65` | As six 16-bit LE values: `[553, 750, 1600, 3200, 6400, 42000]` on `3837:4021`, vs `[800, 800, 1600, 3200, 6400, 26000]` on L7 Pro+ |
+| 18 | `06` | `01` | Different |
+| 19 | `8e` (bits 0-1: `2`, bits 2-5: `3`, bits 6-7: `2`) | `81` (bits 0-1: `1`, bits 2-5: `0`, bits 6-7: `2`) | Bits 2-5 are non-zero on `3837:4021`, unlike the L7 Pro+ example |
+| 20 | `08` | `00` | Different |
+| 21 | `01` | `02` | Different (L7 Pro+ showed `02` in profile 0 and `03` in profile 1) |
+| 22-52 | `00 00 00 00 10 00 00 00 20 00 00 00 30 00 00 00 40 00 00 00 50 00 00 00 00 00 00 00 00 00 80` | Identical | Byte-for-byte identical |
+| 53-64 | `29 02 ee 02 40 06 80 0c 00 19 10 a4` | `20 03 20 03 40 06 80 0c 00 19 90 65` | Exact copy of bytes 6-17 in both |
+
 ## Why the settings are not shown
 
-The recording covers one mouse, `3837:4015`, and that mouse uses the receiver `5253:1020`, not this one. What a different
-mouse puts in the same bytes is not known, and a wrong DPI or battery would look like a real one. A test report that shows
-the answer to `67` next to what MCHOSE's page says for the same mouse settles it.
+The L7 Pro+ recording covers one mouse, `3837:4015`, behind receiver `5253:1020`. Issue #530 gave the raw `67` answer
+for `3837:4021` behind `3837:100b`, and its structure is very close, including the duplicated 12-byte table at bytes
+6-17 and 53-64 and the identical bytes 22-52. Still, none of those values have been confirmed against what the official
+MCHOSE software shows (for example, byte 6-7 as 16-bit LE gives `553`, and byte 19 has bits 2-5 set). PeriHub keeps
+showing none of them until the tester shares the active settings.
 
 ## Left out
 

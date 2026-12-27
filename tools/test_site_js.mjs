@@ -1204,6 +1204,94 @@ test("polling tester localizes statuses, units, singular/plural warnings, and in
   assert.equal(enPage.byId["polling-hz"].textContent, "N/A");
 });
 
+test("polling tester shows #polling-interpretation only on complete or stopped with valid numeric median", () => {
+  const ids = [
+    "polling-tester",
+    "polling-pad",
+    "polling-start",
+    "polling-stop",
+    "polling-retry",
+    "polling-status",
+    "polling-hz",
+    "polling-median",
+    "polling-warnings",
+    "polling-interpretation",
+  ];
+  const origSetTimeout = globalThis.setTimeout;
+  const origClearTimeout = globalThis.clearTimeout;
+  let pendingTimeoutFn = null;
+  globalThis.setTimeout = (fn) => {
+    pendingTimeoutFn = fn;
+    return 1;
+  };
+  globalThis.clearTimeout = () => {
+    pendingTimeoutFn = null;
+  };
+  try {
+    const page = fakeI18nPage(ids);
+    const interp = page.byId["polling-interpretation"];
+    interp.hidden = true;
+    pollingTester.init(page.doc);
+
+    // Idle: hidden.
+    assert.equal(interp.hidden, true);
+
+    // Running: hidden.
+    page.byId["polling-start"].fire("click");
+    assert.equal(interp.hidden, true);
+
+    // Stopped without enough samples (medianHz === null): hidden.
+    page.byId["polling-stop"].fire("click");
+    assert.equal(page.byId["polling-median"].textContent, "N/A");
+    assert.equal(interp.hidden, true);
+
+    // Interrupted (even with valid samples): hidden.
+    page.byId["polling-start"].fire("click");
+    for (let i = 0; i < 40; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 20, pointerType: "mouse" });
+    }
+    page.byId["polling-pad"].fire("pointerleave");
+    assert.equal(page.byId["polling-status"].textContent, "Interrupted");
+    assert.equal(interp.hidden, true);
+
+    // Insufficient (timer finishes with too few events): hidden.
+    page.byId["polling-start"].fire("click");
+    page.byId["polling-pad"].fire("mousemove", { timeStamp: 10, pointerType: "mouse" });
+    assert.equal(typeof pendingTimeoutFn, "function");
+    pendingTimeoutFn();
+    assert.equal(page.byId["polling-status"].textContent, "Not enough movement");
+    assert.equal(interp.hidden, true);
+
+    // Stopped early with valid numeric median: shown.
+    page.byId["polling-start"].fire("click");
+    for (let i = 0; i < 20; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 2, pointerType: "mouse" });
+    }
+    assert.equal(interp.hidden, true);
+    page.byId["polling-stop"].fire("click");
+    assert.equal(page.byId["polling-status"].textContent, "Stopped early");
+    assert.equal(page.byId["polling-median"].textContent, "500 Hz");
+    assert.equal(interp.hidden, false);
+
+    // Retry hides interpretation again while running.
+    page.byId["polling-retry"].fire("click");
+    assert.equal(interp.hidden, true);
+
+    // Complete with valid numeric median: shown.
+    for (let i = 0; i < 60; i += 1) {
+      page.byId["polling-pad"].fire("mousemove", { timeStamp: i * 10, pointerType: "mouse" });
+    }
+    assert.equal(interp.hidden, true);
+    pendingTimeoutFn();
+    assert.equal(page.byId["polling-status"].textContent, "Complete");
+    assert.equal(page.byId["polling-median"].textContent, "100 Hz");
+    assert.equal(interp.hidden, false);
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+    globalThis.clearTimeout = origClearTimeout;
+  }
+});
+
 test("tool scripts fall back cleanly to English on malformed or non-object #tool-strings JSON", () => {
   for (const badRaw of ["{invalid json", "[]", '"string"', '{"Left button": 42, "Ready": null}']) {
     const mPage = fakeI18nPage(["mouse-tester", "mouse-test-pad", "mouse-buttons"], badRaw);
@@ -1241,4 +1329,87 @@ test("all t(...) calls in the three tool scripts use plain double-quoted string 
       assert.ok(!value.includes("\u2014"), `${rel} must not contain em-dash inside t(...)`);
     }
   }
+});
+
+test("site/main.js hides and restores every .catalogue-summary paragraph during search", () => {
+  const vm = require("node:vm");
+  const mainSrc = fs.readFileSync(path.join(rootDir, "site/main.js"), "utf8");
+  const makeEl = (tag = "div") => {
+    const listeners = {};
+    return {
+      tagName: tag.toUpperCase(),
+      hidden: false,
+      value: "",
+      dataset: {},
+      textContent: "",
+      open: false,
+      children: [],
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      fire(type, init = {}) { for (const fn of listeners[type] || []) fn({ type, ...init }); },
+      setAttribute() {},
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = [...nodes]; },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      matches: () => false,
+      closest: () => null,
+      contains: () => false,
+    };
+  };
+
+  const summaries = [makeEl("p"), makeEl("p")];
+  const catalogue = makeEl("div");
+  const status = makeEl("p");
+  const links = makeEl("div");
+  const empty = makeEl("p");
+  const input = makeEl("input");
+  const finder = makeEl("div");
+  finder.dataset.index = '[{},{}]';
+  finder.querySelector = (sel) => (sel === ".finder-status" ? status : sel === ".finder-links" ? links : null);
+
+  const doc = {
+    documentElement: { dataset: {}, classList: { add() {} } },
+    addEventListener() {},
+    getElementById: (id) => (id === "device-search" ? input : null),
+    createElement: makeEl,
+    querySelector(sel) {
+      if (sel === ".finder") return finder;
+      if (sel === ".finder-empty") return empty;
+      if (sel === ".catalogue") return catalogue;
+      if (sel === ".catalogue-summary") return summaries[0];
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".catalogue-summary") return summaries;
+      return [];
+    },
+  };
+
+  const ctx = {
+    navigator: { userAgent: "Linux", maxTouchPoints: 0 },
+    document: doc,
+    window: { addEventListener() {} },
+    location: { hash: "" },
+    addEventListener() {},
+    HTMLElement: function HTMLElement() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    PeriHubUsbId: usbId,
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(mainSrc, ctx, { filename: "site/main.js" });
+
+  assert.equal(summaries[0].hidden, false);
+  assert.equal(summaries[1].hidden, false);
+
+  input.value = "g502";
+  input.fire("input");
+  assert.equal(summaries[0].hidden, true, "first .catalogue-summary should be hidden during search");
+  assert.equal(summaries[1].hidden, true, "second .catalogue-summary should be hidden during search");
+
+  input.value = "";
+  input.fire("input");
+  assert.equal(summaries[0].hidden, false, "first .catalogue-summary should be shown after clearing search");
+  assert.equal(summaries[1].hidden, false, "second .catalogue-summary should be shown after clearing search");
 });

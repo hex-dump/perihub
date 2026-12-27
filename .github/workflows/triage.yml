@@ -23,6 +23,8 @@ name: Triage
 on:
   issues:
     types: [opened]
+  issue_comment:
+    types: [created]
 
 permissions:
   issues: write
@@ -32,15 +34,56 @@ jobs:
   # Every new issue: one made with a form has its label (or gets it here, if it did not exist when the
   # issue was made), and a report pasted as plain text (Copy test report instead of Open test form) is
   # recognized by its first line and gets the label it lacks.
+  # On issue_comment: only open non-PR issues and non-bot comments carrying a PeriHub report are evaluated,
+  # and only for automatic confirmation (never posting a welcome/triage comment or labels).
   triage:
+    if: >-
+      github.event_name == 'issues' ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request == null &&
+        github.event.issue.state == 'open' &&
+        github.event.comment.user.type != 'Bot' &&
+        !endsWith(github.event.comment.user.login, '[bot]'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       confirm: ${{ steps.answer.outputs.confirm }}
       branch: ${{ steps.answer.outputs.branch }}
+      comment_id: ${{ steps.answer.outputs.comment_id }}
       auto_add: ${{ steps.answer.outputs.auto_add }}
     steps:
+      - name: Check whether comment has a PeriHub report
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "issues" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if python3 - "$GITHUB_EVENT_PATH" <<'PY'
+          import json, re, sys
+          event = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          issue = event.get("issue") or {}
+          comment = event.get("comment") or {}
+          user = comment.get("user") or {}
+          if issue.get("pull_request") is not None or issue.get("state") != "open":
+              sys.exit(1)
+          if user.get("type") == "Bot" or str(user.get("login", "")).endswith("[bot]"):
+              sys.exit(1)
+          body = comment.get("body") or ""
+          has_block = bool(re.search(r"<!--\s*perihub:report\b", body))
+          has_header = bool(re.search(r"^\s*PeriHub \d+\.\d+\.\d+(?: \(test build [A-Za-z0-9._/-]+@[0-9a-f]{4,40}\))? on \S+", body, re.M))
+          sys.exit(0 if (has_block or has_header) else 1)
+          PY
+          then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.gate.outputs.run == 'true'
         with:
           sparse-checkout: |
             tools/triage.py
@@ -53,8 +96,10 @@ jobs:
 
       - name: Answer and labels
         id: answer
+        if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           ISSUE: ${{ github.event.issue.number }}
         run: |
           latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
@@ -63,19 +108,27 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/contents/site/devices.json?ref=$latest" -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/released.json"
           # The devices of the test/* branches: a device only they have is confirmed on its branch.
           bash tools/test-branch-devices.sh "$RUNNER_TEMP/branches.json"
-          # The other requests and reports: the open ones, and those closed in the last 60 days, so that the answer can
-          # say which of them are about the same USB id (tools/triage.py related_line). Read-only; the text is only parsed.
-          since=$(date -u -d '60 days ago' +%Y-%m-%dT%H:%M:%SZ)
-          for label in "device%20request" "test%20report"; do
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&labels=$label&per_page=100" --jq '.[]'
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=closed&labels=$label&since=$since&per_page=100" --jq '.[]'
-          done | jq -s '.' > "$RUNNER_TEMP/others.json"
-          python3 tools/triage.py "$GITHUB_EVENT_PATH" "${latest#v}" "$RUNNER_TEMP/released.json" "$RUNNER_TEMP/branches.json" --others "$RUNNER_TEMP/others.json" > "$RUNNER_TEMP/triage.json"
+          extra_args=(--summary "$GITHUB_STEP_SUMMARY")
+          if [ "$EVENT_NAME" = "issue_comment" ]; then
+            extra_args+=(--comment)
+          else
+            # The other requests and reports: the open ones, and those closed in the last 60 days, so that the answer can
+            # say which of them are about the same USB id (tools/triage.py related_line). Read-only; the text is only parsed.
+            since=$(date -u -d '60 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            for label in "device%20request" "test%20report"; do
+              gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&labels=$label&per_page=100" --jq '.[]'
+              gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=closed&labels=$label&since=$since&per_page=100" --jq '.[]'
+            done | jq -s '.' > "$RUNNER_TEMP/others.json"
+            extra_args+=(--others "$RUNNER_TEMP/others.json")
+          fi
+          python3 tools/triage.py "$GITHUB_EVENT_PATH" "${latest#v}" "$RUNNER_TEMP/released.json" "$RUNNER_TEMP/branches.json" "${extra_args[@]}" > "$RUNNER_TEMP/triage.json"
           jq -r '.comment // empty' "$RUNNER_TEMP/triage.json" > "$RUNNER_TEMP/comment.md"
           if jq -e '.confirm' "$RUNNER_TEMP/triage.json" > /dev/null; then
             echo "confirm=true" >> "$GITHUB_OUTPUT"
             branch=$(jq -r '.confirm.branch // empty' "$RUNNER_TEMP/triage.json")
             if [[ "$branch" =~ ^test/[A-Za-z0-9._/-]+$ ]]; then echo "branch=$branch" >> "$GITHUB_OUTPUT"; fi
+            cid=$(jq -r '.comment_id // empty' "$RUNNER_TEMP/triage.json")
+            if [[ "$cid" =~ ^[0-9]+$ ]]; then echo "comment_id=$cid" >> "$GITHUB_OUTPUT"; fi
           fi
           # An id that can be added without a person (tools/triage.py auto_addable: MECHANICAL, or a full match of a
           # family in tools/platforms.py): auto-add.yml writes it on a test branch and builds it, after checking the
@@ -122,6 +175,7 @@ jobs:
     with:
       issue: ${{ github.event.issue.number }}
       branch: ${{ needs.triage.outputs.branch }}
+      comment_id: ${{ needs.triage.outputs.comment_id }}
 
   # The id is ready to add and can be written without a person: the support is made on a test branch, built, and
   # its link is posted on the issue by the test build, and a pull request is opened, with nobody doing anything

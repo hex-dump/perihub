@@ -187,7 +187,7 @@
       "upstream": [],
       "verdict": "ask",
       "triage": {
-        "label": "needs captures",
+        "label": "ready to add",
         "lacks": "only standard interfaces"
       }
     },

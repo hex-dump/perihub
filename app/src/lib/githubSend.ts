@@ -4,6 +4,7 @@
 import { rawErrorText } from "./api";
 import type { api as Api, GithubError, GithubIssue } from "./api";
 import { t, type MessageKey } from "./i18n/index.svelte";
+import { splitMachineReport } from "./machineReport";
 
 /** An issue as it is sent: which form it stands for, its title and its whole body. */
 export interface IssueDraft {
@@ -20,10 +21,19 @@ export const issueLength = (body: string): number => [...body].length;
 /** The draft can be sent as one issue: otherwise the form (and a file) is the way. */
 export const fitsIssue = (draft: IssueDraft): boolean => issueLength(draft.body) <= MAX_ISSUE_BODY && draft.title.trim() !== "";
 
+/** Returns the draft with an optional user comment placed before any machine-readable report block. */
+export function withUserNote(draft: IssueDraft, note: string): IssueDraft {
+  const trimmed = note.trim();
+  if (!trimmed) return draft;
+  const { text, block } = splitMachineReport(draft.body);
+  const parts = [text.trimEnd(), `### Comment\n\n${trimmed}`, ...(block ? [block] : [])].filter(Boolean);
+  return { ...draft, body: parts.join("\n\n") };
+}
+
 /** What sending needs of the app. */
 export type GithubIo = Pick<
   typeof Api,
-  "githubStatus" | "githubSignInStart" | "githubSignInWait" | "githubCreateIssue" | "githubOpen"
+  "githubStatus" | "githubSignInStart" | "githubSignInWait" | "githubCreateIssue" | "githubCreateComment" | "githubOpen"
 >;
 
 /** Where a send is. `again`: the code is asked because GitHub no longer took the sign-in PeriHub had. */
@@ -46,6 +56,7 @@ const ERRORS: Record<string, MessageKey> = {
   expired: "settings.github.error.expired",
   signed_out: "settings.github.error.signedOut",
   forbidden: "settings.github.error.forbidden",
+  not_found: "settings.github.error.notFound",
   not_installed: "settings.github.error.notInstalled",
   issues_off: "settings.github.error.issuesOff",
   rejected: "settings.github.error.rejected",
@@ -73,12 +84,24 @@ async function signIn(io: GithubIo, onState: (s: SendState) => void, again: bool
 }
 
 /**
- * Sends the draft as an issue: signs in first when there is no sign-in, and once more when GitHub no longer takes
- * the one there was (revoked, or run out). Rejects with a GithubError ({code, detail}); "cancelled" when the sign-in
- * was cancelled.
+ * Sends the draft as a new issue, or as a comment on `commentOn` when provided: signs in first when there is no
+ * sign-in, and once more when GitHub no longer takes the one there was (revoked, or run out). Rejects with a
+ * GithubError ({code, detail}); "cancelled" when the sign-in was cancelled.
  */
-export async function sendToGithub(draft: IssueDraft, io: GithubIo, onState: (s: SendState) => void): Promise<GithubIssue> {
-  if (!fitsIssue(draft)) {
+export async function sendToGithub(
+  draft: IssueDraft,
+  io: GithubIo,
+  onState: (s: SendState) => void,
+  commentOn?: number,
+): Promise<GithubIssue> {
+  if (commentOn !== undefined) {
+    if (!Number.isSafeInteger(commentOn) || commentOn <= 0 || draft.body.trim() === "") {
+      throw { code: "rejected", detail: "" } satisfies GithubError;
+    }
+    if (issueLength(draft.body) > MAX_ISSUE_BODY) {
+      throw { code: "too_long", detail: "" } satisfies GithubError;
+    }
+  } else if (!fitsIssue(draft)) {
     throw { code: "too_long", detail: "" } satisfies GithubError;
   }
   onState({ kind: "checking" });
@@ -88,7 +111,10 @@ export async function sendToGithub(draft: IssueDraft, io: GithubIo, onState: (s:
   for (let attempt = 0; ; attempt++) {
     onState({ kind: "sending" });
     try {
-      const issue = await io.githubCreateIssue(draft.title, draft.body);
+      const issue =
+        commentOn !== undefined
+          ? await io.githubCreateComment(commentOn, draft.body)
+          : await io.githubCreateIssue(draft.title, draft.body);
       onState({ kind: "sent", issue });
       return issue;
     } catch (e) {

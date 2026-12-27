@@ -8,6 +8,11 @@ use super::super::task::{PeripheralTask, start_for_replay, start_for_test};
 use super::super::{find, opened_on_linux};
 use super::*;
 
+const COMMANDS: &[Command] = PRO_KDA_COMMANDS;
+const RATE: u8 = PRO_KDA.rate;
+const PER_KEY: u8 = PRO_KDA.per_key;
+const LEDS: u8 = PRO_KDA.leds;
+
 /// The feature table, by index, as the keyboard reported it (issue #40).
 const TABLE: [(u16, u8, u8); 18] = [
     (0x0000, 0, 0),
@@ -803,4 +808,371 @@ fn the_second_report_of_issue_40_reads_both_of_its_readings() {
     assert_eq!(info.settings.leds[1], Led { mode: BREATHING, brightness: None, color: Rgb::new(0xFF, 0, 0) });
     assert_eq!(info.settings.options.get("logo-period"), Some(&992));
     assert!(replay.sent().iter().all(|(_, r)| effect_of(r) == Effect::Read));
+}
+
+#[test]
+fn pro_kda_normalizes_startup_zero_to_one_so_undo_succeeds() {
+    let s = state();
+    s.lock().unwrap().startup = 0;
+    let mut task = start(&s, "startup-zero", true);
+    assert_eq!(task.info.settings.options.get(STARTUP_ID), Some(&1));
+    let choice = task.info.limits.options.iter().find(|c| c.id == STARTUP_ID).unwrap();
+    assert_eq!(choice.values.iter().map(|(v, _)| *v).collect::<Vec<_>>(), [1, 2]);
+    let mut wanted = task.info.settings.clone();
+    wanted.options.insert(STARTUP_ID.into(), 2);
+    task.change(&wanted, true, None).unwrap();
+    assert_eq!(s.lock().unwrap().startup, 2);
+    let undone = task.undo_last_change().unwrap();
+    assert_eq!(undone.settings.options.get(STARTUP_ID), Some(&1));
+    assert_eq!(s.lock().unwrap().startup, 1);
+}
+
+/// The feature table of the G910 Orion Spectrum (046d:c335), by index, from issue #374.
+/// Note index 0x0c is 0x00c1 (unsigned DFU control), NOT indicators.
+const G910_TABLE: [(u16, u8, u8); 18] = [
+    (0x0000, 0, 0),
+    (0x0001, 0x00, 1),
+    (0x0003, 0x00, 1),
+    (0x4522, 0x00, 0),
+    (0x0005, 0x00, 0),
+    (0x1E00, 0x40, 0),
+    (0x4540, 0x00, 0),
+    (0x1EB0, 0x60, 0),
+    (0x8010, 0x00, 0),
+    (0x8020, 0x00, 0),
+    (0x8030, 0x00, 0),
+    (0x8060, 0x00, 0),
+    (0x00C1, 0x00, 0),
+    (0x1801, 0x60, 0),
+    (0x1802, 0x60, 0),
+    (0x8080, 0x00, 0),
+    (0x8070, 0x00, 3),
+    (0x1821, 0x00, 0),
+];
+
+struct G910State {
+    table: Vec<(u16, u8, u8)>,
+    ext_caps: u16,
+    nv_caps: u16,
+    ram: [(u8, [u8; 10]); 2],
+    saved: [(u8, [u8; 10]); 2],
+    startup: u8,
+    rate: u8,
+    colors: Vec<(u16, u8, Rgb)>,
+    commits: u32,
+    keys_off: Vec<u8>,
+    fail_saved: bool,
+    fail_playing: bool,
+    sent: Vec<Vec<u8>>,
+}
+
+type G910Shared = Arc<Mutex<G910State>>;
+
+fn g910_keys() -> Vec<(u16, u8, Rgb)> {
+    let mut keys: Vec<(u16, u8, Rgb)> = (0x04..=0x13).map(|u| (0x0001, u, Rgb::new(u, 0, 0))).collect();
+    // Media (0x0002), logo/badge (0x0010) and indicators (0x0040) are advertised by firmware or g810-led;
+    // PeriHub must never read or write them on G910.
+    keys.push((0x0002, 1, Rgb::new(0, 0, 0xFF)));
+    keys.extend((1..=9).map(|g| (0x0004, g, Rgb::new(0, g, 0))));
+    keys.extend([(0x0010, 1, Rgb::WHITE), (0x0010, 2, Rgb::WHITE)]);
+    keys.extend((1..=5).map(|i| (0x0040, i, Rgb::WHITE)));
+    keys
+}
+
+fn g910_state() -> G910Shared {
+    let mut wave = [0u8; 10];
+    wave[6] = 0x88;
+    wave[7] = 1;
+    wave[8] = 100;
+    wave[9] = 0x13;
+    let mut red = [0u8; 10];
+    red[0] = 0xFF;
+    Arc::new(Mutex::new(G910State {
+        table: G910_TABLE.to_vec(),
+        ext_caps: 0x0001,
+        nv_caps: 0x0001,
+        ram: [(4, wave), (1, red)],
+        saved: [(4, wave), (1, red)],
+        startup: 0,
+        rate: 1,
+        colors: g910_keys(),
+        commits: 0,
+        keys_off: Vec::new(),
+        fail_saved: false,
+        fail_playing: false,
+        sent: Vec::new(),
+    }))
+}
+
+fn g910_answer(s: &mut G910State, r: &[u8]) -> Vec<Vec<u8>> {
+    s.sent.push(r.to_vec());
+    if r[1] != DEVICE || !matches!(r[0], LONG | VERY_LONG) {
+        return Vec::new();
+    }
+    let feature = s.table.get(r[2] as usize).map(|t| t.0);
+    let (function, p) = (r[3] >> 4, &r[4..]);
+    if feature == Some(0x8070) && function == 14 && ((s.fail_saved && p[1] == 1) || (s.fail_playing && p[1] == 0)) {
+        return vec![error(r, 4)];
+    }
+    let reply = match (feature, function) {
+        (Some(0x0000), 0) => {
+            let id = u16::from_be_bytes([p[0], p[1]]);
+            match s.table.iter().position(|t| t.0 == id) {
+                Some(i) => vec![i as u8, s.table[i].1, s.table[i].2],
+                None => vec![0, 0, 0],
+            }
+        }
+        (Some(0x0000), 1) => vec![4, 2, p[2]],
+        (Some(0x0001), 0) => vec![s.table.len() as u8 - 1],
+        (Some(0x0001), 1) => {
+            let (id, flags, version) = s.table[p[0] as usize];
+            vec![(id >> 8) as u8, id as u8, flags, version]
+        }
+        (Some(0x0003), 1) => match p[0] {
+            0 => vec![0, b'U', b'1', b' ', 0x06, 0x02, 0x00, 0x07],
+            1 => vec![1, b'B', b'O', b'T', 0x14, 0x00, 0x00, 0x07],
+            _ => return vec![error(r, 2)],
+        },
+        (Some(0x0005), 0) => vec![19],
+        (Some(0x0005), 1) => {
+            b"G910 Orion Spectrum".get(p[0] as usize..).unwrap_or(&[]).iter().copied().take(16).collect()
+        }
+        (Some(0x4522), 0) => vec![16],
+        (Some(0x4522), 1) => {
+            s.keys_off.extend(p.iter().take_while(|&&u| u != 0));
+            vec![]
+        }
+        (Some(0x4522), 2) => {
+            s.keys_off.retain(|u| !p.iter().take_while(|&&k| k != 0).any(|k| k == u));
+            vec![]
+        }
+        (Some(0x4522), 3) => {
+            s.keys_off.clear();
+            vec![]
+        }
+        (Some(0x4540), 0) => vec![4],
+        (Some(0x8060), 0) => vec![0x8B],
+        (Some(0x8060), 1) => vec![s.rate],
+        (Some(0x8060), 2) if [1, 2, 4, 8].contains(&p[0]) => {
+            s.rate = p[0];
+            vec![]
+        }
+        (Some(0x8070), 0) => {
+            vec![2, (s.nv_caps >> 8) as u8, s.nv_caps as u8, (s.ext_caps >> 8) as u8, s.ext_caps as u8]
+        }
+        (Some(0x8070), 1) => match p[0] {
+            0 => vec![0, 0, 1, KEYS_EFFECTS.len() as u8, 0],
+            1 => vec![1, 0, 2, LOGO_EFFECTS.len() as u8, 0],
+            _ => return vec![error(r, 2)],
+        },
+        (Some(0x8070), 2) => {
+            let list: &[u16] = if p[0] == 0 { &KEYS_EFFECTS } else { &LOGO_EFFECTS };
+            let Some(&id) = list.get(p[1] as usize) else { return vec![error(r, 2)] };
+            vec![p[0], p[1], 0, id as u8, 0, 0, 0x13, 0x88]
+        }
+        (Some(0x8070), 3) => {
+            let count = if p[0] == 0 { KEYS_EFFECTS.len() } else { LOGO_EFFECTS.len() };
+            if p[0] > 1 || p[1] as usize >= count || p[12] > 2 {
+                return vec![error(r, 2)];
+            }
+            let effect = (p[1], p[2..12].try_into().unwrap());
+            if p[12] < 2 {
+                s.ram[p[0] as usize] = effect;
+            }
+            if p[12] > 0 {
+                s.saved[p[0] as usize] = effect;
+            }
+            vec![]
+        }
+        (Some(0x8070), 4) if p[..2] == [0, 1] => vec![0, 1, s.startup],
+        (Some(0x8070), 5) if p[..2] == [0, 1] => {
+            s.startup = p[2];
+            vec![]
+        }
+        (Some(0x8070), 14) if p[0] < 2 => {
+            let (index, params) = if p[1] == 0 { s.ram[p[0] as usize] } else { s.saved[p[0] as usize] };
+            [&[p[0], index][..], &params].concat()
+        }
+        (Some(0x8080), 0) => vec![0x00, 0x57, 0, 0, 5, 0, 33],
+        (Some(0x8080), 1) => {
+            let kind = u16::from_be_bytes([p[0], p[1]]);
+            assert!(
+                matches!(kind, 0x0001 | 0x0004),
+                "G910 must only query keys (0001) and G keys (0004), never {kind:04x}"
+            );
+            let n = s.colors.iter().filter(|c| c.0 == kind).count() as u16;
+            n.to_be_bytes().to_vec()
+        }
+        (Some(0x8080), 2) => {
+            let kind = u16::from_be_bytes([p[0], p[1]]);
+            assert!(matches!(kind, 0x0001 | 0x0004), "unexpected 0x8080 read type {kind:04x}");
+            let start = u16::from_be_bytes([p[2], p[3]]) as usize;
+            let mut reply = vec![0u8; VERY_LONG_REPORT];
+            reply[..8].copy_from_slice(&[VERY_LONG, DEVICE, r[2], r[3], p[0], p[1], p[2], p[3]]);
+            for (i, (_, id, c)) in s.colors.iter().filter(|c| c.0 == kind).skip(start).take(14).enumerate() {
+                reply[8 + 4 * i] = *id;
+                reply[9 + 4 * i..12 + 4 * i].copy_from_slice(&c.to_bytes());
+            }
+            return vec![reply];
+        }
+        (Some(0x8080), 3) if r[0] == VERY_LONG => {
+            let kind = u16::from_be_bytes([p[0], p[1]]);
+            assert!(matches!(kind, 0x0001 | 0x0004), "unexpected 0x8080 write type {kind:04x}");
+            let count = u16::from_be_bytes([p[2], p[3]]) as usize;
+            for e in p[4..4 + 4 * count].chunks(4) {
+                if let Some(c) = s.colors.iter_mut().find(|c| c.0 == kind && c.1 == e[0]) {
+                    c.2 = Rgb::from_bytes(&e[1..4]);
+                }
+            }
+            vec![]
+        }
+        (Some(0x8080), 5) => {
+            s.commits += 1;
+            vec![]
+        }
+        _ => return vec![error(r, 7)],
+    };
+    vec![long(r, &reply)]
+}
+
+fn g910_fake(state: &G910Shared) -> FakeHid {
+    let shared = state.clone();
+    let hid = FakeHid::new(move |r| g910_answer(&mut shared.lock().unwrap(), r));
+    hid.0.lock().unwrap().numbered_output = true;
+    hid
+}
+
+fn g910_start(state: &G910Shared, name: &str, changes: bool) -> PeripheralTask {
+    let model = find(0x046D, 0xC335).unwrap();
+    start_for_test(Box::new(g910_fake(state)), model, 0xC335, changes, temp(&format!("g910-{name}"))).unwrap()
+}
+
+fn g910_effect_of(request: &[u8]) -> Effect {
+    G910_COMMANDS.iter().find(|c| request.starts_with(c.prefix)).map(|c| c.effect).expect("a listed G910 command")
+}
+
+fn g910_changes_sent(state: &G910Shared, from: usize) -> Vec<Vec<u8>> {
+    state.lock().unwrap().sent[from..].iter().filter(|r| g910_effect_of(r) != Effect::Read).cloned().collect()
+}
+
+#[test]
+fn g910_reads_issue_374_layout_and_never_touches_dfu_or_non_rgb_blocks() {
+    let s = g910_state();
+    let task = g910_start(&s, "read", true);
+    let info = &task.info;
+    assert_eq!((info.brand.as_str(), info.model.as_str()), ("Logitech", "G910 Orion Spectrum"));
+    assert_eq!(info.problem, None);
+    assert!(info.editable && info.readable && info.can_save);
+    assert_eq!(info.firmware.as_deref(), Some("U1 06.02.0007, BOT 14.00.0007"));
+    assert_eq!(info.settings.polling_hz, Some(1000));
+    assert_eq!(info.limits.polling_hz, [1000, 500, 250, 125]);
+    assert!(!info.settings.options.contains_key(FN_SWAP_ID), "G910 has no 0x40a2");
+    assert_eq!(info.settings.options.get(STARTUP_ID), Some(&1), "0 normalized to 1");
+    assert_eq!(info.settings.leds[0].mode, WAVE + 1);
+    assert_eq!(info.settings.leds[1], Led { mode: FIXED, brightness: None, color: Rgb::new(0xFF, 0, 0) });
+    assert_eq!(info.settings.key_colors.len(), 16 + 9, "16 keys + 9 G keys only");
+    assert!(detail(info, "Layout").is_some_and(|l| l.starts_with("code 4")));
+    let features = detail(info, "Features").unwrap();
+    assert!(features.contains("00c1 v0 DFU control, unsigned"), "{features}");
+    assert!(features.contains("8010 v0 G keys"), "{features}");
+    let sent = s.lock().unwrap().sent.clone();
+    assert!(sent.iter().all(|r| g910_effect_of(r) == Effect::Read));
+    // Feature indexes allowed on G910: never 0x0c (DFU), 0x0d, 0x0e (reset), 0x08..=0x0a, 0x11.
+    for r in &sent {
+        assert!([0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x0B, 0x0F, 0x10].contains(&r[2]), "{r:02x?}");
+    }
+}
+
+#[test]
+fn g910_applies_fixed_colour_and_per_key_without_stopping_zone_effect() {
+    let s = g910_state();
+    let mut task = g910_start(&s, "apply", true);
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0] = Led { mode: FIXED, brightness: None, color: Rgb::new(0x10, 0x20, 0x30) };
+    let from = s.lock().unwrap().sent.len();
+    let info = task.change(&wanted, false, None).unwrap();
+    assert_eq!(info.settings.leds[0], wanted.leds[0]);
+    let changes = g910_changes_sent(&s, from);
+    assert_eq!(changes.len(), 1);
+    assert_eq!(&changes[0][..17], [LONG, DEVICE, 0x10, f(3), 0, 1, 0x10, 0x20, 0x30, 0, 0, 0, 0, 0, 0, 0, 0]);
+    task.keep_changes();
+
+    // Per-key colours go directly to 0x0f (keys + G keys + commit) without stopping zone 0 or resending zone 1.
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0].mode = PER_KEY_MODE;
+    wanted.key_colors[0] = Rgb::new(0, 0xFF, 0);
+    let from = s.lock().unwrap().sent.len();
+    let info = task.change(&wanted, false, None).unwrap();
+    assert_eq!(info.settings.leds[0].mode, PER_KEY_MODE);
+    let changes = g910_changes_sent(&s, from);
+    let shape: Vec<(u8, u8, u8)> = changes.iter().map(|c| (c[0], c[2], c[3])).collect();
+    assert_eq!(shape, [(VERY_LONG, 0x0F, f(3)), (VERY_LONG, 0x0F, f(3)), (VERY_LONG, 0x0F, f(3)), (LONG, 0x0F, f(5))]);
+    assert_eq!(&changes[0][4..12], [0x00, 0x01, 0x00, 14, 0x04, 0, 0xFF, 0]);
+    assert_eq!(&changes[2][4..8], [0x00, 0x04, 0x00, 9]);
+    assert_eq!(s.lock().unwrap().commits, 1);
+    // Read-back stays PER_KEY_MODE while zone 0 keeps reporting the same fixed colour.
+    let info = task.info().unwrap();
+    assert_eq!(info.settings.leds[0].mode, PER_KEY_MODE);
+    // If something else changes zone 0, PER_KEY_MODE clears.
+    s.lock().unwrap().ram[0].0 = 2;
+    let info = task.info().unwrap();
+    assert_eq!(info.settings.leds[0].mode, BREATHING);
+}
+
+#[test]
+fn g910_saves_only_startup_when_saved_zone_effects_fail() {
+    let s = g910_state();
+    s.lock().unwrap().fail_saved = true;
+    let mut task = g910_start(&s, "startup-alone", true);
+    let info = task.info.clone();
+    assert!(info.editable && info.can_save);
+    assert!(detail(&info, "Save to memory").unwrap().contains("saves only the startup effect"));
+    // Saving a zone effect alongside or alone is refused by cannot_save.
+    let mut bad = info.settings.clone();
+    bad.leds[0] = Led { mode: FIXED, brightness: None, color: Rgb::WHITE };
+    let err = task.change(&bad, true, None).unwrap_err().to_string();
+    assert!(err.contains("only the startup effect"), "{err}");
+    // Saving startup effect alone (normalized 0 -> 1, changed to 2) succeeds and undoes back to 1.
+    let mut wanted = info.settings.clone();
+    wanted.options.insert(STARTUP_ID.into(), 2);
+    task.change(&wanted, true, None).unwrap();
+    assert_eq!(s.lock().unwrap().startup, 2);
+    let undone = task.undo_last_change().unwrap();
+    assert_eq!(undone.settings.options.get(STARTUP_ID), Some(&1));
+    assert_eq!(s.lock().unwrap().startup, 1);
+}
+
+#[test]
+fn g910_falls_back_to_blind_zone_lighting_when_effects_are_unreadable() {
+    let s = g910_state();
+    s.lock().unwrap().ext_caps = 0;
+    let mut task = g910_start(&s, "blind", true);
+    let blind_ids: Vec<&str> = task.info.blind.iter().map(|b| b.id).collect();
+    assert_eq!(blind_ids, ["keys-color", "keys-effect", "logo-color", "logo-effect", GAME_OFF, GAME_ON, GAME_RESET]);
+    assert!(task.info.settings.leds.is_empty());
+    assert!(task.info.limits.key_colors.is_none());
+    let from = s.lock().unwrap().sent.len();
+    task.set_blind("keys-color", &BlindValue::Color(Rgb::new(0x11, 0x22, 0x33))).unwrap();
+    task.set_blind("keys-effect", &BlindValue::Choice("Off".into())).unwrap();
+    let changes = g910_changes_sent(&s, from);
+    assert_eq!(changes.len(), 2);
+    assert_eq!(&changes[0][..17], [LONG, DEVICE, 0x10, f(3), 0, 1, 0x11, 0x22, 0x33, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(&changes[1][..17], [LONG, DEVICE, 0x10, f(3), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn g910_is_closed_on_linux_and_sends_very_long_reports_on_second_collection() {
+    let model = find(0x046D, 0xC335).unwrap();
+    assert!(!opened_on_linux(model));
+    let s = g910_state();
+    let main = g910_fake(&s);
+    let second = g910_fake(&s);
+    let mut task =
+        start_for_replay(Box::new(main.clone()), Some(Box::new(second.clone())), model, 0xC335, temp("g910-second"))
+            .unwrap();
+    let mut wanted = task.info.settings.clone();
+    wanted.leds[0].mode = PER_KEY_MODE;
+    task.change(&wanted, false, None).unwrap();
+    assert!(main.sent().iter().all(|r| r[0] == LONG));
+    assert!(second.sent().iter().all(|r| r[0] == VERY_LONG) && second.sent().len() == 3);
 }

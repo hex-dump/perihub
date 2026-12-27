@@ -219,6 +219,27 @@ class Sibling(unittest.TestCase):
         with self.assertRaises(auto_add.Fail):
             auto_add.with_entry("no table here", entry)
 
+    def test_sinowealth_keyboard_and_receiver_siblings_write_valid_entries(self):
+        for key, usb, model_text, expected_name, proto in (
+            ("sinowealth-keyboard", "258a:0199", "Sino Wealth USB Keyboard", "keyboard 258a 0199", "Protocol::SinowealthKeyboard"),
+            ("sinowealth-keyboard", "258a:0199", "AJAZZ AK820 Lite", "AJAZZ AK820 Lite", "Protocol::SinowealthKeyboard"),
+            ("sinowealth", "258a:0039", "SINO WEALTH Mouse", "wireless mouse 258a 0039", "Protocol::SinowealthReceiver"),
+        ):
+            with self.subTest(key=key, model_text=model_text):
+                p = auto_add.platforms.BY_KEY[key]
+                self.assertIsNotNone(p.sibling)
+                name = auto_add.model_name(model_text, p.sibling, usb, set())
+                self.assertEqual(name, expected_name)
+                v, pid = usb.split(":")
+                params = p.sibling.params[""]
+                entry = p.sibling.entry.format(vendor=v.upper(), product=pid.upper(), name=name, params=params)
+                real = (auto_add.ROOT / p.driver).read_text()
+                added = auto_add.with_entry(real, entry)
+                self.assertIn(f'name: "{expected_name}"', added)
+                self.assertIn(f"protocol: {proto},", added)
+                self.assertIn(f"product_ids: &[0x{pid.upper()}]", added)
+                self.assertIn("On Linux it is not opened", auto_add.sibling_line(p.sibling.brand, name, usb, "600", p))
+
     def test_the_changelog_line_goes_under_new_devices_of_unreleased(self):
         text = "# Changelog\n\n## Unreleased\n\nSummary.\n\n### New devices\n- a\n\n### Fixed\n- b\n\n## 0.9.7 — x\n\n### New devices\n- c\n"
         out = auto_add.with_changelog_line(text, "- NEW")

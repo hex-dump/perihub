@@ -29,7 +29,7 @@ function promptKey(c: Candidate): string | null {
   const t = c.target;
   switch (t.type) {
     case "mouse":
-      return t.mouse.verified ? null : deviceKey(c);
+      return t.mouse.verified || t.mouse.cable_confirmed ? null : deviceKey(c);
     case "logitech":
       return deviceKey(c);
     case "corsair":

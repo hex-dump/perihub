@@ -5,6 +5,10 @@
   // channel, after PeriHub checked that nothing typed arrives there.
   import { onMount } from "svelte";
   import { api, errorText, type QmkAccess, type QmkKeyboard } from "../lib/api";
+  import KeyboardDeck from "../components/KeyboardDeck.svelte";
+  import KeyboardLayout from "../components/KeyboardLayout.svelte";
+  import { qmkSize } from "../lib/keyboardColors";
+  import { keyboardSize } from "../lib/keyboardLayout.svelte";
   import Status from "../components/Status.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import { t } from "../lib/i18n/index.svelte";
@@ -91,6 +95,15 @@
         <span class="muted small">{t("devices.qmk.opening")}</span>
       {/if}
     </div>
+
+    {#if !k.open}
+      {@const detected = qmkSize({ brand: k.brand, model: k.name })}
+      {#if keyboardSize(k.key, detected).from === "guess"}
+        <KeyboardLayout deviceKey={k.key} size={detected} />
+      {:else}
+        <KeyboardDeck name="{k.brand} {k.name}" deviceKey={k.key} {detected} />
+      {/if}
+    {/if}
 
     {#if !k.vial && !k.enabled}
       {#if asking === k.key}

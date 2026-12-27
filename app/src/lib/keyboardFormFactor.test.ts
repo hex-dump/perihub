@@ -92,16 +92,41 @@ describe("the size of a keyboard by the keys it reports", () => {
     }
   });
 
+  it("is asked for when a board PeriHub only found says nothing", () => {
+    expect(detectSize("SONiX 2.4G Dongle", [], false).from).toBe("guess");
+    expect(detectSize("Keychron Q1", [], false)).toEqual({ size: "75", from: "model" });
+    expect(detectSize("Keychron V6 Max", [], false)).toEqual({ size: "100", from: "model" });
+    expect(detectSize("Keychron K4", [], false)).toEqual({ size: "96", from: "model" });
+  });
+
+  it("distinguishes the older K1 sizes without guessing from a bare model", () => {
+    expect(detectSize("Keychron K1 87-key", [], false)).toEqual({ size: "tkl", from: "model" });
+    expect(detectSize("Keychron K1 104-key", [], false)).toEqual({ size: "100", from: "model" });
+    expect(detectSize("Keychron K1 full-size", [], false)).toEqual({ size: "100", from: "model" });
+    expect(detectSize("Keychron K1 TKL", [], false)).toEqual({ size: "tkl", from: "model" });
+    expect(detectSize("Keychron K1", [], false).from).toBe("guess");
+    expect(detectSize("Keychron K1 V3", [0x04], true).from).toBe("guess");
+    for (const model of ["K1 Max", "K1 Pro", "K1 Ultra 8K", "K1 QMK", "K1 Version 6"]) {
+      expect(detectSize("Keychron " + model, [], false)).toEqual({ size: "tkl", from: "model" });
+    }
+    expect(detectSize("Keychron K10", [], false)).toEqual({ size: "100", from: "model" });
+    expect(detectSize("Keychron K12", [], false)).toEqual({ size: "60", from: "model" });
+    const full = standardCaps("100", "ansi").map(c => c.usage);
+    const tkl = standardCaps("tkl", "ansi").map(c => c.usage);
+    expect(detectSize("Keychron K1", full, false)).toEqual({ size: "100", from: "keys" });
+    expect(detectSize("Keychron K1 104-key", tkl, false)).toEqual({ size: "tkl", from: "keys" });
+  });
+
   it("wins over the name, unless the list misses letters", () => {
     const tkl = standardCaps("tkl", "ansi").map((c) => c.usage);
     expect(detectSize("EVision RGB keyboard 320f 5064", tkl)).toEqual({ size: "tkl", from: "keys" });
-    expect(detectSize("EVision RGB keyboard 320f 5064", [0x04, 0x3a, 0x53])).toEqual({ size: "100", from: "model" });
+    expect(detectSize("EVision RGB keyboard 320f 5064", [0x04, 0x3a, 0x53])).toEqual({ size: "100", from: "guess" });
     expect(detectSize("Razer Huntsman Mini", [])).toEqual({ size: "60", from: "model" });
     // A TKL whose map has no Print Screen, Scroll Lock and Pause, as the Apex 3 TKL.
     expect(sizeFromUsages(tkl.filter((u) => u < 0x46 || u > 0x48))).toBe("tkl");
   });
 
   it("formats readable labels", () => {
-    expect(FORM_FACTORS.map(formFactorLabel)).toEqual(["60%", "65%", "75%", "TKL", "100%"]);
+    expect(FORM_FACTORS.map(formFactorLabel)).toEqual(["60%", "65%", "75%", "TKL", "96%", "100%"]);
   });
 });

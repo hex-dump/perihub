@@ -8,6 +8,7 @@
 //! to a collection without the long report fails at once.
 
 use std::cmp::Reverse;
+use std::ffi::CString;
 
 use super::models::WIRED_INDEX;
 use super::receiver::UnsupportedDevice;
@@ -18,6 +19,21 @@ use crate::error::{Error, Result};
 pub const USAGE_PAGE_HIDPP: u16 = 0xFF43;
 /// The usage page of the HID++ collections of the older ones, and of the receivers.
 pub const USAGE_PAGE_HIDPP_OLD: u16 = 0xFF00;
+/// The HID++ collection usage of Logitech Bluetooth Low Energy devices on [`USAGE_PAGE_HIDPP`].
+pub const USAGE_BLE_HIDPP: u16 = 0x0202;
+
+/// Why PeriHub leaves a direct Logitech device closed on Linux when its HID++ node shares a hidraw
+/// device with keyboard typing. The UI matches this text (`LogitechDevice.svelte`).
+pub const SHARED_TYPING_REASON: &str =
+    "its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it";
+
+/// Why PeriHub leaves a dynamically discovered Logitech device closed on Linux when its sysfs report
+/// descriptor cannot be read or parsed, so typing safety cannot be verified.
+pub const UNREADABLE_DESCRIPTOR_REASON: &str =
+    "its report descriptor could not be read on Linux, so PeriHub leaves it closed";
+
+/// Logitech's virtual keyboard created by its official software (docs/protocols/logitech-usb-hidpp.md).
+const VIRTUAL_KEYBOARD: u16 = 0xC232;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectKind {
@@ -59,8 +75,8 @@ impl DirectModel {
 /// The devices PeriHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
 ///
-/// The PRO K/DA (issue #40) was read here until it got a driver of its own
-/// (`crate::peripheral::logitech_pro_kda`).
+/// The PRO K/DA (issue #40) and the G910 Orion Spectrum (issue #374) were read here until they got a driver of
+/// their own (`crate::peripheral::logitech_pro_kda`).
 pub const DIRECT: &[DirectModel] = &[
     // Issue #146: interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (FF00, usages 0001 and 0002), so no typing shares it.
@@ -131,7 +147,10 @@ pub const DIRECT: &[DirectModel] = &[
     // Solaar's dump of another list b389 there, so the request is the only source of this id. Its collections are the
     // mouse (0001/0002, id 15), the keyboard (0001/0006, id 18), consumer keys (000c/0001, id 03), HID++ (ff43/0202, the
     // long report only) and ff47/0001 (id f0), which PeriHub leaves alone. On Linux one hidraw node holds them all, so
-    // typing shares it. Not driven like c355: no G515 has answered PeriHub over Bluetooth yet.
+    // typing shares it. The report of issue #504 (Windows, PeriHub 0.18.1) was clean: over Bluetooth it lists the
+    // features, zone, effects and keys the G515 of issue #253 lists behind its receiver, and names b390, 40b4 and c355 as
+    // its own ids. Host mode fits in the 20-byte reports of this connection, so it gets the same lights, experimental,
+    // in RAM only: the startup effect and the timers it keeps are not saved over Bluetooth (`LogitechTask`).
     DirectModel {
         product_id: 0xB390,
         name: "G515 LS TKL",
@@ -140,7 +159,7 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "Bluetooth connection",
         typing: true,
         bluetooth: true,
-        drive: false,
+        drive: true,
     },
     // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it. The report of issue #476 (Windows) was
@@ -155,19 +174,6 @@ pub const DIRECT: &[DirectModel] = &[
         typing: false,
         bluetooth: false,
         drive: true,
-    },
-    // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections
-    // (ff43/0602 id 11, ff43/0604 id 12), the same layout as the G815 and PRO K/DA. Kept closed on Linux
-    // (`typing: true`) until a Linux descriptor confirms whether interface 1 carries keyboard input.
-    DirectModel {
-        product_id: 0xC335,
-        name: "G910",
-        kind: DirectKind::Keyboard,
-        interface: 1,
-        connection: "USB cable",
-        typing: true,
-        bluetooth: false,
-        drive: false,
     },
     // Older G keyboards on their USB cable, from OpenRGB's list of Logitech ids (GPL-2.0, facts only: at release 0.9 its
     // G810 and G910 controllers open them on interface 1, usage page ff43, as on the G910 of issue #374) and g810-led's
@@ -234,7 +240,7 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
-    // The first G910 (the G910 Orion Spark): its second id, after c335 above (g810-led and usb.ids list both).
+    // The first G910 (the G910 Orion Spark), beside c335, which has a driver (g810-led and usb.ids list both).
     DirectModel {
         product_id: 0xC32B,
         name: "G910 Orion Spark",
@@ -302,6 +308,19 @@ const CLOSED_ON_LINUX: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
+    // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections (ff43/0602 id 11,
+    // ff43/0604 id 12), the same layout as the G815 and PRO K/DA. No Linux descriptor has shown yet whether it also
+    // carries typing, so it is taken to.
+    DirectModel {
+        product_id: 0xC335,
+        name: "G910",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
     // Its HID++ collection (ff43) is on interface 1 with two keyboard collections (docs/protocols/logitech-g213.md).
     DirectModel {
         product_id: 0xC336,
@@ -338,14 +357,401 @@ fn find_in(table: &'static [DirectModel], product_id: u16) -> Option<&'static Di
     table.iter().find(|m| m.product_id == product_id)
 }
 
+impl DirectKind {
+    /// The kind HID++ 0x0005 function 2 would report.
+    pub fn hidpp_kind(self) -> u8 {
+        match self {
+            DirectKind::Keyboard => 0,
+            DirectKind::Mouse => 3,
+        }
+    }
+}
+
 impl DirectModel {
     /// The kind HID++ 0x0005 function 2 would report, for its page before it has answered.
     pub fn hidpp_kind(&self) -> Option<u8> {
-        match self.kind {
-            DirectKind::Keyboard => Some(0),
-            DirectKind::Mouse => Some(3),
+        Some(self.kind.hidpp_kind())
+    }
+}
+
+/// Whether a Logitech (`046d:*`) product id is already handled by one of PeriHub's dedicated tables
+/// or drivers (onboard mice, receivers, static direct devices, G300, or peripheral drivers such as
+/// G213, PRO K/DA, G910, G600 and HID++ 1.0 mice).
+///
+/// Dynamic HID++ 2.0 discovery never claims any of these ids, so existing devices keep their exact
+/// behaviour.
+pub fn is_known_logitech(product_id: u16) -> bool {
+    super::models::find(product_id).is_some()
+        || super::models::find_bluetooth(product_id).is_some()
+        || super::receiver::is_receiver(product_id)
+        || find(product_id).is_some()
+        || product_id == crate::g300::PRODUCT_ID
+        || crate::peripheral::find(LOGITECH, product_id).is_some()
+}
+
+/// Whether `(usage_page, usage)` is a Logitech HID++ collection over USB: `0xFF00` usages `0x0001`
+/// (short report) and `0x0002` (long report), or any collection on `0xFF43` (such as `0x0202`,
+/// `0x0602` or `0x0604`).
+pub fn is_dynamic_usb_hidpp_collection(usage_page: u16, usage: u16) -> bool {
+    (usage_page == USAGE_PAGE_HIDPP_OLD && matches!(usage, 0x0001 | 0x0002)) || usage_page == USAGE_PAGE_HIDPP
+}
+
+/// Whether `(usage_page, usage)` is a Logitech HID++ collection over Bluetooth Low Energy
+/// (`0xFF43`/`0x0202`).
+pub fn is_dynamic_ble_hidpp_collection(usage_page: u16, usage: u16) -> bool {
+    usage_page == USAGE_PAGE_HIDPP && usage == USAGE_BLE_HIDPP
+}
+
+/// Whether `(usage_page, usage)` is a Generic Desktop keyboard or keypad collection (`0001/0006` or
+/// `0001/0007`).
+pub fn is_keyboard_collection(usage_page: u16, usage: u16) -> bool {
+    usage_page == 0x0001 && matches!(usage, 0x0006 | 0x0007)
+}
+
+/// A Logitech device connected on its own USB cable or over Bluetooth Low Energy, either from the
+/// static [`DIRECT`]/[`CLOSED_ON_LINUX`] tables or discovered dynamically by its HID++ collection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectTarget {
+    pub product_id: u16,
+    /// Fallback display name before HID++ 0x0005 is read (without a leading `"Logitech "`).
+    pub fallback_name: Option<String>,
+    /// Fallback device kind before HID++ 0x0005 function 2 is read.
+    pub kind: Option<DirectKind>,
+    /// `"USB cable"` or `"Bluetooth connection"`.
+    pub connection: &'static str,
+    pub bluetooth: bool,
+    /// Only static models marked `drive: true` in [`DIRECT`] may ever drive lights or G keys.
+    /// Dynamically discovered devices always have `drive == false`.
+    pub drive: bool,
+    /// Discovered dynamically by its HID++ collection (not listed in [`DIRECT`]/[`CLOSED_ON_LINUX`]).
+    /// Always strictly read-only.
+    pub dynamic: bool,
+}
+
+impl DirectTarget {
+    pub fn from_model(model: &DirectModel) -> Self {
+        Self {
+            product_id: model.product_id,
+            fallback_name: Some(model.name.to_owned()),
+            kind: Some(model.kind),
+            connection: model.connection,
+            bluetooth: model.bluetooth,
+            drive: model.drive,
+            dynamic: false,
         }
     }
+
+    /// Name used in log lines.
+    pub fn log_name(&self) -> String {
+        self.fallback_name.clone().unwrap_or_else(|| format!("{:04x}", self.product_id))
+    }
+
+    /// Placeholder shown on its page and test report before HID++ answers (or when closed on Linux).
+    pub fn not_read(&self, why: String) -> UnsupportedDevice {
+        UnsupportedDevice {
+            slot: INDEXES[0],
+            name: self.fallback_name.clone(),
+            kind: self.kind.map(DirectKind::hidpp_kind),
+            protocol: "not read".into(),
+            wireless_id: None,
+            unit_id: None,
+            device_info: None,
+            firmware: Vec::new(),
+            features: Vec::new(),
+            dpi: None,
+            dpi_extended: None,
+            report_rates_ms: Vec::new(),
+            report_rates_hz: Vec::new(),
+            onboard: None,
+            lighting: None,
+            layout: None,
+            easy_switch: None,
+            backlight: None,
+            led_zones: Vec::new(),
+            pointer: None,
+            scrolling: None,
+            battery: None,
+            battery_reply: None,
+            read_only: true,
+            read_errors: vec![why],
+            transcript: String::new(),
+        }
+    }
+}
+
+/// One HID node/collection seen by hidapi, paired with its Linux sysfs report descriptor when
+/// available (read without opening the node).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HidCandidateNode {
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub product: Option<String>,
+    pub path: CString,
+    pub interface: i32,
+    pub usage_page: u16,
+    pub usage: u16,
+    pub bluetooth: bool,
+    /// Raw report descriptor read from sysfs on Linux (never by opening the hidraw node).
+    pub descriptor: Option<Vec<u8>>,
+}
+
+/// A dynamically discovered Logitech (`046d:*`) HID++ candidate ready for read-only probing (or
+/// safely closed on Linux when its HID++ node shares typing or has an unreadable descriptor).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DynamicCandidate {
+    pub target: DirectTarget,
+    pub key: CString,
+    /// Openable HID++ collection paths in [`try_order`], paired with their resolved `(usage_page, usage)`.
+    /// Always empty when blocked on Linux (typing or unreadable descriptor).
+    pub collections: Vec<(CString, u16, u16)>,
+    /// Every HID collection listed for the device, for test reports.
+    pub listed: Vec<String>,
+    /// Why PeriHub does not open it, if `collections` is empty.
+    pub closed: Option<String>,
+    /// True when blocked on Linux specifically because its HID++ node carries keyboard typing.
+    pub blocked_typing: bool,
+    /// Report descriptors of its interfaces (Linux sysfs), formatted via [`descriptor_lines`].
+    pub descriptors: Vec<String>,
+}
+
+/// Device names that clearly identify headsets, audio devices, receivers or dongles (out of scope
+/// for direct read-only discovery).
+fn is_excluded_dynamic_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    ["headset", "headphone", "earphone", "earbud", "microphone", "receiver", "dongle"]
+        .iter()
+        .any(|word| lower.contains(word))
+}
+
+/// Product name cleaned for display alongside PeriHub's `"Logitech "` prefix.
+fn clean_dynamic_name(same: &[&HidCandidateNode]) -> Option<String> {
+    same.iter().find_map(|n| {
+        let raw = n.product.as_deref()?.trim();
+        if raw.is_empty() {
+            return None;
+        }
+        let lower = raw.to_ascii_lowercase();
+        if lower == "logitech" {
+            return None;
+        }
+        if let Some(rest) = lower.strip_prefix("logitech ") {
+            let trimmed = raw[raw.len() - rest.len()..].trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_owned())
+        } else {
+            Some(raw.to_owned())
+        }
+    })
+}
+
+/// Fallback kind from the device's name and collections before HID++ 0x0005 function 2 is read.
+fn infer_dynamic_kind(
+    name: Option<&str>,
+    all_collections: &[(u16, u16)],
+    keyboard_has_output: bool,
+) -> Option<DirectKind> {
+    if let Some(name) = name {
+        let lower = name.to_ascii_lowercase();
+        if lower.contains("mouse") {
+            return Some(DirectKind::Mouse);
+        }
+        if lower.contains("keyboard") {
+            return Some(DirectKind::Keyboard);
+        }
+    }
+    let has_mouse = all_collections.iter().any(|&(p, u)| p == 0x0001 && matches!(u, 0x0001 | 0x0002));
+    let has_keyboard = all_collections.iter().any(|&(p, u)| is_keyboard_collection(p, u));
+    match (has_mouse, has_keyboard) {
+        (true, false) => Some(DirectKind::Mouse),
+        (false, true) => Some(DirectKind::Keyboard),
+        (true, true) if keyboard_has_output => Some(DirectKind::Keyboard),
+        _ => None,
+    }
+}
+
+/// Discovers unlisted Logitech (`046d:*`) USB and Bluetooth HID++ 2.0 mouse/keyboard candidates from
+/// enumerated HID nodes, strictly enforcing read-only access (`drive = false`) and Linux typing
+/// protection.
+///
+/// - Any id already handled by [`is_known_logitech`] (or the virtual keyboard `0xC232`) is ignored.
+/// - Non-mouse/non-keyboard Logitech devices (headsets, webcams, audio, gamepads, receivers) and
+///   plain devices without a HID++ collection (`0xFF00/0001`, `0xFF00/0002`, `0xFF43/*` on USB;
+///   `0xFF43/0202` on Bluetooth) are ignored.
+/// - On Linux (`linux == true`), a HID++ node is opened ONLY if its sysfs report descriptor was
+///   read and parsed cleanly and carries no keyboard/keypad collection or keyboard usage page
+///   (`0x0007`, `0x0001/0x0006`, `0x0001/0x0007`), and hidapi reports no keyboard/keypad collection
+///   on that path. If the descriptor is missing/unreadable or carries typing, `collections` stays
+///   empty so the node is never opened.
+pub fn discover_dynamic(nodes: &[HidCandidateNode], linux: bool) -> Vec<DynamicCandidate> {
+    let mut groups: Vec<(u16, bool)> = Vec::new();
+    for n in nodes {
+        if n.vendor_id != LOGITECH || n.product_id == VIRTUAL_KEYBOARD || is_known_logitech(n.product_id) {
+            continue;
+        }
+        let group = (n.product_id, n.bluetooth);
+        if !groups.contains(&group) {
+            groups.push(group);
+        }
+    }
+
+    let mut found = Vec::new();
+    for (product_id, bluetooth) in groups {
+        let same: Vec<&HidCandidateNode> = nodes
+            .iter()
+            .filter(|n| n.vendor_id == LOGITECH && n.product_id == product_id && n.bluetooth == bluetooth)
+            .collect();
+        if same.iter().any(|n| n.product.as_deref().is_some_and(is_excluded_dynamic_name)) {
+            continue;
+        }
+
+        // Gather all collections advertised by hidapi and by parsed report descriptors across every
+        // interface of this device.
+        let mut all_collections: Vec<(u16, u16)> = Vec::new();
+        let mut keyboard_has_output = false;
+        let mut raw_descriptors: Vec<(i32, Vec<u8>)> = Vec::new();
+        for n in &same {
+            if n.usage_page != 0 {
+                all_collections.push((n.usage_page, n.usage));
+            }
+            if let Some(desc) = &n.descriptor {
+                let entry = (n.interface, desc.clone());
+                if !raw_descriptors.contains(&entry) {
+                    raw_descriptors.push(entry);
+                }
+                if let Some(top) = crate::hid_descriptor::summarize(desc) {
+                    for c in &top {
+                        all_collections.push((c.usage_page, c.usage));
+                        if is_keyboard_collection(c.usage_page, c.usage) && c.reports.iter().any(|r| r.output > 0) {
+                            keyboard_has_output = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // PeriHub is for mice and keyboards only: require a standard mouse/pointer/keyboard/keypad
+        // collection so headsets (such as PRO X `046d:0aaa`), webcams, speakers and gamepads are
+        // never probed even when they expose `0xFF43` or `0xFF00`.
+        let has_input =
+            all_collections.iter().any(|&(p, u)| p == 0x0001 && matches!(u, 0x0001 | 0x0002 | 0x0006 | 0x0007));
+        if !has_input {
+            continue;
+        }
+
+        let hidpp_matches = |page: u16, usage: u16| {
+            if bluetooth {
+                is_dynamic_ble_hidpp_collection(page, usage)
+            } else {
+                is_dynamic_usb_hidpp_collection(page, usage)
+            }
+        };
+
+        let mut openable: Vec<(CString, u16, u16)> = Vec::new();
+        let mut first_hidpp_path: Option<CString> = None;
+        let mut any_blocked_typing = false;
+        let mut any_blocked_unreadable = false;
+
+        for o in &same {
+            let mut matched: Vec<(u16, u16)> = Vec::new();
+            if hidpp_matches(o.usage_page, o.usage) {
+                matched.push((o.usage_page, o.usage));
+            }
+            let parsed_top = o.descriptor.as_deref().and_then(crate::hid_descriptor::summarize);
+            if let Some(top) = &parsed_top {
+                for c in top {
+                    if hidpp_matches(c.usage_page, c.usage) {
+                        matched.push((c.usage_page, c.usage));
+                    }
+                }
+            }
+            let Some(&(best_page, best_usage)) = matched.iter().min_by_key(|&&(p, u)| try_order(p, u)) else {
+                continue;
+            };
+            if first_hidpp_path.is_none() {
+                first_hidpp_path = Some(o.path.clone());
+            }
+
+            let hidapi_typing = nodes.iter().any(|k| k.path == o.path && is_keyboard_collection(k.usage_page, k.usage));
+            if linux {
+                match (&o.descriptor, &parsed_top) {
+                    (Some(desc), Some(top)) => {
+                        let desc_typing = crate::peripheral::descriptor_carries_typing(desc)
+                            || top.iter().any(|c| is_keyboard_collection(c.usage_page, c.usage));
+                        if hidapi_typing || desc_typing {
+                            any_blocked_typing = true;
+                            continue;
+                        }
+                    }
+                    _ => {
+                        if hidapi_typing {
+                            any_blocked_typing = true;
+                        } else {
+                            // Fail closed: on Linux, never open an unknown node whose report
+                            // descriptor could not be read and parsed.
+                            any_blocked_unreadable = true;
+                        }
+                        continue;
+                    }
+                }
+            } else if hidapi_typing {
+                any_blocked_typing = true;
+                continue;
+            }
+
+            match openable.iter_mut().find(|(p, _, _)| *p == o.path) {
+                Some((_, page, usage)) => {
+                    if try_order(best_page, best_usage) < try_order(*page, *usage) {
+                        *page = best_page;
+                        *usage = best_usage;
+                    }
+                }
+                None => openable.push((o.path.clone(), best_page, best_usage)),
+            }
+        }
+
+        if openable.is_empty() && !any_blocked_typing && !any_blocked_unreadable {
+            continue;
+        }
+        openable.sort_by_key(|&(_, page, usage)| try_order(page, usage));
+
+        let mut listed: Vec<String> = same
+            .iter()
+            .map(|o| format!("interface {}, usage page {:04x}, usage {:04x}", o.interface, o.usage_page, o.usage))
+            .collect();
+        listed.sort();
+        listed.dedup();
+
+        let fallback_name = clean_dynamic_name(&same);
+        let kind = infer_dynamic_kind(fallback_name.as_deref(), &all_collections, keyboard_has_output);
+        let (closed, blocked_typing) = if !openable.is_empty() {
+            (None, false)
+        } else if any_blocked_typing {
+            (Some(SHARED_TYPING_REASON.to_owned()), true)
+        } else {
+            (Some(UNREADABLE_DESCRIPTOR_REASON.to_owned()), false)
+        };
+        let key =
+            openable.first().map(|(p, _, _)| p.clone()).or(first_hidpp_path).unwrap_or_else(|| same[0].path.clone());
+        let descriptors = if linux { descriptor_lines(&raw_descriptors) } else { Vec::new() };
+
+        found.push(DynamicCandidate {
+            target: DirectTarget {
+                product_id,
+                fallback_name,
+                kind,
+                connection: if bluetooth { "Bluetooth connection" } else { "USB cable" },
+                bluetooth,
+                drive: false,
+                dynamic: true,
+            },
+            key,
+            collections: openable,
+            listed,
+            closed,
+            blocked_typing,
+            descriptors,
+        });
+    }
+    found
 }
 
 /// The lines of a test report that show the report descriptors of a device's interfaces (one per interface,
@@ -379,34 +785,7 @@ pub fn descriptor_lines(nodes: &[(i32, Vec<u8>)]) -> Vec<String> {
 /// What its page and test report show of a device that has not answered yet: its name from the
 /// table, and `why` among what could not be read.
 pub fn not_read(model: &DirectModel, why: String) -> UnsupportedDevice {
-    UnsupportedDevice {
-        slot: INDEXES[0],
-        name: Some(model.name.into()),
-        kind: model.hidpp_kind(),
-        protocol: "not read".into(),
-        wireless_id: None,
-        unit_id: None,
-        device_info: None,
-        firmware: Vec::new(),
-        features: Vec::new(),
-        dpi: None,
-        dpi_extended: None,
-        report_rates_ms: Vec::new(),
-        report_rates_hz: Vec::new(),
-        onboard: None,
-        lighting: None,
-        layout: None,
-        easy_switch: None,
-        backlight: None,
-        led_zones: Vec::new(),
-        pointer: None,
-        scrolling: None,
-        battery: None,
-        battery_reply: None,
-        read_only: true,
-        read_errors: vec![why],
-        transcript: String::new(),
-    }
+    DirectTarget::from_model(model).not_read(why)
 }
 
 /// The device indexes tried, in order. 0xFF is the index of a device without a receiver: Linux's
@@ -436,6 +815,48 @@ pub fn try_order(usage_page: u16, usage: u16) -> (bool, bool, Reverse<u16>) {
     (!long_collection(usage_page, usage), usage_page != USAGE_PAGE_HIDPP, Reverse(usage))
 }
 
+/// Why [`connect_probe`] did not open a HID++ 2.0 connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbeFailure {
+    /// The device explicitly answered with HID++ 1.x or a HID++ 1.0 error (not a HID++ 2.0 device).
+    NotHidpp2,
+    /// No answer in time, device asleep/unreachable, or HID transport error.
+    NoAnswer,
+}
+
+/// Like [`connect`], also telling whether the device explicitly answered as non-HID++ 2.0
+/// (e.g. HID++ 1.x or a HID++ 1.0 error) so dynamic discovery does not keep re-probing it.
+pub fn connect_probe(
+    open: &mut dyn FnMut() -> Result<Box<dyn Transport>>,
+    label: &str,
+    bluetooth: bool,
+    answers: &mut Vec<String>,
+) -> std::result::Result<(HidppDevice, u8), ProbeFailure> {
+    let mut saw_non_hidpp2 = false;
+    for &index in INDEXES {
+        let result = open().and_then(|dev| {
+            if bluetooth { HidppDevice::over_bluetooth(dev, true) } else { HidppDevice::new(dev, index, true) }
+        });
+        match result {
+            Ok(mut dev) => {
+                let version = dev.protocol_version().map(|(major, minor)| format!("HID++ {major}.{minor}"));
+                answers.push(format!("{label}, index {index:02x}: {}", version.unwrap_or_else(|e| e.to_string())));
+                return Ok((dev, index));
+            }
+            Err(error) => {
+                if matches!(error, Error::Protocol(_)) {
+                    saw_non_hidpp2 = true;
+                }
+                answers.push(format!("{label}, index {index:02x}: {error}"));
+                if matches!(error, Error::Hid(_)) {
+                    break;
+                }
+            }
+        }
+    }
+    Err(if saw_non_hidpp2 { ProbeFailure::NotHidpp2 } else { ProbeFailure::NoAnswer })
+}
+
 /// Asks the device for its HID++ version (a read: root function 1) at each of [`INDEXES`], on a
 /// collection `open` opens again for every try, and returns the device at the first index where it
 /// answers as HID++ 2.0 or newer, read-only. Every answer goes into `answers` for the test report,
@@ -447,25 +868,7 @@ pub fn connect(
     bluetooth: bool,
     answers: &mut Vec<String>,
 ) -> Option<(HidppDevice, u8)> {
-    for &index in INDEXES {
-        let result = open().and_then(|dev| {
-            if bluetooth { HidppDevice::over_bluetooth(dev, true) } else { HidppDevice::new(dev, index, true) }
-        });
-        match result {
-            Ok(mut dev) => {
-                let version = dev.protocol_version().map(|(major, minor)| format!("HID++ {major}.{minor}"));
-                answers.push(format!("{label}, index {index:02x}: {}", version.unwrap_or_else(|e| e.to_string())));
-                return Some((dev, index));
-            }
-            Err(error) => {
-                answers.push(format!("{label}, index {index:02x}: {error}"));
-                if matches!(error, Error::Hid(_)) {
-                    break;
-                }
-            }
-        }
-    }
-    None
+    connect_probe(open, label, bluetooth, answers).ok()
 }
 
 impl Transport for Box<dyn Transport> {
@@ -587,9 +990,8 @@ mod tests {
         // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
         let g915x = find(0xC359).unwrap();
         assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, true));
-        // Issue #374: Windows report shows G910 HID++ (ff43) on interface 1; kept closed on Linux.
-        let g910 = find(0xC335).unwrap();
-        assert_eq!((g910.interface, g910.typing, g910.drive), (1, true, false));
+        // Issue #374: the G910 has the K/DA's driver now, and is closed on Linux as it is.
+        assert_eq!(find(0xC335).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
     }
 
     #[test]
@@ -641,7 +1043,10 @@ mod tests {
     #[test]
     fn only_the_g815_the_g515_ls_tkl_and_the_g915_x_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815", "G515 LS TKL", "G915 X"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL", "G515 LS TKL", "G915 X"]);
+        // Of the devices over Bluetooth, only the G515 (issue #504).
+        let over_bluetooth: Vec<u16> = DIRECT.iter().filter(|m| m.drive && m.bluetooth).map(|m| m.product_id).collect();
+        assert_eq!(over_bluetooth, [0xB390]);
         // The features the G915 X listed on its cable (issue #476): host mode through 0x8101, and no G keys (0x8010).
         let g915x = [
             0x0001, 0x0003, 0x0005, 0x0020, 0x0011, 0x8071, 0x8081, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8101, 0x1B05,
@@ -860,12 +1265,12 @@ mod tests {
     }
 
     #[test]
-    fn the_g515_over_bluetooth_is_only_read_and_stays_closed_on_linux() {
-        // Issue #496: the same name as on the cable, where the lights are driven; over Bluetooth nothing is.
+    fn the_g515_over_bluetooth_is_driven_as_on_its_cable_and_stays_closed_on_linux() {
+        // Issues #496 and #504: the same name and lights as on the cable.
         let model = find(0xB390).unwrap();
         assert_eq!(
             (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
-            ("G515 LS TKL", DirectKind::Keyboard, -1, true, true, false)
+            ("G515 LS TKL", DirectKind::Keyboard, -1, true, true, true)
         );
         assert_eq!(find(0xC355).map(|m| (m.name, m.drive)), Some((model.name, true)));
         // The id the keyboard of issue #253 lists for itself over Bluetooth: nobody has connected one there.
@@ -1108,5 +1513,515 @@ mod tests {
             }
         }
         assert!(dev.preview_led_effect(&device.led_zones[0], &super::super::profile::LedEffect::Off).is_err());
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn node(
+        product_id: u16,
+        product: Option<&str>,
+        path: &str,
+        interface: i32,
+        usage_page: u16,
+        usage: u16,
+        bluetooth: bool,
+        descriptor: Option<Vec<u8>>,
+    ) -> HidCandidateNode {
+        HidCandidateNode {
+            vendor_id: LOGITECH,
+            product_id,
+            product: product.map(str::to_owned),
+            path: CString::new(path).unwrap(),
+            interface,
+            usage_page,
+            usage,
+            bluetooth,
+            descriptor,
+        }
+    }
+
+    /// Standard mouse top-level collection (0001/0002), no keyboard usage.
+    fn desc_mouse() -> Vec<u8> {
+        vec![0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x02, 0x75, 0x08, 0x95, 0x03, 0x81, 0x02, 0xC0]
+    }
+
+    /// Standard keyboard top-level collection (0001/0006) with LED output report.
+    fn desc_keyboard() -> Vec<u8> {
+        vec![
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x05, 0x07, 0x19, 0x00, 0x29, 0xE7, 0x75, 0x08, 0x95, 0x06,
+            0x81, 0x00, 0x05, 0x08, 0x75, 0x01, 0x95, 0x05, 0x91, 0x02, 0xC0,
+        ]
+    }
+
+    /// Standard keypad top-level collection (0001/0007).
+    fn desc_keypad() -> Vec<u8> {
+        vec![0x05, 0x01, 0x09, 0x07, 0xA1, 0x01, 0x85, 0x01, 0x75, 0x08, 0x95, 0x04, 0x81, 0x00, 0xC0]
+    }
+
+    /// Dedicated USB HID++ interface on 0xFF00 (usages 0001 short and 0002 long), no typing.
+    fn desc_ff00_hidpp() -> Vec<u8> {
+        vec![
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x10, 0x75, 0x08, 0x95, 0x06, 0x81, 0x00, 0x91, 0x00, 0xC0,
+            0x06, 0x00, 0xFF, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x11, 0x75, 0x08, 0x95, 0x13, 0x81, 0x00, 0x91, 0x00, 0xC0,
+        ]
+    }
+
+    /// Dedicated USB HID++ interface on 0xFF43 (usages 0602 long and 0604 very long), no typing.
+    fn desc_ff43_usb_hidpp() -> Vec<u8> {
+        vec![
+            0x06, 0x43, 0xFF, 0x0A, 0x02, 0x06, 0xA1, 0x01, 0x85, 0x11, 0x75, 0x08, 0x95, 0x13, 0x81, 0x00, 0x91, 0x00,
+            0xC0, 0x06, 0x43, 0xFF, 0x0A, 0x04, 0x06, 0xA1, 0x01, 0x85, 0x12, 0x75, 0x08, 0x95, 0x3F, 0x81, 0x00, 0x91,
+            0x00, 0xC0,
+        ]
+    }
+
+    /// Bluetooth LE HID++ collection (0xFF43/0x0202, report id 11, 20 bytes in/out).
+    fn desc_ff43_ble_hidpp() -> Vec<u8> {
+        vec![
+            0x06, 0x43, 0xFF, 0x0A, 0x02, 0x02, 0xA1, 0x01, 0x85, 0x11, 0x75, 0x08, 0x95, 0x13, 0x81, 0x00, 0x91, 0x00,
+            0xC0,
+        ]
+    }
+
+    #[test]
+    fn dynamic_discovery_never_claims_any_known_logitech_device() {
+        let mut known_ids: Vec<u16> = Vec::new();
+        for m in super::super::models::MODELS {
+            if m.has_cable() {
+                known_ids.push(m.product_id);
+            }
+            if let Some(bt) = m.bluetooth_id {
+                known_ids.push(bt);
+            }
+        }
+        known_ids.extend(DIRECT.iter().map(|m| m.product_id));
+        known_ids.extend(CLOSED_ON_LINUX.iter().map(|m| m.product_id));
+        known_ids.extend(super::super::receiver::RECEIVERS.iter().copied());
+        known_ids.push(crate::g300::PRODUCT_ID);
+        for m in crate::peripheral::models().filter(|m| m.vendor_id == LOGITECH) {
+            known_ids.extend(m.product_ids.iter().copied());
+        }
+        known_ids.sort_unstable();
+        known_ids.dedup();
+        assert!(!known_ids.is_empty());
+
+        for id in known_ids {
+            assert!(is_known_logitech(id), "known id {id:04x} must be excluded from dynamic discovery");
+            let nodes = vec![
+                node(id, Some("Known"), "/dev/hidraw0", 0, 0x0001, 0x0002, false, Some(desc_mouse())),
+                node(id, Some("Known"), "/dev/hidraw1", 1, 0xFF00, 0x0002, false, Some(desc_ff00_hidpp())),
+                node(id, Some("Known"), "/dev/hidraw2", -1, 0xFF43, 0x0202, true, Some(desc_ff43_ble_hidpp())),
+            ];
+            assert!(discover_dynamic(&nodes, false).is_empty(), "{id:04x} on Windows");
+            assert!(discover_dynamic(&nodes, true).is_empty(), "{id:04x} on Linux");
+        }
+        // Logitech Gaming Virtual Keyboard (046d:c232) is also left out.
+        let vkbd = vec![
+            node(0xC232, Some("Virtual Keyboard"), "/dev/hidraw0", 0, 0x0001, 0x0006, false, Some(desc_keyboard())),
+            node(
+                0xC232,
+                Some("Virtual Keyboard"),
+                "/dev/hidraw1",
+                1,
+                0xFF43,
+                0x0602,
+                false,
+                Some(desc_ff43_usb_hidpp()),
+            ),
+        ];
+        assert!(discover_dynamic(&vkbd, false).is_empty());
+        assert!(discover_dynamic(&vkbd, true).is_empty());
+    }
+
+    #[test]
+    fn dynamic_discovery_finds_unknown_usb_device_with_dedicated_hidpp_interface_read_only() {
+        // Unknown Logitech USB keyboard (046d:c399) with typing on interface 0 and dedicated HID++ on interface 2.
+        let win_nodes = vec![
+            node(0xC399, Some("Logitech G999 Keyboard"), "win-if0", 0, 0x0001, 0x0006, false, None),
+            node(0xC399, Some("Logitech G999 Keyboard"), "win-if2-short", 2, 0xFF00, 0x0001, false, None),
+            node(0xC399, Some("Logitech G999 Keyboard"), "win-if2-long", 2, 0xFF00, 0x0002, false, None),
+        ];
+        let [win] = &discover_dynamic(&win_nodes, false)[..] else { panic!("expected one Windows candidate") };
+        assert_eq!(win.target.product_id, 0xC399);
+        assert_eq!(win.target.fallback_name.as_deref(), Some("G999 Keyboard"));
+        assert_eq!(win.target.connection, "USB cable");
+        assert!(!win.target.bluetooth && !win.target.drive && win.target.dynamic);
+        assert!(!win.blocked_typing && win.closed.is_none());
+        // Long report collection (ff00/0002) is tried before short (ff00/0001).
+        assert_eq!(
+            win.collections,
+            vec![
+                (CString::new("win-if2-long").unwrap(), 0xFF00, 0x0002),
+                (CString::new("win-if2-short").unwrap(), 0xFF00, 0x0001),
+            ]
+        );
+
+        // Same keyboard on Linux: sysfs proves interface 2 carries only HID++ (no typing), even when old hidapi
+        // reports usage_page == 0.
+        let linux_nodes = vec![
+            node(
+                0xC399,
+                Some("Logitech G999 Keyboard"),
+                "/dev/hidraw0",
+                0,
+                0x0001,
+                0x0006,
+                false,
+                Some(desc_keyboard()),
+            ),
+            node(
+                0xC399,
+                Some("Logitech G999 Keyboard"),
+                "/dev/hidraw2",
+                2,
+                0x0000,
+                0x0000,
+                false,
+                Some(desc_ff00_hidpp()),
+            ),
+        ];
+        let [lin] = &discover_dynamic(&linux_nodes, true)[..] else { panic!("expected one Linux candidate") };
+        assert_eq!(lin.collections, vec![(CString::new("/dev/hidraw2").unwrap(), 0xFF00, 0x0002)]);
+        assert!(!lin.blocked_typing && lin.closed.is_none() && !lin.target.drive && lin.target.dynamic);
+        assert!(lin.descriptors.iter().any(|l| l.starts_with("interface 2: ff00/0001, ff00/0002;")));
+
+        // Unknown USB device with dedicated 0xFF43 collections: 0602 is tried before 0604.
+        let ff43_nodes = vec![
+            node(0xC0FE, Some("Unknown Pro Mouse"), "win-mouse", 0, 0x0001, 0x0002, false, None),
+            node(0xC0FE, Some("Unknown Pro Mouse"), "win-604", 1, 0xFF43, 0x0604, false, None),
+            node(0xC0FE, Some("Unknown Pro Mouse"), "win-602", 1, 0xFF43, 0x0602, false, None),
+        ];
+        let [mouse] = &discover_dynamic(&ff43_nodes, false)[..] else { panic!("expected one ff43 candidate") };
+        assert_eq!(
+            mouse.collections,
+            vec![
+                (CString::new("win-602").unwrap(), 0xFF43, 0x0602),
+                (CString::new("win-604").unwrap(), 0xFF43, 0x0604),
+            ]
+        );
+        assert_eq!(mouse.target.kind, Some(DirectKind::Mouse));
+        assert!(!mouse.target.drive && mouse.target.dynamic);
+    }
+
+    #[test]
+    fn dynamic_discovery_blocks_usb_typing_and_unreadable_descriptors_on_linux() {
+        // Mixed interface 1 on Linux: keyboard (0001/0006) + HID++ (ff43/0602, ff43/0604) in one hidraw node.
+        let mixed_desc = [desc_keyboard(), desc_ff43_usb_hidpp()].concat();
+        let linux_mixed = vec![
+            node(0xC398, Some("Mixed Keyboard"), "/dev/hidraw0", 0, 0x0001, 0x0006, false, Some(desc_keyboard())),
+            // Even when hidapi reports only the vendor usage page, the sysfs descriptor reveals typing!
+            node(0xC398, Some("Mixed Keyboard"), "/dev/hidraw1", 1, 0xFF43, 0x0602, false, Some(mixed_desc.clone())),
+        ];
+        let [blocked] = &discover_dynamic(&linux_mixed, true)[..] else { panic!("expected blocked Linux candidate") };
+        assert!(blocked.collections.is_empty(), "must never open a Linux node carrying keyboard typing");
+        assert!(blocked.blocked_typing);
+        assert_eq!(blocked.closed.as_deref(), Some(SHARED_TYPING_REASON));
+        assert!(blocked.descriptors.iter().any(|l| l.contains("0001/0006 (keyboard)") && l.contains("ff43/0602")));
+
+        // Keypad collection (0001/0007) on the same Linux node must also never be opened.
+        let keypad_desc = [desc_keypad(), desc_ff00_hidpp()].concat();
+        let linux_keypad =
+            vec![node(0xC397, Some("Numpad"), "/dev/hidraw1", 1, 0xFF00, 0x0002, false, Some(keypad_desc))];
+        let [kp] = &discover_dynamic(&linux_keypad, true)[..] else { panic!("expected blocked keypad candidate") };
+        assert!(kp.collections.is_empty(), "must never open a Linux node carrying keypad typing");
+        assert!(kp.blocked_typing);
+
+        // Hidapi reporting keyboard on the same path blocks opening even without a readable descriptor.
+        let hidapi_shared = vec![
+            node(0xC396, Some("Shared Path Keyboard"), "/dev/hidraw1", 1, 0x0001, 0x0006, false, None),
+            node(0xC396, Some("Shared Path Keyboard"), "/dev/hidraw1", 1, 0xFF43, 0x0602, false, None),
+        ];
+        let [shared] = &discover_dynamic(&hidapi_shared, true)[..] else { panic!("expected shared-path candidate") };
+        assert!(shared.collections.is_empty());
+        assert!(shared.blocked_typing);
+
+        // Missing or malformed sysfs report descriptor on Linux: fail closed, NEVER open!
+        for bad_desc in [None, Some(vec![0x06, 0x01])] {
+            let unreadable = vec![
+                node(0xC395, Some("Mystery Mouse"), "/dev/hidraw0", 0, 0x0001, 0x0002, false, Some(desc_mouse())),
+                node(0xC395, Some("Mystery Mouse"), "/dev/hidraw1", 1, 0xFF00, 0x0002, false, bad_desc),
+            ];
+            let [closed] = &discover_dynamic(&unreadable, true)[..] else { panic!("expected closed candidate") };
+            assert!(closed.collections.is_empty(), "unreadable Linux descriptor must never be opened");
+            assert!(!closed.blocked_typing);
+            assert_eq!(closed.closed.as_deref(), Some(UNREADABLE_DESCRIPTOR_REASON));
+        }
+
+        // If a device has BOTH a mixed typing interface 1 AND a clean dedicated interface 2 on Linux,
+        // only the clean interface 2 is openable.
+        let dual_if = vec![
+            node(0xC394, Some("Dual Keyboard"), "/dev/hidraw0", 0, 0x0001, 0x0006, false, Some(desc_keyboard())),
+            node(0xC394, Some("Dual Keyboard"), "/dev/hidraw1", 1, 0xFF43, 0x0602, false, Some(mixed_desc)),
+            node(0xC394, Some("Dual Keyboard"), "/dev/hidraw2", 2, 0xFF00, 0x0002, false, Some(desc_ff00_hidpp())),
+        ];
+        let [dual] = &discover_dynamic(&dual_if, true)[..] else { panic!("expected dual-interface candidate") };
+        assert_eq!(dual.collections, vec![(CString::new("/dev/hidraw2").unwrap(), 0xFF00, 0x0002)]);
+        assert!(!dual.blocked_typing && dual.closed.is_none());
+    }
+
+    #[test]
+    fn dynamic_discovery_handles_unknown_bluetooth_devices_on_windows_and_linux() {
+        // Unknown Bluetooth keyboard (046d:b399): readable on Windows (separate path), closed for typing on Linux.
+        let win_bt_kb = vec![
+            node(0xB399, Some("MX Keys S"), "win-bt-kb", -1, 0x0001, 0x0006, true, None),
+            node(0xB399, Some("MX Keys S"), "win-bt-cc", -1, 0x000C, 0x0001, true, None),
+            node(0xB399, Some("MX Keys S"), "win-bt-hidpp", -1, 0xFF43, 0x0202, true, None),
+        ];
+        let [w_kb] = &discover_dynamic(&win_bt_kb, false)[..] else { panic!("expected Windows BT keyboard") };
+        assert_eq!(w_kb.target.connection, "Bluetooth connection");
+        assert!(w_kb.target.bluetooth && !w_kb.target.drive && w_kb.target.dynamic);
+        assert_eq!(w_kb.collections, vec![(CString::new("win-bt-hidpp").unwrap(), 0xFF43, 0x0202)]);
+        assert!(w_kb.closed.is_none());
+
+        let linux_bt_kb_desc = [desc_keyboard(), desc_ff43_ble_hidpp()].concat();
+        let linux_bt_kb =
+            vec![node(0xB399, Some("MX Keys S"), "/dev/hidraw6", -1, 0x0001, 0x0006, true, Some(linux_bt_kb_desc))];
+        let [l_kb] = &discover_dynamic(&linux_bt_kb, true)[..] else { panic!("expected Linux BT keyboard") };
+        assert!(l_kb.collections.is_empty(), "Bluetooth keyboard node on Linux carries typing and must stay closed");
+        assert!(l_kb.blocked_typing);
+        assert_eq!(l_kb.closed.as_deref(), Some(SHARED_TYPING_REASON));
+
+        // Unknown Bluetooth mouse WITHOUT typing (046d:b099): readable on both Windows and Linux.
+        let linux_bt_mouse_desc = [desc_mouse(), desc_ff43_ble_hidpp()].concat();
+        let linux_bt_mouse = vec![node(
+            0xB099,
+            Some("MX Anywhere 4"),
+            "/dev/hidraw5",
+            -1,
+            0x0001,
+            0x0002,
+            true,
+            Some(linux_bt_mouse_desc),
+        )];
+        let [l_mouse] = &discover_dynamic(&linux_bt_mouse, true)[..] else { panic!("expected Linux BT mouse") };
+        assert_eq!(l_mouse.target.connection, "Bluetooth connection");
+        assert_eq!(l_mouse.target.kind, Some(DirectKind::Mouse));
+        assert!(l_mouse.target.bluetooth && !l_mouse.target.drive && l_mouse.target.dynamic);
+        assert_eq!(l_mouse.collections, vec![(CString::new("/dev/hidraw5").unwrap(), 0xFF43, 0x0202)]);
+        assert!(!l_mouse.blocked_typing && l_mouse.closed.is_none());
+
+        // Unknown Bluetooth mouse that ALSO exposes a keyboard collection on Linux: must stay closed on Linux.
+        let bt_mouse_with_kb = [desc_mouse(), desc_keyboard(), desc_ff43_ble_hidpp()].concat();
+        let linux_bt_mixed = vec![node(
+            0xB098,
+            Some("Macro BT Mouse"),
+            "/dev/hidraw7",
+            -1,
+            0x0001,
+            0x0002,
+            true,
+            Some(bt_mouse_with_kb),
+        )];
+        let [l_mixed] = &discover_dynamic(&linux_bt_mixed, true)[..] else { panic!("expected blocked BT mouse") };
+        assert!(l_mixed.collections.is_empty());
+        assert!(l_mixed.blocked_typing);
+
+        // Unknown Bluetooth mouse with missing/unreadable sysfs descriptor on Linux: fail closed, never open.
+        for bad_desc in [None, Some(vec![0x06, 0x43])] {
+            let linux_bt_unreadable = vec![
+                node(0xB096, Some("Mystery BT Mouse"), "/dev/hidraw8", -1, 0x0001, 0x0002, true, bad_desc.clone()),
+                node(0xB096, Some("Mystery BT Mouse"), "/dev/hidraw8", -1, 0xFF43, 0x0202, true, bad_desc),
+            ];
+            let [closed] = &discover_dynamic(&linux_bt_unreadable, true)[..] else {
+                panic!("expected closed unreadable BT mouse")
+            };
+            assert!(closed.collections.is_empty(), "unreadable Linux BT descriptor must never be opened");
+            assert!(!closed.blocked_typing);
+            assert_eq!(closed.closed.as_deref(), Some(UNREADABLE_DESCRIPTOR_REASON));
+        }
+
+        // Bluetooth device with only non-BLE vendor collection (e.g. ff47/0001) is ignored.
+        let bt_non_hidpp = vec![
+            node(0xB097, Some("BT Mouse"), "win-m", -1, 0x0001, 0x0002, true, None),
+            node(0xB097, Some("BT Mouse"), "win-v", -1, 0xFF47, 0x0001, true, None),
+        ];
+        assert!(discover_dynamic(&bt_non_hidpp, false).is_empty());
+    }
+
+    #[test]
+    fn dynamic_discovery_ignores_plain_devices_headsets_webcams_and_unknown_receivers() {
+        let ignored = vec![
+            // Standard optical mouse without any vendor HID++ collection (046d:c077).
+            node(0xC077, Some("USB Optical Mouse"), "/dev/hidraw0", 0, 0x0001, 0x0002, false, Some(desc_mouse())),
+            // Plain USB keyboard without HID++.
+            node(0xC31C, Some("Keyboard K120"), "/dev/hidraw1", 0, 0x0001, 0x0006, false, Some(desc_keyboard())),
+            // Logitech webcam.
+            node(0x085C, Some("C922 Pro Stream Webcam"), "/dev/hidraw2", 3, 0x000C, 0x0001, false, None),
+            // Logitech headset that exposes HID++ ff43/0202 alongside Telephony (no mouse/keyboard).
+            node(0x0AAA, Some("PRO X"), "/dev/hidraw3", 3, 0x000B, 0x0005, false, None),
+            node(0x0AAA, Some("PRO X"), "/dev/hidraw4", 3, 0xFF43, 0x0202, false, None),
+            // Logitech headset named explicitly even if it had consumer keys + HID++.
+            node(0x0AB5, Some("G733 Gaming Headset"), "/dev/hidraw5", 3, 0x000C, 0x0001, false, None),
+            node(0x0AB5, Some("G733 Gaming Headset"), "/dev/hidraw6", 3, 0xFF43, 0x0202, false, None),
+            // Unknown Logitech receiver (must stay in report_devices, never probed on 0xFF as direct).
+            node(0xC555, Some("USB Receiver"), "/dev/hidraw7", 0, 0x0001, 0x0006, false, Some(desc_keyboard())),
+            node(0xC555, Some("USB Receiver"), "/dev/hidraw8", 1, 0x0001, 0x0002, false, Some(desc_mouse())),
+            node(0xC555, Some("USB Receiver"), "/dev/hidraw9", 2, 0xFF00, 0x0002, false, Some(desc_ff00_hidpp())),
+            // Logitech USB device with unrelated vendor usage (0xFF00/0x0003).
+            node(0xC0F0, Some("Other Mouse"), "/dev/hidraw10", 0, 0x0001, 0x0002, false, Some(desc_mouse())),
+            node(0xC0F0, Some("Other Mouse"), "/dev/hidraw11", 1, 0xFF00, 0x0003, false, None),
+            // Non-Logitech USB mouse exposing 0xFF00/0x0002 must never be touched.
+            HidCandidateNode {
+                vendor_id: 0x1234,
+                ..node(
+                    0xC399,
+                    Some("Other Vendor Mouse"),
+                    "/dev/hidraw12",
+                    0,
+                    0x0001,
+                    0x0002,
+                    false,
+                    Some(desc_mouse()),
+                )
+            },
+            HidCandidateNode {
+                vendor_id: 0x1234,
+                ..node(
+                    0xC399,
+                    Some("Other Vendor Mouse"),
+                    "/dev/hidraw13",
+                    1,
+                    0xFF00,
+                    0x0002,
+                    false,
+                    Some(desc_ff00_hidpp()),
+                )
+            },
+        ];
+        assert!(discover_dynamic(&ignored, false).is_empty());
+        assert!(discover_dynamic(&ignored, true).is_empty());
+    }
+
+    #[test]
+    fn dynamic_hidpp2_device_sends_only_read_only_calls_and_refuses_all_writes() {
+        // Advertise every feature that PeriHub could otherwise write to (DPI, lights, G keys, SmartShift, controls).
+        const ALL_FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::UNIFIED_BATTERY,
+            feature::ADJUSTABLE_DPI,
+            feature::BRIGHTNESS_CONTROL,
+            feature::RGB_EFFECTS,
+            feature::PER_KEY_LIGHTING_V2,
+            feature::PROFILE_MANAGEMENT,
+            feature::GKEY,
+            feature::SMART_SHIFT,
+            feature::REPROG_CONTROLS_V4,
+        ];
+        let fake = FakeDevice::new(|request| {
+            if request[0] != REPORT_LONG || request[1] != WIRED_INDEX {
+                return Vec::new();
+            }
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (ALL_FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![ALL_FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![ALL_FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = ALL_FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x08, 0xC0, 0xFE],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'R', b'B', b'M', 0x01, 0x00, 0x00, 0x01],
+                (Some(feature::DEVICE_NAME), 0) => vec![12],
+                (Some(feature::DEVICE_NAME), 1) => b"Unknown Test".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                (Some(feature::UNIFIED_BATTERY), 1) => vec![85, 0x08, 0x00],
+                (Some(feature::ADJUSTABLE_DPI), 1) => vec![0, 0x01, 0x90, 0xE0, 0x32, 0x0F, 0xA0],
+                (Some(feature::ADJUSTABLE_DPI), 2) => vec![0, 0x03, 0x20, 0x03, 0x20],
+                (Some(feature::SMART_SHIFT), 0) => vec![2, 10, 10],
+                (Some(feature::REPROG_CONTROLS_V4), 0) => vec![0],
+                (Some(feature::BRIGHTNESS_CONTROL), 0) => vec![0x00, 0x64, 0x00, 0x05],
+                (Some(feature::RGB_EFFECTS), 0) => vec![0xFF, 0xFF, 0x01, 0x00, 0x00, 0x00, 0x01],
+                (Some(feature::RGB_EFFECTS), 5) => vec![0, 0, 0],
+                (Some(feature::PER_KEY_LIGHTING_V2), 0) => vec![0xFF, 0xFF, 0x00],
+                _ => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x07][..], &[0; 14]].concat(),
+                    ];
+                }
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect_probe(&mut open, "usage page ff00, usage 0002", false, &mut answers).unwrap();
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        // Dynamic discovery always forces read_only = true regardless of features.
+        device.read_only = true;
+        assert!(!crate::logitech::dpi_changeable(&device));
+        assert!(!crate::logitech::lights_drivable(&device));
+        assert!(!crate::logitech::light_memory_changeable(&device));
+        assert!(!crate::logitech::gkeys_usable(&device));
+        assert!(!crate::logitech::controls_changeable(&device));
+
+        // Even if a write is attempted via LogitechTask, every mutating method fails and sends nothing.
+        let mut task = crate::logitech::LogitechTask::open(
+            dev,
+            device,
+            Some(1600),
+            crate::logitech::LightsMemory::default(),
+            crate::logitech::KeysLink::default(),
+        )
+        .unwrap();
+        assert!(task.set_dpi(1600).is_err());
+        assert!(task.drive_lights(super::super::host::Look { zones: Vec::new(), keys: Vec::new() }).is_err());
+        assert!(task.set_gkeys(super::super::gkeys::GKeySettings::default()).is_err());
+        assert!(
+            task.set_control(super::super::controls::ControlChange::SmartShift { free_spin: true, threshold: 10 })
+                .is_err()
+        );
+
+        // Every single frame that ever reached the wire is strictly a root read or in READ_ONLY_CALLS/READ_ONLY_GETS.
+        let sent = written.lock().unwrap();
+        assert!(!sent.is_empty());
+        for request in sent.iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (idx, function) = (request[2] as usize, request[3] >> 4);
+            if idx == 0 {
+                assert!(function <= 1, "unexpected root function {function}");
+            } else {
+                let feat = ALL_FEATURES[idx];
+                assert!(is_read_call(feat, function, &request[4..]), "non-read call sent: {feat:04x} fn {function}");
+            }
+        }
+    }
+
+    #[test]
+    fn connect_probe_distinguishes_hidpp10_from_silence() {
+        // HID++ 1.0 device answering protocol version 1.0.
+        let mut hidpp10 = Some(FakeDevice::new(|request| vec![reply(request, &[1, 0, request[6]])]));
+        let mut open_10 = || Ok(Box::new(hidpp10.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        assert_eq!(
+            connect_probe(&mut open_10, "usage page ff00, usage 0002", false, &mut answers).err(),
+            Some(ProbeFailure::NotHidpp2)
+        );
+        assert!(answers[0].contains("HID++ 1.x is not supported"), "{answers:?}");
+
+        // Legacy device answering with HID++ 1.0 error 0x01 (invalid subID).
+        let mut err10 = Some(FakeDevice::new(|request| vec![super::super::tests::receiver_error(request, 0x01)]));
+        let mut open_err = || Ok(Box::new(err10.take().unwrap()) as Box<dyn Transport>);
+        answers.clear();
+        assert_eq!(
+            connect_probe(&mut open_err, "usage page ff00, usage 0002", false, &mut answers).err(),
+            Some(ProbeFailure::NotHidpp2)
+        );
+        assert!(answers[0].contains("HID++ 1.0 error 0x01"), "{answers:?}");
+
+        // Silent device returns NoAnswer (retryable on Bluetooth, bounded on USB).
+        let mut open_silent = || Ok(Box::new(silent_device()) as Box<dyn Transport>);
+        answers.clear();
+        assert_eq!(
+            connect_probe(&mut open_silent, "usage page ff43, usage 0202", true, &mut answers).err(),
+            Some(ProbeFailure::NoAnswer)
+        );
     }
 }

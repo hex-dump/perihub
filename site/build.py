@@ -82,7 +82,7 @@ DEVICE_REQUEST = "https://github.com/hex-dump/perihub/issues/new?template=device
 TESTED_ON = {
     "devices/steelseries-apex-3-tkl.html": "on Windows and on Linux",
     "devices/logitech-g502-hero.html": "on Windows and on Linux",
-    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to a memory format PeriHub cannot write yet.
+    # Issues #15 and #39. On Linux, #125 read one whose firmware moved to format 10, which nobody has saved to on this model yet.
     "devices/logitech-g502-x-wireless.html": "on Windows (nobody has saved to one on Linux yet)",
     "devices/corsair-scimitar-rgb.html": "on Windows (DPI write, restore and timed undo; no reconnect test)",
     "devices/corsair-scimitar-elite-wireless-se.html": "on Windows through its wireless receiver",
@@ -103,9 +103,9 @@ TESTED_ON = {
 # past that (check_snippet).
 ARTICLES = {
     "field-reports.html": (
-        "Mouse profile saves and undo: three Windows tests | PeriHub",
-        "See what owners verified on a Logitech G305, G604 and Corsair SCIMITAR RGB. "
-        "Compare DPI after reconnecting, Bluetooth writes and timed undo.",
+        "Mouse profile saves, lighting and undo on Windows | PeriHub",
+        "See what Windows owners verified on a G305, G604, SCIMITAR RGB and G502 X PLUS: "
+        "DPI after reconnecting, Bluetooth writes, timed undo and lighting.",
     ),
     "g-hub-alternative.html": (
         "G HUB Alternative for Windows and Linux | PeriHub",
@@ -164,7 +164,10 @@ MEMORY_SEEN = {
     (3, 255): "G502 X Wireless",
     (4, 255): "G502 X",
     (5, 255): "G502 X PLUS",
+    (10, 255): "G502 X PLUS with newer firmware",
 }
+# Formats a tester saved to in part: still experimental in the table, with what was confirmed (mouse::support in mouse.rs).
+MEMORY_PARTLY = {(10, 255): "DPI and polling rate confirmed there with the cable"}
 
 
 # The press kit (press.html): its numbers come from the same tables as the device list, and its logo files from the app.
@@ -354,6 +357,7 @@ def field_reports_json_ld(rendered_html: str, description_text: str, rel: str, c
         "inLanguage": code,
         # Only the English publication date is documented (PR #448).
         **({"datePublished": "2026-12-22"} if code == "en" else {}),
+        "dateModified": "2026-12-26",
         "author": {"@type": "Organization", "name": "PeriHub", "url": BASE_URL},
         "publisher": {
             "@type": "Organization",
@@ -770,8 +774,8 @@ def model_title(m: dict) -> str:
 
 MEMORY_MODEL_DESCRIPTIONS = {
     "devices/logitech-g305.html": (
-        "Check G305 DPI and memory format via LIGHTSPEED. A Windows tester saved and restored DPI. "
-        "Check Linux USB access before changing settings."
+        "On one format-3 G305 over LIGHTSPEED, a Windows tester saved 850 DPI, kept it after reconnecting, "
+        "and restored 800 DPI. Check your format and Linux access."
     ),
     "devices/logitech-g502-x-plus.html": (
         "Save G502 X PLUS DPI over USB on Linux with a tested memory format. "
@@ -899,10 +903,20 @@ def setup_guide(m: dict, more: dict) -> str:
     if not guide or m["level"] not in ("supported", "by_memory_format"):
         return ""
     items = "".join(f"<li>{esc(step)}</li>" for step in guide["steps"])
+    ev = guide.get("evidence")
+    evidence = ""
+    if ev:
+        evidence = (
+            '\n      <div class="setup-proof">'
+            f'\n        <p class="setup-proof-title"><b>{esc(ev["title"])}</b></p>'
+            f'\n        <p>{esc(ev["text"])}</p>'
+            f'\n        <p class="setup-proof-meta"><a href="{esc(ev["link_href"])}">{esc(ev["link_text"])}</a> · <span class="small">{esc(ev["meta"])}</span></p>'
+            "\n      </div>"
+        )
     return (
         '    <section class="section" id="setup"><div class="wrap capabilities">\n'
         f'      <h2>{esc(guide["title"])}</h2>\n'
-        f'      <div><ol class="steps">{items}</ol>\n'
+        f'      <div><ol class="steps">{items}</ol>{evidence}\n'
         '      <a href="#get">Get PeriHub</a> · <a href="%%ROOT%%#devices">Check another device</a></div>\n'
         '    </div></section>'
     )
@@ -1332,9 +1346,15 @@ def memory_matrix(tested: list) -> str:
     for fmt in writable_formats():
         cells = []
         for size in (255, 256):
+            # Format 10 is written in 255-byte sectors only (writable_memory in mouse.rs).
+            if fmt == 10 and size != 255:
+                cells.append(f'<td class="ro" data-label="{size}-byte sectors"><span class="led ro" aria-hidden="true"></span>Read-only</td>')
+                continue
             seen = MEMORY_SEEN.get((fmt, size))
             note = f"<small>as on the {seen}</small>" if seen else ""
-            if (fmt, size) in done:
+            if (fmt, size) in MEMORY_PARTLY and (fmt, size) in done:
+                note = f"<small>as on the {seen}; {MEMORY_PARTLY[(fmt, size)]}</small>"
+            if (fmt, size) in done and (fmt, size) not in MEMORY_PARTLY:
                 cells.append(f'<td class="ok" data-label="{size}-byte sectors"><span class="led ok" aria-hidden="true"></span>Supported{note}</td>')
             else:
                 cells.append(f'<td class="test" data-label="{size}-byte sectors"><span class="led test" aria-hidden="true"></span>Experimental{note}</td>')
@@ -1398,6 +1418,7 @@ def onboard_guide(all_models: list, tested: list) -> dict:
         + (f" (the {MEMORY_SEEN[(f, s)]}'s, " if (f, s) in MEMORY_SEEN else " (")
         + f"{confirmed_by(i, login)})"
         for f, s, i, login in sorted(tested)
+        if (f, s) not in MEMORY_PARTLY
     ]
     return {
         "OB_COUNT": str(len(onboard)),

@@ -4,11 +4,12 @@
   upstream_ids.py SRC_DIR            Markdown list of the new ids (nothing when there are none)
   upstream_ids.py SRC_DIR --update   records every id found as looked at (tools/upstream-seen.json)
 
-SRC_DIR holds clones of libratbag, openrazer, rivalcfg and OpenRGB. Only facts are read from them:
-USB ids and device names. An id counts as new when it is neither in site/devices.json nor in
+SRC_DIR holds clones of libratbag, openrazer, rivalcfg, OpenRGB, ckb-next, OpenLinkHub and Solaar. Only facts are
+read from them: USB ids and device names. An id counts as new when it is neither in site/devices.json nor in
 tools/upstream-seen.json, which lists what was already looked at, supported or not.
 """
 
+import ast
 import json
 import re
 import subprocess
@@ -22,6 +23,9 @@ URLS = {
     "openrazer": "https://github.com/openrazer/openrazer",
     "rivalcfg": "https://github.com/flozz/rivalcfg",
     "OpenRGB": "https://gitlab.com/CalcProgrammer1/OpenRGB",
+    "ckb-next": "https://github.com/ckb-next/ckb-next",
+    "OpenLinkHub": "https://github.com/jurkovic-nikola/OpenLinkHub",
+    "Solaar": "https://github.com/pwr-Solaar/Solaar",
 }
 
 
@@ -198,7 +202,117 @@ def wrapped(text: str, path: Path, controllers: Path, literal):
 
 
 
-READERS = {"libratbag": libratbag, "openrazer": openrazer, "rivalcfg": rivalcfg, "OpenRGB": openrgb}
+# Corsair mousepads and headset stands in ckb-next: PeriHub is only for mice, keyboards and their receivers.
+CKB_NEXT_SKIP = frozenset({"P_POLARIS", "P_MM700", "P_ST100"})
+
+
+def ckb_next(root: Path):
+    """Corsair keyboard, mouse and receiver product ids from ckb-next's src/daemon/usb.h."""
+    header = root / "src/daemon/usb.h"
+    if not header.exists():
+        return
+    text = header.read_text(errors="replace")
+    vendor = re.search(r"#define\s+V_CORSAIR\s+0x([0-9a-fA-F]{4})\b", text)
+    vid = vendor.group(1) if vendor else "1b1c"
+    for define, pid in re.findall(r"^\s*#define\s+(P_\w+)\s+0x([0-9a-fA-F]{4})\b", text, re.M):
+        if define in CKB_NEXT_SKIP:
+            continue
+        name = "Corsair " + define.removeprefix("P_").replace("_", " ")
+        yield hexid(vid, pid), name, "usb.h"
+
+
+# Non-input Corsair devices in OpenLinkHub (coolers, hubs, PSUs, mousepads, headsets, SCUF controllers).
+OPENLINKHUB_SKIP_PREFIXES = (
+    "mm700", "mm800", "st100", "hs", "virtuoso", "void", "headset", "scuf", "psu", "xeneon", "nexus", "lt100",
+    "ln", "cc", "cpro", "cduo", "lsh", "elite", "hydro", "platinum", "cone", "xc7", "nautilus", "memory",
+)
+
+
+def openlinkhub(root: Path):
+    """Corsair mouse, keyboard and receiver product ids from OpenLinkHub's src/devices/devices.go.
+    Only interfaces 1 and 2 are read (coolers, hubs and PSUs are on interface 0; headsets and controllers on 3/4),
+    and mousepads/headsets/controllers are skipped so PeriHub stays within mice, keyboards and their receivers."""
+    src = root / "src/devices/devices.go"
+    if not src.exists():
+        return
+    text = src.read_text(errors="replace")
+    vendor = re.search(r"\bvendorId\s*=\s*uint16\((\d+)\)", text)
+    vid = f"{int(vendor.group(1)):04x}" if vendor else "1b1c"
+    table = re.search(r"var\s+deviceRegisterMap\s*=\s*map\[uint16\]Product\s*\{(.*?)\n\}", text, re.S)
+    if not table:
+        return
+    entry = re.compile(
+        r'^\s*(\d+)\s*:\s*\{\s*(\d+)\s*,\s*\d+\s*,\s*"([^"]+)"\s*,\s*(?:(\w+)\.Init|nil)\s*,\s*(?:(\w+)\.Init|nil)\s*\}',
+        re.M,
+    )
+    for pid_s, iface_s, name, pkg1, pkg2 in entry.findall(table.group(1)):
+        pid, iface = int(pid_s), int(iface_s)
+        pkg = pkg1 or pkg2 or ""
+        if pid == 0 or iface not in (1, 2):
+            continue
+        if pkg.lower().startswith(OPENLINKHUB_SKIP_PREFIXES):
+            continue
+        yield hexid(vid, f"{pid:04x}"), f"Corsair {name}", pkg or "devices.go"
+
+
+SOLAAR_RECEIVERS = {
+    "_bolt_receiver": "Logi Bolt Receiver",
+    "_unifying_receiver": "Logitech Unifying Receiver",
+    "_nano_receiver": "Logitech Nano Receiver",
+    "_nano_receiver_no_unpair": "Logitech Nano Receiver",
+    "_nano_receiver_max2": "Logitech Nano Receiver",
+    "_lightspeed_receiver": "Logitech LIGHTSPEED Receiver",
+    "_ex100_receiver": "Logitech EX100 Receiver",
+}
+
+
+def solaar(root: Path):
+    """Logitech USB, Bluetooth and wireless device ids from Solaar's descriptors.py and base_usb.py (parsed with
+    ast, never executed)."""
+    descriptors = root / "lib/logitech_receiver/descriptors.py"
+    if descriptors.exists():
+        tree = ast.parse(descriptors.read_text(errors="replace"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_D"):
+                continue
+            kwargs = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+            name_node = node.args[0] if node.args else kwargs.get("name")
+            name = name_node.value if isinstance(name_node, ast.Constant) and isinstance(name_node.value, str) else "Logitech device"
+            for key in ("usbid", "btid"):
+                val = kwargs.get(key)
+                if isinstance(val, ast.Constant) and isinstance(val.value, int) and 0 < val.value <= 0xFFFF:
+                    yield hexid("046d", f"{val.value:04x}"), name, "descriptors.py"
+            wpid = kwargs.get("wpid")
+            wpids = []
+            if isinstance(wpid, ast.Constant) and isinstance(wpid.value, str):
+                wpids = [wpid.value]
+            elif isinstance(wpid, (ast.Tuple, ast.List)):
+                wpids = [e.value for e in wpid.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+            for w in wpids:
+                if re.fullmatch(r"[0-9a-fA-F]{4}", w):
+                    yield hexid("046d", w), name, "descriptors.py"
+
+    base_usb = root / "lib/logitech_receiver/base_usb.py"
+    if base_usb.exists():
+        tree = ast.parse(base_usb.read_text(errors="replace"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in SOLAAR_RECEIVERS):
+                continue
+            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, int):
+                pid = node.args[0].value
+                if 0 < pid <= 0xFFFF:
+                    yield hexid("046d", f"{pid:04x}"), SOLAAR_RECEIVERS[node.func.id], "base_usb.py"
+
+
+READERS = {
+    "libratbag": libratbag,
+    "openrazer": openrazer,
+    "rivalcfg": rivalcfg,
+    "OpenRGB": openrgb,
+    "ckb-next": ckb_next,
+    "OpenLinkHub": openlinkhub,
+    "Solaar": solaar,
+}
 
 
 def commit(path: Path) -> str:

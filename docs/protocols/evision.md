@@ -327,6 +327,15 @@ The key table is 128 entries read in seven requests from `c0` (the answers are i
 - The firmware version is not in the answers; OpenEVision says it is the USB device version (`bcdDevice`), which is
   not a command, so PeriHub does not read it from the keyboard.
 
+A second `320f:5000` keyboard (model name not stated in the report), on Windows with PeriHub 0.18.1 (issue #520,
+`crates/perihub-core/tests/fixtures/transcripts/evision-rgb-keyboard-320f-5000.json`): it answered the lighting header,
+the key table and all 126 LEDs of the colours per key (command `10`). Header `0a 05 00 ff 00 80 00 ff`: mode 10
+(Starlight fast), brightness 5 (100 %), speed 0 (fastest), direction 255 (as the keyboard set it), random colour 0
+(off), colour `#8000ff`. Its 128-entry key table matches the GMMK TKL (`320f:5064`, issue #218) byte for byte except
+entry 93, which is `02 02 65` (Application) instead of `02 02 11` (106 keys, 7 modifiers, 4 media, 1 Fn, 2× `02 00 00`,
+and `d0 a2 01` to `d0 a2 08`). The tester confirmed the name and brightness (100 %), and the brightness save test
+(100 % to 75 %, session lighting header write) passed `write_roundtrip`, `restored` and `undo_restored`.
+
 A Glorious GMMK TKL (GMMK-TKL-RGB), `320f:5064`, on Windows with PeriHub 0.11.0 and 0.11.1 (issue #218): it answers
 the reads as documented (lighting header, key table, and all 126 LEDs of the colours per key via command `10`), and
 with 0.11.1 the tester confirmed that writing the lighting header, colours per key and key remaps all answer `status 00`,

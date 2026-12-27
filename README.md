@@ -19,12 +19,12 @@
 
 <p align="center">
   <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.18.1/PeriHub_0.18.1_x64-setup.exe">Windows installer</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a> ·
   <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.18.1/PeriHub_0.18.1_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.18.1/PeriHub-0.18.1-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.18.1/PeriHub_0.18.1_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.18.1/PeriHub_0.18.1_amd64.AppImage">AppImage</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.deb">.deb</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub-0.19.0-1.x86_64.rpm">.rpm</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x86_64.flatpak">Flatpak</a> ·
+  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.AppImage">AppImage</a> ·
   <a href="#linux">Arch</a> ·
   <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
 </p>
@@ -44,10 +44,12 @@
 PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->19<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->22<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
+
+**Compatibility below follows the current development branch.** Some support and features listed here are not yet in the latest stable download; check the [Unreleased changes](CHANGELOG.md#unreleased) and your installed version's release notes.
 
 | Device | Windows | Linux | What works |
 |---|---|---|---|
@@ -60,6 +62,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | **Razer Naga Trinity** mouse | ✅ ([#163](https://github.com/hex-dump/perihub/issues/163)) | Not yet | DPI and polling rate, confirmed by a user on a real mouse |
 | **Logitech G213 Prodigy keyboard** | ✅ ([#232](https://github.com/hex-dump/perihub/issues/232)) | Not opened | Lighting changes sent to the keyboard; no onboard save |
 | **Corsair SCIMITAR ELITE WIRELESS SE mouse (receiver)** | ✅ ([#239](https://github.com/hex-dump/perihub/issues/239)) | Not yet | Reads and session lighting; returning to hardware lighting confirmed |
+| **EVision 320f:5000 keyboard** | ✅ ([#520](https://github.com/hex-dump/perihub/issues/520)) | Not opened | Reads and brightness save test (100 % to 75 %, read-back, restore and timed undo); model name not stated |
 | **EVision 320f:5064 (Glorious GMMK TKL RGB) keyboard** | ✅ ([#218](https://github.com/hex-dump/perihub/issues/218)) | Not opened | Lighting and key remaps; verified ANSI LED map for this board, not every board sharing the ID |
 | **Razer DeathAdder Chroma mouse** | ✅ ([#285](https://github.com/hex-dump/perihub/issues/285)) | Not yet | DPI write/read-back, restoration and timed undo; polling and brightness reads |
 | **Razer DeathAdder V3 Pro (wired, 1532:00b6)** | ✅ ([#299](https://github.com/hex-dump/perihub/issues/299)) | Not yet | DPI write/read-back, restoration and timed undo; polling and battery reads |
@@ -68,7 +71,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | **Razer DeathAdder Essential (2021) mouse** | ✅ ([#323](https://github.com/hex-dump/perihub/issues/323)) | Not yet | DPI write/read-back, restoration and timed undo |
 | **Razer DeathAdder V3 Pro (wireless, 1532:00b7)** | ✅ ([#327](https://github.com/hex-dump/perihub/issues/327)) | Not yet | DPI write/read-back, restoration and timed undo through its own dongle |
 
-¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which PeriHub cannot write yet. Support depends on the format the mouse reports.
+¹ A G502 X Wireless was read on Linux ([#125](https://github.com/hex-dump/perihub/issues/125)), but its newer firmware reported profile format 10, which nobody has saved to on this model yet: experimental with the USB cable, read-only through the receiver. Support depends on the format the mouse reports.
 
 **Additional Logitech hardware confirmations (support still depends on the memory format/connection):**
 
@@ -79,15 +82,15 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | G604, Bluetooth | Windows ([#43](https://github.com/hex-dump/perihub/issues/43)) | Profile saves confirmed, wireless save safeguards remain; profile enable/disable untested |
 | G203 LIGHTSYNC (046d:c092), USB cable | Linux ([#326](https://github.com/hex-dump/perihub/issues/326)) | DPI save persisted after reconnect, restoration passed; timed undo not tested |
 
-The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
+The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested.
 
-In all, PeriHub recognizes <!-- generated: count all -->419<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->19<!-- end generated --> brands. On <!-- generated: count experimental -->296<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count all -->419<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->19<!-- end generated --> brands. On <!-- generated: count experimental -->296<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->409<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->287<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->420<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->19<!-- end generated --> brands. On <!-- generated: count experimental -->294<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count all -->420<!-- end generated --> mice, keyboards and receivers from <!-- generated: brands all -->19<!-- end generated --> brands. On <!-- generated: count experimental -->294<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://hex-dump.github.io/perihub/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -134,6 +137,7 @@ Which device should come next? Vote for yours, or add it, in [this discussion](h
 - ❓ [FAQ](#faq)
 - ⚠️ [Known limitations](#known-limitations)
 - 🤝 [Help and contributing](#help-and-contributing)
+- [Support PeriHub](#support-the-project)
 - 📜 [Credits and license](#credits-and-license)
 
 ## Quick start
@@ -158,9 +162,9 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Logitech G600** | 🧪 Read; DPI, polling rate and lighting of the profile in use can be saved at your own risk |
 | **Logitech G500s, G700s** with a cable, whose software Logitech no longer offers | 🧪 Read the profile in use; the DPI in use can be changed, not saved; their memory is never written |
 | **Logitech G9, G9x, G500, G700** with a cable | 👁 Profile in use, DPI, polling rate and buttons |
-| <!-- generated: count Corsair:mouse:experimental -->25<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard:experimental -->24<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk. |
-| <!-- generated: count razer:experimental -->98<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and experimental receiver variants of the Viper V3 Pro and Pro SE, DeathAdder V3 Pro and DeathAdder V3 HyperSpeed | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->51<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->38<!-- end generated --> of them one colour can be sent without saving it |
-| <!-- generated: count razer-keyboard -->70<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V3 and V4 families, Huntsman, Ornata V3, Cynosa V2 (<!-- generated: count razer-keyboard:experimental -->43<!-- end generated --> models, facts from OpenRazer): also change the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only the V4 Mini HyperSpeed for now, the others on Windows |
+| <!-- generated: count Corsair:mouse:experimental -->25<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard:experimental -->24<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk; newer Bragi mice also offer experimental DPI (except models where sources disagree) and USB-cable polling rate changes. |
+| <!-- generated: count razer:experimental -->97<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and experimental receiver variants of the Viper V3 Pro and Pro SE, DeathAdder V3 Pro and DeathAdder V3 HyperSpeed | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->51<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->38<!-- end generated --> of them one colour can be sent without saving it |
+| <!-- generated: count razer-keyboard -->70<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V3 and V4 families, Huntsman, Ornata V3, Cynosa V2 (<!-- generated: count razer-keyboard:experimental -->42<!-- end generated --> models, facts from OpenRazer): also change the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only the V4 Mini HyperSpeed for now, the others on Windows |
 | <!-- generated: count steelseries-mice:experimental -->32<!-- end generated --> more **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu) | 🧪 They cannot report their settings: DPI, polling rate, colours and effects are sent one at a time, never saved to the mouse |
 | <!-- generated: count steelseries-apex:experimental -->4<!-- end generated --> **SteelSeries Apex 7, Apex 7 TKL and Apex 5** keyboards | 🧪 Firmware and brightness read, the brightness can be changed at your own risk; one colour for the whole keyboard or for a group of keys, back to the keyboard's own lighting, and the display, sent one at a time and not saved |
 | <!-- generated: count asus -->33<!-- end generated --> **ASUS ROG and TUF mice** (Chakram, Gladius II, Keris, Spatha X, Strix Impact, TUF Gaming M3…) | 🧪 Read; DPI, polling rate, button response, angle snapping and lighting can be changed at your own risk |
@@ -170,10 +174,10 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | **Lamzu Atlantis** on its USB cable | 👁 Read-only |
 | <!-- generated: count coolermaster -->4<!-- end generated --> **Cooler Master mice** (MM530, MM711, MM720, MM730) | 🧪 Lighting only: colour, brightness and mode can be saved at your own risk |
 | **EVGA X12, X20** with a cable | 🧪 Lighting only: on the X12 colour, brightness and off can be saved at your own risk; the X20 is read-only |
-| **EVision keyboards** (<!-- generated: count EVision -->18<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b` and `320f:5000` (a Redragon K580) the lighting, colours per key and key assignments can be changed at your own risk; `320f:5064` is confirmed by a tester, and the other ids are read-only. Not opened on Linux (the interface also carries what is typed) |
+| **EVision keyboards** (<!-- generated: count EVision -->18<!-- end generated --> ids on an EVision controller, such as the Surmen V400 `320f:505b`) | 🧪 On Windows: the lighting in use and the key table are read, and on `320f:505b` the lighting, colours per key and key assignments can be changed at your own risk; `320f:5000` and `320f:5064` are confirmed by testers, and the other ids are read-only. Not opened on Linux (the interface also carries what is typed) |
 | **Redragon K708 Pro** (an EVision controller), on its cable or 2.4 GHz dongle | 👁 On Windows: the lighting in use (mode, brightness, speed, colour). Not opened on Linux |
 | **Mice behind the SinoWealth receiver** `258a:002f`, which several brands share | 👁 On Windows: the identifier of the mouse, its connection and battery; on the Redragon M690 PRO and the Cosmic Byte Kilonova 3335IC also the DPI levels. Not opened on Linux (the interface also carries a keyboard) |
-| **SinoWealth keyboards** (`258a:013b`, an id shared by the AJAZZ AK820, T-Dagger Bora Lite, NK68 and others) | 👁 On Windows: lighting effect number, speed and brightness |
+| **SinoWealth keyboards** (`258a:013b`, `258a:010c`, ids shared by the AJAZZ AK820, T-Dagger Bora Lite, NK68, AULA F75/F99/F87 Pro, Kreo Swarm, LEOBOG Hi75C Pro, Redragon K686 Eisa Pro and others) | 👁 On Windows: lighting effect number, speed and brightness (`013b`); model identification (`010c`). Not opened on Linux |
 | **Roccat Kone Pure, Kone XTD, Kone EMP** | 👁 Profile in use, DPI levels and polling rate |
 | **MCHOSE receiver** `3837:100b` (A7 V2 Ultra+) | 👁 On Windows: which mouse is behind it and the firmware versions; its settings are not shown yet |
 | **Attack Shark X11**, on its cable and through its receiver | 🧪 On Windows: read; DPI, lighting, debounce, angle snapping and ripple control, and the polling rate through the receiver, can be saved at your own risk |
@@ -218,7 +222,7 @@ Not on the list? Open a [device request](https://github.com/hex-dump/perihub/iss
 
 ### Everything else
 
-- **App profiles**: while a game or an app is in focus, PeriHub can switch the keyboard lighting and the mouse profile, and switch back afterwards. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME (Wayland and X11; GNOME 45 or newer, through a small GNOME Shell extension that the App profiles page helps you install). PeriHub only reads the app's identifier (the executable name or window class), never window titles or contents.
+- **App profiles**: while a game or an app is in focus, PeriHub can switch the keyboard lighting and the mouse profile, and switch back afterwards. On Windows, and on Linux on Hyprland, KDE Plasma and GNOME (Wayland and X11; GNOME 45 or newer, through a small GNOME Shell extension that the App profiles page helps you install). PeriHub only reads the app's identifier (the executable name or window class), never window titles or contents. To list what you can choose, it reads the launchers' own files and, on Windows, the Start menu and the games Windows has recognized; the list stays on your computer, and only the apps you choose are saved.
 - **Backups**: before saving a Logitech onboard profile, PeriHub backs it up, and **Backups…** puts it back.
 - **Updates in one click** on Windows, signed, and only when you choose.
 
@@ -243,23 +247,24 @@ What decides how PeriHub saves a Logitech mouse's profiles is the format of its 
 
 - **A format tested on a real mouse** (format 2 in 256-byte sectors, from the G502 HERO; format 3 in 255-byte sectors, from the G502 X Wireless; format 4 in 255-byte sectors, from the wired G502 X; format 5 in 255-byte sectors, from the G502 X PLUS): the mouse is supported, whatever the model.
 - **A format PeriHub can write but nobody has tried yet** (format 1 to 5 in other 255- or 256-byte sector sizes): the mouse page says so, and you can save at your own risk with the USB cable. Before your first save to that mouse PeriHub asks you to tick the **No warranty** box below. Each save is undone after 15 seconds unless you keep it.
-- **Any other format** (6 and newer): read-only.
+- **Format 10 in 255-byte sectors** (a G502 X PLUS or G502 X Wireless with newer firmware): saved with the USB cable only, with the same **No warranty** box and undo. A tester saved DPI levels, the polling rate, buttons, G-Shift, single-sector macros and lighting to a G502 X PLUS and they stayed ([issue #490](https://github.com/hex-dump/perihub/issues/490)); multi-sector macros, the profile list and the G502 X Wireless have no report yet. Through a receiver it is read-only.
+- **Any other format** (6, 7 and others): read-only.
 - **Through a receiver**, as G HUB does: with a tested format PeriHub saves over the radio. It is supported on the models a tester saved to that way: the G502 LIGHTSPEED on a POWERPLAY mat ([issue #28](https://github.com/hex-dump/perihub/issues/28)), the G Pro X Superlight ([#350](https://github.com/hex-dump/perihub/issues/350)), the G502 X Wireless ([#385](https://github.com/hex-dump/perihub/issues/385)) and the G305 ([#363](https://github.com/hex-dump/perihub/issues/363)). On other models it is experimental. On all of them it asks for the **No warranty** box before the first save through the receiver, undoes each save after 15 seconds unless you keep it, and does not save below 15% battery. With any other format it only reads.
 - **Over Bluetooth** (the G604 so far, [issue #43](https://github.com/hex-dump/perihub/issues/43)): with a tested format PeriHub switches profiles and DPI levels and saves as an experimental feature, as through a receiver, and a tester confirmed it on a G604: the **No warranty** box before the first save, a backup, every sector read back, each save undone after 15 seconds unless you keep it, no save below 15% battery. Bluetooth caps the mouse at about 133 Hz whatever polling rate the profile holds; the saved rate is used through the receiver. With any other format, and from the command line, it only reads.
 
-One test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
+Format 10 apart, one test report is enough to make a format tested for every mouse that uses it: see [Help test your device](#help-test-your-device).
 
 > [!CAUTION]
 > **No warranty.** Experimental features have never been tried on your device. PeriHub is provided "as is", without any warranty, as its [license](LICENSE) says. If you use one, you do so at your own risk: the author of PeriHub is not responsible for any damage, malfunction or loss. PeriHub asks you to confirm this before each one is turned on, and before the first save to a mouse whose memory format is untested.
 
-| | Logitech mice with an untested memory format | Corsair devices: **Try experimental lighting…** |
+| | Logitech mice with an untested memory format | Corsair Bragi devices (experimental) |
 |---|---|---|
-| What you can change | Profiles: DPI, polling rate, buttons, lighting, macros | One colour on every LED or key, for this session |
-| When it is offered | USB cable, and a memory format PeriHub can write (profile format 1 to 5, 255- or 256-byte sectors) | Always, except while iCUE, OpenRGB, ckb-next or OpenLinkHub runs |
-| What stays off | Enabling or disabling profiles, creating the profile list of a mouse nothing was saved to, saving an untested format through a receiver | Everything else: DPI, polling rate, buttons, the device's memory |
-| Safety net | Only values the mouse accepts; a backup before every save; every write read back | Only the commands lighting needs; nothing is saved in the device |
-| If something looks wrong | Each save is undone after 15 seconds unless you keep it, also after PeriHub closed or the mouse was unplugged | The device gets its own settings back after 15 seconds unless you keep it, when you quit PeriHub, and as soon as anything fails |
-| Turn it off | Nothing to turn off: just don't save | On the device page, or **Turn off experimental lighting** in the tray menu |
+| What you can change | Profiles: DPI, polling rate, buttons, lighting, macros | One colour on every LED or key for this session; on Bragi mice, experimental DPI and USB-cable polling rate |
+| When it is offered | USB cable, and a memory format PeriHub can write (profile format 1 to 5, 255- or 256-byte sectors, or 10, 255-byte sectors) | Always, except while iCUE, OpenRGB, ckb-next or OpenLinkHub runs (polling rate on the USB cable only, never through a wireless receiver) |
+| What stays off | Enabling or disabling profiles, creating the profile list of a mouse nothing was saved to, saving an untested format through a receiver | Buttons, onboard profiles, polling rate through wireless receivers (and M75 AIR WIRELESS), DPI on models where sources disagree (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS), and non-Bragi SABRE V2 PRO settings |
+| Safety net | Only values the mouse accepts; a backup before every save; every write read back | Only the commands each change needs; DPI and polling rate are backed up to disk and read back immediately without switching to software mode |
+| If something looks wrong | Each save is undone after 15 seconds unless you keep it, also after PeriHub closed or the mouse was unplugged | Each change is undone after 15 seconds unless you keep it (lighting returns to hardware mode; DPI and polling rate restore the backup, including after quit or reconnect), and lighting stops on any error |
+| Turn it off | Nothing to turn off: just don't save | Turn off lighting on the device page, or **Turn off experimental lighting** in the tray menu |
 
 ### Mice and keyboards of other brands
 
@@ -432,11 +437,11 @@ PeriHub is not on Flathub, so the Flatpak does not update by itself: PeriHub tel
 
 #### USB permissions
 
-The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.18.1: if you have another version, change the version in the address), and again after an update that adds devices:
+The `.deb`, `.rpm` and `perihub-bin` packages install a udev rule that lets PeriHub open the devices. With the **AppImage** or the **Flatpak**, if PeriHub shows "permission denied", install it by hand (this is the rule of release 0.19.0: if you have another version, change the version in the address), and again after an update that adds devices:
 
 ```sh
 sudo curl -o /etc/udev/rules.d/70-perihub.rules \
-  https://raw.githubusercontent.com/hex-dump/perihub/v0.18.1/packaging/linux/70-perihub.rules
+  https://raw.githubusercontent.com/hex-dump/perihub/v0.19.0/packaging/linux/70-perihub.rules
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
@@ -586,7 +591,7 @@ The interface is in English. More languages are planned.
 
 ### Support the project
 
-PeriHub is free. If it spared you an official app and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/hexdump1). It is entirely optional and unlocks nothing: it helps buy new devices to add. Testing PeriHub on your hardware helps just as much.
+I use Claude Code to develop PeriHub. My subscription costs €23 a month. If PeriHub helped you, you can [contribute once or monthly from €1](https://buymeacoffee.com/hexdump1) toward that renewal. Every feature stays free. You can also help by [testing a device you own](https://perihub.eu/help-test.html).
 
 ### Thank you
 

@@ -1,5 +1,5 @@
 // Where the keys of a keyboard are, in key units (1 = the width of a letter key), for every size PeriHub draws
-// (60%, 65%, 75%, TKL, full size) and every shape (ANSI, ISO, JIS, ABNT2, and ANSI + ISO: ISO's Enter with ANSI's left Shift). Rows are built from the standard
+// (60%, 65%, 75%, TKL, 96%, full size) and every shape (ANSI, ISO, JIS, ABNT2, and ANSI + ISO: ISO's Enter with ANSI's left Shift). Rows are built from the standard
 // physical layouts; the Apex 3 TKL keeps its own drawing (keys.ts), which has no Print Screen, Scroll Lock and
 // Pause and has a SteelSeries key in its bottom row.
 import type { Physical } from "./api";
@@ -99,9 +99,10 @@ function navigation(top: number): KeyCap[] {
   ];
 }
 
-/** The keypad, from row `top`, at x = 18.5. ABNT2 splits its Plus key and adds the keypad comma under it. */
-function keypad(top: number, physical: Physical): KeyCap[] {
-  const x = 18.5;
+/** The keypad, from row `top`, at `x`. ABNT2 splits its Plus key and adds the keypad comma under it. A 96% has it
+ * against the typing block, its 0 one unit wide beside the arrows. */
+function keypad(top: number, physical: Physical, x = 18.5): KeyCap[] {
+  const tight = x < 18.5;
   const abnt = physical === "abnt";
   return [
     ...row(top, [0x53, 0x54, 0x55, 0x56], x),
@@ -111,7 +112,7 @@ function keypad(top: number, physical: Physical): KeyCap[] {
     ...row(top + 2, [0x5c, 0x5d, 0x5e], x),
     ...row(top + 3, [0x59, 0x5a, 0x5b], x),
     { usage: 0x58, x: x + 3, y: top + 3, w: 1, h: 2 },
-    ...row(top + 4, [[0x62, 2], 0x63], x),
+    ...(tight ? row(top + 4, [0x62, 0x63], x + 1) : row(top + 4, [[0x62, 2], 0x63], x)),
   ];
 }
 
@@ -151,6 +152,14 @@ function standardBoard(size: FormFactor, physical: Physical): KeyCap[] {
         ...row(3.25, [PGDN], 15),
         ...row(4.25, [UP, END], 14),
         ...row(5.25, [LEFT, DOWN, RIGHT], 13),
+      ];
+    case "96":
+      return [
+        ...row(0, [0x29, F(1), F(2), F(3), F(4), F(5), F(6), F(7), F(8), F(9), F(10), F(11), F(12), 0x46, DEL, HOME, END, PGUP, PGDN]),
+        ...typingBlock(physical, 1.25, { compact: true, escFirst: false, bottomWidth: 13, fnRow: false }),
+        ...row(4.25, [UP], 14),
+        ...row(5.25, [LEFT, DOWN, RIGHT], 13),
+        ...keypad(1.25, physical, 15),
       ];
     case "tkl":
     case "100":

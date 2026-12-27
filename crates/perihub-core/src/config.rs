@@ -92,6 +92,29 @@ impl Default for GameLightingConfig {
     }
 }
 
+/// The kinds of device PeriHub is used with. Nothing is set on one that is off, and no page lists it; what was
+/// saved for it stays. (A receiver shared with a kind that is on is still opened.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DeviceUses {
+    pub mouse: bool,
+    pub keyboard: bool,
+}
+
+impl Default for DeviceUses {
+    fn default() -> Self {
+        Self { mouse: true, keyboard: true }
+    }
+}
+
+impl DeviceUses {
+    /// Whether a Logitech device of this kind is used (see `HidppDevice::device_type`). As in the interface, one that
+    /// is not a keyboard or a numpad goes with the mice.
+    pub fn logitech(self, kind: Option<u8>) -> bool {
+        if matches!(kind, Some(0 | 2)) { self.keyboard } else { self.mouse }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -134,6 +157,8 @@ pub struct AppConfig {
     /// Read-only mode: nothing that changes a device is sent to it (see [`crate::writes`]). The
     /// app and the command line both follow it.
     pub read_only: bool,
+    /// Whether PeriHub is used with mice, keyboards or both.
+    pub uses: DeviceUses,
     /// Notifications about the battery of wireless devices.
     pub battery: crate::battery::BatteryAlerts,
     /// PeriHub already said, the first time the window was closed, that it keeps running in the tray.
@@ -165,6 +190,7 @@ impl Default for AppConfig {
             led_map_choices: std::collections::HashMap::new(),
             user_led_maps: Vec::new(),
             read_only: false,
+            uses: DeviceUses::default(),
             battery: Default::default(),
             close_hint_shown: false,
             update_notified: None,
@@ -515,6 +541,16 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    #[test]
+    fn mice_and_keyboards_are_used_unless_the_settings_turn_them_off() {
+        let old: AppConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.uses, DeviceUses { mouse: true, keyboard: true });
+        let config: AppConfig = serde_json::from_str(r#"{"uses":{"keyboard":false}}"#).unwrap();
+        assert_eq!(config.uses, DeviceUses { mouse: true, keyboard: false });
+        let kinds = [Some(0), Some(2), Some(3), Some(5), None];
+        assert_eq!(kinds.map(|kind| config.uses.logitech(kind)), [false, false, true, true, true]);
     }
 
     #[test]

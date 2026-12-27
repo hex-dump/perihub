@@ -125,7 +125,7 @@ const FAMILY_PROTECTIONS: Record<Family, Protection[]> = {
 export type Change =
   | { family: "logitech-memory"; productId: number; profile: number; level: number; experimental: boolean }
   | { family: "g300"; profile: number; level: number }
-  | { family: "peripheral"; key: string; setting: "dpi" | "brightness"; index: number; save: boolean; light: string }
+  | { family: "peripheral"; key: string; setting: "dpi" | "brightness" | "polling"; index: number; save: boolean; light: string }
   | { family: "logitech-receiver"; receiverId: number; slot: number; savedDpi: number | null }
   | { family: "corsair"; productId: number }
   | { family: "keyboard-lighting"; key: string };
@@ -179,6 +179,7 @@ export function nextDpi(from: number, dpi: Dpi): number | null {
     return dpi.list[at + 1] ?? dpi.list[at - 1] ?? null;
   }
   if (dpi.step <= 0) return null;
+  if (from < dpi.min || from > dpi.max || (from - dpi.min) % dpi.step !== 0) return null;
   if (from + dpi.step <= dpi.max) return from + dpi.step;
   return from - dpi.step >= dpi.min ? from - dpi.step : null;
 }
@@ -188,6 +189,13 @@ function nextPercent(from: number, step: number): number | null {
   if (step <= 0) return null;
   if (from + step <= 100) return from + step;
   return from - step >= 0 ? from - step : null;
+}
+
+/** The next polling rate in the device's list (up, or down at the top). */
+function nextRate(from: number, rates: number[]): number | null {
+  const at = rates.indexOf(from);
+  if (at < 0) return null;
+  return rates[at + 1] ?? rates[at - 1] ?? null;
 }
 
 const G300_DPI = { min: 250, max: 2500, step: 250, list: [] };
@@ -276,7 +284,11 @@ function lightingPlan(info: PeripheralInfo): PlanResult | null {
   const colour = info.blind.find((b) => b.id === k.colour && b.kind.type === "color");
   if (!colour) return { none: WHY.noValue };
   const back = lightingBack(info, k);
+  const takesOver = !!info.takes_over;
   const way: Protection = back.replug ? "backReplug" : !back.own ? "backResend" : back.resend.length ? "backOwnResend" : "backOwn";
+  const protections: Protection[] = [...FAMILY_PROTECTIONS["keyboard-lighting"]];
+  if (takesOver) protections.push("giveBack", "otherPrograms");
+  protections.push(way);
   return {
     plan: {
       family: "keyboard-lighting",
@@ -284,11 +296,12 @@ function lightingPlan(info: PeripheralInfo): PlanResult | null {
       from: "",
       to: colour.last?.value === TEST_COLOUR ? OTHER_TEST_COLOUR : TEST_COLOUR,
       next: () => null,
-      // The keyboard forgets it when unplugged: nothing to check after unplugging, and no undo of PeriHub's own.
+      // The keyboard forgets it when unplugged: nothing to check after unplugging. A keyboard PeriHub takes over
+      // gives itself back after 20 seconds unless kept (only checked when it started on its own lighting).
       persists: null,
-      undo: false,
+      undo: takesOver && !back.resend.length,
       visual: true,
-      protections: [...FAMILY_PROTECTIONS["keyboard-lighting"], way],
+      protections,
     },
   };
 }
@@ -380,8 +393,9 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
   const levels = info.settings.dpi_levels;
   if (info.kind === "mouse" && dpi && levels.length) {
     const index = Math.min(Math.max((info.active_dpi ?? 1) - 1, 0), levels.length - 1);
+    const off = (d: number) => d < dpi.min || d > dpi.max || (dpi.step > 0 && (d - dpi.min) % dpi.step !== 0);
     const next = (v: number) => nextDpi(v, { ...dpi, list: [] });
-    const to = next(levels[index]);
+    const to = levels.some(off) ? null : next(levels[index]);
     if (to !== null) return plan({ ...base, setting: "dpi", index, light: "" }, levels[index], to, next);
   }
   const index = info.settings.leds.findIndex((l, i) => l.brightness !== null && (info.limits.leds[i]?.brightness_step ?? 0) > 0);
@@ -391,6 +405,13 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
     const next = (v: number) => nextPercent(v, step);
     const to = next(from);
     if (to !== null) return plan({ ...base, setting: "brightness", index, light: info.limits.leds[index].name }, from, to, next);
+  }
+  const rates = info.limits.polling_hz;
+  if (info.settings.polling_hz !== null && rates.length > 1) {
+    const from = info.settings.polling_hz;
+    const next = (v: number) => nextRate(v, rates);
+    const to = next(from);
+    if (to !== null) return plan({ ...base, setting: "polling", index: 0, light: "" }, from, to, next);
   }
   return { none: WHY.noValue };
 }
@@ -480,7 +501,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
       return tg.info.editable ? { save: true, replug: true, undo: true } : none;
     case "peripheral": {
       const i = tg.info;
-      if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: false };
+      if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: !!i.takes_over };
       return i.editable && !i.problem && i.readable ? { save: true, replug: i.can_save, undo: true } : none;
     }
     case "logitech": {
@@ -504,7 +525,9 @@ export function changeText(plan: Pick<SaveTestPlan, "change">): string {
     case "peripheral":
       return c.setting === "dpi"
         ? t("settings.wizard.save.what.dpiLevel", { level: c.index + 1 })
-        : t("settings.wizard.save.what.brightness", { light: c.light });
+        : c.setting === "brightness"
+          ? t("settings.wizard.save.what.brightness", { light: c.light })
+          : t("settings.wizard.save.what.polling");
     case "logitech-receiver":
       return t("settings.wizard.save.what.dpi");
     case "corsair":
@@ -513,10 +536,14 @@ export function changeText(plan: Pick<SaveTestPlan, "change">): string {
   }
 }
 
-/** A value as the tester sees it: "1600 DPI", "40 %", or the colour's name. */
+/** A value as the tester sees it: "1600 DPI", "40 %", "1000 Hz", or the colour's name. */
 export function valueText(plan: Pick<SaveTestPlan, "change" | "visual">, value: number | string): string {
   if (plan.visual) return colorName(String(value));
-  return plan.change.family === "peripheral" && plan.change.setting === "brightness" ? value + " %" : value + " DPI";
+  if (plan.change.family === "peripheral") {
+    if (plan.change.setting === "brightness") return value + " %";
+    if (plan.change.setting === "polling") return value + " Hz";
+  }
+  return value + " DPI";
 }
 
 // ---- Running it ----
@@ -562,7 +589,8 @@ export interface TestStep {
 export type Waiting =
   | null
   | { kind: "unplug" }
-  | { kind: "plug" }
+  /** `cable`: the mouse is back already, but on a connection PeriHub only reads it on (its receiver). */
+  | { kind: "plug"; cable?: boolean }
   | { kind: "undo"; seconds: number }
   | { kind: "ask"; question: "colour" | "back" };
 
@@ -586,6 +614,8 @@ export interface SaveTestResult {
   checks: Record<CheckId, CheckResult>;
   /** The lines of the report, in English. */
   lines: string[];
+  /** The device still holds the test's value: PeriHub puts the old one back once its USB cable is connected. */
+  waitsForCable: boolean;
 }
 
 /** How often the status is asked while the tester unplugs the device, and how long the test waits for each half. */
@@ -619,6 +649,8 @@ interface Device {
   /** Puts the last backup back, when the undo did not come by itself. */
   undoNow(): Promise<void>;
   present(status: DeviceStatus): boolean;
+  /** It is there, but on a connection PeriHub only reads it on: not `present` for the test, which has a value to put back. */
+  readHere?(status: DeviceStatus): boolean;
   /** For lighting that cannot be read back: how it goes back, once the test has sent its colour. */
   wayBack?(): LightingBack | null;
 }
@@ -650,7 +682,10 @@ function device(c: Change, io: WriteTestApi): Device {
         undoNow: async () => {
           await io.undoLastWrite();
         },
-        present: (s) => s.mouse?.product_id === c.productId,
+        // Unplugged from its cable, a mouse whose receiver is connected too comes back through it at once. Where PeriHub
+        // only reads it there (memory format 10, #490) the old value cannot go back: the test waits for the cable.
+        present: (s) => s.mouse?.product_id === c.productId && s.mouse.writable,
+        readHere: (s) => s.mouse?.product_id === c.productId && !s.mouse.writable && s.mouse.writable_format,
       };
     }
     case "g300": {
@@ -687,12 +722,17 @@ function device(c: Change, io: WriteTestApi): Device {
     }
     case "peripheral": {
       const valueOf = (info: PeripheralInfo) =>
-        c.setting === "dpi" ? info.settings.dpi_levels[c.index] : (info.settings.leds[c.index]?.brightness ?? NaN);
+        c.setting === "dpi"
+          ? info.settings.dpi_levels[c.index]
+          : c.setting === "brightness"
+            ? (info.settings.leds[c.index]?.brightness ?? NaN)
+            : (info.settings.polling_hz ?? NaN);
       const write = async (v: number | string) => {
         const info = await io.peripheralInfo(c.key);
         const wanted = clone(info.settings);
         if (c.setting === "dpi") wanted.dpi_levels[c.index] = Number(v);
-        else wanted.leds[c.index].brightness = Number(v);
+        else if (c.setting === "brightness") wanted.leds[c.index].brightness = Number(v);
+        else wanted.polling_hz = Number(v);
         await io.peripheralChange(c.key, wanted, c.save, info.active_profile);
       };
       return {
@@ -744,7 +784,7 @@ function device(c: Change, io: WriteTestApi): Device {
       };
       let back: LightingBack | null = null;
       return {
-        read: async () => "",
+        read: async () => ((await io.status()).peripherals.find((p) => p.key === c.key)?.taken_over ? "on" : ""),
         write: async (v) => {
           // What goes back is what PeriHub had sent when the test began, as the page shows it, before its colour.
           if (!back) {
@@ -759,8 +799,13 @@ function device(c: Change, io: WriteTestApi): Device {
           if (!back || back.replug) return;
           for (const [id, value] of back.own ? [back.own, ...back.resend] : back.resend) await send(id, value);
         },
-        keep: async () => {},
-        undoNow: async () => {},
+        keep: async () => {
+          const info = (await io.status()).peripherals.find((p) => p.key === c.key);
+          if (info?.takes_over && info.taken_over) await io.peripheralKeepChanges(c.key);
+        },
+        undoNow: async () => {
+          await io.peripheralUndo(c.key);
+        },
         present: (s) => s.peripherals.some((p) => p.key === c.key),
         wayBack: () => back,
       };
@@ -813,6 +858,9 @@ async function run(
     ...(undo ? [{ id: "undo" as const, state: "wait" as const }] : []),
   ];
   let waiting: Waiting = null;
+  /** The last status seen has the device on a connection PeriHub only reads it on. */
+  let elsewhere = false;
+  let waitsForCable = false;
   const show = () => ctl.progress(steps.map((s) => ({ ...s })), waiting);
   const set = (id: StepId, state: TestStep["state"], detail?: string) => {
     const s = steps.find((x) => x.id === id);
@@ -831,7 +879,7 @@ async function run(
   const done = (): SaveTestResult => {
     waiting = null;
     show();
-    return { checks, lines: lines() };
+    return { checks, lines: lines(), waitsForCable };
   };
 
   if (await io.readOnly().catch(() => false)) {
@@ -859,6 +907,10 @@ async function run(
   /** The old value is back and read back: nothing left to put back. */
   const drop = () => io.saveTestDrop(plan.change).catch(() => {});
 
+  const askToPlug = () => {
+    waiting = elsewhere ? { kind: "plug", cable: true } : { kind: "plug" };
+    show();
+  };
   /** Waits until the device is gone (present false) or back: "ok", "skipped" by the tester, or "timeout". */
   const waitFor = async (present: boolean): Promise<"ok" | "skipped" | "timeout"> => {
     for (let waited = 0; ; waited += POLL_MS) {
@@ -867,7 +919,11 @@ async function run(
         return "skipped";
       }
       const status = await io.status().catch(() => null);
-      if (status && dev.present(status) === present) return "ok";
+      if (status) {
+        elsewhere = !!dev.readHere?.(status);
+        if (dev.present(status) === present) return "ok";
+        if (waiting?.kind === "plug" && !!waiting.cable !== elsewhere) askToPlug();
+      }
       if (waited >= UNPLUG_WAIT_MS) return "timeout";
       await sleep(POLL_MS);
     }
@@ -877,10 +933,7 @@ async function run(
     waiting = { kind: "unplug" };
     show();
     const gone = await waitFor(false);
-    if (gone === "ok") {
-      waiting = { kind: "plug" };
-      show();
-    }
+    if (gone === "ok") askToPlug();
     const back = gone === "ok" ? await waitFor(true) : gone;
     waiting = null;
     return back;
@@ -901,6 +954,7 @@ async function run(
   set("write", "run");
   let before: number | string = plan.from;
   let to: number | string = plan.to;
+  let threw = false;
   try {
     if (!plan.visual) {
       before = await dev.read();
@@ -922,6 +976,7 @@ async function run(
       details.write_roundtrip = "read back " + english(back);
     }
   } catch (e) {
+    threw = true;
     checks.write_roundtrip = "failed";
     details.write_roundtrip = errorText(e);
   }
@@ -943,12 +998,14 @@ async function run(
         waiting = null;
         set("replug", "skip", gone === "timeout" ? "not unplugged" : undefined);
       } else {
-        waiting = { kind: "plug" };
-        show();
+        askToPlug();
         const back = await waitFor(true);
         waiting = null;
-        checks.found_again = back === "ok" ? "passed" : back === "timeout" ? "failed" : "skipped";
-        if (back === "timeout") details.found_again = "not found again within " + UNPLUG_WAIT_MS / 1000 + " s";
+        // On its receiver, where PeriHub only reads it, the mouse was found: only the check with the cable is missing.
+        const lost = back === "timeout" && !elsewhere;
+        checks.found_again = back === "ok" ? "passed" : lost ? "failed" : "skipped";
+        if (back !== "ok" && elsewhere) details.found_again = "back through its receiver, not with its USB cable";
+        if (lost) details.found_again = "not found again within " + UNPLUG_WAIT_MS / 1000 + " s";
         if (back === "ok") {
           try {
             const value = await reread();
@@ -971,11 +1028,15 @@ async function run(
   let kept = false;
   try {
     // Not plugged back in yet: the old value can only go back once it is.
-    if (!dev.present(await io.status())) {
-      waiting = { kind: "plug" };
-      show();
+    const status = await io.status();
+    if (!dev.present(status)) {
+      elsewhere = !!dev.readHere?.(status);
+      askToPlug();
       const back = await waitFor(true);
       waiting = null;
+      // Not a failure: nothing was tried. The note stays, and save_test.rs puts the value back with the cable.
+      waitsForCable = back !== "ok" && elsewhere;
+      if (waitsForCable) throw new Error("PeriHub only reads the mouse through its receiver: " + english(before) + " goes back when its USB cable is connected");
       if (back !== "ok") throw new Error("the device is not connected: put " + english(before) + " back on its page");
     }
     const now = plan.visual ? to : await reread();
@@ -992,6 +1053,11 @@ async function run(
       checks.restored = fromAnswer(await ctl.ask("back"));
       waiting = null;
       details.restored = "seen by the tester" + (way ? "; " + way.text : "");
+      // The change never took: the lighting from before says nothing about the way back (issue #508).
+      if (threw && checks.restored === "passed") {
+        checks.restored = "skipped";
+        details.restored = "the change failed, so its way back was not tested; the tester sees the lighting from before";
+      }
     } else {
       const back = await reread();
       checks.restored = back === before ? "passed" : "failed";
@@ -1002,9 +1068,19 @@ async function run(
         details.restored = "the device's own DPI, " + english(back) + "; it showed " + english(before) + " before the test";
       }
     }
-    kept = await dev.keep().then(() => true, () => false);
+    try {
+      await dev.keep();
+      kept = true;
+    } catch (e) {
+      // A Logitech memory save can still be undone after a successful read-back. Do not start another test write
+      // or call the restoration successful until the restore has also been kept.
+      if (plan.change.family === "logitech-memory" && checks.restored === "passed") {
+        checks.restored = "failed";
+        details.restored += "; could not confirm the restore was kept: " + errorText(e);
+      }
+    }
   } catch (e) {
-    checks.restored = "failed";
+    checks.restored = waitsForCable ? "skipped" : "failed";
     details.restored = errorText(e);
   }
   // Back, read back and kept: nothing left to put back. A test that could not put it back leaves its note for later, and so

@@ -121,6 +121,24 @@ describe("What's new", () => {
 });
 
 describe("Sidebar", () => {
+  it("hides what belongs to the kind of device that is off, and says so when nothing is left", async () => {
+    calls.status = vi.fn(async () => ({ ...empty(), uses: { mouse: true, keyboard: false } }));
+    const first = render(App);
+    await wait();
+    expect(screen.queryByRole("button", { name: "Game lighting" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mouse tester" })).toBeTruthy();
+    expect(screen.getByText("The keyboard is turned off in Settings.")).toBeTruthy();
+    first.unmount();
+    calls.status = vi.fn(async () => ({ ...empty(), uses: { mouse: false, keyboard: false } }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("button", { name: "Mouse tester" })).toBeNull();
+    location.hash = "report";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await wait();
+    expect(screen.getByText("The mouse and the keyboard are turned off in Settings.")).toBeTruthy();
+  });
+
   it("says once that an update was installed, until the message is closed", async () => {
     calls.status = vi.fn(async () => empty());
     calls.updateJustInstalled = vi.fn(async () => "0.8.2");

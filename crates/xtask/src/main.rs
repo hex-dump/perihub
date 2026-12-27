@@ -2,7 +2,9 @@
 //! cargo xtask check: fails if one of them is out of date (also run by cargo test).
 //! cargo xtask confirm: a tester confirmed a device or a Logitech memory format (see confirm.rs).
 //! cargo xtask carry-confirm: after main was merged into a confirmation branch (tools/refresh-confirm-prs.sh).
+//! cargo xtask add-model: adds a read-only (or safe default) model to a regular driver table (see add_model.rs).
 
+mod add_model;
 mod appdevices;
 mod catalog;
 mod confirm;
@@ -110,9 +112,19 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("add-model") => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            match add_model::run(&args) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(message) => {
+                    eprintln!("{message}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         _ => {
             eprintln!(
-                "usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm (see docs/development.md)"
+                "usage: cargo xtask gen | check | index [OUT] | confirm | carry-confirm | add-model (see docs/development.md)"
             );
             ExitCode::FAILURE
         }

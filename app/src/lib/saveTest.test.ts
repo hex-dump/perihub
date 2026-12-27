@@ -8,7 +8,8 @@ import type {
 } from "./api";
 import { candidates, type Answer, type Probed } from "./reportWizard";
 import {
-  handOverUnfinished, initialChecks, OLD_UNFINISHED_KEY, protectionText, runSaveTest, saveTestOffers, saveTestPlan, unfinishedText,
+  changeText, handOverUnfinished, initialChecks, nextDpi, OLD_UNFINISHED_KEY, protectionText, runSaveTest, saveTestOffers, saveTestPlan,
+  unfinishedText, valueText,
   type Change, type SaveTestPlan, type TestControl, type TestStep, type UnfinishedResult, type UnfinishedTest, type Waiting,
   type WriteTestApi,
 } from "./saveTest";
@@ -161,6 +162,52 @@ describe("the plan and the panel, by family", () => {
     const p = planOf(probe({ peripherals: [peripheral] }));
     expect([p.from, p.to, p.persists]).toEqual([800, 900, "device"]);
     expect(planOf(probe({ peripherals: [{ ...peripheral, can_save: false }] })).persists).toBe(null);
+    // When neither DPI nor LED brightness is writable (e.g. an ASUS mouse with DPI_COLORS + RAW_BRIGHTNESS),
+    // fall back to polling rate instead of offering no save test at all.
+    const pollingOnly: PeripheralInfo = {
+      ...peripheral,
+      key: "0b05:1a1a",
+      model: "ROG Chakram X",
+      settings: { dpi_levels: [400, 800, 1600, 3200], polling_hz: 1000, options: { debounce: 2 }, leds: [{ mode: 0, brightness: null, color: "#00ff00" }] },
+      limits: { dpi: null, polling_hz: [125, 250, 500, 1000], options: [], leds: [{ name: "LED 1", modes: [[0, "Static"]], brightness_step: null, color: true }] },
+    };
+    const pollPlan = planOf(probe({ peripherals: [pollingOnly] }));
+    expect([pollPlan.change, pollPlan.from, pollPlan.to, pollPlan.persists, pollPlan.undo]).toEqual([
+      { family: "peripheral", key: "0b05:1a1a", setting: "polling", index: 0, save: true, light: "" },
+      1000, 500, "device", true,
+    ]);
+    expect(changeText(pollPlan)).toBe("the polling rate");
+    expect(valueText(pollPlan, 1000)).toBe("1000 Hz");
+    expect(whyNot(probe({ peripherals: [{ ...pollingOnly, limits: { ...pollingOnly.limits, polling_hz: [1000] } }] }))).toBe("settings.wizard.save.why.noValue");
+    // An off-step DPI (like 872 DPI with step 50, issue #538) must never propose an invalid target (922) or fail
+    // on restore: nextDpi returns null and peripheralPlan falls back to brightness or polling rate.
+    expect(nextDpi(872, { min: 100, max: 35000, step: 50, list: [] })).toBeNull();
+    expect(nextDpi(872, { min: 100, max: 35000, step: 1, list: [] })).toBe(873);
+    expect(nextDpi(50, { min: 100, max: 35000, step: 50, list: [] })).toBeNull();
+    const offStepDpi: PeripheralInfo = {
+      ...peripheral,
+      key: "1532:00c1",
+      brand: "Razer",
+      model: "Viper V3 Pro (Wireless)",
+      can_save: false,
+      changes_stay: true,
+      settings: { dpi_levels: [872], polling_hz: 1000, options: {}, leds: [] },
+      limits: { dpi: { min: 100, max: 35000, step: 50 }, polling_hz: [125, 500, 1000, 2000, 4000, 8000], options: [], leds: [] },
+    };
+    const offStepPlan = planOf(probe({ peripherals: [offStepDpi] }));
+    expect([offStepPlan.change, offStepPlan.from, offStepPlan.to]).toEqual([
+      { family: "peripheral", key: "1532:00c1", setting: "polling", index: 0, save: false, light: "" },
+      1000, 2000,
+    ]);
+    // Another off-step level in the list also skips DPI because core validation checks every level.
+    const secondOffStep: PeripheralInfo = {
+      ...offStepDpi,
+      active_dpi: 1,
+      settings: { dpi_levels: [800, 872], polling_hz: 1000, options: {}, leds: [] },
+    };
+    expect(planOf(probe({ peripherals: [secondOffStep] })).change).toMatchObject({ setting: "polling" });
+    const offStepNoFallback: PeripheralInfo = { ...offStepDpi, limits: { ...offStepDpi.limits, polling_hz: [1000] } };
+    expect(whyNot(probe({ peripherals: [offStepNoFallback] }))).toBe("settings.wizard.save.why.noValue");
     const r = planOf(probe({ receivers: [bolt] }, { live: { dpi: 1000, saved_dpi: null } as LogitechLive }));
     expect([r.from, r.to, r.persists, r.undo]).toEqual([1000, 1050, "app", false]);
     expect(r.protections).toEqual(["sameSave", "putsBack", "validDpi", "readBackDpi", "ownDpi"]);
@@ -202,6 +249,7 @@ const g213 = {
 } as unknown as PeripheralInfo;
 const k55 = {
   ...g213, key: "1b1c:1b3d", vendor_id: 0x1b1c, product_id: 0x1b3d, brand: "Corsair", model: "K55 RGB",
+  takes_over: true, taken_over: false, on_trial: false,
   blind: [
     colourSetting("colour", "Whole keyboard, one colour"),
     colourSetting("zone-1", "Left zone"),
@@ -238,9 +286,15 @@ describe("the lighting test of a keyboard that cannot report it", () => {
     });
   });
 
-  it("the K55 RGB gets its own lighting back through its page's choice", () => {
-    expect(planOf(probe({ peripherals: [k55] })).protections.at(-1)).toBe("backOwn");
-    expect(planOf(probe({ peripherals: [sentTo(k55, [["zone-1", colour("#ff0000")]])] })).protections.at(-1)).toBe("backOwnResend");
+  it("the K55 RGB gets its own lighting back through its page's choice and tests automatic give-back when idle", () => {
+    const fresh = planOf(probe({ peripherals: [k55] }));
+    expect(fresh.protections).toEqual(["sameSend", "notStored", "listedCommands", "giveBack", "otherPrograms", "backOwn"]);
+    expect(fresh.undo).toBe(true);
+    const active = planOf(probe({ peripherals: [sentTo(k55, [["zone-1", colour("#ff0000")]])] }));
+    expect(active.protections.at(-1)).toBe("backOwnResend");
+    expect(active.undo).toBe(false);
+    const c = (s: Partial<DeviceStatus>) => candidates(status(s), [])[0].target;
+    expect(saveTestOffers(c({ peripherals: [k55] }))).toEqual({ save: true, replug: false, undo: true });
   });
 
   it("only those keyboards, and not when the page may not change anything", () => {
@@ -344,10 +398,11 @@ describe("runSaveTest", () => {
 
   /** A G Pro X Superlight whose test starts on its cable, with its receiver plugged in too (#379): unplugged, it is back
    * at once through the receiver, where PeriHub undoes a save that is not kept. */
-  function cableThenReceiver(keep: () => Promise<boolean>) {
+  function cableThenReceiver(keep: () => Promise<boolean>, startOnReceiver = false) {
     const wired = { ...mouse, model: "G Pro X Superlight", product_id: 0xc094 };
     const radio = { ...wired, experimental: true, receiver: true };
-    let now: MouseInfo | null = wired;
+    let now: MouseInfo | null = startOnReceiver ? radio : wired;
+    let keeps = 0;
     let dpi = 800;
     let backup: number | null = null;
     const calls: string[] = [];
@@ -366,14 +421,15 @@ describe("runSaveTest", () => {
         calls.push("save " + dpi + (now?.experimental ? " through the receiver" : ""));
       },
       keepChanges: async () => {
-        const kept = await keep();
-        if (kept) backup = null;
         calls.push("keep");
+        // Only the confirmation of the restoration fails, not the initial save.
+        const kept = keeps++ === 0 ? true : await keep();
+        if (kept) backup = null;
         return kept;
       },
     } as unknown as WriteTestApi;
     return {
-      plan: planOf(probe({ mouse: wired }, { mouseState: mouseState(800) })),
+      plan: planOf(probe({ mouse: startOnReceiver ? radio : wired }, { mouseState: mouseState(800) })),
       io,
       calls,
       control: fakeG300().control((w) => {
@@ -401,16 +457,110 @@ describe("runSaveTest", () => {
   });
 
   it.each([
-    ["is refused", async () => false],
-    ["does not reach the mouse", async () => { throw new Error("the device did not respond in time"); }],
-  ])("leaves its note when keeping the old value %s, as the undo may bring the test's value back (#379)", async (_why, keep) => {
-    const m = cableThenReceiver(keep);
-    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: false }, m.control);
-    expect(result.checks.restored).toBe("passed");
-    expect(m.undoLeft()).toBe(850);
-    // save_test.rs puts 800 back over 850 from this note.
-    expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+    ["is refused", async (): Promise<boolean> => false, "PeriHub undid the save before it was kept"],
+    ["does not reach the mouse", async (): Promise<boolean> => { throw new Error("the device did not respond in time"); }, "the device did not respond in time"],
+  ] as const)("does not confirm restoration when keeping the old value %s (#379)", async (_why, keep, reason) => {
+    for (const startOnReceiver of [false, true]) {
+      const m = cableThenReceiver(keep, startOnReceiver);
+      expect(m.plan.undo).toBe(startOnReceiver);
+      const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+      expect(result.checks).toMatchObject({
+        write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed",
+        restored: "failed", undo_restored: startOnReceiver ? "skipped" : "n/a",
+      });
+      expect(result.lines).toContain("  restored: failed (read back 800 DPI; could not confirm the restore was kept: " + reason + ")");
+      expect(m.control.last.find((step) => step.id === "restore")?.state).toBe("fail");
+      // No new test write while restoration remains unconfirmed.
+      expect(m.calls.filter((call) => call.startsWith("save"))).toHaveLength(2);
+      expect(m.undoLeft()).toBe(850);
+      // save_test.rs puts 800 back over 850 from this note.
+      expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+      notes = [];
+    }
   });
+
+  /** A G502 X PLUS with memory format 10, its receiver plugged in too (#490): unplugged, it is back at once through the
+   * receiver, where PeriHub only reads that format. `replugs`: the tester then connects the cable when asked for it. */
+  function cableThenReadOnlyReceiver(replugs: boolean) {
+    const wired = { ...mouse, model: "G502 X PLUS", product_id: 0xc095, experimental: true, verified: false };
+    const radio = { ...wired, experimental: false, writable: false, receiver: true };
+    let now: MouseInfo | null = wired;
+    let dpi = 800;
+    let backup: number | null = null;
+    let undoIn: number | null = null;
+    const calls: string[] = [];
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => {
+        const seen = status({ mouse: now });
+        now ??= radio;
+        return seen;
+      },
+      mouseState: async () => mouseState(dpi),
+      saveProfile: async (_profile: number, settings: { dpi_levels: number[] }) => {
+        if (!now?.writable) {
+          calls.push("refused");
+          throw new Error("saving is not supported on this mouse model yet");
+        }
+        backup = dpi;
+        undoIn = 3;
+        dpi = settings.dpi_levels[1];
+        calls.push("save " + dpi);
+      },
+      keepChanges: async () => {
+        backup = undoIn = null;
+        calls.push("keep");
+        return true;
+      },
+    } as unknown as WriteTestApi;
+    const control = fakeG300().control((w) => {
+      if (w?.kind === "unplug") now = null;
+      if (w?.kind === "plug" && w.cable && replugs) now = wired;
+    });
+    control.sleep = async () => {
+      if (undoIn !== null && --undoIn <= 0 && backup !== null) {
+        dpi = backup;
+        backup = undoIn = null;
+      }
+    };
+    return { plan: planOf(probe({ mouse: wired }, { mouseState: mouseState(800) })), io, calls, control, dpi: () => dpi };
+  }
+
+  it("asks for the cable when the mouse is back through a receiver PeriHub only reads it on (#490)", async () => {
+    const m = cableThenReadOnlyReceiver(true);
+    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed", restored: "passed", undo_restored: "passed",
+    });
+    expect(m.control.seen).toContainEqual({ kind: "plug", cable: true });
+    expect(m.calls).toEqual(["save 850", "keep", "save 800", "keep", "save 850"]);
+    expect(m.dpi()).toBe(800);
+    expect(result.waitsForCable).toBe(false);
+    expect(notes).toEqual([]);
+  });
+
+  it.each([["never comes back", false], ["is skipped by the tester", true]])(
+    "reports no failure when the cable %s, and leaves the note that puts the old value back (#490)",
+    async (_why, skips) => {
+      const m = cableThenReadOnlyReceiver(false);
+      const progress = m.control.progress;
+      m.control.progress = (steps, w) => {
+        progress(steps, w);
+        if (skips && w?.kind === "plug" && w.cable) m.control.skip = true;
+      };
+      const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+      expect(result.checks).toEqual({
+        write_roundtrip: "passed", found_again: "skipped", kept_after_replug: "skipped", restored: "skipped", undo_restored: "skipped",
+      });
+      expect(m.calls).toEqual(["save 850", "keep"]);
+      expect(result.waitsForCable).toBe(true);
+      expect(result.lines.join("\n")).toContain("goes back when its USB cable is connected");
+      // save_test.rs puts 800 back over 850 from this note, once the mouse can be saved to again.
+      expect(m.dpi()).toBe(850);
+      expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+    },
+  );
 
   it("changes, reads back, waits for the unplugging, reads again, puts the value back and lets it undo itself", async () => {
     const g = fakeG300();
@@ -505,6 +655,35 @@ describe("runSaveTest", () => {
     });
   });
 
+  it("does not count the way back of a colour that never came on (issue #508)", async () => {
+    const refused = "unexpected response from the device: it refused to open its lighting (status 0x06). Experimental lighting was turned off.";
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => status({ corsair: [corsair] }),
+      corsairSetLighting: vi.fn(async () => {
+        throw refused;
+      }),
+      corsairLightingOff: vi.fn(async () => {}),
+    } as unknown as WriteTestApi;
+    const run = async (back: Answer) => {
+      const asked: string[] = [];
+      const ask = async (q: string) => (asked.push(q), back);
+      const ctl: TestControl = { skip: false, cancelled: false, progress: () => {}, ask, sleep: async () => {} };
+      const result = await runSaveTest(planOf(probe({ corsair: [corsair] })), io, { replug: true, undo: true }, ctl);
+      expect(asked).toEqual(["back"]);
+      expect(result.lines).toContain("  write_roundtrip: failed (" + refused + ")");
+      return result;
+    };
+    const fine = await run("yes");
+    expect(fine.checks).toMatchObject({ write_roundtrip: "failed", restored: "skipped", undo_restored: "skipped" });
+    expect(fine.lines).toContain(
+      "  restored: skipped (the change failed, so its way back was not tested; the tester sees the lighting from before)",
+    );
+    // Lights that are not as before are still a problem.
+    expect((await run("no")).checks.restored).toBe("failed");
+  });
+
   it("gives a device through a receiver its own DPI back when PeriHub had set none", async () => {
     let dpi = 1000;
     const io = {
@@ -596,9 +775,10 @@ describe("a save test that did not finish", () => {
 });
 
 /** A keyboard that cannot report its lighting, kept in memory: what PeriHub sent to it, as the core keeps it. */
-function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"]) {
+function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"], undoAfter: number | null = 3) {
   let info = start;
   let plugged = true;
+  let undoIn: number | null = null;
   const sends: string[] = [];
   const asked: string[] = [];
   const io = {
@@ -607,8 +787,39 @@ function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"])
     status: async () => status({ peripherals: plugged ? [info] : [] }),
     peripheralSetBlind: vi.fn(async (_key: string, id: string, value: BlindValue) => {
       sends.push(id + " " + String(value.value));
+      const giveBack = info.takes_over && id === "control" && value.value === "The keyboard itself";
+      if (giveBack) {
+        undoIn = null;
+        info = {
+          ...info,
+          taken_over: false,
+          on_trial: false,
+          blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : { ...b, last: null })),
+          blind_order: [],
+        };
+        return info;
+      }
       const order = (info.blind_order ?? []).filter((x) => x !== id);
-      info = { ...info, blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : b)), blind_order: [...order, id] };
+      const takenOver = info.takes_over ? true : info.taken_over;
+      if (info.takes_over && !info.taken_over) undoIn = undoAfter;
+      info = {
+        ...info,
+        taken_over: takenOver,
+        on_trial: info.takes_over ? undoIn !== null : false,
+        blind: info.blind.map((b) => (b.id === id ? { ...b, last: value } : b)),
+        blind_order: [...order, id],
+      };
+      return info;
+    }),
+    peripheralKeepChanges: vi.fn(async () => {
+      undoIn = null;
+      info = { ...info, on_trial: false };
+      return !!info.taken_over;
+    }),
+    peripheralUndo: vi.fn(async () => {
+      undoIn = null;
+      sends.push("undo");
+      info = { ...info, taken_over: false, on_trial: false, blind_order: [] };
       return info;
     }),
   } as unknown as WriteTestApi;
@@ -630,7 +841,12 @@ function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"])
       asked.push(q);
       return answers[asked.length - 1] ?? "yes";
     },
-    sleep: async () => {},
+    sleep: async () => {
+      if (undoIn !== null && --undoIn <= 0) {
+        undoIn = null;
+        info = { ...info, taken_over: false, on_trial: false, blind_order: [] };
+      }
+    },
   };
   return { io, ctl, sends, asked };
 }
@@ -676,7 +892,18 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
     const k = fakeKeyboard(before, ["yes", "no"]);
     const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: false, undo: false }, k.ctl);
     expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "zone-1 #ff0000"]);
+    expect(k.io.peripheralKeepChanges).toHaveBeenCalledWith("1b1c:1b3d");
     expect(result.checks).toMatchObject({ write_roundtrip: "passed", restored: "failed" });
+  });
+
+  it("tests automatic give-back on a Corsair legacy keyboard that starts on its own lighting", async () => {
+    const k = fakeKeyboard(k55, ["yes", "yes", "yes"], 2);
+    const result = await runSaveTest(planOf(probe({ peripherals: [k55] })), k.io, { replug: false, undo: true }, k.ctl);
+    expect(k.sends).toEqual(["colour #0000ff", "control The keyboard itself", "colour #0000ff"]);
+    expect(k.asked).toEqual(["colour", "back", "back"]);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "passed",
+    });
   });
 });
 
@@ -699,6 +926,66 @@ describe("what PeriHub did with an unfinished test", () => {
       "G502 HERO: a save test was interrupted, and the DPI of level 2 of profile 1 is still 1650 DPI. Read-only mode is on: turn it off and PeriHub puts 1600 DPI back.",
     );
     expect(text({ kind: "already", test, value: 1600 })).toContain("was already back to 1600 DPI");
+    const pollTest: UnfinishedTest = {
+      device: "ASUS ROG Chakram X", at: 1,
+      change: { family: "peripheral", key: "0b05:1a1a", setting: "polling", index: 0, save: true, light: "" },
+      from: 1000, to: 500,
+    };
+    expect(text({ kind: "restored", test: pollTest, value: 1000 })).toBe(
+      "ASUS ROG Chakram X: a save test was interrupted. PeriHub put the polling rate back to 1000 Hz.",
+    );
+  });
+
+  it("runs a polling-rate save test round trip (write, replug, restore, undo) when DPI and brightness are read-only", async () => {
+    let currentRate = 1000;
+    let plugged = true;
+    let undoIn: number | null = null;
+    const makeInfo = (): PeripheralInfo => ({
+      ...peripheral,
+      key: "0b05:1a1a",
+      model: "ROG Chakram X",
+      settings: { dpi_levels: [400, 800, 1600, 3200], polling_hz: currentRate, options: {}, leds: [] },
+      limits: { dpi: null, polling_hz: [125, 250, 500, 1000], options: [], leds: [] },
+    });
+    const io = {
+      ...rust,
+      readOnly: vi.fn(async () => false),
+      status: vi.fn(async () => status({ peripherals: plugged ? [makeInfo()] : [] })),
+      peripheralInfo: vi.fn(async () => makeInfo()),
+      peripheralChange: vi.fn(async (_k: string, wanted: PeripheralInfo["settings"]) => {
+        currentRate = wanted.polling_hz!;
+        undoIn = 2;
+        return makeInfo();
+      }),
+      peripheralKeepChanges: vi.fn(async () => { undoIn = null; return true; }),
+      peripheralUndo: vi.fn(async () => { currentRate = 1000; undoIn = null; return makeInfo(); }),
+    } as unknown as WriteTestApi;
+    const ctl: TestControl = {
+      skip: false,
+      cancelled: false,
+      progress(_steps, w) {
+        if (w?.kind === "unplug") plugged = false;
+        if (w?.kind === "plug") plugged = true;
+      },
+      ask: async () => "yes",
+      sleep: async () => {
+        if (undoIn !== null && --undoIn <= 0) {
+          undoIn = null;
+          currentRate = 1000;
+        }
+      },
+    };
+    const result = await runSaveTest(planOf(probe({ peripherals: [makeInfo()] })), io, { replug: true, undo: true }, ctl);
+    expect(result.checks).toEqual({
+      write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed", restored: "passed", undo_restored: "passed",
+    });
+    expect(result.lines[0]).toBe("Save test (run by PeriHub after the tester agreed, peripheral): the polling rate, 1000 Hz -> 500 Hz, saved to the device's memory");
+    expect(result.lines).toContain("  write_roundtrip: passed (read back 500 Hz)");
+    expect(result.lines).toContain("  kept_after_replug: passed (read back 500 Hz)");
+    expect(result.lines).toContain("  restored: passed (read back 1000 Hz)");
+    expect(result.lines).toContain("  undo_restored: passed (read back 1000 Hz)");
+    expect(currentRate).toBe(1000);
+    expect(notes).toEqual([]);
   });
 
   it("points to the backups on the mouse page only, and says why the value did not go back", () => {

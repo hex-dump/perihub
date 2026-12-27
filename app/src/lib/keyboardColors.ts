@@ -73,12 +73,16 @@ export function logitechKeyUsage(id: number): number | null {
 
 /** The size of a keyboard of another brand: the size of the LED map the user picked for it, else from the keys its LED
  * map and key table name, else its model. */
-export function peripheralSize(info: Pick<PeripheralInfo, "model" | "limits">): DetectedSize {
+export function peripheralSize(info: Pick<PeripheralInfo, "model" | "limits"> & Partial<Pick<PeripheralInfo, "brand" | "source">>): DetectedSize {
   const picked = info.limits.key_colors?.map;
   if (picked?.chosen) return { size: picked.size, from: "map" };
   const usages = [...usagesOf(info.limits.key_colors?.keys), ...usagesOf(info.limits.keys?.factory)];
-  return detectSize(info.model, usages);
+  return /qmk/i.test(info.source ?? "") ? qmkSize({ brand: info.brand ?? "", model: info.model }, usages) : detectSize(info.model, usages);
 }
+
+/** A QMK keyboard's size: any maker's, so only a name that tells it does. */
+export const qmkSize = (k: { brand: string; model: string }, usages: readonly number[] = []): DetectedSize =>
+  detectSize(`${k.brand} ${k.model}`, usages, false);
 
 export function corsairSize(info: Pick<CorsairInfo, "model">): DetectedSize {
   return detectSize(info.model);

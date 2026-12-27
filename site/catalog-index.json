@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 419,
-    "records": 455,
-    "usb_ids": 508,
+    "models": 420,
+    "records": 456,
+    "usb_ids": 509,
     "brands": 19
   },
   "models": [
@@ -171,7 +171,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
         }
       ]
     },
@@ -531,7 +531,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          "note": "DPI shown, not changed (per-level colour); LED brightness kept as it is"
         }
       ]
     },
@@ -610,7 +610,7 @@
             "persistence_after_replug": "unknown",
             "restore": "unknown"
           },
-          "note": "no lighting; DPI shown, not changed (separate X and Y)"
+          "note": "no lighting; DPI shown, not changed (per-level colour)"
         }
       ]
     },
@@ -1356,7 +1356,8 @@
             "usb"
           ],
           "linux": {
-            "kind": "whole",
+            "kind": "interface",
+            "interface": 0,
             "open_by_default": true
           },
           "level": "experimental",
@@ -1366,8 +1367,7 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
-          },
-          "note": "DPI shown, not changed (separate X and Y); LED brightness kept as it is"
+          }
         }
       ]
     },
@@ -4697,7 +4697,7 @@
       "kind": "keyboard",
       "family": "evision",
       "page": "devices/evision-rgb-keyboard-320f-5000.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "320f:5000"
       ],
@@ -4713,9 +4713,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "JakeMasterr",
+            "issue": 520,
+            "confirmed_ids": [
+              "320f:5000"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -6464,13 +6471,13 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         },
         {
@@ -7153,9 +7160,9 @@
       "full_name": "Logitech G910",
       "aliases": [],
       "kind": "keyboard",
-      "family": "logitech-direct",
+      "family": "logitech-pro-kda",
       "page": "devices/logitech-g910.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c335"
       ],
@@ -7171,13 +7178,13 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]
@@ -9010,7 +9017,7 @@
       "kind": "mouse",
       "family": "razer",
       "page": "devices/razer-basilisk-v3.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:0099"
       ],
@@ -9027,9 +9034,16 @@
             "interface": 3,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "Freedomfox22",
+            "issue": 505,
+            "confirmed_ids": [
+              "1532:0099"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -10565,7 +10579,7 @@
       "kind": "keyboard",
       "family": "razer-keyboard",
       "page": "devices/razer-blackwidow-v4-x.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:0293"
       ],
@@ -10581,9 +10595,16 @@
             "kind": "closed",
             "open_by_default": false
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "Freedomfox22",
+            "issue": 528,
+            "confirmed_ids": [
+              "1532:0293"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -15709,6 +15730,44 @@
             "kind": "interface",
             "interface": 0,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sinowealth-keyboard-258a-010c",
+      "brand": "SinoWealth",
+      "name": "keyboard 258a 010c",
+      "full_name": "SinoWealth keyboard 258a 010c",
+      "aliases": [
+        "keyboard258a010c"
+      ],
+      "kind": "keyboard",
+      "family": "sinowealth-keyboard",
+      "page": "devices/sinowealth-keyboard-258a-010c.html",
+      "level": "read_only",
+      "ids": [
+        "258a:010c"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "258a:010c"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {

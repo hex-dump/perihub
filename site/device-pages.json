@@ -22,7 +22,7 @@
       ]
     },
     "Corsair": {
-      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, and can show one colour while it runs; nothing is written to their memory. The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The K70 RGB MK.2 speaks it too and is only read: firmware, polling rate and layout. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
+      "intro": "Corsair's newer mice and keyboards, on their cable or through their wireless receiver. PeriHub reads the firmware, polling rate and DPI, can show one colour while it runs, and offers experimental DPI and USB-cable polling rate changes on Bragi mice (with backup, read-back and 15-second undo; KATAR PRO, M55 RGB PRO and HARPOON RGB WIRELESS keep DPI read-only where sources disagree, and SABRE V2 PRO is non-Bragi). The K55 RGB speaks Corsair's older protocol: PeriHub sends it one lighting setting at a time and cannot read it back. The K70 RGB MK.2 speaks it too and is only read: firmware, polling rate and layout. The original SCIMITAR RGB also supports onboard DPI changes; a Windows tester confirmed write/read-back, restore and timed undo. The HARPOON RGB speaks the same older protocol and is read only.",
       "articles": [
         "corsair-icue-alternative.html"
       ]
@@ -229,10 +229,17 @@
       "guide": {
         "title": "Change G305 DPI through the LIGHTSPEED receiver",
         "steps": [
-          "Plug in the paired receiver and wake the mouse. On Windows, quit G HUB. Select the G305 in PeriHub and note the current DPI. The wireless ID 4074 identifies the mouse, not the USB receiver.",
-          "Check the memory format and battery. If PeriHub shows read-only access, stop here. Saving requires a tested format and at least 15% battery.",
-          "If saving is available, adjust one DPI level and save. Test the pointer immediately. Keep the change within 15 seconds or let PeriHub undo it."
-        ]
+          "Connect the receiver, wake the G305 and quit G HUB on Windows. Note the current DPI. ID 4074 identifies the mouse.",
+          "Check for a tested format and at least 15% battery. Stop if the profile is read-only.",
+          "Save one DPI change. Try it now and confirm within 15 seconds, or let PeriHub undo it."
+        ],
+        "evidence": {
+          "title": "850 DPI after reconnecting",
+          "text": "A G305 on Windows kept the change over LIGHTSPEED. Manual restore and timed undo both returned it to 800 DPI.",
+          "link_text": "View all five checks",
+          "link_href": "%%ROOT%%field-reports.html#g305",
+          "meta": "Format 3 · PeriHub 0.17.0"
+        }
       },
       "notes": [
         {
@@ -451,7 +458,8 @@
         {
           "title": "Confirmed test and remaining limits",
           "text": [
-            "Format 5 in 255-byte sectors is confirmed for cable saves. Writing through the LIGHTSPEED receiver remains experimental."
+            "Format 5 (255-byte sectors) supports cable saves. Receiver saves are experimental.",
+            "Format 10 is read-only through the receiver. Lighting saves require a USB cable and were unavailable in PeriHub 0.18.1."
           ]
         }
       ],
@@ -460,6 +468,11 @@
           "issue": 149,
           "where": "PeriHub 0.11.1 test build on Linux, USB cable",
           "text": "A DPI level added over USB stayed in onboard memory after switching back to the receiver."
+        },
+        {
+          "issue": 490,
+          "where": "Windows, USB cable · Test build 4386f16",
+          "text": "All seven lighting effects, idle lighting and undo worked on format 10. <a href=\"../field-reports.html#g502-x-plus\">Read the lighting report</a>."
         }
       ],
       "guide": {

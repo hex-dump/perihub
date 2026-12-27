@@ -7,7 +7,10 @@ a mouse with report number `f0` is [issue #325](https://github.com/hex-dump/peri
 PeriHub had sent nothing to it. The first mouse to answer PeriHub's `f0` reads is the one of
 [issue #493](https://github.com/hex-dump/perihub/issues/493), on its cable (`a8a4:2255`, PeriHub 0.18.0, Windows):
 version, settings and battery, at the bytes below, and its owner confirmed the DPI levels
-(`yjx-report-f0-493.json` replays it).
+(`yjx-report-f0-493.json` replays it). The first mouse without report number `f0` to answer through its receiver
+(`a8a5:2255`, PeriHub 0.18.1, Windows) is the one of [issue #555](https://github.com/hex-dump/perihub/issues/555),
+whose owner confirmed the DPI levels (`800 / 1600 / 3200 / 4800 / 6400 / 12000`, active level `3`) and battery
+(`81 %` first reading, `82 %` latest reading, not charging); `yjx-receiver-555.json` replays it.
 
 Sources, in PeriHub's own words:
 - [claws-mouse-linux](https://github.com/naevui/claws-mouse-linux) (MIT, commit ed9e0e9), from a capture of the
@@ -61,14 +64,29 @@ The settings answer: byte 9 the lighting mode, byte 10 the polling rate (`1`–`
 little-endian DPI, byte 49 the lift-off distance. Out-of-range values make the page show what was read and change
 nothing.
 
+Observed in [issue #555](https://github.com/hex-dump/perihub/issues/555) (plain `55`/`aa` framing, receiver
+`a8a5:2255`):
+- Version answer (`aa 03 00 2d 38 00 00 00`): printable ASCII `YJX.co.mouse271223Nov 12 202518:49:27Feb 20 202420:18:19`
+  across bytes 8–63 with no terminator.
+- Settings answer (`aa 0e 00 2f 2e ...`): byte 9 (`0x00`, lighting mode `0`), byte 10 (`0x02`, decoded as `250 Hz`,
+  tester answered "not sure"), byte 11 (`0x06`, 6 levels), byte 12 (`0x03`, level 3 in use), bytes 13–24
+  (`800 / 1600 / 3200 / 4800 / 6400 / 12000` DPI), byte 49 (`0xff`, reported as `255`), and bytes 50–53 `01 0a ff ff`.
+- Battery answer (`aa 30 a5 0b 0a 01 01 00 51` in the first reading, `52` in the latest reading): `81 %` / `82 %`, byte 9
+  `0x00` (not charging).
+
 The MAMBASNAKE M4's vendor page, in the tester's screenshots, shows six levels from 200 to 24000 DPI, 125 to
 1000 Hz, the scroll direction, a lighting mode list of its own, five buttons, macros and a factory reset.
 
 ## Not known
 
-- **Which mice the reports of issues #325 and #493 are from** is not in them. The mouse of #493 names itself
+- **Which mice the reports of issues #325, #493 and #555 are from** is not in them. The mouse of #493 names itself
   `YJX.co.mouse`, the platform rather than a model; what follows that name (`aa 02 03`, `213`, a date and time twice) is
-  not used. No `f0` mouse has been read through its receiver yet. The layout of the reports a mouse sends by itself with
+  not used. The mouse of #555 reports `YJX.co.mouse271223Nov 12 202518:49:27Feb 20 202420:18:19` with no separator
+  byte, so PeriHub shows the full text.
+- **Byte 49 = `0xff` in #555** (followed by `01 0a ff ff` at bytes 50–53): none of the documented sources define `0xff`
+  as "unsupported" or "absent", so PeriHub leaves the parser unchanged and shows `255` as read. The tester also answered
+  "not sure" for polling rate code `0x02` (`250 Hz`).
+- No `f0` mouse has been read through its receiver yet. The layout of the reports a mouse sends by itself with
   `f0` (`aa fa ae …` is known without a number only) is not known: PeriHub takes only an answer whose second byte is the
   command it sent.
 

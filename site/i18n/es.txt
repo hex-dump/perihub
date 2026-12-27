@@ -451,8 +451,14 @@ En la página del dispositivo, <b>Try experimental lighting</b> envía un color 
 @da49fb3e Not offered
 No se ofrece
 
-@2e84c86b Most models do not offer DPI changes or on
-La mayoría de modelos no permiten cambiar DPI ni guardar en memoria; SCIMITAR RGB es una excepción para DPI. No se pueden cambiar la frecuencia de sondeo ni los botones. Cierra primero el otro software del dispositivo.
+@b68eff2a Experimental DPI and polling
+DPI y tasa de sondeo experimentales
+
+@ea0eeafb On newer Bragi mice, PeriHub offers expe
+En los ratones Bragi más recientes, PeriHub ofrece cambios experimentales de DPI (salvo en modelos donde las fuentes discrepan) y de tasa de sondeo por cable USB tras la casilla Sin garantía, con copia de seguridad, lectura de comprobación y reversión a los 15 segundos. Aún no verificado en hardware real.
+
+@84785d37 Button remapping, macros, onboard profil
+No se ofrecen reasignación de botones, macros, perfiles internos, cambios de tasa de sondeo por receptor inalámbrico ni DPI en modelos donde las fuentes discrepan (KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS). Cierra primero el otro software del dispositivo.
 
 @332f8269 With more than one device on the same re
 Con más de un dispositivo en el mismo receptor, solo se muestra el primero.
@@ -475,8 +481,8 @@ Para una comprobación de solo lectura, omite la prueba de guardado. Revisa el i
 @4c0c337e Can PeriHub replace iCUE today?
 ¿Puede PeriHub sustituir hoy a iCUE?
 
-@5d75f6e5 Not completely. Most Corsair models offer
-No por completo. La mayoría de modelos Corsair ofrecen lectura e iluminación de sesión; SCIMITAR RGB también permite cambiar DPI en memoria.
+@959827f6 Not completely. Most Corsair models offe
+No por completo. La mayoría de modelos Corsair ofrecen lectura e iluminación de sesión, y los ratones Bragi más recientes también ofrecen cambios experimentales de DPI y de tasa de sondeo por cable USB; SCIMITAR RGB tiene cambios de DPI en memoria confirmados.
 
 @d2582ed7 PeriHub runs on Windows and Linux. The
 PeriHub funciona en Windows y Linux. Las pruebas de ratones Corsair de esta página se hicieron en Windows. Consulta las funciones probadas en tu modelo.
@@ -484,8 +490,8 @@ PeriHub funciona en Windows y Linux. Las pruebas de ratones Corsair de esta pág
 @78df7c3e Can I run it next to iCUE, OpenRGB or ck
 ¿Puedo usarlo junto a iCUE, OpenRGB o ckb-next?
 
-@2fdb2d5d The experimental lighting is switched of
-La iluminación experimental se desactiva mientras se ejecuta iCUE, OpenRGB, ckb-next u OpenLinkHub, para que dos programas no se disputen un mismo dispositivo.
+@bb4fabf7 Experimental lighting, DPI and polling r
+La iluminación experimental y los cambios de DPI y tasa de sondeo se desactivan mientras se ejecuta iCUE, OpenRGB, ckb-next u OpenLinkHub, para que dos programas no se disputen un mismo dispositivo.
 
 @d4334bf7 How do I get my Corsair model confirmed?
 ¿Cómo consigo que se confirme mi modelo de Corsair?
@@ -713,8 +719,8 @@ Qué ha pasado con LGS
 @5f2ece82 PeriHub talks to the mouse over USB with
 PeriHub habla con el ratón por USB con el protocolo HID++ 1.0, escrito a partir de la documentación pública del protocolo en libratbag. Lee lo que guarda el ratón y cambia solo lo que enumera esta página. El instalador de Windows ocupa %%EXE_SIZE%%. No tiene servicios en segundo plano, publicidad ni cuenta, y su licencia es MIT.
 
-@c0e26191 Newer G mice keep their settings in onbo
-Los ratones G más nuevos guardan sus ajustes en la memoria integrada, y PeriHub lee el formato de memoria que informa cada ratón. Un formato ya probado en otro ratón cuenta como compatible; un formato que PeriHub sabe escribir pero que nadie ha probado es experimental; uno más nuevo sigue siendo de solo lectura. La página de tu ratón dice cuál es el caso.
+@6538f8de Newer G mice keep their settings in onbo
+Los ratones G más nuevos guardan sus ajustes en la memoria integrada, y PeriHub lee el formato de memoria que informa cada ratón. Un formato ya probado en otro ratón cuenta como compatible; un formato que PeriHub sabe escribir pero que nadie ha probado por completo es experimental; cualquier otro sigue siendo de solo lectura. La página de tu ratón dice cuál es el caso.
 
 @315c1da3 Supported
 <span class="led ok" aria-hidden="true"></span>Compatibles
@@ -731,8 +737,8 @@ Ratón por ratón, qué sigue funcionando sin LGS y qué deja PeriHub sin tocar:
 @f7d17c6f What the mouse keeps once G HUB is gone,
 Qué conserva el ratón cuando G HUB ya no está y cómo guarda PeriHub en él: <a href="%%ROOT%%logitech-onboard-memory.html">la memoria integrada de los ratones Logitech sin G HUB</a> (en inglés).
 
-@1adea279 A format already tested on another mouse
-Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado es experimental, y los formatos más nuevos siguen siendo de solo lectura.
+@055113bf A format already tested on another mouse
+Un formato ya probado en otro ratón cuenta como compatible, como el formato 5 del G502 X PLUS. Un formato que PeriHub sabe escribir pero que nadie ha probado por completo, como el formato 10 del firmware más nuevo del G502 X, es experimental, y los demás formatos siguen siendo de solo lectura.
 
 @929a28d2 Guides
 Guías

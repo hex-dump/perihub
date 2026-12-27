@@ -10,10 +10,12 @@
   import ManualCopy from "../components/ManualCopy.svelte";
   import NoChannel from "../components/NoChannel.svelte";
   import GithubSend from "../components/GithubSend.svelte";
+  import TryTestBuildModal from "../components/TryTestBuildModal.svelte";
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
   import { machineReportBlock } from "../lib/machineReport";
   import { deviceRequestAddress, reportVersion } from "../lib/testReport";
+  import { isGenericDeviceName } from "../lib/genericDeviceName";
   import { stateStatus } from "../lib/status";
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
@@ -98,6 +100,7 @@
   let writes = $state<WriteEntry[] | null>(null);
   let copied = $state(false);
   let opened = $state(false);
+  let showTestBuilds = $state(false);
   let error = $state<string | null>(null);
   /** The report, when no clipboard took it: shown to select and copy by hand. */
   let manual = $state<string | null>(null);
@@ -114,6 +117,8 @@
   let saveSteps = $state<TestStep[]>([]);
   let waiting = $state<Waiting>(null);
   let saveResult = $state<SaveTestResult | null>(null);
+  /** Programs that drive the same device, found when the save test was about to start: it did not. */
+  let otherPrograms = $state<string[]>([]);
   let testing = $state(false);
   /** A question of the save test about what the lights show, waiting for the tester. */
   let asking = $state<{ question: "colour" | "back"; resolve: (a: Answer) => void } | null>(null);
@@ -122,6 +127,11 @@
   let readId = 0;
   /** The program a user named for a device PeriHub sees no settings channel on, by device: with it, the device can be picked. */
   let sure = $state<Record<string, string>>({});
+  /** Optional retail brand/model and official software typed for unknown devices with generic USB names. */
+  let exactModels = $state<Record<string, string>>({});
+  let officialSoftware = $state<Record<string, string>>({});
+  const effectiveModel = (id: string) => (exactModels[id] ?? "").trim();
+  const effectiveSoftware = (id: string) => (officialSoftware[id] ?? sure[id] ?? "").trim();
 
   const list = $derived(candidates(status, unknown ?? []));
   /** A device that shows only standard interfaces: not picked until the user says its software changes settings. */
@@ -169,7 +179,15 @@
   const form = $derived(
     probed && version
       ? prepareForm(
-          formAddress(probed.candidate, probed.live, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
+          formAddress(
+            probed.candidate,
+            probed.live,
+            version,
+            system,
+            unknownDevice ? recorded : null,
+            effectiveSoftware(probed.candidate.id),
+            effectiveModel(probed.candidate.id),
+          ),
           extra,
           names,
           writes && probed.candidate.target.type !== "unknown" ? writeLogLines(writes, readOnly.on) : [],
@@ -178,16 +196,18 @@
       : null,
   );
   const paste = $derived(form ? needsPaste(form) : false);
+  const askGeneric = $derived(probed?.candidate.target.type === "unknown" && isGenericDeviceName(probed.candidate.name));
   /** What "Send to GitHub" sends, with the same headings as the form and the block last (issueDraft). A device request
    * goes whole: the link's limit, which shortens its details in the form above, does not apply to an issue sent from
    * the app. */
   const draft = $derived.by(() => {
     if (!form || !probed) return null;
     const tg = probed.candidate.target;
+    const id = probed.candidate.id;
     const sending =
       tg.type === "unknown"
         ? prepareForm(
-            deviceRequestAddress(tg.device, version, system, unknownDevice ? recorded : null, sure[probed.candidate.id] ?? ""),
+            deviceRequestAddress(tg.device, version, system, unknownDevice ? recorded : null, effectiveSoftware(id), effectiveModel(id)),
             extra,
             names,
           )
@@ -300,6 +320,7 @@
       recordingDevice = null;
       saveSteps = [];
       saveResult = null;
+      otherPrograms = [];
       copied = opened = false;
     }
   }
@@ -325,9 +346,12 @@
     };
     control = ctl;
     testing = true;
-    saveResult = null;
     error = null;
     try {
+      // The core refuses the lighting while iCUE or the like runs: said before the test, not as a failed one (issue #501).
+      otherPrograms = plan.family === "corsair" ? await api.corsairOtherPrograms().catch(() => []) : [];
+      if (otherPrograms.length > 0) return;
+      saveResult = null;
       saveResult = await runSaveTest(plan, api, { ...saveOptions }, ctl);
     } catch (e) {
       error = errorText(e);
@@ -408,6 +432,36 @@
   const testFailed = $derived(!!saveResult && Object.values(saveResult.checks).includes("failed"));
 </script>
 
+
+{#snippet genericPrompt()}
+  {#if probed && askGeneric}
+    <div class="card col generic-fields">
+      <span class="small muted">{t("settings.report.genericHint")}</span>
+      <div class="row wrap generic-inputs">
+        <label class="col grow">
+          <span class="small">{t("settings.report.exactModel")}</span>
+          <input
+            type="text"
+            maxlength="80"
+            bind:value={exactModels[probed.candidate.id]}
+            placeholder={t("settings.report.exactModelPlaceholder")}
+          />
+        </label>
+        {#if !sure[probed.candidate.id]}
+          <label class="col grow">
+            <span class="small">{t("settings.report.officialSoftware")}</span>
+            <input
+              type="text"
+              maxlength="80"
+              bind:value={officialSoftware[probed.candidate.id]}
+              placeholder={t("settings.report.officialSoftwarePlaceholder")}
+            />
+          </label>
+        {/if}
+      </div>
+    </div>
+  {/if}
+{/snippet}
 
 {#snippet preview()}
   {#if form}
@@ -491,8 +545,9 @@
       </div>
     {/if}
   {/if}
-  <div class="row nav">
+  <div class="row nav wrap">
     <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    <button type="button" onclick={() => (showTestBuilds = true)}>{t("settings.testBuilds.button")}</button>
   </div>
 {:else if step === "read"}
   <div class="notice info">
@@ -559,6 +614,7 @@
     {t("settings.wizard.previewNote")}
   </div>
   {#if noTest}<p class="muted small">{t("settings.wizard.save.none", { name: deviceName, why: t(noTest) })}</p>{/if}
+  {@render genericPrompt()}
   {@render preview()}
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
@@ -588,6 +644,11 @@
     <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "save" && plan}
+  {#snippet quitOthers()}
+    {#if otherPrograms.length > 0}
+      <div class="notice warn" role="alert">{t("settings.wizard.save.otherPrograms", { programs: otherPrograms.join(", ") })}</div>
+    {/if}
+  {/snippet}
   {#if saveSteps.length === 0 && !saveResult}
     <p class="lead">{t("settings.wizard.save.lead", { name: deviceName })}</p>
     <div class="card col">
@@ -625,6 +686,7 @@
     {#if readOnly.on}
       <div class="notice warn" role="alert">{t("settings.wizard.save.readOnlyMode")}</div>
     {/if}
+    {@render quitOthers()}
     <div class="row nav">
       <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
       <button type="button" onclick={() => move(1)}>{t("settings.wizard.save.skip")}</button>
@@ -645,7 +707,7 @@
     </div>
     {#if waiting?.kind === "unplug" || waiting?.kind === "plug"}
       <div class="notice warn row wait" role="status">
-        <span class="grow">{waiting.kind === "unplug" ? t("settings.wizard.save.unplug", { name: deviceName }) : t("settings.wizard.save.plug")}</span>
+        <span class="grow">{waiting.kind === "unplug" ? t("settings.wizard.save.unplug", { name: deviceName }) : waiting.cable ? t("settings.wizard.save.plugCable", { name: deviceName }) : t("settings.wizard.save.plug")}</span>
         <button type="button" class="tiny" onclick={skipCheck}>{t("settings.wizard.save.skipCheck")}</button>
       </div>
     {:else if waiting?.kind === "undo"}
@@ -666,10 +728,15 @@
       </div>
     {/if}
     {#if saveResult}
-      <div class="notice" class:ok={!testFailed} class:warn={testFailed}>
-        {testFailed ? t("settings.wizard.save.doneProblem") : t("settings.wizard.save.done", { name: deviceName })}
+      <div class="notice" class:ok={!testFailed && !saveResult.waitsForCable} class:warn={testFailed || saveResult.waitsForCable} role="status">
+        {saveResult.waitsForCable
+          ? t("settings.wizard.save.waitsForCable", { name: deviceName })
+          : testFailed
+            ? t("settings.wizard.save.doneProblem")
+            : t("settings.wizard.save.done", { name: deviceName })}
       </div>
     {/if}
+    {@render quitOthers()}
     <div class="row nav">
       <button type="button" disabled={testing} onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
       {#if saveResult}
@@ -690,6 +757,7 @@
       </div>
     {/if}
   {/if}
+  {@render genericPrompt()}
   {@render preview()}
   {#snippet byForm(primary: boolean, busy: boolean)}
     <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
@@ -697,7 +765,7 @@
       {primary ? (paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")) : t("settings.github.formInstead")}
     </button>
   {/snippet}
-  <GithubSend {draft} fallback={byForm} bind:available={canSend} />
+  <GithubSend {draft} deviceKey={probed ? deviceKey(probed.candidate) : undefined} fallback={byForm} bind:available={canSend} />
   <div class="row wrap nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
   </div>
@@ -706,6 +774,10 @@
       {paste ? t("settings.wizard.openedPaste") : t("settings.wizard.opened")}
     </div>
   {/if}
+{/if}
+
+{#if showTestBuilds}
+  <TryTestBuildModal {status} unknown={unknown ?? []} onclose={() => (showTestBuilds = false)} />
 {/if}
 
 <style>
@@ -781,6 +853,20 @@
     border-color: var(--accent);
     background: var(--accent);
     box-shadow: inset 0 0 0 3px var(--panel);
+  }
+
+  .generic-fields {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .generic-inputs {
+    gap: 10px;
+  }
+
+  .generic-inputs label {
+    gap: 4px;
+    min-width: 180px;
   }
 
   .device.picked {

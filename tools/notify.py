@@ -29,6 +29,7 @@ from pathlib import Path
 
 REPO = "hex-dump/perihub"
 MAINTAINER = "hex-dump"
+TEST_BUILDS_URL = f"https://github.com/{REPO}/releases/tag/test-builds"
 WAITING = "waiting for reporter"
 # The label tools/remind.py puts on an issue it closed because nobody answered.
 NO_ANSWER = "no answer"
@@ -160,8 +161,10 @@ def testbuild(sha: str, url: str, run_id: str, base: str, apply: bool, before: s
             continue
         comments = api(f"repos/{REPO}/issues/{number}/comments?per_page=100")
         body = (
-            f"New test build of {branch or 'this branch'} for this, from {built:%Y-%m-%d %H:%M} UTC: {url}\n\n"
-            "Download the file for your system at the bottom of that page (you need to be signed in to GitHub). "
+            f"New test build of {branch or 'this branch'} for this, from {built:%Y-%m-%d %H:%M} UTC.\n\n"
+            f"To try it without signing in to GitHub, open PeriHub (**Settings -> Try a test build**) and search for `#{number}`, "
+            f"or download it directly from the [test builds page]({TEST_BUILDS_URL}). "
+            f"The workflow run (needs a GitHub sign-in) is also available as a fallback: {url}\n\n"
             "It shows the version number of the last release, that's expected. Install it, connect the device and run "
             "**Test my device**: the report it makes says which test build it is from.\n\n"
             f"{mark}"

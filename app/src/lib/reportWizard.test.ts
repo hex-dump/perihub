@@ -206,6 +206,28 @@ describe("candidates the request filter turns away or holds back", () => {
     expect(reportText(form).endsWith("not read\n" + form.block)).toBe(true);
     expect(form.fields.find(([name]) => name === "features")?.[1]).toBe("Official software: Acme Studio");
   });
+
+  it("uses the exact model for title and model field while keeping the original USB name in details and redacting software", () => {
+    const generic: ReportDevice = {
+      ...unknown,
+      vendor_id: 0x0c45,
+      product_id: 0x8006,
+      manufacturer: "SONiX",
+      product: "USB Keyboard",
+      collections: [{ interface: 0, usage_page: 1, usage: 6 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
+    };
+    const [u] = candidates(status({}), [generic]);
+    const address = formAddress(u, null, "0.18.0", "linux x86_64", null, "/home/ann/App", "Redragon K708 Pro");
+    const form = prepareForm(address, "", ["ann"]);
+    const draft = issueDraft(form);
+    expect(draft.title).toBe("Device request: Redragon K708 Pro");
+    expect(draft.body).toContain("### Device model\n\nRedragon K708 Pro");
+    expect(draft.body).toContain("Device: SONiX USB Keyboard");
+    expect(draft.body).toContain("Official software: /home/[user]/App");
+    expect(draft.body).not.toContain("/home/ann");
+    expect(form.block).toContain('"software":"/home/[user]/App"');
+    expect(form.block).not.toContain("/home/ann");
+  });
 });
 
 /** An api where anything that is not a reading fails the test. */
@@ -519,5 +541,73 @@ describe("the block", () => {
     expect(request.form).toBe("request");
     expect(request.body).toContain("### USB ID (vendor:product)\n\n1234:abcd");
     expect(request.body).toContain("### What PeriHub saw");
+  });
+
+  it("handles dynamically discovered read-only direct USB and Bluetooth Logitech devices without duplicating them", () => {
+    const dynamicMouse: UnsupportedReceiverDevice = {
+      ...device,
+      slot: 0xff,
+      name: "MX Anywhere 4",
+      kind: 3,
+      wireless_id: 0x40ff,
+      read_only: true,
+      features: [{ id: 0x0001, kind: 0, version: 1 }, { id: 0x2201, kind: 0, version: 2 }],
+    };
+    const btReceiver = receiver([dynamicMouse], {
+      product_id: 0xb099,
+      name: "Bluetooth connection",
+      collections: ["interface -1, usage page 0001, usage 0002", "interface -1, usage page ff43, usage 0202"],
+      bolt: false,
+      direct: true,
+      open_slots: [0xff],
+      slots: ["usage page ff43, usage 0202, index ff: HID++ 4.5"],
+    });
+    const usbReceiver = receiver([{ ...dynamicMouse, name: "G999", kind: 0, dpi: null }], {
+      product_id: 0xc399,
+      name: "USB cable",
+      collections: ["interface 2, usage page ff00, usage 0002"],
+      bolt: false,
+      direct: true,
+      open_slots: [0xff],
+      slots: ["usage page ff00, usage 0002, index ff: HID++ 4.2"],
+    });
+    const dupUnknown: ReportDevice = {
+      ...unknown,
+      vendor_id: 0x046d,
+      product_id: 0xb099,
+      manufacturer: "Logitech",
+      product: "MX Anywhere 4",
+      bus: "Bluetooth",
+    };
+
+    const list = candidates(status({ receivers: [btReceiver, usbReceiver] }), [dupUnknown, unknown]);
+    // Dynamic direct device is deduplicated from `unknown` and labelled Read-only (even when it reports DPI).
+    expect(list.map((c) => [c.id, c.state, c.kind])).toEqual([
+      ["logitech:b099-255", "Read-only", "mouse"],
+      ["logitech:c399-255", "Read-only", "keyboard"],
+      ["unknown:1234:abcd", "Not supported yet", "other"],
+    ]);
+
+    // Real PID (046d:b099, not wireless_id 40ff) and Bluetooth connection in both machine block and test report.
+    const btMeta = reportMeta(list[0], app, { name: "yes" }, {});
+    expect(btMeta.usb).toBe("046d:b099");
+    expect(btMeta.receiver).toBeNull();
+    expect(btMeta.slot).toBeNull();
+    expect(btMeta.connection).toBe("bluetooth");
+
+    const usbMeta = reportMeta(list[1], app, { name: "yes" }, {});
+    expect(usbMeta.usb).toBe("046d:c399");
+    expect(usbMeta.connection).toBe("usb");
+
+    const btForm = new URL(formAddress(list[0], null, "0.18.1", "windows x86_64")).searchParams.get("report")!;
+    expect(btForm).toContain("Device: USB ID 046d:b099, on its Bluetooth connection (no receiver), read-only");
+    expect(btForm).toContain("HID collections: interface -1, usage page 0001, usage 0002; interface -1, usage page ff43, usage 0202");
+    expect(btForm).toContain("Features: 0001 v1, 2201 v2");
+
+    // Read-only dynamic device never offers a save test.
+    expect(saveTestOffers(list[0].target)).toEqual({ save: false, replug: false, undo: false });
+    expect(saveTestPlan({ candidate: list[0], live: null, mouseLive: null, mouseState: null, readings: [] })).toEqual({
+      none: "settings.wizard.save.why.readOnly",
+    });
   });
 });

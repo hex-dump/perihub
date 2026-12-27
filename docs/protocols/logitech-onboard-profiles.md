@@ -72,7 +72,8 @@ on a real mouse. In particular, PeriHub has never met a mouse without a profile 
 - Sector sizes seen: 256 (G502 HERO, U1 27.03), 255 (G502 HERO, U1 74.00, #20; G502 X Wireless,
   #15). A 255-byte sector is written as 16 blocks, the last one carrying 15 bytes.
 - Profile formats seen: 1 (G502 Proteus Core, issue #159), 2 (G502 HERO), 3 (G502 X Wireless), 4 (G903 HERO, issues
-  #22 and #115), 5 (G502 X PLUS, issue #149). libratbag and Solaar read and write formats 1 to 5 with one layout.
+  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 10 (G502 X PLUS and G502 X Wireless with newer
+  firmware, issues #490 and #125). libratbag and Solaar read and write formats 1 to 5 with one layout.
 
 ## The profile list
 
@@ -250,6 +251,205 @@ unplugging and switching back to the LIGHTSPEED receiver. Profile format 5 in 25
 `confirmed::MEMORY` (**supported** with the USB cable, **experimental** through a LIGHTSPEED receiver). The two
 `0x0F` LED blocks of this mouse are not tied to its one `0x8071` zone, so a save leaves them as they are.
 
+## Profile format 10 (newer firmware of the G502 X PLUS and G502 X Wireless)
+
+Written with the USB cable only, in 255-byte sectors only, with the safeguards of an untested format; read-only through a receiver.
+It has the layout of format 5, with a Y axis for the DPI levels and a polling rate for each connection in bytes that
+format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. A tester saved DPI
+levels, the polling rate, buttons, a G-Shift layer, macros and the lighting to a G502 X PLUS with PeriHub
+([below](#saved-with-perihub-issue-490)).
+
+### What was observed
+
+- The G502 X PLUS of issue [#490](https://github.com/hex-dump/perihub/issues/490) (`046d:c095`, `4099` through its
+  receiver, firmware MPM 27.01.0022, PeriHub 0.18.0 on Windows) reports memory model 1, **profile format 10**, macro
+  format 1, 5 profiles of which 2 are factory profiles, 11 buttons and 16 sectors of 255 bytes. The G502 X PLUS of
+  issue [#358](https://github.com/hex-dump/perihub/issues/358), with the same firmware, reports the same.
+- Factory profile 1 (sector `0x0101`) is the same on both, and all its 255 bytes are those of the format 5 mouse of
+  issue #149 (`crates/perihub-core/tests/g502x_plus_format10.rs`): on that mouse, profile 1 was the factory one with
+  its CRC.
+- Both profile lists (sector 0) are all `FF` in these reports: nothing was saved to these mice, which used their factory
+  profiles.
+- The owner of the mouse of issue #490 then saved profile 1 with Logitech's Onboard Memory Manager 2.7.4428 and sent a
+  second report, with the cable (`logitech-g502-x-plus-format10.json`). Set there: DPI 400, 850, 1250, 2600 and 4800 with
+  X and Y linked, 250 Hz wired, 500 Hz wireless, button 7 as a middle click. Next to factory profile 1, the saved one has:
+
+  | Bytes | Saved | Factory | What it is |
+  |---|---|---|---|
+  | 0 | `01` | `01` | the polling interval of formats 1 to 5: not changed by the tool |
+  | 3–12 | `90 01 52 03 E2 04 28 0A C0 12` | 800 to 3200 | the X axis of the five DPI levels, little-endian |
+  | 20 | `02` | `FF` | the polling rate through the receiver, as a `0x8061` index (500 Hz) |
+  | 21 | `01` | `FF` | the polling rate with the cable, as a `0x8061` index (250 Hz) |
+  | 56–59 | `80 01 00 04` | `90 01 00 00` | button 7 |
+  | 86–95 | `90 01 52 03 E2 04 28 0A C0 12` | `FF` | the Y axis of the five DPI levels, little-endian |
+  | 253–254 | `7A 9A` | `FF FF` | the CRC of the other formats |
+
+  The last two bytes of the special functions (`90 xx`) went from `00 00` to `FF FF`. Nothing else changed. The Y axis is
+  in the last button slots, which leaves 13 of the 16 to buttons.
+- With that profile the mouse says it runs at 250 Hz on its cable (`0x8061` function 2, index 1) while byte 0 is still 1,
+  and gives 1250 as the default DPI of both axes. With its factory profile the default of the Y axis was 65535 (`FF FF`).
+- The profile list the tool wrote has one entry, `00 01 01 00`, then `FF`, and a valid CRC (`99 1B`).
+- The tool calls the lighting effect `0x0F` "Pulsar Point".
+- The G502 X Wireless of issue [#125](https://github.com/hex-dump/perihub/issues/125) (`046d:c098` with its cable,
+  firmware MPM 30.01.0019, format 10, 255 bytes) has a list of its own:
+  `00 01 01 FF`, `00 02 00 FF` … `00 05 00 FF`, then `FF`, with the CRC of the other formats in bytes 253 and
+  254 (`40 37`). Its report does not hold the profiles.
+- The DPI goes from 100 to 44000, with the same values on both axes (`0x2202`; 957 of them, not evenly spaced), and
+  the mouse has neither `0x2201` nor `0x8060`: its rates come from `0x8061` (125 to 1000 Hz on both connections).
+
+### Saved with PeriHub (issue #490)
+
+The same owner ran the save test and two saves of their own with the USB cable (test build `1f60378` on Windows), and sent
+three more reports:
+
+- **The save test passed all five checks** with the receiver unplugged from the PC: 1260 DPI written and read back, found
+  again and still there after a replug, 1250 put back, and the 15-second undo. PeriHub's backups showed all 16 sectors as
+  they were before the test.
+- **DPI level 3 from 1250 to 1600** was kept after a replug, and the pointer was faster on both axes. **The polling rate
+  to 1000 Hz** was kept too and took effect without a restart: the highest rate in the Mouse tester page went from 250 to
+  963 Hz with the cable, and was 936 Hz through the receiver.
+- The two saves changed only bytes 7–8 and 90–91 (`E2 04` to `40 06`, level 3 on X and Y), 20–21 (`02 01` to `03 03`)
+  and the CRC (`86 0B`). The cable and the receiver report made afterwards hold the same profile, and PeriHub's code
+  gives those same 255 bytes (`logitech-g502-x-plus-format10-by-perihub.json`, `g502x_plus_format10.rs`).
+- **Byte 20 is the receiver's rate and byte 21 the cable's.** With `02 01` saved, the mouse restarted on its receiver said
+  it ran at 500 Hz (`logitech-g502-x-plus-format10-receiver-500.json`), and with its cable, in the earlier report, at 250 Hz.
+- **The mouse does not change rate when the connection changes.** With 250 Hz for the cable and 500 Hz for the receiver,
+  in this order:
+
+  | What was done | Connection | Rate |
+  |---|---|---|
+  | the mouse restarted on its receiver | receiver | 500 Hz (its answer) |
+  | the cable plugged in | cable | 500 Hz (its answer) |
+  | a profile saved with PeriHub | cable | 250 Hz (highest in Mouse tester) |
+  | the cable unplugged, the mouse left on | receiver | 250 Hz (highest in Mouse tester) |
+
+  So it seems to take the rate of the connection it is on when it starts or when a profile is saved, and to keep it. PeriHub saves
+  the same rate for both, so this only shows when other software set two different ones: the rate on the mouse page is then
+  the saved one, which may not be the one in use.
+- **The mouse loads a written profile by itself**: PeriHub sent no reload after these saves (`Reload::Stay`, with one
+  profile enabled).
+- **Byte 0 of profile 1 went from `01` to `FF`** before PeriHub had saved anything. G HUB had been open in between, so it was probably
+  that. The mouse worked the same, and PeriHub left the byte as it was.
+- Three answers in the cable report (`11 FF 0A …`, software id `F`) belong to another program that was using the per-key
+  lighting (`0x8081`). PeriHub passes over them. It was most likely the Logitech LampArray Service, which G HUB had left
+  behind, with a filter driver under the mouse for Windows' Dynamic Lighting: a cable report made after both were removed
+  has no such answers.
+- **Buttons and the G-Shift layer work**, tried a day later with the same build and the cable. With button 5 as G-Shift,
+  button 9 as the key A and button 9 in the G-Shift layer as volume up, the save changed bytes 49 (`07` to `0B`), 64–67
+  (`80 02 00 04`), 128–131 (`80 03 00 E9`) and the CRC, and the buttons did what was set. So the G-Shift slots start at
+  byte 96, as in format 5.
+- **Macros work**, in macro format 1. A second save put one of each kind PeriHub writes on buttons 9 to 11, all in sector 6:
+
+  | Button | Slot | Kind | Commands in sector 6 | What it typed |
+  |---|---|---|---|---|
+  | 9 | `00 06 00 00` | once | five keys, each `43`, `40 00 32`, `44`, with `40 00 32` between them, then `FF` | `hello` once |
+  | 10 | `00 06 00 3A` | while held | `43 00 05 40 00 32 44 00 05 02 FF` | `b` until the button was released |
+  | 11 | `00 06 00 45` | press and release | `43 00 06 40 00 32 44 00 06 01 43 00 07 40 00 32 44 00 07 FF` | `c` when pressed, `d` when released |
+
+  They also ran through the receiver with PeriHub closed. Restoring the backup made before both saves took the
+  functions away again.
+- **The slots of the G502 X PLUS** are 1 left click, 2 right click, 3 wheel click, 4 back (G4), 5 DPI Shift (G6),
+  6 forward (G5), 7 tilt left, 8 tilt right, 9 profile cycling (G9), 10 DPI up (G8), 11 DPI down (G7): the order is that
+  of its factory profile, the names are those of Logitech's setup guide, and the tester pressed 5, 9, 10 and 11. The G502
+  HERO has forward in 5, DPI Shift in 6, DPI down and up in 7 and 8, and tilt right and left in 10 and 11.
+- **The lights show the DPI level** for a couple of seconds after DPI up or down, then go back to the profile's effect.
+  The setup guide gives levels 1 to 5 as white, orange, teal, yellow and magenta; the tester saw teal on level 3.
+
+### Its lighting (issue #490)
+
+The same owner saved each effect of Logitech's Onboard Memory Manager 2.7.4428 to profile 1, one after the other, and read
+the profile back from the mouse after each save. Only bytes 208 to 252 and the CRC changed. The tool writes the same in
+both LED blocks (208, 219), the same effect at half brightness in both alternate ones (230, 241), and byte 252:
+
+| Effect in the tool | LED blocks | Alternate blocks | 252 | What the tester saw on the strip at the back |
+|---|---|---|---|---|
+| Off | `00` | `00` | `00` | no light |
+| Fixed, full red | `01 FF 00 00 02` | `01 7F 00 00 02` | `00` | red |
+| Breathing, a sky blue | `0A 00 AA FF 13 88 00 64` | `0A 00 55 7F 13 88 00 32` | `00` | bright to dark and back |
+| Cycling | `03 00 00 00 00 00 13 88 64` | `03 00 00 00 00 00 13 88 32` | `00` | one colour after another |
+| Color Wave | `04 00 00 00 00 00 00 88 01 64 13` | `04 00 00 00 00 00 00 88 01 32 13` | `03` | several colours at once, moving from left to right |
+| Pulsar Point | `0F 00 00 00 00 00 00 00 64` | `0F 00 00 00 00 00 00 00 32` | `03` | purple mostly on the left and blue mostly on the right, each pushing into the other |
+| Neutron Null | `10 00 00 00 00 00 00 00 64` | `10 00 00 00 00 00 00 00 32` | `03` | blue and purple, then purple, with a dimmer purple moving from right to left |
+
+(The rest of each block is `00`.)
+
+- **The parameters are those of Logitech's table for `0x8070`** (see [logitech-pro-kda.md](logitech-pro-kda.md)): a colour
+  as red, green and blue; 2 after a fixed one, which shows it at once; the period in milliseconds, 5000 in all three, high
+  byte first but split for the wave (low byte at 7, high byte at 10); the wave's direction, 1, horizontal; and the
+  brightness as a percentage. The tool offers a colour for Fixed and Breathing, and no other setting.
+- **The alternate blocks are the lighting of a mouse that is not in use.** The factory profile has Pulsar Point in the LED
+  blocks and Neutron Null, at 100, in the alternate ones. With that profile the tester left the mouse alone on its receiver,
+  and within 90 seconds the strip went from the one to the other. The timeouts at 28 to 31 are 60 and 300 seconds.
+- The small light on top did not change with the fixed colour. Logitech's setup guide shows it with the colour of the DPI
+  level.
+- Byte 252 is `03` with the three effects that move by themselves in several colours, and in the factory profile.
+- Solaar calls `0x0F` and `0x10` "signature 1" and "signature 2". Which of the two LED blocks the mouse shows is not
+  known from this: libratbag takes the second (its `G502X_PLUS` quirk).
+
+The owner then saved the lighting with PeriHub and the cable (test build `4386f16` on Windows). PeriHub backs up all 16
+sectors before each save, so the backups hold what every save before them left in the mouse:
+
+- **All seven effects work**: the strip at the back showed each one. After Off, Color cycle at 5 seconds and 100 %, Color
+  wave, Pulsar Point and Neutron Null, bytes 208 to 252 are the same as after Logitech's tool. After Fixed (`FF 52 00`)
+  and Breathing (`00 00 FF`, 5 seconds, 100 %) only the colour differs. Nothing else changed but the CRC.
+- **Other periods and brightnesses work.** Breathing at 2 seconds and 30 % (`0A 00 00 FF 07 D0 00 1E`, and `0A 00 00 7F 07
+  D0 00 0F` in the alternate blocks) was faster and dimmer, and Color cycle at 15 seconds and 30 % (`03 00 00 00 00 00 3A
+  98 1E`, and `0F` for the brightness in the alternate blocks) slower and dimmer.
+- **The idle lighting follows**: with the fixed orange and `7F 29 00` in the alternate blocks, the strip dimmed when the
+  mouse was left alone on its receiver, and was bright again when it was moved. That profile is kept in
+  `logitech-g502-x-plus-format10-by-perihub-lighting.json` and checked byte for byte in `g502x_plus_format10.rs`.
+- A save of DPI level 5 alone left the lighting bytes as they were. An Off that was not kept was undone after 15 seconds,
+  and a backup restored afterwards: both times all 16 sectors were as before.
+
+### What the sources say
+
+- **libratbag** refuses format 10 (it takes 1 to 5) and says nothing about it.
+- **Solaar** refuses every format above 5. Its issue [#3394](https://github.com/pwr-Solaar/Solaar/issues/3394) and the
+  open pull request [#3395](https://github.com/pwr-Solaar/Solaar/pull/3395), about a G502 X Wireless with the firmware
+  of issue #125, say that format 10 has the 255-byte layout of formats 1 to 5. The author read both **factory** profiles
+  of a real mouse with it; no save is reported. Factory profile 2 there has two slots in use after the 11 buttons the
+  mouse counts, and two more in the G-shift layer.
+
+### What was not observed
+
+Periods and brightnesses of the lighting other than those above, a wave with other values than Logitech's, a macro that goes
+on in a second sector, a save through the receiver, any save to a G502 X Wireless or another model, the order of the
+G502 X Wireless's slots, a profile list written by PeriHub, 256-byte sectors, and a profile with fewer than five DPI
+levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
+Memory Manager wrote, which fits the milliseconds of the other formats, and nothing seen depends on it.
+
+### What PeriHub does with it
+
+- **The confirmation of issue #490 changes what is said, not what is allowed.** The format is in `confirmed::MEMORY`,
+  but `support` in `mouse.rs` does not count it as tested, since the reports cover one model with its cable: a tested
+  format would also open saves through the receiver, the profile list, and every model, without the undo. The models of
+  `confirmed::FORMAT_10_CABLE` (the G502 X PLUS) are called confirmed with the cable; the No warranty box, the read-back
+  and the undo stay.
+- The format decides, not the model: any other mouse that reports format 10 in 255-byte sectors is experimental with its
+  cable. That includes the G502 X Wireless, which was tested as a whole with format 3 (`support` in `mouse.rs`): it
+  gets the undo and the lighting block check too, and is not taken back from software control by itself. Format 10 in
+  256-byte sectors is only read (`writable_memory`).
+- **A mouse nothing was saved to is not written at all**, as with every untested format: PeriHub could not put the
+  blank list back, so the save is refused and says to save a profile once with Logitech G HUB or Onboard Memory
+  Manager. The mouse of issue #358 was in this state, and that of issue #490 before its owner did so.
+- A save writes the fields of format 5 and the CRC. The slots past the mouse's buttons keep their bytes, and so do the
+  lighting blocks, the alternate ones and byte 252, unless the lighting is what was changed.
+- **The lighting of the G502 X PLUS** can be changed: the seven effects of the table, as Logitech's tool writes them, in all
+  four blocks and byte 252. The page shows the second LED block. The period and the brightness of Breathing and Cycling can
+  be set as on other mice; the three effects with `03` in byte 252 have no settings. There is no preview, since nothing is
+  sent to `0x8071` but reads. The lighting of another model, or of a G502 X PLUS with format 5, is only shown.
+- A DPI level must be one of the values of `0x2202`, or one the profile already holds; 44000 (`E0 AB`) fits the two
+  bytes of a level. There is no DPI preview without `0x2201`.
+- The page shows the X axis. A level that is changed is saved on both axes, and one left alone keeps its Y, also when it is
+  not the same. A change of any level also gives a Y to the levels that have none, so a blank Y axis is written whole, as
+  Logitech's tool does.
+- The number of DPI levels cannot be changed: the save is refused before anything is written.
+- The page shows the polling rate of the connection the mouse is on, or byte 0 if that one is blank. A new rate is saved
+  for both connections, since the page has one choice; otherwise both stay as they are. Byte 0 is never changed. The rates
+  offered are those of `0x8061` that both connections have, in milliseconds.
+- When it opens such a mouse PeriHub also reads profile 1 (if the mouse has a list) and factory profile 1, so that a
+  test report shows them.
+
 ## Profile format 1 (the G502 Proteus Core)
 
 The G502 Proteus Core of issue [#159](https://github.com/hex-dump/perihub/issues/159) (`046d:c07d` with its USB cable,
@@ -368,7 +568,8 @@ The G903 HERO lists `0x8071` (RGB effects) and not `0x8070` (colour LED effects)
     staying red. So on that mouse block 0 is the logo (zone 1, location 2) and block 1 the DPI indicator (zone 0,
     location 1), as logirgb found. The profile was saved back as it was afterwards.
 
-  So PeriHub does not tie a `0x8071` zone to a profile LED block. The mouse page lists the zones, where they are and
+  So PeriHub does not tie a `0x8071` zone to a profile LED block, except on the G502 X PLUS in format 10, whose
+  lighting was read back after each effect ([above](#its-lighting-issue-490)). Of the others, the mouse page lists the zones, where they are and
   the effects each one offers, and what the two LED blocks of the profile hold, and changes neither: a save keeps the
   LED blocks of a `0x8071` mouse byte for byte. The test report lists the zones with "(8071)" and "no profile
   slot". A tester who says which light shows what, compared with the profile's blocks, can settle it.

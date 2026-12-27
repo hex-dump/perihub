@@ -66,6 +66,75 @@ class Recognize(unittest.TestCase):
         self.assertTrue(platforms.recognize("a8a5:2256", yjx).auto)
         self.assertIsNone(platforms.recognize("0b05:1234", yjx))  # ASUS uses ff01 too: the vendor tells them apart
 
+    def test_sinowealth_keyboard_and_receiver_are_distinguished_by_reports(self):
+        kb = "  interface 1, usage page ff00, usage 0001\n  interface 1, 25 bytes: usage page ff00, usage 0001: id 0a (feature 42)"
+        m = platforms.recognize("258a:013b", kb)
+        self.assertEqual((m.platform.key, m.level, m.auto), ("sinowealth-keyboard", "full", True))
+
+        rx = (
+            "  interface 1, 25 bytes: usage page ff00, usage 0001: id 05 (feature 8)\n"
+            "  interface 1, 26 bytes: usage page ff00, usage 0001: id 08 (feature 520)"
+        )
+        m = platforms.recognize("258a:002f", rx)
+        self.assertEqual((m.platform.key, m.level, m.auto), ("sinowealth", "full", True))
+
+        # Without descriptors, 258a interface 1 ff00/0001 matches both keyboard and receiver -> ambiguous -> None.
+        self.assertIsNone(platforms.recognize("258a:9999", "  interface 1, usage page ff00, usage 0001"))
+
+    def test_recognition_only_families_never_auto_add(self):
+        cases = [
+            (
+                "glorious",
+                "3794:a001",
+                "  interface 1, 25 bytes: usage page ff00, usage 0001: id 05 (feature 6)\n"
+                "  interface 1, 26 bytes: usage page ff00, usage 0001: id 04 (feature 520)",
+            ),
+            (
+                "corsair-legacy",
+                "1b1c:1b49",
+                "  interface 1, 30 bytes: usage page ffc2, usage 0004: no id (in 64, out 64, feature 64)",
+            ),
+            (
+                "steelseries-apex",
+                "1038:1610",
+                "  interface 1, 51 bytes: usage page ffc0, usage 0001: no id (in 64, out 64, feature 642)",
+            ),
+            (
+                "steelseries-apex",
+                "1038:1634",
+                "  interface 1, 51 bytes: usage page ffc0, usage 0001: no id (in 64, out 64, feature 512)",
+            ),
+            (
+                "mchose",
+                "3837:100b",
+                "  interface 2, 207 bytes: usage page ff01, usage 0001: id 11 (in 41, feature 21), id 12 (in 129, feature 65), id 13 (in 21, out 21)",
+            ),
+            (
+                "attack-shark",
+                "1d57:fa55",
+                "  interface 2, 60 bytes: usage page 000b, usage 0000: id a0 (feature 8), id 06 (feature 9)",
+            ),
+        ]
+        for expected_key, usb, saw in cases:
+            with self.subTest(expected_key=expected_key, usb=usb):
+                m = platforms.recognize(usb, saw)
+                self.assertIsNotNone(m)
+                self.assertEqual((m.platform.key, m.level, m.auto), (expected_key, "full", False))
+        # Wrong vendor or wrong report length does not match.
+        self.assertIsNone(
+            platforms.recognize(
+                "258a:1007",
+                "  interface 1, 25 bytes: usage page ff00, usage 0001: id 05 (feature 6)\n"
+                "  interface 1, 26 bytes: usage page ff00, usage 0001: id 04 (feature 520)",
+            )
+        )
+        self.assertIsNone(
+            platforms.recognize(
+                "1038:1610",
+                "  interface 1, 51 bytes: usage page ffc0, usage 0001: no id (in 64, out 64, feature 128)",
+            )
+        )
+
     def test_logitech_and_qmk_are_recognized_but_never_added_by_themselves(self):
         hidpp = "  interface 2, usage page ff00, usage 0001\n  interface 2, usage page ff00, usage 0002"
         m = platforms.recognize("046d:c999", hidpp)
@@ -97,6 +166,11 @@ class TheDriversSaySo(unittest.TestCase):
                 source = (ROOT / p.driver).read_text()
                 for c in p.collections:
                     self.assertRegex(source, rf"(?i)0x{c.usage_page:04x}\b")
+                    if c.interface is not None and p.key not in ("mchose",):
+                        self.assertRegex(
+                            source,
+                            rf"(?:interface: Some\(|const INTERFACE: i32 = |CONTROL_INTERFACE){c.interface if p.key != 'corsair-legacy' else ''}\b",
+                        )
 
     def test_the_families_that_take_a_new_id_match_their_tables(self):
         for p in platforms.PLATFORMS:
@@ -106,11 +180,16 @@ class TheDriversSaySo(unittest.TestCase):
                 source = (ROOT / p.driver).read_text()
                 c = p.collections[0]
                 self.assertIn("pub const MODELS: &[Model] = &[", source)
-                # The interface and the report the driver uses.
+                # The interface and the reports the driver uses.
                 self.assertRegex(source, rf"(?:interface: Some\(|const INTERFACE: i32 = ){c.interface}\b")
-                self.assertRegex(source, rf"const REPORT: usize = {c.reports[0].input};")
-                if c.reports[0].id:
-                    self.assertRegex(source, rf"(?i)const REPORT_ID: u8 = 0x{c.reports[0].id:02x};")
+                for rep in c.reports:
+                    size = rep.input or rep.output or rep.feature
+                    self.assertRegex(source, rf"const (?:REPORT|LENGTH|SHORT|BLOCK_MAX|PACKET): usize = {size};")
+                    if rep.id:
+                        self.assertRegex(
+                            source,
+                            rf"(?i)const (?:REPORT_ID|LIGHTING|COMMAND_REPORT|BLOCK_REPORT): u8 = (?:0x{rep.id:02x}|{rep.id});",
+                        )
                 # The entry it writes is Rust the table already uses: the same constructor or the same fields.
                 entry = p.sibling.entry.format(vendor="ABCD", product="1234", name="N", params=next(iter(p.sibling.params.values())))
                 first = entry.strip().split("(")[0].split(" {")[0]

@@ -62,6 +62,22 @@ custom frame with storage `01`. So PeriHub stores no effect: it offers only one 
 with storage `00`, as a setting it cannot read back. What the mouse shows after it is unplugged has not been
 checked.
 
+## Observed on real hardware
+
+- **Viper V3 Pro (Wireless, `1532:00c1`, firmware `v1.14`, issue #538)**: `04 85` returned `00 03 68 03 68 00 00`
+  (`872` DPI on both axes, confirmed by the tester), `00 c0` returned `08` at argument byte 1 (`1000` Hz), `07 80`
+  returned `9a` (`60 %`), `07 84` returned `00` (not charging) and `07 90` returned `03` (battery warning only). Because
+  Razer's specifications document 1-DPI step adjustments for the Focus Pro 35K Gen-2 sensor (Viper V3 Pro `00c0`/`00c1`,
+  Viper V3 Pro SE `00de`/`00df`, Basilisk V3 35K `00cb`, Basilisk V3 Pro 35K `00cc`/`00cd`/`00d6`/`00d7`) and the
+  DeathAdder V4 Pro (`00be`/`00bf`), PeriHub uses a DPI step of 1 for those product ids and keeps 50 for all other Razer
+  mice.
+- **Naga Pro (Wired, `1532:008f`, firmware `v2.3`, issue #527)**: `00 81` returned `02 03` (`v2.3`), `04 85` returned
+  `1600` DPI on both axes, `00 85` returned `01` (`1000` Hz), `07 80`/`07 84` returned `ff`/`01` (`100 %`, charging),
+  and `0f 84` returned `01 04 54` (logo) and `01 01 54` (scroll wheel). Raw byte `0x54` (84 of 255) is `32.94 %`, shown
+  as `33 %`, matching the 0-255 scale seen on other Razer devices (`0xff` = 100 %, `0xe0` = 88 %, `0xa8` = 66 %). The
+  tester reported `[no]` for brightness at `33 %`; what Synapse displays on that unit is still open. The DPI save test
+  (`1600 -> 1650 -> 1600`, including automatic undo) passed.
+
 ## Saving
 
 OpenRazer's function that builds the DPI command takes a storage argument but always writes `01`, "variable storage":

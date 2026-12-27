@@ -405,11 +405,6 @@
           "level": "experimental"
         },
         {
-          "name": "G910",
-          "kind": "keyboard",
-          "level": "read_only"
-        },
-        {
           "name": "G512",
           "kind": "keyboard",
           "level": "read_only"
@@ -501,6 +496,11 @@
         },
         {
           "name": "PRO K/DA",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
+          "name": "G910",
           "kind": "keyboard",
           "level": "experimental"
         }
@@ -1287,7 +1287,7 @@
         {
           "name": "Basilisk V3",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "DeathAdder V2 X HyperSpeed",
@@ -1707,7 +1707,7 @@
         {
           "name": "BlackWidow V4 X",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Ornata V3 X",
@@ -1853,6 +1853,11 @@
           "name": "keyboard 258a 013b",
           "kind": "keyboard",
           "level": "read_only"
+        },
+        {
+          "name": "keyboard 258a 010c",
+          "kind": "keyboard",
+          "level": "read_only"
         }
       ]
     },
@@ -1987,7 +1992,7 @@
         {
           "name": "RGB keyboard 320f 5000",
           "kind": "keyboard",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "RGB keyboard 320f 502a",

@@ -72,6 +72,16 @@ describe("the machine-readable block", () => {
     expect(new URL(deviceRequestUrl(mouse, "0.12.0", "windows x86_64")).searchParams.has("features")).toBe(false);
   });
 
+  it("uses an exact model name in title and model field while keeping the USB name in details and block", () => {
+    const url = new URL(deviceRequestUrl(mouse, "0.12.0", "windows x86_64", null, "Custom App", "Acme Pro Mouse"));
+    expect(url.searchParams.get("title")).toBe("Device request: Acme Pro Mouse");
+    expect(url.searchParams.get("model")).toBe("Acme Pro Mouse");
+    expect(url.searchParams.get("features")).toBe("Official software: Custom App");
+    const details = url.searchParams.get("details")!;
+    expect(details).toContain("Device: Logitech USB Optical Mouse");
+    expect(parse(details)).toMatchObject({ name: "Logitech USB Optical Mouse", software: "Custom App" });
+  });
+
   it("cannot be closed early by a name: <, > and & are escaped, and read back as they were", () => {
     const odd = { ...mouse, product: "Mouse --> <b>&</b>" };
     const block = requestBlock(odd, "0.12.0", "linux x86_64");

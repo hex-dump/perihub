@@ -236,11 +236,15 @@ fn udev_rule_never_opens_an_evision_keyboard() {
 
 #[test]
 fn udev_rule_never_opens_the_sinowealth_keyboard() {
-    // Its vendor collections share interface 1 with a keyboard collection (issue #361): one hidraw node carries both.
+    // Their vendor collections share interface 1 with a keyboard collection (issues #361, #558): one hidraw node
+    // carries both.
     use perihub_core::peripheral::{find, opened_on_linux};
-    assert!(!opened_on_linux(find(0x258A, 0x013B).unwrap()));
-    for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
-        assert!(!line.contains(r#"ATTRS{idProduct}=="013b""#), "{line}");
+    for id in [0x013Bu16, 0x010C] {
+        assert!(!opened_on_linux(find(0x258A, id).unwrap()), "{id:04x}");
+        let tag = format!(r#"ATTRS{{idProduct}}=="{id:04x}""#);
+        for line in RULE.lines().filter(|l| !l.trim_start().starts_with('#')) {
+            assert!(!line.contains(&tag), "{line}");
+        }
     }
 }
 

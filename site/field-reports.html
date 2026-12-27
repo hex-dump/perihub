@@ -14,8 +14,8 @@
           <p class="crumbs"><a href="%%ROOT%%">PeriHub</a> / <a href="%%ROOT%%help-test.html">Device testing</a></p>
         </div>
         <h1>What happens after you save a mouse profile?</h1>
-        <p class="lead">A G305 owner saved 850 DPI and checked the value again after reconnecting. It held. A G604 owner tried saving over Bluetooth, and a SCIMITAR RGB owner tested whether undo would restore the original DPI.</p>
-        <p class="guide-stamp">Three Windows reports · Reviewed 22 December 2026</p>
+        <p class="lead">Four Windows owners checked whether saved DPI, Bluetooth writes, timed undo and cable-only lighting changes held on real mice.</p>
+        <p class="guide-stamp">Four Windows reports · Reviewed 26 December 2026</p>
       </div>
     </header>
 
@@ -26,6 +26,7 @@
           <li><a href="#g305">G305 · Reconnecting</a></li>
           <li><a href="#g604">G604 · Bluetooth</a></li>
           <li><a href="#scimitar">SCIMITAR RGB · Undo</a></li>
+          <li><a href="#g502-x-plus">G502 X PLUS · Lighting</a></li>
           <li><a href="#contribute">Share a result</a></li>
         </ol>
       </nav>
@@ -59,10 +60,19 @@
           <p><a href="https://github.com/hex-dump/perihub/issues/320">Read the DPI report</a> · <a href="%%ROOT%%devices/corsair-scimitar-rgb.html#setup">SCIMITAR RGB setup</a></p>
         </section>
 
+        <section id="g502-x-plus">
+          <h2>G502 X PLUS · All seven lighting effects worked</h2>
+          <p>A Windows user saved each effect over USB, checked the lights at idle and confirmed that undo worked.</p>
+          <p>PeriHub couldn’t save lighting on profile format 10. <a href="https://github.com/hex-dump/perihub/pull/526">PR #526</a> added experimental saves over USB. The receiver still allows reading only.</p>
+          <p class="small report-meta">Firmware 27.01.0022 · Test build 4386f16. This change was absent from 0.18.1.</p>
+          <p><a href="https://github.com/hex-dump/perihub/issues/490#issuecomment-8095771969">Read the lighting report</a> · <a href="https://github.com/hex-dump/perihub/issues/149">Linux DPI report, format 5 (#149)</a> · <a href="%%ROOT%%devices/logitech-g502-x-plus.html#setup">G502 X PLUS setup</a></p>
+        </section>
+
         <section id="contribute">
           <h2>Share a result from your device</h2>
           <p>Open <b>Test my device</b> in PeriHub. You can skip the optional save test. Include the model, connection, operating system and app version. Review your report and remove personal details and serial numbers before posting.</p>
           <p><a href="%%ROOT%%help-test.html#report-paths">Choose a report form</a> · <a href="%%ROOT%%#devices">Check your model</a></p>
+          <p class="small support-note">If PeriHub helps you, you can <a href="https://buymeacoffee.com/hexdump1">support my work</a>.</p>
         </section>
       </article>
     </div>

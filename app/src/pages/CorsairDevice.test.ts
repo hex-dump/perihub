@@ -5,6 +5,11 @@ const api = vi.hoisted(() => ({
   corsairSetLighting: vi.fn(),
   corsairLightingOff: vi.fn(),
   corsairKeepLighting: vi.fn(),
+  corsairSetDpi: vi.fn(),
+  corsairSetPollingRate: vi.fn(),
+  corsairKeepSettings: vi.fn(),
+  corsairUndoSettings: vi.fn(),
+  corsairOtherPrograms: vi.fn(),
   appSettings: vi.fn(),
 }));
 
@@ -13,6 +18,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.6.0" }));
 api.appSettings.mockResolvedValue({ system: "linux x86_64" });
 
 import type { CorsairInfo } from "../lib/api";
+import { readOnly } from "../lib/readOnly.svelte";
 import CorsairDevice from "./CorsairDevice.svelte";
 
 const info: CorsairInfo = {
@@ -35,12 +41,19 @@ const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  api.corsairSetLighting.mockImplementation(async (color: string) => ({ ...info, lighting: color }));
+  localStorage.clear();
+  api.corsairSetLighting.mockImplementation(async (_id: number, color: string) => ({ ...info, lighting: color }));
   api.corsairLightingOff.mockResolvedValue(undefined);
   api.corsairKeepLighting.mockResolvedValue(true);
+  api.corsairSetDpi.mockImplementation(async (_id: number, dpi: number) => ({ ...info, dpi, on_trial: true, trial_setting: "dpi" }));
+  api.corsairSetPollingRate.mockImplementation(async (_id: number, hz: number) => ({ ...info, polling_hz: hz, on_trial: true, trial_setting: "polling_rate" }));
+  api.corsairKeepSettings.mockResolvedValue(true);
+  api.corsairUndoSettings.mockImplementation(async () => ({ ...info, on_trial: false }));
+  api.corsairOtherPrograms.mockResolvedValue([]);
 });
 
 afterEach(() => {
+  readOnly.on = false;
   cleanup();
   vi.useRealTimers();
 });
@@ -163,5 +176,242 @@ describe("a Corsair mouse", () => {
   it("explains when the mouse could not be opened", () => {
     render(CorsairDevice, { props: { info: null, error: "Corsair M75: permission denied" } });
     expect(screen.getByText("Corsair M75: permission denied")).toBeTruthy();
+  });
+
+  it("changes DPI behind No warranty, confirms with 15-second undo, and never shows controls on keyboards", async () => {
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1b9e,
+      model: "M65 RGB ULTRA",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000, 2000, 4000, 8000],
+    };
+    const page = render(CorsairDevice, { props: { info: editable, error: null } });
+    const num = document.querySelector("#corsair-dpi-num") as HTMLInputElement;
+    await fireEvent.input(num, { target: { value: "3200" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Apply DPI" }));
+
+    // No warranty dialog appears first; Apply button stays disabled until ticked.
+    const apply = screen.getByRole("button", { name: "Apply change" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(screen.getByRole("dialog").textContent).toContain("iCUE");
+    await fireEvent.click(screen.getByRole("checkbox"));
+    expect(apply.disabled).toBe(false);
+    await fireEvent.click(apply);
+    await wait(0);
+    expect(api.corsairSetDpi).toHaveBeenCalledWith(0x1b9e, 3200);
+
+    // 15-second KeepChangesDialog appears and auto-undoes when not confirmed.
+    expect(screen.getByRole("alertdialog").textContent).toContain("puts the settings from before back");
+    await wait(15_000);
+    expect(api.corsairUndoSettings).toHaveBeenCalledWith(0x1b9e);
+
+    // Keyboards never show DPI or polling controls even if fields were somehow set.
+    await page.rerender({
+      info: { ...editable, kind: "keyboard", model: "K70 CORE RGB", dpi: null },
+      error: null,
+    });
+    expect(screen.queryByRole("button", { name: "Apply DPI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Apply polling rate" })).toBeNull();
+  });
+
+  it("handles polling rate USB reconnect and resumes confirmation once on_trial returns", async () => {
+    const mouse: CorsairInfo = {
+      ...info,
+      product_id: 0x1b93,
+      model: "KATAR PRO",
+      dpi_limits: null,
+      polling_rates_hz: [125, 250, 500, 1000],
+    };
+    api.corsairSetPollingRate.mockResolvedValueOnce({ ...mouse, reconnecting: true, on_trial: false });
+    const page = render(CorsairDevice, { props: { info: mouse, error: null } });
+
+    expect(screen.getByText("Changing the polling rate may briefly reconnect the mouse on USB.")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "500 Hz" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply polling rate" }));
+    await fireEvent.click(screen.getByRole("checkbox"));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply change" }));
+    await wait(0);
+    expect(api.corsairSetPollingRate).toHaveBeenCalledWith(0x1b93, 500);
+    expect(screen.getByRole("status").textContent).toContain("reconnecting with the new polling rate");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    // Mouse reconnects on USB and backend marks on_trial: true -> KeepChangesDialog opens!
+    await page.rerender({ info: { ...mouse, polling_hz: 500, on_trial: true, trial_setting: "polling_rate" }, error: null });
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(api.corsairKeepSettings).toHaveBeenCalledWith(0x1b93);
+  });
+
+  it("shows DPI and cable-only polling note on a receiver mouse without polling buttons", () => {
+    const katar: CorsairInfo = {
+      ...info,
+      product_id: 0x1b94,
+      receiver: 0x1b94,
+      model: "KATAR PRO WIRELESS",
+      leds: 0,
+      battery: 85,
+      dpi: 800,
+      dpi_limits: { min: 200, max: 10000, step: 100 },
+      polling_rates_hz: [],
+    };
+    render(CorsairDevice, { props: { info: katar, error: null } });
+    expect(screen.getByRole("button", { name: "Apply DPI" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apply polling rate" })).toBeNull();
+    expect(screen.getByText("Polling rate can only be changed on the USB cable.")).toBeTruthy();
+  });
+
+  it("warns and disables experimental DPI and polling buttons while iCUE runs", async () => {
+    api.corsairOtherPrograms.mockResolvedValue(["Corsair iCUE"]);
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1b9e,
+      model: "M65 RGB ULTRA",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000, 2000, 4000, 8000],
+    };
+    render(CorsairDevice, { props: { info: editable, error: null } });
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toContain("Corsair iCUE is running.");
+    const num = document.querySelector("#corsair-dpi-num") as HTMLInputElement;
+    await fireEvent.input(num, { target: { value: "3200" } });
+    await fireEvent.click(screen.getByRole("button", { name: "500 Hz" }));
+    expect((screen.getByRole("button", { name: "Apply DPI" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Apply polling rate" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("disables performance and lighting controls in read-only mode and hides performance on read_only models", () => {
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1b9e,
+      model: "M65 RGB ULTRA",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000, 2000, 4000, 8000],
+    };
+    readOnly.on = true;
+    const page = render(CorsairDevice, { props: { info: editable, error: null } });
+    expect((document.querySelector('input[type="range"]') as HTMLInputElement).disabled).toBe(true);
+    expect((document.querySelector("#corsair-dpi-num") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Apply DPI" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "500 Hz" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Apply polling rate" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Try experimental lighting…" }) as HTMLButtonElement).disabled).toBe(true);
+
+    readOnly.on = false;
+    page.rerender({ info: { ...editable, read_only: true }, error: null });
+    expect(screen.queryByRole("button", { name: "Apply DPI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Apply polling rate" })).toBeNull();
+  });
+
+  it("undoes on Undo now and Escape, and reports late keep when backend returns false", async () => {
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1b9e,
+      model: "M65 RGB ULTRA",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000, 2000, 4000, 8000],
+    };
+    // Undo now button calls corsairUndoSettings.
+    render(CorsairDevice, { props: { info: { ...editable, on_trial: true, trial_setting: "dpi" }, error: null } });
+    await fireEvent.click(screen.getByRole("button", { name: "Undo now" }));
+    await wait(0);
+    expect(api.corsairUndoSettings).toHaveBeenCalledWith(0x1b9e);
+    cleanup();
+
+    // Escape key calls corsairUndoSettings.
+    api.corsairUndoSettings.mockClear();
+    render(CorsairDevice, { props: { info: { ...editable, on_trial: true, trial_setting: "dpi" }, error: null } });
+    await fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await wait(0);
+    expect(api.corsairUndoSettings).toHaveBeenCalledWith(0x1b9e);
+    cleanup();
+
+    // corsairKeepSettings -> false shows dialogs.keep.late.
+    api.corsairKeepSettings.mockResolvedValueOnce(false);
+    render(CorsairDevice, { props: { info: { ...editable, on_trial: true, trial_setting: "dpi" }, error: null } });
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(screen.getByRole("alert").textContent).toMatch(/PeriHub had already started to undo it/);
+  });
+
+  it("shows pending undo banner and disables performance controls when pending_undo is true", () => {
+    const pending: CorsairInfo = {
+      ...info,
+      product_id: 0x1b9e,
+      model: "M65 RGB ULTRA",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000],
+      pending_undo: true,
+    };
+    render(CorsairDevice, { props: { info: pending, error: null } });
+    expect(document.body.textContent).toContain("A change to this device was not kept");
+    expect((document.querySelector('input[type="range"]') as HTMLInputElement).disabled).toBe(true);
+    expect((document.querySelector("#corsair-dpi-num") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Apply DPI" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "500 Hz" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Apply polling rate" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("applies direct polling rate without reconnect and keeps Apply DPI disabled for out-of-range or off-step DPI", async () => {
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1bf0,
+      model: "M75",
+      dpi_limits: { min: 100, max: 26000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000, 2000, 4000, 8000],
+    };
+    render(CorsairDevice, { props: { info: editable, error: null } });
+    const num = document.querySelector("#corsair-dpi-num") as HTMLInputElement;
+    const applyDpi = screen.getByRole("button", { name: "Apply DPI" }) as HTMLButtonElement;
+    for (const bad of ["50", "27000", "850"]) {
+      await fireEvent.input(num, { target: { value: bad } });
+      expect(applyDpi.disabled, `DPI ${bad} must be rejected`).toBe(true);
+    }
+
+    // Direct polling change (reconnecting: false, on_trial: true) opens KeepChangesDialog immediately.
+    await fireEvent.click(screen.getByRole("button", { name: "500 Hz" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply polling rate" }));
+    await fireEvent.click(screen.getByRole("checkbox"));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply change" }));
+    await wait(0);
+    expect(api.corsairSetPollingRate).toHaveBeenCalledWith(0x1bf0, 500);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(screen.queryByText(/reconnecting with the new polling rate/)).toBeNull();
+  });
+
+  it("closes KeepChangesDialog when backend ends on_trial and unlocks reconnecting on pending_undo", async () => {
+    const editable: CorsairInfo = {
+      ...info,
+      product_id: 0x1b79,
+      model: "SABRE RGB PRO",
+      dpi_limits: { min: 100, max: 18000, step: 100 },
+      polling_rates_hz: [125, 250, 500, 1000],
+    };
+    const page = render(CorsairDevice, { props: { info: editable, error: null } });
+
+    // Start DPI trial -> confirmSettings becomes true -> backend confirms on_trial: true -> then auto-undoes (on_trial: false).
+    const num = document.querySelector("#corsair-dpi-num") as HTMLInputElement;
+    await fireEvent.input(num, { target: { value: "2400" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Apply DPI" }));
+    await fireEvent.click(screen.getByRole("checkbox"));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply change" }));
+    await wait(0);
+    await page.rerender({ info: { ...editable, dpi: 2400, on_trial: true, trial_setting: "dpi" }, error: null });
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    await page.rerender({ info: { ...editable, dpi: 1600, on_trial: false, trial_setting: null }, error: null });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    // Start polling reconnect -> local reconnecting becomes true -> backend returns pending_undo: true -> reconnecting unlocks!
+    api.corsairSetPollingRate.mockResolvedValueOnce({ ...editable, reconnecting: true, on_trial: false });
+    await fireEvent.click(screen.getByRole("button", { name: "500 Hz" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Apply polling rate" }));
+    await wait(0);
+    expect(screen.getByRole("status").textContent).toContain("reconnecting with the new polling rate");
+
+    await page.rerender({ info: { ...editable, reconnecting: false, on_trial: false, pending_undo: true }, error: null });
+    expect(screen.queryByText(/reconnecting with the new polling rate/)).toBeNull();
+    expect(document.body.textContent).toContain("A change to this device was not kept");
   });
 });

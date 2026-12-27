@@ -1,8 +1,8 @@
 name: Upstream device ids
 
-# Every Monday: the USB ids libratbag, OpenRazer, rivalcfg and OpenRGB know that PeriHub has not looked
-# at yet (tools/upstream_ids.py; only ids and names are read). They go in one open issue labelled
-# "upstream", which is closed when there are none. Once they are looked at, record them with
+# Every Monday: the USB ids libratbag, OpenRazer, rivalcfg, OpenRGB, ckb-next, OpenLinkHub and Solaar know
+# that PeriHub has not looked at yet (tools/upstream_ids.py; only ids and names are read). They go in one open
+# issue labelled "upstream", which is closed when there are none. Once they are looked at, record them with
 # python3 tools/upstream_ids.py SRC_DIR --update and commit tools/upstream-seen.json.
 on:
   schedule:
@@ -30,6 +30,12 @@ jobs:
           git clone -q --depth 1 https://github.com/flozz/rivalcfg
           git clone -q --depth 1 --filter=blob:none --sparse https://gitlab.com/CalcProgrammer1/OpenRGB.git
           git -C OpenRGB sparse-checkout set Controllers
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/ckb-next/ckb-next.git
+          git -C ckb-next sparse-checkout set --no-cone src/daemon/usb.h
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/jurkovic-nikola/OpenLinkHub.git
+          git -C OpenLinkHub sparse-checkout set --no-cone src/devices/devices.go
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/pwr-Solaar/Solaar.git
+          git -C Solaar sparse-checkout set --no-cone lib/logitech_receiver/descriptors.py lib/logitech_receiver/base_usb.py
 
       - name: Open, update or close the issue
         env:

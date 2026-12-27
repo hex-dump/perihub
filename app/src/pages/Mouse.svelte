@@ -105,6 +105,9 @@
    * experimental save (the core keeps `experimental` set). */
   const radioConfirmed = $derived(!!info?.receiver && !!info.receiver_confirmed);
 
+  /** With its cable, on a model a tester saved to that way in memory format 10: called confirmed, with the safeguards. */
+  const cableConfirmed = $derived(!!info?.cable_confirmed && !info.receiver && !overBluetooth);
+
   /** Saves over the radio, and over Bluetooth, are accepted apart from saves with the cable. */
   const warrantyKey = $derived(
     info
@@ -379,9 +382,9 @@
   <div class="col tight grow">
     <div class="row head-title">
       <h1>{t("mouse.page.title", { name: info?.model ?? asleep ?? t("mouse.page.mouseFallback") })}</h1>
-      {#if info?.experimental && !radioConfirmed}
+      {#if info?.experimental && !radioConfirmed && !cableConfirmed}
         <Status kind="experimental" label={t("mouse.page.experimental")} chip />
-      {:else if info && !info.verified}
+      {:else if info && !info.verified && !info.experimental}
         <Status kind="readonly" label={t("mouse.page.readOnly")} chip />
       {/if}
     </div>
@@ -495,6 +498,11 @@
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     <b>{t("mouse.page.expRadio.title")}</b> {t("mouse.page.expRadio.body", { model: info.model })}
   </ExperimentalNotice>
+{:else if info?.experimental && cableConfirmed}
+  <ExperimentalNotice lead={t("mouse.page.okLead")} summary={t("mouse.page.cableOk.summary")}>
+    {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
+    <b>{t("mouse.page.cableOk.title")}</b> {t("mouse.page.cableOk.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+  </ExperimentalNotice>
 {:else if info?.experimental}
   <ExperimentalNotice lead={t("mouse.page.expLead")} summary={t("mouse.page.exp.summary")}>
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
@@ -507,7 +515,7 @@
   >
     {#snippet actions()}<TestReport mouse={info} compact />{/snippet}
     {#if info.receiver && info.writable_format}
-      <b>{t("mouse.page.roRadio.title")}</b> {t("mouse.page.roRadio.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
+      <b>{t("mouse.page.roRadio.title")}</b> {t(info.cable_confirmed ? "mouse.page.roRadio.cableOk" : "mouse.page.roRadio.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {:else}
       <b>{t("mouse.page.ro.title")}</b> {t("mouse.page.ro.body", { format: info.onboard.profile_format, size: info.onboard.sector_size, model: info.model })}
     {/if}
@@ -537,6 +545,7 @@
       action={pendingWrite.action}
       receiver={info.receiver}
       receiverConfirmed={radioConfirmed}
+      {cableConfirmed}
       bluetooth={overBluetooth}
       bluetoothConfirmed={!!info.bluetooth_confirmed}
       onconfirm={confirmWrite}

@@ -1,0 +1,73 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1bac",
+    "name": "Corsair KATAR PRO XT"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #539: the test report of a Corsair KATAR PRO XT on USB (PeriHub 0.18.1 on windows x86_64)",
+  "notes": [
+    "Real Corsair KATAR PRO XT (1b1c:1bac, 64-byte Bragi packets) on USB cable, firmware 1.7.30, hardware mode 1, 1000 Hz, 1500 DPI, 1 LED, no read errors. The tester confirmed the firmware, polling rate and DPI, and answered 'not sure' for the model name.",
+    "The session lighting save test (Blue, resource 0x01) passed write_roundtrip and restored. The write log shows the 20-second fallback auto-undo restoring hardware mode at 12:28:24 and 12:28:52; undo_restored falsely failed in 0.18.1 due to the cached lighting status bug fixed in PR #525 (issue #519)."
+  ],
+  "expect": {
+    "dpi": 1500,
+    "firmware": "1.7.30",
+    "kind": "mouse",
+    "layout": null,
+    "leds": 1,
+    "lighting": null,
+    "mode": 1,
+    "model": "KATAR PRO XT",
+    "polling_hz": 1000,
+    "product_id": 7084,
+    "read_errors": [],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01 07 1e",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 04",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 21",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 dc 05",
+      "len": 64
+    }
+  ]
+}

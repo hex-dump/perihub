@@ -20,6 +20,7 @@ mod soft_macros;
 mod store;
 #[cfg(target_os = "linux")]
 mod system_theme;
+mod test_builds;
 mod tray_support;
 mod tray_text;
 mod unifying_access;
@@ -230,6 +231,7 @@ fn main() {
                 config.logitech_looks.clone(),
                 config.logitech_drive.clone(),
                 config.qmk_keyboards.clone(),
+                config.uses,
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
@@ -285,6 +287,7 @@ fn main() {
             app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 
             app.manage(updates::Available::default());
+            app.manage(test_builds::TestBuilds::new());
             app.manage(usb_record::UsbRecorder::default());
             app.manage(github::Github::new());
             if args.iter().any(|a| a == AFTER_UPDATE_ARG) {
@@ -413,10 +416,16 @@ fn main() {
             commands::corsair_set_lighting,
             commands::corsair_lighting_off,
             commands::corsair_keep_lighting,
+            commands::corsair_set_dpi,
+            commands::corsair_set_polling_rate,
+            commands::corsair_keep_settings,
+            commands::corsair_undo_settings,
+            commands::corsair_other_programs,
             commands::profiles_get,
             commands::profiles_set,
             commands::profiles_setup_focus,
-            commands::games_installed,
+            commands::apps_installed,
+            commands::app_icons,
             game_lighting::game_lighting_get,
             game_lighting::game_lighting_status,
             game_lighting::game_lighting_set,
@@ -431,6 +440,7 @@ fn main() {
             commands::app_read_only,
             commands::app_config_problem,
             commands::app_set_read_only,
+            commands::app_set_uses,
             commands::app_write_log,
             commands::app_clear_write_log,
             commands::app_open_log_folder,
@@ -452,6 +462,10 @@ fn main() {
             updates::update_available,
             updates::update_install,
             updates::update_just_installed,
+            test_builds::test_builds_list,
+            test_builds::test_builds_download,
+            test_builds::test_builds_open,
+            test_builds::test_builds_open_release,
             usb_record::usb_record_info,
             usb_record::usb_record_start,
             usb_record::usb_record_stop,
@@ -464,6 +478,7 @@ fn main() {
             github::github_sign_in_cancel,
             github::github_sign_out,
             github::github_create_issue,
+            github::github_create_comment,
             github::github_open,
             github::github_open_issue,
             save_test::save_test_begin,
@@ -483,6 +498,8 @@ fn main() {
             RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.game_lighting.shutdown();
+                    // Nothing left to do after Quit, which did it already: this is for an exit the system asked for.
+                    state.manager.release_peripherals();
                 }
                 perihub_core::focus::stop();
                 perihub_core::quick::stop();

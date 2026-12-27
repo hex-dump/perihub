@@ -222,6 +222,85 @@ class LibratbagReader(unittest.TestCase):
         self.assertIn("046d:b024", json.loads(upstream_ids.SEEN.read_text())["libratbag"])
 
 
+class CkbNextReader(unittest.TestCase):
+    def test_reads_corsair_mice_keyboards_and_skips_mousepads_and_stands(self):
+        header = """
+#define V_CORSAIR            0x1b1c
+#define P_K70_MK2            0x1b49
+#define P_HARPOON            0x1b3c
+#define P_GENERIC_BRAGI_DONGLE 0x1ba6
+#define P_POLARIS            0x1b3b
+#define P_MM700              0x1b9b
+#define P_ST100              0x0a34
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "src/daemon"
+            p.mkdir(parents=True)
+            (p / "usb.h").write_text(header)
+            found = {i: (name, where) for i, name, where in upstream_ids.ckb_next(Path(tmp))}
+        self.assertEqual(sorted(found), ["1b1c:1b3c", "1b1c:1b49", "1b1c:1ba6"])
+        self.assertEqual(found["1b1c:1b49"], ("Corsair K70 MK2", "usb.h"))
+
+
+class OpenLinkHubReader(unittest.TestCase):
+    def test_reads_only_mice_keyboards_and_their_receivers(self):
+        go = """
+package devices
+const vendorId = uint16(6940)
+var deviceRegisterMap = map[uint16]Product{
+    0:     {0, 0, "Memory", memory.Init, nil},
+    3135:  {0, 0, "iCUE LINK SYSTEM HUB", lsh.Init, nil},
+    7067:  {1, 0, "MM700 RGB", mm700.Init, nil},
+    7104:  {1, 0, "K70 MAX", k70max.Init, nil},
+    11022: {2, 0, "VANGUARD 96 PRO", vanguard96pro.Init, nil},
+    7059:  {1, 0, "KATAR PRO", katarpro.Init, nil},
+    7132:  {1, 0, "SLIPSTREAM WIRELESS", nil, slipstream.Init},
+    2658:  {3, 0, "VIRTUOSO RGB WIRELESS XT", virtuosorgbXTWU.Init, nil},
+    17229: {4, 0, "SCUF ENVISION PRO", scufenvisionproWU.Init, nil},
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "src/devices"
+            p.mkdir(parents=True)
+            (p / "devices.go").write_text(go)
+            found = {i: (name, where) for i, name, where in upstream_ids.openlinkhub(Path(tmp))}
+        self.assertEqual(
+            found,
+            {
+                "1b1c:1b93": ("Corsair KATAR PRO", "katarpro"),
+                "1b1c:1bc0": ("Corsair K70 MAX", "k70max"),
+                "1b1c:1bdc": ("Corsair SLIPSTREAM WIRELESS", "slipstream"),
+                "1b1c:2b0e": ("Corsair VANGUARD 96 PRO", "vanguard96pro"),
+            },
+        )
+
+
+class SolaarReader(unittest.TestCase):
+    def test_reads_usb_bluetooth_wireless_and_receiver_ids(self):
+        descriptors = """
+_D("G815 Mechanical Keyboard", codename="G815", usbid=0xC33F, interface=1)
+_D("MX Keys Keyboard", codename="MX Keys", protocol=4.5, wpid="408A", btid=0xB35B)
+_D("Wireless Touch Keyboard K400", codename="K400", wpid=("400E", "4024"))
+"""
+        base_usb = """
+BOLT_RECEIVER_C548 = _bolt_receiver(0xC548)
+LIGHTSPEED_RECEIVER_C539 = _lightspeed_receiver(0xC539)
+NANO_RECEIVER_6042 = _lenovo_receiver(0x6042)
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "lib/logitech_receiver"
+            p.mkdir(parents=True)
+            (p / "descriptors.py").write_text(descriptors)
+            (p / "base_usb.py").write_text(base_usb)
+            found = {i: (name, where) for i, name, where in upstream_ids.solaar(Path(tmp))}
+        self.assertEqual(
+            sorted(found),
+            ["046d:400e", "046d:4024", "046d:408a", "046d:b35b", "046d:c33f", "046d:c539", "046d:c548"],
+        )
+        self.assertEqual(found["046d:c33f"], ("G815 Mechanical Keyboard", "descriptors.py"))
+        self.assertEqual(found["046d:c548"], ("Logi Bolt Receiver", "base_usb.py"))
+
+
 class Baseline(unittest.TestCase):
     def test_the_baseline_has_the_ids_the_reader_used_to_miss(self):
         seen = json.loads(upstream_ids.SEEN.read_text())

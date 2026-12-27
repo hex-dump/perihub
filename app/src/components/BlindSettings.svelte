@@ -28,9 +28,11 @@
     onchange: (info: PeripheralInfo) => void;
     /** Only the settings the device keeps in its memory and PeriHub remembers (otherwise only the others). */
     stored?: boolean;
+    /** PeriHub runs as a Flatpak and cannot see whether another Corsair program runs. */
+    sandboxed?: boolean;
   }
 
-  let { info, onchange, stored = false }: Props = $props();
+  let { info, onchange, stored = false, sandboxed = false }: Props = $props();
 
   const name = $derived(`${info.brand} ${info.model}`);
   /** What the device is, in the warning below. */
@@ -101,9 +103,10 @@
     }
   }
 
-  /** Runs a send, once the No warranty box was ticked where the device keeps what is sent. */
+  /** Runs a send, once the No warranty box was ticked where the device keeps what is sent or has to be taken over. */
   function gated(s: BlindSetting, go: () => Promise<void>) {
-    if (!s.remembered || noWarrantyAccepted(`save:${info.key}`)) return go();
+    const needsWarranty = s.remembered || (!!info.takes_over && !info.taken_over);
+    if (!needsWarranty || noWarrantyAccepted(`save:${info.key}`)) return go();
     asking = go;
   }
 
@@ -128,6 +131,10 @@
     return gated(s, () => run(s.id, () => api.peripheralSetBlind(info.key, s.id, v)));
   }
 
+  function giveBack() {
+    return run("give-back", () => api.peripheralUndo(info.key));
+  }
+
   function putBackSetting(s: BlindSetting) {
     return gated(s, () => run(s.id, () => api.peripheralPutBackBlind(info.key, s.id)));
   }
@@ -141,7 +148,7 @@
 </script>
 
 {#if asking}
-  <PeripheralSaveDialog device={name} source={info.source} unreadable onclose={() => (asking = null)}
+  <PeripheralSaveDialog device={name} source={info.source} unreadable={!info.takes_over} takesOver={!!info.takes_over} {sandboxed} onclose={() => (asking = null)}
     onconfirm={confirmed} />
 {/if}
 
@@ -173,6 +180,11 @@
       {#if isKeyboard}{t("mouse.blind.light.keyboard", { send: t("mouse.blind.send") })}{:else}{t("mouse.blind.light.mouse", { send: t("mouse.blind.send"), source, thing })}{/if}
       {t("mouse.blind.light.after", { thing })}{#if info.settings.leds.length > 0}{" "}{t("mouse.blind.brightness")}{/if}
     </NoteChip>
+  {:else if info.editable && info.takes_over}
+    <NoteChip note={t("mouse.blind.takeover.note")}>
+      <b>{t("mouse.blind.takeover.title", { name })}</b>
+      {t("mouse.blind.takeover.body", { software })}
+    </NoteChip>
   {:else if info.editable}
     <NoteChip note={t("mouse.blind.none.note", { thing })}>
       <b>{t("mouse.blind.none.title", { name })}</b>
@@ -185,6 +197,12 @@
   {/if}
 {/if}
 </div>
+{#if !stored && info.takes_over && info.taken_over}
+  <div class="row takeover-active">
+    <span class="small">{t("mouse.blind.takeover.active")}</span>
+    <button class="tiny" disabled={!!busy || readOnly.on} onclick={giveBack}>{t("devices.corsair.turnOff")}</button>
+  </div>
+{/if}
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 
 <table>
@@ -272,6 +290,11 @@
 
   .chip-row:empty {
     display: none;
+  }
+
+  .takeover-active {
+    margin-top: 8px;
+    justify-content: space-between;
   }
 
   table {

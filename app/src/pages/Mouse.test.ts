@@ -914,13 +914,13 @@ describe("Lighting", () => {
     { index: 1, location: 2, effects: ALL_EFFECTS, feature: 0x8070, slot: 1 },
   ];
 
-  async function openLighting(leds: ProfileSettings["leds"], ledZones = zones) {
+  async function openLighting(leds: ProfileSettings["leds"], ledZones = zones, product_id = info.product_id) {
     api.mouseState.mockImplementation(async () => {
       const s = state();
       for (const p of s.profiles) p.settings.leds = structuredClone(leds);
       return s;
     });
-    render(Mouse, { props: { info: { ...info, led_zones: ledZones }, error: null, asleep: null, initialTab: "lighting" } });
+    render(Mouse, { props: { info: { ...info, product_id, led_zones: ledZones }, error: null, asleep: null, initialTab: "lighting" } });
     await wait(0);
   }
 
@@ -997,6 +997,45 @@ describe("Lighting", () => {
     expect(screen.getByText("PeriHub cannot control the lighting of this mouse.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Breathing" })).toBeNull();
     expect(api.previewLed).not.toHaveBeenCalled();
+  });
+
+  // The G502 X PLUS in profile format 10: the mouse lists four effects, its profile holds three more.
+  const plusZone: LedZone = { index: 0, location: 1, effects: [0, 1, 10, 3], feature: 0x8071, slot: 1, saved_effects: [4, 15, 16] };
+  const buttonsOf = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent?.trim());
+
+  it("offers every effect a G502 X PLUS profile holds, and saves the one picked (issue #490)", async () => {
+    api.saveProfile.mockImplementation(async () => state());
+    await openLighting([{ mode: "pulsar_point" }, { mode: "pulsar_point" }], [plusZone], 0xc095);
+    const card = cardOf("Main lighting");
+    expect(buttonsOf(card)).toEqual([
+      "Off", "Fixed", "Breathing", "Color cycle", "Color wave", "Pulsar Point", "Neutron Null",
+    ]);
+    expect(within(card).getByRole("button", { name: "Pulsar Point" }).classList).toContain("active");
+    expect(screen.queryByText(/previewed on the mouse/)).toBeNull();
+    expect(screen.getByText(/once you press “Save to mouse”/)).toBeTruthy();
+
+    await fireEvent.click(within(card).getByRole("button", { name: "Color wave" }));
+    expect(within(card).queryAllByRole("slider")).toEqual([]);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(PREVIEW_WAIT);
+    expect(api.saveProfile.mock.calls.at(-1)?.[1].leds[1]).toEqual({ mode: "wave" });
+    expect(api.previewLed).not.toHaveBeenCalled();
+  });
+
+  it("starts breathing and the colour cycle of that light at the 5 seconds Logitech's tool saves", async () => {
+    await openLighting([{ mode: "neutron_null" }, { mode: "neutron_null" }], [plusZone], 0xc095);
+    const card = cardOf("Main lighting");
+    for (const name of ["Breathing", "Color cycle"]) {
+      await fireEvent.click(within(card).getByRole("button", { name }));
+      expect(within(card).getByText("Cycle duration: 5.0 s")).toBeTruthy();
+    }
+  });
+
+  it("offers no colour wave where a profile is not known to hold one, even if the mouse lists it", async () => {
+    await openLighting([RED, RED], [{ ...zones[0], effects: [0, 1, 4] }]);
+    expect(buttonsOf(cardOf("DPI indicator"))).toEqual(["Off", "Fixed"]);
+    expect(screen.getByText(/previewed on the mouse/)).toBeTruthy();
+    expect(screen.queryByText(/once you press “Save to mouse”/)).toBeNull();
   });
 
   it("lists a zone whose profile slot PeriHub does not know, next to the editors of the others", async () => {
@@ -1109,5 +1148,70 @@ describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #
     await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
     await wait(0);
     expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ report_rate_ms: 1, dpi_levels: [850, 1600] }));
+  });
+});
+
+describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
+  it("takes the nearest value the mouse offers and shows the range without a step", async () => {
+    const list = [100, 101, 102, 1000, 1010, 1020, 43800, 44000];
+    await open({ ...info, dpi: { min: 100, max: 44000, step: 0, list } });
+    expect(screen.getByText("100–44000 DPI")).toBeTruthy();
+    const level = screen.getAllByRole("spinbutton")[0] as HTMLInputElement;
+    for (const [typed, taken] of [[1013, 1010], [50000, 44000], [1018, 1020], [20, 100]]) {
+      await fireEvent.change(level, { target: { value: String(typed) } });
+      expect(level.value).toBe(String(taken));
+    }
+  });
+});
+
+describe("Profile format 10 (issue #490)", () => {
+  it("keeps the number of DPI levels and says that a rate is saved for both connections", async () => {
+    await open({ ...info, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(true);
+    for (const remove of screen.getAllByLabelText("Remove level")) expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("levels-fixed")).toBeTruthy();
+    expect(screen.getByTestId("polling-both")).toBeTruthy();
+  });
+
+  it("calls a model confirmed with its cable supported, and keeps the box and the undo", async () => {
+    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: true, cable_confirmed: true };
+    await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect(screen.getByText("Confirmed with the USB cable.")).toBeTruthy();
+    expect(screen.getByText(/all seven lighting effects/)).toBeTruthy();
+    expect(screen.queryByText(/Nobody has reported on its buttons, macros or lighting/)).toBeNull();
+    expect(screen.queryByText("Experimental")).toBeNull();
+    expect(screen.queryByText("Read-only")).toBeNull();
+    // The profile list stays off, as on a format nobody has tested.
+    expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("over its USB cable with PeriHub and it worked");
+    expect(dialog.textContent).toContain("single-sector macros and lighting");
+    expect(dialog.textContent).toContain("Multi-sector macros, the profile list and other models");
+    expect(dialog.textContent).not.toContain("never saved to");
+    expect(dialog.textContent).not.toContain("over the radio");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
+  it("through the receiver, is read-only and asks for the cable", async () => {
+    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: false, cable_confirmed: true, receiver: true, writable: false };
+    await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect(screen.getByText(/nobody has tried it through a receiver yet/)).toBeTruthy();
+    expect(screen.getByText("Read-only")).toBeTruthy();
+    expect(screen.queryByText("Confirmed with the USB cable.")).toBeNull();
+  });
+
+  it("leaves the other formats as they are", async () => {
+    await open(info);
+    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("levels-fixed")).toBeNull();
+    expect(screen.queryByTestId("polling-both")).toBeNull();
   });
 });

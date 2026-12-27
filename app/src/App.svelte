@@ -183,8 +183,9 @@
   // A receiver without a device page of its own is there too: the mouse page says what it answered,
   // with a test report. Not a Unifying receiver Linux keeps closed: its rule is optional, for those
   // who look for it.
+  const uses = $derived(status.uses ?? { mouse: true, keyboard: true });
   const receiverAlone = $derived(
-    status.receivers.some((r) => r.unsupported.length === 0 && !(r.unifying && r.denied)),
+    uses.mouse && status.receivers.some((r) => r.unsupported.length === 0 && !(r.unifying && r.denied)),
   );
   const mouseThere = $derived(!!(status.mouse || status.mouse_error || status.mouse_asleep || receiverAlone));
   const g300There = $derived(!!(status.g300 || status.g300_error));
@@ -211,6 +212,7 @@
     if (corsairThere) return "corsair";
     if (peripheralThere) return "peripheral";
     if (status.qmk.length > 0) return "qmk";
+    if (!uses.mouse && !uses.keyboard) return "settings";
     return "report";
   }
 
@@ -447,7 +449,7 @@
     </div>
 
     <h3>{t("shell.nav.devices")}</h3>
-    {#if loaded && !anyDevice}
+    {#if loaded && !anyDevice && (uses.mouse || uses.keyboard)}
       <button class:active={page === "report"} aria-current={page === "report" ? "page" : undefined} onclick={() => go("report")}>
         <Icon name="report" />
         <span class="col tight">
@@ -606,18 +608,18 @@
       <Icon name="report" />
       <span class="name">{t("shell.nav.testDevice")}</span>
     </button>
-    <button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => go("tester")}>
+    {#if uses.mouse}<button class:active={page === "tester"} aria-current={page === "tester" ? "page" : undefined} onclick={() => go("tester")}>
       <Icon name="mouse" />
       <span class="name">{t("shell.nav.mouseTester")}</span>
-    </button>
+    </button>{/if}
     <button class:active={page === "profiles"} aria-current={page === "profiles" ? "page" : undefined} onclick={() => go("profiles")}>
       <Icon name="profiles" />
       <span class="name">{t("shell.nav.appProfiles")}</span>
     </button>
-    <button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>
+    {#if uses.keyboard}<button class:active={page === "game-lighting"} aria-current={page === "game-lighting" ? "page" : undefined} onclick={() => go("game-lighting")}>
       <Icon name="star" />
       <span class="name">{t("gameLighting.nav")}</span>
-    </button>
+    </button>{/if}
     <div class="grow"></div>
     <button class:active={page === "settings"} aria-current={page === "settings" ? "page" : undefined} onclick={() => go("settings")}>
       <Icon name="settings" />
@@ -739,12 +741,24 @@
             sandboxed={status.sandboxed}
           />{/key}
       {:else if page === "peripheral"}
-        {#key peripheralShown?.key}<Peripheral info={peripheralShown} error={status.peripheral_error} />{/key}
+        {#key peripheralShown?.key}<Peripheral info={peripheralShown} error={status.peripheral_error} sandboxed={status.sandboxed} />{/key}
       {:else if page === "qmk"}
         <QmkKeyboards keyboards={status.qmk} onopen={(key) => go("peripheral", peripheralTab(key))} />
       {:else if page === "report"}
         <!-- Until the devices were looked at, "no device found" would be a guess. -->
-        {#if loaded}<DeviceReport alone={!anyDevice} shown={status.qmk.map((k) => k.key)} />{/if}
+        {#if loaded && !(uses.mouse && uses.keyboard)}
+          <div class="notice info row off">
+            <span class="grow">{t(uses.mouse ? "shell.off.keyboard" : uses.keyboard ? "shell.off.mouse" : "shell.off.both")}</span>
+            <button class="tiny" onclick={() => go("settings")}>{t("shell.nav.settings")}</button>
+          </div>
+        {/if}
+        {#if loaded && (uses.mouse || uses.keyboard)}<DeviceReport
+            alone={!anyDevice}
+            shown={[
+              ...status.qmk.map((k) => k.key),
+              ...status.receivers.filter((r) => r.direct).map((r) => `046d:${hex(r.product_id)}`),
+            ]}
+          />{/if}
       {:else if page === "wizard"}
         {#key wizardStart}<TestWizard {status} start={wizardStart} startAt={wizardStartAt} />{/key}
       {:else if page === "tester"}
@@ -855,7 +869,7 @@
     margin-bottom: 18px;
   }
 
-  .confirm {
+  .confirm, .off {
     align-items: center;
     gap: 10px;
     margin-bottom: 18px;

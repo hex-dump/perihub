@@ -631,6 +631,7 @@ pub fn turn_off_experimental(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         app.state::<AppState>().manager.release_corsair();
+        app.state::<AppState>().manager.release_peripherals();
         app.state::<AppState>().manager.release_logitech(true);
         {
             let state = app.state::<AppState>();
@@ -683,6 +684,10 @@ pub async fn g300_undo_last_write(state: State<'_, AppState>) -> CmdResult<G300I
 pub(crate) fn peripheral_changed(app: &AppHandle, info: &PeripheralInfo) {
     let manager = &app.state::<AppState>().manager;
     manager.peripheral_changed(info);
+    // "Turn off experimental lighting" is in the tray menu while PeriHub holds the device.
+    if info.takes_over {
+        crate::window::refresh_menu(app);
+    }
     let _ = app.emit("devices-changed", manager.status());
 }
 
@@ -765,9 +770,12 @@ async fn refresh_after_send(app: &AppHandle, key: String) {
 /// The user keeps a change to a device of another brand: the core stops counting down to undo it. `false`: it was undone
 /// already.
 #[tauri::command]
-pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) -> CmdResult<bool> {
-    let manager = state.manager.clone();
-    blocking(move || manager.peripheral(&key)?.call(|p| Ok(p.keep_changes()))).await
+pub async fn peripheral_keep_changes(app: AppHandle, key: String) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let (kept, info) =
+        blocking(move || manager.peripheral(&key)?.call(|p| Ok((p.keep_changes(), p.info.clone())))).await?;
+    peripheral_changed(&app, &info);
+    Ok(kept)
 }
 
 /// Puts back the settings from before the last change to a device of another brand.
@@ -775,9 +783,13 @@ pub async fn peripheral_keep_changes(state: State<'_, AppState>, key: String) ->
 pub async fn peripheral_undo(app: AppHandle, key: String) -> CmdResult<PeripheralInfo> {
     writes_allowed()?;
     let manager = app.state::<AppState>().manager.clone();
-    let info = blocking(move || manager.peripheral(&key)?.call(|p| p.undo_last_change())).await?;
-    peripheral_changed(&app, &info);
-    Ok(info)
+    let result = blocking({
+        let key = key.clone();
+        move || manager.peripheral(&key)?.call(|p| p.undo_last_change())
+    })
+    .await;
+    refresh_after_send(&app, key).await;
+    result
 }
 
 // ---- Corsair mice and keyboards (experimental) ----
@@ -786,6 +798,13 @@ pub async fn peripheral_undo(app: AppHandle, key: String) -> CmdResult<Periphera
 fn corsair_changed(app: &AppHandle) {
     crate::window::refresh_menu(app);
     let _ = app.emit("devices-changed", app.state::<AppState>().manager.status());
+}
+
+/// The programs running now that drive Corsair devices, such as "Corsair iCUE": the lighting is refused while one runs, so
+/// the save test asks before it starts. Empty in a Flatpak, which cannot see them.
+#[tauri::command]
+pub async fn corsair_other_programs() -> CmdResult<Vec<&'static str>> {
+    blocking(|| Ok(perihub_core::conflicts::corsair_programs_running())).await
 }
 
 #[tauri::command]
@@ -839,6 +858,91 @@ pub async fn corsair_lighting_off(app: AppHandle, product_id: u16) -> CmdResult<
     .await?;
     corsair_changed(&app);
     Ok(())
+}
+
+/// Sets the DPI of a Corsair Bragi mouse (experimental): backed up, read back, and undone unless kept.
+#[tauri::command]
+pub async fn corsair_set_dpi(app: AppHandle, product_id: u16, dpi: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_dpi(dpi));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
+}
+
+/// Sets the USB-cable polling rate of a Corsair Bragi mouse (experimental): backed up, read back
+/// (or confirmed after USB reconnect), and undone unless kept.
+#[tauri::command]
+pub async fn corsair_set_polling_rate(app: AppHandle, product_id: u16, hz: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(move |m| m.set_polling_rate(hz));
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
+}
+
+/// The user checked that the Corsair mouse still works after a DPI or polling rate change and keeps it.
+/// `false`: PeriHub already started undoing it.
+#[tauri::command]
+pub async fn corsair_keep_settings(app: AppHandle, product_id: u16) -> CmdResult<bool> {
+    let manager = app.state::<AppState>().manager.clone();
+    let kept = blocking(move || {
+        let (kept, info) = manager.corsair(product_id)?.call(|m| Ok((m.keep_settings(), m.info())))?;
+        manager.corsair_changed(&info);
+        Ok(kept)
+    })
+    .await?;
+    corsair_changed(&app);
+    Ok(kept)
+}
+
+/// Undoes the last unconfirmed experimental DPI or polling rate change on a Corsair Bragi mouse.
+#[tauri::command]
+pub async fn corsair_undo_settings(app: AppHandle, product_id: u16) -> CmdResult<CorsairInfo> {
+    writes_allowed()?;
+    let manager = app.state::<AppState>().manager.clone();
+    let result = blocking(move || {
+        let worker = manager.corsair(product_id)?;
+        let res = worker.call(|m| m.undo_settings());
+        match &res {
+            Ok(info) => manager.corsair_changed(info),
+            Err(_) => {
+                if let Ok(info) = worker.call(|m| Ok(m.info())) {
+                    manager.corsair_changed(&info);
+                }
+            }
+        }
+        res
+    })
+    .await;
+    corsair_changed(&app);
+    result
 }
 
 /// The user keeps an experimental save: the core stops counting down to undo it. `false`: it was undone already.
@@ -898,11 +1002,16 @@ pub async fn profiles_get(app: AppHandle) -> CmdResult<ProfilesInfo> {
     .map_err(|e| e.to_string())
 }
 
-/// The games installed through Steam, the Epic Games Launcher, Lutris and Heroic, for suggesting rules.
-/// Reads files only (and, on Windows, where Steam is installed from the registry).
+/// The games and programs installed on this computer, for suggesting rules (see [`perihub_core::apps`]).
 #[tauri::command]
-pub async fn games_installed() -> CmdResult<Vec<perihub_core::games::InstalledGame>> {
-    blocking(|| Ok(perihub_core::games::installed_games())).await
+pub async fn apps_installed() -> CmdResult<Vec<perihub_core::games::InstalledGame>> {
+    blocking(|| Ok(perihub_core::apps::installed())).await
+}
+
+/// The icons of these apps, for the rules of App profiles; an app without one is left out.
+#[tauri::command]
+pub async fn app_icons(apps: Vec<String>) -> CmdResult<std::collections::HashMap<String, String>> {
+    blocking(move || Ok(perihub_core::app_icons::app_icons(&apps))).await
 }
 
 /// The one-time step that makes detecting the focused app possible (on GNOME: installing and
@@ -1034,6 +1143,7 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     if on && !perihub_core::writes::read_only() {
         state.game_lighting.suspend(true);
         state.manager.release_corsair();
+        state.manager.release_peripherals();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
@@ -1060,6 +1170,23 @@ pub async fn app_set_read_only(app: AppHandle, on: bool) -> CmdResult<bool> {
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || set_read_only(&handle, on)).await.map_err(|e| e.to_string())??;
     Ok(perihub_core::writes::read_only())
+}
+
+/// The kinds of device PeriHub is used with. One turned off is closed at the next detection pass.
+#[tauri::command]
+pub fn app_set_uses(app: AppHandle, uses: perihub_core::config::DeviceUses) -> CmdResult<()> {
+    let state = app.state::<AppState>();
+    {
+        let mut config = state.config.lock().unwrap();
+        let before = std::mem::replace(&mut config.uses, uses);
+        if let Err(e) = config.save() {
+            config.uses = before;
+            return Err(e.to_string());
+        }
+    }
+    state.manager.set_uses(uses);
+    let _ = app.emit("devices-changed", state.manager.status());
+    Ok(())
 }
 
 /// The writes sent to the devices in this session, and those refused, oldest first.
@@ -1199,6 +1326,9 @@ mod tests {
         "peripheral_undo",
         "corsair_set_lighting",
         "corsair_lighting_off",
+        "corsair_set_dpi",
+        "corsair_set_polling_rate",
+        "corsair_undo_settings",
         "mouse_undo_last_write",
         "mouse_revert_preview",
     ];
@@ -1242,6 +1372,8 @@ mod tests {
         "peripheral_info",
         "peripheral_keep_changes",
         "corsair_keep_lighting",
+        "corsair_keep_settings",
+        "corsair_other_programs",
         "mouse_keep_changes",
         "profiles_get",
         "profiles_setup_focus",
@@ -1251,6 +1383,7 @@ mod tests {
         "app_read_only",
         "app_config_problem",
         "app_set_read_only",
+        "app_set_uses",
         "app_write_log",
         "app_clear_write_log",
         "app_open_log_folder",
@@ -1258,7 +1391,8 @@ mod tests {
         "app_open_support_link",
         "app_open_release_notes",
         "app_quit",
-        "games_installed",
+        "apps_installed",
+        "app_icons",
     ];
 
     /// The commands of this file, with their bodies.

@@ -37,7 +37,7 @@ const ALL: &[Conflict] = &[Conflict::LogitechGHub, Conflict::LogitechGamingSoftw
 /// Corsair mouse can leave it unable to click (OpenRGB issue 4843), so PeriHub's experimental
 /// lighting stays off while one of them runs. Names from their build files and packages:
 /// openrgb (Arch package), ckb-next and ckb-next-daemon (CMake targets), OpenLinkHub (its systemd
-/// unit). iCUE's is the name of its main executable, not yet seen on a real PC.
+/// unit). iCUE's is its main executable, found running on the Windows PC of issue #501.
 const CORSAIR_PROGRAMS: &[(&str, &str)] = &[
     ("openrgb", "OpenRGB"),
     ("openrgb.exe", "OpenRGB"),

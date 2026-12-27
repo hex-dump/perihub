@@ -434,6 +434,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         lighting.suspend(true);
         manager.release_corsair();
+        manager.release_peripherals();
         manager.release_logitech(false);
     })
     .await;

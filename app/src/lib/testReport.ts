@@ -132,6 +132,7 @@ function support(mouse: MouseInfo): string {
   }
   if (mouse.experimental) {
     if (mouse.receiver_confirmed) return "confirmed by a tester through this receiver (saves keep the backup, read-back and undo)";
+    if (mouse.cable_confirmed) return "confirmed by a tester with the USB cable (saves keep the backup, read-back and undo)";
     return mouse.verified
       ? "experimental (saves through this receiver)"
       : "experimental (memory format not tested yet)";
@@ -823,26 +824,30 @@ export function deviceRequestUrl(
   system: string,
   recording: string | null = null,
   software = "",
+  model = "",
 ): string {
-  return deviceRequestLink(device, version, system, recording, false, software).url;
+  return deviceRequestLink(device, version, system, recording, false, software, model).url;
 }
 
 /** How a request names the program the user said changes the device's settings, in the form's last box. */
 export const SOFTWARE_LINE = "Official software: ";
 
-/** The device request form's address with these details, however long. */
-function requestAddress(device: ReportDevice, details: string, software = ""): string {
-  const name = reportDeviceName(device);
+/** The device request form's address with these details, however long. `model`: exact brand and model typed by the
+ * user when the USB name is generic (details still keep the original USB name). */
+function requestAddress(device: ReportDevice, details: string, software = "", model = ""): string {
+  const usbName = reportDeviceName(device);
+  const chosenModel = model.trim() || usbName;
+  const cleanSoftware = software.trim();
   const kind = deviceKind(device);
   const values = {
-    title: "Device request: " + name,
-    model: name,
+    title: "Device request: " + chosenModel,
+    model: chosenModel,
     // The form's own dropdowns (the triage sets its labels from them): no device type for a headset.
     ...(kind === "Mouse" || kind === "Keyboard" ? { "device-type": kind } : {}),
     "usb-id": reportUsbId(device),
     details,
     // The short form has one box for what else the device can do and its official software.
-    ...(software ? { features: SOFTWARE_LINE + software } : {}),
+    ...(cleanSoftware ? { features: SOFTWARE_LINE + cleanSoftware } : {}),
   };
   const query = Object.entries(values).map(([field, value]) => field + "=" + encodeURIComponent(value));
   return DEVICE_REQUEST_FORM + "&" + query.join("&");
@@ -856,9 +861,11 @@ export function deviceRequestAddress(
   system: string,
   recording: string | null = null,
   software = "",
+  model = "",
 ): string {
-  const block = requestBlock(device, version, system, software);
-  return requestAddress(device, deviceDetails(device, version, system, true, recording, true, block), software);
+  const cleanSoftware = software.trim();
+  const block = requestBlock(device, version, system, cleanSoftware);
+  return requestAddress(device, deviceDetails(device, version, system, true, recording, true, block), cleanSoftware, model);
 }
 
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
@@ -872,10 +879,12 @@ export function deviceRequestLink(
   recording: string | null = null,
   attach = false,
   software = "",
+  model = "",
 ): { url: string; shortened: boolean } {
   const note = attach ? SHORTENED_ATTACH : SHORTENED;
-  const block = requestBlock(device, version, system, software);
-  const link = (details: string) => requestAddress(device, details, software);
+  const cleanSoftware = software.trim();
+  const block = requestBlock(device, version, system, cleanSoftware);
+  const link = (details: string) => requestAddress(device, details, cleanSoftware, model);
   const full = link(deviceDetails(device, version, system, true, recording, true, block));
   if (fitsGithubLink(full)) return { url: full, shortened: false };
   // The machine-readable block stays, just before the note (which stays the last line): it is what the tools read.

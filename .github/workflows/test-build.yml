@@ -211,3 +211,121 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BEFORE: ${{ github.event.before }}
         run: python3 tools/notify.py testbuild "$GITHUB_SHA" "$RUN_URL" "$GITHUB_RUN_ID" --before "$BEFORE" --branch "$GITHUB_REF_NAME" --apply
+
+  # Publishes renamed test build files and test-builds-manifest.json to the rolling `test-builds` prerelease
+  # so testers can download them without signing in to GitHub (and directly from PeriHub under Settings ->
+  # Try a test build). Never uses `v*` or `--latest`, so release workflows and `/releases/latest` stay untouched.
+  # Serialized across branches so concurrent pushes never clobber each other's manifest updates.
+  publish:
+    name: Publish to test-builds prerelease
+    needs: [windows, linux, flatpak]
+    if: >-
+      always() && !cancelled() && github.ref != 'refs/heads/main' &&
+      (needs.windows.result == 'success' || needs.linux.result == 'success' || needs.flatpak.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: test-builds-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          sparse-checkout: |
+            tools/test_builds_manifest.py
+            site/devices.json
+          sparse-checkout-cone-mode: false
+
+      - name: Download Windows installer
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: perihub-windows-test-${{ github.sha }}
+          path: ${{ runner.temp }}/raw/windows
+
+      - name: Download Linux AppImage and .deb
+        if: needs.linux.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: perihub-linux-test-${{ github.sha }}
+          path: ${{ runner.temp }}/raw/linux
+
+      - name: Download Flatpak bundle
+        if: needs.flatpak.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: perihub-flatpak-test-${{ github.sha }}
+          path: ${{ runner.temp }}/raw/flatpak
+
+      - name: Publish assets and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git fetch --prune --no-tags origin "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/test/*:refs/remotes/origin/test/*"
+          main_sha=$(git rev-parse origin/main)
+          built_at=$(git show -s --format=%cI "$SHA" | python3 -c 'import sys; from datetime import datetime, timezone; print(datetime.fromisoformat(sys.stdin.read().strip().replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))')
+
+          git show origin/main:site/devices.json > "$RUNNER_TEMP/base-devices.json" 2>/dev/null || echo '{"devices":[]}' > "$RUNNER_TEMP/base-devices.json"
+          if [ -f site/devices.json ]; then
+            cp site/devices.json "$RUNNER_TEMP/head-devices.json"
+          else
+            echo '{"devices":[]}' > "$RUNNER_TEMP/head-devices.json"
+          fi
+
+          others=()
+          while IFS= read -r ref; do
+            if [ -n "$ref" ] && [ "$ref" != "refs/remotes/origin/$BRANCH" ]; then
+              others+=("^$ref")
+            fi
+          done < <(git for-each-ref --format='%(refname)' 'refs/remotes/origin/test/')
+          git log --format=%B "$SHA" ^origin/main "${others[@]}" > "$RUNNER_TEMP/messages.txt"
+
+          git ls-remote --heads origin 'refs/heads/test/*' \
+            | awk '{sub(/^refs\/heads\//, "", $2); print $2}' > "$RUNNER_TEMP/active-branches.txt"
+
+          if ! gh release view test-builds --repo "$REPO" > /dev/null 2>&1; then
+            gh release create test-builds --repo "$REPO" \
+              --target "$main_sha" \
+              --prerelease \
+              --latest=false \
+              --title "Test builds" \
+              --notes "Rolling prerelease hosting unsigned test builds from active test/* branches for direct download (including inside PeriHub under Settings -> Try a test build). These builds are not signed releases and may be replaced or removed at any time."
+          fi
+
+          gh release view test-builds --repo "$REPO" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/existing-assets.txt"
+          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/staged"
+          gh release download test-builds --repo "$REPO" --pattern test-builds-manifest.json --dir "$RUNNER_TEMP/prev" --clobber 2>/dev/null || true
+
+          python3 tools/test_builds_manifest.py stage \
+            --input "$RUNNER_TEMP/raw" \
+            --output "$RUNNER_TEMP/staged" \
+            --branch "$BRANCH" \
+            --commit "$SHA" \
+            --built-at "$built_at" \
+            --run-url "$RUN_URL" \
+            --base-devices "$RUNNER_TEMP/base-devices.json" \
+            --head-devices "$RUNNER_TEMP/head-devices.json" \
+            --messages-file "$RUNNER_TEMP/messages.txt" \
+            --existing-manifest "$RUNNER_TEMP/prev/test-builds-manifest.json" \
+            --active-branches-file "$RUNNER_TEMP/active-branches.txt" \
+            --existing-assets-file "$RUNNER_TEMP/existing-assets.txt" \
+            --write-manifest "$RUNNER_TEMP/manifest/test-builds-manifest.json" \
+            --write-delete-list "$RUNNER_TEMP/delete-assets.txt" \
+            --repo "$REPO"
+
+          # Upload binaries before updating the manifest so the manifest never points at a missing file.
+          gh release upload test-builds "$RUNNER_TEMP"/staged/* --clobber --repo "$REPO"
+          gh release upload test-builds "$RUNNER_TEMP/manifest/test-builds-manifest.json" --clobber --repo "$REPO"
+
+          while IFS= read -r asset; do
+            if [ -n "$asset" ]; then
+              gh release delete-asset test-builds "$asset" --yes --repo "$REPO" || true
+            fi
+          done < "$RUNNER_TEMP/delete-assets.txt"

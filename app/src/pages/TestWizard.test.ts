@@ -15,6 +15,7 @@ const readings = vi.hoisted(() => ({
   openTestForm: vi.fn(),
   usbRecordInfo: vi.fn(),
   onUsbRecord: vi.fn(),
+  corsairOtherPrograms: vi.fn(),
 }));
 const writes = vi.hoisted(() => ({
   peripheralChange: vi.fn(),
@@ -44,6 +45,7 @@ const github = vi.hoisted(() => ({
   githubSignInWait: vi.fn(),
   githubSignInCancel: vi.fn(),
   githubCreateIssue: vi.fn(),
+  githubCreateComment: vi.fn(),
   githubOpen: vi.fn(),
   githubOpenIssue: vi.fn(),
 }));
@@ -95,6 +97,7 @@ beforeEach(() => {
   readings.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
   readings.onUsbRecord.mockResolvedValue(() => {});
   readings.readOnly.mockResolvedValue(false);
+  readings.corsairOtherPrograms.mockResolvedValue([]);
   // A build without the GitHub App: only the form, as before.
   github.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
   github.githubOpen.mockResolvedValue(undefined);
@@ -377,6 +380,34 @@ describe("the test wizard", () => {
     expect(text).toContain("interface 0: 0689ff09cca1018507150026ff00");
     expect(text).not.toContain("[id hidden]");
   });
+
+  it("asks for exact model and official software when an unknown device has a generic USB name", async () => {
+    const generic = {
+      vendor_id: 0x258a, product_id: 0x002f, manufacturer: "Sino Wealth", product: "USB Keyboard", bus: "USB",
+      collections: [{ interface: 0, usage_page: 1, usage: 6 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
+      release: null, usb_interfaces: null, descriptors: [], feature_reports: null,
+    };
+    readings.devicesForReport.mockResolvedValue([generic]);
+    readings.status.mockResolvedValue(status({ peripherals: [] }));
+    render(TestWizard, { props: { status: status({ peripherals: [] }) } });
+    await settle();
+    await fireEvent.click(screen.getByRole("radio", { name: /Sino Wealth USB Keyboard/ }));
+    await click("Next");
+    await settle();
+    // Skip recording step to reach preview.
+    await click("Next");
+    await click("Next");
+    expect(document.body.textContent).toContain("This USB name is generic");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Royal Kludge RK61" } });
+    await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "RK Gaming" } });
+    await settle();
+    expect(document.body.textContent).toContain("Device request: Royal Kludge RK61");
+    expect(document.body.textContent).toContain("Royal Kludge RK61");
+    expect(document.body.textContent).toContain("Official software: RK Gaming");
+    const report = document.querySelector("pre.report")?.textContent ?? "";
+    expect(report).toContain("Device: Sino Wealth USB Keyboard");
+    expect(report).toContain('"software":"RK Gaming"');
+  });
   it("explains how the device is kept safe before the save test, and writes nothing until its button", async () => {
     await toRead();
     await click("Next");
@@ -459,6 +490,43 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("Answers you gave last time for the same values are already filled in.");
     const yes = within(screen.getByRole("group", { name: /800 DPI in use/ })).getByRole("button", { name: "Yes" });
     expect(yes.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("asks to quit iCUE before the save test of a Corsair, instead of a failed test (issue #501)", async () => {
+    let lighting: string | null = null;
+    const keyboard = () => ({
+      product_id: 0x1bc0, model: "K70 MAX", kind: "keyboard", tested: false, receiver: null, leds: 142, firmware: "1.17.96", mode: 2,
+      polling_hz: 1000, dpi: null, read_errors: [], lighting,
+    });
+    const now = () => status({ peripherals: [], corsair: [keyboard()] } as unknown as Partial<DeviceStatus>);
+    readings.status.mockImplementation(async () => now());
+    readings.corsairOtherPrograms.mockResolvedValue(["Corsair iCUE"]);
+    writes.corsairSetLighting.mockImplementation(async (_id: number, colour: string) => void (lighting = colour));
+    writes.corsairLightingOff.mockImplementation(async () => void (lighting = null));
+    render(TestWizard, { props: { status: now() } });
+    await settle();
+    await fireEvent.click(screen.getByRole("radio", { name: /Corsair K70 MAX/ }));
+    await click("Next");
+    await settle();
+    await click("Next");
+    await click("Next");
+    expect(screen.queryByText(/Still running/)).toBeNull();
+    await click("Start the save test");
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Still running: Corsair iCUE. The save test did not start"));
+    expect(writes.corsairSetLighting).not.toHaveBeenCalled();
+    expect(notes.saveTestBegin).not.toHaveBeenCalled();
+    // Quit: the same button starts the test, and the message goes.
+    readings.corsairOtherPrograms.mockResolvedValue([]);
+    await fireEvent.click(screen.getByRole("checkbox", { name: /puts the old value back by itself/ }));
+    await click("Start the save test");
+    await vi.waitFor(() => expect(writes.corsairSetLighting).toHaveBeenCalledWith(0x1bc0, "#0000ff"));
+    expect(screen.queryByText(/Still running/)).toBeNull();
+    await vi.waitFor(() => screen.getByRole("button", { name: "Yes" }));
+    await click("Yes");
+    await vi.waitFor(() => expect(writes.corsairLightingOff).toHaveBeenCalled());
+    await vi.waitFor(() => screen.getByRole("button", { name: "Yes" }));
+    await click("Yes");
+    await vi.waitFor(() => screen.getByRole("button", { name: "Run it again" }));
   });
 
   it("does not start the save test in read-only mode, and says so", async () => {

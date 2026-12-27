@@ -1586,3 +1586,100 @@ describe("the notice and the warnings of an experimental device", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
   });
 });
+
+describe("a keyboard PeriHub takes over for session lighting (Corsair legacy)", () => {
+  const k55: PeripheralInfo = {
+    ...g213,
+    key: "1b1c:1b3d",
+    vendor_id: 0x1b1c,
+    product_id: 0x1b3d,
+    brand: "Corsair",
+    model: "K55 RGB",
+    source: "ckb-next and OpenRGB",
+    details: [
+      ["Bootloader", "0.04"],
+      ["Polling interval", "1 ms (1000 Hz)"],
+    ],
+    blind: [
+      { id: "colour", label: "Whole keyboard, one colour", kind: { type: "color" }, last: null, remembered: false, previous: null },
+      { id: "zone-1", label: "Left zone", kind: { type: "color" }, last: null, remembered: false, previous: null },
+      {
+        id: "control",
+        label: "Who controls the lighting",
+        kind: { type: "choice", values: ["PeriHub, with the colours above", "The keyboard itself"] },
+        last: null,
+        remembered: false,
+        previous: null,
+      },
+    ],
+    takes_over: true,
+    taken_over: false,
+    on_trial: false,
+  };
+
+  it("asks for the No warranty box before taking over, then opens the 15-second confirmation, and keeps or gives back", async () => {
+    const taken: PeripheralInfo = {
+      ...k55,
+      taken_over: true,
+      on_trial: true,
+      blind: k55.blind.map((b) => (b.id === "colour" ? { ...b, last: { type: "color", value: "#ffffff" } } : b)),
+    };
+    api.peripheralSetBlind.mockResolvedValueOnce(taken);
+    api.peripheralKeepChanges.mockResolvedValueOnce(true);
+    api.peripheralUndo.mockResolvedValueOnce(k55);
+
+    render(Peripheral, { props: { info: k55, error: null, sandboxed: true } });
+    expect(document.body.textContent).toContain("software lighting for this session only");
+    expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
+
+    // First send opens the takeover No warranty dialog (not "Save to memory") and sends nothing yet.
+    await fireEvent.click(screen.getAllByRole("button", { name: "Send" })[0]);
+    expect(api.peripheralSetBlind).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Take control of the Corsair K55 RGB's lighting?");
+    expect(dialog.textContent).toContain("Nothing is written to the keyboard's memory");
+    expect(dialog.textContent).toContain("Flatpak");
+    const confirm = screen.getByRole("button", { name: "Turn on for this session" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+
+    await fireEvent.click(screen.getByRole("checkbox"));
+    expect(confirm.disabled).toBe(false);
+    await fireEvent.click(confirm);
+    await wait(0);
+
+    expect(api.peripheralSetBlind).toHaveBeenCalledWith("1b1c:1b3d", "colour", { type: "color", value: "#ffffff" });
+    // Now on_trial is true: the 15-second KeepChangesDialog opens and asks to check typing, media keys and volume wheel.
+    const keepDialog = screen.getByRole("alertdialog");
+    expect(keepDialog.textContent).toContain("type a few keys, try the media keys and volume wheel");
+    expect(keepDialog.textContent).toContain("gives the keyboard back to its own settings");
+
+    // Clicking Keep changes stops the countdown and closes the dialog, leaving the active Turn off control.
+    await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
+    await wait(0);
+    expect(api.peripheralKeepChanges).toHaveBeenCalledWith("1b1c:1b3d");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.body.textContent).toContain("PeriHub drives the lighting for this session.");
+
+    // Turn off gives the keyboard back through peripheralUndo.
+    await fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    await wait(0);
+    expect(api.peripheralUndo).toHaveBeenCalledWith("1b1c:1b3d");
+    expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
+  });
+
+  it("does not ask for No warranty again once accepted, and gives the keyboard back when the 15-second confirmation expires", async () => {
+    const taken: PeripheralInfo = { ...k55, taken_over: true, on_trial: true };
+    api.peripheralSetBlind.mockResolvedValueOnce(taken);
+    api.peripheralUndo.mockResolvedValueOnce(k55);
+
+    render(Peripheral, { props: { info: k55, error: null } });
+    await fireEvent.click(screen.getAllByRole("button", { name: "Send" })[0]);
+    await wait(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    await wait(15_000);
+    expect(api.peripheralUndo).toHaveBeenCalledWith("1b1c:1b3d");
+    expect(document.body.textContent).toContain("The keyboard has its own settings back.");
+  });
+});

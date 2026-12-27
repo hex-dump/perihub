@@ -23,6 +23,7 @@
   import GithubSend from "../components/GithubSend.svelte";
   import { issueDraft, prepareForm } from "../lib/reportWizard";
   import { userNames } from "../lib/redact";
+  import { isGenericDeviceName } from "../lib/genericDeviceName";
 
   interface Props {
     /** No supported device is connected: this page is all the sidebar shows. */
@@ -59,6 +60,11 @@
   let saved = $state<{ id: string; path: string } | null>(null);
   /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
   let sure = $state<Record<string, string>>({});
+  /** Optional retail brand/model and official software typed for devices whose USB name is generic. */
+  let exactModels = $state<Record<string, string>>({});
+  let officialSoftware = $state<Record<string, string>>({});
+  const effectiveModel = (id: string) => (exactModels[id] ?? "").trim();
+  const effectiveSoftware = (id: string) => (officialSoftware[id] ?? sure[id] ?? "").trim();
   /** User names to hide in what is sent, as the test wizard hides them. */
   let names = $state<string[]>([]);
   /** This build can send a request from the app (it has the GitHub App's client id). */
@@ -122,16 +128,17 @@
 
   /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
   const whole = (device: ReportDevice) =>
-    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, sure[usbId(device)] ?? ""));
+    deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, effectiveSoftware(usbId(device))));
 
   async function request(device: ReportDevice | null) {
     pasteHint = null;
-    const recorded = device ? (recordings[usbId(device)] ?? null) : null;
+    const id = device ? usbId(device) : "";
+    const recorded = device ? (recordings[id] ?? null) : null;
     const text = device && recorded ? whole(device) : "";
     // A report too long for one box on GitHub cannot be pasted: it goes in as a file.
     const file = !fitsInBox(text);
     const link = device
-      ? deviceRequestLink(device, version, system, recorded, file, sure[usbId(device)] ?? "")
+      ? deviceRequestLink(device, version, system, recorded, file, effectiveSoftware(id), effectiveModel(id))
       : { url: BLANK_FORM, shortened: false };
     // A recording that does not fit in the link is copied whole, for the user to paste.
     if (device && recorded && link.shortened) {
@@ -171,10 +178,16 @@
 
   /** The request as it is sent from the app: every detail and the whole recording, private details hidden, the same
    * headings as the form and the block last (issueDraft). */
-  const draftFor = (device: ReportDevice) =>
-    issueDraft(
-      prepareForm(deviceRequestAddress(device, version, system, recordings[usbId(device)] ?? null, sure[usbId(device)] ?? ""), "", names),
+  const draftFor = (device: ReportDevice) => {
+    const id = usbId(device);
+    return issueDraft(
+      prepareForm(
+        deviceRequestAddress(device, version, system, recordings[id] ?? null, effectiveSoftware(id), effectiveModel(id)),
+        "",
+        names,
+      ),
     );
+  };
 
   /** The whole report in a text file, to attach to the request. */
   async function saveFile(device: ReportDevice) {
@@ -248,6 +261,33 @@
       {#if sure[usbId(device)]}
         <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
       {/if}
+      {#if !held(device) && isGenericDeviceName(reportDeviceName(device))}
+        <div class="card col generic-fields">
+          <span class="small muted">{t("settings.report.genericHint")}</span>
+          <div class="row wrap generic-inputs">
+            <label class="col grow">
+              <span class="small">{t("settings.report.exactModel")}</span>
+              <input
+                type="text"
+                maxlength="80"
+                bind:value={exactModels[usbId(device)]}
+                placeholder={t("settings.report.exactModelPlaceholder")}
+              />
+            </label>
+            {#if !sure[usbId(device)]}
+              <label class="col grow">
+                <span class="small">{t("settings.report.officialSoftware")}</span>
+                <input
+                  type="text"
+                  maxlength="80"
+                  bind:value={officialSoftware[usbId(device)]}
+                  placeholder={t("settings.report.officialSoftwarePlaceholder")}
+                />
+              </label>
+            {/if}
+          </div>
+        </div>
+      {/if}
       {#if githubReady && sending === usbId(device) && version}
         <div class="card col send-panel">
           {#snippet byForm(primary: boolean, busy: boolean)}
@@ -255,7 +295,7 @@
               {primary ? t("settings.wizard.openForm") : t("settings.github.formInstead")}
             </button>
           {/snippet}
-          <GithubSend draft={draftFor(device)} fallback={byForm} previewOpen />
+          <GithubSend draft={draftFor(device)} deviceKey={usbId(device)} fallback={byForm} previewOpen />
         </div>
       {/if}
       {#if recordings[usbId(device)] && recordingId !== usbId(device)}
@@ -359,5 +399,18 @@
 
   .send-panel {
     gap: 10px;
+  }
+
+  .generic-fields {
+    gap: 8px;
+  }
+
+  .generic-inputs {
+    gap: 10px;
+  }
+
+  .generic-inputs label {
+    gap: 4px;
+    min-width: 180px;
   }
 </style>

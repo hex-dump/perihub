@@ -785,18 +785,50 @@ pub(crate) mod tests {
 
     /// A keyboard in slot 1 with `features` (by their index), read-only until granted.
     pub(crate) fn keyboard_with(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
-        keyboard_on(features, false)
+        keyboard_on(features, Link::Receiver)
     }
 
     /// The same keyboard on its USB cable (device index 0xFF, no receiver), read-only until granted.
     pub(crate) fn keyboard_on_cable(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
-        keyboard_on(features, true)
+        keyboard_on(features, Link::Cable)
     }
 
-    fn keyboard_on(features: &'static [u16], cable: bool) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
+    /// The G515 LS TKL of issue #504 over Bluetooth, by the feature indexes of its report. It takes nothing but the
+    /// 20-byte reports of that connection, and answers with the device index 0, as Bluetooth devices may.
+    pub(crate) const G515_BLUETOOTH_FEATURES: &[u16] = &[
+        feature::ROOT,
+        0x0001,
+        0x0003,
+        0x0005,
+        0x1D4B,
+        0x0020,
+        0x0007,
+        0x0011,
+        0x1004,
+        feature::RGB_EFFECTS,
+        feature::PER_KEY_LIGHTING_V2,
+        0x1B10,
+        0x4523,
+        0x4540,
+        feature::BRIGHTNESS_CONTROL,
+        feature::PROFILE_MANAGEMENT,
+    ];
+
+    pub(crate) fn keyboard_over_bluetooth(features: &'static [u16]) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
+        keyboard_on(features, Link::Bluetooth)
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Link {
+        Receiver,
+        Cable,
+        Bluetooth,
+    }
+
+    fn keyboard_on(features: &'static [u16], link: Link) -> (HidppDevice, Arc<Mutex<Keyboard>>, Pending) {
         let state = Arc::new(Mutex::new(Keyboard::default()));
         let kb = state.clone();
-        let fake = FakeDevice::new(move |request| {
+        let answer = move |request: &[u8]| -> Vec<Vec<u8>> {
             let (index, function, p) = (request[2] as usize, request[3] >> 4, &request[4..]);
             let mut k = kb.lock().unwrap();
             let id = features.get(index).copied();
@@ -864,12 +896,20 @@ pub(crate) mod tests {
                 _ => vec![],
             };
             vec![reply(request, &payload)]
+        };
+        let fake = FakeDevice::new(move |request| {
+            let mut reports = answer(request);
+            if link == Link::Bluetooth {
+                assert_eq!((request.len(), &request[..2]), (LONG_LEN, &[0x11, 0xFF][..]), "the only report it has");
+                reports.iter_mut().for_each(|r| r[1] = 0x00);
+            }
+            reports
         });
         let pending = fake.pending.clone();
-        let dev = if cable {
-            HidppDevice::new(fake, crate::hidpp::models::WIRED_INDEX, true)
-        } else {
-            HidppDevice::behind_receiver(fake, None, 1, true)
+        let dev = match link {
+            Link::Receiver => HidppDevice::behind_receiver(fake, None, 1, true),
+            Link::Cable => HidppDevice::new(fake, crate::hidpp::models::WIRED_INDEX, true),
+            Link::Bluetooth => HidppDevice::over_bluetooth(fake, true),
         }
         .unwrap();
         (dev, state, pending)

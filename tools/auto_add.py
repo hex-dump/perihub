@@ -138,7 +138,7 @@ def check_diff(old: str, new: str, usb: str) -> str | None:
 # chip maker's generic names, and what every keyboard or mouse is.
 GENERIC = re.compile(
     r"\b(usb|hid|device|devices|keyboard|mouse|gaming|wireless|wired|receiver|2\.4g|composite|standard|system|"
-    r"generic|sonix|telink|artery|rgb|evision)\b",
+    r"generic|sonix|telink|artery|rgb|evision|sinowealth|sino|wealth)\b",
     re.I,
 )
 

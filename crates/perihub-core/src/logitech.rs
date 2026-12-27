@@ -831,9 +831,15 @@ impl LogitechTask {
         }
     }
 
+    /// PeriHub can save what the keyboard keeps of its lighting on this connection: not over Bluetooth, where nobody has
+    /// seen a save yet and the lights are only driven in RAM (issue #504).
+    fn saves_light_memory(&self) -> bool {
+        light_memory_changeable(&self.device) && !self.dev.is_over_bluetooth()
+    }
+
     /// What the keyboard keeps of its lighting, as PeriHub last read or wrote it.
     fn light_memory_live(&self) -> Option<LightMemoryLive> {
-        if !light_memory_changeable(&self.device) {
+        if !self.saves_light_memory() {
             return None;
         }
         let effects = self.device.lighting.as_ref()?.effects.as_ref()?;
@@ -846,7 +852,7 @@ impl LogitechTask {
     /// user keeps the change (see [`Self::keep_light_memory`]) within 15 seconds, or the read-back differs. Not
     /// while G HUB, Logi Options+ or Solaar runs.
     pub fn save_light_memory(&mut self, change: LightMemory) -> Result<LightMemoryLive> {
-        if !light_memory_changeable(&self.device) {
+        if !self.saves_light_memory() {
             return Err(Error::Invalid("PeriHub cannot save to this keyboard's lighting memory".into()));
         }
         let others = (self.programs)();
@@ -2954,6 +2960,80 @@ mod tests {
             }
             task.tick().unwrap();
             assert_eq!(*ran.lock().unwrap(), vec![0x6E]);
+        }
+
+        /// The G515 LS TKL of issue #504, read by its features: what the report says it answered over Bluetooth.
+        fn g515_over_bluetooth() -> UnsupportedDevice {
+            use crate::hidpp::lighting::PowerEffect;
+            let ids = &crate::hidpp::host::tests::G515_BLUETOOTH_FEATURES[1..];
+            let mut lighting = g915x();
+            // 8081 0 (00 00), (00 01) and (00 02): a bit for each key.
+            let bits = [
+                [0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFE, 0xFF],
+                [0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0x00, 0x02, 0x00, 0x00, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            ];
+            lighting.keys = crate::hidpp::lighting::keys_from_pages(&bits);
+            let effects = lighting.effects.as_mut().unwrap();
+            effects.zones.truncate(1);
+            effects.startup = Some(PowerEffect { enabled: true, colors: ["#0bc7fd".into(), "#80aaff".into()] });
+            UnsupportedDevice {
+                slot: crate::hidpp::models::WIRED_INDEX,
+                name: Some("G515 LS TKL".into()),
+                features: ids.iter().map(|&id| FeatureEntry { id, kind: 0, version: 0 }).collect(),
+                lighting: Some(lighting),
+                ..device()
+            }
+        }
+
+        #[test]
+        fn a_g515_over_bluetooth_drives_its_lights_in_ram_with_the_reports_it_has() {
+            use crate::hidpp::host::tests::{G515_BLUETOOTH_FEATURES, keyboard_over_bluetooth};
+            // The simulated keyboard refuses any report but the 20 bytes of id 11, and answers from index 0.
+            let (dev, state, pending) = keyboard_over_bluetooth(G515_BLUETOOTH_FEATURES);
+            let device = g515_over_bluetooth();
+            assert_eq!(device.lighting.as_ref().unwrap().keys.len(), 95, "as the G515 of issue #253");
+            assert!(!gkeys_usable(&device), "it has no G keys");
+            let keys: Vec<(u8, crate::color::Rgb)> =
+                device.lighting.as_ref().unwrap().keys.iter().map(|&k| (k, RED)).collect();
+            let mut task =
+                LogitechTask::open(dev, device.clone(), None, LightsMemory::default(), KeysLink::default()).unwrap();
+            task.programs = Vec::new;
+            calls(&state);
+            task.drive_lights(Look { zones: vec![zone(0, effect::FIXED, Some(RED))], keys: keys.clone() }).unwrap();
+            let sent = calls(&state);
+            assert!(sent.contains(&(feature::PROFILE_MANAGEMENT, 6, vec![5])), "{sent:?}");
+            let zone_writes: Vec<_> = sent.iter().filter(|c| c.0 == feature::RGB_EFFECTS && c.1 == 1).collect();
+            assert!(
+                !zone_writes.is_empty() && zone_writes.iter().all(|c| c.2.len() == 13 && c.2[12] == 1),
+                "{zone_writes:?}"
+            );
+            let per_key_writes: Vec<_> =
+                sent.iter().filter(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 6).collect();
+            assert!(!per_key_writes.is_empty() && per_key_writes.iter().all(|c| c.2.len() <= 16), "{per_key_writes:?}");
+            // `calls()` trims trailing zeros, so an all-zero RAM end-of-frame `[0; 5]` appears empty.
+            assert!(sent.iter().any(|c| c.0 == feature::PER_KEY_LIGHTING_V2 && c.1 == 7 && c.2.is_empty()));
+            // Layout code 0x41 (65) from issue #504 stays unnamed until the owner confirms the physical layout.
+            assert_eq!(crate::kblayout::logitech(0x41).physical, None);
+            assert_eq!(crate::kblayout::logitech(0x41).region, None);
+            // An idle notice from index 0 dims it, as one from index ff would.
+            let mut idle = vec![0u8; 20];
+            idle[..5].copy_from_slice(&[0x11, 0x00, 9, 0x10, 0]);
+            pending.lock().unwrap().push_back(idle);
+            task.tick().unwrap();
+            assert!(!calls(&state).is_empty(), "the notice was taken");
+            // What the keyboard keeps is not offered on this connection, and refused.
+            assert!(light_memory_changeable(&device) && task.live().unwrap().light_memory.is_none());
+            assert!(task.save_light_memory(pink_startup_after_ten_minutes()).is_err());
+            assert!(
+                !calls(&state)
+                    .iter()
+                    .any(|c| c.0 == feature::RGB_EFFECTS && matches!(c.1, 3 | 7) && c.2.first() == Some(&1))
+            );
+            // PeriHub quits: the keyboard has its lights back.
+            task.give_back_for_now().unwrap();
+            assert!(calls(&state).contains(&(feature::PROFILE_MANAGEMENT, 6, vec![3])));
+            assert_eq!(state.lock().unwrap().control, 0);
         }
 
         /// A G key notice: the bitmap of the G keys held (0x8010 is index 5 here).

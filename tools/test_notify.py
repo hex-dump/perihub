@@ -96,7 +96,12 @@ class Testbuild(unittest.TestCase):
         ]
         calls = self.run_tb(comments)
         self.assertEqual(calls[0][:3], ("issue", "comment", "30"))
-        self.assertIn(f"{mk}:test/x:{S2} -->", calls[0][-1])
+        body = calls[0][-1]
+        self.assertIn(f"{mk}:test/x:{S2} -->", body)
+        self.assertIn("Settings -> Try a test build", body)
+        self.assertIn("#30", body)
+        self.assertIn(notify.TEST_BUILDS_URL, body)
+        self.assertIn("https://x/actions/runs/9", body)
         self.assertEqual([c[-1].split("/")[-1] for c in calls[1:]], ["1", "2"])
 
     def test_same_run_is_not_repeated(self):

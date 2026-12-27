@@ -331,6 +331,36 @@ fn issue_outcome(status: u16, body: &str) -> Result<CreatedIssue, GithubError> {
     }
 }
 
+/// The answer to POST /repos/{owner}/{repo}/issues/{issue_number}/comments.
+fn comment_outcome(issue_number: u64, status: u16, body: &str) -> Result<CreatedIssue, GithubError> {
+    let said = || {
+        let m = api_message(body);
+        if m.is_empty() { format!("GitHub answered {status}") } else { format!("{m} ({status})") }
+    };
+    match status {
+        201 => {
+            #[derive(Deserialize)]
+            struct Made {
+                id: Option<u64>,
+            }
+            let id = serde_json::from_str::<Made>(body).ok().and_then(|m| m.id);
+            // The address is made here: nothing from the answer is opened.
+            let url = match id {
+                Some(id) => format!("{}#issuecomment-{id}", issue_url(issue_number)),
+                None => issue_url(issue_number),
+            };
+            Ok(CreatedIssue { number: issue_number, url })
+        }
+        401 => Err(GithubError::signed_out(said())),
+        403 => Err(GithubError::new("forbidden", said())),
+        // On the comments endpoint, 404 means the issue does not exist or cannot be reached.
+        404 => Err(GithubError::new("not_found", said())),
+        410 => Err(GithubError::new("issues_off", said())),
+        422 => Err(GithubError::new("rejected", said())),
+        _ => Err(GithubError::github(said())),
+    }
+}
+
 fn issue_url(number: u64) -> String {
     format!("https://github.com/{REPOSITORY}/issues/{number}")
 }
@@ -449,6 +479,17 @@ fn issue_digest(title: &str, body: &str) -> IssueDigest {
     hasher.finalize().into()
 }
 
+/// In-memory digest of a comment's target issue and body, kept in its own map so it can never collide
+/// with an issue submission.
+fn comment_digest(issue_number: u64, body: &str) -> IssueDigest {
+    use sha2::Digest as _;
+    let mut hasher = sha2::Sha256::new();
+    hasher.update(issue_number.to_le_bytes());
+    hasher.update((body.len() as u64).to_le_bytes());
+    hasher.update(body.as_bytes());
+    hasher.finalize().into()
+}
+
 enum Submission {
     InFlight(tokio::sync::watch::Receiver<Option<IssueResult>>),
     Created(CreatedIssue),
@@ -501,6 +542,8 @@ pub struct Github {
     pending: Mutex<Option<Pending>>,
     /// In-memory only: SHA-256 digests of issues currently being sent or already created in this session.
     submissions: Mutex<HashMap<IssueDigest, Submission>>,
+    /// In-memory only: SHA-256 digests of comments currently being sent or already posted in this session.
+    comment_submissions: Mutex<HashMap<IssueDigest, Submission>>,
     /// Bumped by each new sign-in, a cancel and a sign-out: an older wait then ends.
     sign_ins: AtomicU64,
 }
@@ -535,6 +578,7 @@ impl Github {
             session: Mutex::new(Session::default()),
             pending: Mutex::new(None),
             submissions: Mutex::new(HashMap::new()),
+            comment_submissions: Mutex::new(HashMap::new()),
             sign_ins: AtomicU64::new(0),
         }
     }
@@ -845,6 +889,88 @@ impl Github {
         }
         outcome
     }
+
+    /// Posts a comment on an existing issue as the signed-in user. Identical `(issue_number, body)` calls
+    /// in the same session share an in-flight request or return the comment already posted.
+    pub async fn create_comment(&self, issue_number: u64, body: &str) -> Result<CreatedIssue, GithubError> {
+        if !self.configured() {
+            return Err(GithubError::not_configured("no client id in this build"));
+        }
+        if issue_number == 0 {
+            return Err(GithubError::new("rejected", "invalid issue number"));
+        }
+        let length = body.chars().count();
+        if length > MAX_BODY {
+            return Err(GithubError::new("too_long", format!("{length} characters, GitHub takes {MAX_BODY}")));
+        }
+        if body.trim().is_empty() {
+            return Err(GithubError::new("rejected", "the comment has no body"));
+        }
+        let digest = comment_digest(issue_number, body);
+        let guard = loop {
+            let waiter = {
+                let mut submissions = self.comment_submissions.lock().unwrap_or_else(|e| e.into_inner());
+                match submissions.get(&digest) {
+                    Some(Submission::Created(comment)) => {
+                        log::info!("GitHub: comment on issue #{} already posted in this session", comment.number);
+                        return Ok(comment.clone());
+                    }
+                    Some(Submission::InFlight(rx)) => Some(rx.clone()),
+                    None => {
+                        let (tx, rx) = tokio::sync::watch::channel(None);
+                        submissions.insert(digest, Submission::InFlight(rx));
+                        break InFlightGuard { submissions: &self.comment_submissions, digest, tx: Some(tx) };
+                    }
+                }
+            };
+            if let Some(mut rx) = waiter {
+                loop {
+                    if let Some(result) = rx.borrow().clone() {
+                        return result;
+                    }
+                    let closed = rx.changed().await.is_err();
+                    if let Some(result) = rx.borrow().clone() {
+                        return result;
+                    }
+                    if closed {
+                        break;
+                    }
+                }
+            }
+        };
+        let outcome = self.send_comment(issue_number, body).await;
+        guard.finish(&outcome);
+        outcome
+    }
+
+    async fn send_comment(&self, issue_number: u64, body: &str) -> Result<CreatedIssue, GithubError> {
+        let token = self.fresh_token().await?;
+        let url = format!("{}/repos/{REPOSITORY}/issues/{issue_number}/comments", self.endpoints.api);
+        let payload = serde_json::json!({ "body": body });
+        let request = self
+            .client
+            .as_ref()
+            .ok_or_else(|| GithubError::network("HTTP client unavailable"))?
+            .post(&url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", API_VERSION)
+            .header("Content-Type", "application/json")
+            .bearer_auth(&token.access)
+            .body(payload.to_string());
+        let (status, answer) = self.post(&url, request).await?;
+        let outcome = comment_outcome(issue_number, status, &answer)
+            .map_err(|e| e.without(&[&token.access, token.refresh.as_deref().unwrap_or_default()]));
+        match &outcome {
+            Ok(comment) => log::info!("GitHub: comment posted on issue #{}", comment.number),
+            Err(e) => {
+                log::info!("GitHub: the comment was not posted on #{issue_number} ({}: {})", e.code, e.detail);
+                if e.code == "signed_out" {
+                    let _ = self.forget().await;
+                }
+            }
+        }
+        outcome
+    }
 }
 
 // ---- Commands ----
@@ -881,6 +1007,15 @@ pub async fn github_create_issue(
     body: String,
 ) -> Result<CreatedIssue, GithubError> {
     github.create_issue(&title, &body).await
+}
+
+#[tauri::command]
+pub async fn github_create_comment(
+    github: State<'_, Github>,
+    issue_number: u64,
+    body: String,
+) -> Result<CreatedIssue, GithubError> {
+    github.create_comment(issue_number, &body).await
 }
 
 /// Opens one of GitHub's pages for the sign-in: "device" (where the code is typed) or "applications" (where

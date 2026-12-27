@@ -1,0 +1,48 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "3837",
+    "product_id": "100b",
+    "name": "MCHOSE mouse (receiver 100b)"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.18.1 on windows x86_64",
+  "source": "issue #530, test report of an MCHOSE mouse behind receiver 3837:100b (Windows, PeriHub 0.18.1)",
+  "notes": [
+    "First real transcript from receiver 3837:100b (same reporter as issue #175, which names it MCHOSE A7 V2 Ultra+).",
+    "Receiver 03 confirmed 3837:100b with the same framing as the L7 Pro+ recording. Mouse 06 returned id 3837:4021.",
+    "The 04 and 04 aa answers carry the exact ASCII strings \"5.46.2.4\" and \"5.17.2.0\" (length 8). The tester marked [no] for firmware 5.46.2.4 and [not sure] for the model name, so expect records what PeriHub decoded from the raw bytes until the tester confirms what the official software shows.",
+    "Command 67 returned 65 bytes; its values are still not shown by PeriHub until the tester reports the active settings.",
+    "No per-unit identifier or address appears in these five read-only answers."
+  ],
+  "expect": {
+    "firmware": "5.46.2.4",
+    "readable": true,
+    "editable": false,
+    "problem": null,
+    "details": [
+      ["Mouse id", "3837:4021"],
+      ["Receiver firmware", "5.17.2.0"],
+      ["Settings", "read for the test report, not shown: their layout on this mouse is not known yet"]
+    ]
+  },
+  "events": [
+    {"op":"feature_set","data":"11 fc ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"read","data":"13 1a fc ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff","len":65},
+    {"op":"feature_get","report_id":17,"data":"11 fc fe c8 c7 f4 ef fe ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"feature_set","data":"11 f9 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"read","data":"13 1a f9 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff","len":65},
+    {"op":"feature_get","report_id":17,"data":"11 f9 c8 c7 de bf fa d1 fd fb f6 f7 ff f7 ff ff ff ff ff ff ff"},
+    {"op":"feature_set","data":"11 fb ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"read","data":"13 1a fb ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff","len":65},
+    {"op":"feature_get","report_id":17,"data":"11 fb f7 ca d1 cb c9 d1 cd d1 cb ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"feature_set","data":"11 fb 55 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"read","data":"13 1a fb ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff","len":65},
+    {"op":"feature_get","report_id":17,"data":"11 fb f7 ca d1 ce c8 d1 cd d1 cf ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"feature_set","data":"12 98 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"},
+    {"op":"read","data":"13 1a 98 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff","len":65},
+    {"op":"feature_get","report_id":18,"data":"12 98 ff de ce fe d6 fd 11 fd bf f9 7f f3 ff e6 ef 5b f9 71 f7 fe ff ff ff ff ef ff ff ff df ff ff ff cf ff ff ff bf ff ff ff af ff ff ff ff ff ff ff ff ff 7f d6 fd 11 fd bf f9 7f f3 ff e6 ef 5b"}
+  ]
+}

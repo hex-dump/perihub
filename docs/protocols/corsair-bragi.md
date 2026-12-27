@@ -6,10 +6,13 @@ from this page only. No code from other projects was copied or translated.
 
 Sources studied (read only, for the protocol facts):
 
-- [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0): the Bragi constants, how replies
-  are checked, how lighting is written, LED counts of the devices it supports.
-- [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): the HID interface the
-  mice use, the keep-alive, LED counts of newer mice.
+- [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0, commit e22eaf2): the Bragi constants, how replies
+  are checked, how lighting, DPI (`0x21`/`0x22`) and polling rate (`0x01`, values `1`–`7`) are written,
+  maximum DPI of the mice it supports, and LED counts of the devices it supports.
+- [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0, commit 4bf0a06): the HID interface the
+  mice use, the keep-alive, LED counts of newer mice, per-model DPI properties (`0x20` vs `0x21`/`0x22`),
+  DPI min/max ranges, polling rate codes (`1`–`7`) and USB disconnect behaviour, Slipstream and dedicated
+  receiver polling rate limits, and that the SABRE V2 PRO family uses a separate non-Bragi protocol.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the name and USB id of the white
   K70 PRO MINI WIRELESS, from its device list (issue 37), and which lighting resource its Corsair V2
   controller opens and the order of the colours it sends (issues 449 and 450); and the ids of the K60 RGB PRO TKL
@@ -18,6 +21,12 @@ Sources studied (read only, for the protocol facts):
   OpenRGB lists as a DARK CORE RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older
   one, and `1bba`, which OpenRGB calls a KATAR PRO V2 while the Linux hardware database and a ckb-next request report
   a KATAR ELITE WIRELESS with it.
+- [OpenRGB-K70-PRO-TKL](https://github.com/Xauno/OpenRGB-K70-PRO-TKL) (GPL-2.0, commit 3d4c503 of October 2026): an
+  unofficial change to OpenRGB for the K70 PRO TKL, not part of OpenRGB. Used for what its author saw on one keyboard (US ANSI,
+  firmware 1.12.54, on its cable): which lengths of lighting data it takes, and which key each LED is.
+- [SPM](https://github.com/kytos22/SPM) (AGPL-3.0, commit 47a0b4f): only what its notes show from USB captures of iCUE driving an
+  ISO K70 PRO TKL with firmware 1.12.54: the lighting resource, the start of the data and its length. Other parts of those
+  notes come from reading Corsair's software and firmware: nothing of them is used here.
 
 Facts confirmed by testers' reports to PeriHub name the issue; the rest was not verified on real
 hardware by PeriHub. Facts that both ckb-next and OpenLinkHub agree on are marked **(both)**; facts
@@ -50,7 +59,7 @@ Reply:
 | Byte | Meaning |
 |---|---|
 | 1 | the command again: a reply to another command is not ours |
-| 2 | status: `0x00` success, `0x05` not supported; `0x03` when opening a handle that is already open (ckb-next); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450). The K70 MAX also answers `0x06` to closing a handle that is not open (same issues) |
+| 2 | status: `0x00` success, `0x05` not supported; `0x03` when opening a handle that is already open (ckb-next); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
 | 3… | value |
 
 ## Commands
@@ -71,7 +80,7 @@ Other commands exist (reading data, probing a handle). PeriHub does not use them
 
 | Property | Meaning | Values |
 |---|---|---|
-| `0x01` | polling rate | 1 = 125 Hz, 2 = 250 Hz, 3 = 500 Hz, 4 = 1000 Hz (ckb-next) |
+| `0x01` | polling rate | 1 = 125 Hz, 2 = 250 Hz, 3 = 500 Hz, 4 = 1000 Hz, 5 = 2000 Hz, 6 = 4000 Hz, 7 = 8000 Hz **(both)**; PeriHub only writes this property on wired Bragi mice (never on keyboards or wireless receivers) |
 | `0x02` | brightness | 0–1000 (ckb-next) |
 | `0x03` | mode | 1 = hardware (the device follows its own settings), 2 = software (the host drives it) **(both)** |
 | `0x0f` | battery level | 0–1000, tenths of a percent: both divide it by 10 **(both)** |
@@ -81,8 +90,8 @@ Other commands exist (reading data, probing a handle). PeriHub does not use them
 | `0x13` | firmware version | major = byte 3, minor = byte 4, build = bytes 5–6 little endian **(both)** |
 | `0x14` | bootloader version | (ckb-next) |
 | `0x1e` | active DPI stage | (ckb-next) |
-| `0x20` | DPI on both axes | OpenLinkHub writes the DPI there, instead of `0x21`/`0x22`, on the KATAR PRO WIRELESS and some other wireless mice (SCIMITAR, SABRE RGB PRO). That it can be read back is our guess |
-| `0x21`, `0x22` | DPI on X and Y | (ckb-next) |
+| `0x20` | DPI on both axes | 16-bit little endian. OpenLinkHub writes DPI here (instead of `0x21`/`0x22`) on the KATAR PRO, M55 RGB PRO, HARPOON RGB WIRELESS, HARPOON V2, NIGHTSABRE WIRELESS, SCIMITAR RGB ELITE WIRELESS, SCIMITAR ELITE WIRELESS SE, SABRE RGB PRO WIRELESS, DARKSTAR RGB WIRELESS, M55, and KATAR PRO WIRELESS |
+| `0x21`, `0x22` | DPI on X and Y | 16-bit little endian each **(both)**: ckb-next always writes `0x21` then `0x22`; OpenLinkHub writes `0x21` then `0x22` on KATAR PRO XT, M65 RGB ULTRA (wired and wireless), M75 (wired, wireless, air), SABRE RGB PRO, SABRE PRO CS, IRONCLAW RGB WIRELESS, IRONCLAW WIRELESS SE, DARK CORE RGB PRO (and SE), and SCIMITAR RGB ELITE. On a real SCIMITAR RGB ELITE (issue 375), `0x21` returned 9000 DPI in hardware mode |
 | `0x41` | a keyboard's physical layout | 1 ANSI, 2 ISO, 3 ABNT (ckb-next and OpenRGB), 4 JIS (OpenRGB); see `keyboard-layouts.md` |
 
 ## Resources
@@ -110,14 +119,119 @@ A handle is opened on a resource, then data is written to the handle.
   Pro XT) shows a mouse that kept misbehaving after a replug while the software was still running
   and took it back: the way out is to stop the software, then replug.
 - ckb-next switches to software mode even to read properties, and back to hardware mode after.
-  Whether reads work in hardware mode is **not known**: PeriHub tries to read without changing
-  the mode, and reports what fails.
+  Whether reads work in hardware mode is **not known** in general, though a real SCIMITAR RGB ELITE
+  (issue 375) answered firmware, mode, polling rate and `0x21` DPI reads in hardware mode: PeriHub
+  tries to read without changing the mode, and reports what fails.
+
+## DPI and polling rate on mice
+
+- **Packet layout (`SET`, command `0x01`)**: byte 0 is `0x08 | channel` (`0x08` on a USB cable,
+  `0x08 | n` on channel `n` behind a receiver), byte 1 is `0x01`, byte 2 is the property (`0x01`,
+  `0x20`, `0x21`, or `0x22`), byte 3 is `0x00`, and bytes 4–5 hold the unsigned 16-bit little-endian
+  value (for polling rate, byte 4 is `1`–`7` and byte 5 is `0x00`), with the remaining bytes zero
+  **(both)**.
+- **DPI properties (`0x20` vs `0x21`/`0x22`)**:
+  - `ckb-next` always writes DPI to `0x21` (X) and `0x22` (Y). `OpenLinkHub` writes `0x21`/`0x22` on
+    some models and `0x20` (both axes combined) on others (see the table below). The two sources
+    disagree on three models: KATAR PRO (`1b93`), M55 RGB PRO (`1b70`) and HARPOON RGB WIRELESS
+    (`1b5e`), where ckb-next writes `0x21`/`0x22` and OpenLinkHub writes `0x20`. Because the two
+    sources disagree, PeriHub leaves DPI **read-only** on those three models (neither `0x20` nor
+    `0x21`/`0x22` is written) until real hardware reports confirm which property they use.
+  - When PeriHub opens a mouse, it reads `0x21` first and falls back to `0x20` if `0x21` fails.
+    On models whose DPI is writable, PeriHub writes only the property the mouse answered on open:
+    if it answered `0x21`, PeriHub first reads both `0x21` and `0x22` (refusing if `0x22` cannot be
+    read or if `X != Y`, so separate axis settings are never silently overwritten), then writes both
+    `0x21` and `0x22` and reads both back. If it answered `0x20`, PeriHub reads, writes and reads
+    back `0x20`.
+- **Hardware mode, software mode, and persistence**:
+  - Both ckb-next and OpenLinkHub write DPI while the mouse is in software mode (`0x03` = 2) and keep
+    the chosen DPI in their own configuration rather than saving an onboard profile (re-sending it on
+    reconnection). Neither source confirms whether writing `0x20` or `0x21`/`0x22` is accepted in
+    hardware mode (`0x03` = 1), nor whether a write persists across replug or stays in RAM until
+    unplugged or changed with the DPI button.
+  - Because switching a Bragi mouse into software mode without handling its interface-2 input packets
+    can stop mouse buttons or the scroll wheel from working, PeriHub does **not** switch to software
+    mode to change DPI. It sends the DPI write in the mouse's current mode, immediately reads the
+    value back, and undoes the write on any error or read-back mismatch. Because persistence in
+    hardware mode is unverified, PeriHub still backs up the previous value to disk and arms the
+    15-second (20-second core) undo (including pending-undo recovery on next open) as if the change
+    could persist.
+- **DPI ranges and step**:
+  - Per-model minimums and maximums come from OpenLinkHub (and match ckb-next's per-model maximum
+    DPI table on every model both cover). OpenLinkHub's slider uses a step of 100 DPI; PeriHub
+    validates new DPI values in steps of 100 within each model's documented range so sensors with
+    100-DPI steps do not round and trigger read-back mismatches. Undoing restores the exact
+    backed-up DPI read before the change, even if it was not a multiple of 100.
+- **Polling rate (`0x01`), USB reconnect behaviour, and exclusions**:
+  - Values `1`–`4` correspond to 125, 250, 500 and 1000 Hz, and `5`–`7` to 2000, 4000 and 8000 Hz
+    **(both)**. ckb-next also documents a maximum polling rate property `0x96`, noting it is
+    untested and came only from iCUE logs: PeriHub never reads or uses `0x96`.
+  - **USB disconnect / re-enumeration**: changing a USB HID mouse's polling rate changes its USB
+    interrupt endpoint `bInterval`, which requires USB re-enumeration on many mice. In OpenLinkHub,
+    every wired Bragi mouse's polling-rate change stops its device worker loops, pauses briefly, and
+    sends `SET 0x01` (on several models without even reading a reply), expecting the mouse to drop off
+    USB and reconnect; ckb-next's UI likewise disables the polling-rate box on change. PeriHub backs
+    up the previous rate and writes a `pending-undo` mark before sending `SET 0x01`. If the mouse
+    stays connected, PeriHub reads `0x01` back immediately and starts the 15-second confirmation
+    countdown. If the write or read-back loses the HID connection (`Hid`/`Timeout`) because the mouse
+    rebooted to re-enumerate, PeriHub leaves the mark on disk with the requested rate; when the mouse
+    reconnects within 15 seconds reporting the requested rate, PeriHub resumes the 15-second
+    confirmation dialog so the user can keep it or let PeriHub revert to the previous rate. If the
+    mouse reconnects later or with another rate, PeriHub immediately restores the previous rate.
+  - **Wireless receivers are excluded from polling rate changes**: OpenLinkHub does not send
+    `SET 0x01` to mouse channels behind Slipstream receivers (it only sends `SET 0x01` to the receiver
+    itself on `1bdc` and `2b00`), and for the KATAR PRO WIRELESS dongle (`1b94`) explicitly warns that
+    changing polling rate on only the mouse or only the dongle breaks the connection. PeriHub
+    therefore refuses polling rate writes whenever a mouse is behind any wireless receiver (both in
+    `CorsairTask` and in the packet allowlist, which requires channel 0 for property `0x01`).
+  - **Model exclusions and rate caps**:
+    - **SABRE V2 PRO, SABRE V2 PRO MG, SABRE V2 PRO CF** (`2b28`, `2b29`, `2b25`): OpenLinkHub drives
+      these with a separate non-Bragi protocol (`0x07` write / `0x04` read, no `0x03` mode, polling
+      values `1`–`4` for 1000–8000 Hz). PeriHub does not offer Bragi DPI or polling rate writes on
+      them.
+    - **M75 AIR WIRELESS** (`1bf2`): OpenLinkHub sends an undocumented `0x01 0xc9` write before
+      `SET 0x01` on this model. PeriHub leaves its polling rate read-only and only offers DPI.
+    - **M75 WIRELESS** (`1bf1`, `2b08`): OpenLinkHub lists up to 8000 Hz, whereas Corsair's published
+      specification lists 1000 Hz maximum. Where sources disagree, PeriHub caps the model at 1000 Hz
+      (`1`–`4`).
+    - **8000 Hz models**: only the four wired AXON models where both OpenLinkHub and Corsair's
+      published specifications agree on 8000 Hz (`M65 RGB ULTRA` `1b9e`, `M75` `1bf0`,
+      `SABRE RGB PRO` `1b79`, `SABRE PRO CS` `1b7a`) allow codes `5`–`7` (2000, 4000, 8000 Hz). All
+      other writable cable mice are capped at `1`–`4` (125–1000 Hz).
+
+| Mouse | Product id | DPI range (step 100) | DPI property (OpenLinkHub / ckb-next) | Max polling (cable) |
+|---|---|---|---|---|
+| KATAR PRO | `1b93` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| KATAR PRO XT | `1bac` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
+| M55 RGB PRO | `1b70` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| M65 RGB ULTRA | `1b9e` | 100–26000 | `0x21`+`0x22` | 8000 Hz |
+| M75 | `1bf0` | 100–26000 | `0x21`+`0x22` | 8000 Hz |
+| SABRE RGB PRO | `1b79` | 100–18000 | `0x21`+`0x22` | 8000 Hz |
+| SABRE PRO CS | `1b7a` | 100–18000 | `0x21`+`0x22` | 8000 Hz |
+| IRONCLAW RGB WIRELESS | `1b4c` | 200–18000 | `0x21`+`0x22` (both) | 1000 Hz |
+| IRONCLAW WIRELESS SE | `2b32` | 100–26000 | `0x21`+`0x22` | 1000 Hz |
+| DARK CORE RGB PRO | `1b80` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
+| DARK CORE RGB PRO SE | `1b7e` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
+| HARPOON RGB WIRELESS | `1b5e` | read-only (sources disagree) | `0x20` / `0x21`+`0x22` | 1000 Hz |
+| HARPOON V2 | `2b2e` | 100–26000 | `0x20` | 1000 Hz |
+| M65 RGB ULTRA WIRELESS | `1bb5`, `1bd6` | 100–26000 | `0x21`+`0x22` | 1000 Hz |
+| M75 WIRELESS | `1bf1`, `2b08` | 100–26000 | `0x21`+`0x22` | 1000 Hz (capped) |
+| M75 AIR WIRELESS | `1bf2` | 100–26000 | `0x21`+`0x22` | read-only (`0x01 0xc9` unknown) |
+| NIGHTSABRE WIRELESS | `1bb8` | 100–26000 | `0x20` | 1000 Hz |
+| SCIMITAR RGB ELITE WIRELESS | `1bdb` | 100–26000 | `0x20` | 1000 Hz |
+| SCIMITAR ELITE WIRELESS SE | `2b22` | 100–33000 | `0x20` | 1000 Hz |
+| SABRE RGB PRO WIRELESS | `1b98` | 100–26000 | `0x20` | 1000 Hz |
+| DARKSTAR RGB WIRELESS | `1bb2` | 100–26000 | `0x20` | 1000 Hz |
+| SABRE V2 PRO / MG / CF | `2b28`, `2b29`, `2b25` | excluded (non-Bragi) | none | excluded (non-Bragi) |
+| SCIMITAR RGB ELITE | `1be3` | 100–18000 | `0x21`+`0x22` (both) | 1000 Hz |
+| M55 | `2b03` | 100–16000 | `0x20` | 1000 Hz |
+| KATAR PRO WIRELESS (dongle) | `1b94` | 200–10000 | `0x20` | receiver: read-only |
 
 ## Mice PeriHub recognizes
 
-All of them on their USB cable, on HID interface 1 (OpenLinkHub). For wireless mice the product
-id below is the one they report with the cable; through their receiver they report another one,
-which PeriHub does not handle yet.
+All of them on their USB cable, on HID interface 1 (OpenLinkHub). Wireless models are also
+recognized behind the receivers listed under "Slipstream wireless receivers" below, where they
+report the same product id through property `0x12`.
 
 | Mouse | Product id | Packet | LEDs | Source of the LED count |
 |---|---|---|---|---|
@@ -151,23 +265,36 @@ which PeriHub does not handle yet.
 | M55 | `2b03` | 128 | 1 | OpenLinkHub |
 
 With 128-byte packets the layout is the same: only the packet is longer, so more data fits in
-each write. The Slipstream receiver and the keyboards are left for later.
+each write.
+
+Confirmed read-only and session-lighting observations on wired mice:
+
+- **KATAR PRO XT (`1bac`)** (issue 539, PeriHub 0.18.1 on Windows): firmware `1.7.30`, mode `1`,
+  polling rate `1000 Hz` (`0x01` = 4), DPI `1500` (`0x21` = `0x05dc`), 1 LED, no read errors. The
+  tester confirmed the firmware, polling rate and DPI (model name answered "not sure"). Session
+  lighting on resource `0x01` turned the mouse blue and restored cleanly (`write_roundtrip` and
+  `restored` passed); the write log shows the 20-second auto-undo closing lighting and restoring
+  hardware mode at `12:28:24` and `12:28:52`, while `undo_restored` falsely reported a timeout
+  because of the cached-status bug fixed in PR #525 (issue 519).
 
 ## Keyboards PeriHub recognizes
 
 On their USB cable, HID interface 1 (OpenLinkHub). Packets are larger on many keyboards: 128,
 256, 512 or 1024 bytes (OpenLinkHub; ckb-next agrees on 1024 for the K100, K65 RGB MINI, K70 PRO
 and K70 RGB TKL). Where the two sources give different LED counts PeriHub uses OpenLinkHub's,
-the more recent one: since PeriHub only shows one colour on every key, a count that is a little
-off leaves a few keys unlit at worst, or makes the keyboard refuse the write, which turns the
-lighting off.
+the more recent one, except where a page section below says otherwise. PeriHub only shows one colour
+on every key, so a count that is a little too small leaves a few keys unlit. A count that is too large
+is not harmless: it can make the keyboard refuse the write, which turns the lighting off, or stop the
+whole keyboard (reported for a K70 MAX and a K70 PRO TKL, see "Keyboards on resource `0x22`").
 
 Key presses arrive on interface 0, and in software mode also on interface 2 (OpenLinkHub listens
 there): PeriHub opens neither, only interface 1.
 
 Not known: whether every key still types normally while a keyboard is in software mode.
 OpenLinkHub handles some keys itself in software mode (the volume dial and FN layer on the
-K70 CORE). The 15-second confirmation gives the keyboard back without any key or click.
+K70 CORE). On a K70 PRO TKL (`2b14`, issue 508), the volume knob and the two buttons beside it
+stopped responding while software mode (`0x03` = 2) was active. The 15-second confirmation gives
+the keyboard back without any key or click.
 
 | Keyboard | Product id | Packet | LEDs | Source of the LED count |
 |---|---|---|---|---|
@@ -200,7 +327,7 @@ K70 CORE). The 15-second confirmation gives the keyboard back without any key or
 | K70 PRO | `1bd4` | 1024 | 142 | OpenLinkHub (ckb-next: 193) |
 | K70 PRO MINI WIRELESS | `1bb6` | 1024 | 130 | OpenLinkHub |
 | K70 PRO MINI WIRELESS | `1bd3` | 1024 | 130 | OpenRGB (name and id only); the white one, packet and LEDs as `1bb6`, not checked |
-| K70 PRO TKL | `2b14` | 256 | 139 | OpenLinkHub |
+| K70 PRO TKL | `2b14` | 256 | 125 | OpenRGB-K70-PRO-TKL (OpenLinkHub: 139, and 131 in its data length); see below |
 | K70 RGB TKL | `1b73` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
 | K70 RGB TKL CS | `1bb9` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
 | K95 RGB PLATINUM XT | `1b89` | 64 | 156 | both |
@@ -215,7 +342,8 @@ Older Corsair keyboards (K95 RGB PLATINUM, K65 RGB, K68 and others) speak an old
 ### Keyboards on resource `0x22`
 
 Many of these keyboards do not take their lighting on resource `0x01`. Read on 23 December 2026 from
-OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2):
+OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2), and again on 25 December
+(OpenLinkHub 4bf0a06, OpenRGB 68d357c):
 
 - **OpenLinkHub** opens `0x22` on every keyboard of the table above except the K55 PRO RGB, K55 RGB
   PRO XT, K57 RGB WIRELESS, K60 RGB PRO, K60 RGB PRO LP and K95 RGB PLATINUM XT, which use `0x01`
@@ -226,6 +354,8 @@ OpenLinkHub (commit b0c181e), ckb-next (e22eaf2) and OpenRGB (a4d6ce2):
   packet counts the two header bytes too: 2 + 3 × LEDs. Packets, continuation and handle rules
   are the same as for `0x01`. The handle number is the program's choice: ckb-next uses handle 0,
   OpenLinkHub handle 0 on some models and 1 on others.
+- **OpenRGB** sends the same: `12 00`, then red, green and blue of each LED. (This page said until 25 December that it sends
+  the order of `0x01` without `12 00`. That is its other controller, which it does not use for these keyboards.)
 
 **K70 MAX (`1bc0`).** On firmware 1.10.77 it answers `0x06` to opening `0x01` (issues 449 and 450),
 which is ckb-next's sign to use `0x22`. OpenLinkHub drives this exact model on `0x22`, with 142 LEDs,
@@ -236,19 +366,49 @@ LEDs. In ckb-next's issue 1090 an owner of a patched copy reports every key and 
 normal typing. OpenRGB does not know this model. So PeriHub opens `0x22` on handle 0
 and writes 428 bytes: four packets.
 
-PeriHub writes resource `0x22` on: `1bc0`.
+**K70 PRO TKL (`2b14`).** On firmware 1.12.54 it answers `0x06` to opening `0x01`, twice in a row (issue 508), like the
+K70 MAX. That it takes `0x22`, in 256-byte packets and with the usual `12 00` and red, green and blue of each LED, is said by
+OpenLinkHub, by OpenRGB-K70-PRO-TKL and by the captures of iCUE in SPM, the last two on the firmware of issue 508. ckb-next and
+OpenRGB itself do not know this model. The sources differ on the length:
+
+| Source | LEDs | Data length |
+|---|---|---|
+| OpenLinkHub, the size of its animations | 139 | not sent |
+| OpenLinkHub, what it sends | 131 | 395 |
+| iCUE (SPM's captures) | 131 | 395, the last two bytes seen as zero |
+| OpenRGB-K70-PRO-TKL, what the keyboard took | up to 130 | up to 392 |
+| OpenRGB-K70-PRO-TKL, what it sends | 125 | 377 |
+
+- The 139 is not a number of lights: in OpenLinkHub the last light of this keyboard is the game mode button, LED 130 counting
+  from 0, which gives 131. The next one below it is LED 124, the iCUE button (play in OpenLinkHub).
+- Its author reports that 395 bytes are answered with success and light the game mode button, but **hang the keyboard until the
+  writes stop**; so did 200 LEDs. OpenLinkHub and iCUE send 395 all the same. Why that keyboard hangs is not known.
+- The keys are LEDs below 124. The volume wheel has no light, and nothing is known to be lit by LEDs 125 to 129.
+
+So PeriHub opens `0x22` on handle 0 and writes 125 LEDs: 377 bytes, two packets. That covers every key and the iCUE button,
+is shorter than anything a source reports trouble with, and leaves the game mode button dark on purpose. Its author used
+handles 0 and 1 with the same result. Tested on a real UK English ISO K70 PRO TKL (`0x41` = 2, firmware 1.12.54, 1000 Hz)
+with test build `test/k70-pro-tkl-508@4843e33` on Linux (issue 508, 2026-12-26): opening `0x22` and writing 125 LEDs
+succeeded (6 writes ok, 0 refused), the keys changed colour, the game mode knob stayed dark as intended, and turning
+custom lighting off restored the keyboard's original lighting (`00:32:38` to `00:32:46`). However, the tester reported that
+the volume knob and the two buttons beside it did not work while software mode (`0x03` = 2) was active. In a follow-up
+comment (issue 508, 2026-12-26), the tester confirmed that normal typing continued to work while custom lighting was
+active and that the lighting stayed on for more than a minute after confirmation. It remains experimental because the
+volume knob and the two buttons beside it stop responding in software mode (`0x03` = 2).
+
+PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
 
 PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
 keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
 
 The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
 RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
-K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 PRO TKL, K70 RGB TKL, K70 RGB TKL CS,
+K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 RGB TKL, K70 RGB TKL CS,
 K100 RGB (OpenRGB: it accepts both resources, and shows only what is written to `0x22`), K100 AIR
 WIRELESS and MAKR 75. PeriHub still opens `0x01` on them, and gives the keyboard back when it is
-refused. They are not changed yet because the sources disagree on what to write: OpenRGB sends the
-colours of `0x22` in the order of `0x01` and without `12 00`, and on some OpenLinkHub's own data length
-does not match the LED count of the table above:
+refused. They are not changed yet, for two reasons. No keyboard on `0x22` is confirmed with PeriHub so far, and the K70 PRO
+TKL shows that even the length OpenLinkHub sends can hang a keyboard. And the sources disagree on many of them. OpenLinkHub's
+own data length does not match the LED count of the table above on these:
 
 | Keyboard | LEDs in the table | LEDs in OpenLinkHub's data length |
 |---|---|---|
@@ -256,10 +416,17 @@ does not match the LED count of the table above:
 | K55 CORE TKL RGB | 8 | 9 |
 | K65 RGB MINI | 124 | 123 (ckb-next: 123) |
 | K70 PRO MINI WIRELESS | 130 | 123 |
-| K70 PRO TKL | 139 | 131 |
 | K70 RGB TKL, K70 RGB TKL CS | 130 | 129 (ckb-next: 193) |
 | K100 RGB | 194 | 193 (ckb-next: 193) |
 | MAKR 75 | 137 | 146 |
+
+The packet size is not agreed on either: OpenRGB uses 65-byte reports (64 bytes and the report number) for the K70 RGB TKL and
+its CS version, the K100 RGB `1b7d` and `1bc5`, and 129-byte reports for the K70 PRO `1bc4`, where the table above has 1024.
+ckb-next counts 193 LEDs on the K70 PRO, OpenLinkHub and OpenRGB 142.
+
+Once an owner confirms a keyboard on `0x22`, the first candidates are those where OpenLinkHub and ckb-next give the same
+length and nothing contradicts the packet size: K65 RGB MINI `1baf` (123 LEDs, not the 124 of the table), K70 CORE RGB
+`1bfd`, `1bff` and `2b0a` (123) and K100 RGB `1b7c` (193, not 194).
 
 Not known: whether the K70 MAX answers the keep-alive (`0x12`) with success. ckb-next sends it to every
 device and checks only the command byte of the answer; OpenLinkHub sends none to this model. If it
@@ -319,14 +486,24 @@ and sends the keep-alive to both, which PeriHub's lighting does not do.
 - **Always (read-only):** get the firmware version, the mode, the polling rate and the DPI
   (`0x21`, or `0x20` when the mouse does not support `0x21`), on keyboards the physical layout
   (`0x41`), and behind a receiver the battery level (`0x0f`). Nothing is set.
+- **Experimental DPI and polling rate on mice, behind the No warranty box:** only on `Kind::Mouse`
+  models whose initial read succeeded (never on keyboards, never on `SABRE V2 PRO`, never DPI on
+  `KATAR PRO`, `M55 RGB PRO` or `HARPOON RGB WIRELESS` where sources disagree on the DPI property,
+  never polling rate on `M75 AIR WIRELESS` or behind any wireless receiver), and refused while iCUE, OpenRGB,
+  ckb-next or OpenLinkHub runs or in read-only mode. Each write temporarily allowlists only that
+  property (`0x20`, or `0x21`+`0x22` within the model's DPI range, or `0x01` on channel 0 up to the
+  model's maximum polling code), backs up the previous setting and arms a `pending-undo` mark on
+  disk first, reads the setting back immediately (undoing on mismatch), and reverts automatically
+  after 15 seconds in the interface (20 seconds in the core, or on quit/reopen if unconfirmed)
+  unless the user keeps the change.
 - **Experimental lighting, off by default and only for the current session:** switch to software
   mode, open the lighting handle, write one colour to every LED, send the keep-alive every 20
   seconds; switch back to hardware mode when it is turned off, when PeriHub quits, or when any
-  command fails. Only commands `0x01` (property `0x03` only, values 1 and 2), `0x02`, `0x05`,
-  `0x06` and `0x07` on handle 0, `0x0d` (handle 0, and only the lighting resource of the model:
-  `0x22` on the models named above, `0x01` on the others) and `0x12` can be sent:
-  everything else is refused by the code before it reaches the mouse.
-- Lighting is refused while another program that drives Corsair mice runs (iCUE, OpenRGB,
-  ckb-next, OpenLinkHub), and given back if one starts. After turning it on, the user has 15
-  seconds to confirm that the mouse still works, or it is given back (20 seconds in the core, if
-  the window is gone).
+  command fails. Outside a scoped DPI or polling rate write above, only commands `0x01` (property
+  `0x03` only, values 1 and 2), `0x02`, `0x05`, `0x06` and `0x07` on handle 0, `0x0d` (handle 0,
+  and only the lighting resource of the model: `0x22` on the models named above, `0x01` on the
+  others) and `0x12` can be sent: everything else is refused by the code before it reaches the mouse.
+- Lighting, DPI and polling rate writes are refused while another program that drives Corsair
+  devices runs (iCUE, OpenRGB, ckb-next, OpenLinkHub), and lighting is given back if one starts.
+  After turning lighting on, the user has 15 seconds to confirm that the device still works, or it
+  is given back (20 seconds in the core, if the window is gone).
