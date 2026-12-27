@@ -264,6 +264,7 @@ export const creditGroups: CreditGroup[] = [
         license: "GPL-2.0-or-later",
         notes: [
           "Commits 6b681e3c and e4ed1f93: the USB ids and interface of the Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation and back-to-the-keyboard's-own-lighting commands, the firmware threshold, their answers, and the keys of the colour frame (docs/protocols/steelseries-apex.md). " + NO_CODE,
+          "Commit be4e3c0f (SteelSeriesApexTZoneController): the full-size Apex 3 (1038:161a) USB id, interface number, 33-byte output report size, 10 zones, brightness range, and colour/brightness/save command bytes (docs/protocols/steelseries-apex-3.md). " + NO_CODE,
         ],
       },
       {
