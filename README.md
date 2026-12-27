@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/hex-dump/perihub/releases/latest"><img src="https://img.shields.io/github/v/release/hex-dump/perihub?label=release" alt="Release"></a>
+  <a href="https://github.com/hex-dump/perihub/releases"><img src="https://img.shields.io/github/downloads/hex-dump/perihub/latest/total?label=latest%20downloads" alt="Latest release downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-informational" alt="Windows and Linux">
+  <a href="https://github.com/hex-dump/perihub/actions/workflows/ci.yml"><img src="https://github.com/hex-dump/perihub/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/hex-dump/perihub" alt="MIT license"></a>
+</p>
+
+<p align="center">
   <b><a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a></b> · <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> · <a href="#linux">Linux packages</a><br>
   <a href="https://perihub.eu/#devices">Check your model</a> · <a href="#help-test-your-device">Request support or send a test</a>
 </p>
@@ -72,9 +80,9 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 ## Help test your device
 
-**Missing model?** Connect it and open **Test my device** in the sidebar. Choose the device and select **Request support**. If no supported device is connected, **Send a report** lists the devices directly. If the name looks unfamiliar, unplug the device, wait for it to disappear and reconnect it. Add the brand and model from the label if you can.
+**Missing model?** Open **Test my device**, select the device and follow the steps. If you see **Send a report** instead, choose your device there. To identify it, unplug it, wait for it to disappear and reconnect it. If the USB name is generic, enter the brand and model from the label or box. Include the official software if you know it. A USB recording of one setting change can help us identify the command we need. [How to record it](docs/captures.md).
 
-**Already listed?** Quit the vendor app, open **Test my device** and select the model. Follow the checks and review the results. Recording the vendor software is optional.
+**Already listed?** Quit the vendor app, open **Test my device** and select the model. Compare each reading with your settings. Choose **Not sure** for anything you cannot verify. The save test and USB recording are optional.
 
 PeriHub fills in the technical details. Review them before posting publicly with your GitHub account. [Search existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) or [request a model manually](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 

@@ -60,7 +60,7 @@
   let saved = $state<{ id: string; path: string } | null>(null);
   /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
   let sure = $state<Record<string, string>>({});
-  /** Optional retail brand/model and official software typed for devices whose USB name is generic. */
+  /** Retail brand/model and official software typed for devices whose USB name is generic. */
   let exactModels = $state<Record<string, string>>({});
   let officialSoftware = $state<Record<string, string>>({});
   const effectiveModel = (id: string) => (exactModels[id] ?? "").trim();
@@ -144,9 +144,14 @@
 
   /** The whole report of a device: the raw descriptors and its USB recording, if there is one. */
   const whole = (device: ReportDevice) =>
+    (effectiveModel(usbId(device)) ? "Device model: " + effectiveModel(usbId(device)) + "\n" : "") +
     deviceDetails(device, version, system, true, recordings[usbId(device)] ?? null, true, requestBlock(device, version, system, effectiveSoftware(usbId(device))));
 
+  const needsModel = (device: ReportDevice) =>
+    isGenericDeviceName(reportDeviceName(device)) && isGenericDeviceName(effectiveModel(usbId(device)));
+
   async function request(device: ReportDevice | null) {
+    if (device && needsModel(device)) return;
     pasteHint = null;
     const id = device ? usbId(device) : "";
     const recorded = device ? (recordings[id] ?? null) : null;
@@ -267,6 +272,7 @@
                   <input
                     type="text"
                     maxlength="80"
+                    required
                     bind:value={exactModels[usbId(device)]}
                     placeholder={t("settings.report.exactModelPlaceholder")}
                   />
@@ -285,6 +291,9 @@
               </div>
             </div>
           {/if}
+          {#if recorder && device.bus === "USB" && !recordings[usbId(device)]}
+            <span class="small muted">{t("settings.report.captureHint")}</span>
+          {/if}
           <div class="row wrap actions">
             {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
               <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
@@ -299,7 +308,7 @@
             {/if}
             <button
               type="button"
-              disabled={!version}
+              disabled={!version || needsModel(device) || recordingId === usbId(device)}
               class="primary"
               aria-expanded={githubReady ? sending === usbId(device) : undefined}
               onclick={() => (githubReady ? (sending = sending === usbId(device) ? null : usbId(device)) : request(device))}
@@ -312,7 +321,7 @@
       {#if sure[usbId(device)]}
         <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
       {/if}
-      {#if githubReady && sending === usbId(device) && version}
+      {#if githubReady && sending === usbId(device) && version && !needsModel(device) && recordingId !== usbId(device)}
         <div class="card col send-panel">
           {#snippet byForm(primary: boolean, busy: boolean)}
             <button type="button" class:primary disabled={busy} onclick={() => request(device)}>

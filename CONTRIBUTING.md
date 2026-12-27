@@ -44,6 +44,7 @@ contributions are the ones that need a real device, which the maintainer does no
 
 Run `python3 tools/device_queue.py` from an up-to-date checkout with GitHub CLI signed in.
 It reads open requests, open PR heads and automatic test branches. Use `--json` for structured output.
+The queue lists pending GitHub labels separately and links open requests and structured test reports with the same USB ID. Check the model and revision first. Different products can share an ID.
 Check the issue replies and look for manual branches before acting. The queue checks the original
 description against your local catalogue, so a newer report in a comment can change the next step.
 For eligible IDs it prints the Auto-add command once per ID. Running that command separately

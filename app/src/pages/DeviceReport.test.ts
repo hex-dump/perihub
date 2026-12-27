@@ -155,6 +155,7 @@ describe("Send a report for your device", () => {
 
   it("shows the whole request, then sends it to GitHub, the form staying as the second choice", async () => {
     render(DeviceReport, { props: { alone: false, shown: [] } });
+    await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(request());
     await waitFor(() => expect(screen.getByRole("button", { name: "Send to GitHub" })).toBeTruthy());
@@ -169,7 +170,7 @@ describe("Send a report for your device", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
     await waitFor(() => expect(api.githubCreateIssue).toHaveBeenCalled());
     const [title, body] = api.githubCreateIssue.mock.calls[0] as [string, string];
-    expect(title).toBe("Device request: SONiX USB Keyboard");
+    expect(title).toBe("Device request: Ajazz AK820");
     expect(body).toBe(shown);
     expect(api.openTestForm).not.toHaveBeenCalled();
     await waitFor(() => expect(document.body.textContent).toContain("issue #400 is on GitHub"));
@@ -188,6 +189,7 @@ describe("Send a report for your device", () => {
   it("opens the form instead when asked for a different device", async () => {
     api.devicesForReport.mockResolvedValue([{ ...keyboard, product_id: 0x8007 }]);
     render(DeviceReport, { props: { alone: false, shown: [] } });
+    await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(request());
     await waitFor(() => expect(screen.getByRole("button", { name: "Open the form instead" })).toBeTruthy());
@@ -199,7 +201,11 @@ describe("Send a report for your device", () => {
 
   it("shows exact model and official software fields for generic USB names and puts them in the request", async () => {
     render(DeviceReport, { props: { alone: false, shown: [] } });
-    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
+    const model = await screen.findByRole("textbox", { name: "Exact brand and model" });
+    for (const value of ["", "  ", "USB Keyboard", "SONiX USB Keyboard"]) {
+      await fireEvent.input(model, { target: { value } });
+      expect((request() as HTMLButtonElement).disabled).toBe(true);
+    }
     expect(document.body.textContent).toContain("This USB name is generic");
     await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "Ajazz Driver" } });
@@ -219,6 +225,7 @@ describe("Send a report for your device", () => {
   it("opens the form at once in a build without the GitHub App, as before", async () => {
     api.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
     render(DeviceReport, { props: { alone: false, shown: [] } });
+    await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await new Promise((r) => setTimeout(r, 0));
     await fireEvent.click(request());

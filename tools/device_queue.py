@@ -78,6 +78,8 @@ class QueueItem:
     auto_addable: bool
     next_step: str
     command: str | None = None
+    related_issues: tuple[int, ...] = ()
+    pending_labels: tuple[str, ...] = ()
 
 
 def _run_gh(args: list[str]) -> str:
@@ -448,11 +450,23 @@ def build_queue(
     """Filter device requests, evaluate each, and return a prioritized queue."""
     pr_list = list(open_prs)
     branch_set = {b.removeprefix("refs/heads/") for b in auto_branches if b}
-    items = [
-        evaluate_request(issue, devices, upstream, pr_list, branch_set, repo=repo)
-        for issue in issues
-        if is_device_request(issue)
-    ]
+    items = []
+    by_usb: dict[str, set[int]] = {}
+    for issue in issues:
+        if is_device_request(issue):
+            item = evaluate_request(issue, devices, upstream, pr_list, branch_set, repo=repo)
+            pending = issue_labels(issue) & {WAITING_LABEL, "needs captures"}
+            items.append(replace(item, pending_labels=tuple(sorted(pending))))
+            if item.usb:
+                by_usb.setdefault(item.usb, set()).add(item.issue)
+        elif (isinstance(issue, dict) and "pull_request" not in issue and issue.get("state", "open") == "open"
+              and type(issue.get("number")) is int and TEST_REPORT_LABEL in issue_labels(issue)):
+            # Use only the tested device, never another USB ID from the diagnostic log.
+            block = triage.read_block(issue.get("body") or "")
+            if block and block.get("form") == "test":
+                usb = str(block.get("usb", "")).lower()
+                if USB_RE.fullmatch(usb):
+                    by_usb.setdefault(usb, set()).add(issue["number"])
     # Several owners can request the same USB ID. Never offer two builds for it.
     first: dict[str, int] = {}
     queue = []
@@ -462,7 +476,8 @@ def build_queue(
             if original != item.issue:
                 item = replace(item, status="related", command=None, auto_addable=False,
                                next_step=f"Compare the device with #{original} before adding it")
-        queue.append(item)
+        related = by_usb.get(item.usb or "", set()) - {item.issue}
+        queue.append(replace(item, related_issues=tuple(sorted(related))))
     return queue
 
 
@@ -493,6 +508,11 @@ def format_queue(items: list[QueueItem]) -> str:
         lines.append(
             f"#{item.issue} [P{item.priority} {item.status}] {item.model} | {usb_text} | {ref_text} | {item.next_step}"
         )
+        if item.pending_labels:
+            lines.append("    GitHub: " + ", ".join(item.pending_labels))
+        if item.related_issues:
+            refs = ", ".join(f"#{number}" for number in item.related_issues)
+            lines.append(f"    Same USB ID: {refs}. Verify model and revision before reusing evidence.")
         if item.command:
             lines.append(f"    {item.command}")
     return "\n".join(lines)

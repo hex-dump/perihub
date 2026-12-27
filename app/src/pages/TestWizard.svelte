@@ -127,7 +127,7 @@
   let readId = 0;
   /** The program a user named for a device PeriHub sees no settings channel on, by device: with it, the device can be picked. */
   let sure = $state<Record<string, string>>({});
-  /** Optional retail brand/model and official software typed for unknown devices with generic USB names. */
+  /** Retail brand/model and official software typed for unknown devices with generic USB names. */
   let exactModels = $state<Record<string, string>>({});
   let officialSoftware = $state<Record<string, string>>({});
   const effectiveModel = (id: string) => (exactModels[id] ?? "").trim();
@@ -150,11 +150,10 @@
   /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
    * and not only on the Send a report page, which the sidebar shows only when no known device is there. */
   const unknownDevice = $derived(picked?.target.type === "unknown" && picked.target.device.bus === "USB" ? picked.target.device : null);
-  let quick = $state(false);
   const steps = $derived<Step[]>([
     "pick",
     "read",
-    ...(!quick && unknownDevice && recorder ? (["record"] as const) : []),
+    ...(unknownDevice && recorder ? (["record"] as const) : []),
     ...(qs.length > 0 ? (["questions"] as const) : []),
     ...(plan ? (["save"] as const) : []),
     "preview",
@@ -197,7 +196,9 @@
       : null,
   );
   const paste = $derived(form ? needsPaste(form) : false);
+  const unanswered = $derived(qs.filter((q) => !answers[q.id] || answers[q.id] === "skipped").length);
   const askGeneric = $derived(probed?.candidate.target.type === "unknown" && isGenericDeviceName(probed.candidate.name));
+  const needsModel = $derived(askGeneric && probed && isGenericDeviceName(effectiveModel(probed.candidate.id)));
   /** What "Send to GitHub" sends, with the same headings as the form and the block last (issueDraft). A device request
    * goes whole: the link's limit, which shortens its details in the form above, does not apply to an issue sent from
    * the app. */
@@ -289,8 +290,7 @@
     prefilled = Object.keys(earlier).length > 0;
     const next = startStep();
     startAt = null;
-    if (quick && target.target.type === "unknown" && !qs.length && !plan) go("preview");
-    else if (next) go(next);
+    if (next) go(next);
   }
 
   /** Read again when the report is shown, so the preview holds what is sent. */
@@ -302,18 +302,12 @@
     }
   }
 
-  function go(next: Step, quickRequest = false) {
+  function go(next: Step) {
     error = null;
     step = next;
-    if (next === "read") {
-      quick = quickRequest;
-      read();
-    }
+    if (next === "read") read();
     if (next === "preview") loadWrites();
-    if (next === "pick") {
-      quick = false;
-      readId++;
-    }
+    if (next === "pick") readId++;
   }
 
   const move = (by: number) => go(steps[steps.indexOf(step) + by]);
@@ -451,6 +445,7 @@
           <input
             type="text"
             maxlength="80"
+            required
             bind:value={exactModels[probed.candidate.id]}
             placeholder={t("settings.report.exactModelPlaceholder")}
           />
@@ -554,10 +549,7 @@
     {/if}
   {/if}
   <div class="row nav wrap">
-    {#if picked?.target.type === "unknown"}
-      <button type="button" class="primary" disabled={!version} onclick={() => go("read", true)}>{t("settings.report.request")}</button>
-    {/if}
-    <button type="button" class={picked?.target.type === "unknown" ? "" : "primary"} disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
     <button type="button" onclick={() => (showTestBuilds = true)}>{t("settings.testBuilds.button")}</button>
   </div>
 {:else if step === "read"}
@@ -629,11 +621,12 @@
   {@render preview()}
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
-    <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    <button type="button" class="primary" disabled={needsModel} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "questions"}
   <div class="notice info">
     {t("settings.wizard.questionsNote", { name: deviceName })}
+    <strong aria-live="polite">{qs.length - unanswered}/{qs.length}</strong>
   </div>
   {#if prefilled}<div class="notice ok">{t("settings.wizard.answersGiven")}</div>{/if}
   <div class="card col">
@@ -652,7 +645,7 @@
   </div>
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
-    <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    <button type="button" class="primary" disabled={unanswered > 0} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "save" && plan}
   {#snippet quitOthers()}
@@ -768,7 +761,6 @@
       </div>
     {/if}
   {/if}
-  {@render genericPrompt()}
   {@render preview()}
   {#snippet byForm(primary: boolean, busy: boolean)}
     <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>

@@ -107,6 +107,24 @@ class DetectionTests(unittest.TestCase):
 
 
 class QueueAndAutoAddTests(unittest.TestCase):
+    def test_known_device_shows_pending_labels_and_independent_evidence(self):
+        requests = [
+            make_issue(1, "Viper", "Viper", "1532:0078", labels=("device request", "needs captures", "waiting for reporter")),
+            make_issue(2, "Other revision", "Other revision", "1532:0078"),
+        ]
+        block = '<!-- perihub:report\n{"v":1,"form":"test","usb":"1532:0078"}\n-->'
+        reports = [
+            make_issue(3, "Test", labels=("test report",), extra_body=block),
+            make_issue(4, "Closed", labels=("test report",), extra_body=block, state="closed"),
+            make_issue(5, "Other", labels=("test report",), extra_body="log 1532:0078"),
+        ]
+        items = device_queue.build_queue(iter(requests + reports), DEVICES, UPSTREAM)
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0].related_issues, (2, 3))
+        self.assertEqual(items[0].pending_labels, ("needs captures", "waiting for reporter"))
+        self.assertIn("Same USB ID: #2, #3", device_queue.format_queue(items))
+        self.assertIsNone(items[0].command)
+
     def test_auto_addable_openrazer_and_platform_sibling_emit_exact_safe_command(self):
         razer_req = make_issue(10, "Device request: Razer Viper V3", "Razer Viper V3", "1532:00c1")
         evision_req = make_issue(11, "Device request: Redragon Test KB", "Redragon Test KB", "320f:5099", saw=EVISION_SAW)

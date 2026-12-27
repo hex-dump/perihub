@@ -118,10 +118,19 @@ async function toRead() {
   await settle();
 }
 
+async function answerRemaining() {
+  for (const group of screen.getAllByRole("group")) {
+    if (!group.querySelector('[aria-pressed="true"]')) {
+      await fireEvent.click(within(group).getByRole("button", { name: "Not sure" }));
+    }
+  }
+}
+
 /** Picks the device and goes through the reading, the questions and the save test (skipped) to the preview. */
 async function toPreview() {
   await toRead();
   await click("Next");
+  await answerRemaining();
   await click("Next");
   await click("Skip the test");
 }
@@ -177,6 +186,8 @@ describe("the test wizard", () => {
     await answer(/firmware 1.02.03/, "Not sure");
     // A second click takes the answer back.
     await answer(/firmware 1.02.03/, "Not sure");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+    await answerRemaining();
     await click("Next");
     await click("Skip the test");
     const text = document.querySelector("pre.report")?.textContent ?? "";
@@ -186,12 +197,12 @@ describe("the test wizard", () => {
     expect(text).toContain("Checked by the tester (what PeriHub read, and the answer):");
     expect(text).toContain("[yes] PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?");
     expect(text).toContain("[no] PeriHub reads a polling rate of 1000 Hz.");
-    expect(text).not.toContain("firmware 1.02.03. Does");
+    expect(text).toContain("firmware 1.02.03. Does");
     // The block at the end, with every answer and the checks the test did not run.
     const block = JSON.parse(text.slice(text.indexOf("<!-- perihub:report\n") + 20, text.lastIndexOf("\n-->")));
     expect(block).toMatchObject({
       v: 1, form: "test", usb: "0b05:195c", kind: "mouse", brand: "ASUS", connection: "usb", version: "0.9.0", os: "Linux",
-      answers: { name: "skipped", firmware: "skipped", profile: "skipped", dpi: "yes", polling: "no" },
+      answers: { name: "unsure", firmware: "unsure", profile: "unsure", dpi: "yes", polling: "no" },
       checks: { write_roundtrip: "skipped", restored: "skipped", undo_restored: "skipped" },
       family: "peripheral",
     });
@@ -381,7 +392,7 @@ describe("the test wizard", () => {
     expect(text).not.toContain("[id hidden]");
   });
 
-  it.each(["Request support", "Next"])("prepares a generic device request via %s", async (action) => {
+  it("asks for exact model and official software when an unknown device has a generic USB name", async () => {
     const generic = {
       vendor_id: 0x258a, product_id: 0x002f, manufacturer: "Sino Wealth", product: "USB Keyboard", bus: "USB",
       collections: [{ interface: 0, usage_page: 1, usage: 6 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
@@ -392,13 +403,13 @@ describe("the test wizard", () => {
     render(TestWizard, { props: { status: status({ peripherals: [] }) } });
     await settle();
     await fireEvent.click(screen.getByRole("radio", { name: /Sino Wealth USB Keyboard/ }));
-    await click(action);
+    await click("Next");
     await settle();
-    if (action === "Next") {
-      await click("Next");
-      await click("Next");
-    }
+    // Skip recording step to reach preview.
+    await click("Next");
+    await click("Next");
     expect(document.body.textContent).toContain("This USB name is generic");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Royal Kludge RK61" } });
     await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "RK Gaming" } });
     await settle();
@@ -412,6 +423,7 @@ describe("the test wizard", () => {
   it("explains how the device is kept safe before the save test, and writes nothing until its button", async () => {
     await toRead();
     await click("Next");
+    await answerRemaining();
     await click("Next");
     const panel = screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" });
     const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
@@ -441,6 +453,7 @@ describe("the test wizard", () => {
     writes.peripheralKeepChanges.mockResolvedValue(undefined);
     await toRead();
     await click("Next");
+    await answerRemaining();
     await click("Next");
     // Only the change and the old value back: no unplugging, no 20-second wait.
     await fireEvent.click(screen.getByRole("checkbox", { name: /stays after you unplug it/ }));
@@ -510,6 +523,7 @@ describe("the test wizard", () => {
     await click("Next");
     await settle();
     await click("Next");
+    await answerRemaining();
     await click("Next");
     expect(screen.queryByText(/Still running/)).toBeNull();
     await click("Start the save test");
@@ -537,6 +551,7 @@ describe("the test wizard", () => {
     try {
       await toRead();
       await click("Next");
+      await answerRemaining();
       await click("Next");
       expect(document.body.textContent).toContain("Read-only mode is on, so the save test does not start.");
       expect((screen.getByRole("button", { name: "Start the save test" }) as HTMLButtonElement).disabled).toBe(true);
