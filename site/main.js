@@ -157,8 +157,7 @@
     // Exact IDs take precedence over a family row with a different support level.
     const exact = [...hits.values()].some((hit) => hit.variant);
     document.querySelector(".catalogue").hidden = exact;
-    const summary = document.querySelector(".catalogue-summary");
-    if (summary) summary.hidden = hasQuery;
+    for (const el of document.querySelectorAll(".catalogue-summary")) el.hidden = hasQuery;
     status.classList.toggle("visually-hidden", exact);
     links.hidden = !hits.size || (hits.size > 6 && !exact);
     if (!links.hidden) {

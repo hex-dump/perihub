@@ -1330,3 +1330,86 @@ test("all t(...) calls in the three tool scripts use plain double-quoted string 
     }
   }
 });
+
+test("site/main.js hides and restores every .catalogue-summary paragraph during search", () => {
+  const vm = require("node:vm");
+  const mainSrc = fs.readFileSync(path.join(rootDir, "site/main.js"), "utf8");
+  const makeEl = (tag = "div") => {
+    const listeners = {};
+    return {
+      tagName: tag.toUpperCase(),
+      hidden: false,
+      value: "",
+      dataset: {},
+      textContent: "",
+      open: false,
+      children: [],
+      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      fire(type, init = {}) { for (const fn of listeners[type] || []) fn({ type, ...init }); },
+      setAttribute() {},
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = [...nodes]; },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      matches: () => false,
+      closest: () => null,
+      contains: () => false,
+    };
+  };
+
+  const summaries = [makeEl("p"), makeEl("p")];
+  const catalogue = makeEl("div");
+  const status = makeEl("p");
+  const links = makeEl("div");
+  const empty = makeEl("p");
+  const input = makeEl("input");
+  const finder = makeEl("div");
+  finder.dataset.index = '[{},{}]';
+  finder.querySelector = (sel) => (sel === ".finder-status" ? status : sel === ".finder-links" ? links : null);
+
+  const doc = {
+    documentElement: { dataset: {}, classList: { add() {} } },
+    addEventListener() {},
+    getElementById: (id) => (id === "device-search" ? input : null),
+    createElement: makeEl,
+    querySelector(sel) {
+      if (sel === ".finder") return finder;
+      if (sel === ".finder-empty") return empty;
+      if (sel === ".catalogue") return catalogue;
+      if (sel === ".catalogue-summary") return summaries[0];
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".catalogue-summary") return summaries;
+      return [];
+    },
+  };
+
+  const ctx = {
+    navigator: { userAgent: "Linux", maxTouchPoints: 0 },
+    document: doc,
+    window: { addEventListener() {} },
+    location: { hash: "" },
+    addEventListener() {},
+    HTMLElement: function HTMLElement() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    PeriHubUsbId: usbId,
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(mainSrc, ctx, { filename: "site/main.js" });
+
+  assert.equal(summaries[0].hidden, false);
+  assert.equal(summaries[1].hidden, false);
+
+  input.value = "g502";
+  input.fire("input");
+  assert.equal(summaries[0].hidden, true, "first .catalogue-summary should be hidden during search");
+  assert.equal(summaries[1].hidden, true, "second .catalogue-summary should be hidden during search");
+
+  input.value = "";
+  input.fire("input");
+  assert.equal(summaries[0].hidden, false, "first .catalogue-summary should be shown after clearing search");
+  assert.equal(summaries[1].hidden, false, "second .catalogue-summary should be shown after clearing search");
+});
