@@ -15,6 +15,7 @@ vi.mock("../lib/api", async (original) => ({
 
 import type { QmkKeyboard } from "../lib/api";
 import QmkKeyboards from "./QmkKeyboards.svelte";
+import { setLayoutChoice } from "../lib/keyboardLayout.svelte";
 
 const vial: QmkKeyboard = {
   key: "4653:0001",
@@ -69,6 +70,23 @@ describe("QMK keyboards", () => {
     expect(onopen).toHaveBeenCalledWith("4653:0001");
     expect(api.qmkSetEnabled).not.toHaveBeenCalled();
     expect(api.grantQmkAccess).not.toHaveBeenCalled();
+  });
+
+  it("asks the size of an ambiguous older K1 and accepts the user's choice without opening it", async () => {
+    const k1 = { ...via, key: "3434:0101", name: "K1" };
+    setLayoutChoice(k1.key, null);
+    try {
+      render(QmkKeyboards, { props: { keyboards: [k1], onopen: () => {} } });
+      await flush();
+      const prompt = /the keyboard does not report its size: choose yours/i;
+      expect(screen.getByText(prompt)).toBeTruthy();
+      await fireEvent.click(screen.getByRole("button", { name: "TKL" }));
+      expect(screen.queryByText(prompt)).toBeNull();
+      expect(api.qmkSetEnabled).not.toHaveBeenCalled();
+      expect(api.grantQmkAccess).not.toHaveBeenCalled();
+    } finally {
+      setLayoutChoice(k1.key, null);
+    }
   });
 
   it("reads a possible VIA keyboard only after the user says it works with VIA", async () => {
