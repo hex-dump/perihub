@@ -132,8 +132,8 @@ function support(mouse: MouseInfo): string {
   }
   if (mouse.experimental) {
     if (mouse.receiver_confirmed) return "confirmed by a tester through this receiver (saves keep the backup, read-back and undo)";
-    if (mouse.cable_confirmed) return "confirmed by a tester with the USB cable (saves keep the backup, read-back and undo)";
-    return mouse.verified
+    if (mouse.cable_confirmed && !mouse.receiver) return "confirmed by a tester with the USB cable (saves keep the backup, read-back and undo)";
+    return mouse.verified || mouse.receiver
       ? "experimental (saves through this receiver)"
       : "experimental (memory format not tested yet)";
   }

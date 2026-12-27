@@ -2,7 +2,8 @@
 //! firmware MPM 27.01.0022). Its first report, through its LIGHTSPEED receiver, holds a blank profile list and factory
 //! profile 1: nothing had been saved to it. The second, with its cable, holds profile 1 as Logitech's Onboard Memory
 //! Manager saved it, with the values its owner set there. Another list of this format comes from the G502 X Wireless of
-//! issue #125. The last two hold the profile before and after PeriHub's own saves.
+//! issue #125. The others hold the profile before and after PeriHub's own saves with the cable, and after Logitech's tool saved
+//! it through the receiver.
 
 use perihub_core::color::Rgb;
 use perihub_core::hidpp::profile::{
@@ -22,6 +23,8 @@ const FORMAT_10_RECEIVER_500: &str = "logitech-g502-x-plus-format10-receiver-500
 const FORMAT_10_BY_PERIHUB: &str = "logitech-g502-x-plus-format10-by-perihub.json";
 /// Later, with its cable, after PeriHub saved Fixed orange (#FF5200) lighting.
 const FORMAT_10_BY_PERIHUB_LIGHTING: &str = "logitech-g502-x-plus-format10-by-perihub-lighting.json";
+/// Later, through its receiver, after Logitech's Onboard Memory Manager saved DPI level 5 on that connection.
+const FORMAT_10_RECEIVER_BY_LOGITECH: &str = "logitech-g502-x-plus-format10-receiver-by-logitech.json";
 const FORMAT_5: &str = "logitech-g502-x-plus-receiver.json";
 
 fn hex(text: &str) -> Vec<u8> {
@@ -307,6 +310,24 @@ fn the_lighting_transcript_matches_fixed_orange_saved_by_perihub_byte_for_byte()
         ProfileSettings::parse_format10(&sector_bytes, BUTTONS, true).unwrap().leds,
         [fixed_orange.clone(), fixed_orange]
     );
+}
+
+#[test]
+fn logitech_s_tool_saves_through_the_receiver_what_perihub_writes() {
+    let before = profile_before_the_lighting();
+    let through_receiver = sector(FORMAT_10_RECEIVER_BY_LOGITECH, 0x0c, 1);
+    let changed: Vec<usize> = (0..SECTOR_SIZE).filter(|&i| before[i] != through_receiver[i]).collect();
+    assert_eq!(changed, [11, 12, 94, 95, 253, 254], "DPI level 5 on X and Y, and the CRC");
+    // The profile list is the one the mouse had.
+    assert_eq!(sector(FORMAT_10_RECEIVER_BY_LOGITECH, 0x0c, 0), sector(FORMAT_10_BY_PERIHUB_LIGHTING, 0x0c, 0));
+    for wireless in [true, false] {
+        let mut sector = before.clone();
+        let mut settings = ProfileSettings::parse_format10(&sector, BUTTONS, wireless).unwrap();
+        assert_eq!(settings.dpi_levels, [400, 850, 2400, 2600, 4800]);
+        settings.dpi_levels[4] = 5000;
+        settings.apply_format10(&mut sector, wireless).unwrap();
+        assert_eq!(sector, through_receiver, "read on the receiver: {wireless}");
+    }
 }
 
 #[test]

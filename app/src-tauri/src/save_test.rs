@@ -828,9 +828,10 @@ fn peripheral_value(info: &PeripheralInfo, setting: Setting, index: usize) -> Op
     }
 }
 
-/// A mouse whose memory PeriHub can write, but not on the connection it has now: format 10 through a receiver (issue
-/// #490). For a note it is not there yet: its value goes back once the USB cable is connected, and trying before only
-/// reports a failure. A mouse in a format PeriHub cannot write at all is tried, and the interface says why it failed.
+/// A mouse whose memory PeriHub can write, but not on the connection it has now: format 10 through the receiver of a
+/// model nobody has saved to in it (issue #490). For a note it is not there yet: its value goes back once the USB cable
+/// is connected, and trying before only reports a failure. A mouse in a format PeriHub cannot write at all is tried, and
+/// the interface says why it failed.
 fn waits_for_cable(writable: bool, writable_format: bool) -> bool {
     writable_format && !writable
 }
@@ -1587,7 +1588,7 @@ mod tests {
 
     #[test]
     fn a_mouse_perihub_only_reads_through_its_receiver_gets_its_value_back_with_the_cable() {
-        // Issue #490: unplugged during the test, the G502 X PLUS (memory format 10) is back through its receiver.
+        // Issue #490: unplugged during the test, a G502 X Wireless with memory format 10 is back through its receiver.
         assert!(waits_for_cable(false, true));
         assert!(!waits_for_cable(true, true), "the cable, or a receiver PeriHub saves through");
         assert!(!waits_for_cable(false, false), "a format PeriHub cannot write: tried, and the failure is said");

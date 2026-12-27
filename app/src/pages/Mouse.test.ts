@@ -1179,6 +1179,8 @@ describe("Profile format 10 (issue #490)", () => {
     expect(screen.getByText("Confirmed with the USB cable.")).toBeTruthy();
     expect(screen.getByText(/all seven lighting effects/)).toBeTruthy();
     expect(screen.queryByText(/Nobody has reported on its buttons, macros or lighting/)).toBeNull();
+    expect(screen.getByText(/Through its receiver saving is experimental/)).toBeTruthy();
+    expect(screen.queryByText(/PeriHub only reads this format/)).toBeNull();
     expect(screen.queryByText("Experimental")).toBeNull();
     expect(screen.queryByText("Read-only")).toBeNull();
     // The profile list stays off, as on a format nobody has tested.
@@ -1192,6 +1194,9 @@ describe("Profile format 10 (issue #490)", () => {
     expect(dialog.textContent).toContain("Multi-sector macros, the profile list and other models");
     expect(dialog.textContent).not.toContain("never saved to");
     expect(dialog.textContent).not.toContain("over the radio");
+    // Only the profile list stays off, on every connection.
+    expect(dialog.textContent).toContain("What stays off: enabling or disabling profiles.");
+    expect(dialog.textContent).not.toContain("saving through a LIGHTSPEED receiver");
     expect(api.saveProfile).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
     await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
@@ -1200,12 +1205,42 @@ describe("Profile format 10 (issue #490)", () => {
     expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
   });
 
-  it("through the receiver, is read-only and asks for the cable", async () => {
-    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: false, cable_confirmed: true, receiver: true, writable: false };
+  it("through the receiver of a model confirmed with its cable, saves as an experimental feature", async () => {
+    const plus = { ...info, product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: true, cable_confirmed: true, receiver: true };
     await open({ ...plus, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
-    expect(screen.getByText(/nobody has tried it through a receiver yet/)).toBeTruthy();
-    expect(screen.getByText("Read-only")).toBeTruthy();
+    expect(screen.getByText("Experimental: saving through the receiver.")).toBeTruthy();
+    expect(screen.getByText("Experimental")).toBeTruthy();
+    expect(screen.queryByText("Read-only")).toBeNull();
     expect(screen.queryByText("Confirmed with the USB cable.")).toBeNull();
+    // As with the cable: the number of levels stays, one rate goes to both connections, the profile list stays off.
+    expect(screen.getByTestId("levels-fixed")).toBeTruthy();
+    expect(screen.getByTestId("polling-both")).toBeTruthy();
+    expect((screen.getAllByRole("checkbox", { name: "Enabled" })[0] as HTMLInputElement).disabled).toBe(true);
+    await changeFirstLevel(1000);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("no tester has confirmed a save to this model through a LIGHTSPEED receiver");
+    expect(dialog.textContent).toContain("when the battery is below 15%");
+    // The cable does not turn the profile list on in this format, so the box does not send anyone to it for that.
+    expect(dialog.textContent).toContain(
+      "What stays off: enabling or disabling profiles, and new macros longer than 253 bytes, which need the USB cable.",
+    );
+    expect(dialog.textContent).not.toContain("Use the USB cable");
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Keep changes" })).toBeTruthy();
+  });
+
+  it("through the receiver of a model nobody has tried, is read-only and asks for the cable", async () => {
+    const wireless = { ...info, product_id: 0xc098, model: "G502 X Wireless", verified: false, experimental: false, receiver: true, writable: false };
+    await open({ ...wireless, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
+    expect(screen.getByText("Read-only through the receiver.")).toBeTruthy();
+    expect(screen.getByText(/Connect the G502 X Wireless with its USB cable/)).toBeTruthy();
+    expect(screen.getByText("Read-only")).toBeTruthy();
   });
 
   it("leaves the other formats as they are", async () => {

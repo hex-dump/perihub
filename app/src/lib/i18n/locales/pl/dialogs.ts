@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "Co pozostaje wyłączone:",
   "dialogs.experimental.offReceiver": "włączanie i wyłączanie profili. Użyj do tego kabla USB.",
   "dialogs.experimental.offFormat": "włączanie i wyłączanie profili oraz zapis przez odbiornik LIGHTSPEED. Użyj kabla USB.",
+  "dialogs.experimental.offProfileList": "włączanie i wyłączanie profili.",
+  "dialogs.experimental.offLongMacros": "włączanie i wyłączanie profili oraz nowe makra zajmujące więcej niż {bytes} bajtów, które wymagają kabla USB.",
   "dialogs.experimental.noteReceiver": "PeriHub pyta o to tylko przed pierwszym zapisem w urządzeniu {model} przez odbiornik. Niezależnie od wyniku wyślij raport z testu myszy.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub pyta o to tylko przed pierwszym zapisem w urządzeniu {model} przez odbiornik.",
   "dialogs.experimental.noteFormat": "PeriHub pyta o to tylko przed pierwszym zapisem w urządzeniu {model}. Niezależnie od wyniku wyślij raport z testu myszy: jeden raport sprawia, że ten format pamięci jest przetestowany dla każdej myszy, która go używa.",

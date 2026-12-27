@@ -11,12 +11,15 @@
     sectorSize: number;
     /** The button that goes on with the write, e.g. "Save to mouse". */
     action: string;
-    /** Through a LIGHTSPEED receiver, on a tested memory format: the radio is what is untested. */
+    /** Through a LIGHTSPEED receiver, on a memory format saved to with the cable: the radio is what is untested. */
     receiver?: boolean;
     /** A tester saved to this model through a receiver: the dialog says so, the safeguards stay. */
     receiverConfirmed?: boolean;
     /** A tester saved to this model in this memory format with its cable: the dialog says so, the safeguards stay. */
     cableConfirmed?: boolean;
+    /** Memory format 10 on that model: the profile list is off with the cable too, and through a receiver new macros
+     * longer than a sector (issue #490). */
+    listOff?: boolean;
     /** Over Bluetooth, on a tested memory format: the connection is what is untested (issue #43). */
     bluetooth?: boolean;
     /** A tester saved to this model over Bluetooth: the intro says so, the safeguards stay. */
@@ -25,7 +28,7 @@
     onclose: () => void;
   }
 
-  let { model, profileFormat, sectorSize, action, receiver = false, receiverConfirmed = false, cableConfirmed = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
+  let { model, profileFormat, sectorSize, action, receiver = false, receiverConfirmed = false, cableConfirmed = false, listOff = false, bluetooth = false, bluetoothConfirmed = false, onconfirm, onclose }: Props =
     $props();
 
   let understood = $state(false);
@@ -73,9 +76,13 @@
         <b>{t("dialogs.experimental.offLabel")}</b>
         {bluetooth
           ? t("dialogs.experimental.offBluetooth")
-          : receiver
-            ? t("dialogs.experimental.offReceiver")
-            : t("dialogs.experimental.offFormat")}
+          : listOff
+            ? receiver
+              ? t("dialogs.experimental.offLongMacros", { bytes: sectorSize - 2 })
+              : t("dialogs.experimental.offProfileList")
+            : receiver
+              ? t("dialogs.experimental.offReceiver")
+              : t("dialogs.experimental.offFormat")}
       </li>
     </ul>
     <p class="muted small">

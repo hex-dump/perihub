@@ -253,7 +253,8 @@ unplugging and switching back to the LIGHTSPEED receiver. Profile format 5 in 25
 
 ## Profile format 10 (newer firmware of the G502 X PLUS and G502 X Wireless)
 
-Written with the USB cable only, in 255-byte sectors only, with the safeguards of an untested format; read-only through a receiver.
+Written in 255-byte sectors only, with the safeguards of an untested format: with the USB cable, and on the G502 X PLUS
+through its receiver too, where PeriHub's own saves have not been tried yet. On other models it is read-only through a receiver.
 It has the layout of format 5, with a Y axis for the DPI levels and a polling rate for each connection in bytes that
 format 5 leaves blank. Both are blank in the factory profiles too, so only a saved profile shows them. A tester saved DPI
 levels, the polling rate, buttons, a G-Shift layer, macros and the lighting to a G502 X PLUS with PeriHub
@@ -401,6 +402,17 @@ sectors before each save, so the backups hold what every save before them left i
 - A save of DPI level 5 alone left the lighting bytes as they were. An Off that was not kept was undone after 15 seconds,
   and a backup restored afterwards: both times all 16 sectors were as before.
 
+### Saved through the receiver with Logitech's tool (issue #490)
+
+With the USB cable unplugged and the mouse on its LIGHTSPEED receiver (`046d:c547`), the same owner changed only DPI level
+5, from 4800 to 5000, in Onboard Memory Manager 2.7.4428 and saved. PeriHub then read the mouse, still through the receiver
+(`logitech-g502-x-plus-format10-receiver-by-logitech.json`):
+
+- **The mouse takes a save over the radio.** Bytes 11–12 and 94–95 went from `C0 12` to `88 13` (level 5 on X and Y) and
+  the CRC to `4A 89`. Nothing else in the profile changed, nor did the profile list.
+- **The profile is the same as with the cable**: all 255 bytes are those PeriHub had written over the cable for the same
+  change, and those its code gives for the receiver (`g502x_plus_format10.rs`).
+
 ### What the sources say
 
 - **libratbag** refuses format 10 (it takes 1 to 5) and says nothing about it.
@@ -413,7 +425,7 @@ sectors before each save, so the backups hold what every save before them left i
 ### What was not observed
 
 Periods and brightnesses of the lighting other than those above, a wave with other values than Logitech's, a macro that goes
-on in a second sector, a save through the receiver, any save to a G502 X Wireless or another model, the order of the
+on in a second sector, a save by PeriHub through the receiver, any save to a G502 X Wireless or another model, the order of the
 G502 X Wireless's slots, a profile list written by PeriHub, 256-byte sectors, and a profile with fewer than five DPI
 levels (so what goes in the Y axis of a level that is not used). Byte 0 is 1 in the profiles the factory and Onboard
 Memory Manager wrote, which fits the milliseconds of the other formats, and nothing seen depends on it.
@@ -422,9 +434,18 @@ Memory Manager wrote, which fits the milliseconds of the other formats, and noth
 
 - **The confirmation of issue #490 changes what is said, not what is allowed.** The format is in `confirmed::MEMORY`,
   but `support` in `mouse.rs` does not count it as tested, since the reports cover one model with its cable: a tested
-  format would also open saves through the receiver, the profile list, and every model, without the undo. The models of
-  `confirmed::FORMAT_10_CABLE` (the G502 X PLUS) are called confirmed with the cable; the No warranty box, the read-back
-  and the undo stay.
+  format would also open the profile list, the command line, and every model through its receiver, and drop the undo with
+  the cable. The models of `confirmed::FORMAT_10_CABLE` (the G502 X PLUS) are called confirmed with the cable; the No
+  warranty box, the read-back and the undo stay.
+- **Through a receiver only those models are saved to** (`tried_format_10` in `mouse.rs`), as an experimental feature: the
+  layout is known to be right on them, so the radio is the only thing left to try, as on a tested format. The safeguards
+  are those of every save over the radio: the No warranty box, a backup, every write read back, the 15-second undo, no save
+  below 15 % battery, and a mouse that goes away during a save gets its backup back when it is back, through the receiver or
+  with the cable. On other models, and from the command line, the format is only read there.
+- **Through a receiver a new macro stays in one sector** (`place_macros`): one that goes on in a second sector has no report
+  in this format on any connection. A short macro that does not fit in the rest of a sector starts the next one instead of
+  being split, and one longer than the 253 bytes of a sector is refused before anything is written, with the cable as the
+  way to save it.
 - The format decides, not the model: any other mouse that reports format 10 in 255-byte sectors is experimental with its
   cable. That includes the G502 X Wireless, which was tested as a whole with format 3 (`support` in `mouse.rs`): it
   gets the undo and the lighting block check too, and is not taken back from software control by itself. Format 10 in
