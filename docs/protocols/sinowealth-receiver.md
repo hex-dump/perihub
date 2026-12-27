@@ -1,8 +1,11 @@
 # Mice behind the SinoWealth receiver 258a:002f
 
 A 2.4 GHz receiver with a SinoWealth controller, USB id `258a:002f`, comes with wireless mice of several brands. The
-id does not say which mouse is behind it: only the mouse's own answers do. **Nobody has tried one with PeriHub yet**,
-and PeriHub only reads. The request is [issue #332](https://github.com/hex-dump/perihub/issues/332).
+id does not say which mouse is behind it: only the mouse's own answers do. PeriHub only reads. The request is
+[issue #332](https://github.com/hex-dump/perihub/issues/332); the
+[Windows 0.18.1 follow-up report #568](https://github.com/hex-dump/perihub/issues/568) shows that the identifier,
+link and battery reads work with a mouse reporting `9201`. Its settings layout and actual mouse model are not known,
+and no setting was read or written.
 
 The transport is the one of the [Glorious mice](sinowealth-glorious.md) with other report numbers and lengths: a short
 command on feature report 5, a settings block on another report.
@@ -55,6 +58,10 @@ M602-KS. It adds no other fact.
 | `80` link | `05 80 01 01` linked, `05 80 00 01` or `05 80 00 02` not | both mice linked; the M690 PRO turned off (`01`) and asleep (`02`). What byte 3 means is not known |
 | `90` battery | `05 90 11`, level in percent | M690 PRO: `64`, then `63`; Kilonova: `46`, 70 % |
 | `21` settings | report 8: `08 21`, 154 bytes in all | both |
+
+Issue #568 records the identifier `9201`, link `05 80 01 01 00 00 00 00` and battery
+`05 90 11 30 00 00 00 00` (48 %). The replay in `sinowealth-receiver-568.json` holds the exact requests and
+answers, including both collection descriptors. No settings request was made for this identifier.
 
 The rest of a short answer is zeros. The receiver answers the identifier, the battery and the settings from its own copy
 also while the mouse is off: the battery is then the last level it knew, so PeriHub shows the level only while the link

@@ -49,6 +49,8 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 ## Tested on real hardware
 
+**Compatibility below follows the current development branch.** Some support and features listed here are not yet in the latest stable download; check the [Unreleased changes](CHANGELOG.md#unreleased) and your installed version's release notes.
+
 | Device | Windows | Linux | What works |
 |---|---|---|---|
 | **SteelSeries Apex 3 TKL** keyboard | ✅ | ✅ | Everything: lighting, brightness, key remapping on both layers, software macros |
@@ -80,7 +82,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 | G604, Bluetooth | Windows ([#43](https://github.com/hex-dump/perihub/issues/43)) | Profile saves confirmed, wireless save safeguards remain; profile enable/disable untested |
 | G203 LIGHTSYNC (046d:c092), USB cable | Linux ([#326](https://github.com/hex-dump/perihub/issues/326)) | DPI save persisted after reconnect, restoration passed; timed undo not tested |
 
-The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested. The catalogue reflects the current source; see the release notes for when support shipped.
+The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested.
 
 In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->410<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->72<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 

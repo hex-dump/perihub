@@ -225,6 +225,7 @@ main > .section:nth-child(odd), .guide-head, .alt-hero { background: var(--bg-de
 .led.dep { background: conic-gradient(var(--ok) 0 120deg, var(--warn) 0 240deg, var(--grey) 0); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05); }
 
 .catalogue-summary { max-width: 76ch; color: var(--muted); margin: 0; }
+.catalogue-summary + .catalogue-summary { margin-top: calc(var(--space-2) - var(--space-6)); }
 .finder { margin-bottom: var(--space-4); }
 .finder-label { display: block; margin-bottom: var(--space-2); font-weight: 600; }
 .finder-links:not([hidden]) { display: grid; margin-top: var(--space-2); }

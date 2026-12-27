@@ -1,6 +1,7 @@
 //! Wireless mice behind the SinoWealth receiver `258a:002f`, an id several brands share. The protocol is in
 //! `docs/protocols/sinowealth-receiver.md`, from the facts of OpenMouse's recordings of a Redragon M690 PRO and a
-//! Cosmic Byte Kilonova 3335IC (AGPL-3.0, facts only, no code copied). Nobody has tried it with PeriHub yet.
+//! Cosmic Byte Kilonova 3335IC (AGPL-3.0, facts only, no code copied). The Windows report in issue #568 covers
+//! the identifier, link and battery reads with another mouse, but not its settings.
 //!
 //! It only reads. The mouse's own identifier says which mouse is behind the receiver: the settings are decoded only
 //! for the two mice whose recordings PeriHub knows; any other mouse gets its identifier, its link and its battery.
