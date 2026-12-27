@@ -5,38 +5,13 @@
 <h1 align="center">PeriHub</h1>
 
 <p align="center">
-  <b>One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse.</b><br>
-  Free and open source, for <b>Windows and Linux</b>. No account required, no telemetry.
+  <b>One app for your gaming mouse and keyboard, even across brands.</b><br>
+  Free and open source for Windows and Linux. No account or telemetry.
 </p>
 
 <p align="center">
-  <a href="https://github.com/hex-dump/perihub/releases/latest"><img src="https://img.shields.io/github/v/release/hex-dump/perihub?label=release" alt="Release"></a>
-  <a href="https://github.com/hex-dump/perihub/releases"><img src="https://img.shields.io/github/downloads/hex-dump/perihub/total?label=downloads" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-informational" alt="Windows and Linux">
-  <a href="https://github.com/hex-dump/perihub/actions/workflows/ci.yml"><img src="https://github.com/hex-dump/perihub/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/hex-dump/perihub" alt="MIT license"></a>
-</p>
-
-<p align="center">
-  <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a> ·
-  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub-0.19.0-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.AppImage">AppImage</a> ·
-  <a href="#linux">Arch</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
-</p>
-
-<p align="center">
-  <a href="https://perihub.eu/">🌐 Website</a> ·
-  <a href="docs/devices.md">🖱️ Devices</a> ·
-  <a href="https://perihub.eu/tools.html">🧰 Browser tools</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
-  <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
-  <a href="https://perihub.eu/press.html">📰 Press kit</a>
+  <b><a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a></b> · <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> · <a href="#linux">Linux packages</a><br>
+  <a href="https://perihub.eu/#devices">Check your model</a> · <a href="#help-test-your-device">Request support or send a test</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
@@ -97,13 +72,11 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 ## Help test your device
 
-Three ways to help: [test a device you own](https://perihub.eu/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
+**Missing model?** Connect it and open **Test my device** in the sidebar. Choose the device and select **Request support**. If no supported device is connected, **Send a report** lists the devices directly. If the name looks unfamiliar, unplug the device, wait for it to disappear and reconnect it. Add the brand and model from the label if you can.
 
-If you own a device marked 🧪 or 👁:
+**Already listed?** Quit the vendor app, open **Test my device** and select the model. Follow the checks and review the results. Recording the vendor software is optional.
 
-1. Install PeriHub and quit the official app (G HUB, Logitech Gaming Software, GG, iCUE, Synapse).
-2. Open **Test my device** in the sidebar and follow the steps, or press **Open test form** on the device's page. It opens a report on GitHub with what PeriHub read already filled in: no key presses, apps or log lines.
-3. Check that what PeriHub shows matches your device, and send it. You need a free GitHub account.
+PeriHub fills in the technical details. Review them before posting publicly with your GitHub account. [Search existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) or [request a model manually](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 
 The models that need a test, each with its own page, are on [Wanted: testers](https://perihub.eu/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
 
@@ -378,6 +351,8 @@ These keyboards (`1038:1610`, `1612`, `1618`, `161c`) are supported from facts f
 
 ## Download and install
 
+<a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.deb">.deb</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub-0.19.0-1.x86_64.rpm">.rpm</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x86_64.flatpak">Flatpak</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.AppImage">AppImage</a> · <a href="#linux">Arch</a> · <a href="https://github.com/hex-dump/perihub/releases/latest">All release files</a>
+
 Get the file for your system from the [releases page](https://github.com/hex-dump/perihub/releases/latest).
 
 **Verify a download** (releases from the first one with build provenance on): `gh attestation verify FILE -R hex-dump/perihub` checks that GitHub Actions built the file from this repository. The release also has `SHA256SUMS.txt` (`sha256sum -c --ignore-missing SHA256SUMS.txt`), and `.sig` files that PeriHub's updater checks. See [code signing](CODE_SIGNING.md).
@@ -576,6 +551,8 @@ The interface is in English. More languages are planned.
 
 ## Help and contributing
 
+<a href="https://perihub.eu/">Website</a> · <a href="docs/devices.md">Devices</a> · <a href="https://perihub.eu/tools.html">Browser tools</a> · <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">Ideas</a> · <a href="https://github.com/hex-dump/perihub/discussions">Discussions</a> · <a href="https://discord.gg/ZPCj57N6VP">Discord</a> · <a href="https://perihub.eu/press.html">Press kit</a>
+
 - **Ideas and suggestions**: [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas), where others can vote for them and add to them.
 - **Questions**: [Discussions → Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **Bugs**: a [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) with your system, the device, what PeriHub showed and the log file.
@@ -585,7 +562,7 @@ The interface is in English. More languages are planned.
 
 ### Support the project
 
-I use Claude Code to develop PeriHub. My subscription costs €23 a month. If PeriHub helped you, you can [contribute once or monthly from €1](https://buymeacoffee.com/hexdump1) toward that renewal. Every feature stays free. You can also help by [testing a device you own](https://perihub.eu/help-test.html).
+If PeriHub helps you, you can [support my work](https://buymeacoffee.com/hexdump1) or [test a device you own](https://perihub.eu/help-test.html). Every feature stays free.
 
 ### Thank you
 

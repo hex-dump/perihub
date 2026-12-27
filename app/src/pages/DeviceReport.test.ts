@@ -226,3 +226,119 @@ describe("Send a report for your device", () => {
     expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
   });
 });
+
+const extraMouseA = device({
+  vendor_id: 0x3837, product_id: 0x100c, product: "Extra Mouse A",
+  collections: vendor.collections,
+});
+const extraMouseB = device({
+  vendor_id: 0x3837, product_id: 0x100d, product: "Extra Mouse B",
+  collections: vendor.collections,
+});
+
+const recentCards = () => Array.from(document.querySelectorAll('[data-recent="true"]'));
+
+describe("Recently connected requestable device", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("does not mark any device as recent on the initial list or first successful scan after an error", async () => {
+    api.devicesForReport
+      .mockRejectedValueOnce(new Error("temporary failure"))
+      .mockResolvedValueOnce([vendor, plain]);
+
+    render(DeviceReport, { props: { alone: true, shown: [] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recentCards()).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(screen.getByText("RealTek MCHOSE A7 V2 Ultra+")).toBeTruthy();
+    expect(recentCards()).toHaveLength(0);
+  });
+
+  it("marks a single reconnected requestable device, persists on reorder, clears on disconnect, and never sends or selects", async () => {
+    api.devicesForReport
+      .mockResolvedValueOnce([vendor, keyboard])
+      .mockResolvedValueOnce([vendor])
+      .mockResolvedValueOnce([vendor, keyboard])
+      .mockResolvedValueOnce([keyboard, vendor])
+      .mockResolvedValueOnce([vendor]);
+
+    render(DeviceReport, { props: { alone: false, shown: [] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recentCards()).toHaveLength(0);
+
+    // Keyboard disconnects.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(0);
+
+    // Keyboard reconnects as a single newly connected requestable device.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(1);
+    expect(recentCards()[0].textContent).toContain("0c45:8006");
+    expect(api.openTestForm).not.toHaveBeenCalled();
+    expect(api.githubCreateIssue).not.toHaveBeenCalled();
+    expect(document.querySelector(".send-panel")).toBeNull();
+
+    // Same devices reordered: recent highlight persists.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(1);
+    expect(recentCards()[0].textContent).toContain("0c45:8006");
+
+    // Highlighted device disconnects: cleared.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(0);
+  });
+
+  it("ignores non-requestable or shown devices and clears recent on ambiguous multi-add", async () => {
+    api.devicesForReport
+      .mockResolvedValueOnce([vendor])
+      .mockResolvedValueOnce([vendor, audio, headset, keyboard])
+      .mockResolvedValueOnce([vendor, plain, audio, headset, keyboard])
+      .mockResolvedValueOnce([vendor, plain, extraMouseA, extraMouseB]);
+
+    render(DeviceReport, { props: { alone: false, shown: ["0c45:8006"] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recentCards()).toHaveLength(0);
+
+    // Ignored (audio, headset) and shown (keyboard) devices do not set recentId.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(0);
+
+    // Single newly connected requestable device sets recentId.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(1);
+    expect(recentCards()[0].textContent).toContain("046d:c077");
+
+    // Multiple newly connected requestable devices clear recentId.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(recentCards()).toHaveLength(0);
+  });
+
+  it("prevents overlapping polls while a scan is still in flight", async () => {
+    let resolveFirst!: (devices: ReportDevice[]) => void;
+    api.devicesForReport
+      .mockImplementationOnce(() => new Promise<ReportDevice[]>((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValue([vendor, keyboard]);
+
+    render(DeviceReport, { props: { alone: false, shown: [] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.devicesForReport).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(api.devicesForReport).toHaveBeenCalledTimes(1);
+
+    resolveFirst([vendor]);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.devicesForReport).toHaveBeenCalledTimes(2);
+    expect(recentCards()).toHaveLength(1);
+    expect(recentCards()[0].textContent).toContain("0c45:8006");
+  });
+});

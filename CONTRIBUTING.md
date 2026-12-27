@@ -42,6 +42,13 @@ contributions are the ones that need a real device, which the maintainer does no
 
 ## New devices
 
+Run `python3 tools/device_queue.py` from an up-to-date checkout with GitHub CLI signed in.
+It reads open requests, open PR heads and automatic test branches. Use `--json` for structured output.
+Check the issue replies and look for manual branches before acting. The queue checks the original
+description against your local catalogue, so a newer report in a comment can change the next step.
+For eligible IDs it prints the Auto-add command once per ID. Running that command separately
+starts the existing workflow to build and check a test branch and open a PR. Review CI before merging.
+
 The same rules hold for mice and keyboards, and for the maintainer's own additions, from now on:
 
 - **Another model of a family PeriHub already reads: read-only, no tester needed.** It needs a primary source for its

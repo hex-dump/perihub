@@ -71,6 +71,8 @@
   let githubReady = $state(false);
   /** The device whose request is open for sending from the app. */
   let sending = $state<string | null>(null);
+  /** The USB id of a single newly connected requestable device. */
+  let recentId = $state<string | null>(null);
 
   const all = $derived(
     uniqueBy(
@@ -92,17 +94,31 @@
 
   /** The list as last shown: the same list again changes nothing on screen, so it is not set again. */
   let shownJson = "";
+  let loading = false;
+  let seenIds: Set<string> | null = null;
 
   async function load() {
+    if (loading) return;
+    loading = true;
     try {
       const next = await api.devicesForReport();
       const json = JSON.stringify(next);
       if (json !== shownJson) {
         shownJson = json;
         devices = next;
+        const previous = seenIds;
+        seenIds = new Set(listed.map(usbId));
+        if (previous) {
+          const added = [...seenIds].filter((id) => !previous.has(id));
+          if (added.length || (recentId && !seenIds.has(recentId))) {
+            recentId = added.length === 1 ? added[0] : null;
+          }
+        }
       }
     } catch (e) {
       error = errorText(e);
+    } finally {
+      loading = false;
     }
   }
 
@@ -207,8 +223,12 @@
 
 <p class="lead">
   {#if alone}<b>{t("settings.report.none")}</b>{/if}
-  {t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}
+  {t("settings.report.quick")}
 </p>
+<details class="privacy small muted">
+  <summary>{t("settings.report.privacy")}</summary>
+  <p>{t("settings.report.lead.a")}<b>{t("settings.usb.title")}</b>{t("settings.report.lead.b")}</p>
+</details>
 {#if error}<div class="notice error" role="alert">{error}</div>{/if}
 {#if manual}<ManualCopy text={manual} />{/if}
 
@@ -225,7 +245,8 @@
   </p>
   <div class="col list">
     {#each listed as device (usbId(device))}
-      <div class="card row wrap device">
+      <div class="card row wrap device" data-recent={recentId === usbId(device)}>
+        {#if recentId === usbId(device)}<strong class="recent" role="status">{t("settings.report.recent")}</strong>{/if}
         <span class="col tight grow">
           <b>{reportDeviceName(device)}</b>
           <span class="muted small">
@@ -237,56 +258,59 @@
             <NoChannel onsure={(software) => (sure = { ...sure, [usbId(device)]: software })} />
           </div>
         {:else}
-          {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
-            <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
-              {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+          {#if isGenericDeviceName(reportDeviceName(device))}
+            <div class="col generic-fields">
+              <span class="small muted">{t("settings.report.genericHint")}</span>
+              <div class="row wrap generic-inputs">
+                <label class="col grow">
+                  <span class="small">{t("settings.report.exactModel")}</span>
+                  <input
+                    type="text"
+                    maxlength="80"
+                    bind:value={exactModels[usbId(device)]}
+                    placeholder={t("settings.report.exactModelPlaceholder")}
+                  />
+                </label>
+                {#if !sure[usbId(device)]}
+                  <label class="col grow">
+                    <span class="small">{t("settings.report.officialSoftware")}</span>
+                    <input
+                      type="text"
+                      maxlength="80"
+                      bind:value={officialSoftware[usbId(device)]}
+                      placeholder={t("settings.report.officialSoftwarePlaceholder")}
+                    />
+                  </label>
+                {/if}
+              </div>
+            </div>
+          {/if}
+          <div class="row wrap actions">
+            {#if recorder && device.bus === "USB" && recordingId !== usbId(device)}
+              <button type="button" class="tiny" disabled={recording !== null} onclick={() => (recording = $state.snapshot(device))}>
+                {recordings[usbId(device)] ? t("settings.usb.again") : t("settings.usb.title")}
+              </button>
+            {/if}
+            <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
+              {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
             </button>
-          {/if}
-          <button type="button" class="tiny" disabled={!version} onclick={() => copy(device)}>
-            {copied === usbId(device) ? t("settings.testReport.copied") : t("settings.report.copy")}
-          </button>
-          {#if recordings[usbId(device)]}
-            <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
-          {/if}
-          <button
-            type="button"
-            disabled={!version}
-            aria-expanded={githubReady ? sending === usbId(device) : undefined}
-            onclick={() => (githubReady ? (sending = sending === usbId(device) ? null : usbId(device)) : request(device))}
-          >
-            {t("settings.report.request")}
-          </button>
+            {#if recordings[usbId(device)]}
+              <button type="button" class="tiny" disabled={!version} onclick={() => saveFile(device)}>{t("settings.report.saveFile")}</button>
+            {/if}
+            <button
+              type="button"
+              disabled={!version}
+              class="primary"
+              aria-expanded={githubReady ? sending === usbId(device) : undefined}
+              onclick={() => (githubReady ? (sending = sending === usbId(device) ? null : usbId(device)) : request(device))}
+            >
+              {t("settings.report.request")}
+            </button>
+          </div>
         {/if}
       </div>
       {#if sure[usbId(device)]}
         <span class="muted small recorded">{t("settings.report.sureNote", { software: sure[usbId(device)] })}</span>
-      {/if}
-      {#if !held(device) && isGenericDeviceName(reportDeviceName(device))}
-        <div class="card col generic-fields">
-          <span class="small muted">{t("settings.report.genericHint")}</span>
-          <div class="row wrap generic-inputs">
-            <label class="col grow">
-              <span class="small">{t("settings.report.exactModel")}</span>
-              <input
-                type="text"
-                maxlength="80"
-                bind:value={exactModels[usbId(device)]}
-                placeholder={t("settings.report.exactModelPlaceholder")}
-              />
-            </label>
-            {#if !sure[usbId(device)]}
-              <label class="col grow">
-                <span class="small">{t("settings.report.officialSoftware")}</span>
-                <input
-                  type="text"
-                  maxlength="80"
-                  bind:value={officialSoftware[usbId(device)]}
-                  placeholder={t("settings.report.officialSoftwarePlaceholder")}
-                />
-              </label>
-            {/if}
-          </div>
-        </div>
       {/if}
       {#if githubReady && sending === usbId(device) && version}
         <div class="card col send-panel">
@@ -363,6 +387,35 @@
     margin-top: 10px;
   }
 
+  .privacy {
+    margin: 8px 0 16px;
+  }
+
+  summary {
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .device[data-recent="true"] {
+    border-color: var(--accent);
+  }
+
+  .recent {
+    border-inline-start: 3px solid var(--accent);
+    padding-inline-start: 8px;
+  }
+
+  .actions {
+    margin-inline-start: auto;
+    gap: 8px;
+  }
+
+  .generic-fields {
+    gap: 8px;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
   .hint {
     margin: 12px 0 10px;
   }
@@ -399,10 +452,6 @@
 
   .send-panel {
     gap: 10px;
-  }
-
-  .generic-fields {
-    gap: 8px;
   }
 
   .generic-inputs {

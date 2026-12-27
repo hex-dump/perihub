@@ -381,7 +381,7 @@ describe("the test wizard", () => {
     expect(text).not.toContain("[id hidden]");
   });
 
-  it("asks for exact model and official software when an unknown device has a generic USB name", async () => {
+  it.each(["Request support", "Next"])("prepares a generic device request via %s", async (action) => {
     const generic = {
       vendor_id: 0x258a, product_id: 0x002f, manufacturer: "Sino Wealth", product: "USB Keyboard", bus: "USB",
       collections: [{ interface: 0, usage_page: 1, usage: 6 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
@@ -392,11 +392,12 @@ describe("the test wizard", () => {
     render(TestWizard, { props: { status: status({ peripherals: [] }) } });
     await settle();
     await fireEvent.click(screen.getByRole("radio", { name: /Sino Wealth USB Keyboard/ }));
-    await click("Next");
+    await click(action);
     await settle();
-    // Skip recording step to reach preview.
-    await click("Next");
-    await click("Next");
+    if (action === "Next") {
+      await click("Next");
+      await click("Next");
+    }
     expect(document.body.textContent).toContain("This USB name is generic");
     await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Royal Kludge RK61" } });
     await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "RK Gaming" } });

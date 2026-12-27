@@ -150,10 +150,11 @@
   /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
    * and not only on the Send a report page, which the sidebar shows only when no known device is there. */
   const unknownDevice = $derived(picked?.target.type === "unknown" && picked.target.device.bus === "USB" ? picked.target.device : null);
+  let quick = $state(false);
   const steps = $derived<Step[]>([
     "pick",
     "read",
-    ...(unknownDevice && recorder ? (["record"] as const) : []),
+    ...(!quick && unknownDevice && recorder ? (["record"] as const) : []),
     ...(qs.length > 0 ? (["questions"] as const) : []),
     ...(plan ? (["save"] as const) : []),
     "preview",
@@ -288,7 +289,8 @@
     prefilled = Object.keys(earlier).length > 0;
     const next = startStep();
     startAt = null;
-    if (next) go(next);
+    if (quick && target.target.type === "unknown" && !qs.length && !plan) go("preview");
+    else if (next) go(next);
   }
 
   /** Read again when the report is shown, so the preview holds what is sent. */
@@ -300,12 +302,18 @@
     }
   }
 
-  function go(next: Step) {
+  function go(next: Step, quickRequest = false) {
     error = null;
     step = next;
-    if (next === "read") read();
+    if (next === "read") {
+      quick = quickRequest;
+      read();
+    }
     if (next === "preview") loadWrites();
-    if (next === "pick") readId++;
+    if (next === "pick") {
+      quick = false;
+      readId++;
+    }
   }
 
   const move = (by: number) => go(steps[steps.indexOf(step) + by]);
@@ -546,7 +554,10 @@
     {/if}
   {/if}
   <div class="row nav wrap">
-    <button type="button" class="primary" disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    {#if picked?.target.type === "unknown"}
+      <button type="button" class="primary" disabled={!version} onclick={() => go("read", true)}>{t("settings.report.request")}</button>
+    {/if}
+    <button type="button" class={picked?.target.type === "unknown" ? "" : "primary"} disabled={!picked || !version} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
     <button type="button" onclick={() => (showTestBuilds = true)}>{t("settings.testBuilds.button")}</button>
   </div>
 {:else if step === "read"}
