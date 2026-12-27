@@ -493,6 +493,11 @@
   </provides>
 
   <releases>
+    <release version="0.19.0" date="2026-12-27">
+      <description>
+        <p>PeriHub 0.19.0 adds direct test-build downloads, comments on existing GitHub issues, dynamic read-only discovery for unlisted Logitech HID++ 2.0 mice and keyboards, 96% keyboard drawings, mouse/keyboard filters in Settings and automatic game and program discovery for app profiles. On the Logitech G502 X PLUS with newer firmware (profile format 10), an owner confirmed saving DPI levels, polling rate, buttons, G-Shift, single-sector macros and seven lighting effects over USB; all safeguards stay enabled, other format-10 models remain experimental, and this format remains read-only through the receiver. The Razer Basilisk V3, EVision RGB 320f:5000 keyboard and Razer BlackWidow V4 X are now supported after real-hardware reports. Key fixes cover Test my device (unconfirmed Logitech DPI restoration, off-step DPI values, polling-rate fallback, cable-only Logitech mice returning through a receiver and Corsair save-test and handback handling), Keychron K1 size detection, the 1-DPI step on Razer Focus Pro 35K Gen-2/45K mice, wireless ASUS firmware parsing and Corsair K55 RGB key input handling. New and experimental Logitech, Corsair, ASUS and SinoWealth paths remain subject to the limitations listed below.</p>
+      </description>
+    </release>
     <release version="0.18.1" date="2026-12-24">
       <description>
         <p>PeriHub 0.18.1 fixes the save test of Test my device, which could leave its test value in a Logitech mouse when the mouse came back through its receiver during the test. It adds the Corsair K70 RGB MK.2 and the Logitech G515 LS TKL over Bluetooth, both read-only, gives the Redragon K708 Pro its own name, modes, brightness steps and speed, and no longer reports unreadable lighting on a G Pro X Superlight with older firmware. The Corsair K55 RGB is now looked for on the right interface.</p>
