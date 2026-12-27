@@ -400,6 +400,11 @@
           "level": "experimental"
         },
         {
+          "name": "G515 TKL",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
           "name": "G915 X",
           "kind": "keyboard",
           "level": "experimental"

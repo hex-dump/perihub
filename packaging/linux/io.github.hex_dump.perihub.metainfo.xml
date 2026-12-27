@@ -141,6 +141,7 @@
     <modalias>usb:v046DpC24Ad*</modalias>
     <modalias>usb:v046DpC24Ed*</modalias>
     <modalias>usb:v046DpC332d*</modalias>
+    <modalias>usb:v046DpC358d*</modalias>
     <modalias>usb:v046DpC359d*</modalias>
     <modalias>usb:v046DpC35Bd*</modalias>
     <modalias>usb:v046DpC36Ad*</modalias>
