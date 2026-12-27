@@ -41,6 +41,25 @@ class SiteBuildPhase5Test(unittest.TestCase):
         cls.devices = json.loads((ROOT / "site" / "devices.json").read_text())["devices"]
         cls.all_models = cls.build.models(cls.devices)
 
+    def test_renamed_device_has_a_legacy_redirect(self):
+        old = "devices/evision-rgb-keyboard-320f-511b.html"
+        new = "devices/redragon-k708-pro-on-its-cable.html"
+        model = next(m for m in self.all_models if m["page"] == new)
+        self.assertIn("320f:511b", model["usb_ids"])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / new).parent.mkdir()
+            (out / new).write_text("current page")
+            self.build.write_device_redirects(out, [new])
+            text = (out / old).read_text()
+            target = self.build.BASE_URL + new
+            self.assertIn(f'<link rel="canonical" href="{target}">', text)
+            self.assertIn(f'<meta http-equiv="refresh" content="0; url={target}">', text)
+            self.assertIn(f'<a href="{target}">', text)
+            self.assertEqual((out / new).read_text(), "current page")
+            with self.assertRaises(AssertionError):
+                self.build.write_device_redirects(out, [old, new])
+
     def test_logitech_search_snippets_match_connection_and_guide(self):
         pages = self.build.load_device_pages(self.all_models)["models"]
         for slug, evidence in [
