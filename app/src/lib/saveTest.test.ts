@@ -398,10 +398,11 @@ describe("runSaveTest", () => {
 
   /** A G Pro X Superlight whose test starts on its cable, with its receiver plugged in too (#379): unplugged, it is back
    * at once through the receiver, where PeriHub undoes a save that is not kept. */
-  function cableThenReceiver(keep: () => Promise<boolean>) {
+  function cableThenReceiver(keep: () => Promise<boolean>, startOnReceiver = false) {
     const wired = { ...mouse, model: "G Pro X Superlight", product_id: 0xc094 };
     const radio = { ...wired, experimental: true, receiver: true };
-    let now: MouseInfo | null = wired;
+    let now: MouseInfo | null = startOnReceiver ? radio : wired;
+    let keeps = 0;
     let dpi = 800;
     let backup: number | null = null;
     const calls: string[] = [];
@@ -420,14 +421,15 @@ describe("runSaveTest", () => {
         calls.push("save " + dpi + (now?.experimental ? " through the receiver" : ""));
       },
       keepChanges: async () => {
-        const kept = await keep();
-        if (kept) backup = null;
         calls.push("keep");
+        // Only the confirmation of the restoration fails, not the initial save.
+        const kept = keeps++ === 0 ? true : await keep();
+        if (kept) backup = null;
         return kept;
       },
     } as unknown as WriteTestApi;
     return {
-      plan: planOf(probe({ mouse: wired }, { mouseState: mouseState(800) })),
+      plan: planOf(probe({ mouse: startOnReceiver ? radio : wired }, { mouseState: mouseState(800) })),
       io,
       calls,
       control: fakeG300().control((w) => {
@@ -455,15 +457,26 @@ describe("runSaveTest", () => {
   });
 
   it.each([
-    ["is refused", async () => false],
-    ["does not reach the mouse", async () => { throw new Error("the device did not respond in time"); }],
-  ])("leaves its note when keeping the old value %s, as the undo may bring the test's value back (#379)", async (_why, keep) => {
-    const m = cableThenReceiver(keep);
-    const result = await runSaveTest(m.plan, m.io, { replug: true, undo: false }, m.control);
-    expect(result.checks.restored).toBe("passed");
-    expect(m.undoLeft()).toBe(850);
-    // save_test.rs puts 800 back over 850 from this note.
-    expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+    ["is refused", async (): Promise<boolean> => false, "PeriHub undid the save before it was kept"],
+    ["does not reach the mouse", async (): Promise<boolean> => { throw new Error("the device did not respond in time"); }, "the device did not respond in time"],
+  ] as const)("does not confirm restoration when keeping the old value %s (#379)", async (_why, keep, reason) => {
+    for (const startOnReceiver of [false, true]) {
+      const m = cableThenReceiver(keep, startOnReceiver);
+      expect(m.plan.undo).toBe(startOnReceiver);
+      const result = await runSaveTest(m.plan, m.io, { replug: true, undo: true }, m.control);
+      expect(result.checks).toMatchObject({
+        write_roundtrip: "passed", found_again: "passed", kept_after_replug: "passed",
+        restored: "failed", undo_restored: startOnReceiver ? "skipped" : "n/a",
+      });
+      expect(result.lines).toContain("  restored: failed (read back 800 DPI; could not confirm the restore was kept: " + reason + ")");
+      expect(m.control.last.find((step) => step.id === "restore")?.state).toBe("fail");
+      // No new test write while restoration remains unconfirmed.
+      expect(m.calls.filter((call) => call.startsWith("save"))).toHaveLength(2);
+      expect(m.undoLeft()).toBe(850);
+      // save_test.rs puts 800 back over 850 from this note.
+      expect(notes).toMatchObject([{ from: 800, to: 850 }]);
+      notes = [];
+    }
   });
 
   /** A G502 X PLUS with memory format 10, its receiver plugged in too (#490): unplugged, it is back at once through the

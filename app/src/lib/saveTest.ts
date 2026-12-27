@@ -1068,7 +1068,17 @@ async function run(
         details.restored = "the device's own DPI, " + english(back) + "; it showed " + english(before) + " before the test";
       }
     }
-    kept = await dev.keep().then(() => true, () => false);
+    try {
+      await dev.keep();
+      kept = true;
+    } catch (e) {
+      // A Logitech memory save can still be undone after a successful read-back. Do not start another test write
+      // or call the restoration successful until the restore has also been kept.
+      if (plan.change.family === "logitech-memory" && checks.restored === "passed") {
+        checks.restored = "failed";
+        details.restored += "; could not confirm the restore was kept: " + errorText(e);
+      }
+    }
   } catch (e) {
     checks.restored = waitsForCable ? "skipped" : "failed";
     details.restored = errorText(e);
