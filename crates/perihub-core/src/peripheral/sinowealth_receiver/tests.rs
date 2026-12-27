@@ -226,6 +226,24 @@ fn another_mouse_gets_its_identifier_link_and_battery_only() {
     assert_eq!(commands_sent(&state), [IDENTIFY, LINK, BATTERY], "its settings are not even asked for");
 }
 
+/// Real Windows report, issue #568 (follow-up to #332). In addition to the generic fixture's expected reading,
+/// check that exactly the three reads were sent to the command collection, without a settings request.
+#[test]
+fn the_mouse_of_issue_568_reads_only_identifier_link_and_battery() {
+    let transcript = crate::replay::Transcript::from_json(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/transcripts/sinowealth-receiver-568.json"
+    )))
+    .unwrap();
+    let (_, replay) = crate::replay::tests::replay(&transcript, "sinowealth-receiver-568");
+    assert_eq!(
+        replay.sent(),
+        [READ_IDENTIFIER, READ_LINK, READ_BATTERY].map(|r| (crate::replay::MAIN.to_string(), r.to_vec()))
+    );
+    assert_eq!(replay.features_read(), 3);
+    assert!(replay.unused().is_empty());
+}
+
 #[test]
 fn a_mouse_that_never_reached_its_receiver_is_asked_again_later() {
     let state = m690_pro();
