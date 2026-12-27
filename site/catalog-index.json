@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 420,
-    "records": 456,
-    "usb_ids": 509,
+    "models": 421,
+    "records": 457,
+    "usb_ids": 510,
     "brands": 19
   },
   "models": [
@@ -6490,6 +6490,45 @@
           "linux": {
             "kind": "closed",
             "open_by_default": false
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-g515-tkl",
+      "brand": "Logitech",
+      "name": "G515 TKL",
+      "full_name": "Logitech G515 TKL",
+      "aliases": [
+        "G515TKL"
+      ],
+      "kind": "keyboard",
+      "family": "logitech-direct",
+      "page": "devices/logitech-g515-tkl.html",
+      "level": "experimental",
+      "ids": [
+        "046d:c358"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c358"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
           },
           "level": "experimental",
           "feature_evidence": {

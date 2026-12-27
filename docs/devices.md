@@ -328,6 +328,14 @@ offered, and the connection refuses anything but reads. The test report has ever
   stops; the startup/shutdown effects and light timers are not saved over Bluetooth. No change has been tried over
   Bluetooth yet ([protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md),
   [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md)).
+- **G515 TKL** keyboard on its cable (`046d:c358`, [issue #574](https://github.com/hex-dump/perihub/issues/574),
+  [issue #575](https://github.com/hex-dump/perihub/issues/575)): 🧪 experimental. A clean Windows report confirmed its
+  name, firmware and brightness, and its `0x8040`, `0x8071` and `0x8081` replies (1 zone, 6 effects, 95 keys, no G keys)
+  match the G515 LS TKL behind its receiver (#253). PeriHub drives its lights in host mode and offers saving the
+  startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet. In the
+  Windows collection list, interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`), with no typing (no Linux
+  descriptor report yet). See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
+  [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
 - **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
   [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
   its name, firmware and brightness, and its lighting answers are those of the G915 X LS, so PeriHub can drive its lights
@@ -365,6 +373,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | MX Keys Mini | `046d:b369` | — | 👁 Read-only |
 | G815 | `046d:c33f` | — | 🧪 Experimental |
 | G515 LS TKL | `046d:c355`, `046d:b390` | — | 🧪 Experimental |
+| G515 TKL | `046d:c358` | interface 2 | 🧪 Experimental |
 | G915 X | `046d:c359` | interface 2 | 🧪 Experimental |
 | G512 | `046d:c342` | — | 👁 Read-only |
 | G512 RGB | `046d:c33c` | — | 👁 Read-only |

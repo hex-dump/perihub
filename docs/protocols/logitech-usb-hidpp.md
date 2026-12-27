@@ -36,6 +36,9 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++, short and long report, no typing) |
 | G815 keyboard, on its cable (#212) | `046d:c33f` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0006` (keyboard), `0001/0002` (mouse), `000c/0001`, `ff43/0602`, `ff43/0604` |
+| G515 TKL keyboard, on its cable (#574, #575, Windows) | `046d:c358` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
+| | | 2 | `ff00/0001`, `ff00/0002` (HID++ only, no typing in the Windows list; Linux descriptor not yet reported) |
 | G915 X keyboard, on its cable (#377, Linux; #476, Windows) | `046d:c359` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
@@ -92,6 +95,12 @@ experimental (startup/shutdown effects and light timers are not saved over Bluet
 hidraw node holds typing and HID++ together. `b389` is not in PeriHub's table: nobody has reported a keyboard connected
 with it.
 
+The G515 TKL on its USB cable (`046d:c358`, [#574](https://github.com/hex-dump/perihub/issues/574) and
+[#575](https://github.com/hex-dump/perihub/issues/575), Windows, PeriHub 0.19.0 test build `test/g515-ls-tkl@7ecaa34`)
+reports `40b4` and `c358` in `0x0003` (transport bits `0x000c`, no Bluetooth id), with HID++ (`ff00/0001` and
+`ff00/0002`) alone on interface 2 in the Windows collection list (no Linux report descriptor yet). It exposes the exact
+same lighting features, zone, effects and 95 keys as the G515 LS TKL behind its receiver (#253), with no `0x8010` G keys.
+
 The G910 Orion Spectrum (`046d:c335`, issue #374) was read here until it got the PRO K/DA driver (parameterized by
 `Board`): see [logitech-g910.md](logitech-g910.md). It stays in `CLOSED_ON_LINUX` so Linux still lists it as closed
 because of typing on interface 1.
@@ -135,8 +144,8 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
 
-**The G815, the G515 LS TKL (cable and Bluetooth on Windows) and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451, #476 and #504; the
-G515 LS TKL gets on its cable and over Bluetooth in RAM what it already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
+**The G815, the G515 LS TKL (cable and Bluetooth on Windows), the G515 TKL (cable) and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451, #476, #504 and #575; the
+G515 LS TKL and G515 TKL get what the G515 LS TKL already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
 gets what a G915 behind its receiver gets, as experimental: the lights in host mode and (where listed) the G, M and MR keys (see
 [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). Over Bluetooth (`046d:b390`),
 what the keyboard keeps in its own memory (startup/shutdown effects and light timers) is neither offered nor saved. The connection opens
