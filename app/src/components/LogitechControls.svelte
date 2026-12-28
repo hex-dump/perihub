@@ -30,7 +30,7 @@
 
   const controls = $derived(live.controls!);
   const changeable = $derived(!!live.controls_changeable && open);
-  /** The wheels and buttons, which PeriHub never changes on a keyboard: there only its Fn keys. */
+  /** The wheels and buttons, which PeriHub never changes on a keyboard: there only its Fn keys and backlight. */
   const wheels = $derived(changeable && !live.fn_keys_only);
   const saved = $derived(live.saved_controls);
   const anySaved = $derived(
@@ -57,6 +57,8 @@
   let legacyHires = $state<boolean | null>(null);
   /** F1–F12 give the standard F keys without Fn: the opposite of the device's "media first" bit. */
   let standardF = $state<boolean | null>(null);
+  let lightOn = $state<boolean | null>(null);
+  let lightLevel = $state<number | null>(null);
 
   // Before the controls are drawn: a bound checkbox turns a null into false, and the device's value would never show.
   $effect.pre(() => {
@@ -74,6 +76,10 @@
     if (controls.thumbwheel && thumbInverted === null) thumbInverted = controls.thumbwheel.inverted;
     if (controls.hires_scrolling != null && legacyHires === null) legacyHires = controls.hires_scrolling;
     if (controls.fn_swap && standardF === null) standardF = !controls.fn_swap.media_first;
+    if (controls.backlight && lightOn === null) {
+      lightOn = controls.backlight.on;
+      lightLevel = controls.backlight.level;
+    }
   });
 
   let busy = $state<string | null>(null);
@@ -81,6 +87,7 @@
   let message = $state<string | null>(null);
   /** The change waiting for the "No warranty" box. */
   let pending = $state<(() => void) | null>(null);
+  let pendingLight = $state(false);
   let understood = $state(false);
 
   /** The question and the result are under the buttons, out of sight when a keyboard lists many. */
@@ -102,7 +109,7 @@
     }
     await changed();
     // Shown again from what the device reports now.
-    freeSpin = highRes = thumbInverted = legacyHires = standardF = null;
+    freeSpin = highRes = thumbInverted = legacyHires = standardF = lightOn = null;
   }
 
   function guarded(task: () => void) {
@@ -112,6 +119,7 @@
   }
 
   function send(change: ControlChange, label: string) {
+    pendingLight = change.kind === "backlight";
     guarded(() => run(t("devices.mx.sending", { kind }), () => api.logitechSetControl(receiverId, slot, change), label));
   }
 
@@ -151,6 +159,11 @@
   function setFnSwap() {
     if (standardF === null) return;
     send({ kind: "fn_swap", media_first: !standardF }, t("devices.mx.fnSet"));
+  }
+
+  function setBacklight() {
+    if (lightOn === null || lightLevel === null) return;
+    send({ kind: "backlight", on: lightOn, level: lightLevel }, t("devices.mx.backlightSet"));
   }
 
   function remap(control: MouseControl, to: number) {
@@ -268,6 +281,19 @@
     {/if}
   {/if}
 
+  {#if controls.backlight}
+    <h3>{t("devices.logitech.backlight")}</h3>
+    {#if changeable}
+      <p class="small muted">{t("devices.mx.backlightNote")}</p>
+      <div class="row field">
+        <label class="row inline"><input type="checkbox" bind:checked={lightOn} disabled={!!busy} /> {t("devices.mx.backlightOn")}</label>
+        <input type="range" min="0" max={controls.backlight.levels - 1} step="1" bind:value={lightLevel} disabled={!!busy || !lightOn} aria-label={t("devices.mx.backlightLevel")} />
+        <span class="small muted">{lightLevel} / {controls.backlight.levels - 1}</span>
+        <button class="primary" disabled={!!busy || readOnly.on} onclick={setBacklight}>{t("devices.mx.backlightApply")}</button>
+      </div>
+    {/if}
+  {/if}
+
   {#if controls.fn_swap}
     <h3>{t("devices.mx.fnTitle")}</h3>
     <p class="small muted">
@@ -358,7 +384,7 @@
     <div class="ask col">
       <p>
         {#if live.fn_keys_only}
-          <b>{t("devices.mx.fnAsk", { name })}</b> {t("devices.mx.fnAskBody", { button: t("devices.mx.backToOwn") })}
+          <b>{t(pendingLight ? "devices.mx.backlightAsk" : "devices.mx.fnAsk", { name })}</b> {t("devices.mx.fnAskBody", { button: t("devices.mx.backToOwn") })}
         {:else}
           <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
         {/if}

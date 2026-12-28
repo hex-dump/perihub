@@ -771,10 +771,38 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     const keyboard = { ...mx, name: "Alto Keys K98M", kind: 0, dpi: null };
     live = {
       ...live, dpi: null, actions_changeable: false, fn_keys_only: true,
-      controls: { ...controls(), fn_swap: { media_first: false, feature: 0x40a3, host: 0 } },
+      controls: { ...controls(), fn_swap: { media_first: false, feature: 0x40a3, host: 0 }, backlight: { on: true, level: 3, levels: 8 } },
     };
     await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
-    expect((screen.getByRole("checkbox", { name: "Use F1–F12 as standard function keys" }) as HTMLInputElement).checked).toBe(true);
+    const checked = (name: string) => (screen.getByRole("checkbox", { name }) as HTMLInputElement).checked;
+    expect([checked("Backlight on"), checked("Use F1–F12 as standard function keys")]).toEqual([true, true]);
+    expect((screen.getByRole("slider", { name: "Backlight level" }) as HTMLInputElement).value).toBe("3");
+  });
+
+  it("sets a keyboard's backlight after the No warranty box", async () => {
+    const keyboard = { ...mx, name: "Alto Keys K98M", kind: 0, dpi: null };
+    live = {
+      ...live, dpi: null, actions_changeable: false, fn_keys_only: true,
+      controls: { ...controls(), fn_swap: { media_first: false, feature: 0x40a3, host: 0 }, backlight: { on: false, level: 0, levels: 8 } },
+    };
+    await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
+    expect(document.body.textContent).toContain("It can change the backlight and what the F1–F12 keys do");
+    const level = screen.getByRole("slider", { name: "Backlight level" }) as HTMLInputElement;
+    expect([level.min, level.max, level.disabled]).toEqual(["0", "7", true]);
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Backlight on" }));
+    await fireEvent.input(level, { target: { value: "5" } });
+    vi.mocked(api.logitechSetControl).mockClear();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    await fireEvent.click(screen.getByRole("button", { name: "Set the backlight" }));
+    // The question is under the buttons: it is brought into view.
+    expect(scrolled).toHaveBeenCalled();
+    expect(api.logitechSetControl).not.toHaveBeenCalled();
+    expect(card().textContent).toContain("Change the backlight of the Alto Keys K98M?");
+    await fireEvent.click(card().querySelector(".ask input[type=checkbox]")!);
+    await fireEvent.click(screen.getByRole("button", { name: "Change it" }));
+    await wait(0);
+    expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "backlight", on: true, level: 5 });
   });
 
   it("explains per-app actions before confirmation and shows a failed save", async () => {

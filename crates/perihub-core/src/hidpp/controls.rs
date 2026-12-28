@@ -18,6 +18,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::buttons::ButtonRule;
+use super::keyboard_state::{BacklightSet, BacklightV4};
 use super::{HidppDevice, feature};
 use crate::error::{Error, Result};
 
@@ -193,6 +194,8 @@ pub struct MouseControls {
     pub hires_scrolling: Option<bool>,
     /// The Fn key swap of an office keyboard (0x40A0, 0x40A2 or 0x40A3).
     pub fn_swap: Option<FnSwap>,
+    /// A keyboard's version 4 backlight, when it answers as documented (see [`Self::read_backlight`]).
+    pub backlight: Option<BacklightV4>,
     /// Every answer as it came, such as "2110 function 0: 02 0a 0a", for test reports.
     pub replies: Vec<String>,
     /// What could not be read.
@@ -226,6 +229,10 @@ pub struct ControlsWanted {
     /// What the Fn key swap was before PeriHub first changed it: a keyboard that keeps PeriHub's state reports that at the
     /// next connection, not its own. Nothing is set from this until the user asks for the keyboard's own.
     pub fn_original: Option<bool>,
+    /// The backlight, only to put it back: PeriHub sets it once, when asked, never at a connection.
+    pub backlight: Option<BacklightSet>,
+    /// What the backlight was before PeriHub first changed it, as for [`Self::fn_original`].
+    pub backlight_original: Option<BacklightSet>,
     /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
     pub actions: Vec<ButtonRule>,
     /// What the settings above were before PeriHub first changed them (see [`own_before`]). Never set on the device
@@ -312,6 +319,11 @@ pub enum ControlChange {
     FnSwap {
         media_first: bool,
     },
+    /// A keyboard's version 4 backlight.
+    Backlight {
+        on: bool,
+        level: u8,
+    },
 }
 
 impl ControlChange {
@@ -326,6 +338,7 @@ impl ControlChange {
             Self::Thumbwheel { inverted } => wanted.thumb_inverted = Some(inverted),
             Self::HiresScrolling { on } => wanted.hires_scrolling = Some(on),
             Self::FnSwap { media_first } => wanted.fn_media_first = Some(media_first),
+            Self::Backlight { on, level } => wanted.backlight = Some(BacklightSet { on, level }),
             Self::Remap { control, to } => {
                 wanted.remaps.retain(|r| r.control != control);
                 if to != control {
@@ -383,6 +396,20 @@ impl MouseControls {
         Ok(out)
     }
 
+    /// Reads a keyboard's version 4 backlight, with read calls only. One that does not answer as documented is an
+    /// office error, and is not changed.
+    pub fn read_backlight(&mut self, dev: &mut HidppDevice) -> Result<()> {
+        let read = dev.backlight_levels().and_then(|levels| self.backlight_read(dev, levels));
+        self.backlight = self.keep_office("backlight (0x1982)", read)?;
+        Ok(())
+    }
+
+    fn backlight_read(&mut self, dev: &mut HidppDevice, levels: u8) -> Result<BacklightV4> {
+        let (now, reply) = dev.backlight_v4(levels)?;
+        self.keep_reply("1982 function 0".into(), &reply);
+        Ok(now)
+    }
+
     /// Reads the wheels and the Fn key swap again, which the device's own buttons and keys can change (the button
     /// under the wheel switches between ratchet and free spin), as for [`Self::read`].
     pub fn refresh_wheels(&mut self, dev: &mut HidppDevice) -> Result<()> {
@@ -416,6 +443,12 @@ impl MouseControls {
                 self.fn_swap = Some(now);
             }
         }
+        if let Some(before) = self.backlight {
+            let read = self.backlight_read(dev, before.levels);
+            if let Some(now) = self.keep_office("backlight (0x1982)", read)? {
+                self.backlight = Some(now);
+            }
+        }
         Ok(())
     }
 
@@ -445,14 +478,17 @@ impl MouseControls {
     fn call(&mut self, dev: &mut HidppDevice, id: u16, function: u8, params: &[u8], len: usize) -> Result<[u8; 16]> {
         let reply = dev.call(id, function, params)?;
         let asked = if params.is_empty() { String::new() } else { format!(" ({})", hex(params)) };
-        let line = format!("{id:04x} function {function}{asked}: {}", hex(&reply[..len]));
-        let key = line.split(':').next().unwrap_or_default().to_string();
+        self.keep_reply(format!("{id:04x} function {function}{asked}"), &reply[..len]);
+        Ok(reply)
+    }
+
+    fn keep_reply(&mut self, key: String, reply: &[u8]) {
+        let line = format!("{key}: {}", hex(reply));
         if let Some(old) = self.replies.iter_mut().find(|l| l.split(':').next() == Some(key.as_str())) {
             *old = line;
         } else {
             self.replies.push(line);
         }
-        Ok(reply)
     }
 
     fn smartshift(&mut self, dev: &mut HidppDevice, enhanced: bool) -> Result<SmartShiftNow> {
@@ -642,6 +678,11 @@ pub fn set_fn_swap(dev: &mut HidppDevice, now: &FnSwap, media_first: bool) -> Re
     }
 }
 
+/// Turns a keyboard's version 4 backlight on or off and sets its level, then reads it back.
+pub fn set_backlight(dev: &mut HidppDevice, now: &BacklightV4, set: BacklightSet) -> Result<()> {
+    dev.set_backlight_v4(now.levels, set)
+}
+
 /// Sets the thumb wheel's direction, keeping its reporting mode as `now` has it.
 pub fn set_thumbwheel(dev: &mut HidppDevice, _now: &Thumbwheel, inverted: bool) -> Result<()> {
     let current = dev.call(feature::THUMBWHEEL, 1, &[])?;
@@ -752,6 +793,8 @@ pub fn own(now: &MouseControls) -> ControlsWanted {
         hires_scrolling: now.hires_scrolling,
         fn_media_first: now.fn_swap.map(|f| f.media_first),
         fn_original: None,
+        backlight: now.backlight.map(|b| BacklightSet { on: b.on, level: b.level }),
+        backlight_original: None,
         actions: Vec::new(),
         originals: Originals::default(),
     }
@@ -832,6 +875,9 @@ pub fn apply(dev: &mut HidppDevice, now: &MouseControls, wanted: &ControlsWanted
     if let (Some(media_first), Some(f)) = (wanted.fn_media_first, now.fn_swap) {
         check("Fn key swap".into(), set_fn_swap(dev, &f, media_first))?;
     }
+    if let (Some(set), Some(b)) = (wanted.backlight, now.backlight) {
+        check("backlight".into(), set_backlight(dev, &b, set))?;
+    }
     Ok(failed)
 }
 
@@ -860,6 +906,12 @@ pub(crate) mod tests {
         /// 0x40A3: the same for each computer, and the computer the device is on (0x1814).
         pub fn_hosts: [u8; 3],
         pub host: u8,
+        /// 0x1982 version 4: function 0's answer, and whether a change is refused (error 2) or loses the delays.
+        pub backlight: [u8; 16],
+        pub backlight_refuses: bool,
+        pub backlight_one_delay: bool,
+        /// How many more reads find the backlight on its way to its level.
+        pub backlight_fading: u8,
         /// A feature that answers every call with an error.
         pub no_answer: Option<u16>,
         /// How many times a control was asked about (0x1B04 functions 1 and 2).
@@ -874,6 +926,9 @@ pub(crate) mod tests {
         0x0000, 0x0001, 0x0003, 0x0005, 0x1D4B, 0x0020, 0x0021, 0x0007, 0x1004, 0x1B04, 0x1814, 0x1815, 0x2250, 0x2201,
         0x2110, 0x2121, 0x2150, 0x2251, 0x00C3,
     ];
+
+    /// The backlight of the Alto Keys K98M of issue #583: on, level 3 of 8, delays 15, 30, 300 and 30 s.
+    pub(crate) const K98M_BACKLIGHT: [u8; 16] = [1, 0x25, 0x45, 3, 0, 3, 3, 0, 6, 0, 0x3C, 0, 6, 0, 0, 0];
 
     impl SimMouse {
         pub(crate) fn new() -> Self {
@@ -899,6 +954,10 @@ pub(crate) mod tests {
                 fn_state: 0,
                 fn_hosts: [0; 3],
                 host: 0,
+                backlight: K98M_BACKLIGHT,
+                backlight_refuses: false,
+                backlight_one_delay: false,
+                backlight_fading: 0,
                 no_answer: None,
                 control_reads: 0,
                 sent: Vec::new(),
@@ -998,6 +1057,31 @@ pub(crate) mod tests {
                         }
                     }
                     vec![p[0], self.fn_hosts.get(p[0] as usize).copied().unwrap_or(0), 1, 1]
+                }
+                (0x1982, 0) => {
+                    let mut now = self.backlight;
+                    if !self.sent.is_empty() && self.backlight_fading > 0 {
+                        self.backlight_fading -= 1;
+                        now[5] /= 2;
+                    }
+                    now.to_vec()
+                }
+                (0x1982, 2) => vec![8],
+                (0x1982, 1) => {
+                    self.sent.push(request.to_vec());
+                    if self.backlight_refuses {
+                        let mut error = vec![0u8; 20];
+                        error[..6].copy_from_slice(&[0x11, request[1], 0xFF, request[2], request[3], 2]);
+                        return Some(error);
+                    }
+                    self.backlight[0] = p[0];
+                    self.backlight[1] = p[1];
+                    self.backlight[5] = if p[0] == 0 { 0 } else { p[3] };
+                    self.backlight[6..14].copy_from_slice(&p[4..12]);
+                    if self.backlight_one_delay {
+                        self.backlight[6] = 6;
+                    }
+                    vec![]
                 }
                 // Battery and DPI as the report read them: 80 %, charging; 1000 DPI.
                 (0x1004, 1) => vec![80, 0x08, 0x01, 0x01],

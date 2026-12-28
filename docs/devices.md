@@ -167,6 +167,10 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
     given apps only is taken while one of them is in focus, and keeps its own action in the others. Not done: Flow
     (it needs a program on each computer), switching Easy-Switch, diverting the scroll wheel, and writing the MX Keys
     backlight (whether it is kept in the keyboard's memory is not known).
+    On a keyboard with version 4 of the backlight feature (0x1982) that answers as documented, such as the **Alto Keys
+    K98M** ([issue #583](https://github.com/hex-dump/perihub/issues/583)), the backlight can be turned on and off and its
+    level set, behind the **No warranty** box: once, with the keyboard's own delays kept, and put back by the same button.
+    See [protocols/logitech-keyboard-state.md](protocols/logitech-keyboard-state.md).
     See [protocols/logitech-mouse-controls.md](protocols/logitech-mouse-controls.md).
   - 👁 Everything else is only read.
   - 👁 **Lighting**, on a device with the HID++ lighting features of the newer keyboards (0x8040
