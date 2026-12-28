@@ -38,7 +38,7 @@ tools/test-branch-devices.sh) lets a clean report of such a build confirm a devi
 merged yet) on that branch: {"usb": ..., "branch": "test/x"}. A test build is never told to update (it is as new as its branch).
 With --others (the open issues and those closed in the last 60 days, labelled "device request" or "test report", as the GitHub
 API gives them) a request or report whose USB id (primary_id; a receiver's id never counts, the id of the device behind it does) another of them has too gets one line in its answer, or alone
-as the comment when there is none: "Same device as #X (open) and #Y." Only the id is compared, never the titles; nothing is
+as the comment when there is none: "Same hardware ID as #X (open) and #Y. Check the model and revision before combining reports." Only the id is compared, never the titles; nothing is
 closed or labelled for it.
 The issue text comes from anyone: it is only parsed, never run.
 """
@@ -1644,7 +1644,7 @@ def receiver_ids(devices: list[dict]) -> frozenset[str]:
 
 
 def primary_id(issue: dict, receivers: frozenset[str] = frozenset()) -> str | None:
-    """The one USB id an issue is about, for telling which issues are about the same device: PeriHub's own report's first
+    """The one USB id an issue is about, for telling which issues share a hardware ID: PeriHub's own report's first
     id (the device's behind its receiver, "wireless id", comes first), else the form's field. A receiver's id is skipped
     (receiver_ids): with no other id the issue has none, and is linked to nothing. Only the id is compared, never the title."""
     body = issue.get("body") or ""
@@ -1657,7 +1657,7 @@ def primary_id(issue: dict, receivers: frozenset[str] = frozenset()) -> str | No
     return ids[0] if ids else None
 
 
-# How long a closed issue still counts as the same device's (an open one always does).
+# How long a closed issue still counts as sharing a hardware ID (an open one always does).
 RELATED_DAYS = 60
 RELATED_MAX = 5
 
@@ -1686,7 +1686,7 @@ def related_line(
     parts = [f"#{n}" + (" (open)" if is_open else "") for n, is_open in found[:RELATED_MAX]]
     more = f" and {len(found) - RELATED_MAX} more" if len(found) > RELATED_MAX else ""
     joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-    return f"Same device as {joined}{more}."
+    return f"Same hardware ID as {joined}{more}. Check the model and revision before combining reports."
 
 
 def main() -> None:
@@ -1721,7 +1721,7 @@ def main() -> None:
         )
     else:
         result = triage(event["issue"], sys.argv[2], released, current, upstream=upstream, branches=branches)
-        # A request or a report of a device other issues are about too gets one line saying so, in its answer or alone.
+        # A request or a report whose hardware ID other issues share gets one line saying so, in its answer or alone.
         kinds = {label["name"] for label in event["issue"].get("labels", [])}
         if others and not result.get("close") and (kinds | set(result["labels"])) & set(TYPES):
             skip = receiver_ids(current + released)

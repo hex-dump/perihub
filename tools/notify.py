@@ -13,7 +13,9 @@
       an automatic test build comment was posted since the previous release.
   notify.py waiting EVENT.json [--apply]
       the issue_comment event: the maintainer asked something, so the issue is waiting for its
-      reporter; the reporter answered, so it is not
+      reporter; the reporter answered, so it is not; a structured PeriHub report comment matching
+      a device issue flags it for review (and reopens a closed non-locked, non-duplicate,
+      non-wontfix report issue) without clearing unrelated waiting questions.
 
 Without --apply it only says what it would do. Each comment carries a marker, so running twice
 posts once. Issue text is only read for "#N" numbers and question marks, never run. Uses the gh
@@ -33,8 +35,62 @@ TEST_BUILDS_URL = f"https://github.com/{REPO}/releases/tag/test-builds"
 WAITING = "waiting for reporter"
 # The label tools/remind.py puts on an issue it closed because nobody answered.
 NO_ANSWER = "no answer"
+# The label used to bring an incoming matching report to a maintainer's attention.
+NEEDS_MAINTAINER = "needs maintainer"
+REPORT_LABELS = frozenset({"device request", "test report"})
+EXCLUDED_LABELS = frozenset({"wontfix", "duplicate"})
+# Shared multi-device receivers whose USB IDs never uniquely identify a single device.
+SHARED_RECEIVERS = frozenset({
+    "046d:c52b", "046d:c52f", "046d:c532", "046d:c534",
+    "046d:c539", "046d:c53a", "046d:c53d", "046d:c53f",
+    "046d:c541", "046d:c543", "046d:c545", "046d:c547",
+    "046d:c548", "046d:c54d",
+    "1b1c:1ba6", "1b1c:1bdc", "1b1c:2b00",
+})
 # Markers of the automatic comments: they never count as a question to the reporter.
 MARKS = ("<!-- perihub-",)
+
+_REPORT_BLOCK_RE = re.compile(r"<!--\s*perihub:report\s*(\{.*?\})\s*-->", re.S)
+_USB_EXACT_RE = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$", re.I)
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+")
+_REPORT_HEADER_RE = re.compile(
+    r"^\s*PeriHub \d+\.\d+\.\d+(?: \(test build [A-Za-z0-9._/-]+@[0-9a-f]{4,40}\))? on \S+",
+    re.M,
+)
+_REPORT_DETAIL_RE = re.compile(
+    r"^\s*(?:Device|Mouse|Keyboard|Receiver|USB ID|Connection|Kind|Interface|Firmware|Battery|DPI|Polling|Buttons|Lighting|Profiles|What PeriHub saw)\b",
+    re.I,
+)
+_WIRELESS_ID_RE = re.compile(
+    r"\breceiver ([0-9a-f]{4}):([0-9a-f]{4}), slot \d+, wireless id ([0-9a-f]{4})\b",
+    re.I,
+)
+_DEVICE_REPORT_ID_RE = re.compile(
+    r"^\s*(?:USB ID: |Device: (?:.*?, )?USB ID )([0-9a-f]{4}:[0-9a-f]{4})\b",
+    re.I | re.M,
+)
+_RECEIVER_REPORT_ID_RE = re.compile(
+    r"^\s*Receiver: (?:.*?, )?USB ID ([0-9a-f]{4}:[0-9a-f]{4})\b",
+    re.I | re.M,
+)
+_USB_FIND_RES = (
+    re.compile(r"(?<![0-9a-z])(?:0x)?([0-9a-f]{4})\s*:\s*(?:0x)?([0-9a-f]{4})(?![0-9a-z])", re.I),
+    re.compile(r"\bVID[\s_:=#-]*(?:0x)?([0-9a-f]{4})\b.{0,3}?\bPID[\s_:=#-]*(?:0x)?([0-9a-f]{4})\b", re.I),
+)
+_DEVICE_LINE_RE = re.compile(r"^\s*(?:Device|Mouse|Keyboard):\s*(.+?)\s*$", re.I | re.M)
+_BLOCK_FORMS = frozenset({"test", "request"})
+_BLOCK_KINDS = frozenset({"mouse", "keyboard", "receiver", "other"})
+_BLOCK_CONNECTIONS = frozenset({"usb", "receiver", "bluetooth"})
+_BLOCK_OS = frozenset({"Windows", "Linux", "Other"})
+_BLOCK_ANSWERS = frozenset({"yes", "no", "unsure", "skipped"})
+_BLOCK_CHECKS = frozenset({"passed", "failed", "skipped", "n/a"})
+_GENERIC_MODEL_WORDS = frozenset({
+    "mouse", "keyboard", "receiver", "dongle", "device", "gaming", "wireless", "wired",
+    "usb", "bluetooth", "bt", "optical", "rgb", "hid", "unknown", "other", "request",
+    "test", "report", "support", "for", "add", "perihub", "on", "with", "the", "a", "an",
+    "and", "of", "issue", "bug", "protocol", "from", "slot", "id",
+})
+_IGNORED_BRANDS = frozenset({"", "other", "unknown"})
 
 # Request formulas the maintainer really writes (found in the comments on the open issues): the first are polite
 # forms, then "if you can / if you'd like / if you have a minute", "it would help", "tell me", "is still what I
@@ -269,34 +325,351 @@ def release(version: str, url: str, notes: str, apply: bool) -> None:
         post(number, body, apply)
 
 
+def _validate_report_block(raw: object) -> dict | None:
+    """Validate one parsed perihub:report v1 JSON object against the app's schema."""
+    if not isinstance(raw, dict):
+        return None
+    if type(raw.get("v")) is not int or raw["v"] != 1:
+        return None
+    if not isinstance(raw.get("form"), str) or raw.get("form") not in _BLOCK_FORMS:
+        return None
+    usb = raw.get("usb")
+    if not isinstance(usb, str) or not _USB_EXACT_RE.fullmatch(usb):
+        return None
+    receiver = raw.get("receiver")
+    if receiver is not None and (not isinstance(receiver, str) or not _USB_EXACT_RE.fullmatch(receiver)):
+        return None
+    slot = raw.get("slot")
+    if slot is not None and (type(slot) is not int or slot < 0):
+        return None
+    if not isinstance(raw.get("kind"), str) or raw.get("kind") not in _BLOCK_KINDS:
+        return None
+    brand = raw.get("brand")
+    name = raw.get("name")
+    if not isinstance(brand, str) or not isinstance(name, str) or not name.strip():
+        return None
+    if not isinstance(raw.get("connection"), str) or raw.get("connection") not in _BLOCK_CONNECTIONS:
+        return None
+    version = raw.get("version")
+    if not isinstance(version, str) or not _VERSION_RE.match(version):
+        return None
+    build = raw.get("build")
+    if build is not None and (not isinstance(build, str) or not build.strip()):
+        return None
+    if not isinstance(raw.get("os"), str) or raw.get("os") not in _BLOCK_OS:
+        return None
+    answers = raw.get("answers")
+    checks = raw.get("checks")
+    if not isinstance(answers, dict) or not isinstance(checks, dict):
+        return None
+    if not all(isinstance(k, str) and isinstance(v, str) and v in _BLOCK_ANSWERS for k, v in answers.items()):
+        return None
+    if not all(isinstance(k, str) and isinstance(v, str) and v in _BLOCK_CHECKS for k, v in checks.items()):
+        return None
+    for opt in ("family", "software"):
+        if opt in raw and raw[opt] is not None and not isinstance(raw[opt], str):
+            return None
+    usb_norm = usb.lower()
+    receiver_norm = receiver.lower() if receiver else None
+    # Conservative: receiver-only or shared-receiver IDs are ambiguous and never uniquely identify a device.
+    if raw["kind"] == "receiver" or usb_norm in SHARED_RECEIVERS or (receiver_norm and receiver_norm == usb_norm):
+        return None
+    return {
+        "v": 1,
+        "form": raw["form"],
+        "usb": usb_norm,
+        "receiver": receiver_norm,
+        "slot": slot,
+        "kind": raw["kind"],
+        "brand": brand.strip(),
+        "name": name.strip(),
+        "connection": raw["connection"],
+        "version": version.strip(),
+        "build": build.strip() if build else None,
+        "os": raw["os"],
+        "answers": answers,
+        "checks": checks,
+    }
+
+
+def parse_report_block(body: str) -> dict | None:
+    """Return the validated perihub:report block if every block in body is valid and consistent."""
+    matches = _REPORT_BLOCK_RE.findall(body or "")
+    if not matches:
+        return None
+    parsed: list[dict] = []
+    for text in matches:
+        try:
+            obj = json.loads(text)
+        except (ValueError, RecursionError):
+            return None
+        valid = _validate_report_block(obj)
+        if valid is None:
+            return None
+        parsed.append(valid)
+    # Multiple blocks must agree on device USB ID and model name.
+    first = parsed[0]
+    if any(b["usb"] != first["usb"] or b["name"].lower() != first["name"].lower() for b in parsed[1:]):
+        return None
+    return first
+
+
+def _extract_report_usb_ids(text: str, extra_receivers: set[str] | None = None) -> tuple[set[str], set[str]]:
+    """Extract (device_ids, receiver_ids) from structured PeriHub report lines."""
+    receivers = set(SHARED_RECEIVERS) | (extra_receivers or set())
+    devices: set[str] = set()
+    for vendor, rpid, wpid in _WIRELESS_ID_RE.findall(text or ""):
+        receivers.add(f"{vendor}:{rpid}".lower())
+        wid = f"{vendor}:{wpid}".lower()
+        if wid not in receivers:
+            devices.add(wid)
+    for rid in _RECEIVER_REPORT_ID_RE.findall(text or ""):
+        receivers.add(rid.lower())
+    for did in _DEVICE_REPORT_ID_RE.findall(text or ""):
+        low = did.lower()
+        if low not in receivers:
+            devices.add(low)
+    return devices, receivers
+
+
+def _extract_any_usb_ids(text: str, receivers: set[str]) -> set[str]:
+    found: set[str] = set()
+    for pat in _USB_FIND_RES:
+        for vid, pid in pat.findall(text or ""):
+            uid = f"{vid}:{pid}".lower()
+            if uid not in receivers:
+                found.add(uid)
+    return found
+
+
+def _form_fields(body: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    label: str | None = None
+    for line in (body or "").splitlines():
+        if line.startswith("### "):
+            label = line[4:].strip().lower()
+            out[label] = ""
+        elif label is not None:
+            out[label] += line + "\n"
+    return {k: v.strip() for k, v in out.items() if v.strip() and v.strip() != "_No response_"}
+
+
+def _clean_device_line(raw: str) -> str:
+    text = re.split(r",\s*(?:USB ID|on its|protocol)\b", raw, maxsplit=1, flags=re.I)[0]
+    return re.sub(r"\((?:mouse|keyboard|receiver|other)\)", "", text, flags=re.I).strip()
+
+
+def _model_tokens(text: str, brand: str = "") -> set[str]:
+    cleaned = re.sub(r"(?:0x)?[0-9a-f]{4}\s*:\s*(?:0x)?[0-9a-f]{4}", " ", text or "", flags=re.I)
+    cleaned = re.sub(r"\b0x[0-9a-f]{4}\b", " ", cleaned, flags=re.I)
+    brand_words = set(re.findall(r"[a-z0-9]+", (brand or "").lower()))
+    return {
+        tok
+        for tok in re.findall(r"[a-z0-9]+", cleaned.lower())
+        if tok not in _GENERIC_MODEL_WORDS and tok not in brand_words
+    }
+
+
+def _substantive_report_text(stripped: str, block: dict) -> bool:
+    """Verify the comment body has a real PeriHub report header, detail lines, and consistent USB ID."""
+    lines = stripped.splitlines()
+    start = next((i for i, line in enumerate(lines) if _REPORT_HEADER_RE.match(line)), None)
+    if start is None:
+        return False
+    detail_lines = [
+        line.strip()
+        for line in lines[start + 1:]
+        if line.strip() and not line.strip().startswith("```")
+    ]
+    if len(detail_lines) < 2 or not any(_REPORT_DETAIL_RE.match(line) for line in detail_lines):
+        return False
+    extra_rx = {block["receiver"]} if block.get("receiver") else set()
+    device_ids, _ = _extract_report_usb_ids(stripped, extra_rx)
+    # Require the report text to corroborate block["usb"] with no conflicting device USB IDs.
+    return device_ids == {block["usb"]}
+
+
+def _parent_device_evidence(issue: dict) -> tuple[str, str, list[str], str] | None:
+    """Return (usb_id, brand, structured_names, title) for the parent issue, or None if missing/ambiguous."""
+    title = str(issue.get("title") or "")
+    body = str(issue.get("body") or "")
+    parent_block = parse_report_block(body)
+    stripped = _REPORT_BLOCK_RE.sub("", body)
+    fields = _form_fields(stripped)
+
+    extra_rx = {parent_block["receiver"]} if parent_block and parent_block.get("receiver") else set()
+    report_ids, receivers = _extract_report_usb_ids(stripped, extra_rx)
+    field_ids = _extract_any_usb_ids(fields.get("usb id (vendor:product)", ""), receivers)
+
+    candidate_ids: set[str] = set()
+    if parent_block:
+        candidate_ids.add(parent_block["usb"])
+    candidate_ids |= report_ids | field_ids
+    if not candidate_ids:
+        candidate_ids = _extract_any_usb_ids(f"{title}\n{stripped}", receivers)
+    # Conservative: require exactly one unambiguous non-receiver USB ID.
+    if len(candidate_ids) != 1:
+        return None
+    parent_usb = next(iter(candidate_ids))
+
+    brand = ""
+    if parent_block and parent_block["brand"].lower() not in _IGNORED_BRANDS:
+        brand = parent_block["brand"]
+    elif fields.get("brand", "").lower() not in _IGNORED_BRANDS:
+        brand = fields["brand"]
+    else:
+        for label in issue.get("labels", []):
+            lname = str(label.get("name") or "")
+            if lname.startswith("brand: "):
+                b = lname[7:].strip()
+                if b.lower() not in _IGNORED_BRANDS:
+                    brand = b
+                    break
+
+    structured_names: list[str] = []
+    if parent_block and parent_block["name"]:
+        structured_names.append(parent_block["name"])
+    for key in ("device", "device name", "model", "device model"):
+        if fields.get(key):
+            structured_names.append(fields[key])
+    for m in _DEVICE_LINE_RE.findall(stripped):
+        cleaned = _clean_device_line(m)
+        if cleaned:
+            structured_names.append(cleaned)
+    return parent_usb, brand, structured_names, title
+
+
+def _models_match(block: dict, parent_brand: str, parent_names: list[str], parent_title: str) -> bool:
+    """Conservatively check that comment model/brand evidence matches the parent issue."""
+    c_brand = block["brand"].strip().lower()
+    p_brand = parent_brand.strip().lower()
+    if c_brand not in _IGNORED_BRANDS and p_brand not in _IGNORED_BRANDS and c_brand != p_brand:
+        return False
+
+    brand_ctx = f"{block['brand']} {parent_brand}"
+    c_tokens = _model_tokens(block["name"], brand_ctx)
+    if not c_tokens:
+        return False
+
+    parent_token_sets = [_model_tokens(n, brand_ctx) for n in parent_names]
+    title_tokens = _model_tokens(parent_title, brand_ctx)
+    parent_all = set().union(*parent_token_sets, title_tokens) if (parent_token_sets or title_tokens) else set()
+    if not parent_all:
+        return False
+
+    c_digits = {t for t in c_tokens if any(ch.isdigit() for ch in t)}
+    if not c_digits <= parent_all:
+        return False
+    for p_toks in parent_token_sets:
+        p_digits = {t for t in p_toks if any(ch.isdigit() for ch in t)}
+        if p_digits and not p_digits <= c_tokens:
+            return False
+
+    if c_tokens <= parent_all:
+        return True
+    non_empty_parent_sets = [p for p in (*parent_token_sets, title_tokens) if p]
+    return any(p <= c_tokens for p in non_empty_parent_sets)
+
+
+def matching_report_comment(issue: dict, comment_body: str) -> bool:
+    """Whether comment_body is a substantive, schema-valid PeriHub report matching issue's USB ID and model."""
+    block = parse_report_block(comment_body)
+    if block is None:
+        return False
+    stripped = _REPORT_BLOCK_RE.sub("", comment_body or "")
+    if not _substantive_report_text(stripped, block):
+        return False
+    parent = _parent_device_evidence(issue)
+    if parent is None:
+        return False
+    parent_usb, parent_brand, parent_names, parent_title = parent
+    if block["usb"] != parent_usb:
+        return False
+    return _models_match(block, parent_brand, parent_names, parent_title)
+
+
 def waiting(event_path: str, apply: bool) -> None:
-    event = json.loads(Path(event_path).read_text())
+    event = json.loads(Path(event_path).read_text(encoding="utf-8"))
     issue, comment = event["issue"], event["comment"]
-    who = comment["user"]
-    if "pull_request" in issue or who.get("type") == "Bot" or who["login"].endswith("[bot]"):
+    who = comment.get("user") or {}
+    login = str(who.get("login") or "")
+    if "pull_request" in issue or who.get("type") == "Bot" or login.endswith("[bot]") or not login:
         return
     names = {label["name"] for label in issue.get("labels", [])}
+    lower_names = {n.lower() for n in names}
     has = WAITING in names
-    reporter = issue["user"]["login"]
-    number = str(issue["number"])
+    reporter = str((issue.get("user") or {}).get("login") or "")
+    number = str(int(issue["number"]))
+    state = issue.get("state")
+    locked = bool(issue.get("locked"))
+    is_report_issue = bool(lower_names & REPORT_LABELS)
+    excluded = bool(lower_names & EXCLUDED_LABELS) or str(issue.get("state_reason") or "").lower() == "duplicate"
+    body = str(comment.get("body") or "")
+
     # Closed by tools/remind.py for want of an answer: the answer opens it again, as that comment promised.
-    if who["login"] == reporter and issue.get("state") == "closed" and NO_ANSWER in names:
+    if login == reporter and state == "closed" and NO_ANSWER in names and not locked and not excluded:
         print(f"#{number}: {reporter} answered after it was closed for no answer, reopened")
         if apply:
             gh("issue", "reopen", number, "--repo", REPO)
             gh("issue", "edit", number, "--repo", REPO, "--remove-label", NO_ANSWER, *(["--remove-label", WAITING] if has else []))
         return
-    if who["login"] == reporter:
-        if has:
-            print(f"#{number}: {reporter} answered, label off")
+
+    matching_report = (
+        login != MAINTAINER
+        and is_report_issue
+        and not locked
+        and not excluded
+        and matching_report_comment(issue, body)
+    )
+
+    if state == "closed":
+        if matching_report:
+            print(f"#{number}: matching PeriHub report from {login} on closed issue, reopened for review")
             if apply:
-                gh("issue", "edit", number, "--repo", REPO, "--remove-label", WAITING)
-    elif who["login"] == MAINTAINER and asks(comment["body"]) and not has:
+                gh("issue", "reopen", number, "--repo", REPO)
+                edits: list[str] = []
+                if NEEDS_MAINTAINER not in names:
+                    gh("label", "create", NEEDS_MAINTAINER, "--repo", REPO, "--color", "d93f0b", "--force",
+                       "--description", "Automation could not finish: a person takes over")
+                    edits += ["--add-label", NEEDS_MAINTAINER]
+                if NO_ANSWER in names:
+                    edits += ["--remove-label", NO_ANSWER]
+                if login == reporter and has:
+                    edits += ["--remove-label", WAITING]
+                if edits:
+                    gh("issue", "edit", number, "--repo", REPO, *edits)
+        return
+
+    if login == reporter:
+        edits = []
+        if has:
+            edits += ["--remove-label", WAITING]
+        if matching_report and NEEDS_MAINTAINER not in names:
+            edits += ["--add-label", NEEDS_MAINTAINER]
+        if edits:
+            if has and matching_report and NEEDS_MAINTAINER not in names:
+                print(f"#{number}: {reporter} answered with a matching report, waiting off and flagged for review")
+            elif has:
+                print(f"#{number}: {reporter} answered, label off")
+            else:
+                print(f"#{number}: matching PeriHub report from {reporter}, flagged for review")
+            if apply:
+                if NEEDS_MAINTAINER in edits:
+                    gh("label", "create", NEEDS_MAINTAINER, "--repo", REPO, "--color", "d93f0b", "--force",
+                       "--description", "Automation could not finish: a person takes over")
+                gh("issue", "edit", number, "--repo", REPO, *edits)
+    elif login == MAINTAINER and asks(body) and not has:
         print(f"#{number}: the maintainer asked, label on")
         if apply:
             gh("label", "create", WAITING, "--repo", REPO, "--color", "fbca04", "--force",
                "--description", "The maintainer asked the reporter something")
             gh("issue", "edit", number, "--repo", REPO, "--add-label", WAITING)
+    elif matching_report and NEEDS_MAINTAINER not in names:
+        print(f"#{number}: matching PeriHub report from {login}, flagged for review")
+        if apply:
+            gh("label", "create", NEEDS_MAINTAINER, "--repo", REPO, "--color", "d93f0b", "--force",
+               "--description", "Automation could not finish: a person takes over")
+            gh("issue", "edit", number, "--repo", REPO, "--add-label", NEEDS_MAINTAINER)
 
 
 def main() -> None:

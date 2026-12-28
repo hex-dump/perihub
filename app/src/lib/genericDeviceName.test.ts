@@ -6,6 +6,8 @@ describe("isGenericDeviceName", () => {
     "",
     "   ",
     "Unnamed device",
+    "BY Tech USB Gaming Mouse",
+    "Rongyuan 2.4G Wireless Device",
     "Compx 3-Mode Mouse",
     "Sino Wealth USB Keyboard",
     "SinoWealth 2.4G Receiver",
@@ -34,6 +36,8 @@ describe("isGenericDeviceName", () => {
 
   it.each([
     "Logitech G502 HERO",
+    "雷蛇 毒蝰 V3",
+    "罗技 305",
     "Razer Viper V3 Pro",
     "Redragon K708 Pro",
     "Corsair K70 MAX",

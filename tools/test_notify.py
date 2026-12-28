@@ -139,6 +139,260 @@ class ReopenAfterNoAnswer(unittest.TestCase):
         self.assertFalse(any(c[:2] == ("issue", "reopen") for c in self.run_waiting("closed", ["device request"], "tester")))
 
 
+class IncomingReportComments(unittest.TestCase):
+    """Structured PeriHub report comments on closed and open device issues."""
+
+    @staticmethod
+    def make_block(**overrides):
+        import json as _json
+
+        data = {
+            "v": 1,
+            "form": "test",
+            "usb": "1532:00c1",
+            "receiver": None,
+            "slot": None,
+            "kind": "mouse",
+            "brand": "Razer",
+            "name": "Razer Viper V3 Pro (Wireless)",
+            "connection": "usb",
+            "version": "0.12.0",
+            "build": None,
+            "os": "Linux",
+            "answers": {"name": "yes", "dpi": "yes"},
+            "checks": {"read": "passed"},
+        }
+        data.update(overrides)
+        return "<!-- perihub:report\n" + _json.dumps(data) + "\n-->"
+
+    @classmethod
+    def valid_report(cls, **block_overrides):
+        usb = block_overrides.get("usb", "1532:00c1")
+        name = block_overrides.get("name", "Razer Viper V3 Pro (Wireless)")
+        return (
+            f"PeriHub 0.12.0 on linux x86_64\n"
+            f"Device: {name} (mouse), USB ID {usb}\n"
+            f"Firmware: 1.02.03\n"
+            f"DPI levels: 800 / 1600\n\n"
+            f"{cls.make_block(**block_overrides)}"
+        )
+
+    def run_event(self, issue_overrides=None, comment_overrides=None):
+        import json as _json
+
+        issue = {
+            "number": 42,
+            "state": "closed",
+            "locked": False,
+            "title": "Device request: Razer Viper V3 Pro (1532:00c1)",
+            "body": "### Brand\nRazer\n\n### USB ID (vendor:product)\n1532:00c1\n",
+            "user": {"login": "original-reporter"},
+            "labels": [{"name": "device request"}, {"name": "brand: Razer"}],
+        }
+        if issue_overrides:
+            issue.update(issue_overrides)
+        comment_obj = {
+            "user": {"login": "second-user", "type": "User"},
+            "body": self.valid_report(),
+        }
+        if comment_overrides:
+            comment_obj.update(comment_overrides)
+
+        event = {"issue": issue, "comment": comment_obj}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            _json.dump(event, f)
+            path = f.name
+        self.addCleanup(lambda: os.path.exists(path) and os.unlink(path))
+        calls = []
+        with mock.patch.object(notify, "gh", side_effect=lambda *a: calls.append(a) or ""):
+            notify.waiting(path, True)
+        return calls
+
+    def test_closed_matching_report_from_another_user_reopens_and_flags_review(self):
+        calls = self.run_event()
+        self.assertEqual(calls[0], ("issue", "reopen", "42", "--repo", notify.REPO))
+        self.assertEqual(calls[1][:3], ("label", "create", notify.NEEDS_MAINTAINER))
+        self.assertEqual(calls[2], ("issue", "edit", "42", "--repo", notify.REPO, "--add-label", notify.NEEDS_MAINTAINER))
+
+    def test_closed_no_answer_matching_report_from_another_user_keeps_waiting(self):
+        calls = self.run_event(
+            issue_overrides={
+                "labels": [
+                    {"name": "device request"},
+                    {"name": "no answer"},
+                    {"name": "waiting for reporter"},
+                ],
+            },
+        )
+        self.assertEqual(calls[0], ("issue", "reopen", "42", "--repo", notify.REPO))
+        edit = calls[-1]
+        self.assertIn("--add-label", edit)
+        self.assertIn(notify.NEEDS_MAINTAINER, edit)
+        self.assertIn("--remove-label", edit)
+        self.assertIn(notify.NO_ANSWER, edit)
+        self.assertNotIn(notify.WAITING, edit)
+
+    def test_closed_wireless_device_behind_shared_receiver_matches_by_wireless_id(self):
+        body = (
+            "PeriHub 0.12.0 on linux x86_64\n"
+            "Mouse: G903 HERO\n"
+            "Connection: LIGHTSPEED receiver 046d:c539, slot 1, wireless id 4087\n"
+            "Firmware: 1.0.0\n\n"
+            + self.make_block(
+                usb="046d:4087",
+                receiver="046d:c539",
+                slot=1,
+                brand="Logitech",
+                name="G903 HERO",
+                connection="receiver",
+            )
+        )
+        calls = self.run_event(
+            issue_overrides={
+                "title": "Logitech G903 HERO",
+                "body": "PeriHub 0.11.0 on windows x86_64\nMouse: G903 HERO\nConnection: LIGHTSPEED receiver 046d:c539, slot 1, wireless id 4087\n",
+                "labels": [{"name": "test report"}, {"name": "brand: Logitech"}],
+            },
+            comment_overrides={"body": body},
+        )
+        self.assertEqual(calls[0], ("issue", "reopen", "42", "--repo", notify.REPO))
+        self.assertIn(notify.NEEDS_MAINTAINER, calls[-1])
+
+    def test_closed_exclusions_locked_wontfix_duplicate_nonreport_bot_pr(self):
+        # Locked
+        self.assertEqual(self.run_event(issue_overrides={"locked": True}), [])
+        # Wontfix
+        self.assertEqual(
+            self.run_event(issue_overrides={"labels": [{"name": "device request"}, {"name": "wontfix"}]}),
+            [],
+        )
+        # Duplicate label
+        self.assertEqual(
+            self.run_event(issue_overrides={"labels": [{"name": "device request"}, {"name": "duplicate"}]}),
+            [],
+        )
+        # Duplicate state_reason
+        self.assertEqual(self.run_event(issue_overrides={"state_reason": "duplicate"}), [])
+        # Non-report issue
+        self.assertEqual(self.run_event(issue_overrides={"labels": [{"name": "bug"}]}), [])
+        # Bot comment (no bot loops)
+        self.assertEqual(
+            self.run_event(comment_overrides={"user": {"login": "github-actions[bot]", "type": "Bot"}}),
+            [],
+        )
+        # Pull request
+        self.assertEqual(self.run_event(issue_overrides={"pull_request": {"url": "https://example/pr/42"}}), [])
+
+    def test_rejects_invalid_schema_nonsubstantive_ambiguous_or_conflicting_reports(self):
+        # Bare block without substantive report text
+        self.assertEqual(self.run_event(comment_overrides={"body": self.make_block()}), [])
+        # Invalid schema (bad version / bool version / invalid answer value)
+        self.assertEqual(self.run_event(comment_overrides={"body": self.valid_report(v=2)}), [])
+        self.assertEqual(self.run_event(comment_overrides={"body": self.valid_report(v=True)}), [])
+        self.assertEqual(self.run_event(comment_overrides={"body": self.valid_report(answers={"dpi": "maybe"})}), [])
+        for bad in ({"form": []}, {"answers": {"dpi": {}}}, {"kind": {}}):
+            self.assertEqual(self.run_event(comment_overrides={"body": self.valid_report(**bad)}), [])
+        # Conflicting USB ID between block and comment text
+        mismatch_text = (
+            "PeriHub 0.12.0 on linux x86_64\n"
+            "Device: Razer Viper V3 Pro (mouse), USB ID 1532:00b7\n"
+            "Firmware: 1.02.03\n\n"
+            + self.make_block(usb="1532:00c1")
+        )
+        self.assertEqual(self.run_event(comment_overrides={"body": mismatch_text}), [])
+        # Different USB ID than parent
+        self.assertEqual(self.run_event(comment_overrides={"body": self.valid_report(usb="1532:00b7")}), [])
+        # Ambiguous shared receiver ID
+        rx_body = (
+            "PeriHub 0.12.0 on linux x86_64\n"
+            "Device: Logitech G903 HERO (mouse), USB ID 046d:c539\n"
+            "Firmware: 1.0.0\n\n"
+            + self.make_block(usb="046d:c539", receiver="046d:c539", brand="Logitech", name="G903 HERO")
+        )
+        self.assertEqual(
+            self.run_event(
+                issue_overrides={
+                    "title": "Logitech G903 HERO (046d:c539)",
+                    "body": "### USB ID (vendor:product)\n046d:c539\n",
+                },
+                comment_overrides={"body": rx_body},
+            ),
+            [],
+        )
+        # Ambiguous parent with conflicting USB IDs
+        self.assertEqual(
+            self.run_event(
+                issue_overrides={
+                    "body": "### USB ID (vendor:product)\n1532:00c1 and 1532:00b7\n",
+                },
+            ),
+            [],
+        )
+        # Same USB ID but conflicting model number (V2 vs V3)
+        self.assertEqual(
+            self.run_event(comment_overrides={"body": self.valid_report(name="Razer Viper V2 Pro")}),
+            [],
+        )
+        # Same USB ID but generic model name with no model evidence
+        self.assertEqual(
+            self.run_event(comment_overrides={"body": self.valid_report(name="Gaming Mouse")}),
+            [],
+        )
+        # Same USB ID but conflicting brand
+        self.assertEqual(
+            self.run_event(comment_overrides={"body": self.valid_report(brand="Logitech")}),
+            [],
+        )
+
+    def test_open_issue_matching_report_from_another_user_flags_review_without_clearing_waiting(self):
+        calls = self.run_event(
+            issue_overrides={
+                "state": "open",
+                "labels": [{"name": "device request"}, {"name": notify.WAITING}],
+            },
+        )
+        self.assertEqual(calls[0][:3], ("label", "create", notify.NEEDS_MAINTAINER))
+        self.assertEqual(calls[1], ("issue", "edit", "42", "--repo", notify.REPO, "--add-label", notify.NEEDS_MAINTAINER))
+        self.assertFalse(any("--remove-label" in c for c in calls))
+
+    def test_open_issue_already_flagged_is_noop(self):
+        calls = self.run_event(
+            issue_overrides={
+                "state": "open",
+                "labels": [{"name": "device request"}, {"name": notify.NEEDS_MAINTAINER}],
+            },
+        )
+        self.assertEqual(calls, [])
+
+    def test_open_issue_reporter_matching_report_clears_waiting_and_flags_review(self):
+        calls = self.run_event(
+            issue_overrides={
+                "state": "open",
+                "labels": [{"name": "device request"}, {"name": notify.WAITING}],
+            },
+            comment_overrides={"user": {"login": "original-reporter", "type": "User"}},
+        )
+        self.assertEqual(calls[0][:3], ("label", "create", notify.NEEDS_MAINTAINER))
+        self.assertEqual(
+            calls[1],
+            (
+                "issue", "edit", "42", "--repo", notify.REPO,
+                "--remove-label", notify.WAITING,
+                "--add-label", notify.NEEDS_MAINTAINER,
+            ),
+        )
+
+    def test_open_issue_plain_comment_from_another_user_is_ignored(self):
+        calls = self.run_event(
+            issue_overrides={
+                "state": "open",
+                "labels": [{"name": "device request"}, {"name": notify.WAITING}],
+            },
+            comment_overrides={"body": "I also have this mouse!"},
+        )
+        self.assertEqual(calls, [])
+
+
 class ChangelogLinks(unittest.TestCase):
     def test_a_link_to_an_issue_of_this_repository_names_it(self):
         notes = "- **G903 HERO** ([#115](https://github.com/hex-dump/perihub/issues/115), [#22](https://github.com/hex-dump/perihub/issues/22)): format 4."

@@ -219,13 +219,20 @@ fn no_command_has_a_way_to_hand_over_the_token_or_to_emit_it() {
                 "Result<Status, GithubError>",
                 "Result<SignInStart, GithubError>",
                 "Result<(), GithubError>",
-                "Result<CreatedIssue, GithubError>",
+                "Result<SubmittedReport, GithubError>",
                 "()"
             ]
             .contains(&returns),
             "a command returns {returns}: {signature}"
         );
     }
+    // Direct bypass commands are no longer exposed in github.rs or main.rs.
+    assert!(!code.contains("pub async fn github_create_issue"));
+    assert!(!code.contains("pub async fn github_create_comment"));
+    let main_rs = include_str!("../main.rs");
+    assert!(!main_rs.contains("github::github_create_issue"));
+    assert!(!main_rs.contains("github::github_create_comment"));
+    assert!(main_rs.contains("github::github_submit_report"));
     // No event goes to the window from here, and nothing is written to a file.
     for forbidden in [".emit(", "emit_to", "AppHandle", "std::fs", "File::", "write(", "OpenOptions"] {
         assert!(!code.contains(forbidden), "github.rs has {forbidden}");
@@ -346,6 +353,61 @@ fn an_issue_post_is_never_replayed_on_redirect() {
 }
 
 #[test]
+fn submit_report_never_follows_redirects_or_link_header_hosts_or_leaks_secrets() {
+    capture_the_log();
+    let body =
+        "### Device model\n\nASUS ROG Keris\n\n### Device type\n\nMouse\n\n### USB ID (vendor:product)\n\n0b05:195e";
+
+    // 1. A hostile Link header pointing to another host must never be followed: page 2 still goes to endpoints.api.
+    let (evil_addr, evil_seen) = serve(answers(&[(200, "[]")]));
+    let evil_link = format!("Link: <{evil_addr}/steal?page=2>; rel=\"next\"\r\n");
+    let (api_addr, api_seen) = serve(vec![
+        (200, evil_link, "[]".into()),
+        (200, String::new(), "[]".into()),
+        (201, String::new(), MADE.into()),
+    ]);
+    let vault = Arc::new(Vault::default());
+    signed_in_with(&vault);
+    let submitted = run(github(&api_addr, vault).submit_report("Device request: ASUS ROG Keris", body)).unwrap();
+    assert!(evil_seen.lock().unwrap().is_empty(), "submit_report followed Link header URL to another host");
+    let paths: Vec<String> = api_seen.lock().unwrap().iter().map(|s| s.path.clone()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/repos/hex-dump/perihub/issues?state=all&sort=created&direction=asc&per_page=100&page=1",
+            "/repos/hex-dump/perihub/issues?state=all&sort=created&direction=asc&per_page=100&page=2",
+            "/repos/hex-dump/perihub/issues",
+        ]
+    );
+    let json = serde_json::to_value(&submitted).unwrap();
+    let mut keys: Vec<String> = json.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(keys, ["commented", "number", "url"]);
+    no_secret_in("SubmittedReport", &json.to_string());
+
+    // 2. A 307 redirect on issue listing fails closed and never leaks credentials to the redirect target.
+    let (redir_target, redir_seen) = serve(answers(&[(200, "[]")]));
+    let (api_addr2, _) = serve(vec![(307, format!("Location: {redir_target}/stolen\r\n"), String::new())]);
+    let vault2 = Arc::new(Vault::default());
+    signed_in_with(&vault2);
+    let err = run(github(&api_addr2, vault2).submit_report("Device request: ASUS ROG Keris", body)).unwrap_err();
+    assert_eq!(err.code, "github");
+    assert!(redir_seen.lock().unwrap().is_empty(), "issue listing followed a redirect");
+
+    // 3. An error from issue listing that echoes secrets must redact them in both error and logs.
+    let echoed = format!(r#"{{"message":"Denied for {TOKEN} and {REFRESH}"}}"#);
+    let (api_addr3, _) = serve(answers(&[(403, &echoed)]));
+    let vault3 = Arc::new(Vault::default());
+    signed_in_with(&vault3);
+    let err = run(github(&api_addr3, vault3).submit_report("Device request: ASUS ROG Keris", body)).unwrap_err();
+    assert_eq!(err.code, "forbidden");
+    no_secret_in("list issues error", &format!("{err:?}"));
+    for line in logged() {
+        no_secret_in("a log line", &line);
+    }
+}
+
+#[test]
 fn the_pages_the_window_can_open_are_two_and_the_issues_are_numbers() {
     for page in ["https://evil.example/", "DEVICE", " device", "device/", "applications?x=1", "", "file:///etc/passwd"]
     {
@@ -417,26 +479,22 @@ fn the_window_cannot_reach_a_server_or_ask_the_system_for_more_than_its_commands
 
 #[test]
 fn the_commands_that_open_an_address_refuse_every_other() {
-    use crate::commands::{app_open_release_notes, app_open_support_link, app_open_test_form};
-    // The test forms: the two templates of PeriHub's repository over https, nothing else.
-    for url in [
-        "https://evil.example/",
-        "http://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml&title=x",
-        "https://github.com.evil.example/hex-dump/perihub/issues/new?template=01_test_report.yml&",
-        "https://github.com/hex-dump/perihub/issues/new?template=other.yml&",
-        "https://github.com/someone/else/issues/new?template=01_test_report.yml&",
-        "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml",
-        "file:///etc/passwd",
-        "calc.exe",
-        "",
-    ] {
-        assert!(app_open_test_form(url.to_string()).is_err(), "{url}");
+    use crate::commands::{app_open_release_notes, app_open_support_link};
+    // No exposed browser-form bypass command exists in the command table or handler list.
+    for (file, source) in [("commands.rs", include_str!("../commands.rs")), ("main.rs", include_str!("../main.rs"))] {
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        for forbidden in ["app_open_test_form", "TEST_FORM_URLS"] {
+            assert!(!code.contains(forbidden), "{file} still exposes {forbidden}");
+        }
     }
-    // The support links: exactly the ones in the list.
+    // The support links: exactly the ones in the list (never prefilled new-issue forms).
     for url in [
         "https://github.com/hex-dump/perihub/",
         "https://github.com/hex-dump/perihub?x=1",
         "https://github.com/hex-dump/perihub-evil",
+        "https://github.com/hex-dump/perihub/issues/new",
+        "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml&",
+        "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
         "https://discord.gg/ZPCj57N6VP/../x",
         "http://discord.gg/ZPCj57N6VP",
         "https://evil.example/",

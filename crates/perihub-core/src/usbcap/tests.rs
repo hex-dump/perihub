@@ -7,7 +7,7 @@ use super::Collector;
 use super::descriptors::{self, Inputs, Interface};
 use super::packet::{self, Kind};
 use super::pcap::{self, Frame, Link, PcapStream, UsbmonStream};
-use super::summary::{self, Step, Target, hex_short, summarize};
+use super::summary::{self, Quality, Step, StepSummary, Target, hex_short, summarize};
 
 const G502: &[u8] = include_bytes!("../../tests/fixtures/usbpcap-g502-hero.pcap");
 
@@ -504,4 +504,146 @@ fn a_string_descriptor_gives_its_text_only_when_it_is_a_serial_number_worth_hidi
     // Not a string descriptor, or cut short.
     assert_eq!(serial::from_string_descriptor(&[4, 2, 0x41, 0]), None);
     assert_eq!(serial::from_string_descriptor(&[2, 3]), None);
+}
+
+#[test]
+fn quality_covers_absent_empty_enumeration_partial_cut_and_valid() {
+    let t = 1_796_000_000_000_000i64;
+    let (device, config) = azar();
+    let keyboard_target = Target {
+        vendor_id: 0x320F,
+        product_id: 0x5075,
+        addresses: vec![(2, 6)],
+        usb_descriptors: Some([device.as_slice(), config.as_slice()].concat()),
+        ..Default::default()
+    };
+    let steps = [
+        Step { at_ms: (t + 5_000_000) / 1000, name: "Lighting".into() },
+        Step { at_ms: (t + 10_000_000) / 1000, name: "Put back".into() },
+    ];
+
+    // 1. Absent (target device not found).
+    let absent = summarize(
+        Link::UsbPcap,
+        &[],
+        &Target { vendor_id: 0x1234, product_id: 0x5678, ..Default::default() },
+        &steps,
+        "USBPcap",
+    );
+    assert!(!absent.found);
+    assert_eq!(absent.transfers, 0);
+    assert!(!absent.truncated);
+    assert_eq!(absent.quality, Quality::DeviceNotFound);
+
+    // 2. Empty (target found, only privacy-filtered key press, zero kept transfers).
+    let key_only = [usbpcap(t + 6_000_000, 1, 6, 0x81, 1, None, &[0, 0, 4, 0, 0, 0, 0, 0])];
+    let empty = summarize(Link::UsbPcap, &key_only, &keyboard_target, &steps, "USBPcap");
+    assert!(empty.found);
+    assert_eq!(empty.transfers, 0);
+    assert!(!empty.truncated);
+    assert_eq!(empty.quality, Quality::Empty);
+    assert_eq!(
+        empty.steps,
+        [
+            StepSummary { name: "Lighting".into(), transfers: 0, useful: 0 },
+            StepSummary { name: "Put back".into(), transfers: 0, useful: 0 },
+        ]
+    );
+
+    // 3. Enumeration + ordinary boot keyboard LED output only (no setting commands).
+    let set_led = [0x21, 0x09, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00];
+    let enum_frames: Vec<Frame> = [
+        control(t, 0, 6, GET_DEVICE, &device).to_vec(),
+        control(t + 100, 0, 6, GET_CONFIG, &config).to_vec(),
+        vec![
+            usbpcap(t + 6_000_000, 10, 6, 0x00, 2, Some(0), &[&set_led[..], &[0x02]].concat()),
+            usbpcap(t + 6_000_100, 10, 6, 0x00, 2, Some(3), &[]),
+        ],
+    ]
+    .concat();
+    let enum_only = summarize(Link::UsbPcap, &enum_frames, &keyboard_target, &steps, "USBPcap");
+    assert!(enum_only.found);
+    assert_eq!(enum_only.transfers, 3);
+    assert_eq!(enum_only.enumeration_transfers, 3);
+    assert_eq!(enum_only.useful_transfers, 0);
+    assert!(!enum_only.truncated);
+    assert_eq!(enum_only.quality, Quality::EnumerationOnly);
+
+    // 4a. Partial (not truncated): Example #361 — boot keyboard LED output + read-only GET_REPORT.
+    let get_report = [0xA1, 0x01, 0x01, 0x03, 0x01, 0x00, 0x08, 0x00];
+    let mut read_only_frames = enum_frames.clone();
+    read_only_frames.extend(control(t + 7_000_000, 11, 6, get_report, &[1, 2, 3, 4, 5, 6, 7, 8]));
+    let read_only = summarize(Link::UsbPcap, &read_only_frames, &keyboard_target, &steps, "USBPcap");
+    assert_eq!(read_only.quality, Quality::Partial);
+    assert!(!read_only.truncated);
+    assert_eq!(read_only.read_only_transfers, 1);
+    assert_eq!(read_only.useful_transfers, 0);
+
+    // 4b. Partial (not truncated): failed / unanswered SET_REPORT.
+    let set_cmd = [0x21, 0x09, 0x04, 0x02, 0x01, 0x00, 0x04, 0x00];
+    let mut completion = usbpcap(t + 6_000_100, 20, 6, 0x00, 2, Some(3), &[]);
+    completion.data[10..14].copy_from_slice(&0xC000_0001u32.to_le_bytes());
+    let failed_frames = vec![
+        usbpcap(t + 6_000_000, 20, 6, 0x00, 2, Some(0), &[&set_cmd[..], &[4, 2, 0, 1]].concat()),
+        completion,
+        // Unanswered control request (no completion).
+        usbpcap(t + 6_500_000, 21, 6, 0x00, 2, Some(0), &[&set_cmd[..], &[4, 2, 0, 2]].concat()),
+    ];
+    let failed = summarize(Link::UsbPcap, &failed_frames, &keyboard_target, &steps, "USBPcap");
+    assert_eq!(failed.quality, Quality::Partial);
+    assert!(!failed.truncated);
+    assert_eq!(failed.useful_transfers, 2);
+    assert_eq!(failed.useful_ok_transfers, 0);
+
+    // 4c. Partial (not truncated): useful SET_REPORT only before step 1.
+    let before_frames = vec![
+        usbpcap(t + 1_000_000, 30, 6, 0x00, 2, Some(0), &[&set_cmd[..], &[4, 2, 0, 1]].concat()),
+        usbpcap(t + 1_000_100, 30, 6, 0x00, 2, Some(3), &[]),
+    ];
+    let before_only = summarize(Link::UsbPcap, &before_frames, &keyboard_target, &steps, "USBPcap");
+    assert_eq!(before_only.quality, Quality::Partial);
+    assert!(!before_only.truncated);
+    assert_eq!(before_only.useful_ok_transfers, 1);
+    assert_eq!(before_only.useful_in_steps, 0);
+
+    // 5. Valid (Captured): real SET_REPORT during step 1, per-step counts recorded.
+    let valid_frames = vec![
+        usbpcap(t + 6_000_000, 40, 6, 0x00, 2, Some(0), &[&set_cmd[..], &[4, 2, 0, 1]].concat()),
+        usbpcap(t + 6_000_100, 40, 6, 0x00, 2, Some(3), &[]),
+    ];
+    let valid = summarize(Link::UsbPcap, &valid_frames, &keyboard_target, &steps, "USBPcap");
+    assert_eq!(valid.quality, Quality::Captured);
+    assert!(!valid.truncated);
+    assert_eq!(valid.useful_ok_transfers, 1);
+    assert_eq!(valid.useful_in_steps, 1);
+    assert_eq!(
+        valid.steps,
+        [
+            StepSummary { name: "Lighting".into(), transfers: 1, useful: 1 },
+            StepSummary { name: "Put back".into(), transfers: 0, useful: 0 },
+        ]
+    );
+
+    // 6. Cut (MAX_TEXT truncation): downgraded to Partial with truncated = true.
+    let (link, g502_frames) = g502();
+    let mut many = Vec::new();
+    for k in 0..400 {
+        for f in &g502_frames {
+            many.push(Frame { time_us: f.time_us + k * 10_000_000, data: f.data.clone() });
+        }
+    }
+    for (k, f) in many.iter_mut().enumerate() {
+        if let Some(p) = packet::parse(link, f)
+            && p.setup.is_some_and(|s| s[1] == 9)
+        {
+            let at = f.data.len() - 1;
+            f.data[at] = k as u8;
+        }
+    }
+    let many_steps: Vec<Step> = (0..400)
+        .map(|k| Step { at_ms: (g502_frames[0].time_us + k * 10_000_000) / 1000, name: format!("step {k}") })
+        .collect();
+    let cut = summarize(link, &many, &described(), &many_steps, "USBPcap");
+    assert!(cut.truncated);
+    assert_eq!(cut.quality, Quality::Partial);
 }

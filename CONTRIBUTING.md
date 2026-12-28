@@ -5,10 +5,9 @@ contributions are the ones that need a real device, which the maintainer does no
 
 ## Ways to help
 
-- **Test your device.** On its page in PeriHub, **Open test form** fills in a test report. A report
-  only reads the device, and one report moves the device up a level for everyone who has it.
-- **Ask for a device.** A [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml)
-  with the model, the USB ID, and everything the official software can change on it, not only what you use.
+- **Test a device or request a new one.** Use [Test my device or Send a report](README.md#help-test-your-device).
+  Review the details and sign in with GitHub to submit. PeriHub looks for a matching device issue
+  before creating one. Another owner's report can help verify an existing request.
 - **Ideas and suggestions.** Share them in [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas),
   where others can vote and add to them. Questions go in [Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **Bugs.** A [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) with your system,
@@ -41,6 +40,18 @@ contributions are the ones that need a real device, which the maintainer does no
 - **Dependencies** must have one of the licenses in `deny.toml`: CI checks every one.
 
 ## New devices
+
+Run `python3 tools/device_queue.py` from an up-to-date checkout with GitHub CLI signed in.
+It reads open and closed issues, comments, open PR heads and automatic test branches. Use `--json` for structured output.
+Run `python3 tools/device_queue.py --include-tests` to see test reports alongside requests.
+Test rows never generate an Auto-add command. Check earlier reports, including closed issues
+and comments, before asking for another capture. A retail name can span several connections
+and a receiver can serve several models. Verify the firmware and transport for each claim.
+The queue links matching reports and maintainer references. Treat ambiguous USB matches as leads only. Check the model and revision first. Different products can share an ID.
+Check the issue replies and look for manual branches before acting. The queue checks the original
+description against your local catalogue, so a newer report in a comment can change the next step.
+For eligible IDs it prints the Auto-add command once per ID. Running that command separately
+starts the existing workflow to build and check a test branch and open a PR. Review CI before merging.
 
 The same rules hold for mice and keyboards, and for the maintainer's own additions, from now on:
 

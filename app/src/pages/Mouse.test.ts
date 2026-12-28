@@ -12,7 +12,9 @@ const api = vi.hoisted(() => ({
   setActiveProfile: vi.fn(),
   setProfileEnabled: vi.fn(),
   appSettings: vi.fn(),
-  openTestForm: vi.fn(),
+  writeLog: vi.fn(),
+  githubStatus: vi.fn(),
+  githubSubmitReport: vi.fn(),
   mouseBackups: vi.fn(),
   restoreMouseBackup: vi.fn(),
   keepChanges: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.5.2" }));
 
 import type { LedZone, MouseInfo, MouseState, ProfileSettings } from "../lib/api";
+import { resetGithubSendForTest } from "../components/GithubSend.svelte";
 import { acceptNoWarranty } from "../lib/noWarranty";
 import Mouse from "./Mouse.svelte";
 
@@ -108,6 +111,7 @@ async function changeFirstLevel(value: number) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  resetGithubSendForTest();
   api.mouseState.mockImplementation(async () => state());
   api.mouseLive.mockImplementation(async () => ({ active_profile: 1, active_dpi_index: 0, current_dpi: 800, battery: null }));
   api.previewDpi.mockResolvedValue(undefined);
@@ -115,6 +119,9 @@ beforeEach(() => {
   api.saveProfile.mockImplementation(async () => state());
   api.setActiveProfile.mockImplementation(async () => ({ ...state(), active_profile: 2 }));
   api.appSettings.mockResolvedValue({ system: "linux x86_64" });
+  api.writeLog.mockResolvedValue([]);
+  api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+  api.githubSubmitReport.mockResolvedValue({ number: 42, url: "https://github.com/hex-dump/perihub/issues/42", commented: false });
   api.keepChanges.mockResolvedValue(true);
   api.undoLastWrite.mockImplementation(async () => ({ state: state(), profiles: [1], macros: false, directory: false }));
 });
@@ -349,7 +356,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     });
     await wait(0);
     expect(screen.getByText(/nothing paired with it has answered/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   // Issue #379: the error, one report (the mouse's, not the receiver's), and no "nothing has answered".
@@ -362,15 +369,20 @@ describe("a device on a receiver that PeriHub does not support", () => {
       step: "reading the profile list", request: "0x8100 function 5", transcript: "", message: error,
     };
     api.appSettings.mockResolvedValue({ system: "windows x86_64" });
-    api.openTestForm.mockResolvedValue(undefined);
     render(Mouse, { props: { info: null, error, asleep: null, receivers: [lightspeed], unopened: [mouse] } });
     await wait(0);
     expect(screen.getByRole("alert").textContent).toBe(error);
     expect(screen.getByText(/recognized your G Pro X Superlight but could not open it/)).toBeTruthy();
     expect(screen.queryByText(/LIGHTSPEED receiver/)).toBeNull();
-    await fireEvent.click(screen.getByRole("button", { name: "Open test form" }));
-    const url = new URL(api.openTestForm.mock.calls[0][0]);
-    expect(url.searchParams.get("report")).toContain("Mouse: G Pro X Superlight (not opened)");
+    await fireEvent.click(screen.getByRole("button", { name: "Send test report" }));
+    await wait(0);
+    expect(document.body.textContent).toContain("Mouse: G Pro X Superlight (not opened)");
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await wait(0);
+    expect(api.githubSubmitReport).toHaveBeenCalledWith(
+      expect.stringContaining("G Pro X Superlight"),
+      expect.stringContaining("Mouse: G Pro X Superlight (not opened)"),
+    );
   });
 
   // Issue #4: a G502 on a POWERPLAY receiver, and PeriHub showed nothing at all.
@@ -386,7 +398,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info: null, error: null, asleep: null, receivers: [lightspeed] } });
     await wait(0);
     expect(screen.getByText(/PeriHub sees your LIGHTSPEED receiver, but nothing paired with it has answered/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   it("does not say nothing answered when a mouse answered but could not be opened", async () => {
@@ -396,7 +408,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     await wait(0);
     expect(screen.getByText(error)).toBeTruthy();
     expect(screen.queryByText(/nothing paired with it has answered/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   it("only says the mouse is asleep when it is", async () => {
@@ -404,7 +416,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info: null, error: null, asleep: "G903 HERO", receivers: [lightspeed] } });
     await wait(0);
     expect(screen.getByText(/The G903 HERO is turned off or asleep/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open test form" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test report" })).toBeNull();
   });
 
   it("is not shown while a supported mouse is open", async () => {

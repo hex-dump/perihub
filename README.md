@@ -5,38 +5,21 @@
 <h1 align="center">PeriHub</h1>
 
 <p align="center">
-  <b>One app for gaming mice and keyboards across brands, instead of G HUB, GG, iCUE and Synapse.</b><br>
-  Free and open source, for <b>Windows and Linux</b>. No account required, no telemetry.
+  <b>One app for your gaming mouse and keyboard, even across brands.</b><br>
+  Free and open source for Windows and Linux. No account or telemetry.
 </p>
 
 <p align="center">
   <a href="https://github.com/hex-dump/perihub/releases/latest"><img src="https://img.shields.io/github/v/release/hex-dump/perihub?label=release" alt="Release"></a>
-  <a href="https://github.com/hex-dump/perihub/releases"><img src="https://img.shields.io/github/downloads/hex-dump/perihub/total?label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/hex-dump/perihub/releases"><img src="https://img.shields.io/github/downloads/hex-dump/perihub/latest/total?label=latest%20downloads" alt="Latest release downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-informational" alt="Windows and Linux">
   <a href="https://github.com/hex-dump/perihub/actions/workflows/ci.yml"><img src="https://github.com/hex-dump/perihub/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/hex-dump/perihub" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <b>⬇️ Download:</b>
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a> ·
-  <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.deb">.deb</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub-0.19.0-1.x86_64.rpm">.rpm</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x86_64.flatpak">Flatpak</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.AppImage">AppImage</a> ·
-  <a href="#linux">Arch</a> ·
-  <a href="https://github.com/hex-dump/perihub/releases/latest">all files</a>
-</p>
-
-<p align="center">
-  <a href="https://perihub.eu/">🌐 Website</a> ·
-  <a href="docs/devices.md">🖱️ Devices</a> ·
-  <a href="https://perihub.eu/tools.html">🧰 Browser tools</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">💡 Ideas</a> ·
-  <a href="https://github.com/hex-dump/perihub/discussions">💬 Discussions</a> ·
-  <a href="https://discord.gg/ZPCj57N6VP">🗨️ Discord</a> ·
-  <a href="https://perihub.eu/press.html">📰 Press kit</a>
+  <b><a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x64-setup.exe">Windows installer</a></b> · <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> · <a href="#linux">Linux packages</a><br>
+  <a href="https://perihub.eu/#devices">Check your model</a> · <a href="#help-test-your-device">Request support or send a test</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
@@ -97,13 +80,11 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 ## Help test your device
 
-Three ways to help: [test a device you own](https://perihub.eu/help-test.html), [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) or [ask for a missing model](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). Please [search the existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) first: your model may already have one.
+**Missing model?** Open **Test my device**, select the device and follow the steps. If you see **Send a report** instead, choose your device there. To identify it, unplug it, wait for it to disappear and reconnect it. If the USB name is generic, enter the brand and model from the label or box. Include the official software if you know it. A USB recording of one setting change can help us identify the command we need. [How to record it](docs/captures.md).
 
-If you own a device marked 🧪 or 👁:
+**Already listed?** Quit the vendor app, open **Test my device** and select the model. PeriHub reads the device automatically. You can go straight to **Review and send** or open the optional checks to compare readings with your settings. Choose **Not sure** or leave a question unanswered if you cannot verify it. The save test and USB recording are optional.
 
-1. Install PeriHub and quit the official app (G HUB, Logitech Gaming Software, GG, iCUE, Synapse).
-2. Open **Test my device** in the sidebar and follow the steps, or press **Open test form** on the device's page. It opens a report on GitHub with what PeriHub read already filled in: no key presses, apps or log lines.
-3. Check that what PeriHub shows matches your device, and send it. You need a free GitHub account.
+Review the report and choose **Send to GitHub**. Sign in with GitHub to post publicly. PeriHub checks [existing issues](https://github.com/hex-dump/perihub/issues) and adds a comment to the matching device issue, even when someone else opened it. It opens a new issue for a new model. For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 
 The models that need a test, each with its own page, are on [Wanted: testers](https://perihub.eu/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
 
@@ -181,7 +162,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? [Request the device from PeriHub](#help-test-your-device). The app collects the technical details for you. With no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -377,6 +358,8 @@ These keyboards (`1038:1610`, `1612`, `1618`, `161c`) are supported from facts f
 </details>
 
 ## Download and install
+
+<a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.deb">.deb</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub-0.19.0-1.x86_64.rpm">.rpm</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_x86_64.flatpak">Flatpak</a> · <a href="https://github.com/hex-dump/perihub/releases/download/v0.19.0/PeriHub_0.19.0_amd64.AppImage">AppImage</a> · <a href="#linux">Arch</a> · <a href="https://github.com/hex-dump/perihub/releases/latest">All release files</a>
 
 Get the file for your system from the [releases page](https://github.com/hex-dump/perihub/releases/latest).
 
@@ -576,16 +559,17 @@ The interface is in English. More languages are planned.
 
 ## Help and contributing
 
+<a href="https://perihub.eu/">Website</a> · <a href="docs/devices.md">Devices</a> · <a href="https://perihub.eu/tools.html">Browser tools</a> · <a href="https://github.com/hex-dump/perihub/discussions/categories/ideas">Ideas</a> · <a href="https://github.com/hex-dump/perihub/discussions">Discussions</a> · <a href="https://discord.gg/ZPCj57N6VP">Discord</a> · <a href="https://perihub.eu/press.html">Press kit</a>
+
 - **Ideas and suggestions**: [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas), where others can vote for them and add to them.
 - **Questions**: [Discussions → Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **Bugs**: a [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) with your system, the device, what PeriHub showed and the log file.
-- **Test reports**: **Open test form** on the device's page in the app, or the [test report form](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml).
-- **New devices**: a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml) with the model and USB ID.
+- **Test reports and new devices** — [Send a report from PeriHub](#help-test-your-device) with your GitHub account.
 - **Code**: the rules are in [CONTRIBUTING.md](CONTRIBUTING.md); how to build, test and find your way around the code is in [docs/development.md](docs/development.md).
 
 ### Support the project
 
-I use Claude Code to develop PeriHub. My subscription costs €23 a month. If PeriHub helped you, you can [contribute once or monthly from €1](https://buymeacoffee.com/hexdump1) toward that renewal. Every feature stays free. You can also help by [testing a device you own](https://perihub.eu/help-test.html).
+If PeriHub helps you, you can [support my work](https://buymeacoffee.com/hexdump1) or [test a device you own](https://perihub.eu/help-test.html). Every feature stays free.
 
 ### Thank you
 

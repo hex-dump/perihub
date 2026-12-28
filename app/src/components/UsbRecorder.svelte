@@ -3,8 +3,24 @@
   // the user changes one setting at a time, and gives the text for the device request
   // (perihub_core::usbcap, docs/captures.md). It never sends anything: the user sends the request.
   import { onDestroy, onMount } from "svelte";
-  import { api, errorText, type ReportDevice, type UsbRecorderInfo, type UsbRecordProgress } from "../lib/api";
-  import { capabilities, recordingSteps, stepName } from "../lib/usbRecording";
+  import {
+    api,
+    errorText,
+    type ReportDevice,
+    type UsbRecorderInfo,
+    type UsbRecordProgress,
+    type UsbRecordQuality,
+    type UsbRecordSummary,
+  } from "../lib/api";
+  import {
+    autoIncludesRecording,
+    capabilities,
+    isDiagnosticQuality,
+    partialReason,
+    recordingSteps,
+    stepName,
+    type PartialReason,
+  } from "../lib/usbRecording";
   import { t } from "../lib/i18n/index.svelte";
 
   interface Props {
@@ -36,11 +52,46 @@
   let status = $state("");
   let cleanup = $state<string[]>([]);
   let result = $state<string | null>(null);
+  let summary = $state<UsbRecordSummary | null>(null);
+  let included = $state(false);
   let error = $state<string | null>(null);
 
   const planned = $derived(recordingSteps(picked, other));
   const busy = $derived(phase === "starting" || phase === "recording" || phase === "finishing");
+  const quality = $derived<UsbRecordQuality>(summary?.quality ?? "partial");
+  const isDiagnostic = $derived(isDiagnosticQuality(quality));
+  const isPartial = $derived(quality === "partial");
+  const reason = $derived<PartialReason>(summary ? partialReason(summary) : "review");
   $effect(() => onbusy?.(busy));
+
+  function partialMessage(r: PartialReason): string {
+    if (r === "truncated") return t("settings.usb.quality.partialCut");
+    if (r === "read_only") return t("settings.usb.quality.partialReadOnly");
+    if (r === "failed_only") return t("settings.usb.quality.partialFailed");
+    if (r === "before_steps") return t("settings.usb.quality.partialBeforeSteps");
+    return t("settings.usb.quality.partialReview");
+  }
+
+  function diagnosticMessage(q: UsbRecordQuality): string {
+    if (q === "device_not_found") return t("settings.usb.quality.deviceNotFound");
+    if (q === "empty") return t("settings.usb.quality.empty");
+    return t("settings.usb.quality.enumerationOnly");
+  }
+
+  function includeResult() {
+    if (result === null) return;
+    included = true;
+    onrecorded(result);
+  }
+
+  function retry() {
+    phase = "setup";
+    result = null;
+    summary = null;
+    included = false;
+    error = null;
+    cleanup = [];
+  }
 
   function toggle(id: string, on: boolean) {
     picked = on ? [...picked, id] : picked.filter((p) => p !== id);
@@ -59,8 +110,14 @@
       status = "";
     } else if (p.state === "done") {
       result = p.text;
+      summary = p.summary ?? null;
       phase = "done";
-      onrecorded(p.text);
+      if (autoIncludesRecording(p.summary)) {
+        included = true;
+        onrecorded(p.text);
+      } else {
+        included = false;
+      }
     } else if (p.state === "cancelled") phase = "cancelled";
     else if (p.state === "failed") {
       error = p.text;
@@ -82,6 +139,8 @@
     steps = planned;
     cleanup = [];
     result = null;
+    summary = null;
+    included = false;
     error = null;
     status = info.windows ? t("settings.usb.waitAdmin") : t("settings.usb.waitPassword");
     phase = "starting";
@@ -205,11 +264,53 @@
     <p class="loading">{status}</p>
     {#if phase === "starting"}<button class="ghost self-start" onclick={cancel}>{t("settings.common.cancel")}</button>{/if}
   {:else if phase === "done"}
-    <div class="notice ok">{t("settings.usb.done.a")}<b>{nextButton ?? t("settings.usb.nextButton")}</b>{t("settings.usb.done.b", { action: nextAction ?? t("settings.usb.nextAction") })}</div>
-    <details>
+    {#if quality === "captured"}
+      <div class="notice ok">
+        {t("settings.usb.done.a")}<b>{nextButton ?? t("settings.usb.nextButton")}</b>{t("settings.usb.done.b", { action: nextAction ?? t("settings.usb.nextAction") })}
+        {t("settings.usb.quality.captured")}
+      </div>
+    {:else if isPartial && included}
+      <div class="notice ok">
+        {t("settings.usb.done.a")}<b>{nextButton ?? t("settings.usb.nextButton")}</b>{t("settings.usb.done.b", { action: nextAction ?? t("settings.usb.nextAction") })}
+      </div>
+    {:else if isPartial}
+      <div class="notice warn" role="status">{partialMessage(reason)}</div>
+    {:else if included}
+      <div class="notice info">
+        {t("settings.usb.includedDiagnostic.a")}<b>{nextButton ?? t("settings.usb.nextButton")}</b>{t("settings.usb.done.b", { action: nextAction ?? t("settings.usb.nextAction") })}
+      </div>
+    {:else}
+      <div class="notice warn" role="status">
+        {diagnosticMessage(quality)}{#if summary?.truncated} {t("settings.usb.alsoCut")}{/if}
+      </div>
+    {/if}
+
+    {#if summary?.found}
+      <p class="small muted">
+        {t("settings.usb.stats", { transfers: summary.transfers, useful: summary.useful_ok_transfers })}
+      </p>
+      {#if summary.steps.length > 0}
+        <ul class="small step-counts">
+          {#each summary.steps as s, i (i)}
+            <li>{t("settings.usb.stepCount", { name: s.name, transfers: s.transfers, useful: s.useful })}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+
+    <details open={isPartial && !included}>
       <summary class="small">{t("settings.usb.see")}</summary>
       <pre class="term recording">{result}</pre>
     </details>
+
+    {#if !included && (isPartial || isDiagnostic)}
+      <div class="row wrap">
+        <button onclick={retry}>{t("settings.usb.again")}</button>
+        <button class="ghost" onclick={includeResult}>
+          {isPartial ? t("settings.usb.includePartial") : t("settings.usb.includeDiagnostic")}
+        </button>
+      </div>
+    {/if}
   {:else if phase === "cancelled"}
     <div class="notice info">{t("settings.usb.cancelled")}</div>
   {:else if phase === "failed"}
@@ -225,8 +326,8 @@
     </div>
   {/each}
 
-  {#if phase === "done" || phase === "failed" || phase === "cancelled"}
-    <button class="ghost self-start" onclick={() => (phase = "setup")}>{t("settings.usb.again")}</button>
+  {#if (phase === "done" && included) || phase === "failed" || phase === "cancelled"}
+    <button class="ghost self-start" onclick={retry}>{t("settings.usb.again")}</button>
   {/if}
 </div>
 

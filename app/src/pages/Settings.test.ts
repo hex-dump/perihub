@@ -5,7 +5,6 @@ const api = vi.hoisted(() => ({
   appSettings: vi.fn(),
   setAppSettings: vi.fn(),
   openLogFolder: vi.fn(),
-  openTestForm: vi.fn(),
   quit: vi.fn(),
   checkUpdate: vi.fn(),
   updateAvailable: vi.fn(),

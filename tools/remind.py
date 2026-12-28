@@ -13,7 +13,8 @@ something (a question or a request, see asks() in notify.py: a note that asks no
   - 14 days after the question, and at least 7 days after that reminder, it is closed as "not planned" with
     the label "no answer" and a comment saying that any reply opens it again (waiting.yml reopens it when its
     author comments).
-Only where closing is surely right (closable()), else it gets the reminder at most and is never closed:
+Only where closing is surely right (closable()), else it gets the reminder at most and is never closed; issues
+labelled "needs maintainer" are skipped altogether (neither reminded nor closed):
   - opened by someone else than the maintainer, open, not locked, not a pull request;
   - it has the label "waiting for reporter" (the maintainer's question put it on, and an answer takes it off);
   - every label is one of SAFE_LABELS (device request, test report, needs captures, mouse, brand: X...):
@@ -41,6 +42,7 @@ REPO = "hex-dump/perihub"
 MAINTAINER = "hex-dump"
 LABELS = ("device request", "test report")
 WAITING = "waiting for reporter"
+NEEDS_MAINTAINER = "needs maintainer"
 NO_ANSWER = "no answer"
 # Issues with any of these labels, or with none, are reminded.
 LOOKED_AT = {*LABELS, WAITING}
@@ -101,6 +103,8 @@ def decide(issue: dict, comments: list[dict], now: datetime, linked: set[int]) -
     """"remind", "close" or None for an issue and its comments, oldest first."""
     names = {label["name"] for label in issue["labels"]}
     if "pull_request" in issue or issue["state"] != "open" or issue["user"]["login"] == MAINTAINER:
+        return None
+    if NEEDS_MAINTAINER in names:
         return None
     if names and not names & LOOKED_AT:
         return None
