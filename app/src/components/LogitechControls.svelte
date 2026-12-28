@@ -58,7 +58,8 @@
   /** F1–F12 give the standard F keys without Fn: the opposite of the device's "media first" bit. */
   let standardF = $state<boolean | null>(null);
 
-  $effect(() => {
+  // Before the controls are drawn: a bound checkbox turns a null into false, and the device's value would never show.
+  $effect.pre(() => {
     const s = controls.smartshift;
     if (s && freeSpin === null) {
       freeSpin = s.free_spin;
@@ -81,6 +82,12 @@
   /** The change waiting for the "No warranty" box. */
   let pending = $state<(() => void) | null>(null);
   let understood = $state(false);
+
+  /** The question and the result are under the buttons, out of sight when a keyboard lists many. */
+  let answer = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (pending || error || message) answer?.scrollIntoView?.({ block: "nearest" });
+  });
 
   async function run(label: string, task: () => Promise<void>, done: string) {
     busy = label;
@@ -341,6 +348,7 @@
       <button disabled={!!busy || readOnly.on} onclick={reset}>{t("devices.mx.backToOwn")}</button>
     </div>
   {/if}
+  <div bind:this={answer}>
   {#if busy}
     <p class="muted small" role="status">{busy}</p>
   {:else if message}
@@ -363,6 +371,7 @@
     </div>
   {/if}
   {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+  </div>
 </section>
 
 <style>

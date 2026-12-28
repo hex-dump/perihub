@@ -767,6 +767,16 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     expect(api.logitechSetControl).toHaveBeenLastCalledWith(0xc548, 1, { kind: "fn_swap", media_first: false });
   });
 
+  it("shows a keyboard's settings as the keyboard has them", async () => {
+    const keyboard = { ...mx, name: "Alto Keys K98M", kind: 0, dpi: null };
+    live = {
+      ...live, dpi: null, actions_changeable: false, fn_keys_only: true,
+      controls: { ...controls(), fn_swap: { media_first: false, feature: 0x40a3, host: 0 } },
+    };
+    await open({ device: keyboard, receiver: { ...receiver, unsupported: [keyboard] } });
+    expect((screen.getByRole("checkbox", { name: "Use F1–F12 as standard function keys" }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it("explains per-app actions before confirmation and shows a failed save", async () => {
     // A different warranty key so an earlier test cannot accept this prompt.
     const mouse = { ...mx, name: "MX rule test" };

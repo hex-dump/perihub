@@ -14,6 +14,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### Fixed
 - The Sniper, Forward, DPI, profile and tilt buttons of the G502 X LIGHTSPEED have the right names: it keeps its buttons in another order than the G502 HERO.
+- **The wheels, buttons and F keys of a Logitech device behind a receiver: the checkboxes now start as the device is set** ([#583](https://github.com/hex-dump/perihub/issues/583)): they could start unticked, such as **Use F1–F12 as standard function keys** on a keyboard whose F keys were already standard. The **No warranty** question and errors, which were below a long list of buttons, are now scrolled into view.
 
 ## 0.19.0 — 2026-12-27
 
