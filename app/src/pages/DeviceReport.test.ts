@@ -5,11 +5,14 @@ const api = vi.hoisted(() => ({
   devicesForReport: vi.fn(),
   appSettings: vi.fn(),
   usbRecordInfo: vi.fn(),
+  usbRecordStart: vi.fn(),
+  usbRecordStop: vi.fn(),
+  usbRecordCancel: vi.fn(),
+  onUsbRecord: vi.fn(),
   openTestForm: vi.fn(),
   saveReportFile: vi.fn(),
   githubStatus: vi.fn(),
-  githubCreateIssue: vi.fn(),
-  githubCreateComment: vi.fn(),
+  githubSubmitReport: vi.fn(),
   githubSignInStart: vi.fn(),
   githubSignInWait: vi.fn(),
   githubSignInCancel: vi.fn(),
@@ -53,9 +56,16 @@ beforeEach(() => {
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   api.appSettings.mockResolvedValue({ system: "windows x86_64", build: null });
   api.usbRecordInfo.mockRejectedValue(new Error("no recorder"));
+  api.usbRecordStart.mockResolvedValue(undefined);
+  api.usbRecordStop.mockResolvedValue(undefined);
+  api.usbRecordCancel.mockResolvedValue(undefined);
+  api.onUsbRecord.mockResolvedValue(() => {});
   api.openTestForm.mockResolvedValue(undefined);
-  // A build without the GitHub App: only the form, as before.
-  api.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
+  api.saveReportFile.mockResolvedValue("/tmp/perihub-report.txt");
+  api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+  api.githubSubmitReport.mockResolvedValue({ number: 400, url: "https://github.com/hex-dump/perihub/issues/400", commented: false });
+  api.githubSignInCancel.mockResolvedValue(undefined);
+  api.githubOpenIssue.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -68,13 +78,12 @@ async function show(devices: ReportDevice[]) {
 const requestButtons = () => screen.queryAllByRole("button", { name: "Request support" });
 
 describe("Send a report, with the request filter", () => {
-  it("turns away a sound card with the reason, and offers no request for it", async () => {
+  it("turns away a sound card with the reason, and offers no request or blank form for it", async () => {
     await show([audio]);
     expect(screen.getByText("GAMDIAS USB Audio Device")).toBeTruthy();
     expect(document.body.textContent).toContain("PeriHub supports mice, keyboards and their receivers.");
     expect(requestButtons()).toHaveLength(0);
-    // The empty request (for a device that is not listed) is not for the card: it stays as it was.
-    expect(screen.getByRole("button", { name: "Open an empty request" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open an empty request" })).toBeNull();
   });
 
   it("does not list a headset at all", async () => {
@@ -99,7 +108,7 @@ describe("Send a report, with the request filter", () => {
     expect(api.openTestForm).not.toHaveBeenCalled();
   });
 
-  it("opens the request of a plain mouse once the user names the program, with it in the form", async () => {
+  it("opens the in-app request of a plain mouse once the user names the program, with it in the draft", async () => {
     await show([plain]);
     await fireEvent.click(screen.getByRole("button", { name: "I'm sure its software changes settings" }));
     const allow = screen.getByRole("button", { name: "Allow the request" }) as HTMLButtonElement;
@@ -111,16 +120,18 @@ describe("Send a report, with the request filter", () => {
     expect(document.body.textContent).toContain("The request will say that Logitech G HUB changes its settings.");
     expect(requestButtons()).toHaveLength(1);
     await fireEvent.click(requestButtons()[0]);
-    await settle();
-    expect(api.openTestForm).toHaveBeenCalledTimes(1);
-    const url = new URL(api.openTestForm.mock.calls[0][0]);
-    expect(url.searchParams.get("template")).toBe("device_request.yml");
-    expect(url.searchParams.get("usb-id")).toBe("046d:c077");
-    expect(url.searchParams.get("features")).toBe("Official software: Logitech G HUB");
-    const block = /<!-- perihub:report\n(.+)\n-->/.exec(url.searchParams.get("details")!);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send to GitHub" })).toBeTruthy());
+    expect(api.openTestForm).not.toHaveBeenCalled();
+    const shown = document.querySelector("pre")!.textContent!;
+    expect(shown).toContain("### USB ID (vendor:product)\n\n046d:c077");
+    expect(shown).toContain("Official software: Logitech G HUB");
+    const block = /<!-- perihub:report\n(.+)\n-->/.exec(shown);
     expect(JSON.parse(block![1])).toMatchObject({
       form: "request", usb: "046d:c077", answers: { software_changes_settings: "yes" }, software: "Logitech G HUB",
     });
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await waitFor(() => expect(api.githubSubmitReport).toHaveBeenCalledWith("Device request: Logitech USB Optical Mouse", shown));
+    expect(api.openTestForm).not.toHaveBeenCalled();
   });
 });
 
@@ -142,8 +153,9 @@ function sendable() {
   api.usbRecordInfo.mockRejectedValue("no recorder");
   api.appSettings.mockResolvedValue({ system: "linux x86_64", build: null, config_dir: "/home/ann/.config/perihub", log_dir: "/home/ann/.local/state/perihub" });
   api.openTestForm.mockResolvedValue(undefined);
+  api.saveReportFile.mockResolvedValue("/tmp/perihub-report-0c45-8006.txt");
   api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
-  api.githubCreateIssue.mockResolvedValue({ number: 400, url: "https://github.com/hex-dump/perihub/issues/400" });
+  api.githubSubmitReport.mockResolvedValue({ number: 400, url: "https://github.com/hex-dump/perihub/issues/400", commented: false });
   api.githubSignInCancel.mockResolvedValue(undefined);
   api.githubOpenIssue.mockResolvedValue(undefined);
 }
@@ -153,12 +165,14 @@ const request = () => screen.getByRole("button", { name: "Request support" });
 describe("Send a report for your device", () => {
   beforeEach(sendable);
 
-  it("shows the whole request, then sends it to GitHub, the form staying as the second choice", async () => {
+  it("shows the whole request and sends it to GitHub with no browser form fallback", async () => {
     render(DeviceReport, { props: { alone: false, shown: [] } });
     await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(request());
     await waitFor(() => expect(screen.getByRole("button", { name: "Send to GitHub" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open the form" })).toBeNull();
     const shown = document.querySelector("pre")!.textContent!;
     expect(shown).toContain("### What PeriHub saw");
     expect(shown).toContain("Raw descriptors (hex):");
@@ -168,8 +182,8 @@ describe("Send a report for your device", () => {
     expect(shown).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"request","usb":"0c45:8006".*\n-->$/);
     expect(shown.split("perihub:report")).toHaveLength(2);
     await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
-    await waitFor(() => expect(api.githubCreateIssue).toHaveBeenCalled());
-    const [title, body] = api.githubCreateIssue.mock.calls[0] as [string, string];
+    await waitFor(() => expect(api.githubSubmitReport).toHaveBeenCalled());
+    const [title, body] = api.githubSubmitReport.mock.calls[0] as [string, string];
     expect(title).toBe("Device request: Ajazz AK820");
     expect(body).toBe(shown);
     expect(api.openTestForm).not.toHaveBeenCalled();
@@ -183,20 +197,30 @@ describe("Send a report for your device", () => {
     expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
     await fireEvent.click(open);
     expect(api.githubOpenIssue).toHaveBeenCalledWith(400);
-    expect(api.githubCreateIssue).toHaveBeenCalledTimes(1);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the form instead when asked for a different device", async () => {
-    api.devicesForReport.mockResolvedValue([{ ...keyboard, product_id: 0x8007 }]);
+  it("copies and saves the exact same redacted draft for diagnostics and oversize reports without browser fallback", async () => {
+    const huge = {
+      ...keyboard,
+      descriptors: [{ interface: 0, hex: "ab".repeat(34000), collections: null }],
+    } as unknown as ReportDevice;
+    api.devicesForReport.mockResolvedValue([huge]);
     render(DeviceReport, { props: { alone: false, shown: [] } });
     await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
+    await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "/home/ann/Ajazz" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
-    await fireEvent.click(request());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open the form instead" })).toBeTruthy());
-    await fireEvent.click(screen.getByRole("button", { name: "Open the form instead" }));
-    await waitFor(() => expect(api.openTestForm).toHaveBeenCalled());
-    expect(api.openTestForm.mock.calls[0][0]).toContain("template=device_request.yml");
-    expect(api.githubCreateIssue).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Copy report" }));
+    await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledTimes(1));
+    const copiedText = clipboard.writeText.mock.calls[0][0] as string;
+    expect(copiedText).toContain("### Device model\n\nAjazz AK820");
+    expect(copiedText).toContain("Official software: /home/[user]/Ajazz");
+    expect(copiedText).not.toContain("/home/ann");
+    expect(copiedText).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"request","usb":"0c45:8006".*\n-->$/);
+    await fireEvent.click(screen.getByRole("button", { name: "Save to file" }));
+    await waitFor(() => expect(api.saveReportFile).toHaveBeenCalledWith(copiedText, "perihub-report-0c45-8006"));
+    expect(document.body.textContent).toContain("Saved: /tmp/perihub-report-0c45-8006.txt");
+    expect(api.openTestForm).not.toHaveBeenCalled();
   });
 
   it("shows exact model and official software fields for generic USB names and puts them in the request", async () => {
@@ -214,23 +238,47 @@ describe("Send a report for your device", () => {
     const shown = document.querySelector("pre")!.textContent!;
     expect(shown).toContain("### Device model\n\nAjazz AK820");
     expect(shown).toContain("Device: SONiX USB Keyboard");
+    expect(shown).toContain('"name":"Ajazz AK820"');
     expect(shown).toContain("Official software: Ajazz Driver");
     expect(shown).toContain('"software":"Ajazz Driver"');
     await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
-    await waitFor(() => expect(api.githubCreateIssue).toHaveBeenCalled());
-    const [title] = api.githubCreateIssue.mock.calls[0] as [string, string];
+    await waitFor(() => expect(api.githubSubmitReport).toHaveBeenCalled());
+    const [title] = api.githubSubmitReport.mock.calls[0] as [string, string];
     expect(title).toBe("Device request: Ajazz AK820");
   });
 
-  it("opens the form at once in a build without the GitHub App, as before", async () => {
-    api.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
+  it("blocks Request support only while recording is active, allows sending after done, and clears stale recording on retry", async () => {
+    let listener: (p: unknown) => void = () => { throw new Error("Missing recorder listener"); };
+    api.devicesForReport.mockResolvedValue([vendor]);
+    api.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
+    api.onUsbRecord.mockImplementation(async (cb: (p: unknown) => void) => {
+      listener = cb;
+      return () => {};
+    });
     render(DeviceReport, { props: { alone: false, shown: [] } });
-    await fireEvent.input(await screen.findByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Ajazz AK820" } });
     await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
-    await new Promise((r) => setTimeout(r, 0));
+    await fireEvent.click(screen.getByRole("button", { name: "Record the official software" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Record the official software" })).toBeTruthy());
+    // Setup phase is not busy: Request support stays enabled.
+    expect((request() as HTMLButtonElement).disabled).toBe(false);
+    await fireEvent.click(screen.getByRole("checkbox", { name: "DPI" }));
+    await fireEvent.click(screen.getByRole("checkbox", { name: "I understand what is recorded." }));
+    await fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(true));
+
+    // Recording finishes while UsbRecorder remains open: Request support is enabled again and includes the capture.
+    listener({ state: "done", summary: { quality: "captured", found: true, steps: [], useful_in_steps: 1, useful_ok_transfers: 1, useful_transfers: 1, transfers: 1 }, text: "   +0.000 → SET_REPORT if2 11223344 # FIRST_CAPTURE" });
+    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(request());
-    await waitFor(() => expect(api.openTestForm).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
+    await waitFor(() => expect(document.querySelector(".send-panel pre")?.textContent).toContain("FIRST_CAPTURE"));
+
+    // Retry recording and cancel: stale FIRST_CAPTURE is cleared.
+    await fireEvent.click(screen.getByRole("button", { name: "Record again" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(true));
+    listener?.({ state: "cancelled" });
+    await waitFor(() => expect((request() as HTMLButtonElement).disabled).toBe(false));
+    expect(document.querySelector(".send-panel pre")?.textContent ?? "").not.toContain("FIRST_CAPTURE");
   });
 });
 
@@ -290,7 +338,7 @@ describe("Recently connected requestable device", () => {
     expect(recentCards()).toHaveLength(1);
     expect(recentCards()[0].textContent).toContain("0c45:8006");
     expect(api.openTestForm).not.toHaveBeenCalled();
-    expect(api.githubCreateIssue).not.toHaveBeenCalled();
+    expect(api.githubSubmitReport).not.toHaveBeenCalled();
     expect(document.querySelector(".send-panel")).toBeNull();
 
     // Same devices reordered: recent highlight persists.

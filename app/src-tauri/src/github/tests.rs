@@ -669,6 +669,400 @@ fn comment_hides_secret_tokens_in_error_detail() {
     assert!(err.detail.contains("[hidden]"));
 }
 
+// ---- submit_report: exhaustive issue lookup, matching, pagination, concurrency and fail-closed ----
+
+/// Like `server`, but lets each answer specify optional extra HTTP headers (e.g. Link) and owned bodies.
+fn server_with_headers(answers: Vec<(u16, String, String)>) -> (Endpoints, Arc<Mutex<Vec<Request>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let record = seen.clone();
+    thread::spawn(move || {
+        for (status, extra_headers, body) in answers {
+            let Ok((stream, _)) = listener.accept() else { return };
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let path = line.split_whitespace().nth(1).unwrap_or("").to_string();
+            let mut headers = Vec::new();
+            loop {
+                let mut h = String::new();
+                reader.read_line(&mut h).unwrap();
+                let h = h.trim_end();
+                if h.is_empty() {
+                    break;
+                }
+                if let Some((n, v)) = h.split_once(':') {
+                    headers.push((n.trim().to_string(), v.trim().to_string()));
+                }
+            }
+            let length = headers
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case("content-length"))
+                .map(|(_, v)| v.parse().unwrap())
+                .unwrap_or(0);
+            let mut bytes = vec![0; length];
+            reader.read_exact(&mut bytes).unwrap();
+            record.lock().unwrap().push(Request { path, headers, body: String::from_utf8(bytes).unwrap() });
+            let mut stream = stream;
+            let _ = write!(
+                stream,
+                "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    (Endpoints { login: address.clone(), api: address }, seen)
+}
+
+fn request_body(model: &str, kind: &str, usb: &str, block_name: &str, block_brand: &str) -> String {
+    format!(
+        "### Device model\n\n{model}\n\n### Device type\n\n{kind}\n\n### USB ID (vendor:product)\n\n{usb}\n\n<!-- perihub:report\n{{\"v\":1,\"form\":\"request\",\"usb\":\"{usb}\",\"receiver\":null,\"slot\":null,\"kind\":\"{}\",\"brand\":\"{block_brand}\",\"name\":\"{block_name}\",\"connection\":\"usb\"}}\n-->",
+        kind.to_ascii_lowercase()
+    )
+}
+
+fn test_body(kind: &str, usb: &str, block_name: &str, block_brand: &str, connection: &str) -> String {
+    format!(
+        "### Device type\n\n{kind}\n\n### Test report\n\n```text\nPeriHub 0.14.0 on linux x86_64\nUSB ID: {usb}\n```\n\n<!-- perihub:report\n{{\"v\":1,\"form\":\"test\",\"usb\":\"{usb}\",\"receiver\":null,\"slot\":null,\"kind\":\"{}\",\"brand\":\"{block_brand}\",\"name\":\"{block_name}\",\"connection\":\"{connection}\"}}\n-->",
+        kind.to_ascii_lowercase()
+    )
+}
+
+#[test]
+fn submit_report_creates_new_issue_when_no_match() {
+    let (endpoints, seen) =
+        server_with_headers(vec![(200, String::new(), "[]".into()), (201, String::new(), MADE.into())]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = request_body("Attack Shark X3", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other");
+    let res = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: Attack Shark X3", &body).await.unwrap()
+    });
+    assert_eq!(
+        res,
+        SubmittedReport { number: 42, url: "https://github.com/hex-dump/perihub/issues/42".into(), commented: false }
+    );
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].path, "/repos/hex-dump/perihub/issues?state=all&sort=created&direction=asc&per_page=100&page=1");
+    assert_eq!(seen[0].header("authorization"), Some("Bearer ghu_one"));
+    assert_eq!(seen[1].path, "/repos/hex-dump/perihub/issues");
+}
+
+#[test]
+fn submit_report_reuses_existing_open_issue_across_form_and_connection() {
+    let existing = serde_json::json!([
+        {
+            "number": 108,
+            "title": "Device request: Logitech MX Master 3S",
+            "body": request_body("Logitech MX Master 3S", "Mouse", "046d:c548", "Logitech MX Master 3S", "Logitech"),
+            "state": "open",
+            "locked": false
+        }
+    ])
+    .to_string();
+    let (endpoints, seen) =
+        server_with_headers(vec![(200, String::new(), existing), (201, String::new(), r#"{"id":9001}"#.into())]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = test_body("Mouse", "046d:b034", "Logitech MX Master 3S", "Logitech", "bluetooth");
+    let res =
+        tauri::async_runtime::block_on(async { gh.submit_report("MX Master 3S test report", &body).await.unwrap() });
+    assert_eq!(
+        res,
+        SubmittedReport {
+            number: 108,
+            url: "https://github.com/hex-dump/perihub/issues/108#issuecomment-9001".into(),
+            commented: true,
+        }
+    );
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[1].path, "/repos/hex-dump/perihub/issues/108/comments");
+}
+
+#[test]
+fn submit_report_prefers_open_over_closed_and_reuses_closed_when_only_match() {
+    let open_and_closed = serde_json::json!([
+        {
+            "number": 12,
+            "title": "Device request: Corsair K70 RGB PRO",
+            "body": request_body("Corsair K70 RGB PRO", "Keyboard", "1b1c:1b49", "Corsair K70 RGB PRO", "Corsair"),
+            "state": "closed",
+            "locked": false
+        },
+        {
+            "number": 34,
+            "title": "Corsair K70 RGB PRO test report",
+            "body": test_body("Keyboard", "1b1c:1b49", "Corsair K70 RGB PRO", "Corsair", "usb"),
+            "state": "open",
+            "locked": false
+        }
+    ])
+    .to_string();
+    let (endpoints, seen) =
+        server_with_headers(vec![(200, String::new(), open_and_closed), (201, String::new(), r#"{"id":111}"#.into())]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = test_body("Keyboard", "1b1c:1b49", "Corsair K70 RGB PRO", "Corsair", "usb");
+    let res = tauri::async_runtime::block_on(async {
+        gh.submit_report("Corsair K70 RGB PRO test report", &body).await.unwrap()
+    });
+    assert_eq!(res.number, 34);
+    assert!(res.commented);
+    assert_eq!(seen.lock().unwrap()[1].path, "/repos/hex-dump/perihub/issues/34/comments");
+
+    // When only a closed unlocked issue exists, reuse it.
+    let closed_only = serde_json::json!([
+        {
+            "number": 12,
+            "title": "Device request: Corsair K70 RGB PRO",
+            "body": request_body("Corsair K70 RGB PRO", "Keyboard", "1b1c:1b49", "Corsair K70 RGB PRO", "Corsair"),
+            "state": "closed",
+            "locked": false
+        }
+    ])
+    .to_string();
+    let (endpoints2, seen2) =
+        server_with_headers(vec![(200, String::new(), closed_only), (201, String::new(), r#"{"id":222}"#.into())]);
+    let gh2 = github(endpoints2, signed_in_vault());
+    let res2 = tauri::async_runtime::block_on(async {
+        gh2.submit_report("Corsair K70 RGB PRO test report", &body).await.unwrap()
+    });
+    assert_eq!(res2.number, 12);
+    assert!(res2.commented);
+    assert_eq!(seen2.lock().unwrap()[1].path, "/repos/hex-dump/perihub/issues/12/comments");
+}
+
+#[test]
+fn submit_report_matches_legacy_issue_without_html_block() {
+    let legacy = serde_json::json!([
+        {
+            "number": 77,
+            "title": "G502 HERO test report",
+            "body": "### Device type\n\nMouse\n\n### Test report\n\n```text\nPeriHub 0.9.0 on linux x86_64\nMouse: G502 HERO (reports itself as \"G502 HERO Gaming Mouse\")\nUSB ID: 046d:c08b\n```",
+            "state": "open",
+            "locked": false
+        }
+    ])
+    .to_string();
+    let (endpoints, _) =
+        server_with_headers(vec![(200, String::new(), legacy), (201, String::new(), r#"{"id":333}"#.into())]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = test_body("Mouse", "046d:c08b", "Logitech G502 HERO", "Logitech", "usb");
+    let res = tauri::async_runtime::block_on(async { gh.submit_report("G502 HERO test report", &body).await.unwrap() });
+    assert_eq!(res.number, 77);
+    assert!(res.commented);
+}
+
+#[test]
+fn submit_report_mixed_models_ignores_prs_duplicates_bugs_and_shared_usb_id() {
+    let mixed = serde_json::json!([
+        {
+            "number": 1,
+            "title": "Device request: Attack Shark X3",
+            "body": request_body("Attack Shark X3", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other"),
+            "state": "open",
+            "pull_request": {"url": "https://api.github.com/repos/hex-dump/perihub/pulls/1"}
+        },
+        {
+            "number": 2,
+            "title": "Device request: Attack Shark X3",
+            "body": request_body("Attack Shark X3", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other"),
+            "state": "closed",
+            "state_reason": "duplicate"
+        },
+        {
+            "number": 3,
+            "title": "Device request: Attack Shark X3",
+            "body": request_body("Attack Shark X3", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other"),
+            "state": "open",
+            "labels": [{"name": "duplicate"}]
+        },
+        {
+            "number": 4,
+            "title": "Crash when saving DPI on Attack Shark X3",
+            "body": "App crashes whenever I click Save with my Attack Shark X3 connected.",
+            "state": "open",
+            "labels": [{"name": "bug"}]
+        },
+        {
+            "number": 5,
+            "title": "Device request: VGN Dragonfly F1 Pro",
+            "body": request_body("VGN Dragonfly F1 Pro", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other"),
+            "state": "open"
+        },
+        {
+            "number": 6,
+            "title": "Logi Bolt receiver test report",
+            "body": test_body("Receiver", "046d:c548", "Logi Bolt receiver", "Logitech", "usb"),
+            "state": "open"
+        }
+    ])
+    .to_string();
+    let (endpoints, seen) = server_with_headers(vec![(200, String::new(), mixed), (201, String::new(), MADE.into())]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = request_body("Attack Shark X3", "Mouse", "1b80:b50c", "Compx 2.4G Wireless Receiver", "Other");
+    let res = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: Attack Shark X3", &body).await.unwrap()
+    });
+    assert_eq!(res.number, 42);
+    assert!(!res.commented);
+    assert_eq!(seen.lock().unwrap()[1].path, "/repos/hex-dump/perihub/issues");
+}
+
+#[test]
+fn submit_report_paginates_all_pages_before_matching_or_creating() {
+    // Page 1: 100 unrelated issues, with Link rel="next".
+    let page1: Vec<serde_json::Value> = (1..=100)
+        .map(|n| {
+            serde_json::json!({
+                "number": n,
+                "title": format!("Device request: Other Mouse {n}"),
+                "body": request_body(&format!("Other Mouse {n}"), "Mouse", "1234:5678", &format!("Other Mouse {n}"), "Other"),
+                "state": "open"
+            })
+        })
+        .collect();
+    // Page 2: matching issue #205.
+    let page2 = serde_json::json!([
+        {
+            "number": 205,
+            "title": "Device request: Razer Viper V3 Pro",
+            "body": request_body("Razer Viper V3 Pro", "Mouse", "1532:00c0", "Razer Viper V3 Pro", "Razer"),
+            "state": "open"
+        }
+    ]);
+    let link = "Link: <https://api.github.com/repositories/1423676290/issues?state=all&sort=created&direction=asc&per_page=100&page=2>; rel=\"next\"\r\n".to_string();
+    let (endpoints, seen) = server_with_headers(vec![
+        (200, link, serde_json::to_string(&page1).unwrap()),
+        (200, String::new(), page2.to_string()),
+        (201, String::new(), r#"{"id":888}"#.into()),
+    ]);
+    let gh = github(endpoints, signed_in_vault());
+    let body = test_body("Mouse", "1532:00c0", "Razer Viper V3 Pro", "Razer", "receiver");
+    let res = tauri::async_runtime::block_on(async {
+        gh.submit_report("Razer Viper V3 Pro test report", &body).await.unwrap()
+    });
+    assert_eq!(res.number, 205);
+    assert!(res.commented);
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 3);
+    assert_eq!(seen[0].path, "/repos/hex-dump/perihub/issues?state=all&sort=created&direction=asc&per_page=100&page=1");
+    assert_eq!(seen[1].path, "/repos/hex-dump/perihub/issues?state=all&sort=created&direction=asc&per_page=100&page=2");
+    assert_eq!(seen[2].path, "/repos/hex-dump/perihub/issues/205/comments");
+}
+
+#[test]
+fn submit_report_fails_closed_on_list_error_locked_ambiguous_generic_and_signed_out() {
+    let body = request_body("Razer Viper V3 Pro", "Mouse", "1532:00c0", "Razer Viper V3 Pro", "Razer");
+
+    // 1. Signed out: auth required, zero requests sent.
+    let (endpoints, seen) = server_with_headers(vec![]);
+    let gh_out = github(endpoints, Arc::new(MemoryVault::default()));
+    let err = tauri::async_runtime::block_on(async {
+        gh_out.submit_report("Device request: Razer Viper V3 Pro", &body).await.unwrap_err()
+    });
+    assert_eq!(err.code, "signed_out");
+    assert!(seen.lock().unwrap().is_empty());
+
+    // 2. Listing error on page 2: fails closed, never creates an issue.
+    let page1: Vec<serde_json::Value> = (1..=100)
+        .map(|n| serde_json::json!({"number": n, "title": "Unrelated bug", "body": "", "state": "open"}))
+        .collect();
+    let (endpoints, seen) = server_with_headers(vec![
+        (200, String::new(), serde_json::to_string(&page1).unwrap()),
+        (503, String::new(), String::new()),
+    ]);
+    let gh = github(endpoints, signed_in_vault());
+    let err = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: Razer Viper V3 Pro", &body).await.unwrap_err()
+    });
+    assert_eq!(err.code, "github");
+    assert_eq!(seen.lock().unwrap().len(), 2);
+
+    // 3. Locked open issue (even with an unlocked closed issue): fails closed with rejected.
+    let locked_open = serde_json::json!([
+        {"number": 10, "title": "Device request: Razer Viper V3 Pro", "body": body, "state": "open", "locked": true},
+        {"number": 5, "title": "Device request: Razer Viper V3 Pro", "body": body, "state": "closed", "locked": false}
+    ])
+    .to_string();
+    let (endpoints, seen) = server_with_headers(vec![(200, String::new(), locked_open)]);
+    let gh = github(endpoints, signed_in_vault());
+    let err = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: Razer Viper V3 Pro", &body).await.unwrap_err()
+    });
+    assert_eq!(err.code, "rejected");
+    assert!(err.detail.contains("#10") && err.detail.contains("locked"), "{}", err.detail);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+
+    // 4. Ambiguous multiple open issues: fails closed with actionable rejected error.
+    let ambiguous = serde_json::json!([
+        {"number": 10, "title": "Device request: Razer Viper V3 Pro", "body": body, "state": "open"},
+        {"number": 20, "title": "Razer Viper V3 Pro test report", "body": body, "state": "open"}
+    ])
+    .to_string();
+    let (endpoints, seen) = server_with_headers(vec![(200, String::new(), ambiguous)]);
+    let gh = github(endpoints, signed_in_vault());
+    let err = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: Razer Viper V3 Pro", &body).await.unwrap_err()
+    });
+    assert_eq!(err.code, "rejected");
+    assert!(err.detail.contains("#10") && err.detail.contains("#20"), "{}", err.detail);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+
+    // 5. Generic USB name without explicit retail model: rejected without listing or creating.
+    let generic_body = request_body("USB Optical Mouse", "Mouse", "1b80:b50c", "USB Optical Mouse", "Other");
+    let (endpoints, seen) = server_with_headers(vec![]);
+    let gh = github(endpoints, signed_in_vault());
+    let err = tauri::async_runtime::block_on(async {
+        gh.submit_report("Device request: USB Optical Mouse", &generic_body).await.unwrap_err()
+    });
+    assert_eq!(err.code, "rejected");
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn submit_report_deduplicates_concurrent_identical_and_serializes_same_model() {
+    let body1 = request_body("ASUS ROG Keris", "Mouse", "0b05:195e", "ASUS ROG Keris", "ASUS");
+    let body2 = format!("{body1}\n\n### Comment\n\nSecond note");
+    let created_list = serde_json::json!([
+        {"number": 42, "title": "Device request: ASUS ROG Keris", "body": body1, "state": "open"}
+    ])
+    .to_string();
+
+    let (endpoints, seen) = server_with_headers(vec![
+        (200, String::new(), "[]".into()),
+        (201, String::new(), MADE.into()),
+        // Second distinct report for the same model sees #42 and comments on it.
+        (200, String::new(), created_list),
+        (201, String::new(), r#"{"id":4242}"#.into()),
+    ]);
+    let gh = Arc::new(github(endpoints, signed_in_vault()));
+    let (a, b, c) = tauri::async_runtime::block_on(async {
+        let gh1 = gh.clone();
+        let gh2 = gh.clone();
+        let gh3 = gh.clone();
+        let b1 = body1.clone();
+        let b1_dup = body1.clone();
+        let b2 = body2.clone();
+        let h1 =
+            tauri::async_runtime::spawn(async move { gh1.submit_report("Device request: ASUS ROG Keris", &b1).await });
+        let h2 =
+            tauri::async_runtime::spawn(
+                async move { gh2.submit_report("Device request: ASUS ROG Keris", &b1_dup).await },
+            );
+        let h3 =
+            tauri::async_runtime::spawn(async move { gh3.submit_report("Device request: ASUS ROG Keris", &b2).await });
+        (h1.await.unwrap().unwrap(), h2.await.unwrap().unwrap(), h3.await.unwrap().unwrap())
+    });
+    // The two identical submissions return the exact same result without a ghost repeat.
+    assert_eq!(a, b);
+    assert_eq!(a.number, 42);
+    assert_eq!(c.number, 42);
+    // Exactly one of the two distinct payloads created #42 and the other commented on #42.
+    assert_ne!(a.commented, c.commented);
+    assert_eq!(seen.lock().unwrap().len(), 4);
+}
+
 /// The real github.com, over TLS: an id no app has is told apart from a network failure. Run by hand
 /// (`cargo test -p perihub-app -- --ignored real_github`); it only asks for a device code GitHub refuses.
 #[test]

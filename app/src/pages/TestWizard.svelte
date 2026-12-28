@@ -14,13 +14,13 @@
   import { copyText } from "../lib/clipboard";
   import { userNames } from "../lib/redact";
   import { machineReportBlock } from "../lib/machineReport";
-  import { deviceRequestAddress, reportVersion } from "../lib/testReport";
+  import { reportVersion } from "../lib/testReport";
   import { isGenericDeviceName } from "../lib/genericDeviceName";
   import { stateStatus } from "../lib/status";
   import Status from "../components/Status.svelte";
   import { readOnly, writeLogLines } from "../lib/readOnly.svelte";
   import {
-    answerMap, answersText, candidates, formAddress, formUrl, issueDraft, needsPaste, prepareForm, questions, readDevice,
+    answerMap, answersText, candidates, formAddress, issueDraft, prepareForm, questions, readDevice,
     reportMeta, reportText, stateText, type Answer, type Candidate, type Probed, type Reading,
   } from "../lib/reportWizard";
   import {
@@ -99,7 +99,7 @@
   /** The writes of this session, for the end of the report like the other test reports. */
   let writes = $state<WriteEntry[] | null>(null);
   let copied = $state(false);
-  let opened = $state(false);
+  let savedPath = $state<string | null>(null);
   let showTestBuilds = $state(false);
   let error = $state<string | null>(null);
   /** The report, when no clipboard took it: shown to select and copy by hand. */
@@ -195,29 +195,11 @@
         )
       : null,
   );
-  const paste = $derived(form ? needsPaste(form) : false);
   const unanswered = $derived(qs.filter((q) => !answers[q.id] || answers[q.id] === "skipped").length);
   const askGeneric = $derived(probed?.candidate.target.type === "unknown" && isGenericDeviceName(probed.candidate.name));
   const needsModel = $derived(askGeneric && probed && isGenericDeviceName(effectiveModel(probed.candidate.id)));
-  /** What "Send to GitHub" sends, with the same headings as the form and the block last (issueDraft). A device request
-   * goes whole: the link's limit, which shortens its details in the form above, does not apply to an issue sent from
-   * the app. */
-  const draft = $derived.by(() => {
-    if (!form || !probed) return null;
-    const tg = probed.candidate.target;
-    const id = probed.candidate.id;
-    const sending =
-      tg.type === "unknown"
-        ? prepareForm(
-            deviceRequestAddress(tg.device, version, system, unknownDevice ? recorded : null, effectiveSoftware(id), effectiveModel(id)),
-            extra,
-            names,
-          )
-        : form;
-    return issueDraft(sending);
-  });
-  /** The issue can be sent from here: the form is then the second choice. */
-  let canSend = $state(false);
+  /** What "Send to GitHub", clipboard copy and file save all use: derived from the same complete redacted `form`. */
+  const draft = $derived(form ? issueDraft(form) : null);
 
   async function loadUnknown() {
     try {
@@ -323,7 +305,9 @@
       saveSteps = [];
       saveResult = null;
       otherPrograms = [];
-      copied = opened = false;
+      copied = false;
+      savedPath = null;
+      manual = null;
     }
   }
 
@@ -386,14 +370,13 @@
   }
 
   async function copy() {
-    if (!form) return;
-    const text = reportText(form);
+    if (!draft) return;
+    const text = draft.body;
     try {
       await copyText(text);
       error = null;
       manual = null;
       copied = true;
-      remember();
       setTimeout(() => (copied = false), COPIED_MS);
     } catch (e) {
       error = errorText(e);
@@ -401,27 +384,13 @@
     }
   }
 
-  async function openForm() {
-    if (!form) return;
-    // Too long for an address: the report goes to the clipboard first, and is pasted into the form.
-    if (paste) {
-      const text = reportText(form);
-      try {
-        await copyText(text);
-        manual = null;
-        copied = true;
-        setTimeout(() => (copied = false), COPIED_MS);
-      } catch (e) {
-        error = errorText(e);
-        manual = text;
-        return;
-      }
-    }
+  async function saveFile() {
+    if (!draft) return;
+    const slug = (probed ? deviceKey(probed.candidate) : "device").replace(/[^a-zA-Z0-9_-]+/g, "-");
     try {
-      await api.openTestForm(formUrl(form, !paste));
+      const path = await api.saveReportFile(draft.body, "perihub-report-" + slug);
       error = null;
-      opened = true;
-      remember();
+      if (path) savedPath = path;
     } catch (e) {
       error = errorText(e);
     }
@@ -593,8 +562,14 @@
       nextButton={t("settings.wizard.next")}
       nextAction={t("settings.wizard.seeIt")}
       onrecorded={(text) => (recorded = text)}
-      onbusy={(b) => (recorderBusy = b)}
-      onclose={() => (recordingDevice = null)}
+      onbusy={(b) => {
+        recorderBusy = b;
+        if (b) recorded = null;
+      }}
+      onclose={() => {
+        recordingDevice = null;
+        recorderBusy = false;
+      }}
     />
   {:else}
     {#if recorded}<div class="notice ok">{t("settings.wizard.recordingGoes")}</div>{/if}
@@ -645,7 +620,7 @@
   </div>
   <div class="row nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
-    <button type="button" class="primary" disabled={unanswered > 0} onclick={() => move(1)}>{t("settings.wizard.next")}</button>
+    <button type="button" class="primary" onclick={() => move(1)}>{t("settings.wizard.next")}</button>
   </div>
 {:else if step === "save" && plan}
   {#snippet quitOthers()}
@@ -750,33 +725,15 @@
     </div>
   {/if}
 {:else if step === "send"}
-  {#if !canSend}
-    {#if paste}
-      <div class="notice warn">
-        <b>{t("settings.wizard.long.a")}</b>{t("settings.wizard.long.b", { field: form ? fieldName(form.textField) : t("settings.wizard.theReport") })}
-      </div>
-    {:else}
-      <div class="notice info">
-        {t("settings.wizard.opens")}
-      </div>
-    {/if}
+  <GithubSend {draft} deviceKey={probed ? deviceKey(probed.candidate) : undefined} previewOpen onsent={remember} />
+  {#if savedPath}
+    <div class="notice ok" role="status">{t("settings.report.savedTo", { path: savedPath })}</div>
   {/if}
-  {@render preview()}
-  {#snippet byForm(primary: boolean, busy: boolean)}
-    <button type="button" disabled={!form} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
-    <button type="button" class:primary disabled={!form || busy} onclick={openForm}>
-      {primary ? (paste ? t("settings.wizard.copyOpen") : t("settings.wizard.openForm")) : t("settings.github.formInstead")}
-    </button>
-  {/snippet}
-  <GithubSend {draft} deviceKey={probed ? deviceKey(probed.candidate) : undefined} fallback={byForm} bind:available={canSend} />
   <div class="row wrap nav">
     <button type="button" onclick={() => move(-1)}>{t("settings.wizard.back")}</button>
+    <button type="button" disabled={!draft} onclick={copy}>{copied ? t("settings.testReport.copied") : t("settings.report.copy")}</button>
+    <button type="button" disabled={!draft} onclick={saveFile}>{t("settings.report.saveFile")}</button>
   </div>
-  {#if opened}
-    <div class="notice ok">
-      {paste ? t("settings.wizard.openedPaste") : t("settings.wizard.opened")}
-    </div>
-  {/if}
 {/if}
 
 {#if showTestBuilds}

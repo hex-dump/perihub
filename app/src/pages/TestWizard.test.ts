@@ -13,7 +13,11 @@ const readings = vi.hoisted(() => ({
   readOnly: vi.fn(),
   writeLog: vi.fn(),
   openTestForm: vi.fn(),
+  saveReportFile: vi.fn(),
   usbRecordInfo: vi.fn(),
+  usbRecordStart: vi.fn(),
+  usbRecordStop: vi.fn(),
+  usbRecordCancel: vi.fn(),
   onUsbRecord: vi.fn(),
   corsairOtherPrograms: vi.fn(),
 }));
@@ -44,8 +48,7 @@ const github = vi.hoisted(() => ({
   githubSignInStart: vi.fn(),
   githubSignInWait: vi.fn(),
   githubSignInCancel: vi.fn(),
-  githubCreateIssue: vi.fn(),
-  githubCreateComment: vi.fn(),
+  githubSubmitReport: vi.fn(),
   githubOpen: vi.fn(),
   githubOpenIssue: vi.fn(),
 }));
@@ -94,12 +97,16 @@ beforeEach(() => {
   readings.writeLog.mockResolvedValue([]);
   readings.peripheralInfo.mockResolvedValue(peripheral);
   readings.openTestForm.mockResolvedValue(undefined);
+  readings.saveReportFile.mockResolvedValue("/tmp/perihub-report.txt");
   readings.usbRecordInfo.mockResolvedValue({ available: true, reason: null, tool: "usbmon", windows: false, leftover: false });
+  readings.usbRecordStart.mockResolvedValue(undefined);
+  readings.usbRecordStop.mockResolvedValue(undefined);
+  readings.usbRecordCancel.mockResolvedValue(undefined);
   readings.onUsbRecord.mockResolvedValue(() => {});
   readings.readOnly.mockResolvedValue(false);
   readings.corsairOtherPrograms.mockResolvedValue([]);
-  // A build without the GitHub App: only the form, as before.
-  github.githubStatus.mockResolvedValue({ configured: false, signed_in: false, remembered: false });
+  github.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+  github.githubSubmitReport.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77", commented: false });
   github.githubOpen.mockResolvedValue(undefined);
   github.githubOpenIssue.mockResolvedValue(undefined);
   github.githubSignInCancel.mockResolvedValue(undefined);
@@ -177,17 +184,17 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("PeriHub found no device");
   });
 
-  it("reads the device, asks about each value it read, and shows the report with the private details hidden", async () => {
+  it("reads the device, keeps the answer counter without gating Next, and serializes skipped answers with private details hidden", async () => {
     await toRead();
     expect(readings.peripheralInfo).toHaveBeenCalledWith("0b05:195c");
     await click("Next");
     await answer(/800 DPI in use/, "Yes");
     await answer(/1000 Hz/, "No");
     await answer(/firmware 1.02.03/, "Not sure");
-    // A second click takes the answer back.
+    // A second click takes the answer back; counter updates and Next stays enabled.
     await answer(/firmware 1.02.03/, "Not sure");
-    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
-    await answerRemaining();
+    expect(document.body.textContent).toContain("2/5");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
     await click("Next");
     await click("Skip the test");
     const text = document.querySelector("pre.report")?.textContent ?? "";
@@ -197,54 +204,91 @@ describe("the test wizard", () => {
     expect(text).toContain("Checked by the tester (what PeriHub read, and the answer):");
     expect(text).toContain("[yes] PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?");
     expect(text).toContain("[no] PeriHub reads a polling rate of 1000 Hz.");
-    expect(text).toContain("firmware 1.02.03. Does");
-    // The block at the end, with every answer and the checks the test did not run.
+    expect(text).not.toContain("firmware 1.02.03. Does");
+    // The block at the end, with skipped answers serialized and the checks the test did not run.
     const block = JSON.parse(text.slice(text.indexOf("<!-- perihub:report\n") + 20, text.lastIndexOf("\n-->")));
     expect(block).toMatchObject({
       v: 1, form: "test", usb: "0b05:195c", kind: "mouse", brand: "ASUS", connection: "usb", version: "0.9.0", os: "Linux",
-      answers: { name: "unsure", firmware: "unsure", profile: "unsure", dpi: "yes", polling: "no" },
+      answers: { name: "skipped", firmware: "skipped", profile: "skipped", dpi: "yes", polling: "no" },
       checks: { write_roundtrip: "skipped", restored: "skipped", undo_restored: "skipped" },
       family: "peripheral",
     });
   });
 
-  it("copies the report and opens the form of PeriHub with it filled in", async () => {
+  it("copies and saves the complete redacted draft locally on the send step with no browser form fallback", async () => {
     await toPreview();
     await click("Next");
+    await settle();
+    expect(screen.queryByRole("button", { name: "Open the form" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy report and open the form" })).toBeNull();
     await click("Copy report");
-    expect(clipboard.writeText.mock.calls[0][0]).toContain("PeriHub 0.9.0 on linux x86_64");
-    await click("Open the form");
+    const copied = clipboard.writeText.mock.calls[0][0] as string;
+    expect(copied).toContain("### Test report");
+    expect(copied).toContain("PeriHub 0.9.0 on linux x86_64");
+    expect(copied).toContain("/home/[user]/.config/perihub");
+    expect(copied).not.toContain("/home/ann");
+    expect(copied).toContain("<!-- perihub:report");
+    await click("Save to file");
     await settle();
-    const url = readings.openTestForm.mock.calls[0][0] as string;
-    expect(url.startsWith("https://github.com/hex-dump/perihub/issues/new?template=")).toBe(true);
-    const query = new URL(url).searchParams;
-    expect(query.get("title")).toBe("ASUS ROG Keris test report");
-    expect(query.get("device-type")).toBe("Mouse");
-    expect(query.get("report")).toContain("/home/[user]/.config/perihub");
-    expect(query.get("report")).toContain("<!-- perihub:report");
-    expect(document.body.textContent).toContain("The form is open in your browser");
+    expect(readings.saveReportFile).toHaveBeenCalledWith(copied, "perihub-report-0b05-195c");
+    expect(document.body.textContent).toContain("Saved: /tmp/perihub-report.txt");
+    expect(readings.openTestForm).not.toHaveBeenCalled();
   });
 
-  it("copies a report that is too long for a link, and opens the form without it", async () => {
-    const raw = Array.from({ length: 400 }, (_, i) => `12 04 00 ${i % 100} → 12 04 00 00 03 00 8f 91 aa bb cc dd ee ff`);
-    const long = { ...peripheral, raw };
-    readings.status.mockResolvedValue(status({ peripherals: [long] }));
-    readings.peripheralInfo.mockResolvedValue(long);
-    await toPreview();
+  it("keeps a long unknown-device recording complete to its end marker in preview, copy, save, and GitHub draft", async () => {
+    let listener: (p: unknown) => void = () => { throw new Error("Missing recorder listener"); };
+    readings.onUsbRecord.mockImplementation(async (cb: (p: unknown) => void) => {
+      listener = cb;
+      return () => {};
+    });
+    const zap = {
+      vendor_id: 0x048d, product_id: 0x5702, manufacturer: "ITE Tech. Inc.", product: "ITE Device", bus: "USB",
+      collections: [{ interface: 0, usage_page: 0xff89, usage: 0xcc }], release: null, usb_interfaces: null,
+      descriptors: [{ interface: 0, hex: "0689ff09cca1018507150026ff00", collections: null }], feature_reports: null,
+    };
+    const endMarker = "   +999.999 → SET_REPORT if0 deadbeefcafebabe # LONG_RECORDING_END_MARKER";
+    const longRecording = [
+      ...Array.from({ length: 200 }, (_, i) => `   +${i}.000 → SET_REPORT if0 11ff0c3a0001ff000000000000000000`),
+      endMarker,
+    ].join("\n");
+    readings.devicesForReport.mockResolvedValue([zap]);
+    readings.status.mockResolvedValue(status({ peripherals: [] }));
+    render(TestWizard, { props: { status: status({ peripherals: [] }) } });
+    await settle();
+    await fireEvent.click(screen.getByRole("radio", { name: /ITE Device/ }));
     await click("Next");
-    expect(document.body.textContent).toContain("too long for a link");
-    await click("Copy report and open the form");
     await settle();
-    expect(clipboard.writeText.mock.calls[0][0]).toContain("12 04 00 99");
-    const url = readings.openTestForm.mock.calls[0][0] as string;
-    expect(url.length).toBeLessThan(7000);
-    // The field stays out of the address: a field filled in through it could not be pasted over.
-    expect(new URL(url).searchParams.has("report")).toBe(false);
-    expect(new URL(url).searchParams.get("title")).toBe("ASUS ROG Keris test report");
-    expect(document.body.textContent).toContain("Paste the report into its Test report box");
+    await click("Next");
+    await click("Record the official software");
+    await settle();
+    await fireEvent.click(screen.getByRole("checkbox", { name: "DPI" }));
+    await fireEvent.click(screen.getByRole("checkbox", { name: "I understand what is recorded." }));
+    await click("Start recording");
+    await settle();
+    listener({ state: "done", summary: { quality: "captured", found: true, steps: [], useful_in_steps: 1, useful_ok_transfers: 1, useful_transfers: 1, transfers: 1 }, text: longRecording });
+    await settle();
+    await click("Next");
+    await settle();
+    const previewText = document.querySelector("pre.report")?.textContent ?? "";
+    expect(previewText).toContain(endMarker);
+    await click("Next");
+    await settle();
+    await click("Copy report");
+    await click("Save to file");
+    await click("Send to GitHub");
+    await settle();
+    const copied = clipboard.writeText.mock.calls[0][0] as string;
+    const savedBody = readings.saveReportFile.mock.calls[0][0] as string;
+    const [, submittedBody] = github.githubSubmitReport.mock.calls[0] as [string, string];
+    expect(copied).toContain(endMarker);
+    expect(savedBody).toBe(copied);
+    expect(submittedBody).toBe(copied);
+    expect(submittedBody).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"request","usb":"048d:5702".*\n-->$/);
+    expect(readings.openTestForm).not.toHaveBeenCalled();
   });
 
-  it("does not open the form when the report cannot be copied", async () => {
+  it("shows ManualCopy when local diagnostic copy fails, with no browser form fallback", async () => {
     clipboard.writeText.mockRejectedValueOnce("denied");
     const raw = Array.from({ length: 400 }, () => "12 04 00 00 → 12 04 00 00 03 00 8f 91 aa bb cc dd ee ff");
     const long = { ...peripheral, raw };
@@ -252,7 +296,7 @@ describe("the test wizard", () => {
     readings.peripheralInfo.mockResolvedValue(long);
     await toPreview();
     await click("Next");
-    await click("Copy report and open the form");
+    await click("Copy report");
     await settle();
     expect(readings.openTestForm).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("denied");
@@ -277,24 +321,24 @@ describe("the test wizard", () => {
     await toPreview();
     await click("Next");
     await click("Copy report");
-    await click("Open the form");
     await settle();
     for (const [name, fn] of Object.entries(writes)) expect(fn, name).not.toHaveBeenCalled();
     // And only the readings of the list were used.
     const used = Object.entries(readings).filter(([, fn]) => fn.mock.calls.length > 0).map(([name]) => name);
-    expect(used.sort()).toEqual(["appSettings", "devicesForReport", "openTestForm", "peripheralInfo", "status", "usbRecordInfo", "writeLog"]);
+    expect(used.sort()).toEqual(["appSettings", "devicesForReport", "peripheralInfo", "status", "usbRecordInfo", "writeLog"]);
   });
 
-  it("sends the report to GitHub from the app, the form staying as the second choice", async () => {
+  it("sends the report to GitHub from the app with no browser form fallback", async () => {
     github.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
-    github.githubCreateIssue.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77" });
+    github.githubSubmitReport.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77", commented: false });
     await toPreview();
     await click("Next");
     await settle();
-    expect(screen.getByRole("button", { name: "Open the form instead" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open the form" })).toBeNull();
     await click("Send to GitHub");
     await settle();
-    const [title, body] = github.githubCreateIssue.mock.calls[0] as [string, string];
+    const [title, body] = github.githubSubmitReport.mock.calls[0] as [string, string];
     expect(title).toContain("ASUS ROG Keris");
     expect(body).toContain("### Device type\n\nMouse\n\n### Test report");
     expect(body).toContain("### What is wrong or missing");
@@ -477,7 +521,9 @@ describe("the test wizard", () => {
     expect(text).toContain('"checks":{"write_roundtrip":"passed","found_again":"skipped","kept_after_replug":"skipped","restored":"passed","undo_restored":"skipped"}');
     // Sent: the next prompt for this device asks only for what is still missing.
     await click("Next");
-    await click("Copy report");
+    await settle();
+    await click("Send to GitHub");
+    await settle();
     const history = JSON.parse(localStorage.getItem("perihub.testHistory") ?? "{}");
     expect(Object.values(history)[0]).toMatchObject({ checks: { write_roundtrip: "passed", kept_after_replug: "skipped" } });
   });

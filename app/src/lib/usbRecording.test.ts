@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { ReportDevice } from "./api";
-import { capabilities, MAX_STEP, putBackStep, recordingSteps, stepName } from "./usbRecording";
+import type { ReportDevice, UsbRecordSummary } from "./api";
+import {
+  autoIncludesRecording,
+  capabilities,
+  isDiagnosticQuality,
+  MAX_STEP,
+  partialReason,
+  putBackStep,
+  recordingSteps,
+  stepName,
+} from "./usbRecording";
 import { MAX_BOX, MAX_URL, RECORDING_HEADING, SHORTENED, SHORTENED_ATTACH, deviceDetails, deviceRequestLink, fitsInBox } from "./testReport";
 
 const device: ReportDevice = {
@@ -104,5 +113,45 @@ describe("a recording in the device request", () => {
     expect(all).toContain("05".repeat(4200));
     expect(all).toContain("ab".repeat(200));
     expect(all).toContain(RECORDING_HEADING);
+  });
+});
+
+describe("recording quality helpers", () => {
+  const base: UsbRecordSummary = {
+    quality: "captured",
+    found: true,
+    transfers: 4,
+    truncated: false,
+    enumeration_transfers: 1,
+    read_only_transfers: 0,
+    useful_transfers: 3,
+    useful_ok_transfers: 3,
+    useful_in_steps: 3,
+    steps: [{ name: "DPI", transfers: 3, useful: 3 }],
+  };
+
+  it("auto-includes only non-truncated captured recordings", () => {
+    expect(autoIncludesRecording(base)).toBe(true);
+    expect(autoIncludesRecording({ ...base, truncated: true })).toBe(false);
+    expect(autoIncludesRecording({ ...base, quality: "partial" })).toBe(false);
+    expect(autoIncludesRecording({ ...base, quality: "device_not_found", found: false, transfers: 0 })).toBe(false);
+    expect(autoIncludesRecording({ ...base, quality: "empty", transfers: 0 })).toBe(false);
+    expect(autoIncludesRecording({ ...base, quality: "enumeration_only", useful_transfers: 0, useful_ok_transfers: 0, useful_in_steps: 0 })).toBe(false);
+    expect(autoIncludesRecording(undefined)).toBe(false);
+  });
+
+  it("identifies diagnostic-only qualities", () => {
+    expect(isDiagnosticQuality("device_not_found")).toBe(true);
+    expect(isDiagnosticQuality("empty")).toBe(true);
+    expect(isDiagnosticQuality("enumeration_only")).toBe(true);
+    expect(isDiagnosticQuality("partial")).toBe(false);
+    expect(isDiagnosticQuality("captured")).toBe(false);
+  });
+
+  it("distinguishes truncated partial from non-truncated partial reasons", () => {
+    expect(partialReason({ ...base, quality: "partial", truncated: true })).toBe("truncated");
+    expect(partialReason({ ...base, quality: "partial", read_only_transfers: 2, useful_transfers: 0, useful_ok_transfers: 0, useful_in_steps: 0 })).toBe("read_only");
+    expect(partialReason({ ...base, quality: "partial", useful_transfers: 2, useful_ok_transfers: 0, useful_in_steps: 0 })).toBe("failed_only");
+    expect(partialReason({ ...base, quality: "partial", useful_transfers: 2, useful_ok_transfers: 2, useful_in_steps: 0 })).toBe("before_steps");
   });
 });

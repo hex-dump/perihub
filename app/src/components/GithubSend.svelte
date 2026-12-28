@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { SvelteMap } from "svelte/reactivity";
   import type { GithubIssue } from "../lib/api";
   import type { SendState } from "../lib/githubSend";
 
@@ -24,33 +24,27 @@
   }
   const pending = new SvelteMap<string, Submission>();
   const sentIssues = new SvelteMap<string, GithubIssue>();
-  const sentComments = new SvelteSet<string>();
 
   export function resetGithubSendForTest() {
     pending.clear();
     sentIssues.clear();
-    sentComments.clear();
   }
 </script>
 
 <script lang="ts">
-  // "Send to GitHub": the issue goes to PeriHub's repository in the user's name, after a sign-in with a code typed on
-  // github.com (the first time, or when GitHub no longer takes the old one). The page's own way, the form in the
-  // browser, stays next to it, and is all there is when this build cannot send (no GitHub App) or the report is too
-  // long for one issue.
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  // "Send to GitHub": the report goes to PeriHub's repository in the user's name through the single
+  // authenticated route (github_submit_report), after signing in with a code typed on github.com
+  // (the first time, or when GitHub no longer takes the old sign-in).
+  import { onDestroy, onMount } from "svelte";
   import { api } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import { copyText } from "../lib/clipboard";
   import { errorCode, fitsIssue, githubErrorText, sendToGithub, withUserNote, type IssueDraft } from "../lib/githubSend";
-  import { lastIssue, parseIssueNumber, rememberIssue, type SavedIssue } from "../lib/githubIssues";
 
   interface Props {
     /** The issue exactly as it is sent; null while it is not ready. */
     draft: IssueDraft | null;
-    /** The page's way through the form. `primary`: it is the only way here, so it is the main button. */
-    fallback: Snippet<[primary: boolean, busy: boolean]>;
-    /** The device key used to remember the last issue opened or commented on for follow-up reports. */
+    /** Optional device key used to reset the optional note when switching devices. */
     deviceKey?: string;
     /** The text of the issue shown open from the start (a page with no other preview of it). */
     previewOpen?: boolean;
@@ -62,31 +56,20 @@
   const COPIED_MS = 3000;
 
   const uid = $props.id();
-  let { draft, fallback, deviceKey, previewOpen = false, available = $bindable(false), onsent }: Props = $props();
+  let { draft, deviceKey, previewOpen = false, available = $bindable(false), onsent }: Props = $props();
   let configured = $state<boolean | null>(null);
-  let saved = $state<SavedIssue | null>(null);
-  let mode = $state<"saved" | "new" | "manual">("new");
-  let manualIssue = $state("");
   let noteOpen = $state(false);
   let userNote = $state("");
   let loadedDeviceKey: string | undefined = undefined;
   $effect(() => {
     if (deviceKey !== loadedDeviceKey) {
       loadedDeviceKey = deviceKey;
-      saved = deviceKey ? lastIssue(deviceKey) : null;
-      mode = saved ? "saved" : "new";
-      manualIssue = "";
       noteOpen = false;
       userNote = "";
     }
   });
-  const parsedManual = $derived(parseIssueNumber(manualIssue));
-  const manualInvalid = $derived(mode === "manual" && manualIssue.trim() !== "" && parsedManual === null);
-  const commentOn = $derived(mode === "saved" && saved ? saved.number : mode === "manual" ? (parsedManual ?? undefined) : undefined);
-  const canSubmit = $derived(mode !== "manual" || parsedManual !== null);
   const effectiveDraft = $derived(draft ? withUserNote(draft, userNote) : null);
-  // Key by draft payload so reopening the panel with the exact same report still shows it as sent,
-  // even after rememberIssue saved the newly opened issue for future follow-up reports.
+  // Key by draft payload so reopening the panel with the exact same report still shows it as sent.
   const key = $derived(effectiveDraft ? JSON.stringify([effectiveDraft.title, effectiveDraft.body]) : "");
   let last = $state.raw<Submission | null>(null);
   const active = $derived(pending.get(key));
@@ -104,7 +87,6 @@
   const fits = $derived(effectiveDraft ? fitsIssue(effectiveDraft) : false);
   const busy = $derived(active !== undefined);
   const sent = $derived(sendState?.kind === "sent" ? sendState.issue : (key ? (sentIssues.get(key) ?? null) : null));
-  const wasComment = $derived(key ? sentComments.has(key) : false);
   $effect(() => {
     available = configured === true && fits;
   });
@@ -124,8 +106,7 @@
   });
 
   async function send() {
-    if (!effectiveDraft || !canSubmit || pending.has(key) || sentIssues.has(key)) return;
-    const target = commentOn;
+    if (!effectiveDraft || !configured || !fits || pending.has(key) || sentIssues.has(key)) return;
     const sendKey = key;
     const attempt = new Submission(sendKey);
     own = attempt;
@@ -141,7 +122,6 @@
           if (attempt.cancelled || (!alive && state.kind === "code")) throw { code: "cancelled" };
           attempt.state = state;
         },
-        target,
       );
     } catch (e) {
       if (attempt.cancelled) return;
@@ -155,8 +135,6 @@
       return;
     }
     sentIssues.set(sendKey, issue);
-    if (target !== undefined) sentComments.add(sendKey);
-    if (deviceKey) rememberIssue(deviceKey, issue);
     attempt.release();
     if (alive) onsent?.(issue);
   }
@@ -184,71 +162,17 @@
 
 {#if configured === null}
   <!-- Asked at once; nothing to show for that moment. -->
-{:else if !configured || !effectiveDraft}
-  {@render fallback(true, false)}
-{:else}
+{:else if !configured}
   <div class="col send">
-    <div class="notice info">{t("settings.github.intro")}</div>
+    <div class="notice error" role="alert">{t("settings.github.error.notConfigured")}</div>
+  </div>
+{:else if effectiveDraft}
+  <div class="col send">
+    <div class="notice info col intro">
+      <span>{t("settings.github.intro")}</span>
+      <span>{t("settings.github.routing")}</span>
+    </div>
     {#if !sent}
-      {#if saved}
-        <fieldset class="target-group">
-          <legend class="sr-only">{t("settings.github.targetLegend")}</legend>
-          <label class="row target-option">
-            <input
-              type="radio"
-              name={`github-target-${uid}`}
-              value="saved"
-              checked={mode === "saved"}
-              onchange={() => (mode = "saved")}
-            />
-            <span>{t("settings.github.commentOnSaved", { number: saved.number })}</span>
-          </label>
-          <label class="row target-option">
-            <input
-              type="radio"
-              name={`github-target-${uid}`}
-              value="new"
-              checked={mode === "new"}
-              onchange={() => (mode = "new")}
-            />
-            <span>{t("settings.github.newIssue")}</span>
-          </label>
-          {#if mode !== "manual"}
-            <button type="button" class="link-btn target-link" onclick={() => (mode = "manual")}>
-              {t("settings.github.useOtherIssue")}
-            </button>
-          {/if}
-        </fieldset>
-      {/if}
-      {#if mode === "manual"}
-        <div class="col manual-issue">
-          <div class="row wrap manual-row">
-            <label class="row manual-label">
-              <span class="small">{t("settings.github.issueNumber")}</span>
-              <input
-                type="text"
-                inputmode="numeric"
-                class="issue-input"
-                bind:value={manualIssue}
-                placeholder={t("settings.github.issueNumberPlaceholder")}
-                aria-invalid={manualInvalid}
-              />
-            </label>
-            {#if !saved}
-              <button type="button" class="link-btn" onclick={() => { manualIssue = ""; mode = "new"; }}>
-                {t("settings.github.backToNewIssue")}
-              </button>
-            {/if}
-          </div>
-          {#if manualInvalid}
-            <span class="small invalid-hint">{t("settings.github.issueNumberInvalid")}</span>
-          {/if}
-        </div>
-      {:else if !saved}
-        <button type="button" class="link-btn have-issue" onclick={() => (mode = "manual")}>
-          {t("settings.github.haveIssue")}
-        </button>
-      {/if}
       <div class="col note-box">
         {#if noteOpen}
           <div class="row note-head">
@@ -276,16 +200,13 @@
     <details class="issue" open={previewOpen}>
       <summary class="small">{t("settings.github.preview")}</summary>
       <div class="col">
-        {#if mode === "new"}
-          <span class="small muted">{t("settings.github.previewTitle")}</span>
-          <b class="title">{effectiveDraft.title}</b>
-        {/if}
+        <span class="small muted">{t("settings.github.previewTitle")}</span>
+        <b class="title">{effectiveDraft.title}</b>
         <pre class="body">{effectiveDraft.body}</pre>
       </div>
     </details>
     {#if !fits}
-      <div class="notice warn">{t("settings.github.error.tooLong")}</div>
-      {@render fallback(true, false)}
+      <div class="notice error" role="alert">{t("settings.github.error.tooLong")}</div>
     {:else}
       {#if sendState?.kind === "code"}
         <div class="card col code-card" role="status">
@@ -304,7 +225,7 @@
       {#if error || submission?.error}<div class="notice error" role="alert">{error ?? submission?.error}</div>{/if}
       {#if sent}
         <div class="notice ok" role="status">
-          {wasComment ? t("settings.github.sentComment", { number: sent.number }) : t("settings.github.sent", { number: sent.number })}
+          {sent.commented ? t("settings.github.sentComment", { number: sent.number }) : t("settings.github.sent", { number: sent.number })}
         </div>
         <div class="row wrap actions">
           <button type="button" class="primary" onclick={() => openIssue(sent)}>
@@ -316,7 +237,7 @@
           <button
             type="button"
             class="primary"
-            disabled={busy || !canSubmit}
+            disabled={busy}
             onclick={send}
             onkeydown={(e) => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
           >
@@ -324,11 +245,8 @@
               ? t("settings.github.sending")
               : submission?.uncertain
                 ? t("settings.github.resend")
-                : commentOn !== undefined
-                  ? t("settings.github.sendComment", { number: commentOn })
-                  : t("settings.github.send")}
+                : t("settings.github.send")}
           </button>
-          {@render fallback(false, busy)}
         </div>
       {/if}
     {/if}
@@ -338,6 +256,10 @@
 <style>
   .send {
     gap: 12px;
+  }
+
+  .intro {
+    gap: 6px;
   }
 
   .issue summary {
@@ -387,35 +309,6 @@
     gap: 10px;
   }
 
-  .target-group {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    margin: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-2);
-  }
-
-  .target-option {
-    gap: 8px;
-  }
-
-  .target-link {
-    margin-left: 24px;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .tiny {
     padding: 4px 10px;
     font-size: 13px;
@@ -438,24 +331,6 @@
     resize: vertical;
   }
 
-  .manual-issue {
-    gap: 4px;
-  }
-
-  .manual-row {
-    gap: 8px;
-    align-items: center;
-  }
-
-  .manual-label {
-    gap: 8px;
-    align-items: center;
-  }
-
-  .issue-input {
-    width: 110px;
-  }
-
   .link-btn {
     padding: 0;
     border: 0;
@@ -465,13 +340,5 @@
     color: var(--accent-2);
     text-decoration: underline;
     cursor: pointer;
-  }
-
-  .have-issue {
-    align-self: flex-start;
-  }
-
-  .invalid-hint {
-    color: var(--warn, #e5a93c);
   }
 </style>

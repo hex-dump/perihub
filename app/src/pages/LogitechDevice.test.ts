@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   appSettings: vi.fn(async () => ({ system: "linux x86_64" })),
-  openTestForm: vi.fn(),
   logitechLive: vi.fn(),
   logitechSetDpi: vi.fn(),
   logitechResetDpi: vi.fn(),

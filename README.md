@@ -82,9 +82,9 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 **Missing model?** Open **Test my device**, select the device and follow the steps. If you see **Send a report** instead, choose your device there. To identify it, unplug it, wait for it to disappear and reconnect it. If the USB name is generic, enter the brand and model from the label or box. Include the official software if you know it. A USB recording of one setting change can help us identify the command we need. [How to record it](docs/captures.md).
 
-**Already listed?** Quit the vendor app, open **Test my device** and select the model. Compare each reading with your settings. Choose **Not sure** for anything you cannot verify. The save test and USB recording are optional.
+**Already listed?** Quit the vendor app, open **Test my device** and select the model. Compare each reading with your settings. Choose **Not sure** or leave a question unanswered if you cannot verify it. The save test and USB recording are optional.
 
-PeriHub fills in the technical details. Review them before posting publicly with your GitHub account. [Search existing issues](https://github.com/hex-dump/perihub/issues?q=is%3Aissue) or [request a model manually](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml). For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
+Review the report and choose **Send to GitHub**. Sign in with GitHub to post publicly. PeriHub checks [existing issues](https://github.com/hex-dump/perihub/issues) and adds a comment to the matching device issue, even when someone else opened it. It opens a new issue for a new model. For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 
 The models that need a test, each with its own page, are on [Wanted: testers](https://perihub.eu/help-test.html). Reports document the features and connections that worked on real hardware. For a Logitech mouse, the confirmation counts for its memory format, so for every other mouse that uses it too.
 
@@ -162,7 +162,7 @@ How PeriHub changes the devices of each brand: [Mice and keyboards of other bran
 
 The full list, with USB IDs, is in **[docs/devices.md](docs/devices.md)**. A device becomes fully supported once someone with it sends a test report: see [Help test your device](#help-test-your-device).
 
-Not on the list? Open a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml): any brand can be asked for. PeriHub fills one in for you: with no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
+Not on the list? [Request the device from PeriHub](#help-test-your-device). The app collects the technical details for you. With no supported device connected its sidebar shows **Send a report**, which lists your USB and Bluetooth devices with their USB ids (Settings → Devices links to it too). Its **Record the official software** button records what the device's own software sends it while you change one setting at a time (USBPcap installed only for the recording on Windows, usbmon on Linux; not in PeriHub from the Microsoft Store) and puts it in the request, without what you type or the serial number ([docs/captures.md](docs/captures.md)). What it reads and sends is in [docs/device-request.md](docs/device-request.md).
 
 ## What PeriHub can do
 
@@ -564,8 +564,7 @@ The interface is in English. More languages are planned.
 - **Ideas and suggestions**: [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas), where others can vote for them and add to them.
 - **Questions**: [Discussions → Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **Bugs**: a [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) with your system, the device, what PeriHub showed and the log file.
-- **Test reports**: **Open test form** on the device's page in the app, or the [test report form](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml).
-- **New devices**: a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml) with the model and USB ID.
+- **Test reports and new devices** — [Send a report from PeriHub](#help-test-your-device) with your GitHub account.
 - **Code**: the rules are in [CONTRIBUTING.md](CONTRIBUTING.md); how to build, test and find your way around the code is in [docs/development.md](docs/development.md).
 
 ### Support the project

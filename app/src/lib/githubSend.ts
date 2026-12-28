@@ -1,6 +1,7 @@
 // Sending a test report or a device request to GitHub as the user, from the app: the backend (github.rs) signs in
-// with the device flow and opens the issue. This file only takes an issue as it is to be sent ({form, title, body}),
-// signs in when needed and words what went wrong. What the issue says is made elsewhere (issueDraft in reportWizard.ts).
+// with the device flow and submits the report (commenting on an existing matching issue or opening a new one).
+// This file only takes an issue draft ({form, title, body}), signs in when needed and words what went wrong.
+// What the issue says is made elsewhere (issueDraft in reportWizard.ts).
 import { rawErrorText } from "./api";
 import type { api as Api, GithubError, GithubIssue } from "./api";
 import { t, type MessageKey } from "./i18n/index.svelte";
@@ -18,7 +19,7 @@ export const MAX_ISSUE_BODY = 65536;
 
 export const issueLength = (body: string): number => [...body].length;
 
-/** The draft can be sent as one issue: otherwise the form (and a file) is the way. */
+/** The draft fits within GitHub's single-issue size limit and has a non-empty title. */
 export const fitsIssue = (draft: IssueDraft): boolean => issueLength(draft.body) <= MAX_ISSUE_BODY && draft.title.trim() !== "";
 
 /** Returns the draft with an optional user comment placed before any machine-readable report block. */
@@ -33,7 +34,7 @@ export function withUserNote(draft: IssueDraft, note: string): IssueDraft {
 /** What sending needs of the app. */
 export type GithubIo = Pick<
   typeof Api,
-  "githubStatus" | "githubSignInStart" | "githubSignInWait" | "githubCreateIssue" | "githubCreateComment" | "githubOpen"
+  "githubStatus" | "githubSignInStart" | "githubSignInWait" | "githubSubmitReport" | "githubOpen"
 >;
 
 /** Where a send is. `again`: the code is asked because GitHub no longer took the sign-in PeriHub had. */
@@ -84,25 +85,20 @@ async function signIn(io: GithubIo, onState: (s: SendState) => void, again: bool
 }
 
 /**
- * Sends the draft as a new issue, or as a comment on `commentOn` when provided: signs in first when there is no
- * sign-in, and once more when GitHub no longer takes the one there was (revoked, or run out). Rejects with a
- * GithubError ({code, detail}); "cancelled" when the sign-in was cancelled.
+ * Submits the draft to GitHub via the backend's automatic route (commenting on an existing issue or opening a new
+ * one): signs in first when there is no sign-in, and once more when GitHub no longer takes the one there was
+ * (revoked, or run out). Rejects with a GithubError ({code, detail}); "cancelled" when the sign-in was cancelled.
  */
 export async function sendToGithub(
   draft: IssueDraft,
   io: GithubIo,
   onState: (s: SendState) => void,
-  commentOn?: number,
 ): Promise<GithubIssue> {
-  if (commentOn !== undefined) {
-    if (!Number.isSafeInteger(commentOn) || commentOn <= 0 || draft.body.trim() === "") {
-      throw { code: "rejected", detail: "" } satisfies GithubError;
-    }
-    if (issueLength(draft.body) > MAX_ISSUE_BODY) {
-      throw { code: "too_long", detail: "" } satisfies GithubError;
-    }
-  } else if (!fitsIssue(draft)) {
+  if (issueLength(draft.body) > MAX_ISSUE_BODY) {
     throw { code: "too_long", detail: "" } satisfies GithubError;
+  }
+  if (!fitsIssue(draft) || draft.body.trim() === "") {
+    throw { code: "rejected", detail: "" } satisfies GithubError;
   }
   onState({ kind: "checking" });
   const status = await io.githubStatus();
@@ -111,10 +107,7 @@ export async function sendToGithub(
   for (let attempt = 0; ; attempt++) {
     onState({ kind: "sending" });
     try {
-      const issue =
-        commentOn !== undefined
-          ? await io.githubCreateComment(commentOn, draft.body)
-          : await io.githubCreateIssue(draft.title, draft.body);
+      const issue = await io.githubSubmitReport(draft.title, draft.body);
       onState({ kind: "sent", issue });
       return issue;
     } catch (e) {

@@ -1439,10 +1439,38 @@ export interface UsbRecorderInfo {
   leftover: boolean;
 }
 
+/** Assessment of what a USB recording appears to contain (usb_record.rs). */
+export type UsbRecordQuality =
+  | "device_not_found"
+  | "empty"
+  | "enumeration_only"
+  | "partial"
+  | "captured";
+
+export interface UsbRecordStepSummary {
+  name: string;
+  transfers: number;
+  useful: number;
+}
+
+export interface UsbRecordSummary {
+  quality: UsbRecordQuality;
+  found: boolean;
+  transfers: number;
+  truncated: boolean;
+  enumeration_transfers: number;
+  read_only_transfers: number;
+  useful_transfers: number;
+  useful_ok_transfers: number;
+  useful_in_steps: number;
+  steps: UsbRecordStepSummary[];
+}
+
 /** One step of a USB recording, as the "usb-record" event tells it. */
 export interface UsbRecordProgress {
   state: "status" | "recording" | "cleanup" | "done" | "cancelled" | "failed" | "ended";
   text: string;
+  summary?: UsbRecordSummary;
 }
 
 /** A step of the user's list and when it started (milliseconds since 1970). */
@@ -1453,7 +1481,7 @@ export interface UsbRecordStep {
 
 /** The GitHub sign-in as the backend tells it (github.rs). */
 export interface GithubStatus {
-  /** This build has the GitHub App's client id: without it only the forms are offered. */
+  /** This build has the GitHub App's client id. */
   configured: boolean;
   signed_in: boolean;
   /** Kept in the system's keyring; false: for this session only. */
@@ -1470,6 +1498,7 @@ export interface GithubSignIn {
 export interface GithubIssue {
   number: number;
   url: string;
+  commented: boolean;
 }
 
 /** How the GitHub commands fail: a code the window words, and what GitHub or the system said. */
@@ -1694,7 +1723,6 @@ export const api = {
   openLogFolder: () => invoke<void>("app_open_log_folder"),
   /** Puts text on the system clipboard (Linux: WebKitGTK refuses the browser's own, issue #40); fails elsewhere. */
   copyText: (text: string) => invoke<void>("app_copy_text", { text }),
-  openTestForm: (url: string) => invoke<void>("app_open_test_form", { url }),
   /** Opens the release notes of a version on GitHub. */
   openReleaseNotes: (version: string) => invoke<void>("app_open_release_notes", { version }),
   openSupportLink: (url: string) => invoke<void>("app_open_support_link", { url }),
@@ -1716,9 +1744,8 @@ export const api = {
   githubSignInWait: () => invoke<void>("github_sign_in_wait"),
   githubSignInCancel: () => invoke<void>("github_sign_in_cancel"),
   githubSignOut: () => invoke<void>("github_sign_out"),
-  githubCreateIssue: (title: string, body: string) => invoke<GithubIssue>("github_create_issue", { title, body }),
-  githubCreateComment: (issueNumber: number, body: string) =>
-    invoke<GithubIssue>("github_create_comment", { issueNumber, body }),
+  githubSubmitReport: (title: string, body: string) =>
+    invoke<GithubIssue>("github_submit_report", { title, body }),
   /** "device": where the code is typed; "applications": where the user revokes PeriHub's access. */
   githubOpen: (page: "device" | "applications") => invoke<void>("github_open", { page }),
   githubOpenIssue: (number: number) => invoke<void>("github_open_issue", { number }),
