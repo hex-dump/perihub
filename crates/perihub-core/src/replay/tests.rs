@@ -45,12 +45,44 @@ fn backups(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("perihub-test-replay-{name}-{}", std::process::id()))
 }
 
+/// QMK keyboards have no USB ids in `peripheral::models()`: a `peripheral` transcript missing from
+/// every driver's table matches VIA or Vial only when it has QMK's single raw HID framing (33-byte
+/// output reports with report id 0, 32-byte input reports, no feature reports, and a raw HID-only
+/// descriptor when recorded), starting with VIA protocol version (`01`) or Vial keyboard id (`fe 00`).
+fn qmk_model(t: &Transcript) -> Option<&'static peripheral::Model> {
+    if t.events.iter().any(|e| e.collection != MAIN || matches!(e.op, Op::FeatureGet | Op::FeatureSet)) {
+        return None;
+    }
+    if let Some(desc) = t.events.iter().find(|e| e.op == Op::Descriptor)
+        && !desc.bytes().is_ok_and(|d| peripheral::qmk::descriptor::is_raw_hid_only(&d))
+    {
+        return None;
+    }
+    let mut writes = t.events.iter().filter(|e| e.op == Op::Write);
+    let first = writes.next()?.bytes().ok()?;
+    if first.len() != 33 || first[0] != 0 || !first[2..].iter().all(|&b| b == 0) {
+        return None;
+    }
+    let mut reads = t.events.iter().filter(|e| e.op == Op::Read);
+    if !writes.all(|w| w.bytes().is_ok_and(|b| b.len() == 33 && b[0] == 0))
+        || !reads.all(|r| r.bytes().is_ok_and(|b| b.len() == 32))
+    {
+        return None;
+    }
+    match first[1] {
+        0xFE => Some(&peripheral::qmk::VIAL_MODEL),
+        0x01 => Some(&peripheral::qmk::VIA_MODEL),
+        _ => None,
+    }
+}
+
 /// Plays `t` to the code that reads its device: what it read, as the app gets it, and the replay.
 pub(crate) fn replay(t: &Transcript, name: &str) -> (Value, Replay) {
     let (vendor_id, product_id) = t.ids().unwrap();
     match t.family {
         Family::Peripheral => {
-            let model = peripheral::find(vendor_id, product_id).expect("a model of a driver's table");
+            let model =
+                peripheral::find(vendor_id, product_id).or_else(|| qmk_model(t)).expect("a model of a driver's table");
             let replay = Replay::new(t, Classifier::Commands(task::driver(model).commands())).unwrap();
             let short = replay.has_collection("short").then(|| Box::new(replay.collection("short")) as Box<dyn Hid>);
             // Opened as the app opens it, allowed to change things: a read-only transcript still
@@ -587,6 +619,71 @@ fn private_bytes_are_written_as_xx_in_the_answers_to_their_request() {
     assert_eq!(events[1].data, "05 82 xx xx xx xx 00");
     assert_eq!(events[3].data, "05 81 01 02", "another request's answer stays");
     assert_eq!(events[1].bytes().unwrap(), [0x05, 0x82, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn qmk_model_only_matches_raw_hid_via_and_vial_transcripts() {
+    let via = fixture("via-royal-kludge-r75.json");
+    assert!(std::ptr::eq(qmk_model(&via).unwrap(), &peripheral::qmk::VIA_MODEL));
+
+    let vial = Transcript::new(
+        Device { vendor_id: "5049".into(), product_id: "001b".into(), name: "Vial test".into() },
+        Family::Peripheral,
+        vec![
+            Event::new(
+                Op::Write,
+                MAIN,
+                None,
+                &[
+                    0x00, 0xFE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0,
+                ],
+            ),
+            Event::new(
+                Op::Read,
+                MAIN,
+                None,
+                &[0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            ),
+        ],
+    );
+    assert!(std::ptr::eq(qmk_model(&vial).unwrap(), &peripheral::qmk::VIAL_MODEL));
+
+    // A non-QMK transcript (even if its USB ID were missing from the table) never matches.
+    let other = fixture("wraith-w60.json");
+    assert!(qmk_model(&other).is_none());
+
+    // A non-QMK descriptor also disqualifies a transcript.
+    let mut bad_desc = via.clone();
+    bad_desc.events.insert(0, Event::new(Op::Descriptor, MAIN, None, &[0x05, 0x01, 0x09, 0x06]));
+    assert!(qmk_model(&bad_desc).is_none());
+}
+
+#[test]
+#[should_panic(expected = "is not in the transcript")]
+fn a_missing_request_in_via_r75_fails_the_test() {
+    let mut t = fixture("via-royal-kludge-r75.json");
+    // Drop both copies of the RGB matrix speed query (00 08 03 03) and their answers.
+    let mut i = 0;
+    while i < t.events.len() {
+        if t.events[i].op == Op::Write && t.events[i].data == "00 08 03 03" {
+            t.events.drain(i..i + 2);
+        } else {
+            i += 1;
+        }
+    }
+    replay(&t, "via-missing");
+}
+
+#[test]
+fn mutating_via_r75_expect_is_caught_by_differences() {
+    let t = fixture("via-royal-kludge-r75.json");
+    let (read, _) = replay(&t, "via-expect");
+    let mut expect = t.expect.clone().unwrap();
+    expect["settings"]["options"]["rgb_matrix_speed"] = serde_json::json!(65);
+    let mut wrong = Vec::new();
+    differences("", &expect, &read, &mut wrong);
+    assert!(!wrong.is_empty());
 }
 
 #[test]
