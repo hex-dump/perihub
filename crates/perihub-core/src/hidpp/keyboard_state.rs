@@ -3,8 +3,6 @@
 //! off and setting the level of a version 4 backlight ([`BacklightV4`], experimental). The older versions' backlight
 //! and the host are never changed (docs/protocols/logitech-keyboard-state.md has the bytes and their sources).
 
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 
 use super::{HidppDevice, feature};
@@ -91,11 +89,6 @@ fn parse_v4(reply: &[u8; 16], levels: u8) -> Result<BacklightV4> {
     Ok(BacklightV4 { on: b.enabled, level: b.level, levels })
 }
 
-/// The backlight fades to a new level, and the keyboard reports the level it is at: how often PeriHub looks again, and
-/// how long it waits in between.
-const FADE_READS: u32 = 15;
-const FADE_PAUSE: Duration = Duration::from_millis(100);
-
 /// Function 1 of version 4: `now` (function 0) with only on or off and the level changed.
 fn v4_change(now: &[u8; 16], set: BacklightSet) -> [u8; 16] {
     let mut out = [0; 16];
@@ -118,19 +111,17 @@ impl HidppDevice {
     }
 
     /// Turns a version 4 backlight on or off and sets its level, then reads it back. Its options and delays are sent
-    /// back as they were read just before. One that refuses gets nothing else.
+    /// back as they were read just before. One that refuses gets nothing else. The K98M turned on from off takes a level
+    /// of its own (4), whatever level is sent: it gets the change once more, now that it is on.
     pub(super) fn set_backlight_v4(&mut self, levels: u8, set: BacklightSet) -> Result<()> {
         if set.level >= levels {
             return Err(Error::Invalid(format!("backlight level {} of {levels}", set.level)));
         }
-        let (_, before) = self.backlight_v4(levels)?;
+        let (was, before) = self.backlight_v4(levels)?;
         self.call(feature::BACKLIGHT2, 1, &v4_change(&before, set))?;
         let (mut now, mut after) = self.backlight_v4(levels)?;
-        for _ in 0..FADE_READS {
-            if !set.on || !now.on || now.level == set.level {
-                break;
-            }
-            std::thread::sleep(FADE_PAUSE);
+        if set.on && !was.on && now.on && now.level != set.level {
+            self.call(feature::BACKLIGHT2, 1, &v4_change(&before, set))?;
             (now, after) = self.backlight_v4(levels)?;
         }
         // While it is off, the level may read 0.

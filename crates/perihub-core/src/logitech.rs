@@ -2383,14 +2383,25 @@ mod tests {
     }
 
     #[test]
-    fn a_backlight_still_fading_to_its_level_is_not_an_error() {
-        // As the K98M of issue #583 turned on again: level 4 on its way to 7.
+    fn a_backlight_turned_on_gets_its_level_once_it_is_on() {
+        // The K98M of issue #583, turned on from off, took level 4 instead of the 7 sent.
         let sim = office_sim(K98M);
         let mut task = open_k98m(&sim, 4, ControlsWanted::default());
-        sim.lock().unwrap().backlight_fading = 3;
+        task.set_control(ControlChange::Backlight { on: false, level: 7 }).unwrap();
+        sim.lock().unwrap().sent.clear();
         task.set_control(ControlChange::Backlight { on: true, level: 7 }).unwrap();
+        let sent: Vec<_> = sim.lock().unwrap().sent.iter().map(|s| s[4..].to_vec()).collect();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0], sent[1]);
+        assert_eq!(sim.lock().unwrap().backlight[5], 7);
+        // While it is on, and at the level it takes by itself, once is enough.
+        sim.lock().unwrap().sent.clear();
+        task.set_control(ControlChange::Backlight { on: true, level: 2 }).unwrap();
         assert_eq!(sim.lock().unwrap().sent.len(), 1);
-        assert_eq!(task.live().unwrap().controls.unwrap().backlight.unwrap().level, 7);
+        task.set_control(ControlChange::Backlight { on: false, level: 2 }).unwrap();
+        sim.lock().unwrap().sent.clear();
+        task.set_control(ControlChange::Backlight { on: true, level: 4 }).unwrap();
+        assert_eq!(sim.lock().unwrap().sent.len(), 1);
     }
 
     #[test]

@@ -67,8 +67,9 @@ and its level, before the first change, for **Back to the device's own wheels an
 **Tried** by the owner of issue #583 on a K98M through a Bolt receiver on Linux (2026-12-28):
 
 - off, on, and levels 0, 1, 4, 5 and 7 were accepted and work, with the options and the four different delays unchanged;
-- turned on again after off, the level read 4 on its way to 7: the keyboard reports the level the light is at while it
-  fades. PeriHub reads again for up to 1.5 seconds before it says the level is not the one asked for;
+- turned on again after off with level 7, it took level 4 both times, and still read 4 after 1.5 seconds; a level sent
+  while it is on is taken. So when a keyboard just turned on is at another level, PeriHub sends the same change once
+  more, then checks it;
 - the first delay set to 5 s, then the second to 50 s (the others as they were), were accepted and read back, but the
   owner saw no difference in how long the light stayed on. What the delays do on version 4 is not known, so PeriHub does
   not offer them.

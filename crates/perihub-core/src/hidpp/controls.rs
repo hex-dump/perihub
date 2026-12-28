@@ -910,8 +910,6 @@ pub(crate) mod tests {
         pub backlight: [u8; 16],
         pub backlight_refuses: bool,
         pub backlight_one_delay: bool,
-        /// How many more reads find the backlight on its way to its level.
-        pub backlight_fading: u8,
         /// A feature that answers every call with an error.
         pub no_answer: Option<u16>,
         /// How many times a control was asked about (0x1B04 functions 1 and 2).
@@ -957,7 +955,6 @@ pub(crate) mod tests {
                 backlight: K98M_BACKLIGHT,
                 backlight_refuses: false,
                 backlight_one_delay: false,
-                backlight_fading: 0,
                 no_answer: None,
                 control_reads: 0,
                 sent: Vec::new(),
@@ -1058,14 +1055,7 @@ pub(crate) mod tests {
                     }
                     vec![p[0], self.fn_hosts.get(p[0] as usize).copied().unwrap_or(0), 1, 1]
                 }
-                (0x1982, 0) => {
-                    let mut now = self.backlight;
-                    if !self.sent.is_empty() && self.backlight_fading > 0 {
-                        self.backlight_fading -= 1;
-                        now[5] /= 2;
-                    }
-                    now.to_vec()
-                }
+                (0x1982, 0) => self.backlight.to_vec(),
                 (0x1982, 2) => vec![8],
                 (0x1982, 1) => {
                     self.sent.push(request.to_vec());
@@ -1074,9 +1064,11 @@ pub(crate) mod tests {
                         error[..6].copy_from_slice(&[0x11, request[1], 0xFF, request[2], request[3], 2]);
                         return Some(error);
                     }
+                    // The K98M turned on from off takes level 4, whatever is sent.
+                    let level = if self.backlight[0] == 0 { 4 } else { p[3] };
                     self.backlight[0] = p[0];
                     self.backlight[1] = p[1];
-                    self.backlight[5] = if p[0] == 0 { 0 } else { p[3] };
+                    self.backlight[5] = if p[0] == 0 { 0 } else { level };
                     self.backlight[6..14].copy_from_slice(&p[4..12]);
                     if self.backlight_one_delay {
                         self.backlight[6] = 6;
