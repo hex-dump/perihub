@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -542,6 +543,258 @@ class DryRunCleanup(unittest.TestCase):
             result = json.loads(out.getvalue())
             self.assertEqual(result["branch"], "test/auto-1532-00c1")
             self.assertEqual(self.branch_sha(repo, "test/auto-1532-00c1"), result["commit"])
+
+
+class DryRunPatch(unittest.TestCase):
+    """--patch export in verified --dry-run mode."""
+
+    git = DryRunCleanup.git
+    init_repo = DryRunCleanup.init_repo
+    branch_sha = DryRunCleanup.branch_sha
+    worktree_paths = DryRunCleanup.worktree_paths
+    fake_commit_build = DryRunCleanup.fake_commit_build
+
+    def init_generator_repo(self, d: str) -> tuple[Path, dict]:
+        gen = auto_add.GENERATORS[("openrazer", "1532")]
+        repo = Path(d)
+        (repo / gen["table"]).parent.mkdir(parents=True)
+        (repo / gen["table"]).write_text(table([0x0084]))
+        (repo / "tools").mkdir()
+        (repo / auto_add.ALLOW).write_text('{"allow": []}\n')
+        (repo / "CHANGELOG.md").write_text("# Changelog\n\n## 0.9.5 — 2026-11-19\n\nRelease.\n\n### Added\n- x\n")
+        self.init_repo(d)
+        return repo, gen
+
+    def test_invalid_flag_combinations_fail_without_worktree_or_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = self.init_repo(d)
+            patch_path = Path(d) / "out.patch"
+            cases = [
+                (["1532:00c1", "85", "--patch", str(patch_path)], "--dry-run"),
+                (["1532:00c1", "85", "--dry-run", "--keep", "--patch", str(patch_path)], "--keep"),
+                (["1532:00c1", "85", "--dry-run", "--skip-checks", "--patch", str(patch_path)], "--skip-checks"),
+            ]
+            for argv, expected in cases:
+                with self.subTest(argv=argv):
+                    out, err = io.StringIO(), io.StringIO()
+                    with (
+                        mock.patch.object(auto_add, "ROOT", repo),
+                        contextlib.redirect_stdout(out),
+                        contextlib.redirect_stderr(err),
+                        self.assertRaises(SystemExit) as cm,
+                    ):
+                        auto_add.main(argv)
+                    self.assertEqual(cm.exception.code, 1)
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertIn(expected, err.getvalue())
+                    self.assertFalse(os.path.lexists(patch_path))
+                    self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_successful_verified_generation_exports_patch_and_cleans_up(self):
+        mouse = {"brand": "Razer", "name": "Mouse X", "usb_ids": ["1532:00c1"]}
+        real_run = auto_add.run
+
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, gen = self.init_generator_repo(d)
+            src = Path(out_dir) / "src"
+            patch_path = Path(out_dir) / "added.patch"
+            seen_work: dict[str, Path] = {}
+
+            def run(cmd, cwd, check=True, stdout=None):
+                if cmd[0] == sys.executable:
+                    self.assertEqual(cmd[2:], [gen["script"], str(src.resolve()), PIN])
+                    seen_work["dir"] = cwd.parent
+                    return subprocess.CompletedProcess(cmd, 0, table([0x0084, 0x00C1]))
+                if cmd[0] == "cargo":
+                    (cwd / auto_add.DEVICES).write_text(json.dumps({"devices": [mouse]}))
+                    return subprocess.CompletedProcess(cmd, 0, "")
+                return real_run(cmd, cwd, check, stdout)
+
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "run", run),
+                mock.patch.object(auto_add, "fetch_source") as fetch,
+                mock.patch.object(auto_add, "checks") as checks,
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                auto_add.main(["1532:00c1", "85", "--src", str(src), "--dry-run", "--patch", str(patch_path)])
+
+            fetch.assert_called_once_with(src.resolve(), gen["url"], PIN)
+            checks.assert_called_once()
+            result = json.loads(out.getvalue())
+            self.assertEqual(set(result), {"branch", "name", "usb", "commit"})
+            self.assertTrue(result["branch"].startswith("test/auto-dry-run-1532-00c1-"))
+            self.assertEqual(result["name"], "Razer Mouse X")
+            self.assertEqual(result["usb"], "1532:00c1")
+
+            patch_text = patch_path.read_text(encoding="utf-8")
+            self.assertTrue(patch_text.startswith(f"From {result['commit']} "))
+            self.assertIn("Subject: [PATCH] Razer Mouse X (1532:00c1)", patch_text)
+            self.assertIn("Test: #85", patch_text)
+            self.assertIn("tools/auto-add.json", patch_text)
+            self.assertIn("CHANGELOG.md", patch_text)
+
+            # The exported patch applies cleanly to the untouched local repo.
+            self.git(repo, "apply", "--check", str(patch_path))
+            self.assertEqual(self.git(repo, "status", "--porcelain"), "")
+            self.assertIsNone(self.branch_sha(repo, result["branch"]))
+            self.assertFalse(seen_work["dir"].exists())
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_refuses_existing_file_symlinks_and_missing_parent(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d)
+            out_base = Path(out_dir)
+
+            existing = out_base / "existing.patch"
+            existing.write_text("original\n")
+
+            target = out_base / "target.txt"
+            target.write_text("target-content\n")
+            live_link = out_base / "live.patch"
+            live_link.symlink_to(target)
+
+            dangling_target = out_base / "does-not-exist.txt"
+            dangling_link = out_base / "dangling.patch"
+            dangling_link.symlink_to(dangling_target)
+
+            subdir = out_base / "dir"
+            subdir.mkdir()
+
+            missing_parent = out_base / "no-such-dir" / "out.patch"
+
+            for path in (existing, live_link, dangling_link, subdir, missing_parent):
+                with self.subTest(path=path.name):
+                    out, err = io.StringIO(), io.StringIO()
+                    with (
+                        mock.patch.object(auto_add, "ROOT", repo),
+                        mock.patch.object(auto_add, "build", side_effect=self.fake_commit_build),
+                        contextlib.redirect_stdout(out),
+                        contextlib.redirect_stderr(err),
+                        self.assertRaises(SystemExit) as cm,
+                    ):
+                        auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(path)])
+                    self.assertEqual(cm.exception.code, 1)
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+            self.assertEqual(existing.read_text(), "original\n")
+            self.assertTrue(live_link.is_symlink())
+            self.assertEqual(target.read_text(), "target-content\n")
+            self.assertTrue(dangling_link.is_symlink())
+            self.assertFalse(dangling_target.exists())
+
+    def test_no_patch_file_on_skip_or_build_failure(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d, devices=[{"usb_ids": ["1532:00c1"]}])
+            patch_path = Path(out_dir) / "skip.patch"
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(patch_path)])
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("nothing to do", err.getvalue())
+            self.assertFalse(os.path.lexists(patch_path))
+            self.assertEqual(list(Path(out_dir).iterdir()), [])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d)
+            patch_path = Path(out_dir) / "fail.patch"
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=auto_add.Fail("checks failed")),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(patch_path)])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertFalse(os.path.lexists(patch_path))
+            self.assertEqual(list(Path(out_dir).iterdir()), [])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+    def test_no_partial_file_on_format_patch_write_error_or_race(self):
+        real_run = auto_add.run
+
+        # 1. git format-patch failure leaves no file and cleans up dry-run state.
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d)
+            patch_path = Path(out_dir) / "err.patch"
+
+            def fail_format_patch(cmd, cwd, check=True, stdout=None):
+                if cmd[:2] == ["git", "format-patch"]:
+                    raise auto_add.Fail("git format-patch failed")
+                return real_run(cmd, cwd, check, stdout)
+
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=self.fake_commit_build),
+                mock.patch.object(auto_add, "run", fail_format_patch),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(patch_path)])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(list(Path(out_dir).iterdir()), [])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+        # 2. Race: symlink appears at patch_path during build -> not overwritten, no temp file left.
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d)
+            patch_path = Path(out_dir) / "race.patch"
+            race_target = Path(out_dir) / "victim.txt"
+            race_target.write_text("do not overwrite\n")
+
+            def build_with_race(*args, **kwargs):
+                res = self.fake_commit_build(*args, **kwargs)
+                patch_path.symlink_to(race_target)
+                return res
+
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=build_with_race),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(patch_path)])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertTrue(patch_path.is_symlink())
+            self.assertEqual(race_target.read_text(), "do not overwrite\n")
+            self.assertEqual(sorted(p.name for p in Path(out_dir).iterdir()), ["race.patch", "victim.txt"])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
+
+        # 3. Write/link OSError leaves no partial or temporary file and cleans up dry-run state.
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out_dir:
+            repo, _ = self.init_repo(d)
+            patch_path = Path(out_dir) / "ioerr.patch"
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(auto_add, "ROOT", repo),
+                mock.patch.object(auto_add, "build", side_effect=self.fake_commit_build),
+                mock.patch.object(auto_add.os, "link", side_effect=OSError("disk full")),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                auto_add.main(["1532:00c1", "85", "--dry-run", "--patch", str(patch_path)])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(list(Path(out_dir).iterdir()), [])
+            self.assertEqual(len(self.worktree_paths(repo)), 1)
 
 
 if __name__ == "__main__":
