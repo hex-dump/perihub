@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_ISSUE_BODY, fitsIssue, githubErrorText, sendToGithub, type GithubIo, type IssueDraft, type SendState } from "./githubSend";
+import {
+  EXACT_MODEL_MAX_LENGTH,
+  MAX_ISSUE_BODY,
+  fitsIssue,
+  githubErrorText,
+  needsExactModel,
+  sendToGithub,
+  validateExactModel,
+  withExactModel,
+  withUserNote,
+  type GithubIo,
+  type IssueDraft,
+  type SendState,
+} from "./githubSend";
 
 const draft: IssueDraft = { form: "test", title: "Test report: ASUS ROG Keris", body: "### Device type\n\nMouse" };
 const createdIssue = { number: 12, url: "https://github.com/hex-dump/perihub/issues/12", commented: false };
@@ -101,5 +114,104 @@ describe("sending to GitHub", () => {
     expect(githubErrorText({ code: "not_configured", detail: "" })).toContain("not set up");
     expect(githubErrorText({ code: "too_long", detail: "" })).toContain("65,536");
     expect(githubErrorText("plain")).toBe("plain");
+  });
+
+  it("matches only the exact rejected-model error detail", () => {
+    expect(
+      needsExactModel({
+        code: "rejected",
+        detail: "cannot identify an exact device model for this report; enter the exact brand and model name before submitting",
+      }),
+    ).toBe(true);
+    expect(needsExactModel({ code: "rejected", detail: "issue #42 is locked" })).toBe(false);
+    expect(needsExactModel({ code: "rejected", detail: "" })).toBe(false);
+    expect(needsExactModel({ code: "github", detail: "cannot identify an exact device model" })).toBe(false);
+    expect(needsExactModel("cannot identify an exact device model")).toBe(false);
+  });
+
+  it("validates and sanitizes exact retail model names", () => {
+    expect(validateExactModel("Logitech G502 HERO")).toBe("Logitech G502 HERO");
+    expect(validateExactModel("Wooting 60HE+")).toBe("Wooting 60HE+");
+    expect(validateExactModel("Keychron Q1 Pro")).toBe("Keychron Q1 Pro");
+
+    // Rejects generic, OEM, placeholder, receiver-only, USB-ID-only, multiline, and overlong inputs.
+    for (const bad of [
+      "",
+      "   ",
+      "USB Optical Mouse",
+      "Logitech",
+      "Logitech Wireless Gaming Mouse",
+      "SinoWealth 2.4G Wireless Keyboard",
+      "Logitech Unifying Receiver",
+      "Razer HyperPolling Dongle",
+      "258a:013b",
+      "Unnamed device",
+      "Unknown",
+      "Logitech\nG502 HERO",
+      "Logitech\r\nG502 HERO",
+      "Logitech\u2028G502 HERO",
+      "A".repeat(EXACT_MODEL_MAX_LENGTH + 1),
+      "@octocat https://evil.com",
+      "alice@example.com",
+    ]) {
+      expect(validateExactModel(bad), bad).toBeNull();
+    }
+
+    const maxValid = `Logitech ${"G".repeat(EXACT_MODEL_MAX_LENGTH - "Logitech ".length)}`;
+    expect(validateExactModel(maxValid)).toBe(maxValid);
+
+    // Sanitizes control chars, markdown/HTML injection, user tags, URLs, and redacts private details.
+    expect(
+      validateExactModel("### **Logitech** G502\x00 HERO `x` @octocat @org/team https://evil.com/p"),
+    ).toBe("Logitech G502 HERO x");
+    expect(
+      validateExactModel("Keychron Q1 [link](https://x.test) <!-- comment --> alice@example.com"),
+    ).toBe("Keychron Q1");
+    const redactedPath = validateExactModel("Keychron Q1 /home/alice/notes serial: ABC123456");
+    expect(redactedPath).not.toBeNull();
+    expect(redactedPath).not.toContain("alice");
+    expect(redactedPath).not.toContain("ABC123456");
+  });
+
+  it("updates canonical title and replaces or prepends first ### Device model without duplicating or altering diagnostics", () => {
+    const block = '<!-- perihub:report\n{"v":1,"form":"request","usb":"258a:013b","name":"USB Keyboard"}\n-->';
+    const requestDraft: IssueDraft = {
+      form: "request",
+      title: "Device request: USB Keyboard",
+      body: [
+        "### Device model\n\nUSB Keyboard",
+        "### Device type\n\nKeyboard",
+        "### USB ID (vendor:product)\n\n258a:013b",
+        "### What PeriHub saw\n\n```text\nUSB ID: 258a:013b\n```",
+        block,
+      ].join("\n\n"),
+    };
+    const updatedReq = withExactModel(withExactModel(requestDraft, "Keychron K2"), "Keychron K2 Pro");
+    expect(updatedReq.title).toBe("Device request: Keychron K2 Pro");
+    expect(updatedReq.body.match(/^### Device model$/gm)?.length).toBe(1);
+    expect(updatedReq.body).toContain("### Device model\n\nKeychron K2 Pro\n\n### Device type");
+    expect(updatedReq.body).toContain("### USB ID (vendor:product)\n\n258a:013b");
+    expect(updatedReq.body).toContain("```text\nUSB ID: 258a:013b\n```");
+    expect(updatedReq.body.endsWith(block)).toBe(true);
+
+    const testBlock = '<!-- perihub:report\n{"v":1,"form":"test","usb":"046d:c08b","answers":{"name":"no"}}\n-->';
+    const testDraft: IssueDraft = {
+      form: "test",
+      title: "Logitech Mouse test report",
+      body: [
+        "### Device type\n\nMouse",
+        "### Test report\n\n```text\nPeriHub 0.19.0\n### Device model\nignored inside fence\n```",
+        testBlock,
+      ].join("\n\n"),
+    };
+    const updatedTest = withUserNote(withExactModel(withExactModel(testDraft, "Logitech G502"), "Logitech G502 HERO"), "Wired USB");
+    expect(updatedTest.title).toBe("Logitech G502 HERO test report");
+    expect(updatedTest.body.startsWith("### Device model\n\nLogitech G502 HERO\n\n### Device type")).toBe(true);
+    expect(updatedTest.body).toContain("```text\nPeriHub 0.19.0\n### Device model\nignored inside fence\n```");
+    expect(updatedTest.body).toContain("### Comment\n\nWired USB");
+    expect(updatedTest.body.endsWith(testBlock)).toBe(true);
+
+    // Invalid model leaves draft unchanged.
+    expect(withExactModel(requestDraft, "USB Mouse")).toBe(requestDraft);
   });
 });

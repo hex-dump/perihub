@@ -48,21 +48,56 @@ afterEach(async () => {
 });
 
 describe("Send to GitHub", () => {
-  it("shows preview and routing info with no fallback or target picker, then signs in and creates an issue", async () => {
+  it("starts with collapsed preview before Send, keeps public notice and collapsed preview after code actions on sign-in, and creates an issue", async () => {
     const wait = later<void>();
     api.githubSignInWait.mockReturnValue(wait.promise);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     const onsent = vi.fn();
-    render(GithubSend, { props: { draft, previewOpen: true, onsent } });
+    render(GithubSend, { props: { draft, onsent } });
     await settle();
-    expect(document.body.textContent).toContain("Test report: ASUS ROG Keris");
+    expect(document.body.textContent).toContain(t("settings.github.intro"));
     expect(document.body.textContent).toContain(t("settings.github.routing"));
+    const details = document.querySelector("details") as HTMLDetailsElement;
+    expect(details).toBeTruthy();
+    expect(details.open).toBe(false);
+    expect(screen.queryByRole("textbox", { name: "Comment (optional)" })).toBeNull();
+    expect(document.querySelectorAll("button.primary").length).toBe(1);
+    const sendBtn = screen.getByRole("button", { name: "Send to GitHub" });
+    expect(sendBtn.classList.contains("primary")).toBe(true);
+    expect(details.compareDocumentPosition(sendBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).toContain("Test report: ASUS ROG Keris");
     expect(document.querySelector("pre")?.textContent).toBe(draft.body);
     expect(screen.queryByRole("button", { name: /open the form/i })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("button", { name: /existing issue/i })).toBeNull();
+
     await click("Send to GitHub");
     await settle();
-    expect(screen.getByLabelText("Code to type on GitHub").textContent).toBe("WDJB-MJHT");
+    const codeEl = screen.getByLabelText("Code to type on GitHub");
+    expect(codeEl.textContent).toBe("WDJB-MJHT");
+    expect(document.activeElement).toBe(codeEl);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    // Public identity notice and collapsed preview stay available on login without an extra card;
+    // send/note actions are hidden while signing in.
+    expect(document.body.textContent).toContain(t("settings.github.intro"));
+    expect(document.querySelector(".card")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sending…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a comment with the report" })).toBeNull();
+    // Copy, open, and cancel stay visible right next to the code, followed by the collapsed preview.
+    const codePanel = codeEl.closest("[role='region']") as HTMLElement;
+    expect(codePanel).toBeTruthy();
+    expect(codePanel.contains(screen.getByRole("button", { name: "Copy code" }))).toBe(true);
+    expect(codePanel.contains(screen.getByRole("button", { name: "Open github.com/login/device" }))).toBe(true);
+    expect(codePanel.contains(screen.getByRole("button", { name: "Cancel" }))).toBe(true);
+    const signInDetails = document.querySelector("details") as HTMLDetailsElement;
+    expect(signInDetails).toBeTruthy();
+    expect(signInDetails.open).toBe(false);
+    expect(codePanel.compareDocumentPosition(signInDetails) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(signInDetails.textContent).toContain(draft.title);
+    expect(signInDetails.querySelector("pre")?.textContent).toBe(draft.body);
+
     expect(api.githubOpen).toHaveBeenCalledWith("device");
     await click("Copy code");
     expect(api.copyText).toHaveBeenCalledWith("WDJB-MJHT");
@@ -76,6 +111,9 @@ describe("Send to GitHub", () => {
     expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
     expect(screen.queryByRole("button", { name: /open the form/i })).toBeNull();
+    const sentDetails = document.querySelector("details") as HTMLDetailsElement;
+    expect(sentDetails).toBeTruthy();
+    expect(sentDetails.open).toBe(false);
     const open = screen.getByRole("button", { name: "Open issue #312" });
     expect(open.classList.contains("primary")).toBe(true);
     await click("Open issue #312");
@@ -235,16 +273,62 @@ describe("Send to GitHub", () => {
     expect(screen.queryByRole("button", { name: /open the form/i })).toBeNull();
   });
 
-  it("cancels the sign-in, without an error", async () => {
+  it("cancels the sign-in, restores draft and note without error, and returns focus to Send to GitHub", async () => {
     api.githubSignInWait.mockReturnValue(new Promise(() => {}));
     render(GithubSend, { props: { draft } });
     await settle();
+    await click("Add a comment with the report");
+    const note = screen.getByRole("textbox", { name: "Comment (optional)" }) as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(note);
+    await fireEvent.input(note, { target: { value: "Tested on USB-C port" } });
+
     await click("Send to GitHub");
     await settle();
+    const codeEl = screen.getByLabelText("Code to type on GitHub");
+    expect(document.activeElement).toBe(codeEl);
+    expect(screen.queryByRole("textbox", { name: "Comment (optional)" })).toBeNull();
+    const signInDetails = document.querySelector("details") as HTMLDetailsElement;
+    expect(signInDetails).toBeTruthy();
+    expect(signInDetails.open).toBe(false);
+    expect(signInDetails.querySelector("pre")?.textContent).toContain("Tested on USB-C port");
+
     await click("Cancel");
+    await settle();
     expect(api.githubSignInCancel).toHaveBeenCalled();
     expect(screen.queryByLabelText("Code to type on GitHub")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+    const restoredNote = screen.getByRole("textbox", { name: "Comment (optional)" }) as HTMLTextAreaElement;
+    expect(restoredNote.value).toBe("Tested on USB-C port");
+    expect(document.querySelector("details")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Send to GitHub" }));
+  });
+
+  it("restores draft and note with an error notice when sign-in fails", async () => {
+    const wait = later<void>();
+    api.githubSignInWait.mockReturnValue(wait.promise);
+    render(GithubSend, { props: { draft } });
+    await settle();
+    await click("Add a comment with the report");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+      target: { value: "Keep this comment after expiry" },
+    });
+
+    await click("Send to GitHub");
+    await settle();
+    expect(screen.getByLabelText("Code to type on GitHub")).toBeTruthy();
+    const signInDetails = document.querySelector("details") as HTMLDetailsElement;
+    expect(signInDetails).toBeTruthy();
+    expect(signInDetails.open).toBe(false);
+
+    wait.reject({ code: "expired", detail: "" });
+    await settle();
+    expect(screen.queryByLabelText("Code to type on GitHub")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("code expired");
+    expect((screen.getByRole("textbox", { name: "Comment (optional)" }) as HTMLTextAreaElement).value).toBe(
+      "Keep this comment after expiry",
+    );
+    expect(document.querySelector("details")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Send to GitHub" }));
   });
 
   it("ends a waiting sign-in when the page closes", async () => {
@@ -278,7 +362,7 @@ describe("Send to GitHub", () => {
     api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
     const block = '<!-- perihub:report\n{"v":1,"form":"test"}\n-->';
     const withBlock = { ...draft, body: `${draft.body}\n\n${block}` };
-    const view = render(GithubSend, { props: { draft: withBlock, deviceKey: "0b05:195c", previewOpen: true } });
+    const view = render(GithubSend, { props: { draft: withBlock, deviceKey: "0b05:195c" } });
     await settle();
     await click("Add a comment with the report");
     expect(screen.getByRole("textbox", { name: "Comment (optional)" })).toBeTruthy();
@@ -294,7 +378,7 @@ describe("Send to GitHub", () => {
     expect(document.querySelectorAll("button.primary").length).toBe(1);
 
     // Switching deviceKey resets the note.
-    await view.rerender({ draft: withBlock, deviceKey: "046d:c08b", previewOpen: true });
+    await view.rerender({ draft: withBlock, deviceKey: "046d:c08b" });
     await settle();
     expect(screen.queryByRole("textbox", { name: "Comment (optional)" })).toBeNull();
     expect(document.querySelector("pre")?.textContent).toBe(withBlock.body);
@@ -318,5 +402,129 @@ describe("Send to GitHub", () => {
     expect(screen.getByRole("alert").textContent).toContain("longer than GitHub takes in one issue");
     expect(screen.queryByRole("button", { name: /open the form/i })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send to GitHub" })).toBeNull();
+  });
+
+  it("recovers from rejected generic/disavowed model via focused inline input, live preview update, explicit retry, and resets on device change", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    const block = '<!-- perihub:report\n{"v":1,"form":"test","usb":"258a:013b","answers":{"name":"no"}}\n-->';
+    const genericDraft = {
+      form: "test" as const,
+      title: "USB Optical Mouse test report",
+      body: `### Device type\n\nMouse\n\n### Test report\n\n\`\`\`text\nUSB ID: 258a:013b\n\`\`\`\n\n${block}`,
+    };
+    const exactModelError = {
+      code: "rejected",
+      detail: "cannot identify an exact device model for this report; enter the exact brand and model name before submitting",
+    };
+
+    // Other rejected errors must NOT show the exact-model input.
+    api.githubSubmitReport.mockRejectedValueOnce({ code: "rejected", detail: "issue #42 is locked" });
+    const view = render(GithubSend, { props: { draft: genericDraft, deviceKey: "258a:013b" } });
+    await settle();
+    await click("Send to GitHub");
+    await settle();
+    expect(screen.getByRole("alert").textContent).toContain("issue #42 is locked");
+    expect(screen.queryByRole("textbox", { name: t("settings.report.exactModel") })).toBeNull();
+
+    // Add an optional note before triggering the exact-model rejection.
+    await click("Add a comment with the report");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+      target: { value: "Tested on Linux" },
+    });
+
+    // Trigger the exact rejected-model error.
+    api.githubSubmitReport.mockRejectedValueOnce(exactModelError);
+    await click("Send to GitHub");
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("alert").textContent).toContain("cannot identify an exact device model");
+
+    const modelInput = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
+    expect(modelInput.placeholder).toBe(t("settings.report.exactModelPlaceholder"));
+    expect(document.activeElement).toBe(modelInput);
+
+    // Send stays disabled while empty or generic, and no silent retry happens.
+    const sendBtn = () => screen.getByRole("button", { name: "Send to GitHub" }) as HTMLButtonElement;
+    expect(sendBtn().disabled).toBe(true);
+    await fireEvent.input(modelInput, { target: { value: "USB Optical Mouse" } });
+    await settle();
+    expect(sendBtn().disabled).toBe(true);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+
+    // Enter a valid retail model (with markdown/tag/URL noise to verify sanitization):
+    // preview updates live, draft stays inspectable, input stays visible, no silent retry.
+    await fireEvent.input(modelInput, { target: { value: "### Keychron Q1 Pro @octocat https://evil.com" } });
+    await settle();
+    expect(sendBtn().disabled).toBe(false);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("textbox", { name: t("settings.report.exactModel") })).toBe(modelInput);
+    const details = document.querySelector("details") as HTMLDetailsElement;
+    expect(details).toBeTruthy();
+    expect(details.textContent).toContain("Keychron Q1 Pro test report");
+    const previewBody = document.querySelector("pre")?.textContent ?? "";
+    expect(previewBody.startsWith("### Device model\n\nKeychron Q1 Pro\n\n### Device type")).toBe(true);
+    expect(previewBody).toContain("USB ID: 258a:013b");
+    expect(previewBody).toContain("### Comment\n\nTested on Linux");
+    expect(previewBody.endsWith(block)).toBe(true);
+    expect(previewBody.match(/^### Device model$/gm)?.length).toBe(1);
+
+    // Editing again updates without duplicating ### Device model.
+    await fireEvent.input(modelInput, { target: { value: "Keychron Q1 Max" } });
+    await settle();
+    const updatedBody = document.querySelector("pre")?.textContent ?? "";
+    expect(updatedBody.startsWith("### Device model\n\nKeychron Q1 Max\n\n### Device type")).toBe(true);
+    expect(updatedBody.match(/^### Device model$/gm)?.length).toBe(1);
+
+    // Explicit retry sends the updated canonical title and body, then hides the input on sent.
+    await click("Send to GitHub");
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(3);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith("Keychron Q1 Max test report", updatedBody);
+    expect(screen.queryByRole("textbox", { name: t("settings.report.exactModel") })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open issue #312" })).toBeTruthy();
+
+    // Switching deviceKey resets and hides the exact-model input.
+    api.githubSubmitReport.mockRejectedValueOnce(exactModelError);
+    await view.rerender({ draft: genericDraft, deviceKey: "046d:c08b" });
+    await settle();
+    expect(screen.queryByRole("textbox", { name: t("settings.report.exactModel") })).toBeNull();
+    await click("Send to GitHub");
+    await settle();
+    expect(screen.getByRole("textbox", { name: t("settings.report.exactModel") })).toBeTruthy();
+    await view.rerender({ draft: genericDraft, deviceKey: "1532:0098" });
+    await settle();
+    expect(screen.queryByRole("textbox", { name: t("settings.report.exactModel") })).toBeNull();
+  });
+
+  it("hides exact-model input during device-code sign-in and restores it if sign-in is cancelled", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    api.githubSubmitReport
+      .mockRejectedValueOnce({
+        code: "rejected",
+        detail: "cannot identify an exact device model for this report",
+      })
+      .mockRejectedValueOnce({ code: "signed_out", detail: "Bad credentials (401)" });
+    api.githubSignInWait.mockReturnValue(new Promise(() => {}));
+
+    render(GithubSend, { props: { draft, deviceKey: "258a:013b" } });
+    await settle();
+    await click("Send to GitHub");
+    await settle();
+    const modelInput = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
+    await fireEvent.input(modelInput, { target: { value: "Keychron V1 Max" } });
+    await settle();
+
+    await click("Send to GitHub");
+    await settle();
+    await settle();
+    // During login code flow, input is hidden.
+    expect(screen.getByLabelText("Code to type on GitHub")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: t("settings.report.exactModel") })).toBeNull();
+
+    // Cancelling sign-in restores the input with its value intact.
+    await click("Cancel");
+    await settle();
+    const restored = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
+    expect(restored.value).toBe("Keychron V1 Max");
   });
 });

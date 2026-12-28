@@ -561,5 +561,483 @@ class EvidenceLookupTests(unittest.TestCase):
         self.assertEqual(ev_list[0]["url"], "https://github.com/hex-dump/perihub/issues/701#issuecomment-3001")
 
 
+class IncludeTestsAndRetailModelTests(unittest.TestCase):
+    def test_include_tests_opt_in_indexes_open_test_reports_without_auto_add_or_raw_logs(self):
+        raw_log = "RAW_TEST_TRANSCRIPT_SECRET_888"
+        open_req = make_issue(801, "Device request: Razer Ready", "Razer Ready", "1532:00c1")
+        open_test_block = (
+            '<!-- perihub:report {"v":1,"form":"test","usb":"1532:00c2","brand":"Razer",'
+            '"name":"Viper V3 Pro (Wireless)","version":"0.18.1","connection":"2.4 GHz dongle",'
+            '"answers":{"name":"yes"},"checks":{}} -->'
+        )
+        open_test = make_issue(
+            802,
+            "Test report: Razer Viper V3 Pro (Wireless)",
+            labels=("test report",),
+            extra_body=(
+                "PeriHub 0.18.1 on windows x86_64\n"
+                "Device: Viper V3 Pro (Wireless) (mouse), USB ID 1532:00c2\n"
+                f"Transcript (every request and answer):\n{raw_log}\n"
+                + open_test_block
+            ),
+        )
+        closed_test = make_issue(
+            803,
+            "Test report: Razer Viper V3 Pro 1532:00c0",
+            labels=("test report",),
+            state="closed",
+            extra_body=(
+                "PeriHub 0.18.0 on linux x86_64\n"
+                "Device: Razer Viper V3 Pro 1532:00c0 (mouse), USB ID 1532:00c0\n"
+                "Connection: USB cable\n"
+            ),
+        )
+
+        # Default (include_tests=False): only open device requests are queued.
+        default_items = device_queue.build_queue([open_req, open_test, closed_test], DEVICES, UPSTREAM)
+        self.assertEqual([i.issue for i in default_items], [801])
+
+        # Opt-in (include_tests=True): open test reports are included, closed are not.
+        all_items = device_queue.build_queue(
+            [open_req, open_test, closed_test], DEVICES, UPSTREAM, include_tests=True
+        )
+        self.assertEqual([i.issue for i in all_items], [801, 802])
+
+        test_item = all_items[1]
+        self.assertEqual(test_item.status, "test-report")
+        self.assertEqual(test_item.priority, device_queue.PRIORITY_TEST_REPORT)
+        # Never auto-add test-only rows even when USB ID is in UPSTREAM["openrazer"].
+        self.assertFalse(test_item.auto_addable)
+        self.assertIsNone(test_item.command)
+
+        # Open test report links to closed report for the same exact retail model across transport/USB.
+        self.assertEqual(len(test_item.evidence), 1)
+        ev = test_item.evidence[0]
+        self.assertEqual(ev.issue, 803)
+        self.assertEqual(ev.state, "closed")
+        self.assertEqual(ev.match_kind, "retail-model")
+        self.assertEqual(ev.usb, "1532:00c0")
+        self.assertTrue(ev.ambiguous)
+        self.assertIn("different USB ID", ev.ambiguity_reason or "")
+
+        text = device_queue.format_queue(all_items)
+        self.assertIn("1 open requests, 1 open test reports", text)
+        self.assertIn("#802 [P11 test-report]", text)
+        self.assertIn("via retail-model", text)
+        self.assertIn("usb: 1532:00c0", text)
+        self.assertNotIn(raw_log, text)
+        self.assertNotIn("-f issue=802", text)
+
+    def test_cli_include_tests_flag_works_in_text_and_json(self):
+        open_req = make_issue(810, "Device request: Razer A", "Razer A", "1532:00c1")
+        open_test = make_issue(
+            811,
+            "Test report: Logitech G502 HERO",
+            labels=("test report",),
+            extra_body="PeriHub 0.18.0 on linux x86_64\nDevice: Logitech G502 HERO (mouse), USB ID 046d:c08b\n",
+        )
+
+        def fake_runner(args: list[str]) -> str:
+            endpoint = args[2]
+            if "issues/comments?" in endpoint:
+                return ""
+            if "issues?" in endpoint:
+                return "\n".join(json.dumps(i) for i in (open_req, open_test))
+            return ""
+
+        reader = device_queue.GitHubReader(repo="hex-dump/perihub", runner=fake_runner)
+
+        buf_default = io.StringIO()
+        with redirect_stdout(buf_default):
+            rc = device_queue.main(["--json"], reader=reader, devices=DEVICES, upstream=UPSTREAM)
+        self.assertEqual(rc, 0)
+        self.assertEqual([e["issue"] for e in json.loads(buf_default.getvalue())], [810])
+
+        buf_tests = io.StringIO()
+        with redirect_stdout(buf_tests):
+            rc = device_queue.main(["--include-tests", "--json"], reader=reader, devices=DEVICES, upstream=UPSTREAM)
+        self.assertEqual(rc, 0)
+        parsed = json.loads(buf_tests.getvalue())
+        self.assertEqual([e["issue"] for e in parsed], [810, 811])
+        self.assertEqual(parsed[1]["status"], "test-report")
+        self.assertFalse(parsed[1]["auto_addable"])
+        self.assertIsNone(parsed[1]["command"])
+
+    def test_exact_retail_model_matches_across_transport_aliases_missing_usb_and_comments(self):
+        # Missing USB on the request, exact retail model with transport qualifier.
+        req_missing_usb = make_issue(
+            820,
+            "Device request: Razer Viper V3 Pro (Wireless)",
+            "Razer Viper V3 Pro (Wireless)",
+            "",
+        )
+        # Closed issue with USB embedded in model alias.
+        closed_alias_issue = make_issue(
+            821,
+            "Test report: Razer Viper V3 Pro 1532:00c1",
+            labels=("test report",),
+            state="closed",
+            extra_body=(
+                "PeriHub 0.18.0 on windows x86_64\n"
+                "Device: Razer Viper V3 Pro 1532:00c1 (mouse), USB ID 1532:00c1\n"
+                "Connection: 2.4 GHz wireless dongle\n"
+            ),
+        )
+        # Open discussion issue with a comment pasting a wired report (different USB ID).
+        other_issue = make_issue(822, "General thread", labels=("bug",), state="open", extra_body="Thread")
+        comments = [
+            make_comment(
+                8221,
+                822,
+                "PeriHub 0.18.1 on linux x86_64\n"
+                "Device: Viper V3 Pro (Wired) (mouse), USB ID 1532:00c0\n"
+                "Connection: USB cable\n",
+                login="reporter",
+            )
+        ]
+        # Distinct model must NOT match.
+        other_model = make_issue(
+            823,
+            "Test report: Razer Viper V3 HyperSpeed",
+            labels=("test report",),
+            state="closed",
+            extra_body=(
+                "PeriHub 0.18.0 on linux x86_64\n"
+                "Device: Razer Viper V3 HyperSpeed (mouse), USB ID 1532:00b8\n"
+            ),
+        )
+
+        items = device_queue.build_queue(
+            [req_missing_usb, closed_alias_issue, other_issue, other_model],
+            DEVICES,
+            UPSTREAM,
+            comments=comments,
+        )
+        self.assertEqual([i.issue for i in items], [820])
+        ev_by_issue = {e.issue: e for e in items[0].evidence}
+        self.assertEqual(set(ev_by_issue.keys()), {821, 822})
+        self.assertEqual(ev_by_issue[821].match_kind, "retail-model")
+        self.assertEqual(ev_by_issue[821].usb, "1532:00c1")
+        self.assertEqual(ev_by_issue[822].match_kind, "retail-model")
+        self.assertEqual(ev_by_issue[822].comment_id, 8221)
+        self.assertEqual(ev_by_issue[822].usb, "1532:00c0")
+        self.assertNotIn(823, ev_by_issue)
+
+    def test_same_usb_and_alias_model_not_duplicated_and_not_falsely_distinct(self):
+        req = make_issue(830, "Device request: Razer Viper V3 Pro (Wireless)", "Razer Viper V3 Pro (Wireless)", "1532:00c1")
+        rep = make_issue(
+            831,
+            "Test report: Razer Viper V3 Pro 1532:00c1",
+            labels=("test report",),
+            state="closed",
+            extra_body=(
+                "PeriHub 0.18.0 on windows x86_64\n"
+                "Device: Razer Viper V3 Pro 1532:00c1 (mouse), USB ID 1532:00c1\n"
+            ),
+        )
+        items = device_queue.build_queue([req, rep], DEVICES, UPSTREAM)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(items[0].evidence), 1)
+        ev = items[0].evidence[0]
+        self.assertEqual(ev.match_kind, "usb-id")
+        self.assertFalse(ev.ambiguous)
+        self.assertFalse(items[0].ambiguous_usb)
+
+    def test_preserves_ambiguity_guard_on_generic_oem_and_receiver_ids(self):
+        devices_with_receiver = DEVICES + [
+            {"brand": "Logitech", "name": "LIGHTSPEED Receiver", "level": "supported", "kind": "receiver", "usb_ids": ["046d:c539"]},
+        ]
+        # Generic OEM names must NOT match each other by retail-model when USB differs.
+        oem_a = make_issue(840, "Device request: SINO WEALTH Mouse", "SINO WEALTH Mouse", "258a:002f")
+        oem_b = make_issue(
+            841,
+            "Test report: SINO WEALTH Mouse",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.0 on windows x86_64\nDevice: SINO WEALTH Mouse (mouse), USB ID 258a:0036\n",
+        )
+        # Specific retail model on generic OEM vendor IDs still marks retail-model match as ambiguous OEM.
+        pulsar_req = make_issue(842, "Device request: Pulsar X2 (Wireless)", "Pulsar X2 (Wireless)", "25a7:fa7c")
+        pulsar_wired = make_issue(
+            843,
+            "Test report: Pulsar X2 (Wired)",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.0 on linux x86_64\nDevice: Pulsar X2 (Wired) (mouse), USB ID 25a7:fa7d\n",
+        )
+        # Receiver IDs must always preserve ambiguity guard and never link via retail-model.
+        rx_req = make_issue(844, "Device request: Logitech LIGHTSPEED Receiver", "Logitech LIGHTSPEED Receiver", "046d:c539")
+        rx_rep = make_issue(
+            845,
+            "Test report: LIGHTSPEED Receiver",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.0 on windows x86_64\nReceiver: LIGHTSPEED receiver, USB ID 046d:c539\n",
+        )
+
+        items = device_queue.build_queue(
+            [oem_a, oem_b, pulsar_req, pulsar_wired, rx_req, rx_rep],
+            devices_with_receiver,
+            UPSTREAM,
+        )
+        by_num = {i.issue: i for i in items}
+
+        self.assertEqual(by_num[840].evidence, ())
+        self.assertEqual([e.issue for e in by_num[842].evidence], [843])
+        self.assertEqual(by_num[842].evidence[0].match_kind, "retail-model")
+        self.assertTrue(by_num[842].evidence[0].ambiguous)
+        self.assertIn("generic OEM USB ID", by_num[842].evidence[0].ambiguity_reason or "")
+
+        self.assertTrue(by_num[844].ambiguous_usb)
+        self.assertIn("Receiver USB ID 046d:c539", by_num[844].ambiguity_note or "")
+        self.assertEqual([e.issue for e in by_num[844].evidence], [845])
+        self.assertTrue(by_num[844].evidence[0].ambiguous)
+        self.assertEqual(by_num[844].evidence[0].ambiguity_reason, "shared receiver USB ID")
+
+        # Direct canonical_retail_model sanity checks.
+        self.assertEqual(
+            device_queue.canonical_retail_model("Razer Viper V3 Pro (Wireless)"),
+            device_queue.canonical_retail_model("Razer Viper V3 Pro 1532:00c1"),
+        )
+        self.assertIsNone(device_queue.canonical_retail_model("SINO WEALTH Mouse"))
+        self.assertIsNone(device_queue.canonical_retail_model("EVision RGB Keyboard"))
+        self.assertIsNone(
+            device_queue.canonical_retail_model("Logitech LIGHTSPEED Receiver", usb="046d:c539", devices=devices_with_receiver)
+        )
+
+    def test_extract_report_model_fixes_393_253_490_and_prefers_explicit_device_model(self):
+        # #393: Device line starts with "USB ID ...", must never become the model; prefer explicit ### Device model.
+        issue_393_explicit = make_issue(
+            393,
+            "Test report: Fallback Title",
+            model="Logitech G Pro Keyboard",
+            labels=("test report",),
+            extra_body=(
+                "PeriHub 0.18.1 on windows x86_64\n"
+                "Device: USB ID 046d:c339, on its USB cable\n"
+            ),
+        )
+        # Without explicit ### Device model, skip "USB ID ..." line and fall back to cleaned title.
+        issue_393_fallback = make_issue(
+            394,
+            "Logitech G Pro Keyboard test report",
+            labels=("test report",),
+            extra_body=(
+                "PeriHub 0.18.1 on windows x86_64\n"
+                "Device:  USB ID 046d:c339, on its USB cable\n"
+            ),
+        )
+        # #253: trailing "test report" stripped from title fallback.
+        issue_253 = make_issue(
+            253,
+            "Logitech G515 LS TKL test report",
+            labels=("test report",),
+            extra_body=(
+                "PeriHub 0.18.1 on linux x86_64\n"
+                "Device: USB ID 046d:c354, on its USB cable\n"
+            ),
+        )
+        # #490: strip '(reports itself as "...")' from Device line and block name.
+        issue_490 = make_issue(
+            490,
+            'Test report: G502 X PLUS (reports itself as "G502 X PLUS")',
+            labels=("test report",),
+            extra_body=(
+                "PeriHub 0.18.1 on windows x86_64\n"
+                'Device: G502 X PLUS (reports itself as "G502 X PLUS Gaming Mouse") (mouse), USB ID 046d:c095\n'
+            ),
+        )
+        # Two different unnamed "USB ID ..., on its USB cable" reports must never match via retail-model.
+        unnamed_a = make_issue(
+            395,
+            "USB ID 046d:c33a, on its USB cable",
+            labels=("test report",),
+            extra_body="PeriHub 0.18.1 on linux x86_64\nDevice: USB ID 046d:c33a, on its USB cable\n",
+        )
+        unnamed_b = make_issue(
+            396,
+            "USB ID 046d:c094, on its USB cable",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on linux x86_64\nDevice: USB ID 046d:c094, on its USB cable\n",
+        )
+
+        items = device_queue.build_queue(
+            [issue_393_explicit, issue_393_fallback, issue_253, issue_490, unnamed_a, unnamed_b],
+            DEVICES,
+            UPSTREAM,
+            include_tests=True,
+        )
+        by_num = {i.issue: i for i in items}
+
+        self.assertEqual(by_num[393].model, "Logitech G Pro Keyboard")
+        self.assertEqual(by_num[394].model, "Logitech G Pro Keyboard")
+        self.assertEqual(by_num[253].model, "Logitech G515 LS TKL")
+        self.assertEqual(by_num[490].model, "G502 X PLUS")
+        self.assertEqual(by_num[395].model, "(unknown model)")
+        self.assertEqual(by_num[395].evidence, ())
+        self.assertIsNone(device_queue.canonical_retail_model("USB ID 046d:c339, on its USB cable", usb="046d:c339"))
+        self.assertEqual(
+            device_queue.canonical_retail_model("Logitech G515 LS TKL test report"),
+            device_queue.canonical_retail_model("Logitech G515 LS TKL"),
+        )
+        self.assertEqual(
+            device_queue.canonical_retail_model('G502 X PLUS (reports itself as "...")', usb="046d:c095"),
+            device_queue.canonical_retail_model("Logitech G502 X PLUS"),
+        )
+
+    def test_canonical_retail_model_preserves_plus_variant_and_numeric_suffixes_2_and_4(self):
+        # Preserve + variant (e.g. A7 V2 Ultra+ vs A7 V2 Ultra).
+        ultra_plus = device_queue.canonical_retail_model("MCHOSE A7 V2 Ultra+ (Wireless)")
+        ultra_plus_usb = device_queue.canonical_retail_model("MCHOSE A7 V2 Ultra+ 3554:f58e")
+        ultra_plain = device_queue.canonical_retail_model("MCHOSE A7 V2 Ultra (Wireless)")
+        self.assertEqual(ultra_plus, "mchose a7 v2 ultra+")
+        self.assertEqual(ultra_plus, ultra_plus_usb)
+        self.assertEqual(ultra_plain, "mchose a7 v2 ultra")
+        self.assertNotEqual(ultra_plus, ultra_plain)
+        self.assertNotEqual(
+            device_queue.canonical_retail_model("A7 V2 Ultra+"),
+            device_queue.canonical_retail_model("A7 V2 Ultra"),
+        )
+
+        # Preserve numeric suffixes 2 and 4 while still stripping 2.4 GHz transport qualifiers.
+        sl2 = device_queue.canonical_retail_model("Logitech PRO X SUPERLIGHT 2 (Wireless)")
+        sl1 = device_queue.canonical_retail_model("Logitech PRO X SUPERLIGHT (Wireless)")
+        self.assertEqual(sl2, "logitech pro x superlight 2")
+        self.assertEqual(sl1, "logitech pro x superlight")
+        self.assertNotEqual(sl2, sl1)
+
+        mo2 = device_queue.canonical_retail_model("Glorious Model O 2 (2.4 GHz wireless dongle)")
+        mo1 = device_queue.canonical_retail_model("Glorious Model O (2.4 GHz wireless dongle)")
+        self.assertEqual(mo2, "glorious model o 2")
+        self.assertEqual(mo1, "glorious model o")
+        self.assertNotEqual(mo2, mo1)
+
+        v4 = device_queue.canonical_retail_model("Razer Basilisk V3 Pro 4 (2.4)")
+        v_plain = device_queue.canonical_retail_model("Razer Basilisk V3 Pro (2.4)")
+        self.assertEqual(v4, "razer basilisk v3 pro 4")
+        self.assertEqual(v_plain, "razer basilisk v3 pro")
+        self.assertNotEqual(v4, v_plain)
+
+    def test_prevents_accidental_matches_via_shared_ids_and_variants(self):
+        devices_with_oem = DEVICES + [
+            {"brand": "Royal Kludge", "name": "RK61", "level": "read_only", "kind": "keyboard", "usb_ids": ["258a:0049"]},
+        ]
+        # Shared OEM USB ID must NOT infer "Royal Kludge" onto an unrelated model sharing 258a:0049.
+        self.assertEqual(
+            device_queue.canonical_retail_model("AK820 Pro", usb="258a:0049", devices=devices_with_oem),
+            "ak820 pro",
+        )
+
+        # A7 V2 Ultra+ and A7 V2 Ultra on different USB IDs must NOT match via retail-model.
+        req_plus = make_issue(901, "Device request: MCHOSE A7 V2 Ultra+", "MCHOSE A7 V2 Ultra+", "3554:f58e")
+        rep_plain = make_issue(
+            902,
+            "Test report: MCHOSE A7 V2 Ultra",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on windows x86_64\nDevice: MCHOSE A7 V2 Ultra (mouse), USB ID 3554:f58f\n",
+        )
+        # Same shared OEM USB ID with Ultra+ vs Ultra must be flagged distinct & ambiguous.
+        rep_shared_id = make_issue(
+            903,
+            "Test report: MCHOSE A7 V2 Ultra",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on windows x86_64\nDevice: MCHOSE A7 V2 Ultra (mouse), USB ID 3554:f58e\n",
+        )
+        # PRO X SUPERLIGHT 2 vs PRO X SUPERLIGHT must NOT match via retail-model.
+        req_sl2 = make_issue(904, "Device request: Logitech PRO X SUPERLIGHT 2", "Logitech PRO X SUPERLIGHT 2", "046d:c094")
+        rep_sl1 = make_issue(
+            905,
+            "Test report: Logitech PRO X SUPERLIGHT",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on linux x86_64\nDevice: Logitech PRO X SUPERLIGHT (mouse), USB ID 046d:c093\n",
+        )
+
+        items = device_queue.build_queue(
+            [req_plus, rep_plain, rep_shared_id, req_sl2, rep_sl1],
+            devices_with_oem,
+            UPSTREAM,
+        )
+        by_num = {i.issue: i for i in items}
+
+        self.assertEqual([e.issue for e in by_num[901].evidence], [903])
+        self.assertTrue(by_num[901].evidence[0].ambiguous)
+        self.assertEqual(by_num[901].evidence[0].ambiguity_reason, "shared USB ID with different model")
+        self.assertEqual(by_num[904].evidence, ())
+
+    def test_evidence_orders_explicit_links_and_strong_retail_before_ambiguous_usb_and_receiver(self):
+        devices_with_receiver = DEVICES + [
+            {"brand": "Logitech", "name": "LIGHTSPEED Receiver", "level": "supported", "kind": "receiver", "usb_ids": ["046d:c539"]},
+        ]
+        # Target request on a shared OEM USB ID with multiple evidence sources having lower & higher issue numbers.
+        target = make_issue(
+            950,
+            "Device request: Pulsar X2 (Wireless)",
+            "Pulsar X2 (Wireless)",
+            "25a7:fa7c",
+            user={"login": "alice", "type": "User"},
+        )
+        # Lower issue number (#100): ambiguous shared USB ID with different model.
+        ambig_usb = make_issue(
+            100,
+            "Test report: Unrelated OEM Mouse",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on windows x86_64\nDevice: Unrelated OEM Mouse (mouse), USB ID 25a7:fa7c\n",
+        )
+        # Higher issue number (#960): same exact retail model (structured test report).
+        retail_block = (
+            '<!-- perihub:report {"v":1,"form":"test","usb":"25a7:fa7d","brand":"Pulsar",'
+            '"name":"Pulsar X2 (Wired)","version":"0.18.1","connection":"USB cable",'
+            '"answers":{"name":"yes"},"checks":{}} -->'
+        )
+        retail_rep = make_issue(
+            960,
+            "Test report: Pulsar X2 (Wired)",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on linux x86_64\nDevice: Pulsar X2 (Wired) (mouse), USB ID 25a7:fa7d\n" + retail_block,
+        )
+        # Highest issue number (#970): explicit maintainer link.
+        linked_issue = make_issue(970, "Related thread", labels=("bug",), state="closed", extra_body="Details")
+        comments = [
+            make_comment(9501, 950, "See #970", login="hex-dump", author_association="OWNER"),
+        ]
+
+        items = device_queue.build_queue(
+            [target, ambig_usb, retail_rep, linked_issue],
+            devices_with_receiver,
+            UPSTREAM,
+            comments=comments,
+        )
+        self.assertEqual([e.issue for e in items[0].evidence], [970, 960, 100])
+        self.assertEqual([e.match_kind for e in items[0].evidence], ["explicit-link", "retail-model", "usb-id"])
+
+        # Receiver USB match (#110) must also sort AFTER explicit link (#980).
+        rx_target = make_issue(951, "Device request: Logitech LIGHTSPEED Receiver", "Logitech LIGHTSPEED Receiver", "046d:c539")
+        rx_other = make_issue(
+            110,
+            "Test report: LIGHTSPEED Receiver",
+            labels=("test report",),
+            state="closed",
+            extra_body="PeriHub 0.18.1 on windows x86_64\nReceiver: LIGHTSPEED receiver, USB ID 046d:c539\n",
+        )
+        rx_linked = make_issue(980, "Receiver notes", labels=("bug",), state="closed", extra_body="Notes")
+        rx_comments = [
+            make_comment(9511, 951, "Tracked in #980", login="hex-dump", author_association="OWNER"),
+        ]
+        rx_items = device_queue.build_queue(
+            [rx_target, rx_other, rx_linked],
+            devices_with_receiver,
+            UPSTREAM,
+            comments=rx_comments,
+        )
+        self.assertEqual([e.issue for e in rx_items[0].evidence], [980, 110])
+        self.assertEqual([e.match_kind for e in rx_items[0].evidence], ["explicit-link", "usb-id"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1063,6 +1063,98 @@ fn submit_report_deduplicates_concurrent_identical_and_serializes_same_model() {
     assert_eq!(seen.lock().unwrap().len(), 4);
 }
 
+#[test]
+fn submit_report_matches_conservative_transport_alias_only_with_same_non_shared_usb_id() {
+    let existing_85 = serde_json::json!([
+        {
+            "number": 85,
+            "title": "Device request: Razer Viper V3 Pro",
+            "body": request_body("Razer Viper V3 Pro", "Mouse", "1532:00c1", "Razer Viper V3 Pro", "Razer"),
+            "state": "open",
+            "locked": false
+        }
+    ])
+    .to_string();
+
+    // Same non-shared VID:PID (1532:00c1): #538 Razer Viper V3 Pro (Wireless) comments on #85.
+    let (endpoints, seen) = server_with_headers(vec![
+        (200, String::new(), existing_85.clone()),
+        (201, String::new(), r#"{"id":5380}"#.into()),
+    ]);
+    let gh = github(endpoints, signed_in_vault());
+    let body_538 = test_body("Mouse", "1532:00c1", "Razer Viper V3 Pro (Wireless)", "Razer", "receiver");
+    let res = tauri::async_runtime::block_on(async {
+        gh.submit_report("Razer Viper V3 Pro (Wireless) test report", &body_538).await.unwrap()
+    });
+    assert_eq!(res.number, 85);
+    assert!(res.commented);
+    assert_eq!(seen.lock().unwrap()[1].path, "/repos/hex-dump/perihub/issues/85/comments");
+
+    // Different VID:PID (1532:00c0 vs 1532:00c1): does not transport-alias match; creates new issue.
+    let (endpoints2, seen2) =
+        server_with_headers(vec![(200, String::new(), existing_85), (201, String::new(), MADE.into())]);
+    let gh2 = github(endpoints2, signed_in_vault());
+    let body_diff_pid = test_body("Mouse", "1532:00c0", "Razer Viper V3 Pro (Wireless)", "Razer", "usb");
+    let res2 = tauri::async_runtime::block_on(async {
+        gh2.submit_report("Razer Viper V3 Pro (Wireless) test report", &body_diff_pid).await.unwrap()
+    });
+    assert_eq!(res2.number, 42);
+    assert!(!res2.commented);
+    assert_eq!(seen2.lock().unwrap()[1].path, "/repos/hex-dump/perihub/issues");
+}
+
+#[test]
+fn submit_report_rejects_oem_receiver_disavowed_and_ambiguous_alias_matches() {
+    // 1. Generic OEM (#516 SinoWealth keyboard 258a 013b, YJX) and receiver-only reports fail closed without API calls.
+    let (endpoints, seen) = server_with_headers(vec![]);
+    let gh = github(endpoints, signed_in_vault());
+    let sinowealth_516 = test_body("Keyboard", "258a:013b", "keyboard 258a 013b", "SinoWealth", "usb");
+    let yjx_cable = test_body("Mouse", "a8a4:2255", "mouse (YJX, on its cable)", "YJX", "usb");
+    let yjx_receiver = test_body("Mouse", "a8a5:2255", "mouse (YJX receiver)", "YJX", "receiver");
+    let receiver_only = test_body("Receiver", "046d:c548", "Logi Bolt receiver", "Logitech", "usb");
+    let disavowed = "### Device type\n\nKeyboard\n\n<!-- perihub:report\n{\"v\":1,\"form\":\"test\",\"usb\":\"046d:c339\",\"kind\":\"keyboard\",\"brand\":\"Logitech\",\"name\":\"Logitech PRO K/DA\",\"answers\":{\"name\":\"no\"}}\n-->";
+
+    tauri::async_runtime::block_on(async {
+        for (title, body) in [
+            ("SinoWealth keyboard 258a 013b test report", sinowealth_516.as_str()),
+            ("YJX mouse (YJX, on its cable) test report", yjx_cable.as_str()),
+            ("YJX mouse (YJX receiver) test report", yjx_receiver.as_str()),
+            ("Logi Bolt receiver test report", receiver_only.as_str()),
+            ("Logitech PRO K/DA test report", disavowed),
+        ] {
+            let err = gh.submit_report(title, body).await.unwrap_err();
+            assert_eq!(err.code, "rejected", "expected rejection for {title}");
+        }
+    });
+    assert!(seen.lock().unwrap().is_empty());
+
+    // 2. Ambiguous open alias issues (#85 and #538 both open for 1532:00c1): fails closed with rejected.
+    let ambiguous_85_538 = serde_json::json!([
+        {
+            "number": 85,
+            "title": "Device request: Razer Viper V3 Pro",
+            "body": request_body("Razer Viper V3 Pro", "Mouse", "1532:00c1", "Razer Viper V3 Pro", "Razer"),
+            "state": "open"
+        },
+        {
+            "number": 538,
+            "title": "Razer Viper V3 Pro (Wireless) test report",
+            "body": test_body("Mouse", "1532:00c1", "Razer Viper V3 Pro (Wireless)", "Razer", "receiver"),
+            "state": "open"
+        }
+    ])
+    .to_string();
+    let (endpoints2, seen2) = server_with_headers(vec![(200, String::new(), ambiguous_85_538)]);
+    let gh2 = github(endpoints2, signed_in_vault());
+    let body_538 = test_body("Mouse", "1532:00c1", "Razer Viper V3 Pro (Wireless)", "Razer", "receiver");
+    let err = tauri::async_runtime::block_on(async {
+        gh2.submit_report("Razer Viper V3 Pro (Wireless) test report", &body_538).await.unwrap_err()
+    });
+    assert_eq!(err.code, "rejected");
+    assert!(err.detail.contains("#85") && err.detail.contains("#538"), "{}", err.detail);
+    assert_eq!(seen2.lock().unwrap().len(), 1);
+}
+
 /// The real github.com, over TLS: an id no app has is told apart from a network failure. Run by hand
 /// (`cargo test -p perihub-app -- --ignored real_github`); it only asks for a device code GitHub refuses.
 #[test]

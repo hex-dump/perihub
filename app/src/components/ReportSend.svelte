@@ -150,7 +150,7 @@
           {t("settings.common.close")}
         </button>
       </div>
-      <GithubSend {draft} previewOpen />
+      <GithubSend {draft} />
     </div>
   {/if}
   {#if error}<div class="notice error report-note" role="alert">{error}</div>{/if}

@@ -66,6 +66,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.9.0" }));
 
 import type { DeviceStatus, PeripheralInfo } from "../lib/api";
+import { t } from "../lib/i18n/index.svelte";
 import { resetGithubSendForTest } from "../components/GithubSend.svelte";
 import TestWizard from "./TestWizard.svelte";
 
@@ -116,7 +117,7 @@ afterEach(cleanup);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-/** Picks the device and reads it: the questions are next. */
+/** Picks the device and reads it: stays on collection with optional actions. */
 async function toRead() {
   render(TestWizard, { props: { status: status() } });
   await settle();
@@ -133,14 +134,14 @@ async function answerRemaining() {
   }
 }
 
-/** Picks the device and goes through the reading, the questions and the save test (skipped) to the preview. */
-async function toPreview() {
+/** Picks the device, reads it, and goes directly to the combined review/send screen. */
+async function toReview() {
   await toRead();
   await click("Next");
-  await answerRemaining();
-  await click("Next");
-  await click("Skip the test");
+  await settle();
 }
+
+const draftText = () => document.querySelector("pre.body")?.textContent ?? "";
 
 const answer = (question: RegExp, a: string) => fireEvent.click(within(screen.getByRole("group", { name: question })).getByRole("button", { name: a }));
 
@@ -184,10 +185,45 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("PeriHub found no device");
   });
 
-  it("reads the device, keeps the answer counter without gating Next, and serializes skipped answers with private details hidden", async () => {
+  it("shows the 3-stage progress line and advances pick -> collect -> review with ticks", async () => {
+    render(TestWizard, { props: { status: status() } });
+    await settle();
+    const items = () => Array.from(document.querySelectorAll("ol.steps > li"));
+    expect(items()).toHaveLength(3);
+    expect(items().map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      `1 ${t("settings.wizard.phase.pick")}`,
+      `2 ${t("settings.wizard.phase.collect")}`,
+      `3 ${t("settings.wizard.phase.review")}`,
+    ]);
+    expect(items()[0].classList.contains("current")).toBe(true);
+    await fireEvent.click(screen.getByRole("radio", { name: /ASUS ROG Keris/ }));
+    await click("Next");
+    await settle();
+    expect(items()[0].classList.contains("done")).toBe(true);
+    expect(items()[0].textContent).toContain("✓");
+    expect(items()[1].classList.contains("current")).toBe(true);
+    await click("Next");
+    await settle();
+    expect(items()[0].classList.contains("done")).toBe(true);
+    expect(items()[1].classList.contains("done")).toBe(true);
+    expect(items()[2].classList.contains("current")).toBe(true);
+    expect(document.body.textContent).toContain(t("settings.wizard.reviewHint"));
+    expect(document.querySelector("details.issue")?.hasAttribute("open")).toBe(false);
+    expect(document.body.textContent).toContain("ASUS ROG Keris");
+    expect(document.body.textContent).toContain("0b05:195c");
+  });
+
+  it("reads the device, keeps the answer counter by heading, allows explicit skip at 0/N, and serializes skipped answers with private details hidden", async () => {
     await toRead();
     expect(readings.peripheralInfo).toHaveBeenCalledWith("0b05:195c");
-    await click("Next");
+    await click(/Check what PeriHub read/);
+    expect(document.body.textContent).toContain("0/5");
+    // Explicit skip works even at 0/5 and returns to review.
+    await click(t("settings.wizard.skipQuestions"));
+    await settle();
+    expect(document.querySelector("details.issue")).toBeTruthy();
+    await click("Back");
+    await click(/Check what PeriHub read/);
     await answer(/800 DPI in use/, "Yes");
     await answer(/1000 Hz/, "No");
     await answer(/firmware 1.02.03/, "Not sure");
@@ -196,8 +232,8 @@ describe("the test wizard", () => {
     expect(document.body.textContent).toContain("2/5");
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
     await click("Next");
-    await click("Skip the test");
-    const text = document.querySelector("pre.report")?.textContent ?? "";
+    await settle();
+    const text = draftText();
     expect(text).toContain("Saved in: /home/[user]/.config/perihub");
     expect(text).not.toContain("/home/ann");
     expect(document.body.textContent).toContain("Hidden before sharing: 1 user name in a path");
@@ -215,10 +251,9 @@ describe("the test wizard", () => {
     });
   });
 
-  it("copies and saves the complete redacted draft locally on the send step with no browser form fallback", async () => {
-    await toPreview();
-    await click("Next");
-    await settle();
+  it("copies and saves the complete redacted draft locally on the review/send screen with no browser form fallback", async () => {
+    await toReview();
+    expect(document.querySelector("details.issue")?.hasAttribute("open")).toBe(false);
     expect(screen.queryByRole("button", { name: "Open the form" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy report and open the form" })).toBeNull();
@@ -236,7 +271,7 @@ describe("the test wizard", () => {
     expect(readings.openTestForm).not.toHaveBeenCalled();
   });
 
-  it("keeps a long unknown-device recording complete to its end marker in preview, copy, save, and GitHub draft", async () => {
+  it("keeps a long unknown-device recording complete to its end marker in review, copy, save, and GitHub draft", async () => {
     let listener: (p: unknown) => void = () => { throw new Error("Missing recorder listener"); };
     readings.onUsbRecord.mockImplementation(async (cb: (p: unknown) => void) => {
       listener = cb;
@@ -259,7 +294,8 @@ describe("the test wizard", () => {
     await fireEvent.click(screen.getByRole("radio", { name: /ITE Device/ }));
     await click("Next");
     await settle();
-    await click("Next");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "ASUS TUF K3" } });
+    await click(/Record its software/);
     await click("Record the official software");
     await settle();
     await fireEvent.click(screen.getByRole("checkbox", { name: "DPI" }));
@@ -270,10 +306,7 @@ describe("the test wizard", () => {
     await settle();
     await click("Next");
     await settle();
-    const previewText = document.querySelector("pre.report")?.textContent ?? "";
-    expect(previewText).toContain(endMarker);
-    await click("Next");
-    await settle();
+    expect(draftText()).toContain(endMarker);
     await click("Copy report");
     await click("Save to file");
     await click("Send to GitHub");
@@ -294,8 +327,7 @@ describe("the test wizard", () => {
     const long = { ...peripheral, raw };
     readings.status.mockResolvedValue(status({ peripherals: [long] }));
     readings.peripheralInfo.mockResolvedValue(long);
-    await toPreview();
-    await click("Next");
+    await toReview();
     await click("Copy report");
     await settle();
     expect(readings.openTestForm).not.toHaveBeenCalled();
@@ -318,8 +350,7 @@ describe("the test wizard", () => {
   });
 
   it("only reads: nothing that writes to a device is ever called", async () => {
-    await toPreview();
-    await click("Next");
+    await toReview();
     await click("Copy report");
     await settle();
     for (const [name, fn] of Object.entries(writes)) expect(fn, name).not.toHaveBeenCalled();
@@ -331,9 +362,7 @@ describe("the test wizard", () => {
   it("sends the report to GitHub from the app with no browser form fallback", async () => {
     github.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
     github.githubSubmitReport.mockResolvedValue({ number: 77, url: "https://github.com/hex-dump/perihub/issues/77", commented: false });
-    await toPreview();
-    await click("Next");
-    await settle();
+    await toReview();
     expect(screen.queryByRole("button", { name: "Open the form instead" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open the form" })).toBeNull();
     await click("Send to GitHub");
@@ -366,9 +395,8 @@ describe("the test wizard", () => {
       { time: 0, device: "ROG Keris", kind: "save", data: "02", bytes: 1, result: "refused (read-only mode)" },
       { time: 0, device: "ROG Keris", kind: "backup", data: "03", bytes: 1, result: "cannot write /home/ann/x" },
     ]);
-    await toPreview();
-    await settle();
-    const text = document.querySelector("pre.report")?.textContent ?? "";
+    await toReview();
+    const text = draftText();
     expect(text).toContain("Writes this session: 2 sent, 1 refused:");
     expect(text).toContain("ROG Keris: save, 1 bytes, refused (read-only mode)");
     expect(text).toContain("cannot write /home/[user]/x");
@@ -397,16 +425,15 @@ describe("the test wizard", () => {
     expect(screen.getByRole("radio", { name: /Logitech USB Optical Mouse/ }).getAttribute("aria-checked")).toBe("true");
     await click("Next");
     await settle();
-    // The recording step (the recorder is there), then what is shared.
+    // Goes directly from collection to review/send without forcing the optional recording step.
     await click("Next");
-    await click("Next");
-    const preview = document.body.textContent ?? "";
-    expect(preview).toContain("Anything else it can do, and its official software");
-    expect(preview).toContain("Logitech G HUB");
-    expect(document.querySelector("pre.report")?.textContent).toContain('"software_changes_settings":"yes"');
+    await settle();
+    const text = draftText();
+    expect(text).toContain("Logitech G HUB");
+    expect(text).toContain('"software_changes_settings":"yes"');
   });
 
-  it("offers a recording of the official software for a USB device PeriHub does not know", async () => {
+  it("offers a recording of the official software as an optional action on collection for an unknown USB device", async () => {
     const zap = {
       vendor_id: 0x048d, product_id: 0x5702, manufacturer: "ITE Tech. Inc.", product: "ITE Device", bus: "USB",
       collections: [{ interface: 0, usage_page: 0xff89, usage: 0xcc }], release: null, usb_interfaces: null,
@@ -419,8 +446,12 @@ describe("the test wizard", () => {
     await fireEvent.click(screen.getByRole("radio", { name: /ITE Device/ }));
     await click("Next");
     await settle();
-    expect(document.body.textContent).toContain("Record its software");
-    await click("Next");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "ASUS TUF K3" } });
+    // Only record is offered as optional (no questions or save test for unknown devices).
+    expect(screen.getByRole("button", { name: /Record its software/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Check what PeriHub read/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Try a save/ })).toBeNull();
+    await click(/Record its software/);
     expect(document.body.textContent).toContain("is what lets it be added");
     await click("Record the official software");
     await settle();
@@ -431,12 +462,12 @@ describe("the test wizard", () => {
     // Skipped: the request goes on without a recording, and its raw descriptor is not taken for an id.
     await click("Next");
     await settle();
-    const text = document.querySelector("pre.report")?.textContent ?? "";
+    const text = draftText();
     expect(text).toContain("interface 0: 0689ff09cca1018507150026ff00");
     expect(text).not.toContain("[id hidden]");
   });
 
-  it("asks for exact model and official software when an unknown device has a generic USB name", async () => {
+  it("requires exact model and asks for official software on collection when an unknown device has a generic USB name", async () => {
     const generic = {
       vendor_id: 0x258a, product_id: 0x002f, manufacturer: "Sino Wealth", product: "USB Keyboard", bus: "USB",
       collections: [{ interface: 0, usage_page: 1, usage: 6 }, { interface: 1, usage_page: 0xff00, usage: 1 }],
@@ -449,26 +480,31 @@ describe("the test wizard", () => {
     await fireEvent.click(screen.getByRole("radio", { name: /Sino Wealth USB Keyboard/ }));
     await click("Next");
     await settle();
-    // Skip recording step to reach preview.
-    await click("Next");
+    // Generic model prompt is shown directly on collection and gates Next.
+    expect(document.body.textContent).toContain("This USB name is generic");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+    // Opening optional record subview and pressing Next returns to collection while model is still required.
+    await click(/Record its software/);
     await click("Next");
     expect(document.body.textContent).toContain("This USB name is generic");
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.input(screen.getByRole("textbox", { name: "Exact brand and model" }), { target: { value: "Royal Kludge RK61" } });
     await fireEvent.input(screen.getByRole("textbox", { name: "Official software" }), { target: { value: "RK Gaming" } });
     await settle();
-    expect(document.body.textContent).toContain("Device request: Royal Kludge RK61");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
+    await click("Next");
+    await settle();
     expect(document.body.textContent).toContain("Royal Kludge RK61");
-    expect(document.body.textContent).toContain("Official software: RK Gaming");
-    const report = document.querySelector("pre.report")?.textContent ?? "";
+    expect(document.body.textContent).toContain("258a:002f");
+    const report = draftText();
+    expect(report).toContain("Official software: RK Gaming");
     expect(report).toContain("Device: Sino Wealth USB Keyboard");
     expect(report).toContain('"software":"RK Gaming"');
   });
+
   it("explains how the device is kept safe before the save test, and writes nothing until its button", async () => {
     await toRead();
-    await click("Next");
-    await answerRemaining();
-    await click("Next");
+    await click(/Try a save/);
     const panel = screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" });
     const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual([
@@ -496,9 +532,10 @@ describe("the test wizard", () => {
     });
     writes.peripheralKeepChanges.mockResolvedValue(undefined);
     await toRead();
-    await click("Next");
+    await click(/Check what PeriHub read/);
     await answerRemaining();
-    await click("Next");
+    await click("Back");
+    await click(/Try a save/);
     // Only the change and the old value back: no unplugging, no 20-second wait.
     await fireEvent.click(screen.getByRole("checkbox", { name: /stays after you unplug it/ }));
     await fireEvent.click(screen.getByRole("checkbox", { name: /puts the old value back by itself/ }));
@@ -513,15 +550,14 @@ describe("the test wizard", () => {
     expect(notes.saveTestDrop).toHaveBeenCalledTimes(1);
     expect(notes.saveTestEnd).toHaveBeenCalledTimes(1);
     await click("Next");
-    const text = document.querySelector("pre.report")?.textContent ?? "";
+    await settle();
+    const text = draftText();
     expect(text).toContain("Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 900 DPI, saved to the device's memory");
     expect(text).toContain("  write_roundtrip: passed (read back 900 DPI)");
     expect(text).toContain("  found_again: skipped\n");
     expect(text).toContain("  restored: passed (read back 800 DPI)");
     expect(text).toContain('"checks":{"write_roundtrip":"passed","found_again":"skipped","kept_after_replug":"skipped","restored":"passed","undo_restored":"skipped"}');
     // Sent: the next prompt for this device asks only for what is still missing.
-    await click("Next");
-    await settle();
     await click("Send to GitHub");
     await settle();
     const history = JSON.parse(localStorage.getItem("perihub.testHistory") ?? "{}");
@@ -546,8 +582,11 @@ describe("the test wizard", () => {
     expect(screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" })).toBeTruthy();
     expect((screen.getByRole("checkbox", { name: /stays after you unplug it/ }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByRole("checkbox", { name: /puts the old value back by itself/ }) as HTMLInputElement).checked).toBe(false);
+    // Back returns to collection without re-reading, where prefilled answers are shown and questions can be opened.
     await click("Back");
+    expect(readings.peripheralInfo).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain("Answers you gave last time for the same values are already filled in.");
+    await click(/Check what PeriHub read/);
     const yes = within(screen.getByRole("group", { name: /800 DPI in use/ })).getByRole("button", { name: "Yes" });
     expect(yes.getAttribute("aria-pressed")).toBe("true");
   });
@@ -568,9 +607,7 @@ describe("the test wizard", () => {
     await fireEvent.click(screen.getByRole("radio", { name: /Corsair K70 MAX/ }));
     await click("Next");
     await settle();
-    await click("Next");
-    await answerRemaining();
-    await click("Next");
+    await click(/Try a save/);
     expect(screen.queryByText(/Still running/)).toBeNull();
     await click("Start the save test");
     await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Still running: Corsair iCUE. The save test did not start"));
@@ -596,9 +633,7 @@ describe("the test wizard", () => {
     readOnly.on = true;
     try {
       await toRead();
-      await click("Next");
-      await answerRemaining();
-      await click("Next");
+      await click(/Try a save/);
       expect(document.body.textContent).toContain("Read-only mode is on, so the save test does not start.");
       expect((screen.getByRole("button", { name: "Start the save test" }) as HTMLButtonElement).disabled).toBe(true);
     } finally {

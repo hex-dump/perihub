@@ -274,7 +274,7 @@
       {/if}
       {#if sending === usbId(device) && version && !needsModel(device) && !(recorderBusy && recordingId === usbId(device))}
         <div class="card col send-panel">
-          <GithubSend draft={draftFor(device)} deviceKey={usbId(device)} previewOpen />
+          <GithubSend draft={draftFor(device)} deviceKey={usbId(device)} />
         </div>
       {/if}
       {#if recordings[usbId(device)] && !(recorderBusy && recordingId === usbId(device))}

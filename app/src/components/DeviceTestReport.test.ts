@@ -19,7 +19,7 @@ vi.mock("./GithubSend.svelte", () => ({
   default: (anchor: Comment, props: Record<string, unknown>) => {
     githubSendProps.push({
       draft: props.draft,
-      previewOpen: props.previewOpen,
+      hasPreviewOpen: "previewOpen" in props,
       hasFallback: "fallback" in props && props.fallback !== undefined,
     });
     const el = document.createElement("div");
@@ -283,7 +283,7 @@ describe("buildDeviceReportDraft", () => {
 });
 
 describe("DeviceTestReport", () => {
-  it("opens preview-first GithubSend without fallback or browser issue forms", async () => {
+  it("opens GithubSend without fallback or browser issue forms", async () => {
     render(DeviceTestReport, {
       props: {
         fields: (version, system) => corsairFields(version, system),
@@ -300,7 +300,7 @@ describe("DeviceTestReport", () => {
     await waitFor(() => expect(screen.getByTestId("github-send")).toBeTruthy());
     expect(api.openTestForm).not.toHaveBeenCalled();
     expect(githubSendProps).toHaveLength(1);
-    expect(githubSendProps[0].previewOpen).toBe(true);
+    expect(githubSendProps[0].hasPreviewOpen).toBe(false);
     expect(githubSendProps[0].hasFallback).toBe(false);
     const draft = githubSendProps[0].draft as IssueDraft;
     expect(draft.title).toBe("Corsair K70 RGB test report");

@@ -43,6 +43,10 @@ contributions are the ones that need a real device, which the maintainer does no
 
 Run `python3 tools/device_queue.py` from an up-to-date checkout with GitHub CLI signed in.
 It reads open and closed issues, comments, open PR heads and automatic test branches. Use `--json` for structured output.
+Run `python3 tools/device_queue.py --include-tests` to see test reports alongside requests.
+Test rows never generate an Auto-add command. Check earlier reports, including closed issues
+and comments, before asking for another capture. A retail name can span several connections
+and a receiver can serve several models. Verify the firmware and transport for each claim.
 The queue links matching reports and maintainer references. Treat ambiguous USB matches as leads only. Check the model and revision first. Different products can share an ID.
 Check the issue replies and look for manual branches before acting. The queue checks the original
 description against your local catalogue, so a newer report in a comment can change the next step.

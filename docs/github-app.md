@@ -6,7 +6,10 @@ The app receives a user token. Configuring a device still works without an accou
 
 PeriHub checks the repository for the device before publishing. It can comment on an existing
 issue even if another user opened it. If the device has no matching issue, it creates one.
-A failed lookup must stop the submission. Check the issue link in the receipt to see the result.
+The lookup prefers an open issue and can reuse a closed issue that accepts comments.
+An exact retail name can span connections. For a name that differs by a transport suffix,
+the app also requires a matching device ID and excludes shared receivers and known OEM IDs.
+Ambiguous or locked matches stop the submission. A failed lookup must stop the submission. Check the issue link in the receipt to see the result.
 
 The backend is in `app/src-tauri/src/github.rs`. The client uses `app/src/lib/githubSend.ts`
 and `app/src/components/GithubSend.svelte`. A build without a configured client ID cannot submit reports.

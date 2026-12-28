@@ -82,7 +82,7 @@ Median of seven runs on clean Windows virtual machines with no devices connected
 
 **Missing model?** Open **Test my device**, select the device and follow the steps. If you see **Send a report** instead, choose your device there. To identify it, unplug it, wait for it to disappear and reconnect it. If the USB name is generic, enter the brand and model from the label or box. Include the official software if you know it. A USB recording of one setting change can help us identify the command we need. [How to record it](docs/captures.md).
 
-**Already listed?** Quit the vendor app, open **Test my device** and select the model. Compare each reading with your settings. Choose **Not sure** or leave a question unanswered if you cannot verify it. The save test and USB recording are optional.
+**Already listed?** Quit the vendor app, open **Test my device** and select the model. PeriHub reads the device automatically. You can go straight to **Review and send** or open the optional checks to compare readings with your settings. Choose **Not sure** or leave a question unanswered if you cannot verify it. The save test and USB recording are optional.
 
 Review the report and choose **Send to GitHub**. Sign in with GitHub to post publicly. PeriHub checks [existing issues](https://github.com/hex-dump/perihub/issues) and adds a comment to the matching device issue, even when someone else opened it. It opens a new issue for a new model. For a software problem, [report a bug](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 

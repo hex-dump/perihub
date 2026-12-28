@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Read-only maintainer CLI that builds a compact prioritized queue of open device requests.
 
-  python3 tools/device_queue.py [--repo OWNER/NAME] [--devices PATH] [--upstream PATH] [--json]
+  python3 tools/device_queue.py [--repo OWNER/NAME] [--devices PATH] [--upstream PATH] [--include-tests] [--json]
 
 Fetches open & closed issues and issue comments (paginated), open pull request head refs,
-and remote test/auto-* branches via `gh`, evaluates each open device request using
-`tools/triage.py`, current `site/devices.json`, and `tools/upstream-seen.json`, attaches
-read-only evidence matches (exact USB VID:PID in trusted reports and explicit maintainer/
-author cross-references), and prints a compact prioritized queue.
+and remote test/auto-* branches via `gh`, evaluates each open device request (and, when
+`--include-tests` is passed, open test reports as read-only rows) using `tools/triage.py`,
+current `site/devices.json`, and `tools/upstream-seen.json`, attaches read-only evidence
+matches (exact USB VID:PID in trusted reports, exact retail model across transport/aliases,
+and explicit maintainer/author cross-references), and prints a compact prioritized queue.
 
 When a request is auto-addable with no existing branch/PR, not already in the catalogue, and
 not labelled "needs maintainer", the exact safe `gh workflow run auto-add.yml` command is
-printed as text only. This tool never writes files, edits issues, transfers compatibility
-automatically, or dispatches workflows.
+printed as text only. Test-only rows are never auto-added. This tool never writes files,
+edits issues, transfers compatibility automatically, or dispatches workflows.
 """
 
 from __future__ import annotations
@@ -43,6 +44,22 @@ TITLE_PREFIX_RE = re.compile(
     r"^(?:\[(?:device request|test report)\]|device request|test report)\s*[:\-–—]?\s*",
     re.I,
 )
+TITLE_SUFFIX_RE = re.compile(
+    r"\s*(?:[:\-–—]\s*)?(?:[\(\[](?:device request|test report)[\)\]]|(?:device request|test report))\s*$",
+    re.I,
+)
+REPORTS_ITSELF_AS_RE = re.compile(
+    r"\s*(?:\(\s*reports\s+itself\s+as\b[^)]*(?:\)|$)|reports\s+itself\s+as\b.*$)",
+    re.I,
+)
+TRAILING_USB_ID_CLAUSE_RE = re.compile(
+    r",\s*USB\s*ID\s+[0-9a-f]{4}:[0-9a-f]{4}\b.*$",
+    re.I,
+)
+INVALID_MODEL_RE = re.compile(
+    r"^(?:_no\s+response_|usb\s*id\b.*|[0-9a-f]{4}:[0-9a-f]{4})$",
+    re.I,
+)
 FENCED_CODE_RE = re.compile(r"```.*?```", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 PROTOCOL_FROM_RE = re.compile(r"\bprotocol\s+from\b", re.I)
@@ -53,9 +70,10 @@ DEVICE_RECEIVER_RE = re.compile(
     re.I | re.M,
 )
 REPORT_MODEL_RE = re.compile(
-    r"^\s*(?:Device:\s*(.+?)\s*\((?:mouse|keyboard)\),\s*USB ID\s+[0-9a-f]{4}:[0-9a-f]{4}(?:,.*)?|"
-    r"Device:\s*(?!USB ID\b)(.+?)|"
-    r"Mouse:\s*(.+?))\s*$",
+    r"^\s*(?:Device:[ \t]*(?!\s*USB\s*ID\b)(.+?)\s*\((?:mouse|keyboard)\),\s*USB\s+ID\s+[0-9a-f]{4}:[0-9a-f]{4}(?:,.*)?|"
+    r"Device:[ \t]*(?!\s*USB\s*ID\b)(.+?)(?:,\s*USB\s+ID\s+[0-9a-f]{4}:[0-9a-f]{4}(?:,.*)?)?|"
+    r"Mouse:[ \t]*(?!\s*USB\s*ID\b)(.+?)(?:,\s*USB\s+ID\s+[0-9a-f]{4}:[0-9a-f]{4}(?:,.*)?)?|"
+    r"Keyboard:[ \t]*(?!\s*USB\s*ID\b)(.+?)(?:,\s*USB\s+ID\s+[0-9a-f]{4}:[0-9a-f]{4}(?:,.*)?)?)\s*$",
     re.I | re.M,
 )
 ISSUE_URL_NUM_RE = re.compile(r"/issues/(\d+)(?:[#/?]|$)")
@@ -63,7 +81,172 @@ PR_REF_PREFIX_RE = re.compile(r"(?:\bpr|\bpull(?:\s+request)?)\s*$", re.I)
 SHORTHAND_REF_RE = re.compile(r"(?<![A-Za-z0-9_&#/])#(\d+)\b")
 MAINTAINER_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 GENERIC_MODEL_TOKENS = frozenset(
-    {"mouse", "keyboard", "receiver", "dongle", "gaming", "device", "request", "test", "report"}
+    {
+        "mouse",
+        "keyboard",
+        "kb",
+        "receiver",
+        "dongle",
+        "gaming",
+        "device",
+        "request",
+        "test",
+        "report",
+        "rgb",
+        "optical",
+        "mechanical",
+        "other",
+        "revision",
+        "unknown",
+        "default",
+        "new",
+        "hid",
+        "composite",
+        "controller",
+    }
+)
+TRANSPORT_TOKENS = frozenset(
+    {
+        "wired",
+        "wireless",
+        "usb",
+        "usbc",
+        "usba",
+        "cable",
+        "cabled",
+        "corded",
+        "bluetooth",
+        "bt",
+        "ble",
+        "2g",
+        "24g",
+        "24ghz",
+        "4g",
+        "4ghz",
+        "ghz",
+        "rf",
+        "dongle",
+        "receiver",
+        "mode",
+        "via",
+        "on",
+        "only",
+        "id",
+        "pid",
+        "vid",
+        "and",
+        "or",
+    }
+)
+RECEIVER_TOKENS = frozenset(
+    {
+        "receiver",
+        "dongle",
+        "lightspeed",
+        "unifying",
+        "bolt",
+        "hyperspeed",
+        "slipstream",
+        "nano",
+    }
+)
+OEM_TOKENS = frozenset(
+    {
+        "sino",
+        "wealth",
+        "sinowealth",
+        "evision",
+        "compx",
+        "microdia",
+        "sonix",
+        "holtek",
+        "mosart",
+        "pixart",
+        "telink",
+        "nordic",
+        "beken",
+        "realtek",
+        "cypress",
+        "elan",
+        "chicony",
+        "primax",
+        "liteon",
+        "sunplus",
+        "instant",
+        "yichip",
+        "generic",
+        "oem",
+        "standard",
+        "custom",
+        "noname",
+    }
+)
+BRAND_VENDOR_NAMES = {
+    "046d": "Logitech",
+    "0b05": "ASUS",
+    "1038": "SteelSeries",
+    "1532": "Razer",
+    "1b1c": "Corsair",
+    "1e7d": "ROCCAT",
+    "2516": "Cooler Master",
+}
+KNOWN_BRAND_TOKENS = frozenset(
+    {
+        "razer",
+        "logitech",
+        "corsair",
+        "steelseries",
+        "asus",
+        "rog",
+        "roccat",
+        "coolermaster",
+        "glorious",
+        "pulsar",
+        "lamzu",
+        "hyperx",
+        "redragon",
+        "keychron",
+        "wooting",
+        "zowie",
+        "benq",
+        "finalmouse",
+        "evga",
+        "mchose",
+        "wraith",
+        "ajazz",
+        "akko",
+        "nuphy",
+        "aula",
+        "rapoo",
+        "fantech",
+        "delux",
+        "darmoshark",
+        "kysona",
+        "incott",
+        "zaopin",
+        "ninjutso",
+        "waizowl",
+        "scyrox",
+        "vxe",
+        "vgn",
+        "atk",
+    }
+)
+EMBEDDED_USB_RE = re.compile(
+    r"(?:(?<![0-9a-z])(?:usb\s*id\s*[:=]?\s*)?(?:0x)?[0-9a-f]{4}\s*:\s*(?:0x)?[0-9a-f]{4}(?![0-9a-z])|"
+    r"\bVID[\s_:=#-]*(?:0x)?[0-9a-f]{4}\b.{0,3}?\bPID[\s_:=#-]*(?:0x)?[0-9a-f]{4}\b)",
+    re.I,
+)
+PAREN_GROUP_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")
+TRAILING_SEP_RE = re.compile(r"^(.*?)\s*[-–—/,]\s*([^-–—/,]+)$")
+BRAND_ALIAS_PATTERNS = (
+    (re.compile(r"\bsteel\s+series\b", re.I), "steelseries"),
+    (re.compile(r"\bcooler\s+master\b", re.I), "coolermaster"),
+    (re.compile(r"\bcorsair\s+gaming\b", re.I), "corsair"),
+    (re.compile(r"\bglorious\s+pc\s+gaming\s+race\b", re.I), "glorious"),
+    (re.compile(r"\bhp\s+hyperx\b", re.I), "hyperx"),
+    (re.compile(r"\brazer\s+inc\.?\b", re.I), "razer"),
+    (re.compile(r"^\s*rog\b", re.I), "asus rog"),
 )
 
 AUTO_BRANCH_PREFIX = "test/auto-"
@@ -85,6 +268,7 @@ PRIORITY_MISSING_USB = 7
 PRIORITY_WAITING_REPORTER = 8
 PRIORITY_NEEDS_CAPTURES = 9
 PRIORITY_OUT_OF_SCOPE = 10
+PRIORITY_TEST_REPORT = 11
 
 
 @dataclass(frozen=True)
@@ -244,6 +428,30 @@ def is_device_request(issue: dict) -> bool:
         return True
     answers = triage.fields(stripped)
     if "Device model" in answers and "USB ID (vendor:product)" in answers:
+        return True
+    return False
+
+
+def is_test_report(issue: dict) -> bool:
+    """Identify an open non-PR test report by label or issue template/report structure."""
+    if not isinstance(issue, dict) or "pull_request" in issue:
+        return False
+    if issue.get("state", "open") != "open":
+        return False
+    labels = issue_labels(issue)
+    if DEVICE_REQUEST_LABEL in labels:
+        return False
+    if TEST_REPORT_LABEL in labels:
+        return True
+    body = issue.get("body") or ""
+    block = triage.read_block(body)
+    if block:
+        return block.get("form") == "test"
+    stripped = triage.without_block(body)
+    if triage.form_type(stripped) == TEST_REPORT_LABEL:
+        return True
+    pasted = triage.pasted(stripped)
+    if pasted and pasted[0] == TEST_REPORT_LABEL:
         return True
     return False
 
@@ -410,6 +618,25 @@ def _extract_version(
     return None
 
 
+def _normalize_model_candidate(raw: str | None, *, max_len: int = 60) -> str | None:
+    """Safely normalize a model candidate, rejecting USB ID placeholders and stripping boilerplate."""
+    cleaned = _sanitize_text(raw or "", max_len=200)
+    if not cleaned:
+        return None
+    while True:
+        updated = TITLE_PREFIX_RE.sub("", cleaned).strip()
+        updated = TITLE_SUFFIX_RE.sub("", updated).strip()
+        updated = TRAILING_USB_ID_CLAUSE_RE.sub("", updated).strip()
+        updated = REPORTS_ITSELF_AS_RE.sub("", updated).strip()
+        updated = updated.strip(" -–—:;,")
+        if updated == cleaned:
+            break
+        cleaned = updated
+    if not cleaned or INVALID_MODEL_RE.fullmatch(cleaned):
+        return None
+    return _sanitize_text(cleaned, max_len=max_len)
+
+
 def _extract_report_model(
     block: dict | None,
     answers: dict[str, str],
@@ -420,18 +647,18 @@ def _extract_report_model(
     is_comment: bool = False,
 ) -> str | None:
     candidates: list[str] = []
+    if answers.get("Device model"):
+        candidates.append(answers["Device model"])
     if block and isinstance(block.get("name"), str) and block["name"].strip():
         candidates.append(block["name"])
     text = "\n".join(report_lines) if report_lines else report_text
     model_match = REPORT_MODEL_RE.search(text or "")
     if model_match:
         candidates.append(next(g for g in model_match.groups() if g))
-    if answers.get("Device model"):
-        candidates.append(answers["Device model"])
     if issue is not None and not is_comment:
-        candidates.append(TITLE_PREFIX_RE.sub("", str(issue.get("title") or "")))
+        candidates.append(str(issue.get("title") or ""))
     for candidate in candidates:
-        cleaned = _sanitize_text(candidate, max_len=60)
+        cleaned = _normalize_model_candidate(candidate, max_len=60)
         if cleaned:
             return cleaned
     return None
@@ -476,15 +703,13 @@ def _extract_report_metadata(
         labels = issue_labels(issue)
         ftype = triage.form_type(stripped)
         if TEST_REPORT_LABEL in labels or ftype == TEST_REPORT_LABEL:
-            if answers.get("USB ID (vendor:product)") or triage.report_ids(stripped):
-                evidence_type = "plain-test-report"
+            evidence_type = "plain-test-report"
         elif (
             DEVICE_REQUEST_LABEL in labels
             or ftype == DEVICE_REQUEST_LABEL
-            or ("Device model" in answers and "USB ID (vendor:product)" in answers)
+            or "Device model" in answers
         ):
-            if answers.get("USB ID (vendor:product)") or triage.report_ids(answers.get("What PeriHub saw", "")):
-                evidence_type = "plain-request"
+            evidence_type = "plain-request"
 
     if evidence_type is None:
         return None
@@ -508,22 +733,198 @@ def _extract_report_metadata(
     )
     usb = non_receiver[0] if non_receiver else (candidate_ids[0] if is_receiver_report and candidate_ids else None)
 
+    raw_brand = ""
+    if block and isinstance(block.get("brand"), str) and block["brand"].strip():
+        raw_brand = block["brand"].strip()
+    elif answers.get("Brand"):
+        raw_brand = answers["Brand"].strip()
+    brand = _sanitize_text(raw_brand, max_len=40) if raw_brand and raw_brand.lower() != "other" else None
+
     return {
         "evidence_type": evidence_type,
         "usb": usb,
         "model": _extract_report_model(block, answers, lines, report_text, issue=issue, is_comment=is_comment),
+        "brand": brand,
+        "is_receiver": is_receiver_report or bool(usb and usb in receivers),
         "connection": _extract_connection(block, answers, lines, report_text),
         "version": _extract_version(block, answers, lines, report_text),
     }
 
 
+def _normalize_brand_text(text: str) -> str:
+    out = text.lower()
+    out = re.sub(r"\b2\.4(?:\s*g(?:hz)?)?\b", "24ghz", out, flags=re.I)
+    out = re.sub(r"\busb\s*-\s*([ca])\b", r"usb\1", out, flags=re.I)
+    out = re.sub(r"(?<=[a-z0-9])[ \t]+\+(?=$|\s*[\(\[/,\-–—])", "+", out)
+    for pattern, repl in BRAND_ALIAS_PATTERNS:
+        out = pattern.sub(repl, out)
+    out = re.sub(r"\blogitech\s+g\s+(g\d+[a-z0-9]*)\b", r"logitech \1", out)
+    return out
+
+
+def _infer_brand(
+    brand: str | None,
+    usb: str | None,
+    devices: list[dict] | None,
+) -> str | None:
+    if brand and brand.lower() != "other":
+        brand_tokens = re.findall(r"[a-z0-9]+", _normalize_brand_text(brand))
+        if brand_tokens and not all(tok in OEM_TOKENS | GENERIC_MODEL_TOKENS for tok in brand_tokens):
+            return " ".join(brand_tokens)
+    if usb and USB_RE.fullmatch(usb):
+        vendor = usb.split(":", 1)[0]
+        if vendor in triage.BRAND_VENDORS:
+            if devices is not None:
+                known = [d for d, _ in triage.index(devices).get(usb, []) if d.get("kind") != "receiver"]
+                brands = sorted({str(d.get("brand") or "").strip() for d in known if d.get("brand")})
+                if len(brands) == 1:
+                    b_tokens = re.findall(r"[a-z0-9]+", _normalize_brand_text(brands[0]))
+                    if b_tokens and not all(tok in OEM_TOKENS | GENERIC_MODEL_TOKENS for tok in b_tokens):
+                        return " ".join(b_tokens)
+            if vendor in BRAND_VENDOR_NAMES:
+                b_tokens = re.findall(r"[a-z0-9]+", _normalize_brand_text(BRAND_VENDOR_NAMES[vendor]))
+                if b_tokens:
+                    return " ".join(b_tokens)
+    return None
+
+
+def _is_transport_or_generic_segment(segment: str) -> bool:
+    tokens = re.findall(r"[a-z0-9]+", _normalize_brand_text(segment))
+    if not tokens:
+        return True
+    allowed = TRANSPORT_TOKENS | {"mouse", "keyboard", "kb", "gaming"}
+    return all(tok in allowed for tok in tokens)
+
+
+def canonical_retail_model(
+    model: str | None,
+    *,
+    brand: str | None = None,
+    usb: str | None = None,
+    devices: list[dict] | None = None,
+    is_receiver: bool = False,
+) -> str | None:
+    """Normalize an exact retail model name across transport qualifiers and aliases.
+
+    Returns None for generic, OEM-only, receiver-only, or underspecified names so the
+    ambiguity guard on generic OEM and receiver IDs is preserved.
+    """
+    if is_receiver or not model or model == "(unknown model)":
+        return None
+    if usb and devices is not None and usb in triage.receiver_ids(devices):
+        return None
+
+    text = _normalize_model_candidate(model, max_len=120)
+    if not text:
+        return None
+
+    # Strip embedded USB IDs (e.g. "Razer Viper V3 Pro 1532:00c1", "(1532:00c1)", "VID_1532&PID_00C1").
+    text = EMBEDDED_USB_RE.sub(" ", text)
+
+    # Strip parenthetical/bracketed transport, kind, or now-empty USB annotations.
+    def _strip_paren(match: re.Match) -> str:
+        inner = match.group(1)
+        return " " if _is_transport_or_generic_segment(inner) else f" {inner} "
+
+    text = PAREN_GROUP_RE.sub(_strip_paren, text)
+    text = " ".join(text.split()).strip(" -–—/,")
+
+    # Strip trailing separator-prefixed transport/kind qualifiers (e.g. "- Wireless", "/ Wired").
+    while True:
+        sep_match = TRAILING_SEP_RE.match(text)
+        if not sep_match or not _is_transport_or_generic_segment(sep_match.group(2)):
+            break
+        text = sep_match.group(1).strip()
+
+    normalized = _normalize_brand_text(text)
+    tokens = re.findall(r"[a-z0-9]+\+*", normalized)
+    if not tokens:
+        return None
+
+    # Block receiver/dongle-only names before stripping trailing transport tokens.
+    if tokens[-1] in ("receiver", "dongle") or all(
+        tok in RECEIVER_TOKENS | GENERIC_MODEL_TOKENS | TRANSPORT_TOKENS | KNOWN_BRAND_TOKENS | OEM_TOKENS
+        for tok in tokens
+    ) and any(tok in RECEIVER_TOKENS for tok in tokens):
+        return None
+
+    # Strip trailing standalone transport/kind tokens (e.g. "Wireless", "Wired", "USB", "2.4GHz", "Mouse").
+    trailing_strip = TRANSPORT_TOKENS | {"mouse", "keyboard", "kb", "gaming"}
+    while tokens and tokens[-1] in trailing_strip:
+        tokens.pop()
+    if not tokens:
+        return None
+
+    # Attach known brand prefix if missing (e.g. "Viper V3 Pro" + brand "Razer" -> "razer viper v3 pro").
+    inferred_brand = _infer_brand(brand, usb, devices)
+    brand_tokens = inferred_brand.split() if inferred_brand else []
+    if brand_tokens and tokens[: len(brand_tokens)] != brand_tokens:
+        # Avoid duplicating if the model starts with a sub-brand like "asus rog" when brand is "asus".
+        if not (brand_tokens == ["asus"] and tokens[0] == "asus"):
+            tokens = brand_tokens + tokens
+
+    # Reject OEM/chip-maker names that do not carry a distinct retail model token.
+    non_oem_or_generic = [
+        tok
+        for tok in tokens
+        if tok not in OEM_TOKENS | GENERIC_MODEL_TOKENS | TRANSPORT_TOKENS | RECEIVER_TOKENS
+    ]
+    if not non_oem_or_generic:
+        return None
+    if tokens[0] in OEM_TOKENS:
+        return None
+
+    # Require at least 2 tokens and at least 1 specific non-brand model token.
+    leading_brand_len = 0
+    if brand_tokens and tokens[: len(brand_tokens)] == brand_tokens:
+        leading_brand_len = len(brand_tokens)
+    elif tokens[0] in KNOWN_BRAND_TOKENS:
+        leading_brand_len = 1
+        if len(tokens) > 1 and tokens[0] == "asus" and tokens[1] == "rog":
+            leading_brand_len = 2
+
+    model_part = tokens[leading_brand_len:]
+    specific_model_tokens = [
+        tok
+        for tok in model_part
+        if tok not in GENERIC_MODEL_TOKENS | TRANSPORT_TOKENS | RECEIVER_TOKENS | OEM_TOKENS
+    ]
+    if len(tokens) < 2 or not specific_model_tokens:
+        return None
+
+    return " ".join(tokens)
+
+
 def _model_tokens(model: str | None) -> set[str]:
     if not model or model == "(unknown model)":
         return set()
-    return {tok for tok in re.findall(r"[a-z0-9]+", model.lower()) if tok not in GENERIC_MODEL_TOKENS}
+    cleaned = _normalize_model_candidate(model, max_len=120)
+    if not cleaned:
+        return set()
+    cleaned = EMBEDDED_USB_RE.sub(" ", cleaned)
+    return {tok for tok in re.findall(r"[a-z0-9]+\+*", _normalize_brand_text(cleaned)) if tok not in GENERIC_MODEL_TOKENS}
+
+
+def _strip_leading_brand(canon: str) -> tuple[str | None, str]:
+    tokens = canon.split()
+    if len(tokens) >= 3 and tokens[0] == "asus" and tokens[1] == "rog":
+        return "asus rog", " ".join(tokens[2:])
+    if len(tokens) >= 2 and tokens[0] in KNOWN_BRAND_TOKENS:
+        return tokens[0], " ".join(tokens[1:])
+    return None, canon
 
 
 def _models_distinct(model_a: str | None, model_b: str | None) -> bool:
+    canon_a = canonical_retail_model(model_a)
+    canon_b = canonical_retail_model(model_b)
+    if canon_a and canon_b:
+        if canon_a == canon_b:
+            return False
+        brand_a, rest_a = _strip_leading_brand(canon_a)
+        brand_b, rest_b = _strip_leading_brand(canon_b)
+        if rest_a == rest_b and (brand_a is None or brand_b is None or brand_a == brand_b):
+            return False
+        return True
     tokens_a = _model_tokens(model_a)
     tokens_b = _model_tokens(model_b)
     if not tokens_a or not tokens_b:
@@ -536,11 +937,11 @@ def extract_model(issue: dict, answers: dict[str, str], block: dict | None) -> s
     candidates = [
         answers.get("Device model", ""),
         str(block.get("name", "")) if block and block.get("form") == "request" else "",
-        TITLE_PREFIX_RE.sub("", str(issue.get("title") or "")),
+        str(issue.get("title") or ""),
     ]
     for candidate in candidates:
-        model = sanitize_model(candidate)
-        if model != "(unknown model)":
+        model = _normalize_model_candidate(candidate, max_len=60)
+        if model:
             return model
     return "(unknown model)"
 
@@ -773,6 +1174,56 @@ def evaluate_request(
     )
 
 
+def evaluate_test_report(
+    issue: dict,
+    devices: list[dict],
+    open_prs: list[OpenPR],
+    auto_branches: set[str],
+    receivers: frozenset[str],
+) -> QueueItem:
+    """Evaluate one open test report into a read-only QueueItem (never auto-added)."""
+    number = int(issue["number"])
+    labels = issue_labels(issue)
+    body = issue.get("body") or ""
+    block = triage.read_block(body)
+    stripped = triage.without_block(body)
+    answers = triage.fields(stripped)
+    report = _extract_report_metadata(body, issue=issue, is_comment=False, receivers=receivers)
+    usb = report["usb"] if report else None
+    model = (report["model"] if report and report.get("model") else None) or extract_model(issue, answers, block)
+    branch, pr_num = _match_branch_and_pr(usb, auto_branches, open_prs)
+
+    if pr_num is not None:
+        next_step = f"Review test report against PR #{pr_num}"
+    elif branch is not None:
+        next_step = f"Review test report against branch {branch}"
+    elif NEEDS_MAINTAINER_LABEL in labels:
+        next_step = "Review test report (needs maintainer)"
+    elif WAITING_LABEL in labels:
+        next_step = "Test report waiting on reporter reply"
+    elif not usb:
+        next_step = "Review test report (no USB ID extracted)"
+    elif usb in receivers:
+        next_step = "Review receiver test report (verify device behind receiver)"
+    elif triage.find([usb], devices):
+        next_step = "Review test report for known device"
+    else:
+        next_step = "Review open test report"
+
+    return QueueItem(
+        issue=number,
+        priority=PRIORITY_TEST_REPORT,
+        status="test-report",
+        model=model,
+        usb=usb,
+        branch=branch,
+        pr=pr_num,
+        auto_addable=False,
+        next_step=next_step,
+        command=None,
+    )
+
+
 def build_queue(
     issues: Iterable[dict],
     devices: list[dict],
@@ -781,8 +1232,9 @@ def build_queue(
     auto_branches: Iterable[str] = (),
     repo: str = DEFAULT_REPO,
     comments: Iterable[dict] = (),
+    include_tests: bool = False,
 ) -> list[QueueItem]:
-    """Filter device requests, evaluate each, attach read-only evidence, and return a prioritized queue."""
+    """Filter device requests (and optionally open test reports), attach read-only evidence, and return a prioritized queue."""
     issue_list = [i for i in issues if isinstance(i, dict) and "pull_request" not in i]
     pr_list = list(open_prs)
     branch_set = {b.removeprefix("refs/heads/") for b in auto_branches if b}
@@ -795,6 +1247,7 @@ def build_queue(
     issue_reports: dict[int, dict] = {}
     latest_comment_report: dict[int, dict] = {}
     reports_by_usb: dict[str, list[dict]] = {}
+    reports_by_model: dict[str, list[dict]] = {}
     explicit_links: list[dict] = []
 
     for issue in issue_list:
@@ -811,7 +1264,11 @@ def build_queue(
             items.append(replace(item, pending_labels=tuple(sorted(pending))))
             if item.usb:
                 by_usb.setdefault(item.usb, set()).add(item.issue)
-        elif issue.get("state", "open") == "open" and TEST_REPORT_LABEL in issue_labels(issue):
+        elif is_test_report(issue):
+            if include_tests:
+                item = evaluate_test_report(issue, devices, pr_list, branch_set, receivers)
+                pending = issue_labels(issue) & {WAITING_LABEL, "needs captures"}
+                items.append(replace(item, pending_labels=tuple(sorted(pending))))
             # Use only the tested device, never another USB ID from the diagnostic log.
             block = triage.read_block(issue.get("body") or "")
             if block and block.get("form") == "test":
@@ -822,16 +1279,24 @@ def build_queue(
         report = _extract_report_metadata(issue.get("body") or "", issue=issue, is_comment=False, receivers=receivers)
         if report:
             issue_reports[num] = report
+            entry = {
+                "issue": num,
+                "state": str(issue.get("state") or "open"),
+                "url": _issue_url(issue, repo),
+                "comment_id": None,
+                **report,
+            }
             if report["usb"]:
-                reports_by_usb.setdefault(report["usb"], []).append(
-                    {
-                        "issue": num,
-                        "state": str(issue.get("state") or "open"),
-                        "url": _issue_url(issue, repo),
-                        "comment_id": None,
-                        **report,
-                    }
-                )
+                reports_by_usb.setdefault(report["usb"], []).append(entry)
+            model_key = canonical_retail_model(
+                report.get("model"),
+                brand=report.get("brand"),
+                usb=report.get("usb"),
+                devices=devices,
+                is_receiver=bool(report.get("is_receiver")),
+            )
+            if model_key:
+                reports_by_model.setdefault(model_key, []).append(entry)
 
         if not triage.is_bot_user(issue.get("user")):
             role = _actor_role(issue.get("user"), issue.get("author_association"), issue, repo) or "author"
@@ -864,16 +1329,24 @@ def build_queue(
         c_report = _extract_report_metadata(c_body, issue=c_issue, is_comment=True, receivers=receivers)
         if c_report:
             latest_comment_report[c_issue_num] = c_report
+            c_entry = {
+                "issue": c_issue_num,
+                "state": str(c_issue.get("state") or "open"),
+                "url": c_url,
+                "comment_id": c_id,
+                **c_report,
+            }
             if c_report["usb"]:
-                reports_by_usb.setdefault(c_report["usb"], []).append(
-                    {
-                        "issue": c_issue_num,
-                        "state": str(c_issue.get("state") or "open"),
-                        "url": c_url,
-                        "comment_id": c_id,
-                        **c_report,
-                    }
-                )
+                reports_by_usb.setdefault(c_report["usb"], []).append(c_entry)
+            c_model_key = canonical_retail_model(
+                c_report.get("model"),
+                brand=c_report.get("brand"),
+                usb=c_report.get("usb"),
+                devices=devices,
+                is_receiver=bool(c_report.get("is_receiver")),
+            )
+            if c_model_key:
+                reports_by_model.setdefault(c_model_key, []).append(c_entry)
 
         role = _actor_role(comment.get("user"), comment.get("author_association"), c_issue, repo)
         if role in ("maintainer", "author"):
@@ -910,8 +1383,11 @@ def build_queue(
             issue_reports,
             latest_comment_report,
             reports_by_usb,
+            reports_by_model,
             explicit_links,
             catalogue_index,
+            devices,
+            receivers,
         )
         queue.append(
             replace(
@@ -925,22 +1401,62 @@ def build_queue(
     return queue
 
 
+_EVIDENCE_TYPE_RANK = {
+    "maintainer-reference": 0,
+    "author-reference": 1,
+    "structured-test-report": 2,
+    "plain-test-report": 3,
+    "structured-request": 4,
+    "plain-request": 5,
+}
+
+
+def _evidence_sort_key(ev: EvidenceItem) -> tuple:
+    reason_lower = (ev.ambiguity_reason or "").lower()
+    if ev.match_kind == "explicit-link":
+        tier = 0
+    elif ev.match_kind == "usb-id" and not ev.ambiguous:
+        tier = 1
+    elif ev.match_kind == "retail-model":
+        tier = 3 if "generic oem" in reason_lower else 2
+    else:
+        tier = 5 if "receiver" in reason_lower else 4
+    type_rank = _EVIDENCE_TYPE_RANK.get(ev.evidence_type, 9)
+    state_rank = 0 if ev.state == "open" else 1
+    return (
+        tier,
+        type_rank,
+        1 if ev.ambiguous else 0,
+        state_rank,
+        ev.issue,
+        ev.comment_id or 0,
+        ev.match_kind,
+        ev.evidence_type,
+    )
+
+
 def _collect_evidence(
     item: QueueItem,
     issue_map: dict[int, dict],
     issue_reports: dict[int, dict],
     latest_comment_report: dict[int, dict],
     reports_by_usb: dict[str, list[dict]],
+    reports_by_model: dict[str, list[dict]],
     explicit_links: list[dict],
     catalogue_index: dict[str, list[tuple[dict, str]]],
+    devices: list[dict],
+    receivers: frozenset[str],
 ) -> tuple[tuple[EvidenceItem, ...], bool, str | None]:
     req_num = item.issue
     req_usb = item.usb
     req_model = item.model
+    req_report = issue_reports.get(req_num) or {}
+    is_receiver_usb = bool(req_usb and req_usb in receivers)
     catalogue_shared = bool(req_usb and len(catalogue_index.get(req_usb, [])) > 1)
     shared_vendor = bool(req_usb and req_usb.split(":")[0] not in triage.BRAND_VENDORS)
 
     candidates: dict[tuple[int, int | None, str, str], EvidenceItem] = {}
+    usb_matched_sources: set[tuple[int, int | None]] = set()
     shared_usb_issues: set[int] = set()
 
     if req_usb:
@@ -950,10 +1466,22 @@ def _collect_evidence(
                 continue
             if other_num == req_num and "test-report" not in entry["evidence_type"]:
                 continue
-            distinct_model = _models_distinct(req_model, entry.get("model"))
+            # A bare transcript in another issue can omit the retail name (#40 vs #393).
+            # A conflicting parent is a reason for caution, never proof of a match.
+            parent = issue_reports.get(other_num) or {}
+            parent_conflict = (
+                other_num != req_num
+                and not entry.get("model")
+                and parent.get("usb") == req_usb
+                and _models_distinct(req_model, parent.get("model"))
+            )
+            distinct_model = _models_distinct(req_model, entry.get("model")) or parent_conflict
             ambiguous = False
             reason: str | None = None
-            if distinct_model:
+            if is_receiver_usb:
+                ambiguous = True
+                reason = "shared receiver USB ID"
+            elif distinct_model:
                 ambiguous = True
                 reason = "shared USB ID with different model"
             elif catalogue_shared:
@@ -979,6 +1507,59 @@ def _collect_evidence(
                 ambiguity_reason=reason,
             )
             candidates[(ev.issue, ev.comment_id, ev.match_kind, ev.evidence_type)] = ev
+            usb_matched_sources.add((ev.issue, ev.comment_id))
+
+    req_model_key = canonical_retail_model(
+        req_model,
+        brand=req_report.get("brand"),
+        usb=req_usb,
+        devices=devices,
+        is_receiver=bool(req_report.get("is_receiver")) or is_receiver_usb,
+    )
+    if req_model_key:
+        for entry in reports_by_model.get(req_model_key, []):
+            other_num = entry["issue"]
+            if other_num == req_num and entry["comment_id"] is None:
+                continue
+            if other_num == req_num and "test-report" not in entry["evidence_type"]:
+                continue
+            if (other_num, entry["comment_id"]) in usb_matched_sources:
+                continue
+            ev_usb = entry.get("usb")
+            ev_is_receiver = bool(entry.get("is_receiver")) or bool(ev_usb and ev_usb in receivers)
+            if ev_is_receiver:
+                continue
+            ev_shared_vendor = bool(ev_usb and ev_usb.split(":")[0] not in triage.BRAND_VENDORS)
+            ambiguous = False
+            reason = None
+            if shared_vendor or ev_shared_vendor:
+                ambiguous = True
+                if req_usb and ev_usb and req_usb != ev_usb:
+                    reason = f"generic OEM USB ID ({ev_usb}); verify hardware revision"
+                else:
+                    reason = "generic OEM USB ID; verify hardware revision"
+            elif req_usb and ev_usb and req_usb != ev_usb:
+                ambiguous = True
+                reason = f"same retail model with different USB ID ({ev_usb})"
+            elif not req_usb or not ev_usb:
+                ambiguous = True
+                reason = "matched by retail model without matching USB ID"
+
+            ev = EvidenceItem(
+                issue=other_num,
+                state=entry["state"],
+                url=entry["url"],
+                evidence_type=entry["evidence_type"],
+                match_kind="retail-model",
+                usb=ev_usb,
+                comment_id=entry["comment_id"],
+                model=entry.get("model"),
+                connection=entry.get("connection"),
+                version=entry.get("version"),
+                ambiguous=ambiguous,
+                ambiguity_reason=reason,
+            )
+            candidates[(ev.issue, ev.comment_id, ev.match_kind, ev.evidence_type)] = ev
 
     for link in explicit_links:
         if link["source_issue"] == req_num:
@@ -994,12 +1575,15 @@ def _collect_evidence(
         if link["source_issue"] == other_num and link.get("report"):
             other_report = {**other_report, **{k: v for k, v in link["report"].items() if v}}
         ev_usb = other_report.get("usb")
-        ev_model = other_report.get("model") or _sanitize_text(
-            TITLE_PREFIX_RE.sub("", str(other_issue.get("title") or "")), max_len=60
+        ev_model = other_report.get("model") or _normalize_model_candidate(
+            str(other_issue.get("title") or ""), max_len=60
         )
         ambiguous = False
         reason = None
-        if req_usb and ev_usb and req_usb != ev_usb:
+        if is_receiver_usb or (ev_usb and ev_usb in receivers):
+            ambiguous = True
+            reason = "receiver USB ID involved; verify device ID"
+        elif req_usb and ev_usb and req_usb != ev_usb:
             ambiguous = True
             reason = f"linked issue has different USB ID ({ev_usb})"
         elif req_usb and ev_usb and req_usb == ev_usb and (_models_distinct(req_model, ev_model) or shared_vendor):
@@ -1027,15 +1611,12 @@ def _collect_evidence(
         )
         candidates[(ev.issue, ev.comment_id, ev.match_kind, ev.evidence_type)] = ev
 
-    evidence = tuple(
-        sorted(
-            candidates.values(),
-            key=lambda e: (e.issue, e.comment_id or 0, e.match_kind, e.evidence_type),
-        )
-    )
-    ambiguous_usb = bool(shared_usb_issues or catalogue_shared)
+    evidence = tuple(sorted(candidates.values(), key=_evidence_sort_key))
+    ambiguous_usb = bool(is_receiver_usb or shared_usb_issues or catalogue_shared)
     ambiguity_note: str | None = None
-    if shared_usb_issues and req_usb:
+    if is_receiver_usb and req_usb:
+        ambiguity_note = f"Receiver USB ID {req_usb} is shared across paired devices; verify the device ID behind the receiver"
+    elif shared_usb_issues and req_usb:
         refs = ", ".join(f"#{n}" for n in sorted(shared_usb_issues))
         ambiguity_note = f"Shared ambiguous USB ID {req_usb} ({refs}); verify model/revision before reusing evidence"
     elif catalogue_shared and req_usb:
@@ -1057,13 +1638,22 @@ def format_queue(items: list[QueueItem]) -> str:
     """Format the prioritized queue as compact terminal text without raw bodies or logs."""
     if not items:
         return "Device request queue: 0 open requests."
+    test_count = sum(1 for i in items if i.status == "test-report")
+    request_count = len(items) - test_count
     auto_count = sum(1 for i in items if i.status == "auto-add-ready")
     active_count = sum(1 for i in items if i.status in ("pr-open", "branch-exists"))
     manual_count = sum(1 for i in items if i.status in ("needs-maintainer", "ready-manual"))
-    lines = [
-        f"Device request queue: {len(items)} open requests "
-        f"({auto_count} auto-add ready, {active_count} in progress, {manual_count} manual/maintainer)"
-    ]
+    if test_count:
+        header = (
+            f"Device request queue: {request_count} open requests, {test_count} open test reports "
+            f"({auto_count} auto-add ready, {active_count} in progress, {manual_count} manual/maintainer)"
+        )
+    else:
+        header = (
+            f"Device request queue: {len(items)} open requests "
+            f"({auto_count} auto-add ready, {active_count} in progress, {manual_count} manual/maintainer)"
+        )
+    lines = [header]
     for item in items:
         usb_text = item.usb or "-"
         ref_text = _format_ref(item)
@@ -1084,6 +1674,8 @@ def format_queue(items: list[QueueItem]) -> str:
                 details = []
                 if ev.model:
                     details.append(f"model: {ev.model}")
+                if ev.usb and ev.usb != item.usb:
+                    details.append(f"usb: {ev.usb}")
                 if ev.connection:
                     details.append(f"conn: {ev.connection}")
                 if ev.version:
@@ -1113,6 +1705,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repository (default: {DEFAULT_REPO})")
     parser.add_argument("--devices", type=Path, default=DEFAULT_DEVICES, help="Path to site/devices.json")
     parser.add_argument("--upstream", type=Path, default=DEFAULT_UPSTREAM, help="Path to tools/upstream-seen.json")
+    parser.add_argument(
+        "--include-tests",
+        action="store_true",
+        help="Also include open test reports in the queue (read-only; never auto-added)",
+    )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Output queue as JSON")
     return parser.parse_args(argv)
 
@@ -1142,6 +1739,7 @@ def main(
         auto_branches=auto_branches,
         repo=args.repo,
         comments=comments,
+        include_tests=args.include_tests,
     )
     if args.as_json:
         print(json.dumps([asdict(item) for item in queue], indent=2))
