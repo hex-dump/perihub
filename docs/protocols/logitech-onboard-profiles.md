@@ -791,3 +791,11 @@ PeriHub 0.15.0 on Windows, [issue #363](https://github.com/hex-dump/perihub/issu
   before anything is written.
 
 The read-only transcript is in `crates/perihub-core/tests/fixtures/transcripts/logitech-g305-receiver.json`.
+
+A later test report of a G305 reporting as "G304 Lightspeed Wireless Gaming Mouse" (`046d:c53f`, slot 1,
+wireless id `4074`, firmware BOT `69.02.0021` / RQM `68.02.0021`, PeriHub 0.19.0 on Windows x86_64,
+[issue #582](https://github.com/hex-dump/perihub/issues/582)) reported the same memory layout
+(memory model 1, profile format 3, macro format 1, 6 sectors of 255 bytes, 1 profile, 1 factory profile,
+6 buttons, valid profile list in sector 0 with CRC `58 7c`), while `0x8060` function 0 answered `8b`
+(1, 2, 4 and 8 ms, all four advertised polling rates), so the `#363` fallback was not needed on that
+firmware.
