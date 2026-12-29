@@ -12,14 +12,6 @@
     type ProfileSettings,
   } from "../lib/api";
   import { ledZoneName } from "../lib/keys";
-  import {
-    calibratedCyclePeriodMs,
-    cancelPendingCycleCalibration,
-    isCycleCalibrationInvalid,
-    isCycleCalibrationPending,
-    resetCycleCalibration,
-    tapCycleRed,
-  } from "../lib/cycleCalibration.svelte";
   import { adjustPhysicalLedColor, supportsPhysicalLedAdjustment } from "../lib/ledColorAdjust";
   import { effectName, swLedKind, swLedMode, swLedModes } from "../lib/logitechFeatures";
 
@@ -72,14 +64,6 @@
   /** Initial raw color and slider amount (0-100%) per zone while adjusting for the physical LED. */
   let colorAdjust = $state<Record<number, { anchor: string; amount: number }>>({});
   const hasPhysicalLedAdjust = $derived(supportsPhysicalLedAdjustment(info));
-  const activeSyncedCyclePeriodMs = $derived.by(() => {
-    if (!hasPhysicalLedAdjust || !synced || !zones[0]) return null;
-    const effect = settings.leds[zones[0].slot];
-    return effect?.mode === "cycle" ? effect.period_ms : null;
-  });
-  const calibratedCycleMs = $derived(activeSyncedCyclePeriodMs !== null ? calibratedCyclePeriodMs(activeSyncedCyclePeriodMs) : null);
-  const pendingCycleCalibration = $derived(activeSyncedCyclePeriodMs !== null && isCycleCalibrationPending(activeSyncedCyclePeriodMs));
-  const invalidCycleCalibration = $derived(activeSyncedCyclePeriodMs !== null && isCycleCalibrationInvalid(activeSyncedCyclePeriodMs));
 
   $effect.pre(() => {
     void settings;
@@ -89,15 +73,9 @@
     untrack(() => {
       fullColors = {};
       colorAdjust = {};
-      cancelPendingCycleCalibration();
       const first = zones[0] ? settings.leds[zones[0].slot] : undefined;
       synced = canSync && !!first && first.mode !== "raw" && zones.every((z) => same(settings.leds[z.slot], first));
     });
-  });
-
-  $effect(() => {
-    void activeSyncedCyclePeriodMs;
-    untrack(() => cancelPendingCycleCalibration());
   });
 
   // Effects waiting to be previewed, by zone number: an edit of another zone within the wait is sent too.
@@ -236,7 +214,6 @@
   onDestroy(() => {
     destroyed = true;
     flush.cancel();
-    cancelPendingCycleCalibration();
   });
 </script>
 
@@ -329,39 +306,6 @@
               oninput={(e) => patch(zone, { brightness: num(e) })} />
           </label>
         </div>
-        {#if hasPhysicalLedAdjust && synced && effect.mode === "cycle"}
-          <details class="led-adjust" ontoggle={(event) => {
-            const panel = event.currentTarget;
-            if (panel.open) panel.scrollIntoView?.({ block: "center", behavior: "instant" });
-            else cancelPendingCycleCalibration();
-          }}>
-            <summary class="small muted">{t("mouse.light.cycleSync.summary")}</summary>
-            <div class="col led-adjust-body">
-              <p class="small muted led-adjust-meta">{t("mouse.light.cycleSync.instruction")}</p>
-              <div class="row cycle-sync-actions">
-                <button type="button" onmousedown={(event) => event.preventDefault()} onclick={() => tapCycleRed(effect.period_ms)}>
-                  {t("mouse.light.cycleSync.tap")}
-                </button>
-                {#if calibratedCycleMs !== null}
-                  <button type="button" onmousedown={(event) => event.preventDefault()} onclick={() => resetCycleCalibration(effect.period_ms)}>
-                    {t("mouse.light.cycleSync.reset")}
-                  </button>
-                {/if}
-              </div>
-              {#if pendingCycleCalibration || invalidCycleCalibration || calibratedCycleMs !== null}
-                <p class="small muted led-adjust-meta" role="status" aria-live="polite">
-                  {#if pendingCycleCalibration}
-                    {t("mouse.light.cycleSync.waiting")}
-                  {:else if invalidCycleCalibration}
-                    {t("mouse.light.cycleSync.invalid")}
-                  {:else if calibratedCycleMs !== null}
-                    {t("mouse.light.cycleSync.calibrated", { seconds: (calibratedCycleMs / 1000).toFixed(1) })}
-                  {/if}
-                </p>
-              {/if}
-            </div>
-          </details>
-        {/if}
       {/if}
     </div>
   {:else}
@@ -440,10 +384,5 @@
 
   .led-adjust-meta {
     margin: 0;
-  }
-
-  .cycle-sync-actions {
-    gap: 8px;
-    flex-wrap: wrap;
   }
 </style>

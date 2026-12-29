@@ -1,18 +1,13 @@
 import { cleanup, render, waitFor } from "@testing-library/svelte";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { models } from "../../../site/catalog-index.json";
 import type { LedZone } from "../lib/api";
-import { reloadCycleCalibration, resetCycleCalibration, tapCycleRed } from "../lib/cycleCalibration.svelte";
 import { G502_HERO, G502_HERO_WIRELESS } from "../lib/keys";
 import { profileLights } from "../lib/mouseLights";
 import MouseDrawing, { drawingOf, hasSide, nameOf, sideButtons } from "./MouseDrawing.svelte";
 import mouseDrawingSource from "./MouseDrawing.svelte?raw";
 
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  reloadCycleCalibration();
-});
+afterEach(cleanup);
 
 const g502Zones: LedZone[] = [
   { index: 0, location: 1, effects: [0, 1, 10, 3], feature: 0x8070, slot: 0 },
@@ -264,50 +259,4 @@ it("defines a pure linear CSS RGB hue cycle with prefers-reduced-motion fallback
   expect(mouseDrawingSource).not.toContain(".cycle-sync-fill { fill: url(#mouse-cycle); }");
   expect(mouseDrawingSource).toContain("url(#mouse-cycle)");
   expect(mouseDrawingSource).not.toMatch(/setInterval|setTimeout|requestAnimationFrame/);
-});
-
-it("applies calibrated duration and red phase alignment on syncedCycle rect only", async () => {
-  const synced = profileLights(G502_HERO, g502Zones, [
-    { mode: "cycle", period_ms: 4000, brightness: 100 },
-    { mode: "cycle", period_ms: 4000, brightness: 100 },
-  ]);
-  const { container, rerender } = render(MouseDrawing, { props: { productId: G502_HERO, lights: synced } });
-
-  await waitFor(() => expect(container.querySelector("g.glow rect.cycle-sync-fill")).toBeTruthy());
-  const fill = container.querySelector<SVGRectElement>("g.glow rect.cycle-sync-fill")!;
-  expect(fill.style.getPropertyValue("--cycle-period")).toBe("4000ms");
-
-  const animation = { currentTime: 1234 };
-  fill.getAnimations = vi.fn(() => [animation as unknown as Animation]);
-
-  // First tap aligns phase to red (currentTime = 0) while keeping nominal period.
-  tapCycleRed(4000, 1000);
-  await waitFor(() => expect(animation.currentTime).toBe(0));
-  expect(fill.style.getPropertyValue("--cycle-period")).toBe("4000ms");
-
-  // Second tap updates synced rect period to calibrated duration and re-aligns to red.
-  animation.currentTime = 987;
-  tapCycleRed(4000, 6400);
-  await waitFor(() => {
-    expect(fill.style.getPropertyValue("--cycle-period")).toBe("5400ms");
-    expect(animation.currentTime).toBe(0);
-  });
-
-  // Independent cycle zones are not affected by synced calibration.
-  const independent = profileLights(G502_HERO, g502Zones, [
-    { mode: "cycle", period_ms: 4000, brightness: 100 },
-    { mode: "cycle", period_ms: 6000, brightness: 100 },
-  ]);
-  await rerender({ productId: G502_HERO, lights: independent });
-  const glow = container.querySelector<SVGGElement>("g.glow")!;
-  expect(glow.style.getPropertyValue("--main-cycle-period")).toBe("4000ms");
-  expect(glow.style.getPropertyValue("--logo-cycle-period")).toBe("6000ms");
-
-  // Reset restores nominal period on synced rect.
-  await rerender({ productId: G502_HERO, lights: synced });
-  resetCycleCalibration(4000);
-  await waitFor(() => {
-    const nextFill = container.querySelector<SVGRectElement>("g.glow rect.cycle-sync-fill")!;
-    expect(nextFill.style.getPropertyValue("--cycle-period")).toBe("4000ms");
-  });
 });

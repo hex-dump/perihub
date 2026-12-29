@@ -88,8 +88,6 @@
 </script>
 
 <script lang="ts">
-  import { tick } from "svelte";
-  import { cycleCalibrationPhaseNonce, effectiveCyclePeriodMs } from "../lib/cycleCalibration.svelte";
   import { G502_HERO } from "../lib/keys";
   import { HEIGHT, place, STUB, WIDTH, type Point, type Spot } from "../lib/mouseLabels";
   import type { MouseLights } from "../lib/mouseLights";
@@ -121,8 +119,6 @@
   const logoCycle = $derived(canAnimateCycle ? lights?.cycle?.logo : undefined);
   const mainCycle = $derived(canAnimateCycle ? lights?.cycle?.main : undefined);
   const syncedCycle = $derived(Boolean(logoCycle && mainCycle && logoCycle.periodMs === mainCycle.periodMs));
-  const syncedCyclePeriodMs = $derived(syncedCycle && logoCycle ? effectiveCyclePeriodMs(logoCycle.periodMs) : undefined);
-  let syncedCycleRect = $state<SVGRectElement>();
   /** The logo and the lights once more, above the shading of the shell: a light has no shadow on it. */
   const glow = $derived(
     lights?.logo || lights?.main || logoCycle || mainCycle
@@ -179,23 +175,6 @@
       el?.classList.toggle("on", i === selected);
       el?.classList.toggle("over", i === hovered);
     }
-  });
-
-  let alignedPhaseNonce = 0;
-  $effect(() => {
-    const nonce = cycleCalibrationPhaseNonce();
-    const rect = syncedCycleRect;
-    if (!syncedCycle || !rect || nonce === 0 || nonce === alignedPhaseNonce) return;
-    alignedPhaseNonce = nonce;
-    let active = true;
-    void tick().then(() => {
-      if (!active) return;
-      const animation = rect.getAnimations?.()[0];
-      if (animation) animation.currentTime = 0;
-    });
-    return () => {
-      active = false;
-    };
   });
 
   const buttonAt = (e: Event) => {
@@ -256,7 +235,6 @@
     >
       {#if syncedCycle}
         <rect
-          bind:this={syncedCycleRect}
           class="cycle-sync-fill"
           x="0"
           y="0"
@@ -264,7 +242,7 @@
           height={tall}
           mask={`url(#${syncedCycleId})`}
           pointer-events="none"
-          style:--cycle-period={`${syncedCyclePeriodMs}ms`}
+          style:--cycle-period={`${logoCycle!.periodMs}ms`}
         />
       {:else}
         <g transform={fit}>{@html glow}</g>
