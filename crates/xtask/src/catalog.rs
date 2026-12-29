@@ -335,7 +335,7 @@ pub fn devices_with(confirmed: &dyn Fn(u16, u16) -> bool) -> Vec<Device> {
         // (perihub-core/src/peripheral/mod.rs).
         let access = if !peripheral::opened_on_linux(m) {
             Access::Closed
-        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse(_)) {
+        } else if matches!(m.protocol, Protocol::CorsairLegacyMouse(p) if !p.ident_only) {
             // Asked on interface 1 and answering on interface 0, which carries only the mouse's movements and clicks.
             Access::Whole
         } else {

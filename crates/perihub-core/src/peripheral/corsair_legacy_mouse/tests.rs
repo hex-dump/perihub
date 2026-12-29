@@ -567,3 +567,168 @@ fn harpoon_rgb_interface_and_game_lighting_exclusion() {
     assert!(crate::game_lighting::allow::sink_for(&task.info, true).is_none());
     let _ = std::fs::remove_dir_all(task.backups());
 }
+
+/// The identification the SCIMITAR PRO RGB (1b1c:1b3e, bcdDevice 0x0314) returned to GET_REPORT feature id 00 on
+/// interface 1 in issue #601, with its 13 trailing zero bytes.
+const SCIMITAR_PRO_IDENTIFICATION: &str =
+    "0e01000001010001140301011c1b3e1b01010130c1ff400146000101000000000000000001000002000000010001aa006cdc02";
+
+fn scimitar_pro_template() -> Vec<u8> {
+    let mut a: Vec<u8> = (0..SCIMITAR_PRO_IDENTIFICATION.len() / 2)
+        .map(|i| u8::from_str_radix(&SCIMITAR_PRO_IDENTIFICATION[2 * i..2 * i + 2], 16).unwrap())
+        .collect();
+    a.resize(PACKET, 0);
+    a
+}
+
+fn scimitar_pro_model() -> &'static Model {
+    find(VENDOR, SCIMITAR_PRO_RGB).unwrap()
+}
+
+fn start_scimitar_pro(control: FakeHid, name: &str) -> PeripheralTask {
+    start_for_replay(
+        Box::new(control),
+        None,
+        scimitar_pro_model(),
+        SCIMITAR_PRO_RGB,
+        std::env::temp_dir().join(format!("perihub-test-scimitar-pro-{name}-{}", std::process::id())),
+    )
+    .unwrap()
+}
+
+#[test]
+fn scimitar_pro_rgb_reads_identification_as_feature_report_from_issue_601() {
+    let raw = scimitar_pro_template();
+    assert_eq!(raw.len(), PACKET);
+    let parsed = Ident::parse(&raw.clone().try_into().unwrap());
+    assert_eq!(parsed.firmware, 0x0314);
+    assert_eq!(parsed.bootloader, 0x0101);
+    assert_eq!(parsed.vendor, VENDOR);
+    assert_eq!(parsed.product, SCIMITAR_PRO_RGB);
+    assert_eq!(parsed.poll_ms, 1);
+    assert_eq!(parsed.kind, KIND_MOUSE);
+
+    let hid = FakeHid::new(|_| Vec::new());
+    let answer = raw.clone();
+    hid.0.lock().unwrap().on_feature =
+        Some(Box::new(move |req| if req[..2] == [GET, IDENT] { answer.clone() } else { Vec::new() }));
+    let mut task = start_scimitar_pro(hid.clone(), "read");
+    let info = &task.info;
+    assert_eq!((info.brand.as_str(), info.model.as_str()), ("Corsair", "SCIMITAR PRO RGB"));
+    assert_eq!(info.problem, None);
+    assert_eq!(info.firmware.as_deref(), Some("3.14"));
+    assert_eq!(info.settings.polling_hz, Some(1000));
+    assert!(info.settings.dpi_levels.is_empty());
+    assert_eq!(info.active_dpi, None);
+    assert!(info.limits.dpi.is_none());
+    assert!(info.limits.polling_hz.is_empty());
+    assert!(info.blind.is_empty());
+    assert!(!info.editable && info.readable && !info.changes_stay && !info.can_save);
+    let d = &info.details;
+    assert!(d.contains(&("Bootloader".into(), "1.01".into())), "{d:?}");
+    assert!(d.contains(&("Polling interval".into(), "1 ms (1000 Hz)".into())), "{d:?}");
+    assert_eq!(hid.sent().len(), 1, "only one identification feature request should be sent");
+    assert_eq!(hid.sent()[0][..2], [GET, IDENT]);
+    // Attempts to change DPI or lighting must be refused without sending any write.
+    let mut wanted = task.info.settings.clone();
+    wanted.dpi_levels = vec![800, 1000];
+    assert!(task.change(&wanted, false, None).is_err());
+    assert!(task.set_blind(ALL_ID, &color("#ff0000")).is_err());
+    assert_eq!(hid.sent().len(), 1);
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn scimitar_pro_rgb_falls_back_to_output_exchange_when_feature_report_is_refused() {
+    let raw = scimitar_pro_template();
+    let hid = FakeHid::new(move |req| if req[..2] == [GET, IDENT] { vec![raw.clone()] } else { Vec::new() });
+    // FakeHid without on_feature returns no feature answer, triggering the output fallback.
+    let task = start_scimitar_pro(hid.clone(), "fallback");
+    assert_eq!(task.info.problem, None);
+    assert_eq!(task.info.firmware.as_deref(), Some("3.14"));
+    assert_eq!(task.info.settings.polling_hz, Some(1000));
+    assert_eq!(hid.sent().len(), 2, "one feature query followed by one output fallback");
+    assert!(hid.sent().iter().all(|r| r[..2] == [GET, IDENT]));
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn scimitar_pro_rgb_silent_reports_feature_and_control_interface() {
+    let hid = FakeHid::new(|_| Vec::new());
+    let task = start_scimitar_pro(hid, "silent");
+    assert!(!task.info.editable);
+    let status = task.info.details.iter().find(|(label, _)| label == "Status").unwrap();
+    assert!(status.1.contains("feature report"), "{status:?}");
+    assert!(status.1.contains("control interface"), "{status:?}");
+    assert!(!status.1.contains("first interface (0)"), "{status:?}");
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn scimitar_pro_rgb_commands_allow_only_identification_read() {
+    let model = scimitar_pro_model();
+    let mut drv = crate::peripheral::task::driver(model);
+    let cmds = drv.commands();
+    assert_eq!(cmds.len(), 1);
+    assert_eq!(cmds[0].effect, Effect::Read);
+    assert!(drv.blind_settings().is_empty());
+
+    let hid = FakeHid::new(|_| Vec::new());
+    let mut io = Io::new(Box::new(hid.clone()), cmds, true).with_device("scimitar pro test".into());
+    for bytes in [
+        &[GET, MOUSE, IN_USE, PROFILE][..],
+        &[GET, MOUSE, MASK, PROFILE],
+        &[GET, MOUSE, DPI, PROFILE],
+        &[GET, MOUSE, DPI + 1, PROFILE],
+        &[GET, 0x17, 0x04],
+        &[SET, MOUSE, DPI + 1, PROFILE],
+        &[SET, LIGHTING, SOFTWARE, 0x00, MOUSE_LIGHTING],
+        &[SET, LIGHTING, HARDWARE],
+        &[SET, ZONE_COLORS, ZONES as u8, 0x01],
+        &[0x07, 0x04, 0x02],
+        &[0x07, 0x40, 0x11, 0x00],
+        &[0x07, 0x02, 0xAA, 0x00],
+        &[0x07, 0x0C, 0x00, 0x00],
+        &[0x07, 0x0D, 0x00, 0x00],
+    ] {
+        assert!(io.check(&packet(bytes)).is_err(), "{bytes:02x?}");
+        assert!(io.send(&packet(bytes), false).is_err(), "{bytes:02x?}");
+    }
+    assert_eq!(io.check(&packet(&[GET, IDENT])).unwrap(), Effect::Read);
+    let s = Settings::default();
+    assert!(drv.apply(&mut io, &s, &s).is_err());
+    assert!(drv.send_blind(&mut io, ALL_ID, &color("#ff0000")).is_err());
+    assert!(hid.sent().is_empty());
+}
+
+#[test]
+fn scimitar_pro_rgb_rejects_wrong_product_id_vendor_or_kind() {
+    for (name, damage, wanted) in [
+        ("product", (14usize, 0x1Eu8), "not the SCIMITAR PRO RGB (1b3e)"),
+        ("kind", (20, 0xC0), "not a mouse"),
+        ("vendor", (12, 0x1D), "not Corsair"),
+    ] {
+        let mut raw = scimitar_pro_template();
+        raw[damage.0] = damage.1;
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |_| raw.clone()));
+        let task = start_scimitar_pro(hid, &format!("refused-{name}"));
+        let problem = task.info.problem.clone().unwrap();
+        assert!(problem.contains(wanted), "{problem}");
+        assert!(!task.info.editable);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+}
+
+#[test]
+fn scimitar_pro_rgb_interface_and_game_lighting_exclusion() {
+    let model = scimitar_pro_model();
+    assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
+    assert!(crate::peripheral::opened_on_linux(model));
+    let raw = scimitar_pro_template();
+    let hid = FakeHid::new(|_| Vec::new());
+    hid.0.lock().unwrap().on_feature = Some(Box::new(move |_| raw.clone()));
+    let task = start_scimitar_pro(hid, "game-lighting");
+    assert!(crate::game_lighting::allow::sink_for(&task.info, true).is_none());
+    let _ = std::fs::remove_dir_all(task.backups());
+}
