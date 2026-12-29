@@ -39,6 +39,14 @@ describe("unconfirmedDevices", () => {
     ).toEqual([]);
   });
 
+  it("treats a cable-confirmed format 10 mouse as confirmed on cable only, not through its receiver", () => {
+    const cable = { product_id: 0xc095, model: "G502 X PLUS", verified: false, experimental: true, cable_confirmed: true, receiver: false } as unknown as MouseInfo;
+    expect(unconfirmedDevices({ ...empty(), mouse: cable })).toEqual([]);
+    const radio = { ...cable, receiver: true } as unknown as MouseInfo;
+    const list = unconfirmedDevices({ ...empty(), mouse: radio });
+    expect(list.map((d) => [d.key, d.name])).toEqual([["046d:c095", "Logitech G502 X PLUS"]]);
+  });
+
   it("counts every Corsair, every other-brand device and every read-only receiver device", () => {
     const list = unconfirmedDevices({ ...empty(), corsair: [corsair], peripherals: [peripheral], receivers: [receiver] });
     expect(list.map((d) => [d.key, d.name])).toEqual([

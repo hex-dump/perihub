@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "What stays off:",
   "dialogs.experimental.offReceiver": "enabling or disabling profiles. Use the USB cable for that.",
   "dialogs.experimental.offFormat": "enabling or disabling profiles, and saving through a LIGHTSPEED receiver. Use the USB cable.",
+  "dialogs.experimental.offProfileList": "enabling or disabling profiles.",
+  "dialogs.experimental.offLongMacros": "enabling or disabling profiles, and new macros longer than {bytes} bytes, which need the USB cable.",
   "dialogs.experimental.noteReceiver": "PeriHub asks this only before your first save to the {model} through its receiver. Whether it works or not, please send a mouse test report.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub asks this only before your first save to the {model} through its receiver.",
   "dialogs.experimental.noteFormat": "PeriHub asks this only before your first save to the {model}. Whether it works or not, please send a mouse test report: one report makes this memory format tested for every mouse that uses it.",

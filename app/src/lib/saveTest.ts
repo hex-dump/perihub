@@ -683,7 +683,8 @@ function device(c: Change, io: WriteTestApi): Device {
           await io.undoLastWrite();
         },
         // Unplugged from its cable, a mouse whose receiver is connected too comes back through it at once. Where PeriHub
-        // only reads it there (memory format 10, #490) the old value cannot go back: the test waits for the cable.
+        // only reads it there (a memory format nobody has saved to on that model, such as 10 on a G502 X Wireless, #490)
+        // the old value cannot go back: the test waits for the cable.
         present: (s) => s.mouse?.product_id === c.productId && s.mouse.writable,
         readHere: (s) => s.mouse?.product_id === c.productId && !s.mouse.writable && s.mouse.writable_format,
       };

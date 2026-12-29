@@ -445,8 +445,8 @@ export interface MouseInfo {
   /** Tested: its memory format (profile format and sector size), or the model itself, was tested on a
    * real mouse. Profiles and DPI levels can be switched, also through a receiver. */
   verified: boolean;
-  /** Its memory format can be written but nobody has tested it yet: saves are experimental, and each
-   * one is undone unless it is kept. With the cable only. */
+  /** Its memory format can be written but nobody has tested it yet (with the cable only, but for `cable_confirmed`), or
+   * the saves go over the radio: they are experimental, and each one is undone unless it is kept. */
   experimental: boolean;
   /** A save that was neither kept nor undone waits for the mouse to be connected with its cable. */
   pending_undo: boolean;
@@ -460,7 +460,7 @@ export interface MouseInfo {
   /** A tester saved to this model through a LIGHTSPEED receiver: it changes what is said, not the safeguards. */
   receiver_confirmed?: boolean;
   /** Memory format 10 (issue #490), on a model a tester saved to with its USB cable: it changes what is said, not the
-   * safeguards. Also set through a receiver, where the mouse is only read. */
+   * safeguards. Also set through a receiver, where nobody has confirmed a save: there it is an experimental one. */
   cable_confirmed?: boolean;
   /** Which receiver and slot, for test reports. */
   link: ReceiverLink | null;

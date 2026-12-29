@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "Kapalı kalanlar:",
   "dialogs.experimental.offReceiver": "profilleri etkinleştirme ya da devre dışı bırakma. Bunun için USB kablosunu kullanın.",
   "dialogs.experimental.offFormat": "profilleri etkinleştirme ya da devre dışı bırakma ve bir LIGHTSPEED alıcısı üzerinden kayıt. USB kablosunu kullanın.",
+  "dialogs.experimental.offProfileList": "profilleri etkinleştirme ya da devre dışı bırakma.",
+  "dialogs.experimental.offLongMacros": "profilleri etkinleştirme ya da devre dışı bırakma ve USB kablosu gerektiren, {bytes} bayttan uzun yeni makrolar.",
   "dialogs.experimental.noteReceiver": "PeriHub bunu yalnızca {model} cihazına alıcısı üzerinden ilk kaydınızdan önce sorar. Çalışsa da çalışmasa da lütfen bir fare test raporu gönderin.",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub bunu yalnızca {model} cihazına alıcısı üzerinden ilk kaydınızdan önce sorar.",
   "dialogs.experimental.noteFormat": "PeriHub bunu yalnızca {model} cihazına ilk kaydınızdan önce sorar. Çalışsa da çalışmasa da lütfen bir fare test raporu gönderin: tek bir rapor, bu bellek biçimini kullanan tüm fareleri test edilmiş yapar.",
