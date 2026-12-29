@@ -6511,7 +6511,7 @@
       "brand": "Corsair",
       "name": "K70 RGB MK.2",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "supported",
       "page": "devices/corsair-k70-rgb-mk-2.html",
       "usb_ids": [
         "1b1c:1b49"
@@ -6519,6 +6519,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "kikoptr",
+        "issue": 599
       }
     },
     {
