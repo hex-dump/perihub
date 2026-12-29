@@ -66,7 +66,12 @@ it("syncs logo and DPI indicator cycle animation on wired G502 HERO when periods
   expect(glow.classList.contains("cycle-sync")).toBe(true);
   expect(glow.classList.contains("cycle-logo")).toBe(false);
   expect(glow.classList.contains("cycle-main")).toBe(false);
-  expect(glow.style.getPropertyValue("--cycle-period")).toBe("5000ms");
+  const stops = svg.querySelectorAll<SVGStopElement>("stop.cycle-sync-stop");
+  expect(stops).toHaveLength(1);
+  expect(stops[0].style.getPropertyValue("--cycle-period")).toBe("5000ms");
+  const paintId = stops[0].parentElement!.id;
+  expect(paintId).toBeTruthy();
+  expect(glow.style.getPropertyValue("--cycle-sync-paint")).toBe(`url(#${paintId})`);
   expect(glow.style.getPropertyValue("--main-cycle-opacity")).toBe("1");
   expect(glow.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.5");
 });
