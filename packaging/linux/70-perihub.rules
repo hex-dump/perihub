@@ -95,6 +95,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c36a", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c358", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech G915 X
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c359", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech G915
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33e", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech Signature M650 L (read only)
 # Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
 KERNEL=="hidraw*", KERNELS=="0005:046D:B02A.*", TAG+="uaccess"

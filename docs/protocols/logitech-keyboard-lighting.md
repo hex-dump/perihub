@@ -468,3 +468,30 @@ PeriHub 0.17.0, firmware U1 31.02.0018 and BOT 84.00.0003, HID++ 4.2 at index `f
 | 4540 0 | `04` | the code of a German G915 X LS; the system layout on Linux was German. The owner was not asked the shape |
 
 Still open: whether the claim `01 03 06`, host mode, the effects, the colours per key and the G keys work on it.
+
+### What a G915 answered on its cable (`046d:c33e`, Linux)
+
+Firmware BOT 77.03.0041 and MPK 09.04.0042, HID++ 4.2 at index `ff` (same unit, wireless id `407c`
+and Bluetooth id `b354` as over LIGHTSPEED). Interface 2 holds only HID++ (`ff00/0001` report id `10` with 6 data bytes,
+`ff00/0002` report id `11` with 19 data bytes), with no typing collection.
+
+| Call | Reply or reading |
+|---|---|
+| features | 0x8010, 0x8020, 0x8030, 0x8040, 0x8060, 0x8071 v0, 0x8081 v2, 0x8100, 0x4540 |
+| 8040 0 | `00 64 05 03` (maximum 100, 5 levels) |
+| 8071 0 `00 ff 00`, `01 ff 00` | zone 0 location 2 (logo), 4 effects; zone 1 location 1 (keys), 7 effects |
+| 8071 effects | logo: off, 0x01, 0x03, 0x0a; keys: off, 0x01, 0x0a, 0x03, 0x04, 0x0b, 0x0c |
+| 8071 3 `00 00 01`, `00 00 40` | error 2 (invalid argument, same as issue #157) |
+| 8071 7 `00` | `00 00 00 00 3c 01 2c` (60 s to dim, off 300 s later) |
+| 8081 0 pages 0–2 | 122 keys: 1–111, 153, 155–158, 180–184 (G1–G5), 210 (logo) |
+| 8010, 8020, 8030 | 5 G keys, 3 M keys, MR |
+| 8100 | profile format 4, 16 sectors of 255 bytes, 3 profiles, mode 1 |
+| 4540 0 | `01` (US ANSI) |
+
+Verified over interface 2 on Linux:
+- G key diversion (`0x8010` function 2 `01`), M1 LED (`0x8020` function 1 `01`), and G/M/MR notifications.
+- Host-mode lighting protocol replies: `0x8100` mode switch (`02` / `01` with read-back), `0x8071` claim/release
+  (`01 03 06` / `01 00 00` with read-back), `0x8071` function 8 `POWER_FULL`, `0x8071` function 1 fixed colour in RAM
+  for zones 0 and 1, and `0x8081` per-key writes (functions 6 and 7).
+- Running the patched PeriHub binary end-to-end on Linux connects to `046d:c33e` on interface 2, matches the existing
+  G915 config, and logs `PeriHub gets the G keys`.

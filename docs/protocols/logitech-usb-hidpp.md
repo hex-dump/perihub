@@ -39,6 +39,9 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | G515 TKL keyboard, on its cable (#574, #575, Windows) | `046d:c358` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++ only, no typing in the Windows list; Linux descriptor not yet reported) |
+| G915 keyboard, on its cable (Linux) | `046d:c33e` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002` (mouse), `000c/0001` (consumer keys), `0001/0080` (system) |
+| | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
 | G915 X keyboard, on its cable (#377, Linux; #476, Windows) | `046d:c359` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
@@ -54,8 +57,8 @@ Linux until a descriptor shows whether typing shares their interface):
   Spectrum (`c331`, `c337`) and the G910 Orion Spark's first id (`c32b`): interface 1, usage page `ff43`, where
   OpenRGB's G810 and G910 controllers opened them (release 0.9) and as on the G910 above; g810-led sends the same
   lighting commands to each of them, and Solaar gives the G512 RGB interface 1 too.
-- The G915 (`046d:c33e`) and G915 TKL (`c343`) on their cable: interface 2, usage page `ff00`, usage `0002` in
-  OpenRGB, the layout of the G915 X above. usb.ids names `c33e` the G915; Solaar gives `c343` to the G915 TKL.
+- The G915 TKL (`046d:c343`) on its cable: interface 2, usage page `ff00`, usage `0002` in OpenRGB, the layout of the
+  G915 (`c33e`) and G915 X (`c359`) above. Solaar gives `c343` to the G915 TKL.
 
 OpenRGB also gives `046d:c232` to a G813; usb.ids and other projects know that id as the "Gaming Virtual Keyboard" that
 Logitech's software creates, so PeriHub leaves it out.
@@ -144,7 +147,7 @@ Only reads, as on any device PeriHub has not tested (`READ_ONLY_CALLS` and `READ
 The device page never offers a DPI change or **Drive the lights** on such a device (`read_only` in
 `UnsupportedDevice`), and the connection would refuse them anyway.
 
-**The G815, the G515 LS TKL (cable and Bluetooth on Windows), the G515 TKL (cable) and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451, #476, #504 and #575; the
+**The G815, the G515 LS TKL (cable and Bluetooth on Windows), the G515 TKL (cable), the G915 (cable) and the G915 X are the exceptions** (`DirectModel::drive`, issues #212, #451, #476, #504, #575 and PR #609; the
 G515 LS TKL and G515 TKL get what the G515 LS TKL already gets behind its receiver, issue #253, and the G915 X what the G915 X LS gets): each is read first with these reads, and then
 gets what a G915 behind its receiver gets, as experimental: the lights in host mode and (where listed) the G, M and MR keys (see
 [logitech-keyboard-lighting.md](logitech-keyboard-lighting.md), "The G815 on its cable"). Over Bluetooth (`046d:b390`),
