@@ -1906,6 +1906,24 @@ impl MouseTask {
         self.dev.tracing_requests()
     }
 
+    /// Live RGB colour of the logo LED on a wired G502 HERO (046d:c08b), read-only via 0x8070 fn 0x0C.
+    /// Returns `Ok(None)` on any other device, wireless/Bluetooth connection, or without a discovered 0x8070 logo zone.
+    pub fn live_logo_rgb(&mut self) -> Result<Option<crate::color::Rgb>> {
+        if self.info.product_id != crate::hidpp::models::G502_HERO
+            || self.info.over_radio()
+            || self.dev.is_behind_receiver()
+            || self.dev.is_over_bluetooth()
+        {
+            return Ok(None);
+        }
+        let Some(logo) =
+            self.info.led_zones.iter().find(|z| z.feature == feature::COLOR_LED_EFFECTS && z.location == 2)
+        else {
+            return Ok(None);
+        };
+        self.dev.led_zone_color(logo.index).map(Some)
+    }
+
     /// Active profile and DPI, which the mouse's buttons change without PeriHub, and the battery.
     pub fn live(&mut self) -> Result<MouseLive> {
         self.battery_read.read(Instant::now());
@@ -2517,6 +2535,8 @@ mod tests {
         /// When set, the location of each 0x8070 zone, in place of the one in `led_zone` (which every zone shares).
         led_locations: Vec<u16>,
         led_effects: Vec<Vec<u8>>,
+        /// 0x8070 function 0x0C replies, keyed by zone index.
+        led_live_color: HashMap<u8, Vec<u8>>,
         /// 0x8071 function 0: the zone count (asked with FF FF), each zone (zone FF), each effect of each zone.
         rgb_info: Vec<u8>,
         rgb_zones: Vec<Vec<u8>>,
@@ -2597,6 +2617,7 @@ mod tests {
                 led_zone: Vec::new(),
                 led_locations: Vec::new(),
                 led_effects: Vec::new(),
+                led_live_color: HashMap::new(),
                 rgb_info: Vec::new(),
                 rgb_zones: Vec::new(),
                 rgb_effects: Vec::new(),
@@ -2706,6 +2727,7 @@ mod tests {
                     None => self.led_zone.clone(),
                 },
                 (feature::COLOR_LED_EFFECTS, 2) => self.led_effects.get(p[1] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
+                (feature::COLOR_LED_EFFECTS, 0x0C) => self.led_live_color.get(&p[0]).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::RGB_EFFECTS, 0) => match (p[0], p[1]) {
                     (0xFF, 0xFF) if !self.rgb_info.is_empty() => self.rgb_info.clone(),
                     (zone, 0xFF) => self.rgb_zones.get(zone as usize).ok_or(INVALID_ARGUMENT)?.clone(),
@@ -5689,5 +5711,56 @@ mod tests {
         assert!(task.save_profile(1, &original).unwrap_err().to_string().contains("polling interval 1 ms"));
         assert_eq!(sim.lock().unwrap().written, writes);
         forget_test_files();
+    }
+
+    #[test]
+    fn live_logo_rgb_reads_wired_g502_hero_logo_only_and_never_writes() {
+        let g502_with_zones = || {
+            let mut sim = Sim::g502();
+            sim.features = LED_SIM_FEATURES;
+            sim.led_info = vec![2];
+            sim.led_zone = vec![0, 0, 1, 1];
+            sim.led_locations = vec![1, 2];
+            sim.led_effects = vec![vec![0, 0, 0, 10]];
+            sim.led_live_color.insert(1, vec![1, 0x22, 0xD8, 0x64, 0, 0]);
+            sim
+        };
+
+        // Wired G502 HERO with 0x8070 logo zone (location 2 at index 1) returns live RGB with no writes.
+        let (mut task, sim) = open_sim(g502_with_zones(), G502_HERO, false);
+        let changes_before = task.dev.changes();
+        let rgb = task.live_logo_rgb().unwrap();
+        assert_eq!(rgb, Some(crate::color::Rgb::new(0x22, 0xD8, 0x64)));
+        assert_eq!(task.dev.changes(), changes_before);
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // Still works in read-only mode because 0x8070 fn 0x0C is read-only.
+        let _read_only = crate::writes::test::read_only_mode();
+        assert_eq!(task.live_logo_rgb().unwrap(), Some(crate::color::Rgb::new(0x22, 0xD8, 0x64)));
+        assert_eq!(task.dev.changes(), changes_before);
+        drop(_read_only);
+
+        // Failed reads: mismatched zone echo and HID++ error are reported.
+        sim.lock().unwrap().led_live_color.insert(1, vec![0, 0xFF, 0x00, 0x00]);
+        assert!(matches!(task.live_logo_rgb(), Err(Error::Protocol(_))));
+        sim.lock().unwrap().led_live_color.remove(&1);
+        assert!(matches!(task.live_logo_rgb(), Err(Error::Hidpp(_))));
+
+        // Guard: other PID (G502 HERO Wireless) returns Ok(None) without querying 0x8070 fn 0x0C.
+        let (mut wireless_pid, _) = open_sim(g502_with_zones(), 0xC08D, false);
+        assert_eq!(wireless_pid.live_logo_rgb().unwrap(), None);
+
+        // Guard: G502 HERO behind a receiver returns Ok(None).
+        let (fake, _) = sim_transport(g502_with_zones(), None);
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let mut behind_receiver = MouseTask::open(dev, model_of(G502_HERO), false).unwrap();
+        assert_eq!(behind_receiver.live_logo_rgb().unwrap(), None);
+
+        // Guard: wired G502 HERO without a discovered 0x8070 logo zone (only location 1) returns Ok(None).
+        let mut no_logo = g502_with_zones();
+        no_logo.led_info = vec![1];
+        no_logo.led_locations = vec![1];
+        let (mut task_no_logo, _) = open_sim(no_logo, G502_HERO, false);
+        assert_eq!(task_no_logo.live_logo_rgb().unwrap(), None);
     }
 }

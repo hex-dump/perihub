@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.20.0 — 2026-12-29
+
+PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now syncs its active colour-cycle drawing to live HID++ LED readings and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB and the Logitech Alto Keys K98M backlight over Bolt, adds read-only identification for the Corsair SCIMITAR PRO RGB, confirms the Corsair K70 RGB MK.2 as supported, and fixes clicking keys on the SteelSeries Apex 3 TKL in German as well as Logitech receiver checkbox state.
 
 ### New devices
 - **Corsair SCIMITAR PRO RGB mouse (`1b1c:1b3e`), read-only (identification only)** ([#601](https://github.com/hex-dump/perihub/issues/601)): added from the owner's Windows HID descriptors and truncated USBPcap recording in #601 (firmware `3.14`, bootloader `1.01`, polling rate `1000 Hz`) and facts in [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only, `USES_FILE_HWSAVE`) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later, issue #580 side-button lockup note), with no code copied. Because interface 0 carries a keyboard collection (`0001/0006`, report `10`), PeriHub opens only interface 1 (`ffc2/0004`, also in `70-perihub.rules` on Linux), sends only `0e 01` (feature report first, falling back to an output report on interface 1), and never sends DPI reads or `07` writes until a full untruncated iCUE capture confirms them. See `docs/protocols/corsair-legacy-mouse.md`.
@@ -13,6 +15,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - Corsair K70 RGB MK.2 confirmed on real hardware by a tester ([#599](https://github.com/hex-dump/perihub/issues/599)): now supported.
 
 ### Changed
+- **Wired Logitech G502 HERO** now follows the active mouse’s colour on the drawing when the logo and DPI lights cycle together. Separate effects keep their own timing and brightness. An optional adjustment for fixed and breathing colours lets you reduce washed-out midtones before saving. Existing profiles are unchanged until edited.
 - **Device reports** now guide you through selecting your device, collecting data and reviewing the public report. Sign in with GitHub to send it. PeriHub adds your report to an existing issue for the model when it finds a clear match. You can skip optional questions and save a copy locally.
 - **The mouse page shows the mouse itself**: the Logitech mice with onboard profiles have their own drawing, with what each button does beside it. Click a button on the drawing or its label to change it. Most of them also have a view from their side for the thumb buttons, and the logo and the lights show the colour of the profile. The main Razer and SteelSeries mice are drawn beside their settings.
 

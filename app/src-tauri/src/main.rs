@@ -372,6 +372,7 @@ fn main() {
             unifying_access::unifying_revoke_access,
             commands::mouse_get_state,
             commands::mouse_live,
+            commands::mouse_live_logo_rgb,
             commands::logitech_live,
             commands::logitech_set_dpi,
             commands::logitech_reset_dpi,

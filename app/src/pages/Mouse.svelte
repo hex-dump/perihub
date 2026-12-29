@@ -621,6 +621,7 @@
 
   <div class="mouse-workspace">
     <MouseButtons {info} bind:settings={draft} profiles={mouse.profiles} profileNumber={selected}
+      activeProfile={selected === mouse.active_profile}
       macroSpace={mouse.macro_space} readOnly={!editable}>
       {#key previewEpoch + ":" + selected}
         <MousePerformance {info} bind:settings={draft} onpreview={() => (previewing = true)}
