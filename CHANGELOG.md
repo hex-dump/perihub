@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.20.0 — 2026-12-29
+
+PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now previews the colour cycle and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB.
 
 ### New devices
 - **Logitech G515 TKL on its cable (`046d:c358`), experimental** ([#574](https://github.com/hex-dump/perihub/issues/574), [#575](https://github.com/hex-dump/perihub/issues/575)): a clean Windows report confirmed its name, firmware (`BL2 32.00.0006, U1 67.01.0008`), brightness (`100`), layout (`0x04`, German ISO) and identical `0x8040`, `0x8071` and `0x8081` replies to the G515 LS TKL behind its receiver (#253): 1 zone, 6 effects, 95 keys and no G keys. Its HID++ collections (`ff00/0001` and `ff00/0002`) sit alone on interface 2 in the Windows collection list (no Linux descriptor report yet). PeriHub now drives its lighting in host mode (RAM) and offers saving startup/shutdown effects and light timers behind the No warranty box. No change has been tried on it yet. See `docs/protocols/logitech-usb-hidpp.md` and `docs/protocols/logitech-keyboard-lighting.md`.
