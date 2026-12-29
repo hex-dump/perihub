@@ -772,7 +772,7 @@
         {
           "name": "K70 RGB MK.2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "supported"
         },
         {
           "name": "SCIMITAR RGB",
