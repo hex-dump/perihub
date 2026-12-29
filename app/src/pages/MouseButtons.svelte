@@ -19,6 +19,8 @@
     /** Saved profiles and the number of the one being edited, to copy macros from. */
     profiles: MouseProfile[];
     profileNumber: number;
+    /** Whether the profile being edited is the one currently active on the mouse. */
+    activeProfile?: boolean;
     /** Bytes free for new macros in the mouse. */
     macroSpace: number;
     /** The controls are disabled; the Normal / G-Shift switch still works, to look at the G-Shift layer. */
@@ -27,7 +29,7 @@
     children?: Snippet;
   }
 
-  let { info, settings = $bindable(), profiles, profileNumber, macroSpace, readOnly = false, children }: Props = $props();
+  let { info, settings = $bindable(), profiles, profileNumber, activeProfile = false, macroSpace, readOnly = false, children }: Props = $props();
   // The drawing takes the height that the window leaves under the profiles and the notices, above the bar that saves.
   let windowHeight = $state(780);
   let bench = $state<HTMLElement>();
@@ -128,7 +130,7 @@
   </fieldset>
   <div class="view">
     {@render labels("left")}
-    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} height={drawingHeight} lights={profileLights(info.product_id, info.led_zones, settings.leds)} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
+    <MouseDrawing productId={info.product_id} count={list.length} side={fromSide} height={drawingHeight} lights={profileLights(info.product_id, info.led_zones, settings.leds)} activeProfile={activeProfile && !info.receiver && info.bluetooth === null} bind:spots selected={shown} {hovered} onpick={pick} onhover={(n) => (hovered = n)} />
     {@render labels("right")}
     <div class="switches">
       {#if showLayers}

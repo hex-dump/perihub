@@ -1593,6 +1593,7 @@ export const api = {
 
   mouseState: () => invoke<MouseState>("mouse_get_state"),
   mouseLive: () => invoke<MouseLive>("mouse_live"),
+  mouseLiveLogoRgb: () => invoke<Rgb | null>("mouse_live_logo_rgb"),
   saveProfile: (number: number, settings: ProfileSettings) =>
     invoke<MouseState>("mouse_save_profile", { number, settings }),
   restoreFactory: (number: number) =>

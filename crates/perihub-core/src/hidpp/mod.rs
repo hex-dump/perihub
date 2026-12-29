@@ -197,6 +197,7 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::COLOR_LED_EFFECTS, 0),
     (feature::COLOR_LED_EFFECTS, 1),
     (feature::COLOR_LED_EFFECTS, 2),
+    (feature::COLOR_LED_EFFECTS, 0x0C),
     (feature::ONBOARD_PROFILES, 0),
     (feature::ONBOARD_PROFILES, 2),
     (feature::ONBOARD_PROFILES, 4),
@@ -1700,6 +1701,16 @@ impl HidppDevice {
         Ok(())
     }
 
+    /// Reads the current RGB colour of 0x8070 `zone` via function 0x0C (read-only).
+    /// Verifies that the device echoes `zone` in byte 0 and returns bytes 1..=3 as RGB.
+    pub(crate) fn led_zone_color(&mut self, zone: u8) -> Result<crate::color::Rgb> {
+        let r = self.call(feature::COLOR_LED_EFFECTS, 0x0C, &[zone])?;
+        if r[0] != zone {
+            return Err(Error::Protocol(format!("LED colour answered for zone {} instead of {zone}", r[0])));
+        }
+        Ok(crate::color::Rgb::new(r[1], r[2], r[3]))
+    }
+
     // ---- 0x8100 onboard profiles ----
 
     pub fn onboard_info(&mut self) -> Result<OnboardInfo> {
@@ -2785,5 +2796,34 @@ pub(crate) mod tests {
 
         dev.trace_requests_for(Duration::ZERO);
         assert!(!dev.tracing_requests());
+    }
+
+    #[test]
+    fn led_zone_color_reads_rgb_and_verifies_zone_echo() {
+        let fake = FakeDevice::new(|request| {
+            let (index, function) = (request[2], request[3] >> 4);
+            let payload: Vec<u8> = match (index, function) {
+                (0, 1) => vec![4, 2, request[6]],
+                (0, 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![u8::from(id == feature::COLOR_LED_EFFECTS)]
+                }
+                // Actual read-only G502 HERO 0x8070 fn 0x0C sample on zone 1 (logo): [01, 00, ff, 68, ...]
+                (1, 0x0C) if request[4] == 1 => vec![1, 0x00, 0xFF, 0x68, 0x00, 0x00],
+                // Wrong zone echoed back.
+                (1, 0x0C) if request[4] == 2 => vec![0, 0xFF, 0x00, 0x00],
+                // Device rejects an unknown zone with HID++ invalid argument (0x02).
+                (1, 0x0C) => {
+                    return vec![vec![REPORT_LONG, request[1], 0xFF, request[2], request[3], 0x02, 0]];
+                }
+                _ => return vec![],
+            };
+            vec![reply(request, &payload)]
+        });
+        let mut dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+        assert_eq!(dev.led_zone_color(1).unwrap(), crate::color::Rgb::new(0x00, 0xFF, 0x68));
+        assert_eq!(dev.changes(), 0, "read-only call must not count as a write");
+        assert!(matches!(dev.led_zone_color(2), Err(Error::Protocol(_))), "mismatched zone echo is rejected");
+        assert!(matches!(dev.led_zone_color(3), Err(Error::Hidpp(HidppErrorCode(0x02)))));
     }
 }

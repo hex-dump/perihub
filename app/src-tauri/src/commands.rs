@@ -244,6 +244,13 @@ pub async fn mouse_live(state: State<'_, AppState>) -> CmdResult<MouseLive> {
     blocking(move || manager.mouse()?.call(|m| m.live())).await
 }
 
+/// Live RGB colour of the logo LED on a wired G502 HERO, read-only.
+#[tauri::command]
+pub async fn mouse_live_logo_rgb(state: State<'_, AppState>) -> CmdResult<Option<Rgb>> {
+    let manager = state.manager.clone();
+    blocking(move || manager.mouse()?.call(|m| m.live_logo_rgb())).await
+}
+
 /// Battery and DPI of a device PeriHub knows by its features, in `slot` of the receiver `receiver_id`.
 #[tauri::command]
 pub async fn logitech_live(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<LogitechLive> {
@@ -1332,6 +1339,7 @@ mod tests {
         "kb_system_layout",
         "mouse_get_state",
         "mouse_live",
+        "mouse_live_logo_rgb",
         "logitech_live",
         // Without host mode it only stops PeriHub taking the lights; giving them back is refused by
         // the core in read-only mode, and the app gives them back before read-only mode goes on.

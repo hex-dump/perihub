@@ -89,6 +89,7 @@
 
 <script lang="ts">
   import { G502_HERO } from "../lib/keys";
+  import { startLiveCycleSync } from "../lib/mouseCycleSync";
   import { HEIGHT, place, STUB, WIDTH, type Point, type Spot } from "../lib/mouseLabels";
   import type { MouseLights } from "../lib/mouseLights";
 
@@ -101,6 +102,8 @@
     /** The mouse from its left, with only its side buttons. */
     side?: boolean;
     lights?: MouseLights;
+    /** Whether the profile shown is active on a wired mouse (enables live RGB cycle phase sync). */
+    activeProfile?: boolean;
     /** Height of the mouse in pixels. */
     height?: number;
     selected?: number;
@@ -110,7 +113,7 @@
     onpick?: (button: number) => void;
     onhover?: (button: number | null) => void;
   }
-  let { productId, model, count = 0, side = false, lights, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
+  let { productId, model, count = 0, side = false, lights, activeProfile = false, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
 
   const drawingId = $props.id();
   const syncedCycleId = `mouse-cycle-sync-${drawingId}`;
@@ -126,6 +129,7 @@
       : "",
   );
   let host = $state<SVGGElement>();
+  let syncedFill = $state<SVGRectElement>();
   let fit = $state("");
   const width = $derived((WIDTH * height) / HEIGHT);
   /** More room below when the labels need it. */
@@ -175,6 +179,11 @@
       el?.classList.toggle("on", i === selected);
       el?.classList.toggle("over", i === hovered);
     }
+  });
+
+  $effect(() => {
+    if (!activeProfile || !canAnimateCycle || !syncedCycle || !logoCycle || !syncedFill) return;
+    return startLiveCycleSync({ element: syncedFill, periodMs: logoCycle.periodMs });
   });
 
   const buttonAt = (e: Event) => {
@@ -235,6 +244,7 @@
     >
       {#if syncedCycle}
         <rect
+          bind:this={syncedFill}
           class="cycle-sync-fill"
           x="0"
           y="0"
