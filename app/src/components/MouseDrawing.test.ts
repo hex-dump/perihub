@@ -47,7 +47,7 @@ it("draws from the side every button that is picked there", () => {
   }
 });
 
-it("syncs logo and DPI indicator cycle animation on wired G502 HERO when periods match and honours individual brightness", async () => {
+it("syncs logo and DPI indicator cycle animation on wired G502 HERO with a single masked fill and honours individual brightness", async () => {
   const lights = profileLights(G502_HERO, g502Zones, [
     { mode: "cycle", period_ms: 5000, brightness: 0 },
     { mode: "cycle", period_ms: 5000, brightness: 50 },
@@ -55,45 +55,101 @@ it("syncs logo and DPI indicator cycle animation on wired G502 HERO when periods
   const { container } = render(MouseDrawing, { props: { productId: G502_HERO, lights } });
 
   await waitFor(() => {
-    expect(container.querySelector(".glow .m-logo")).toBeTruthy();
-    expect(container.querySelector(".glow .m-light")).toBeTruthy();
+    expect(container.querySelector("mask.cycle-sync-mask .m-logo")).toBeTruthy();
+    expect(container.querySelector("mask.cycle-sync-mask .m-light")).toBeTruthy();
+    expect(container.querySelector("g.glow rect.cycle-sync-fill")).toBeTruthy();
   });
 
   const svg = container.querySelector("svg")!;
   const glow = container.querySelector<SVGGElement>("g.glow")!;
+  const mask = svg.querySelector<SVGMaskElement>("defs mask.cycle-sync-mask")!;
+  const fills = glow.querySelectorAll<SVGRectElement>("rect.cycle-sync-fill");
+
   expect(svg.style.getPropertyValue("--logo")).toBe("");
   expect(svg.style.getPropertyValue("--light")).toBe("");
   expect(glow.classList.contains("cycle-sync")).toBe(true);
   expect(glow.classList.contains("cycle-logo")).toBe(false);
   expect(glow.classList.contains("cycle-main")).toBe(false);
-  const stops = svg.querySelectorAll<SVGStopElement>("stop.cycle-sync-stop");
-  expect(stops).toHaveLength(1);
-  expect(stops[0].style.getPropertyValue("--cycle-period")).toBe("5000ms");
-  const paintId = stops[0].parentElement!.id;
-  expect(paintId).toBeTruthy();
-  expect(glow.style.getPropertyValue("--cycle-sync-paint")).toBe(`url(#${paintId})`);
-  expect(glow.style.getPropertyValue("--main-cycle-opacity")).toBe("1");
-  expect(glow.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.5");
+  expect(glow.querySelector(".m-logo")).toBeNull();
+  expect(glow.querySelector(".m-light")).toBeNull();
+  expect(svg.querySelector("stop.cycle-sync-stop")).toBeNull();
+
+  expect(fills).toHaveLength(1);
+  const fill = fills[0];
+  expect(mask.id).toBeTruthy();
+  expect(mask.getAttribute("maskUnits")).toBe("userSpaceOnUse");
+  expect(mask.getAttribute("maskContentUnits")).toBe("userSpaceOnUse");
+  expect(mask.getAttribute("x")).toBe("0");
+  expect(mask.getAttribute("y")).toBe("0");
+  expect(mask.getAttribute("width")).toBe(svg.getAttribute("width"));
+  expect(mask.getAttribute("height")).toBe(svg.getAttribute("height"));
+  expect(mask.style.getPropertyValue("--main-cycle-opacity")).toBe("1");
+  expect(mask.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.5");
+
+  expect(fill.getAttribute("x")).toBe("0");
+  expect(fill.getAttribute("y")).toBe("0");
+  expect(fill.getAttribute("width")).toBe(svg.getAttribute("width"));
+  expect(fill.getAttribute("height")).toBe(svg.getAttribute("height"));
+  expect(fill.getAttribute("pointer-events")).toBe("none");
+  expect(fill.getAttribute("mask")).toBe(`url(#${mask.id})`);
+  expect(fill.style.getPropertyValue("--cycle-period")).toBe("5000ms");
 });
 
-it("runs independent periods when wired G502 HERO cycle zones have different periods", async () => {
-  const lights = profileLights(G502_HERO, g502Zones, [
+it("runs independent periods and toggles cleanly between independent and synced cycle modes", async () => {
+  const independent = profileLights(G502_HERO, g502Zones, [
     { mode: "cycle", period_ms: 3000, brightness: 25 },
     { mode: "cycle", period_ms: 8000, brightness: 80 },
   ]);
-  const { container } = render(MouseDrawing, { props: { productId: G502_HERO, lights } });
+  const { container, rerender } = render(MouseDrawing, { props: { productId: G502_HERO, lights: independent } });
 
   await waitFor(() => expect(container.querySelector(".glow .m-logo")).toBeTruthy());
 
-  const glow = container.querySelector<SVGGElement>("g.glow")!;
+  let glow = container.querySelector<SVGGElement>("g.glow")!;
   expect(glow.classList.contains("cycle-sync")).toBe(false);
   expect(glow.classList.contains("cycle-logo")).toBe(true);
   expect(glow.classList.contains("cycle-main")).toBe(true);
-  expect(glow.style.getPropertyValue("--cycle-period")).toBe("");
+  expect(container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(container.querySelector("rect.cycle-sync-fill")).toBeNull();
+  expect(glow.querySelector(".m-logo")).toBeTruthy();
+  expect(glow.querySelector(".m-light")).toBeTruthy();
   expect(glow.style.getPropertyValue("--main-cycle-period")).toBe("3000ms");
   expect(glow.style.getPropertyValue("--logo-cycle-period")).toBe("8000ms");
   expect(glow.style.getPropertyValue("--main-cycle-opacity")).toBe("0.25");
   expect(glow.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.8");
+
+  const synced = profileLights(G502_HERO, g502Zones, [
+    { mode: "cycle", period_ms: 4500, brightness: 40 },
+    { mode: "cycle", period_ms: 4500, brightness: 90 },
+  ]);
+  await rerender({ productId: G502_HERO, lights: synced });
+
+  glow = container.querySelector<SVGGElement>("g.glow")!;
+  const mask = container.querySelector<SVGMaskElement>("mask.cycle-sync-mask")!;
+  const fill = glow.querySelector<SVGRectElement>("rect.cycle-sync-fill")!;
+  expect(glow.classList.contains("cycle-sync")).toBe(true);
+  expect(glow.classList.contains("cycle-logo")).toBe(false);
+  expect(glow.classList.contains("cycle-main")).toBe(false);
+  expect(glow.querySelector(".m-logo")).toBeNull();
+  expect(glow.querySelector(".m-light")).toBeNull();
+  expect(mask.querySelector(".m-logo")).toBeTruthy();
+  expect(mask.querySelector(".m-light")).toBeTruthy();
+  expect(mask.style.getPropertyValue("--main-cycle-opacity")).toBe("0.4");
+  expect(mask.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.9");
+  expect(fill.getAttribute("mask")).toBe(`url(#${mask.id})`);
+  expect(fill.style.getPropertyValue("--cycle-period")).toBe("4500ms");
+
+  await rerender({ productId: G502_HERO, lights: independent });
+
+  glow = container.querySelector<SVGGElement>("g.glow")!;
+  expect(glow.classList.contains("cycle-sync")).toBe(false);
+  expect(glow.classList.contains("cycle-logo")).toBe(true);
+  expect(glow.classList.contains("cycle-main")).toBe(true);
+  expect(container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(container.querySelector("rect.cycle-sync-fill")).toBeNull();
+  expect(glow.querySelector(".m-logo")).toBeTruthy();
+  expect(glow.querySelector(".m-light")).toBeTruthy();
+  expect(glow.style.getPropertyValue("--main-cycle-period")).toBe("3000ms");
+  expect(glow.style.getPropertyValue("--logo-cycle-period")).toBe("8000ms");
 });
 
 it("leaves fixed and off zones unchanged when mixed with a cycling zone on wired G502 HERO", async () => {
@@ -112,6 +168,8 @@ it("leaves fixed and off zones unchanged when mixed with a cycling zone on wired
   expect(glow.classList.contains("cycle-sync")).toBe(false);
   expect(glow.classList.contains("cycle-logo")).toBe(true);
   expect(glow.classList.contains("cycle-main")).toBe(false);
+  expect(container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(container.querySelector("rect.cycle-sync-fill")).toBeNull();
   expect(glow.style.getPropertyValue("--logo-cycle-period")).toBe("4000ms");
   expect(glow.style.getPropertyValue("--logo-cycle-opacity")).toBe("0.6");
   expect(glow.style.getPropertyValue("--main-cycle-period")).toBe("");
@@ -127,6 +185,8 @@ it("leaves fixed and off zones unchanged when mixed with a cycling zone on wired
   expect(glow.classList.contains("cycle-sync")).toBe(false);
   expect(glow.classList.contains("cycle-logo")).toBe(false);
   expect(glow.classList.contains("cycle-main")).toBe(true);
+  expect(container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(container.querySelector("rect.cycle-sync-fill")).toBeNull();
   expect(glow.style.getPropertyValue("--main-cycle-period")).toBe("6000ms");
   expect(glow.style.getPropertyValue("--main-cycle-opacity")).toBe("0.7");
   expect(glow.style.getPropertyValue("--logo-cycle-period")).toBe("");
@@ -153,7 +213,8 @@ it("does not bleed cycle animation to other mice or other SVG instances", async 
   const guarded = render(MouseDrawing, { props: { productId: G502_HERO_WIRELESS, lights: wiredCycle } });
 
   await waitFor(() => {
-    expect(hero.container.querySelector(".glow .m-logo")).toBeTruthy();
+    expect(hero.container.querySelector("mask.cycle-sync-mask .m-logo")).toBeTruthy();
+    expect(hero.container.querySelector("g.glow rect.cycle-sync-fill")).toBeTruthy();
     expect(wireless.container.querySelector(".glow .m-logo")).toBeTruthy();
     expect(otherInstance.container.querySelector(".glow .m-light")).toBeTruthy();
   });
@@ -167,18 +228,24 @@ it("does not bleed cycle animation to other mice or other SVG instances", async 
   expect(wirelessGlow.classList.contains("cycle-sync")).toBe(false);
   expect(wirelessGlow.classList.contains("cycle-logo")).toBe(false);
   expect(wirelessGlow.classList.contains("cycle-main")).toBe(false);
+  expect(wireless.container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(wireless.container.querySelector("rect.cycle-sync-fill")).toBeNull();
 
   const otherGlow = otherInstance.container.querySelector<SVGGElement>("g.glow")!;
   expect(otherGlow.classList.contains("cycle-sync")).toBe(false);
   expect(otherGlow.classList.contains("cycle-logo")).toBe(false);
   expect(otherGlow.classList.contains("cycle-main")).toBe(false);
-  expect(otherGlow.style.getPropertyValue("--cycle-period")).toBe("");
+  expect(otherInstance.container.querySelector("mask.cycle-sync-mask")).toBeNull();
+  expect(otherInstance.container.querySelector("rect.cycle-sync-fill")).toBeNull();
 
   expect(guarded.container.querySelector("g.glow")).toBeNull();
+  expect(guarded.container.querySelector("mask.cycle-sync-mask")).toBeNull();
 });
 
 it("defines a pure linear CSS RGB hue cycle with prefers-reduced-motion fallback and no timers", () => {
   expect(mouseDrawingSource).toContain("@keyframes mouse-rgb-cycle");
+  expect(mouseDrawingSource).not.toContain("@keyframes mouse-rgb-cycle-stop");
+  expect(mouseDrawingSource).toMatch(/\.cycle-sync-fill\s*\{[^}]*fill:\s*currentColor;/);
   expect(mouseDrawingSource).toMatch(/0%\s*\{\s*color:\s*#ff0000;\s*\}/);
   expect(mouseDrawingSource).toMatch(/16\.6667%\s*\{\s*color:\s*#ffff00;\s*\}/);
   expect(mouseDrawingSource).toMatch(/33\.3333%\s*\{\s*color:\s*#00ff00;\s*\}/);
@@ -189,6 +256,7 @@ it("defines a pure linear CSS RGB hue cycle with prefers-reduced-motion fallback
   expect(mouseDrawingSource).toContain("linear infinite");
   expect(mouseDrawingSource).toContain("@media (prefers-reduced-motion: reduce)");
   expect(mouseDrawingSource).toContain("animation: none");
+  expect(mouseDrawingSource).not.toContain(".cycle-sync-fill { fill: url(#mouse-cycle); }");
   expect(mouseDrawingSource).toContain("url(#mouse-cycle)");
   expect(mouseDrawingSource).not.toMatch(/setInterval|setTimeout|requestAnimationFrame/);
 });

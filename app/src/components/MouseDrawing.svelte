@@ -206,22 +206,48 @@
       <stop offset="0" stop-color="#ff4d4d" /><stop offset=".25" stop-color="#ffd23f" /><stop offset=".5" stop-color="#3ddc84" />
       <stop offset=".75" stop-color="#3fa9ff" /><stop offset="1" stop-color="#c65cff" />
     </linearGradient>
-    {#if syncedCycle}
-      <linearGradient id={syncedCycleId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
-        <stop class="cycle-sync-stop" offset="0" stop-color="#ff0000" stop-opacity="1" style:--cycle-period={`${logoCycle!.periodMs}ms`} />
-      </linearGradient>
+    {#if syncedCycle && glow}
+      <mask
+        id={syncedCycleId}
+        class="cycle-sync-mask"
+        maskUnits="userSpaceOnUse"
+        maskContentUnits="userSpaceOnUse"
+        x="0"
+        y="0"
+        {width}
+        height={tall}
+        style:--logo-cycle-opacity={String(logoCycle!.opacity)}
+        style:--main-cycle-opacity={String(mainCycle!.opacity)}
+      >
+        <!-- Blur only the static silhouettes. The changing colour is painted once through both. -->
+        <g filter="url(#mouse-glow)"><g transform={fit}>{@html glow}</g></g>
+      </mask>
     {/if}
   </defs>
   <g class="lit"><g class="art" bind:this={host} transform={fit}>{@html art}</g></g>
   {#if glow}
     <g
       class={["glow", { "cycle-sync": syncedCycle, "cycle-logo": Boolean(logoCycle) && !syncedCycle, "cycle-main": Boolean(mainCycle) && !syncedCycle }]}
-      style:--cycle-sync-paint={syncedCycle ? `url(#${syncedCycleId})` : undefined}
       style:--logo-cycle-period={logoCycle && !syncedCycle ? `${logoCycle.periodMs}ms` : undefined}
       style:--main-cycle-period={mainCycle && !syncedCycle ? `${mainCycle.periodMs}ms` : undefined}
-      style:--logo-cycle-opacity={logoCycle ? String(logoCycle.opacity) : undefined}
-      style:--main-cycle-opacity={mainCycle ? String(mainCycle.opacity) : undefined}
-    ><g transform={fit}>{@html glow}</g></g>
+      style:--logo-cycle-opacity={logoCycle && !syncedCycle ? String(logoCycle.opacity) : undefined}
+      style:--main-cycle-opacity={mainCycle && !syncedCycle ? String(mainCycle.opacity) : undefined}
+    >
+      {#if syncedCycle}
+        <rect
+          class="cycle-sync-fill"
+          x="0"
+          y="0"
+          {width}
+          height={tall}
+          mask={`url(#${syncedCycleId})`}
+          pointer-events="none"
+          style:--cycle-period={`${logoCycle!.periodMs}ms`}
+        />
+      {:else}
+        <g transform={fit}>{@html glow}</g>
+      {/if}
+    </g>
   {/if}
   {#each [...spots].sort((a, b) => Number(a.button === selected) - Number(b.button === selected)) as s (s.button)}
     {#if s.at}
@@ -254,14 +280,15 @@
   .art :global(.m-logo) { fill: var(--m-key); stroke: none; }
   .art :global(.m-logo.line) { fill: none; stroke: var(--m-key); stroke-width: 4.4; stroke-linecap: round; }
   .art :global(.m-light) { display: none; }
-  .glow { filter: url(#mouse-glow); pointer-events: none; }
+  .glow { pointer-events: none; }
+  .glow:not(.cycle-sync) { filter: url(#mouse-glow); }
   .glow :global(.m-logo) { fill: var(--logo, none); }
   .glow :global(.m-logo.line) { fill: none; stroke: var(--logo, none); stroke-width: 4.4; stroke-linecap: round; }
   .glow :global(.m-light) { fill: none; stroke: var(--light, none); stroke-width: 4; stroke-linecap: round; }
-  .cycle-sync-stop { stop-color: #ff0000; animation: mouse-rgb-cycle-stop var(--cycle-period) linear infinite; }
-  .glow.cycle-sync :global(.m-logo) { fill: var(--cycle-sync-paint); opacity: var(--logo-cycle-opacity, 1); }
-  .glow.cycle-sync :global(.m-logo.line) { fill: none; stroke: var(--cycle-sync-paint); opacity: var(--logo-cycle-opacity, 1); }
-  .glow.cycle-sync :global(.m-light) { fill: none; stroke: var(--cycle-sync-paint); opacity: var(--main-cycle-opacity, 1); }
+  .cycle-sync-mask :global(.m-logo) { fill: #fff; stroke: none; opacity: var(--logo-cycle-opacity, 1); }
+  .cycle-sync-mask :global(.m-logo.line) { fill: none; stroke: #fff; stroke-width: 4.4; stroke-linecap: round; opacity: var(--logo-cycle-opacity, 1); }
+  .cycle-sync-mask :global(.m-light) { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; opacity: var(--main-cycle-opacity, 1); }
+  .cycle-sync-fill { color: #ff0000; fill: currentColor; pointer-events: none; animation: mouse-rgb-cycle var(--cycle-period) linear infinite; }
   .glow.cycle-logo :global(.m-logo) { fill: currentColor; opacity: var(--logo-cycle-opacity, 1); animation: mouse-rgb-cycle var(--logo-cycle-period) linear infinite; }
   .glow.cycle-logo :global(.m-logo.line) { fill: none; stroke: currentColor; opacity: var(--logo-cycle-opacity, 1); animation: mouse-rgb-cycle var(--logo-cycle-period) linear infinite; }
   .glow.cycle-main :global(.m-light) { fill: none; stroke: currentColor; opacity: var(--main-cycle-opacity, 1); animation: mouse-rgb-cycle var(--main-cycle-period) linear infinite; }
@@ -274,17 +301,8 @@
     83.3333% { color: #ff00ff; }
     100% { color: #ff0000; }
   }
-  @keyframes mouse-rgb-cycle-stop {
-    0% { stop-color: #ff0000; }
-    16.6667% { stop-color: #ffff00; }
-    33.3333% { stop-color: #00ff00; }
-    50% { stop-color: #00ffff; }
-    66.6667% { stop-color: #0000ff; }
-    83.3333% { stop-color: #ff00ff; }
-    100% { stop-color: #ff0000; }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .cycle-sync-stop,
+    .cycle-sync-fill,
     .glow.cycle-logo :global(.m-logo),
     .glow.cycle-logo :global(.m-logo.line),
     .glow.cycle-main :global(.m-light) { animation: none; }
