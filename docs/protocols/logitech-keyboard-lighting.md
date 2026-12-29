@@ -465,7 +465,7 @@ and Bluetooth id `b354` as over LIGHTSPEED). Interface 2 holds only HID++ (`ff00
 | 8071 0 `00 ff 00`, `01 ff 00` | zone 0 location 2 (logo), 4 effects; zone 1 location 1 (keys), 7 effects |
 | 8071 effects | logo: off, 0x01, 0x03, 0x0a; keys: off, 0x01, 0x0a, 0x03, 0x04, 0x0b, 0x0c |
 | 8071 3 `00 00 01`, `00 00 40` | error 2 (invalid argument, same as issue #157) |
-| 8071 7 `00` | `00 00 00 00 3c 01 2c` (60 s to dim, 300 s to off) |
+| 8071 7 `00` | `00 00 00 00 3c 01 2c` (60 s to dim, off 300 s later) |
 | 8081 0 pages 0–2 | 122 keys: 1–111, 153, 155–158, 180–184 (G1–G5), 210 (logo) |
 | 8010, 8020, 8030 | 5 G keys, 3 M keys, MR |
 | 8100 | profile format 4, 16 sectors of 255 bytes, 3 profiles, mode 1 |
