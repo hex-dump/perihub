@@ -39,6 +39,9 @@ Older Logitech devices and the receivers have their HID++ reports in collections
 | G515 TKL keyboard, on its cable (#574, #575, Windows) | `046d:c358` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001`, `ff00/0002` (HID++ only, no typing in the Windows list; Linux descriptor not yet reported) |
+| G915 keyboard, on its cable (Linux) | `046d:c33e` | 0 | `0001/0006` (keyboard) |
+| | | 1 | `0001/0002` (mouse), `000c/0001` (consumer keys), `0001/0080` (system) |
+| | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
 | G915 X keyboard, on its cable (#377, Linux; #476, Windows) | `046d:c359` | 0 | `0001/0006` (keyboard) |
 | | | 1 | `0001/0002`, `0001/0080`, `000c/0001` |
 | | | 2 | `ff00/0001` (id 10, 7B), `ff00/0002` (id 11, 20B) (HID++ only, no typing) |
@@ -54,8 +57,8 @@ Linux until a descriptor shows whether typing shares their interface):
   Spectrum (`c331`, `c337`) and the G910 Orion Spark's first id (`c32b`): interface 1, usage page `ff43`, where
   OpenRGB's G810 and G910 controllers opened them (release 0.9) and as on the G910 above; g810-led sends the same
   lighting commands to each of them, and Solaar gives the G512 RGB interface 1 too.
-- The G915 (`046d:c33e`) and G915 TKL (`c343`) on their cable: interface 2, usage page `ff00`, usage `0002` in
-  OpenRGB, the layout of the G915 X above. usb.ids names `c33e` the G915; Solaar gives `c343` to the G915 TKL.
+- The G915 TKL (`046d:c343`) on its cable: interface 2, usage page `ff00`, usage `0002` in OpenRGB, the layout of the
+  G915 (`c33e`) and G915 X (`c359`) above. Solaar gives `c343` to the G915 TKL.
 
 OpenRGB also gives `046d:c232` to a G813; usb.ids and other projects know that id as the "Gaming Virtual Keyboard" that
 Logitech's software creates, so PeriHub leaves it out.

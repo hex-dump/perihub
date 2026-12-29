@@ -384,7 +384,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G610 Orion | `046d:c333`, `046d:c338` | — | 👁 Read-only |
 | G810 Orion Spectrum | `046d:c331`, `046d:c337` | — | 👁 Read-only |
 | G910 Orion Spark | `046d:c32b` | — | 👁 Read-only |
-| G915 | `046d:c33e` | — | 👁 Read-only |
+| G915 | `046d:c33e` | interface 2 | 🧪 Experimental |
 | G915 TKL | `046d:c343` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
