@@ -74,6 +74,41 @@ class Board(unittest.TestCase):
         ]
         self.assertEqual(status_board.written(issues, RELEASED, MAIN, BRANCHES, {}), [1, 2])
 
+    def test_direct_in_app_report_and_embedded_block_ids_are_recognized(self):
+        # Case #601: report sent directly by PeriHub without ### headings.
+        direct = {
+            "number": 601,
+            "title": "Device request: Corsair Gaming SCIMITAR PRO RGB Mouse",
+            "body": (
+                "PeriHub 0.19.0 on windows x86_64\n"
+                "Device: Corsair Gaming SCIMITAR PRO RGB Mouse\n"
+                "USB ID: 1b1c:1b3e (USB)\n"
+                "Connection: USB\n"
+            ),
+            "labels": [{"name": "device request"}, {"name": "ready to add"}],
+        }
+        block_only = {
+            "number": 602,
+            "title": "Device request: Corsair Gaming SCIMITAR PRO RGB Mouse",
+            "body": (
+                "Requested from the app.\n"
+                '<!-- perihub:report {"v":1,"form":"request","usb":"1b1c:1b3e","receiver":null,"slot":null,'
+                '"kind":"mouse","brand":"Corsair","name":"SCIMITAR PRO RGB","connection":"usb",'
+                '"version":"0.19.0","build":null,"os":"Windows","answers":{},"checks":{}} -->\n'
+            ),
+            "labels": [{"name": "device request"}, {"name": "ready to add"}],
+        }
+        scimitar = {"brand": "Corsair", "name": "SCIMITAR PRO RGB", "level": "read_only", "usb_ids": ["1b1c:1b3e"]}
+        self.assertEqual(status_board.asked_ids(direct), ["1b1c:1b3e"])
+        self.assertEqual(status_board.asked_ids(block_only), ["1b1c:1b3e"])
+        text = status_board.board([direct], RELEASED + [scimitar], MAIN + [scimitar], BRANCHES, NOW, {})
+        self.assertIn("| #601 | Corsair Gaming SCIMITAR PRO RGB Mouse | `1b1c:1b3e` | read-only |", text)
+        self.assertEqual(status_board.written([direct, block_only], RELEASED + [scimitar], MAIN + [scimitar], BRANCHES, {}), [601, 602])
+        # Also before it is written, the board shows its USB ID instead of "?".
+        writing_text = status_board.board([direct], RELEASED, MAIN, BRANCHES, NOW, {})
+        self.assertIn("| #601 | Corsair Gaming SCIMITAR PRO RGB Mouse | `1b1c:1b3e` |", writing_text)
+        self.assertNotIn("`?`", writing_text)
+
 
 def comment(login, when, *, kind="User", body="text"):
     return {"user": {"login": login, "type": kind}, "created_at": when, "body": body}
