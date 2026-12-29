@@ -3,6 +3,8 @@ import { api, type Rgb } from "./api";
 
 /** Poll interval for reading the live G502 HERO logo RGB over HID++ 0x8070 fn 0x0C. */
 export const LIVE_RGB_POLL_MS = 750;
+/** Maximum retry delay after consecutive transient read errors while visible. */
+export const LIVE_RGB_MAX_BACKOFF_MS = 12_000;
 
 export interface LiveCycleSyncOptions {
   element: Element;
@@ -10,6 +12,7 @@ export interface LiveCycleSyncOptions {
   readLogoRgb?: () => Promise<Rgb | null>;
   isTauriRuntime?: () => boolean;
   pollMs?: number;
+  maxBackoffMs?: number;
   now?: () => number;
   doc?: Document;
   reducedMotion?: () => boolean;
@@ -103,6 +106,7 @@ export function startLiveCycleSync(options: LiveCycleSyncOptions): () => void {
     readLogoRgb = () => api.mouseLiveLogoRgb(),
     isTauriRuntime = () => isTauri(),
     pollMs = LIVE_RGB_POLL_MS,
+    maxBackoffMs = LIVE_RGB_MAX_BACKOFF_MS,
     now = () => performance.now(),
     doc = typeof document !== "undefined" ? document : undefined,
     reducedMotion = defaultReducedMotion,
@@ -112,9 +116,16 @@ export function startLiveCycleSync(options: LiveCycleSyncOptions): () => void {
     return () => {};
   }
 
+  const basePollMs = Number.isFinite(pollMs) && pollMs > 0 ? pollMs : LIVE_RGB_POLL_MS;
+  const backoffCapMs = Math.max(
+    basePollMs,
+    Number.isFinite(maxBackoffMs) && maxBackoffMs > 0 ? maxBackoffMs : LIVE_RGB_MAX_BACKOFF_MS,
+  );
+
   let stopped = false;
   let inFlight = false;
   let generation = 0;
+  let consecutiveFailures = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const clearTimer = () => {
@@ -132,13 +143,16 @@ export function startLiveCycleSync(options: LiveCycleSyncOptions): () => void {
     doc?.removeEventListener("visibilitychange", onVisibilityChange);
   };
 
-  const scheduleNext = () => {
-    if (stopped || doc?.hidden) return;
+  const nextBackoffMs = (failures: number): number =>
+    Math.min(backoffCapMs, basePollMs * 2 ** Math.min(failures, 30));
+
+  const scheduleNext = (delayMs: number) => {
+    if (stopped || doc?.hidden || reducedMotion()) return;
     clearTimer();
     timer = setTimeout(() => {
       timer = null;
       void pollOnce();
-    }, pollMs);
+    }, delayMs);
   };
 
   const pollOnce = async () => {
@@ -149,18 +163,21 @@ export function startLiveCycleSync(options: LiveCycleSyncOptions): () => void {
     try {
       const rgb = await readLogoRgb();
       const finishedAt = now();
-      if (stopped || token !== generation || doc?.hidden) return;
+      if (stopped || token !== generation || doc?.hidden || reducedMotion()) return;
       if (rgb === null) {
         stop();
         return;
       }
+      consecutiveFailures = 0;
       applyPhaseLock(element, rgb, periodMs, Math.max(0, finishedAt - startedAt));
-      scheduleNext();
+      scheduleNext(basePollMs);
     } catch {
-      if (token === generation) stop();
+      if (stopped || token !== generation || doc?.hidden || reducedMotion()) return;
+      consecutiveFailures += 1;
+      scheduleNext(nextBackoffMs(consecutiveFailures));
     } finally {
       inFlight = false;
-      if (!stopped && !doc?.hidden && timer === null && token !== generation) {
+      if (!stopped && !doc?.hidden && !reducedMotion() && timer === null && token !== generation) {
         void pollOnce();
       }
     }
@@ -170,6 +187,7 @@ export function startLiveCycleSync(options: LiveCycleSyncOptions): () => void {
     if (stopped) return;
     if (doc?.hidden) {
       generation++;
+      consecutiveFailures = 0;
       clearTimer();
     } else if (!inFlight && timer === null) {
       void pollOnce();

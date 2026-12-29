@@ -5,9 +5,10 @@
 
 RELEASED.json is site/devices.json of the latest release, BRANCHES.json the devices of each test/* branch
 (tools/test-branch-devices.sh); main's site/devices.json is read from the checkout. Without --apply the board is
-printed (with two more sections: issues that share a USB id, and "Waiting on the maintainer", the open issues whose last
-comment by a person is not the maintainer's, read from every open issue's comments); with it, the issue with the marker is edited (made, pinned and locked the first time), only when its text
-changes, and a request whose device is written (in the latest release or on main) loses its "ready to add" label. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
+printed (with sections for issues that share a USB ID, the "Needs maintainer" label queue, "Waiting on the maintainer"
+for open issues whose latest human comment is not the maintainer's, third-party human replies on waiting threads, and
+"Waiting on tester / reporter"); with it, the issue with the marker is edited (made, pinned and locked the first time),
+only when its text changes, and a request whose device is written (in the latest release or on main) loses its "ready to add" label. Issue text is only parsed (tools/triage.py), never run. Uses gh, with GH_TOKEN in the workflow.
 """
 
 import json
@@ -55,6 +56,7 @@ GROUPS = [
 
 
 WAITING_LABEL = "waiting for reporter"
+NEEDS_MAINTAINER_LABEL = "needs maintainer"
 
 
 def human(comment: dict) -> bool:
@@ -62,20 +64,67 @@ def human(comment: dict) -> bool:
     return not bot(comment) and comment["user"].get("type") != "Bot"
 
 
-def waiting_on_maintainer(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
-    """The open issues whose last comment by a person is not the maintainer's (the same login tools/notify.py and
-    tools/remind.py use), and that are not "waiting for reporter": the ball is with us. (number, title, who, days),
-    the longest wait first. An issue nobody has commented on is not listed: it is new, the triage has just seen it."""
+def needs_maintainer_queue(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
+    """Open issues labelled "needs maintainer" (explicit label queue, kept separate from latest-reply maintainer
+    waits): (number, title, kind, days), longest wait first."""
     out = []
     for issue, comments in threads:
         labels = {label["name"] for label in issue["labels"]}
-        if "pull_request" in issue or issue["state"] != "open" or WAITING_LABEL in labels:
+        if "pull_request" in issue or issue["state"] != "open" or NEEDS_MAINTAINER_LABEL not in labels:
+            continue
+        kind = "test report" if "test report" in labels else ("device request" if "device request" in labels else "issue")
+        ts = comments[-1]["created_at"] if comments else (issue.get("updated_at") or issue.get("created_at"))
+        days = (now - when(ts)).days if ts else 0
+        out.append((issue["number"], issue["title"].replace("|", "/").strip(), kind, days))
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
+def waiting_on_maintainer(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
+    """The open issues whose last comment by a person is not the maintainer's (the same login tools/notify.py and
+    tools/remind.py use), and that are not "waiting for reporter" or "needs maintainer": the ball is with us.
+    (number, title, who, days), the longest wait first. An issue nobody has commented on is not listed: it is new,
+    the triage has just seen it."""
+    out = []
+    for issue, comments in threads:
+        labels = {label["name"] for label in issue["labels"]}
+        if (
+            "pull_request" in issue
+            or issue["state"] != "open"
+            or WAITING_LABEL in labels
+            or NEEDS_MAINTAINER_LABEL in labels
+        ):
             continue
         people = [c for c in comments if human(c)]
         if not people or people[-1]["user"]["login"] == MAINTAINER:
             continue
         last = people[-1]
         out.append((issue["number"], issue["title"].replace("|", "/").strip(), last["user"]["login"], (now - when(last["created_at"])).days))
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
+def third_party_on_waiting(threads: list[tuple[dict, list[dict]]], now: datetime) -> list[tuple[int, str, str, int]]:
+    """Open issues labelled "waiting for reporter" (and not "needs maintainer") whose latest human comment is from
+    a third-party user (neither the maintainer nor the issue's reporter): (number, title, who, days), longest wait
+    first."""
+    out = []
+    for issue, comments in threads:
+        labels = {label["name"] for label in issue["labels"]}
+        if (
+            "pull_request" in issue
+            or issue["state"] != "open"
+            or WAITING_LABEL not in labels
+            or NEEDS_MAINTAINER_LABEL in labels
+        ):
+            continue
+        reporter = (issue.get("user") or {}).get("login")
+        people = [c for c in comments if human(c)]
+        if not reporter or not people:
+            continue
+        last = people[-1]
+        who = last["user"]["login"]
+        if who == MAINTAINER or who == reporter:
+            continue
+        out.append((issue["number"], issue["title"].replace("|", "/").strip(), who, (now - when(last["created_at"])).days))
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
@@ -94,9 +143,10 @@ def waiting_on_reporter(threads: list[tuple[dict, list[dict]]], now: datetime) -
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
-def same_device(issues: list[dict], receivers: frozenset[str] = frozenset()) -> dict[str, list[int]]:
-    """The USB ids that more than one of the issues is about (primary_id: the id, never the title; a receiver's id is no
-    device, so issues behind one receiver are not grouped), with their numbers."""
+def shared_usb_ids(issues: list[dict], receivers: frozenset[str] = frozenset()) -> dict[str, list[int]]:
+    """The USB IDs shared by more than one issue (primary_id: the ID, never the title; a receiver's ID is excluded,
+    so issues behind one receiver are not grouped), with their issue numbers. Sharing a USB ID never means the same
+    physical model."""
     by_id: dict[str, list[int]] = {}
     for issue in sorted(issues, key=lambda i: i["number"]):
         labels = {label["name"] for label in issue["labels"]}
@@ -104,6 +154,10 @@ def same_device(issues: list[dict], receivers: frozenset[str] = frozenset()) -> 
         if usb and "pull_request" not in issue and "wontfix" not in labels:
             by_id.setdefault(usb, []).append(issue["number"])
     return {usb: numbers for usb, numbers in by_id.items() if len(numbers) > 1}
+
+
+# Backwards-compatible alias.
+same_device = shared_usb_ids
 
 
 def name_of(issue: dict) -> str:
@@ -146,7 +200,7 @@ def place(
             # Every id the catalogue gives a device (behind a receiver, over Bluetooth), as the triage reads them.
             hit = find(ids, devices)
             if hit and not matches(hit[0], issue):
-                return "other", "the USB ID given is of another device"
+                return "other", "USB ID matches a catalogue entry, model unconfirmed"
             if hit:
                 return group, LEVEL_WORDS.get(hit[0]["level"], hit[0]["level"])
         having = sorted(b for b, ds in branches.items() if any(knows(usb, d) for d in ds))
@@ -194,9 +248,9 @@ def board(
     reports: list[dict] | None = None,
     threads: list[tuple[dict, list[dict]]] | None = None,
 ) -> str:
-    """reports: the open test reports, only to tell which issues are about the same device as a request. threads: every
-    open issue with its comments, for "Waiting on the maintainer"."""
-    shared = same_device(
+    """reports: the open test reports, only to tell which issues share a USB ID with a request. threads: every open
+    issue with its comments, for the maintainer and waiting queues."""
+    shared = shared_usb_ids(
         [i for i in [*issues, *(reports or [])] if {"device request", "test report"} & {l["name"] for l in i["labels"]}],
         receiver_ids(released + main),
     )
@@ -208,8 +262,17 @@ def board(
         group, note = place(issue, released, main, branches, upstream or {})
         usb = (asked_ids(issue) or ["?"])[0]
         twins = next((n for n in shared.values() if issue["number"] in n), [])
-        also = "same device as " + ", ".join(f"#{n}" for n in twins if n != issue["number"]) if twins else ""
-        notes = [n for n in (note, "⏳ waiting for an answer" if "waiting for reporter" in labels else "", also) if n]
+        also = "shared USB ID with " + ", ".join(f"#{n}" for n in twins if n != issue["number"]) if twins else ""
+        notes = [
+            n
+            for n in (
+                note,
+                "⏳ waiting for an answer" if WAITING_LABEL in labels else "",
+                "🚩 needs maintainer" if NEEDS_MAINTAINER_LABEL in labels else "",
+                also,
+            )
+            if n
+        ]
         rows[group].append(f"| #{issue['number']} | {name_of(issue)} | `{usb}` | {' · '.join(notes)} |")
     total = sum(len(r) for r in rows.values())
     open_reports = sum(
@@ -235,17 +298,31 @@ def board(
             continue
         out += ["", f"### {heading} ({len(rows[key])})", "", meaning, "", "| Issue | Device | USB ID | Notes |", "|---|---|---|---|", *rows[key]]
     if shared:
-        out += ["", f"### 🔗 Same device in several issues ({len(shared)})", "",
-                "Requests and test reports with the same USB ID: one device, so one answer is enough.", "",
+        out += ["", f"### 🔗 Shared USB IDs ({len(shared)})", "",
+                "Requests and test reports that share a USB ID. The same USB ID never means the same physical model: "
+                "check model, revision, and connection before combining issues or assuming one answer covers all of them.", "",
                 "| USB ID | Issues |", "|---|---|",
                 *(f"| `{usb}` | {', '.join(f'#{n}' for n in numbers)} |" for usb, numbers in sorted(shared.items()))]
+    needs_maint = needs_maintainer_queue(threads or [], now)
+    if needs_maint:
+        out += ["", f"### 🚩 Needs maintainer ({len(needs_maint)})", "",
+                "Open issues labelled `needs maintainer` (label queue, separated from latest-reply waits), longest wait first.", "",
+                "| Issue | Title | Type | Days |", "|---|---|---|---|",
+                *(f"| #{n} | {title} | {kind} | {days} |" for n, title, kind, days in needs_maint)]
     waiting = waiting_on_maintainer(threads or [], now)
     if waiting:
         out += ["", f"### ⌛ Waiting on the maintainer ({len(waiting)})", "",
-                "Open issues whose last comment is from someone else than the maintainer, longest wait first. "
-                "Issues waiting for their reporter are not here.", "",
+                "Open issues whose latest human comment is not from the maintainer (excluding `waiting for reporter` "
+                "and `needs maintainer`), longest wait first.", "",
                 "| Issue | Title | Last comment by | Days |", "|---|---|---|---|",
                 *(f"| #{n} | {title} | @{who} | {days} |" for n, title, who, days in waiting)]
+    third_party = third_party_on_waiting(threads or [], now)
+    if third_party:
+        out += ["", f"### 💬 Third-party replies on waiting threads ({len(third_party)})", "",
+                "Open issues labelled `waiting for reporter` whose latest human comment is from someone other than "
+                "the reporter or the maintainer, longest wait first.", "",
+                "| Issue | Title | Last comment by | Days |", "|---|---|---|---|",
+                *(f"| #{n} | {title} | @{who} | {days} |" for n, title, who, days in third_party)]
     reporter_waiting = waiting_on_reporter(threads or [], now)
     if reporter_waiting:
         out += ["", f"### ⏳ Waiting on tester / reporter ({len(reporter_waiting)})", "",

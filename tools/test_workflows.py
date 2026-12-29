@@ -835,6 +835,31 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
             confirm_wf.text,
         )
 
+    def test_test_build_publish_validates_refs_and_uses_ancestry_retention(self) -> None:
+        wf = self.workflows["test-build.yml"]
+        publish_text = "\n".join(wf.jobs["publish"].raw_lines)
+        for expected in (
+            'if [[ ! "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$',
+            'if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]',
+            'if [[ -z "$BRANCH" || "$BRANCH" == -*',
+            'main_sha=$(git rev-parse --verify "refs/remotes/origin/main^{commit}")',
+            'latest_tag=$(gh api "repos/$REPO/releases/latest"',
+            '"$latest_tag" != "test-builds"',
+            'git fetch --no-tags origin "+refs/tags/$latest_tag:refs/tags/$latest_tag"',
+            'git rev-parse --verify "refs/tags/$latest_tag^{commit}"',
+            'git log --format=%B "$SHA" ^refs/remotes/origin/main "${others[@]}" -- > "$RUNNER_TEMP/messages.txt"',
+            'if grep -Fxq "test-builds-manifest.json" "$RUNNER_TEMP/existing-assets.txt"; then',
+            'gh release download test-builds --repo "$REPO" --pattern test-builds-manifest.json --dir "$RUNNER_TEMP/prev" --clobber',
+            "--repo-dir .",
+            "--main-ref refs/remotes/origin/main",
+            '--latest-stable-ref "$latest_stable_ref"',
+        ):
+            self.assertIn(expected, publish_text)
+        self.assertNotIn(
+            'gh release download test-builds --repo "$REPO" --pattern test-builds-manifest.json --dir "$RUNNER_TEMP/prev" --clobber 2>/dev/null || true',
+            publish_text,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,7 @@ class Board(unittest.TestCase):
         self.assertIn("`test/g213` · ⏳ waiting for an answer", section("Test build"))
         self.assertIn("#4", section("Needs a recording"))
         # The id of another device (an Apex for an MX Master): not called supported.
-        self.assertIn("the USB ID given is of another device", section("Being looked at"))
+        self.assertIn("USB ID matches a catalogue entry, model unconfirmed", section("Being looked at"))
         self.assertNotIn("#6", text)
         self.assertNotIn("#7", text)
         self.assertIn("**5 open requests.**", text)
@@ -152,6 +152,8 @@ class Waiting(unittest.TestCase):
         self.assertIn("### ⌛ Waiting on the maintainer (1)", text)
         self.assertIn("| #10 | Issue 10 | @bob | 2 |", text)
         self.assertNotIn("Waiting on the maintainer", status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], []))
+        self.assertNotIn("Needs maintainer", text)
+        self.assertNotIn("Third-party replies on waiting threads", text)
         self.assertNotIn("Waiting on tester / reporter", text)
 
     def test_separates_tester_waits_from_maintainer_waits_and_counts_open_reports(self):
@@ -186,28 +188,175 @@ class Waiting(unittest.TestCase):
         self.assertNotIn("#10", reporter_sec)
         self.assertNotIn("#14", reporter_sec)
 
+    def test_distinguishes_needs_maintainer_label_queue_from_waiting_on_maintainer(self):
+        threads = [
+            # Labelled "needs maintainer" with no comments yet: in label queue only.
+            thread(20, [], labels=["device request", "needs maintainer"], created_at="2026-11-12T00:00:00Z"),
+            # Labelled "needs maintainer" with a human reply: stays in label queue, not duplicated in waiting_on_maintainer.
+            thread(21, [comment("alice", "2026-11-16T00:00:00Z")], labels=["test report", "needs maintainer"]),
+            # Labelled both "needs maintainer" and "waiting for reporter": in label queue (and reporter wait), not waiting_on_maintainer.
+            thread(
+                22,
+                [comment("hex-dump", "2026-11-10T00:00:00Z"), comment("bob", "2026-11-18T00:00:00Z")],
+                labels=["device request", "needs maintainer", "waiting for reporter"],
+                user={"login": "alice"},
+            ),
+            # Not labelled "needs maintainer", latest human reply is non-maintainer: in waiting_on_maintainer only.
+            thread(23, [comment("hex-dump", "2026-11-10T00:00:00Z"), comment("carol", "2026-11-17T00:00:00Z")], labels=["device request"]),
+            # Closed "needs maintainer" and PR "needs maintainer": excluded.
+            thread(24, [], labels=["device request", "needs maintainer"], state="closed", created_at="2026-11-01T00:00:00Z"),
+            thread(25, [], labels=["needs maintainer"], pull_request={}, created_at="2026-11-01T00:00:00Z"),
+        ]
+        self.assertEqual(
+            status_board.needs_maintainer_queue(threads, NOW),
+            [
+                (20, "Issue 20", "device request", 8),
+                (21, "Issue 21", "test report", 4),
+                (22, "Issue 22", "device request", 2),
+            ],
+        )
+        self.assertEqual(
+            status_board.waiting_on_maintainer(threads, NOW),
+            [(23, "Issue 23", "carol", 3)],
+        )
+        self.assertEqual(status_board.third_party_on_waiting(threads, NOW), [])
 
-class SameDevice(unittest.TestCase):
-    def test_issues_with_the_same_id_are_marked_and_listed_whatever_the_titles(self):
+        text = status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], threads)
+        sections = {s.split("\n", 1)[0]: s for s in text.split("### ")[1:]}
+        needs_sec = next(v for k, v in sections.items() if "Needs maintainer" in k)
+        waiting_sec = next(v for k, v in sections.items() if "Waiting on the maintainer" in k)
+        self.assertIn("| #20 | Issue 20 | device request | 8 |", needs_sec)
+        self.assertIn("| #21 | Issue 21 | test report | 4 |", needs_sec)
+        self.assertIn("| #22 | Issue 22 | device request | 2 |", needs_sec)
+        self.assertNotIn("#23", needs_sec)
+        self.assertNotIn("#24", needs_sec)
+        self.assertNotIn("#25", needs_sec)
+        self.assertIn("| #23 | Issue 23 | @carol | 3 |", waiting_sec)
+        self.assertNotIn("#20", waiting_sec)
+        self.assertNotIn("#21", waiting_sec)
+        self.assertNotIn("#22", waiting_sec)
+
+    def test_surfaces_third_party_human_comments_on_waiting_threads_separately(self):
+        threads = [
+            # Waiting on reporter "alice", third-party "charlie" commented (followed by a bot reminder): surfaced.
+            thread(
+                30,
+                [
+                    comment("hex-dump", "2026-11-10T00:00:00Z"),
+                    comment("charlie", "2026-11-15T00:00:00Z"),
+                    comment("github-actions[bot]", "2026-11-19T00:00:00Z", kind="Bot"),
+                ],
+                labels=["device request", "waiting for reporter"],
+                user={"login": "alice"},
+            ),
+            # Maintainer already replied after third-party "charlie": not surfaced.
+            thread(
+                31,
+                [
+                    comment("charlie", "2026-11-14T00:00:00Z"),
+                    comment("hex-dump", "2026-11-16T00:00:00Z"),
+                ],
+                labels=["device request", "waiting for reporter"],
+                user={"login": "alice"},
+            ),
+            # Latest human comment is from the reporter themselves: not a third-party comment.
+            thread(
+                32,
+                [comment("hex-dump", "2026-11-10T00:00:00Z"), comment("alice", "2026-11-18T00:00:00Z")],
+                labels=["device request", "waiting for reporter"],
+                user={"login": "alice"},
+            ),
+            # Already labelled "needs maintainer": handled in needs_maintainer_queue, not duplicated here.
+            thread(
+                33,
+                [comment("hex-dump", "2026-11-10T00:00:00Z"), comment("dave", "2026-11-17T00:00:00Z")],
+                labels=["test report", "waiting for reporter", "needs maintainer"],
+                user={"login": "alice"},
+            ),
+            # Closed thread: excluded.
+            thread(
+                34,
+                [comment("charlie", "2026-11-15T00:00:00Z")],
+                labels=["device request", "waiting for reporter"],
+                state="closed",
+                user={"login": "alice"},
+            ),
+        ]
+        self.assertEqual(
+            status_board.third_party_on_waiting(threads, NOW),
+            [(30, "Issue 30", "charlie", 5)],
+        )
+        self.assertEqual(status_board.waiting_on_maintainer(threads, NOW), [])
+
+        text = status_board.board([], RELEASED, MAIN, BRANCHES, NOW, {}, [], threads)
+        sections = {s.split("\n", 1)[0]: s for s in text.split("### ")[1:]}
+        third_sec = next(v for k, v in sections.items() if "Third-party replies on waiting threads" in k)
+        needs_sec = next(v for k, v in sections.items() if "Needs maintainer" in k)
+        self.assertIn("| #30 | Issue 30 | @charlie | 5 |", third_sec)
+        self.assertNotIn("#31", third_sec)
+        self.assertNotIn("#32", third_sec)
+        self.assertNotIn("#33", third_sec)
+        self.assertNotIn("#34", third_sec)
+        self.assertIn("#33", needs_sec)
+        self.assertNotIn("Waiting on the maintainer", text)
+
+
+class SharedUsbIds(unittest.TestCase):
+    def test_issues_with_a_shared_usb_id_use_neutral_labels_and_warn(self):
         report = {"number": 20, "title": "Test report: totally different", "labels": [{"name": "test report"}],
                   "body": "### USB ID (vendor:product)\n\n1532:0078\n"}
         issues = [request(1, "Razer Viper", "1532:0078"), request(2, "Another name", "1532:0078"), request(3, "Evision RGB Keyboard", "320f:505b")]
         text = status_board.board(issues, RELEASED, MAIN, BRANCHES, NOW, {}, [report])
-        self.assertIn("same device as #2, #20", text)
-        self.assertIn("same device as #1, #20", text)
-        self.assertNotIn("| #3 | Evision RGB Keyboard | `320f:505b` | experimental · same", text)
-        self.assertIn("### 🔗 Same device in several issues (1)", text)
+        self.assertIn("shared USB ID with #2, #20", text)
+        self.assertIn("shared USB ID with #1, #20", text)
+        self.assertNotIn("| #3 | Evision RGB Keyboard | `320f:505b` | experimental · shared", text)
+        self.assertIn("### 🔗 Shared USB IDs (1)", text)
         self.assertIn("| `1532:0078` | #1, #2, #20 |", text)
+        self.assertIn("never means the same physical model", text)
+        self.assertIn("check model, revision, and connection", text)
+        self.assertNotIn("Same device", text)
+        self.assertNotIn("same device", text)
+        self.assertNotIn("one device, so one answer is enough", text)
 
-    def test_issues_behind_one_receiver_are_not_the_same_device(self):
+    def test_regression_610_vs_558_shared_258a_010c_never_claims_same_device(self):
+        # Regression for #105: #558 (BY Tech Gaming Keyboard) and #610 (ZIFRIEND ZT98) share SinoWealth 258a:010c
+        # but are different physical keyboards.
+        issue_558 = request(558, "BY Tech Gaming Keyboard", "258a:010c", ["needs captures"])
+        report_610 = {
+            "number": 610,
+            "title": "Test report: ZIFRIEND ZT98",
+            "labels": [{"name": "test report"}],
+            "body": (
+                "PeriHub 0.20.0 on windows x86_64\n"
+                "Device: ZIFRIEND ZT98\n"
+                "USB ID: 258a:010c (USB)\n"
+                "Connection: USB\n"
+            ),
+        }
+        shared = status_board.shared_usb_ids([issue_558, report_610])
+        self.assertEqual(shared, {"258a:010c": [558, 610]})
+
+        text = status_board.board([issue_558], RELEASED, MAIN, BRANCHES, NOW, {}, [report_610])
+        self.assertIn("| #558 | BY Tech Gaming Keyboard | `258a:010c` | shared USB ID with #610 |", text)
+        self.assertIn("### 🔗 Shared USB IDs (1)", text)
+        self.assertIn("| `258a:010c` | #558, #610 |", text)
+        self.assertIn("never means the same physical model", text)
+        self.assertIn("check model, revision, and connection", text)
+        self.assertNotIn("Same device", text)
+        self.assertNotIn("same device", text)
+        self.assertNotIn("one device, so one answer is enough", text)
+
+    def test_issues_behind_one_receiver_are_not_grouped(self):
         receiver = {"brand": "Logitech", "name": "LIGHTSPEED receiver", "kind": "receiver", "level": "read_only", "usb_ids": ["046d:c547"]}
         issues = [request(1, "Logitech G915 X", "046d:c547"), request(2, "Logitech G305 X", "046d:c547")]
         text = status_board.board(issues, RELEASED + [receiver], MAIN + [receiver], BRANCHES, NOW, {})
+        self.assertNotIn("Shared USB IDs", text)
+        self.assertNotIn("shared USB ID with", text)
         self.assertNotIn("Same device", text)
-        self.assertNotIn("same device as", text)
 
-    def test_no_section_when_every_device_has_one_issue(self):
+    def test_no_section_when_every_usb_id_has_one_issue(self):
         text = status_board.board([request(1, "Razer Viper", "1532:0078")], RELEASED, MAIN, BRANCHES, NOW, {})
+        self.assertNotIn("Shared USB IDs", text)
         self.assertNotIn("Same device", text)
 
 
