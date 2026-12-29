@@ -12,7 +12,6 @@ import {
 } from "./machineReport";
 import { type FormQuestion, REQUEST_QUESTIONS, TEST_QUESTIONS } from "./githubDraft";
 import type { IssueDraft } from "./githubSend";
-import { MAX_LINK, fitsGithubLink } from "./githubLink";
 import { errorText } from "./api";
 import { uniqueBy } from "./unique";
 import { colorName, describe } from "./g300";
@@ -20,7 +19,7 @@ import { english, kindName } from "./logitechFeatures";
 import { type Hidden, mergeHidden, redact } from "./redact";
 import { type RequestVerdict, requestVerdict } from "./requestFilter";
 import {
-  corsairTest, deviceRequestUrl, deviceTestFormUrl, g300Test, mouseUsbId, peripheralTest, RECORDING_HEADING,
+  corsairTest, deviceRequestAddress, deviceTestFormUrl, g300Test, mouseUsbId, peripheralTest, RECORDING_HEADING,
   receiverTest, reportDeviceName, reportUsbId, requestFacts, testFormUrl, unopenedTest,
 } from "./testReport";
 
@@ -280,9 +279,6 @@ export async function readDevice(
 
 // ---- The form ----
 
-/** The longest address GitHub takes as it is; [fitsGithubLink] also checks it fits through the login page. */
-export const MAX_URL_LENGTH = MAX_LINK;
-
 /** The form for a device PeriHub does not know: a request, not a test report, so no write log. */
 const DEVICE_REQUEST = "template=device_request.yml";
 
@@ -334,7 +330,7 @@ function builderAddress(
     case "receiver":
       return deviceTestFormUrl(receiverTest(t.receiver, null, version, system), version, system);
     case "unknown":
-      return deviceRequestUrl(t.device, version, system, recording, software, model);
+      return deviceRequestAddress(t.device, version, system, recording, software, model);
   }
 }
 
@@ -372,13 +368,18 @@ export function redactDetails(text: string, names: string[]): ReturnType<typeof 
  * after the hiding (it holds only what PeriHub wrote itself). */
 /** The block of a request, with the program the user typed hidden like any other text the user wrote: the rest of
  * the block comes from the device and the app, and is left whole. */
-export function redactBlockSoftware(block: string, names: string[]): { block: string; hidden: Hidden[] } {
+export function redactBlockSoftware(block: string, names: string[], model?: string): { block: string; hidden: Hidden[] } {
   const json = block.split("\n")[1] ?? "";
   let report: MachineReport;
   try {
     report = JSON.parse(json);
   } catch {
     return { block, hidden: [] };
+  }
+  if (!report || typeof report !== "object") return { block: "", hidden: [] };
+  if (model) {
+    report.name = model;
+    block = machineReportBlock(report);
   }
   if (!report.software) return { block, hidden: [] };
   const r = redact(report.software, names);
@@ -390,7 +391,9 @@ export function prepareForm(address: string, extra: string, names: string[], wri
   const hidden: Hidden[][] = [];
   const fields: [string, string][] = [];
   let textField = "";
-  for (let [name, value] of new URLSearchParams(address.slice(base.length))) {
+  const params = new URLSearchParams(address.slice(base.length));
+  const model = params.get("model")?.trim();
+  for (let [name, value] of params) {
     const isText = TEXT_FIELDS.includes(name);
     if (isText) textField = name;
     // A request's details end with its block (testReport.ts): taken out here, so that it is never hidden in part and
@@ -399,7 +402,7 @@ export function prepareForm(address: string, extra: string, names: string[], wri
       const split = splitMachineReport(value);
       value = split.text;
       if (!block && split.block) {
-        const r = redactBlockSoftware(split.block, names);
+        const r = redactBlockSoftware(split.block, names, model ? redact(model, names).text : undefined);
         block = r.block;
         hidden.push(r.hidden);
       }
@@ -421,19 +424,6 @@ export function reportText(form: Form): string {
   if (!form.block) return text;
   return text + (form.base.includes(DEVICE_REQUEST) ? "\n" : "\n\n") + form.block;
 }
-
-/** The address to open. `withReport` false: the report field left out of the address altogether, to be pasted. Not
- * even a note in it: GitHub gives a field filled in through the address back as it was, and a tester could not
- * paste over it (issues #124, #152, #156, #157). */
-export function formUrl(form: Form, withReport = true): string {
-  const query = form.fields
-    .filter(([name]) => withReport || name !== form.textField)
-    .map(([name, value]) => `${name}=${encodeURIComponent(name === form.textField ? reportText(form) : value)}`);
-  return `${form.base}${query.join("&")}`;
-}
-
-/** The report does not fit in an address: it is copied, and pasted into the form. */
-export const needsPaste = (form: Form): boolean => !fitsGithubLink(formUrl(form));
 
 // ---- The questions ----
 

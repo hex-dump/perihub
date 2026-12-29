@@ -91,6 +91,8 @@ KERNEL=="hidraw*", KERNELS=="0005:046D:B024.*", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c35b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech G316 X 75 (read only)
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c36a", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech G515 TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c358", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech G915 X
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c359", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech Signature M650 L (read only)
@@ -822,14 +824,17 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB
 # control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b49", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
-# Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
-# from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
-# on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a
-# keyboard.
+# Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only, SCIMITAR PRO RGB read only
+# identification; USB recordings of iCUE, facts from ckb-next and OpenRGB): SCIMITAR RGB and HARPOON RGB open the whole
+# mouse because they are asked on interface 1 (usage page ffc2) and answer on interface 0 (report 0e), which carries only
+# the mouse's movements and clicks, never what is typed on a keyboard. SCIMITAR PRO RGB (1b1c:1b3e) has a keyboard
+# collection (0001/0006, report 10) on interface 0, so only its control interface (1, usage page ffc2) is opened.
 # Corsair SCIMITAR RGB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b1e", TAG+="uaccess"
 # Corsair HARPOON RGB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3c", TAG+="uaccess"
+# Corsair SCIMITAR PRO RGB (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
 # Pulsar CrazyLight and Lamzu Atlantis on their cable (experimental, untested; protocol from pulsar-mouse-linux
 # and lamzu-cfg): interface 1, which carries their configuration and the mouse's own input, never a keyboard's typing.

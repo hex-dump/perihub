@@ -400,6 +400,11 @@
           "level": "experimental"
         },
         {
+          "name": "G515 TKL",
+          "kind": "keyboard",
+          "level": "experimental"
+        },
+        {
           "name": "G915 X",
           "kind": "keyboard",
           "level": "experimental"
@@ -767,7 +772,7 @@
         {
           "name": "K70 RGB MK.2",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "supported"
         },
         {
           "name": "SCIMITAR RGB",
@@ -778,6 +783,11 @@
           "name": "HARPOON RGB",
           "kind": "mouse",
           "level": "supported"
+        },
+        {
+          "name": "SCIMITAR PRO RGB",
+          "kind": "mouse",
+          "level": "read_only"
         }
       ]
     },

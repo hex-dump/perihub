@@ -5,7 +5,7 @@
   [Discussions → Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **My device is not found.** Check that it is in the [device list](docs/devices.md), that the maker's
   app is closed, and on Linux that the udev rule is installed ([README](https://github.com/hex-dump/perihub#usb-permissions)).
-  Then a [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml) or a bug report.
+  Then [request the model from PeriHub](https://github.com/hex-dump/perihub#help-test-your-device) with your GitHub account.
 - **Something is broken.** A [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml).
 - **An idea.** [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas).
 - **A security issue.** Privately, as described in [SECURITY.md](SECURITY.md).

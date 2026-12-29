@@ -27,6 +27,27 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 BASE_URL = "https://perihub.eu/"
 
+# Recognized devices can get a retail name after a report. Keep their old public URLs.
+DEVICE_REDIRECTS = {
+    "devices/evision-rgb-keyboard-320f-511b.html": "devices/redragon-k708-pro-on-its-cable.html",
+}
+
+
+def write_device_redirects(out: Path, pages: list[str]) -> None:
+    """GitHub Pages is static: an immediate meta refresh plus canonical and a normal link."""
+    for old, new in DEVICE_REDIRECTS.items():
+        assert old not in pages and not (out / old).exists(), f"redirect would replace a page: {old}"
+        assert new in pages and (out / new).is_file(), f"redirect target missing: {new}"
+        target = BASE_URL + new
+        (out / old).write_text(
+            '<!doctype html>\n<html lang="en"><head><meta charset="UTF-8">\n'
+            '<title>Device page moved | PeriHub</title>\n'
+            f'<link rel="canonical" href="{target}">\n'
+            f'<meta http-equiv="refresh" content="0; url={target}">\n'
+            f'</head><body><p>This device page moved. <a href="{target}">Continue to the current page</a>.'
+            '</p></body></html>\n'
+        )
+
 # Placeholder → end of the asset name. File names contain the version, so the
 # releases/latest/download/<name> links cannot be written by hand.
 ASSETS = {
@@ -2450,6 +2471,8 @@ def main() -> None:
         active_tools=active_tools,
         translated_tools={rel: page for rel, (code, page) in group.items() if code != "en" and page in TRANSLATED_TOOLS},
     )
+    # Redirect stubs are not indexable content; write them after validating the canonical pages and sitemap.
+    write_device_redirects(out, pages)
     print(f"PeriHub {values['VERSION']} → {out}: {len(all_models)} model pages")
 
 

@@ -73,7 +73,7 @@ beforeEach(() => {
   for (const name of Object.keys(calls)) delete calls[name];
   calls.devicesForReport = vi.fn(async () => [ite]);
   calls.appSettings = vi.fn(async () => ({ system: "linux x86_64" }));
-  calls.openTestForm = vi.fn(async () => {});
+  calls.githubSubmitReport = vi.fn(async () => ({ number: 1, url: "https://github.com/hex-dump/perihub/issues/1", commented: false }));
   location.hash = "";
 });
 
@@ -439,7 +439,7 @@ describe("Test report prompt", () => {
     expect(location.hash).toBe("#wizard");
     expect(document.body.textContent).toContain("PeriHub only reads Logitech G403 here");
     expect(prompt()).toBeNull();
-    expect(calls.openTestForm).not.toHaveBeenCalled();
+    expect(calls.githubSubmitReport).not.toHaveBeenCalled();
   });
 
   it("asks only for the one check still missing after a report, and not at all once nothing is missing", async () => {

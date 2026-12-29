@@ -809,6 +809,14 @@ describe("controlsLines (issue #179)", () => {
     ]);
   });
 
+  it("reports the backlight PeriHub can change and what it was", () => {
+    const nothing = { smartshift: null, hires_wheel: null, thumbwheel: null, controls: [], read_errors: [], replies: [] };
+    const wanted = { smartshift: null, high_resolution: null, wheel_inverted: null, thumb_inverted: null, remaps: [] };
+    expect(controlsLines({ ...nothing, backlight: { on: true, level: 6, levels: 8 } }, { ...wanted, backlight_original: { on: false, level: 0 } }))
+      .toContain("Backlight now (0x1982): on, level 6 of 8; before PeriHub changed it: off, level 0");
+    expect(controlsLines({ ...nothing, backlight: { on: false, level: 0, levels: 8 } })).toContain("Backlight now (0x1982): off, level 0 of 8");
+  });
+
   it("reports the older scrolling switch, the Fn keys and what PeriHub changed of them", () => {
     const nothing = { smartshift: null, hires_wheel: null, thumbwheel: null, controls: [], read_errors: [] };
     const wanted = { smartshift: null, high_resolution: null, wheel_inverted: null, thumb_inverted: null, remaps: [] };

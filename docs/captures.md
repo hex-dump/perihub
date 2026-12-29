@@ -44,9 +44,12 @@ press **Record the official software**.
 3. **Go through the steps.** Open the official software yourself. For each step, make the change, wait
    about 3 seconds and press **Done, next step**. You can note what you changed, such as "800 to 1600".
    **Cancel** stops at any time.
-4. **Check and send.** The recording goes into the request as text you can read before you send it.
-   **Request support** opens the form with it. If it is too long for the link, PeriHub copies the whole
-   report and asks you to paste it into **What PeriHub saw**. PeriHub never sends anything itself.
+4. **Review the result.** Check the transfers for each step. If the device was missing, no traffic
+   was kept or only standard USB activity was detected, retry with one setting change. If a
+   recording is partial, review it before including it. A USB transfer alone cannot confirm
+   that a setting changed.
+5. **Send when ready.** Check the public report and choose **Send to GitHub**. Sign in to submit.
+   PeriHub posts to the matching device issue or opens one if needed.
 
 ### On Windows: USBPcap, for the recording only
 

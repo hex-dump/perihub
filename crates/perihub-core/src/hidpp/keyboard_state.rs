@@ -1,12 +1,12 @@
 //! What a Logitech keyboard says about its backlight (0x1982) and about the computers it can switch between
-//! (Easy-Switch, 0x1814), read by its features. Read only: every call here is in `READ_ONLY_CALLS`. Changing
-//! the backlight or switching the host is not offered until a tester's report shows what the keyboard does
-//! (docs/protocols/logitech-keyboard-state.md has the bytes and their sources).
+//! (Easy-Switch, 0x1814), read by its features. Every call here is in `READ_ONLY_CALLS`, except one: turning on or
+//! off and setting the level of a version 4 backlight ([`BacklightV4`], experimental). The older versions' backlight
+//! and the host are never changed (docs/protocols/logitech-keyboard-state.md has the bytes and their sources).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{HidppDevice, feature};
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// The computers a keyboard can be connected to (0x1814 function 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -60,7 +60,79 @@ fn parse_backlight(reply: &[u8; 16]) -> Backlight {
     }
 }
 
+/// The version of 0x1982 whose change PeriHub knows (the Alto Keys K98M of issue #583).
+pub const BACKLIGHT_V4: u8 = 4;
+
+/// What PeriHub sets of a version 4 backlight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BacklightSet {
+    pub on: bool,
+    /// From 0 to one less than the keyboard's number of levels.
+    pub level: u8,
+}
+
+/// A version 4 backlight that answered as documented: the only one PeriHub changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BacklightV4 {
+    pub on: bool,
+    pub level: u8,
+    pub levels: u8,
+}
+
+/// Parses function 0 of version 4, or says what does not look as documented.
+fn parse_v4(reply: &[u8; 16], levels: u8) -> Result<BacklightV4> {
+    let b = parse_backlight(reply);
+    if reply[0] > 1 || b.automatic || b.temporary || b.permanent || b.mode != 0 || levels < 2 || b.level >= levels {
+        let bytes = crate::peripheral::hex(reply);
+        return Err(Error::Protocol(format!("not as documented for version 4: {bytes}, {levels} levels")));
+    }
+    Ok(BacklightV4 { on: b.enabled, level: b.level, levels })
+}
+
+/// Function 1 of version 4: `now` (function 0) with only on or off and the level changed.
+fn v4_change(now: &[u8; 16], set: BacklightSet) -> [u8; 16] {
+    let mut out = [0; 16];
+    out[..4].copy_from_slice(&[u8::from(set.on), now[1], 0xFF, set.level]);
+    // The four delays, as the keyboard has them.
+    out[4..12].copy_from_slice(&now[6..14]);
+    out
+}
+
 impl HidppDevice {
+    /// The number of levels of a backlight (0x1982 function 2, from version 3 on).
+    pub(super) fn backlight_levels(&mut self) -> Result<u8> {
+        Ok(self.call(feature::BACKLIGHT2, 2, &[])?[0])
+    }
+
+    /// A version 4 backlight as it is now, with its answer; `levels` from [`Self::backlight_levels`].
+    pub(super) fn backlight_v4(&mut self, levels: u8) -> Result<(BacklightV4, [u8; 16])> {
+        let reply = self.call(feature::BACKLIGHT2, 0, &[])?;
+        Ok((parse_v4(&reply, levels)?, reply))
+    }
+
+    /// Turns a version 4 backlight on or off and sets its level, then reads it back. Its options and delays are sent
+    /// back as they were read just before. One that refuses gets nothing else. The K98M turned on from off takes a level
+    /// of its own (4), whatever level is sent: it gets the change once more, now that it is on.
+    pub(super) fn set_backlight_v4(&mut self, levels: u8, set: BacklightSet) -> Result<()> {
+        if set.level >= levels {
+            return Err(Error::Invalid(format!("backlight level {} of {levels}", set.level)));
+        }
+        let (was, before) = self.backlight_v4(levels)?;
+        self.call(feature::BACKLIGHT2, 1, &v4_change(&before, set))?;
+        let (mut now, mut after) = self.backlight_v4(levels)?;
+        if set.on && !was.on && now.on && now.level != set.level {
+            self.call(feature::BACKLIGHT2, 1, &v4_change(&before, set))?;
+            (now, after) = self.backlight_v4(levels)?;
+        }
+        // While it is off, the level may read 0.
+        let kept = after[1] == before[1] && after[6..14] == before[6..14];
+        if now.on != set.on || (set.on && now.level != set.level) || !kept {
+            let bytes = crate::peripheral::hex(&after);
+            return Err(Error::Protocol(format!("backlight: read-back differs from the requested value ({bytes})")));
+        }
+        Ok(())
+    }
+
     /// The hosts of a keyboard with Easy-Switch: function 0 of 0x1814 gives their number and the current one.
     pub fn easy_switch(&mut self) -> Result<EasySwitch> {
         let reply = self.call(feature::CHANGE_HOST, 0, &[])?;

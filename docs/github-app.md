@@ -1,18 +1,23 @@
 # PeriHub's GitHub App (Send to GitHub)
 
-**Send to GitHub** (in *Test my device* and on *Send a report for your device*) opens the test report or the device
-request as an issue on `hex-dump/perihub`, in the user's name, without the browser form. The user signs in once with
-GitHub's **device flow**: PeriHub shows a code, the user types it on <https://github.com/login/device>, and PeriHub gets a
-user access token of a **GitHub App** (not an OAuth App). The code is in `app/src-tauri/src/github.rs` (backend,
-HTTP and keyring) and `app/src/lib/githubSend.ts` / `app/src/components/GithubSend.svelte` (interface).
+**Send to GitHub** publishes a report on `hex-dump/perihub` in the user's name. Reports are public.
+Sign in with the GitHub device flow by entering the short code at <https://github.com/login/device>.
+The app receives a user token. Configuring a device still works without an account.
 
-Until the app below exists and its client id is in PeriHub, the button does not show and PeriHub offers only the
-forms, as before.
+PeriHub checks the repository for the device before publishing. It can comment on an existing
+issue even if another user opened it. If the device has no matching issue, it creates one.
+The lookup prefers an open issue and can reuse a closed issue that accepts comments.
+An exact retail name can span connections. For a name that differs by a transport suffix,
+the app also requires a matching device ID and excludes shared receivers and known OEM IDs.
+Ambiguous or locked matches stop the submission. A failed lookup must stop the submission. Check the issue link in the receipt to see the result.
+
+The backend is in `app/src-tauri/src/github.rs`. The client uses `app/src/lib/githubSend.ts`
+and `app/src/components/GithubSend.svelte`. A build without a configured client ID cannot submit reports.
 
 ## What the app can do
 
 - It is installed **only on `hex-dump/perihub`**, with **Issues: Read and write** (and **Metadata: Read-only**, which
-  GitHub adds to every app). A user token can do no more than both the app and the user can: open issues there.
+  GitHub adds to every app). A user token can do no more than both the app and the user can: read issues, open issues and post comments there.
 - PeriHub also asks for the token restricted to that one repository (`repository_id` 1423676290).
 - No webhook, no client secret in PeriHub, no other permission, no email address.
 - Labels cannot be set through the API by someone without push access ("silently dropped"), so the issue goes
@@ -60,7 +65,7 @@ app and gives nothing without a user typing a code.
 - Or, for a build only, without changing the source: `PERIHUB_GITHUB_CLIENT_ID=Iv23li… npm run tauri build`
   (read at compile time with `option_env!`).
 
-With the placeholder, `github_status` says `configured: false` and the interface shows only the forms.
+With the placeholder, `github_status` says `configured: false` and the interface reports that submission is unavailable.
 
 ## For users
 

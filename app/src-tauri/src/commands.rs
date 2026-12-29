@@ -27,13 +27,6 @@ use crate::AppState;
 
 type CmdResult<T> = Result<T, String>;
 
-/// The forms on GitHub (the test report and the device request); the interface adds the fields it
-/// fills in.
-const TEST_FORM_URLS: &[&str] = &[
-    "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml&",
-    "https://github.com/hex-dump/perihub/issues/new?template=device_request.yml&",
-];
-
 /// The links of the Support and Community entries in the sidebar, the GitHub Discussions feedback link, and the public pages the Game
 /// lighting page points to (SteelSeries' support articles on quitting and uninstalling GG, and the GameSense SDK).
 const SUPPORT_URLS: &[&str] = &[
@@ -249,6 +242,13 @@ pub async fn mouse_get_state(state: State<'_, AppState>) -> CmdResult<MouseState
 pub async fn mouse_live(state: State<'_, AppState>) -> CmdResult<MouseLive> {
     let manager = state.manager.clone();
     blocking(move || manager.mouse()?.call(|m| m.live())).await
+}
+
+/// Live RGB colour of the logo LED on a wired G502 HERO, read-only.
+#[tauri::command]
+pub async fn mouse_live_logo_rgb(state: State<'_, AppState>) -> CmdResult<Option<Rgb>> {
+    let manager = state.manager.clone();
+    blocking(move || manager.mouse()?.call(|m| m.live_logo_rgb())).await
 }
 
 /// Battery and DPI of a device PeriHub knows by its features, in `slot` of the receiver `receiver_id`.
@@ -1213,16 +1213,6 @@ pub fn app_open_log_folder() -> CmdResult<()> {
         .map_err(|e| format!("cannot open {}: {e}", dir.display()))
 }
 
-/// Opens one of PeriHub's test forms in the browser. Only those addresses: the page cannot ask
-/// for any other website or a program, and the fields it fills in are in the query.
-#[tauri::command]
-pub fn app_open_test_form(url: String) -> CmdResult<()> {
-    if !TEST_FORM_URLS.iter().any(|form| url.starts_with(form)) {
-        return Err("not PeriHub's test form".to_string());
-    }
-    perihub_core::softmacro::inject::open_target(&url).map_err(|e| e.to_string())
-}
-
 /// Opens one of the links of the Support and Community entries in the browser. Those exact addresses only.
 #[tauri::command]
 pub fn app_open_support_link(url: String) -> CmdResult<()> {
@@ -1349,6 +1339,7 @@ mod tests {
         "kb_system_layout",
         "mouse_get_state",
         "mouse_live",
+        "mouse_live_logo_rgb",
         "logitech_live",
         // Without host mode it only stops PeriHub taking the lights; giving them back is refused by
         // the core in read-only mode, and the app gives them back before read-only mode goes on.
@@ -1387,7 +1378,6 @@ mod tests {
         "app_write_log",
         "app_clear_write_log",
         "app_open_log_folder",
-        "app_open_test_form",
         "app_open_support_link",
         "app_open_release_notes",
         "app_quit",

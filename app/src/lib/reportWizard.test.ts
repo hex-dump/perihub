@@ -7,7 +7,7 @@ import type {
   UnopenedMouse, UnsupportedReceiverDevice,
 } from "./api";
 import {
-  answerMap, answersText, candidates, formAddress, formUrl, issueDraft, MAX_URL_LENGTH, needsPaste, prepareForm,
+  answerMap, answersText, candidates, formAddress, issueDraft, prepareForm,
   questions, readDevice, redactDetails, reportMeta, reportText, type Probed, type ReadOnlyApi,
 } from "./reportWizard";
 import { machineReportBlock } from "./machineReport";
@@ -346,8 +346,9 @@ describe("the form", () => {
     expect(form.base.endsWith("&")).toBe(true);
     expect(address.startsWith(form.base)).toBe(true);
     expect(reportText(form)).toContain("PeriHub 0.9.0 on linux x86_64");
-    // Unchanged, as nothing needed hiding: the same address comes out.
-    expect(formUrl(form)).toBe(address);
+    const draft = issueDraft(form);
+    expect(draft.title.length).toBeGreaterThan(0);
+    expect(draft.body).toContain("PeriHub 0.9.0 on linux x86_64");
   });
 
   it("uses the device request for a device PeriHub does not know, and keeps its text in details", () => {
@@ -367,8 +368,12 @@ describe("the form", () => {
     expect(text).not.toContain("ann");
     expect(text.endsWith("What I tried:\n  worked: DPI")).toBe(true);
     expect(form.hidden.map((h) => h.what).sort()).toEqual(["serial number or unit id", "user name in a path"]);
-    // The address holds what the preview shows.
-    expect(new URL(formUrl(form)).searchParams.get("report")).toBe(text);
+    // The issue draft holds what the preview shows.
+    const draft = issueDraft(form);
+    expect(draft.body).toContain("serial: [id hidden]");
+    expect(draft.body).toContain("Log: /home/[user]/x");
+    expect(draft.body).not.toContain("ann");
+    expect(draft.body).toContain("What I tried:\n  worked: DPI");
   });
 
   it("adds the write log lines after the report and before the checklist, hidden like the rest", () => {
@@ -402,17 +407,22 @@ describe("the form", () => {
     expect(reportText(form)).not.toContain("Writes this session");
   });
 
-  it("falls back to pasting when the report does not fit in an address", () => {
-    const raw = Array.from({ length: 400 }, (_, i) => `12 04 00 ${i % 100} → 12 04 00 00 03 00 8f 91 aa bb cc dd ee ff`);
-    const [c] = candidates(status({ peripherals: [{ ...peripheral, raw }] }), []);
-    const form = prepareForm(formAddress(c, null, "0.9.0", "linux x86_64"), "", []);
-    expect(needsPaste(form)).toBe(true);
-    const short = formUrl(form, false);
-    expect(short.length).toBeLessThan(MAX_URL_LENGTH);
-    // Not even a note in the field: GitHub gives it back as it was, and the tester could not paste over it.
-    expect(new URL(short).searchParams.has("report")).toBe(false);
-    expect(new URL(short).searchParams.get("title")).toBe("ASUS ROG Keris test report");
-    expect(short.startsWith(form.base)).toBe(true);
+  it("keeps a long unknown-device recording complete to its end marker without link truncation", () => {
+    const [u] = candidates(status({}), [unknown]);
+    const lines = Array.from({ length: 400 }, (_, i) => `   +${i}.000 → SET_REPORT if1 11ff0c3a0001ff000000000000000000`);
+    const endMarker = "   +999.999 → SET_REPORT if1 deadbeefcafebabe0000000000000000 # END_MARKER";
+    const recording = [...lines, endMarker].join("\n");
+    const address = formAddress(u, null, "0.18.0", "linux x86_64", recording, "Acme Studio", "Acme Zap Pro");
+    const form = prepareForm(address, "", ["ann"]);
+    const text = reportText(form);
+    const draft = issueDraft(form);
+    expect(text).toContain(endMarker);
+    expect(text).not.toContain("left out of the link");
+    expect(draft.title).toBe("Device request: Acme Zap Pro");
+    expect(draft.body).toContain("### Device model\n\nAcme Zap Pro");
+    expect(draft.body).toContain(endMarker);
+    expect(draft.body).toMatch(/\n\n<!-- perihub:report\n\{"v":1,"form":"request","usb":"1234:abcd".*\n-->$/);
+    expect(draft.body.split("perihub:report")).toHaveLength(2);
   });
 });
 
@@ -535,7 +545,7 @@ describe("the block", () => {
     const form = prepareForm(formAddress(c, null, "0.12.0", "windows x86_64"), "Checked by the tester:", [], [], block);
     expect(reportText(form).endsWith("Checked by the tester:\n\n" + block)).toBe(true);
     // The form wants a device type: the test form of the wizard always has one.
-    expect(new URL(formUrl(form)).searchParams.get("device-type")).toBe("Mouse");
+    expect(form.fields.find(([name]) => name === "device-type")?.[1]).toBe("Mouse");
     const draft = issueDraft(form, "The DPI button does nothing");
     expect(draft.form).toBe("test");
     expect(draft.title).toBe("ASUS ROG Keris test report");

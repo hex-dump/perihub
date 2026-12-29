@@ -95,7 +95,7 @@ the protocol page says what the rest of the bytes are (`wraith-w60.json`): say s
 | Field | Meaning |
 |---|---|
 | `version` | 1. A newer version is refused, not guessed at. |
-| `family` | Which code reads it: `peripheral` (a driver of `peripheral::models()`, found by the USB ids), `hidpp-mouse` (`MouseTask::open` for the model of `hidpp::models` with that product id, with its cable, or in receiver slot `slot`), `hidpp-receiver` (a HID++ 2.0 device in receiver slot `slot`, read as for its test report; the USB ids are the receiver's), `corsair-bragi` (a model of `corsair::models`, on receiver channel `slot` if there is one) |
+| `family` | Which code reads it: `peripheral` (a driver of `peripheral::models()`, found by the USB ids; or `qmk::VIA_MODEL`/`qmk::VIAL_MODEL` when missing from the table and framed as a QMK raw HID session), `hidpp-mouse` (`MouseTask::open` for the model of `hidpp::models` with that product id, with its cable, or in receiver slot `slot`), `hidpp-receiver` (a HID++ 2.0 device in receiver slot `slot`, read as for its test report; the USB ids are the receiver's), `corsair-bragi` (a model of `corsair::models`, on receiver channel `slot` if there is one) |
 | `slot` | HID++: the receiver slot. Corsair: the receiver channel. Left out for a device on its cable |
 | `access` | `read-only` or `read-write`. PeriHub writes `read-write` when the transcript has a command that changes something |
 | `events` | In order. `write` (output report) and `feature_set` are requests; each `read` (input report) after a request is its answer; `feature_get` is a feature report read (`report_id` asked, `data` with the number first); `descriptor` is the report descriptor; `mark` is a note |

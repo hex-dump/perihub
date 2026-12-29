@@ -317,8 +317,8 @@ def notes(version: str) -> str:
         f"| Linux, any distribution with Flatpak | `PeriHub_{v}_x86_64.flatpak` |",
         f"| Linux, any distribution (including Arch/CachyOS) | `PeriHub_{v}_amd64.AppImage` |",
         "",
-        "`SHA256SUMS.txt` has the checksum of every file. The Windows installer is not code-signed yet: if SmartScreen "
-        "blocks it, click *More info → Run anyway*. Quit the maker's app (G HUB, GG, iCUE, Synapse…) before using PeriHub "
+        "`SHA256SUMS.txt` has the checksum of every file. The Windows installer is unsigned. "
+        "Download it from the official release page and verify its checksum before running it. Quit the maker's app (G HUB, GG, iCUE, Synapse…) before using PeriHub "
         "with its devices: two programs talking to the same device get in each other's way.",
         "",
         "## 🔄 Updating",
@@ -334,8 +334,9 @@ def notes(version: str) -> str:
         "",
         "## 🧪 Help test your device",
         "",
-        "On a device's page, **Open test form** fills in a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml). "
-        "Sending one only reads the device, and one report moves the device up for everyone who has it.",
+        "Open **Test my device**, select your device and review the report. The optional save test can temporarily change "
+        "a setting. Skip it if you only want to collect readings. Save a copy locally or sign in with GitHub to share it "
+        "publicly. PeriHub checks for an existing issue before posting.",
         "",
         "---",
         "",

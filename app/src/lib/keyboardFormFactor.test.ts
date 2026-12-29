@@ -31,6 +31,7 @@ const NOT_FULL: Record<string, FormFactor> = {
   "PRO X RAPID": "tkl",
   "PRO K/DA": "tkl",
   "G515 LS TKL": "tkl",
+  "G515 TKL": "tkl",
   "K55 CORE TKL RGB": "tkl",
   "K70 CORE TKL": "tkl",
   "K70 CORE TKL WIRELESS": "tkl",

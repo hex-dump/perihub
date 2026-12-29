@@ -280,6 +280,21 @@ in RAM on Windows as experimental; startup/shutdown effects and light timers are
 (`saves_light_memory` returns `false` when `is_over_bluetooth()`). Linux stays closed because typing shares the node.
 No change has been tried over Bluetooth yet.
 
+### What a G515 TKL answered on its cable (issues #574 and #575, 2026-12-27, Windows)
+
+The G515 TKL on its USB cable (`046d:c358`, firmware BL2 32.00.0006, U1 67.01.0008, HID++ 4.2 at index `ff`, tested with
+PeriHub 0.19.0 test build `test/g515-ls-tkl@7ecaa34`) reports `03 xx xx xx xx 00 0c 40 b4 c3 58 00 00 00 01 00` for
+`0x0003` function 0 (receiver id `40b4`, USB id `c358`, no Bluetooth id). It lists the same lighting features (`8071 v4`,
+`8081 v0`, `8040 v0`, `8101 v0`, `4523 v1`, `4540 v1`, `1b05 v1`, `1b10 v0`, `8051 v0`, with no `0x8010` G keys) and
+answers identically to the G515 LS TKL of issue #253 for `8040 0` (`00 64 05 03`), every `8071 0` reply (1 zone, location
+1, 6 effects, same capabilities and period units), all three pages of `8081 0` (95 keys: `1-79, 97-111, 254`; page 2
+`00 02 00 00 00 40`), `8101 0`, `8101 6 (00)` (`01 00 01`), `1b10 0` (`80`), `1b05 0` and `8051 0` (`03 ff 03`). What
+differs: its startup effect is on (`00 00 01 01 ff 00 81 80 aa ff`, shutdown also on with the same colours), its light
+timers are both `0xffff` (`00 00 00 ff ff ff ff`, never dim or turn off), and `4540` answers `04` (German ISO, matching
+the owner's Windows system layout `04070407`). In the Windows collection list, interface 2 holds only `ff00/0001` and
+`ff00/0002` (no Linux descriptor report yet). PeriHub drives its lights in host mode as on the G515 LS TKL and saves
+startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet.
+
 ## Saving what a keyboard keeps (experimental)
 
 `crates/perihub-core/src/hidpp/light_memory.rs`, written from the specification's functions 3 and 7 (see Sources). It is

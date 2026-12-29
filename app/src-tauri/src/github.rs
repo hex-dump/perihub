@@ -37,6 +37,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+mod matching;
+
 /// Written in its place until the maintainer registers the GitHub App (docs/github-app.md): with it,
 /// PeriHub offers only the forms, as before. A build can also take the id from PERIHUB_GITHUB_CLIENT_ID.
 const PLACEHOLDER_CLIENT_ID: &str = "REPLACE_WITH_THE_GITHUB_APP_CLIENT_ID";
@@ -60,6 +62,10 @@ const API_VERSION: &str = "2026-03-10";
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 /// GitHub's limit for the body of an issue, in characters.
 pub const MAX_BODY: usize = 65_536;
+/// Maximum issues requested per page from GitHub's REST API.
+const ISSUES_PER_PAGE: usize = 100;
+/// Safety cap on paginated issue listing so a misbehaving server cannot loop forever.
+const MAX_ISSUE_PAGES: usize = 100;
 /// A token this close to its end is refreshed first.
 const EXPIRY_MARGIN: u64 = 60;
 /// Network failures in a row, while waiting for the user, before giving up.
@@ -275,6 +281,14 @@ pub struct CreatedIssue {
     pub url: String,
 }
 
+/// The result of submitting a report: either a comment on an existing issue or a new issue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SubmittedReport {
+    pub number: u64,
+    pub url: String,
+    pub commented: bool,
+}
+
 /// GitHub's own words in an error of the REST API: its message and the details of a 422.
 fn api_message(body: &str) -> String {
     #[derive(Deserialize)]
@@ -363,6 +377,38 @@ fn comment_outcome(issue_number: u64, status: u16, body: &str) -> Result<Created
 
 fn issue_url(number: u64) -> String {
     format!("https://github.com/{REPOSITORY}/issues/{number}")
+}
+
+/// The answer to GET /repos/{owner}/{repo}/issues.
+fn list_issues_outcome(status: u16, body: &str) -> Result<Vec<matching::RepoIssue>, GithubError> {
+    let said = || {
+        let m = api_message(body);
+        if m.is_empty() { format!("GitHub answered {status}") } else { format!("{m} ({status})") }
+    };
+    match status {
+        200 => serde_json::from_str::<Vec<matching::RepoIssue>>(body)
+            .map_err(|_| GithubError::github("GitHub's issue list could not be read")),
+        401 => Err(GithubError::signed_out(said())),
+        403 => Err(GithubError::new("forbidden", said())),
+        404 => Err(GithubError::new("not_installed", said())),
+        410 => Err(GithubError::new("issues_off", said())),
+        422 => Err(GithubError::new("rejected", said())),
+        _ => Err(GithubError::github(said())),
+    }
+}
+
+/// Whether another page of repository issues should be fetched. Never follows URLs from the Link header:
+/// only inspects whether `rel="next"` is advertised, or falls back to page fullness when no Link header is sent.
+fn has_next_page(link_header: Option<&str>, item_count: usize) -> bool {
+    if let Some(link) = link_header {
+        return link.split(',').any(|part| {
+            part.split(';').skip(1).any(|param| {
+                let p = param.trim();
+                p.eq_ignore_ascii_case("rel=\"next\"") || p.eq_ignore_ascii_case("rel=next")
+            })
+        });
+    }
+    item_count >= ISSUES_PER_PAGE
 }
 
 /// Where the sign-in is kept between sessions.
@@ -544,6 +590,10 @@ pub struct Github {
     submissions: Mutex<HashMap<IssueDigest, Submission>>,
     /// In-memory only: SHA-256 digests of comments currently being sent or already posted in this session.
     comment_submissions: Mutex<HashMap<IssueDigest, Submission>>,
+    /// Serializes `submit_report` so concurrent submissions cannot race to create duplicate issues.
+    submit_lock: tokio::sync::Mutex<()>,
+    /// In-memory only: SHA-256 digests of reports already submitted in this session.
+    submitted_reports: Mutex<HashMap<IssueDigest, SubmittedReport>>,
     /// Bumped by each new sign-in, a cancel and a sign-out: an older wait then ends.
     sign_ins: AtomicU64,
 }
@@ -579,6 +629,8 @@ impl Github {
             pending: Mutex::new(None),
             submissions: Mutex::new(HashMap::new()),
             comment_submissions: Mutex::new(HashMap::new()),
+            submit_lock: tokio::sync::Mutex::new(()),
+            submitted_reports: Mutex::new(HashMap::new()),
             sign_ins: AtomicU64::new(0),
         }
     }
@@ -646,6 +698,7 @@ impl Github {
             session.token = None;
             session.remembered = false;
         }
+        self.submitted_reports.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.vault_call(|v| v.delete()).await
     }
 
@@ -657,6 +710,21 @@ impl Github {
         let status = response.status().as_u16();
         let body = response.text().await.map_err(|e| GithubError::network(e.without_url().to_string()))?;
         Ok((status, body))
+    }
+
+    async fn get(
+        &self,
+        url: &str,
+        request: reqwest::RequestBuilder,
+    ) -> Result<(u16, Option<String>, String), GithubError> {
+        let response = request.send().await.map_err(|e| {
+            log::info!("GitHub: no answer from {url}: {e}");
+            GithubError::network(e.without_url().to_string())
+        })?;
+        let status = response.status().as_u16();
+        let link = response.headers().get("link").and_then(|v| v.to_str().ok()).map(String::from);
+        let body = response.text().await.map_err(|e| GithubError::network(e.without_url().to_string()))?;
+        Ok((status, link, body))
     }
 
     async fn post_form(&self, path: &str, fields: &[(&str, &str)]) -> Result<(u16, String), GithubError> {
@@ -971,6 +1039,102 @@ impl Github {
         }
         outcome
     }
+
+    /// Exhaustively lists all repository issues (state=all, per_page=100, paginated) using the
+    /// authenticated non-redirect client. Never follows Link header URLs and fails closed on any error.
+    async fn list_repository_issues(&self, token: &Token) -> Result<Vec<matching::RepoIssue>, GithubError> {
+        let mut all = Vec::new();
+        for page in 1..=MAX_ISSUE_PAGES {
+            let url = format!(
+                "{}/repos/{REPOSITORY}/issues?state=all&sort=created&direction=asc&per_page={ISSUES_PER_PAGE}&page={page}",
+                self.endpoints.api
+            );
+            let request = self
+                .client
+                .as_ref()
+                .ok_or_else(|| GithubError::network("HTTP client unavailable"))?
+                .get(&url)
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", API_VERSION)
+                .bearer_auth(&token.access);
+            let (status, link, answer) = self.get(&url, request).await?;
+            let page_issues = list_issues_outcome(status, &answer)
+                .map_err(|e| e.without(&[&token.access, token.refresh.as_deref().unwrap_or_default()]));
+            match page_issues {
+                Ok(issues) => {
+                    let count = issues.len();
+                    all.extend(issues);
+                    if !has_next_page(link.as_deref(), count) {
+                        return Ok(all);
+                    }
+                }
+                Err(e) => {
+                    log::info!("GitHub: could not list repository issues ({}: {})", e.code, e.detail);
+                    if e.code == "signed_out" {
+                        let _ = self.forget().await;
+                    }
+                    return Err(e);
+                }
+            }
+        }
+        Err(GithubError::github("repository issue list exceeded pagination limit"))
+    }
+
+    /// Submits a PeriHub device report: checks existing repository issues first (paginated, read-only)
+    /// and comments on the matching issue for the same normalized retail model when one exists, or opens
+    /// a new issue only after an exhaustive listing finds no match.
+    pub async fn submit_report(&self, title: &str, body: &str) -> Result<SubmittedReport, GithubError> {
+        if !self.configured() {
+            return Err(GithubError::not_configured("no client id in this build"));
+        }
+        let length = body.chars().count();
+        if length > MAX_BODY {
+            return Err(GithubError::new("too_long", format!("{length} characters, GitHub takes {MAX_BODY}")));
+        }
+        if title.trim().is_empty() {
+            return Err(GithubError::new("rejected", "the report has no title"));
+        }
+        if body.trim().is_empty() {
+            return Err(GithubError::new("rejected", "the report has no body"));
+        }
+
+        // Serialize concurrent submissions so overlapping sends cannot race to create duplicate issues.
+        let _guard = self.submit_lock.lock().await;
+        let token = self.fresh_token().await?;
+
+        let digest = issue_digest(title, body);
+        if let Some(existing) = self.submitted_reports.lock().unwrap_or_else(|e| e.into_inner()).get(&digest).cloned() {
+            log::info!("GitHub: report for issue #{} already submitted in this session", existing.number);
+            return Ok(existing);
+        }
+
+        let identity = matching::parse_report_identity(title, body, false).ok_or_else(|| {
+            GithubError::new(
+                "rejected",
+                "cannot identify an exact device model for this report; enter the exact brand and model name before submitting",
+            )
+        })?;
+
+        let issues = self.list_repository_issues(&token).await?;
+        let decision = matching::match_repository_issues(&identity, &issues);
+
+        let submitted = match decision {
+            matching::MatchDecision::CommentOn(number) => {
+                let comment = self.create_comment(number, body).await?;
+                SubmittedReport { number: comment.number, url: comment.url, commented: true }
+            }
+            matching::MatchDecision::CreateNew => {
+                let issue = self.create_issue(title, body).await?;
+                SubmittedReport { number: issue.number, url: issue.url, commented: false }
+            }
+            matching::MatchDecision::Reject(reason) => {
+                return Err(GithubError::new("rejected", reason));
+            }
+        };
+
+        self.submitted_reports.lock().unwrap_or_else(|e| e.into_inner()).insert(digest, submitted.clone());
+        Ok(submitted)
+    }
 }
 
 // ---- Commands ----
@@ -1001,21 +1165,12 @@ pub async fn github_sign_out(github: State<'_, Github>) -> Result<(), GithubErro
 }
 
 #[tauri::command]
-pub async fn github_create_issue(
+pub async fn github_submit_report(
     github: State<'_, Github>,
     title: String,
     body: String,
-) -> Result<CreatedIssue, GithubError> {
-    github.create_issue(&title, &body).await
-}
-
-#[tauri::command]
-pub async fn github_create_comment(
-    github: State<'_, Github>,
-    issue_number: u64,
-    body: String,
-) -> Result<CreatedIssue, GithubError> {
-    github.create_comment(issue_number, &body).await
+) -> Result<SubmittedReport, GithubError> {
+    github.submit_report(&title, &body).await
 }
 
 /// Opens one of GitHub's pages for the sign-in: "device" (where the code is typed) or "applications" (where

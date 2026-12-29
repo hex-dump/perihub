@@ -12,7 +12,9 @@ const api = vi.hoisted(() => ({
   setActiveProfile: vi.fn(),
   setProfileEnabled: vi.fn(),
   appSettings: vi.fn(),
-  openTestForm: vi.fn(),
+  writeLog: vi.fn(),
+  githubStatus: vi.fn(),
+  githubSubmitReport: vi.fn(),
   mouseBackups: vi.fn(),
   restoreMouseBackup: vi.fn(),
   keepChanges: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.5.2" }));
 
 import type { LedZone, MouseInfo, MouseState, ProfileSettings } from "../lib/api";
+import { resetGithubSendForTest } from "../components/GithubSend.svelte";
 import { acceptNoWarranty } from "../lib/noWarranty";
 import Mouse from "./Mouse.svelte";
 
@@ -108,6 +111,7 @@ async function changeFirstLevel(value: number) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  resetGithubSendForTest();
   api.mouseState.mockImplementation(async () => state());
   api.mouseLive.mockImplementation(async () => ({ active_profile: 1, active_dpi_index: 0, current_dpi: 800, battery: null }));
   api.previewDpi.mockResolvedValue(undefined);
@@ -115,6 +119,9 @@ beforeEach(() => {
   api.saveProfile.mockImplementation(async () => state());
   api.setActiveProfile.mockImplementation(async () => ({ ...state(), active_profile: 2 }));
   api.appSettings.mockResolvedValue({ system: "linux x86_64" });
+  api.writeLog.mockResolvedValue([]);
+  api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+  api.githubSubmitReport.mockResolvedValue({ number: 42, url: "https://github.com/hex-dump/perihub/issues/42", commented: false });
   api.keepChanges.mockResolvedValue(true);
   api.undoLastWrite.mockImplementation(async () => ({ state: state(), profiles: [1], macros: false, directory: false }));
 });
@@ -167,6 +174,7 @@ describe("pending previews", () => {
     await open();
     await changeFirstLevel(1000);
 
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Make active" }));
     await wait(PREVIEW_WAIT);
 
@@ -348,7 +356,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     });
     await wait(0);
     expect(screen.getByText(/nothing paired with it has answered/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   // Issue #379: the error, one report (the mouse's, not the receiver's), and no "nothing has answered".
@@ -361,15 +369,20 @@ describe("a device on a receiver that PeriHub does not support", () => {
       step: "reading the profile list", request: "0x8100 function 5", transcript: "", message: error,
     };
     api.appSettings.mockResolvedValue({ system: "windows x86_64" });
-    api.openTestForm.mockResolvedValue(undefined);
     render(Mouse, { props: { info: null, error, asleep: null, receivers: [lightspeed], unopened: [mouse] } });
     await wait(0);
     expect(screen.getByRole("alert").textContent).toBe(error);
     expect(screen.getByText(/recognized your G Pro X Superlight but could not open it/)).toBeTruthy();
     expect(screen.queryByText(/LIGHTSPEED receiver/)).toBeNull();
-    await fireEvent.click(screen.getByRole("button", { name: "Open test form" }));
-    const url = new URL(api.openTestForm.mock.calls[0][0]);
-    expect(url.searchParams.get("report")).toContain("Mouse: G Pro X Superlight (not opened)");
+    await fireEvent.click(screen.getByRole("button", { name: "Send test report" }));
+    await wait(0);
+    expect(document.body.textContent).toContain("Mouse: G Pro X Superlight (not opened)");
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await wait(0);
+    expect(api.githubSubmitReport).toHaveBeenCalledWith(
+      expect.stringContaining("G Pro X Superlight"),
+      expect.stringContaining("Mouse: G Pro X Superlight (not opened)"),
+    );
   });
 
   // Issue #4: a G502 on a POWERPLAY receiver, and PeriHub showed nothing at all.
@@ -385,7 +398,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info: null, error: null, asleep: null, receivers: [lightspeed] } });
     await wait(0);
     expect(screen.getByText(/PeriHub sees your LIGHTSPEED receiver, but nothing paired with it has answered/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   it("does not say nothing answered when a mouse answered but could not be opened", async () => {
@@ -395,7 +408,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     await wait(0);
     expect(screen.getByText(error)).toBeTruthy();
     expect(screen.queryByText(/nothing paired with it has answered/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
   });
 
   it("only says the mouse is asleep when it is", async () => {
@@ -403,7 +416,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     render(Mouse, { props: { info: null, error: null, asleep: "G903 HERO", receivers: [lightspeed] } });
     await wait(0);
     expect(screen.getByText(/The G903 HERO is turned off or asleep/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open test form" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test report" })).toBeNull();
   });
 
   it("is not shown while a supported mouse is open", async () => {
@@ -484,7 +497,8 @@ describe("enabling and disabling profiles", () => {
   it("puts the box back when the mouse refuses the change", async () => {
     api.setProfileEnabled.mockRejectedValue("at least one profile must stay enabled");
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     await fireEvent.click(box);
     await wait(0);
@@ -500,10 +514,11 @@ describe("enabling and disabling profiles", () => {
       return next;
     });
     await open();
-    const box = (screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1];
+    await fireEvent.click(screen.getByRole("button", { name: /Profile 2/ }));
+    const box = screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement;
     await fireEvent.click(box);
     await wait(0);
-    expect((screen.getAllByRole("checkbox", { name: "Enabled" }) as HTMLInputElement[])[1].checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement).checked).toBe(false);
   });
 });
 
@@ -1129,6 +1144,18 @@ describe("a read-only mouse without lights (G502 X)", () => {
   });
 });
 
+describe("DPI levels", () => {
+  it("picks the default level by its value and saves it", async () => {
+    await open({ ...info });
+    const levels = screen.getByRole("combobox", { name: "Default" }) as HTMLSelectElement;
+    const other = levels.value === "0" ? "1" : "0";
+    await fireEvent.change(levels, { target: { value: other } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save to mouse" }));
+    await wait(0);
+    expect(api.saveProfile).toHaveBeenCalledWith(1, expect.objectContaining({ default_dpi_index: Number(other) }));
+  });
+});
+
 describe("Mouse polling rate when 0x8060 omits the profile's saved rate (issue #363)", () => {
   it("keeps the profile's 1000 Hz rate shown and selectable alongside the 125 Hz rate from 0x8060", async () => {
     await open({ ...info, product_id: 0x4074, model: "G305", receiver: true, report_rates_ms: [8] });
@@ -1167,7 +1194,7 @@ describe("DPI values that are not evenly spaced (0x2202, issue #490)", () => {
 describe("Profile format 10 (issue #490)", () => {
   it("keeps the number of DPI levels and says that a rate is saved for both connections", async () => {
     await open({ ...info, onboard: { ...info.onboard, profile_format: 10, sector_size: 255 } });
-    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "+ Add level" })).toBeNull();
     for (const remove of screen.getAllByLabelText("Remove level")) expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("levels-fixed")).toBeTruthy();
     expect(screen.getByTestId("polling-both")).toBeTruthy();
@@ -1245,7 +1272,7 @@ describe("Profile format 10 (issue #490)", () => {
 
   it("leaves the other formats as they are", async () => {
     await open(info);
-    expect((screen.getByText("+ Add level") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "+ Add level" })).toBeTruthy();
     expect(screen.queryByTestId("levels-fixed")).toBeNull();
     expect(screen.queryByTestId("polling-both")).toBeNull();
   });
