@@ -676,7 +676,7 @@ export interface UnsupportedReceiverDevice {
   layout?: DeviceLayout | null;
   /** The computers it can switch between (Easy-Switch, 0x1814), if it has that feature. */
   easy_switch?: { hosts: number; current: number } | null;
-  /** Its backlight (0x1982), if it has that feature: what it reports, nothing PeriHub changes. */
+  /** Its backlight (0x1982), if it has that feature: what it reported when PeriHub connected. */
   backlight?: {
     enabled: boolean;
     automatic: boolean;
@@ -850,10 +850,12 @@ export interface MouseControls {
   hires_scrolling?: boolean | null;
   /** The Fn key swap (0x40a0, 0x40a2 or 0x40a3): media_first when F1–F12 do their media actions without Fn. */
   fn_swap?: { media_first: boolean; feature: number; host?: number | null } | null;
+  /** A keyboard's version 4 backlight (0x1982) PeriHub can change; levels from 0 to levels - 1. */
+  backlight?: { on: boolean; level: number; levels: number } | null;
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];
-  /** The same for `hires_scrolling` and `fn_swap`, which block nothing else. */
+  /** The same for `hires_scrolling`, `fn_swap` and `backlight`, which block nothing else. */
   office_errors?: string[];
 }
 
@@ -868,6 +870,8 @@ export interface ControlsWanted {
   fn_media_first?: boolean | null;
   /** What the Fn key swap was before PeriHub first changed it, for "back to its own". */
   fn_original?: boolean | null;
+  /** The same for the backlight. */
+  backlight_original?: { on: boolean; level: number } | null;
   /** The same for the wheels and the remappings kept here, for "back to its own". */
   originals?: Partial<Pick<ControlsWanted, "smartshift" | "high_resolution" | "wheel_inverted" | "thumb_inverted" | "remaps" | "hires_scrolling">>;
   actions?: ButtonRule[];
@@ -899,7 +903,8 @@ export type ControlChange =
   | { kind: "thumbwheel"; inverted: boolean }
   | { kind: "remap"; control: number; to: number }
   | { kind: "hires_scrolling"; on: boolean }
-  | { kind: "fn_swap"; media_first: boolean };
+  | { kind: "fn_swap"; media_first: boolean }
+  | { kind: "backlight"; on: boolean; level: number };
 
 export interface LightsLog {
   taken: number;

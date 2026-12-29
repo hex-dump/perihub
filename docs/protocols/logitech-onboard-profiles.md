@@ -799,3 +799,11 @@ wireless id `4074`, firmware BOT `69.02.0021` / RQM `68.02.0021`, PeriHub 0.19.0
 6 buttons, valid profile list in sector 0 with CRC `58 7c`), while `0x8060` function 0 answered `8b`
 (1, 2, 4 and 8 ms, all four advertised polling rates), so the `#363` fallback was not needed on that
 firmware.
+
+Another G305 test report (`046d:c53f`, slot 1, wireless id `4074`, firmware `BL2 66.00.0004`,
+`RQM 78.00.0004`, PeriHub 0.19.0 on Windows x86_64,
+[issue #593](https://github.com/hex-dump/perihub/issues/593)) reported the same memory layout
+(memory model 1, profile format 3, macro format 1, 6 sectors of 255 bytes, 1 profile, 1 factory profile,
+6 buttons, valid profile list in sector 0 with CRC `58 7c`), and `0x8060` function 0 likewise answered
+`8b` (1, 2, 4 and 8 ms). The tester also ran the save test (1600 to 1650 DPI and back), and all five
+checks passed (`write_roundtrip`, `found_again`, `kept_after_replug`, `restored`, `undo_restored`).

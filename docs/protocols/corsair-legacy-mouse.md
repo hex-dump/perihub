@@ -1,8 +1,8 @@
 # Corsair legacy protocol, mice (SCIMITAR RGB, HARPOON RGB): what PeriHub relies on
 
-This page describes, in our own words, how the Corsair **SCIMITAR RGB** (`1b1c:1b1e`) and **HARPOON RGB** (`1b1c:1b3c`)
-talk, as far as PeriHub uses them. It goes with [corsair-legacy.md](corsair-legacy.md), which has the common part
-(packet size, the `07`/`0e` commands, the identification) for the K55 RGB. PeriHub's code
+This page describes, in our own words, how the Corsair **SCIMITAR RGB** (`1b1c:1b1e`), **HARPOON RGB** (`1b1c:1b3c`)
+and **SCIMITAR PRO RGB** (`1b1c:1b3e`) talk, as far as PeriHub uses them. It goes with [corsair-legacy.md](corsair-legacy.md),
+which has the common part (packet size, the `07`/`0e` commands, the identification) for the K55 RGB. PeriHub's code
 (`crates/perihub-core/src/peripheral/corsair_legacy_mouse.rs`) is written from these two pages only. No code from other
 projects was copied or translated.
 
@@ -14,14 +14,19 @@ Sources (read only, for the protocol facts; none of them was run):
 - **Device request [#412](https://github.com/hex-dump/perihub/issues/412)** (Windows x86_64, PeriHub 0.16.0): a Corsair
   HARPOON RGB (`1b1c:1b3c`, USB product string `Corsair Gaming HARPOON RGB Mouse`, release number `0x0308`) with the exact
   same HID interfaces and collections as the SCIMITAR RGB below.
+- **Device request [#601](https://github.com/hex-dump/perihub/issues/601)** (Windows x86_64, PeriHub 0.19.0): a Corsair
+  Gaming SCIMITAR PRO RGB Mouse (`1b1c:1b3e`, release number `0x0314`), with its HID report descriptors and the start
+  of a USBPcap recording of iCUE (truncated at +2.070 s).
 - [corsair-protocol](https://github.com/ckb-next/corsair-protocol) by the ckb-next project (CC BY-SA 4.0, a protocol
   description, not code): the commands and fields, and a sniff of a `1b1e` with firmware 2.04. Facts only; nothing of its
   text is reproduced here. Marked **(notes)**. Also [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only,
-  `usb.h`, facts only, no code copied): lists `0x1b3c` (`P_HARPOON`) as a legacy (non-Bragi) Corsair mouse.
+  `usb.h`, facts only, no code copied): lists `0x1b3c` (`P_HARPOON`) as a legacy (non-Bragi) Corsair mouse and
+  `0x1b3e` (`P_SCIMITAR_PRO`) as a legacy Corsair mouse using file-based hardware profile saving (`USES_FILE_HWSAVE`).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later), its Corsair peripheral driver
   (`CorsairPeripheralControllerDetect.cpp`, facts only, no code copied): detects both the SCIMITAR RGB (`1b1c:1b1e`) and
   the HARPOON RGB (`1b1c:1b3c`) on interface 1, usage page `0xFFC2`, with the same legacy Corsair peripheral controller,
-  and documents the lighting switch for mice. Marked **(OpenRGB)**.
+  and documents the lighting switch for mice; also tracks the SCIMITAR PRO RGB (`1b1c:1b3e`), where issue #580 reports
+  the 12 side buttons becoming unresponsive after interaction until reconnected. Marked **(OpenRGB)**.
 
 The first test report of the SCIMITAR RGB ([#318](https://github.com/hex-dump/perihub/issues/318), PeriHub 0.14.0, Windows,
 firmware 3.04) read as documented (identification, firmware, polling, the answers of the six settings at the same offsets
@@ -136,6 +141,50 @@ there are the ones it had read). The task reads the mouse again afterwards, and 
 - **HARPOON RGB (`1b1c:1b3c`), read-only**: no iCUE USB capture exists for `1b1c:1b3c` yet, so the driver uses
   `READ_ONLY_COMMANDS` (only the nine `0e` reads: `0e 01`, `0e 13 02 01`, `0e 13 05 01`, `0e 13 d0..d5 01`), exposes no
   writable DPI limits and no blind lighting settings, calls `io.forbid_changes()`, and refuses every `07` write command.
+- **SCIMITAR PRO RGB (`1b1c:1b3e`), read-only (identification only)**: see the section below. Uses `IDENT_ONLY_COMMANDS`
+  (`0e 01` only), opens interface 1 only, calls `io.forbid_changes()`, and refuses every DPI read and every `07` write.
+
+## SCIMITAR PRO RGB (`1b1c:1b3e`), read-only (identification only)
+
+From device request [#601](https://github.com/hex-dump/perihub/issues/601) (Windows x86_64, PeriHub 0.19.0, release
+number `0x0314`), the mouse exposes two HID interfaces:
+
+| Interface | Collections | What it is |
+|---|---|---|
+| 0 | mouse (`0001/0002`, report `01`, 10 bytes in), **keyboard (`0001/0006`, report `10`, 21 bytes in)**, consumer (`000c/0001`, report `02`, 5 bytes in), vendor `ffc1/0002` (report `03`, 64 bytes in), vendor `ffc2/0003` (report `0e`, 64 bytes in) | pointer, keyboard events from mapped buttons, media, vendor events |
+| 1 | vendor `ffc2/0004`: no report id, 64 bytes in, 64 out, 64 feature | **control interface** |
+
+Because interface 0 carries a keyboard collection (`0001/0006`, report `10`), **PeriHub never opens interface 0** for
+`1b1c:1b3e` (neither on Linux nor on Windows). On Linux the udev rule opens only interface 1 (`ENV{ID_USB_INTERFACE_NUM}=="01"`).
+
+What the USBPcap recording in [#601](https://github.com/hex-dump/perihub/issues/601) observed before it was truncated at
++2.070 s:
+
+- `SET_REPORT feature id 00 if1`: `0e 01` (zero-padded to 64 bytes) followed by `GET_REPORT feature id 00 if1` returning
+  `0e 01 00 00 01 01 00 01 14 03 01 01 1c 1b 3e 1b 01 01 01 30 c1 ff 40 01 46 00 01 01 00 00 00 00 00 00 00 00 01 00 00 02 00 00 00 01 00 01 aa 00 6c dc 02`
+  plus 13 zero bytes:
+  - Bytes 8, 9 (`14 03`): firmware `3.14` (matches `bcdDevice` `0x0314`).
+  - Bytes 10, 11 (`01 01`): bootloader `1.01`.
+  - Bytes 12, 13 (`1c 1b`): vendor `1b1c` (Corsair).
+  - Bytes 14, 15 (`3e 1b`): product `1b3e` (`SCIMITAR PRO RGB`).
+  - Byte 16 (`01`): polling interval 1 ms (1000 Hz).
+  - Byte 20 (`c1`): kind mouse.
+  - Byte 24 (`46`): not parsed by PeriHub.
+- `SET_REPORT feature id 00 if1`: `0e 00` followed by `GET_REPORT feature id 00 if1` returning `0e 00 00 00 02` (not used).
+- On output endpoint `ep02` of interface 1: `07 04 02` (special-function switch), `07 22 05 01` with five zone slots
+  numbered 1 to 5, `07 40 11 00 ...` (mouse button input table), and `0e 17 04` (truncated right here).
+
+PeriHub sends `0e 01` as a feature report first on interface 1 (falling back to an output report on interface 1 if
+refused or timed out), shows firmware, bootloader, polling rate and raw identification bytes, and leaves DPI, lighting,
+polling changes and profile saving out until a complete untruncated capture confirms them:
+
+- The recording in #601 is truncated right after `0e 17 04` and does not include any `0e 13` or `07 13` DPI packets.
+- ckb-next classifies `0x1b3e` (`P_SCIMITAR_PRO`) as `USES_FILE_HWSAVE` (Corsair's published specs list 3 onboard
+  profiles, a PMW3367 16,000 DPI sensor, 4-zone RGB and 1000/500/250/125 Hz polling), unlike the single-profile
+  SCIMITAR RGB.
+- OpenRGB issue #580 reports the 12 side buttons becoming unresponsive after interaction until the mouse is reconnected
+  or cycled with iCUE, and the #601 capture shows iCUE sending a mouse-specific `07 40 11` button input table after
+  `07 04 02`.
 
 ## What #318 showed
 

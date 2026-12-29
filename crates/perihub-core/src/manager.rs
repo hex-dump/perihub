@@ -290,9 +290,11 @@ fn hidpp_keyboard_collection<'a>(
     })
 }
 
-/// Where a Corsair mouse of the older protocol (SCIMITAR RGB, HARPOON RGB) answers: report 0e of its first interface
-/// (usage page ffc2, usage 3, a collection of its own on Windows; on Linux the hidraw node of the whole interface,
-/// which also carries the mouse's movements), as the recording of issue #298 shows. It is asked on its interface 1.
+/// Where a Corsair mouse of the older protocol without a keyboard collection on interface 0 (SCIMITAR RGB, HARPOON RGB)
+/// answers: report 0e of its first interface (usage page ffc2, usage 3, a collection of its own on Windows; on Linux
+/// the hidraw node of the whole interface, which also carries the mouse's movements), as the recording of issue #298
+/// shows. It is asked on its interface 1. Models that carry a keyboard collection on interface 0 (SCIMITAR PRO RGB)
+/// stay on interface 1 only.
 fn corsair_answers<'a>(devices: &'a [DeviceInfo], of: &DeviceInfo) -> Option<&'a DeviceInfo> {
     devices.iter().find(|d| {
         d.vendor_id() == of.vendor_id()
@@ -2597,8 +2599,9 @@ impl Manager {
                     Protocol::LogitechProKda(_) => {
                         hidpp_keyboard_collection(&devices, &device, model, false).filter(|d| d.path() != device.path())
                     }
-                    // It answers on its first interface, not on the one it is asked on.
-                    Protocol::CorsairLegacyMouse(_) => {
+                    // It answers on its first interface, not on the one it is asked on (except ident-only models like
+                    // SCIMITAR PRO RGB, whose interface 0 carries a keyboard collection).
+                    Protocol::CorsairLegacyMouse(params) if !params.ident_only => {
                         corsair_answers(&devices, &device).filter(|d| d.path() != device.path())
                     }
                     // What it sends by itself, the model it is among it, has a collection of its own on Windows.

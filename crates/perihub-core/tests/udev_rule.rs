@@ -106,8 +106,9 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
     use perihub_core::corsair::models::MODELS as CORSAIR;
     let lines: Vec<&str> = RULE.lines().filter(|line| line.contains(r#"ATTRS{idVendor}=="1b1c""#)).collect();
     for line in &lines {
-        // Legacy Corsair mice (SCIMITAR RGB, HARPOON RGB) are asked on interface 1 and answer on interface 0
-        // (a mouse's movements and clicks only): their rules open the whole mouse.
+        // Legacy Corsair mice without a keyboard collection on interface 0 (SCIMITAR RGB, HARPOON RGB) are asked on
+        // interface 1 and answer on interface 0 (a mouse's movements and clicks only): their rules open the whole
+        // mouse. SCIMITAR PRO RGB (1b3e) has a keyboard collection on interface 0 and opens only interface 1.
         if line.contains(r#"ATTRS{idProduct}=="1b1e""#) || line.contains(r#"ATTRS{idProduct}=="1b3c""#) {
             assert!(!line.contains("ID_USB_INTERFACE_NUM"), "{line}");
             continue;
@@ -120,7 +121,7 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
-        // The K55 RGB, K70 RGB MK.2, SCIMITAR RGB and HARPOON RGB, of the older protocol, are models of the other brands' drivers.
+        // The K55 RGB, K70 RGB MK.2, SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB, of the older protocol, are models of the other brands' drivers.
         .chain(
             perihub_core::peripheral::models()
                 .filter(|m| m.vendor_id == 0x1B1C)
