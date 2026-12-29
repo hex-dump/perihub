@@ -1,14 +1,20 @@
 //! Corsair mice of the older protocol (the one the K55 RGB speaks too, see [`super::corsair_legacy`]): the SCIMITAR RGB
-//! (`1b1c:1b1e`) and the HARPOON RGB (`1b1c:1b3c`, read-only). The protocol is in `docs/protocols/corsair-legacy-mouse.md`,
-//! written from a USB recording of iCUE in issue #298, the HID descriptor of issue #412, and facts in ckb-next and
-//! OpenRGB (GPL: no code was copied).
+//! (`1b1c:1b1e`), the HARPOON RGB (`1b1c:1b3c`, read-only) and the SCIMITAR PRO RGB (`1b1c:1b3e`, read-only
+//! identification). The protocol is in `docs/protocols/corsair-legacy-mouse.md`, written from USB recordings of iCUE in
+//! issues #298 and #601, the HID descriptors in issues #412 and #601, and facts in ckb-next and OpenRGB (GPL: no code
+//! was copied).
 //!
-//! The mouse is asked on its control interface (1, usage page `ffc2`) and, on the firmware of the recording, answers on
-//! its first interface (0), in report 0e: PeriHub opens that collection too and reads the answers there (and on the
-//! control interface, for firmware that answers there). It reads the identification (firmware, bootloader, polling
-//! interval, kind), the six DPI settings of the mouse's own profile (the two DPI values, the colour of the DPI light),
-//! which of them are on and which is in use. The page keeps to read-only, with the reason, if any of it does not
-//! look as documented.
+//! The SCIMITAR RGB and HARPOON RGB are asked on their control interface (1, usage page `ffc2`) and, on the firmware of
+//! the recording, answer on their first interface (0), in report 0e: PeriHub opens that collection too and reads the
+//! answers there (and on the control interface, for firmware that answers there). It reads the identification
+//! (firmware, bootloader, polling interval, kind), the six DPI settings of the mouse's own profile (the two DPI values,
+//! the colour of the DPI light), which of them are on and which is in use. The page keeps to read-only, with the
+//! reason, if any of it does not look as documented.
+//!
+//! The SCIMITAR PRO RGB (`1b1c:1b3e`) has a keyboard collection (`0001/0006`, report `10`) on interface 0 and its
+//! capture in issue #601 is truncated after identification (which it answered as a feature report on interface 1) and
+//! `0e 17 04`. PeriHub opens only interface 1 for it, sends only `0e 01` (feature report first, then output report on
+//! interface 1), and keeps it strictly read-only.
 //!
 //! What PeriHub changes on the SCIMITAR RGB: the DPI of the five stages (1 to 5) of the mouse's own profile, written the
 //! way iCUE wrote them in the recording, read back and undone like every experimental change; the mouse keeps them. The
@@ -32,6 +38,7 @@ use crate::error::{Error, Result};
 pub const VENDOR: u16 = crate::corsair::CORSAIR;
 pub const SCIMITAR_RGB: u16 = 0x1B1E;
 pub const HARPOON_RGB: u16 = 0x1B3C;
+pub const SCIMITAR_PRO_RGB: u16 = 0x1B3E;
 
 /// Per-model parameters for Corsair legacy mice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +46,8 @@ pub struct Params {
     pub product_id: u16,
     pub model_name: &'static str,
     pub read_only: bool,
+    /// Only read identification (`0e 01`) on the control interface (interface 1), never opening interface 0.
+    pub ident_only: bool,
 }
 /// The control interface, where the requests go: the same number as the other Corsair devices'.
 const INTERFACE: i32 = crate::corsair::CONTROL_INTERFACE;
@@ -46,6 +55,8 @@ const USAGE_PAGE: u16 = 0xFFC2;
 
 /// How long the mouse has to answer a read.
 const TIMEOUT: Duration = Duration::from_millis(1000);
+/// How long to wait before reading the feature report that follows a request sent as one.
+const FEATURE_WAIT: Duration = Duration::from_millis(30);
 
 /// The field of the DPI settings and of the mouse's other settings (`0e 13`, `07 13`).
 const MOUSE: u8 = 0x13;
@@ -95,6 +106,9 @@ const fn read(prefix: &'static [u8], name: &'static str) -> Command {
 const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
+
+/// Identification-only commands: zero DPI or write commands are listed or allowed.
+pub const IDENT_ONLY_COMMANDS: &[Command] = &[read(&[GET, IDENT], "read identification")];
 
 /// Read-only commands: identification, DPI stage in use, stages that are on, and the six DPI settings of the mouse's
 /// own profile. Zero write (`07`) commands are listed or allowed.
@@ -148,6 +162,7 @@ pub const MODELS: &[Model] = &[
             product_id: SCIMITAR_RGB,
             model_name: "SCIMITAR RGB",
             read_only: false,
+            ident_only: false,
         }),
     },
     Model {
@@ -162,6 +177,22 @@ pub const MODELS: &[Model] = &[
             product_id: HARPOON_RGB,
             model_name: "HARPOON RGB",
             read_only: true,
+            ident_only: false,
+        }),
+    },
+    Model {
+        vendor_id: VENDOR,
+        product_ids: &[SCIMITAR_PRO_RGB],
+        brand: "Corsair",
+        name: "SCIMITAR PRO RGB",
+        kind: Kind::Mouse,
+        interface: Some(INTERFACE),
+        usage_page: Some(USAGE_PAGE),
+        protocol: Protocol::CorsairLegacyMouse(Params {
+            product_id: SCIMITAR_PRO_RGB,
+            model_name: "SCIMITAR PRO RGB",
+            read_only: true,
+            ident_only: true,
         }),
     },
 ];
@@ -243,6 +274,23 @@ fn ask(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
     let echoes = |a: &[u8]| a.len() >= 4 && a[..4] == wanted[..4];
     io.output_exchange_both(&wanted, &mut answer, TIMEOUT, echoes)?;
     Ok(answer)
+}
+
+/// Asks the mouse for its identification as a feature report first (observed on SCIMITAR PRO RGB firmware 3.14 in
+/// issue #601), falling back to an output report on the control interface if the feature report times out or is
+/// refused.
+fn ask_ident_feature_first(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
+    let wanted = packet(request);
+    let echoes = |a: &[u8; PACKET]| a[..4] == wanted[..4];
+    match io.feature_query(&wanted, FEATURE_WAIT, echoes) {
+        Ok(answer) => Ok(answer),
+        Err(Error::Timeout) => ask(io, request),
+        Err(Error::Hid(why)) => {
+            io.note_line(format!("identification as a feature report: {why}"));
+            ask(io, request)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// [`ask`], once more if the mouse gave no answer: a read changes nothing, so asking again is safe. The report of
@@ -358,11 +406,12 @@ impl CorsairLegacyMouse {
         Ok(())
     }
 
-    /// The identification, and the DPI of the mouse's own profile.
+    /// The identification, and (unless `ident_only`) the DPI of the mouse's own profile.
     fn read_all(&mut self, io: &mut Io) -> Result<Reading> {
+        let ask_ident = if self.params.ident_only { ask_ident_feature_first } else { ask };
         // A mouse that answered before is asked again if one answer is missing; one that never did is not.
-        let answer = match ask(io, &[GET, IDENT]) {
-            Err(Error::Timeout) if self.ident.is_some() => ask(io, &[GET, IDENT])?,
+        let answer = match ask_ident(io, &[GET, IDENT]) {
+            Err(Error::Timeout) if self.ident.is_some() => ask_ident(io, &[GET, IDENT])?,
             answer => answer?,
         };
         let ident = Ident::parse(&answer);
@@ -371,6 +420,14 @@ impl CorsairLegacyMouse {
             return Ok(refused(problem, details));
         }
         let firmware = Some(Ident::version(ident.firmware));
+        if self.params.ident_only {
+            let settings = Settings {
+                polling_hz: matches!(ident.poll_ms, 1 | 2 | 4 | 8).then(|| 1000 / u16::from(ident.poll_ms)),
+                ..Default::default()
+            };
+            self.ident = Some(ident);
+            return Ok(Reading { firmware, settings, details, ..Default::default() });
+        }
         let profile = match read_profile(io) {
             Ok(Ok(profile)) => profile,
             Ok(Err(problem)) => {
@@ -412,11 +469,19 @@ impl CorsairLegacyMouse {
 
 impl Driver for CorsairLegacyMouse {
     fn commands(&self) -> Vec<Command> {
-        if self.params.read_only { READ_ONLY_COMMANDS.to_vec() } else { COMMANDS.to_vec() }
+        if self.params.ident_only {
+            IDENT_ONLY_COMMANDS.to_vec()
+        } else if self.params.read_only {
+            READ_ONLY_COMMANDS.to_vec()
+        } else {
+            COMMANDS.to_vec()
+        }
     }
 
     fn source(&self) -> &'static str {
-        if self.params.read_only {
+        if self.params.ident_only {
+            "a USB recording of iCUE (#601), ckb-next and OpenRGB (facts only)"
+        } else if self.params.read_only {
             "ckb-next and OpenRGB (facts only)"
         } else {
             "a USB recording of iCUE, ckb-next and OpenRGB"
@@ -494,7 +559,9 @@ impl Driver for CorsairLegacyMouse {
             // One that never answered: the page and its test report show it, and it is read again every few seconds.
             Err(Error::Timeout) => {
                 io.forbid_changes();
-                let status = if io.has_second() {
+                let status = if self.params.ident_only {
+                    "no answer to the identification, as a feature report or on the control interface: if the mouse is plugged in, please send a test report"
+                } else if io.has_second() {
                     "no answer to the identification, on the control interface or on the first one: if the mouse is plugged in, please send a test report"
                 } else {
                     "no answer to the identification: this mouse answers on its first interface (0), which PeriHub could not open (on Linux, 70-perihub.rules opens it). If the mouse is plugged in, please send a test report"

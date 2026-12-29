@@ -783,6 +783,11 @@
           "name": "HARPOON RGB",
           "kind": "mouse",
           "level": "supported"
+        },
+        {
+          "name": "SCIMITAR PRO RGB",
+          "kind": "mouse",
+          "level": "read_only"
         }
       ]
     },

@@ -6562,6 +6562,21 @@
       }
     },
     {
+      "family": "scimitar-rgb",
+      "brand": "Corsair",
+      "name": "SCIMITAR PRO RGB",
+      "kind": "mouse",
+      "level": "read_only",
+      "page": "devices/corsair-scimitar-pro-rgb.html",
+      "usb_ids": [
+        "1b1c:1b3e"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "nordic",
       "brand": "Pulsar",
       "name": "X2 CrazyLight",

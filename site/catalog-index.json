@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 421,
-    "records": 457,
-    "usb_ids": 510,
+    "models": 422,
+    "records": 458,
+    "usb_ids": 511,
     "brands": 19
   },
   "models": [
@@ -4105,6 +4105,45 @@
             "readback": "unknown",
             "persistence_after_replug": "unknown",
             "restore": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corsair-scimitar-pro-rgb",
+      "brand": "Corsair",
+      "name": "SCIMITAR PRO RGB",
+      "full_name": "Corsair SCIMITAR PRO RGB",
+      "aliases": [
+        "SCIMITARPRORGB"
+      ],
+      "kind": "mouse",
+      "family": "scimitar-rgb",
+      "page": "devices/corsair-scimitar-pro-rgb.html",
+      "level": "read_only",
+      "ids": [
+        "1b1c:1b3e"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1b1c:1b3e"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
           }
         }
       ]

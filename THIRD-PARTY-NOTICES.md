@@ -840,8 +840,11 @@ was copied.
   the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
   the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification
   and from OpenRGB (`CorsairPeripheralControllerDetect.cpp`) its interface (`1`), usage page (`0xFFC2`) and legacy
-  peripheral controller detection (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets themselves are
-  checked against a USB recording of iCUE that a tester published in issue #298).
+  peripheral controller detection; and for the Corsair SCIMITAR PRO RGB (`1b1c:1b3e`, read-only identification): from
+  ckb-next (`usb.h`) its legacy mouse classification (`P_SCIMITAR_PRO`, `USES_FILE_HWSAVE`) and from OpenRGB (issue #580)
+  its detection and side-button lockup note (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets
+  themselves are checked against a USB recording of iCUE that a tester published in issue #298, and the SCIMITAR PRO RGB
+  identification packet against the recording in issue #601).
 - [OpenRGB-K70-PRO-TKL](https://github.com/Xauno/OpenRGB-K70-PRO-TKL) (GPL-2.0), an unofficial change to OpenRGB: how much
   lighting data its author's Corsair K70 PRO TKL took, and which key each LED is (see `docs/protocols/corsair-bragi.md`).
 - [SPM](https://github.com/kytos22/SPM) (AGPL-3.0): what its USB captures of iCUE show of the same keyboard's lighting, the

@@ -496,36 +496,40 @@ The K70 RGB MK.2 (`1b1c:1b49`) speaks the same older protocol as the K55 RGB, de
 | K70 RGB MK.2 | `1b1c:1b49` | interface 1 |
 <!-- end generated -->
 
-### Corsair SCIMITAR RGB and HARPOON RGB (older protocol)
+### Corsair SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB (older protocol)
 
 - **SCIMITAR RGB (`1b1c:1b1e`)**, ✅ Supported: onboard DPI write/read-back, restoration and timed undo confirmed on Windows ([issue #320](https://github.com/hex-dump/perihub/issues/320)). Reconnect persistence and lighting writes were not covered by this test.
 - **HARPOON RGB (`1b1c:1b3c`)**, 👁 Read-only: added from the HID descriptor in [issue #412](https://github.com/hex-dump/perihub/issues/412) and facts in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and [ckb-next](https://github.com/ckb-next/ckb-next) (GPL: no code was copied). Because no USB capture of iCUE exists for it yet, PeriHub sends only `0e` read commands and never writes DPI or lighting settings.
+- **SCIMITAR PRO RGB (`1b1c:1b3e`)**, 👁 Read-only (identification only): added from the HID descriptors and truncated USBPcap capture in [issue #601](https://github.com/hex-dump/perihub/issues/601) and facts in [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied). Because interface 0 carries a keyboard collection (`0001/0006`, report `10`), PeriHub opens only interface 1 (usage page `ffc2`), reads only `0e 01` (feature report first, falling back to an output report on interface 1) for firmware, bootloader and polling rate, and never sends DPI reads or `07` writes.
 
-Both mice speak the same older protocol as the K55 RGB, with their own requests, described in
-[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from a USB recording of iCUE for the SCIMITAR RGB,
-the HID descriptor of #412, and facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
+These mice speak the same older protocol as the K55 RGB, with their own requests, described in
+[protocols/corsair-legacy-mouse.md](protocols/corsair-legacy-mouse.md) from USB recordings of iCUE (complete for SCIMITAR RGB, truncated after `0e 17 04` for SCIMITAR PRO RGB),
+the HID descriptors of #412 and #601, and facts in [ckb-next](https://github.com/ckb-next/ckb-next) and
 [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL: no code was copied).
 
-- PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
+- **SCIMITAR RGB and HARPOON RGB**: PeriHub reads the identification (firmware, bootloader, polling interval), the six DPI settings of the mouse's own
   profile (X and Y, the colour of the DPI light, which are on) and the stage in use, and keeps the page read-only,
   with the reason, if any of it does not look as documented.
+- **SCIMITAR PRO RGB**: PeriHub reads only the identification (`0e 01`: firmware, bootloader, polling interval).
 - **SCIMITAR RGB only: the DPI of stages 1 to 5** can be changed with a read-back and the 15-second undo. The mouse keeps them in its own profile. The polling rate is shown, not changed.
 - **SCIMITAR RGB only: the lighting, one setting at a time, never stored**: a colour for each of its five zones (numbered as iCUE sends
   them; which light is which is not documented) or for the whole mouse, and who controls the lighting (PeriHub, or the
   mouse itself). The mouse cannot report its lighting, so PeriHub cannot show it, check a change or undo one.
 - **Left out**: the choice of the stage in use and of the stages that are on, the DPI setting 0 (the sniper button's, by
   Corsair's usual use), the lift-off distance, button remapping, the polling rate and the hardware lighting
-  colours (and all writes on the HARPOON RGB until an iCUE capture is available). The sources give no change for them
+  colours (and all writes on the HARPOON RGB and SCIMITAR PRO RGB until complete iCUE captures are available). The sources give no change for them
   that a recording confirms; the reasons are in the protocol page.
-- PeriHub asks on interface 1 (usage page `ffc2`) and listens on interface 0 (report `0e`), where this firmware
+- **SCIMITAR RGB and HARPOON RGB**: PeriHub asks on interface 1 (usage page `ffc2`) and listens on interface 0 (report `0e`), where this firmware
   answers. That interface carries the mouse's movements and clicks, never what is typed; on Linux the udev rule opens
   the whole mouse.
+- **SCIMITAR PRO RGB**: interface 0 carries a keyboard collection (`0001/0006`, report `10`), so PeriHub opens only interface 1 on Linux and Windows.
 
 <!-- generated: table scimitar-rgb -->
-| Mouse | USB ID | Opened on Linux |
-|---|---|---|
-| SCIMITAR RGB | `1b1c:1b1e` | whole mouse |
-| HARPOON RGB | `1b1c:1b3c` | whole mouse |
+| Mouse | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| SCIMITAR RGB | `1b1c:1b1e` | whole mouse | ✅ Supported |
+| HARPOON RGB | `1b1c:1b3c` | whole mouse | ✅ Supported |
+| SCIMITAR PRO RGB | `1b1c:1b3e` | interface 1 | 👁 Read-only |
 <!-- end generated -->
 
 Own one? Send a [test report](https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml)
