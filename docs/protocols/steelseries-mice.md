@@ -34,8 +34,14 @@ always what was asked.
 Only the firmware version and, on wireless mice, the battery:
 
 - `10 00` or `90 00`: firmware, two bytes;
-- `92` (two bytes back: bit 7 of byte 1 is charging, the rest is `level / 5 + 1`) or `aa 01` (three bytes: level in
-  percent, then charging in byte 2).
+- `92` (two bytes back: bit 7 of byte 1 is charging, the rest is `level / 5 + 1`) or `d2` (same two-byte layout on
+  some wireless receivers) or `aa 01` (three bytes: level in percent, then charging in byte 2).
+
+The driver decodes both `92` and `d2` with `BatteryFormat::FlagAndFifths`: `charging = (r[1] & 0x80) != 0` and
+`level = ((r[1] & 0x7F) as i32 - 1) * 5`, accepting values in `0..=100`. A read-only test report of an Aerox 5
+Wireless through its receiver (`1038:1852`, PeriHub 0.19.0 on Linux x86_64,
+[issue #596](https://github.com/hex-dump/perihub/issues/596)) observed `00 d2` -> `d2 15 31 31 2e 34` (64 bytes),
+which decodes to 100 % battery, not charging (`crates/perihub-core/tests/fixtures/transcripts/steelseries-aerox-5-wireless-receiver.json`).
 
 The settings themselves **cannot be read back** from these mice.
 
