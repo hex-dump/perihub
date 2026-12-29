@@ -299,12 +299,12 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech devices on their own connection
 
-👁 Read-only (🧪 experimental for the G815, the G515 LS TKL on its cable and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, the G515 LS TKL on its cable, the G915 on its cable and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Owners have sent reports of what PeriHub reads on some of them; no change has been tried yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL on its cable and the G915 X): the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL on its cable, the G915 on its cable and the G915 X): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): it was read this way until it got a page of its own, below ([Logitech PRO K/DA](#logitech-pro-kda)).
@@ -340,13 +340,20 @@ offered, and the connection refuses anything but reads. The test report has ever
   Windows collection list, interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`), with no typing (no Linux
   descriptor report yet). See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
   [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
+- **G915** keyboard on its cable (`046d:c33e`, [PR #609](https://github.com/hex-dump/perihub/pull/609)): 🧪 experimental.
+  Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing
+  collection, so PeriHub opens it on Linux too. It reads the same features as over LIGHTSPEED (`0x8010` G keys, `0x8020`
+  M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`) and drives its lights in host mode (RAM) behind
+  the **No warranty** box. Reads, G/M/MR key diversion and host-mode lighting protocol replies were verified on Linux;
+  not yet tried on Windows hardware. See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
+  [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
 - **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
   [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
   its name, firmware and brightness, and its lighting answers are those of the G915 X LS, so PeriHub can drive its lights
   the same way (an effect per zone, colours per key, brightness, dimming when idle), behind the **No warranty** box. No
   change has been tried on one yet. It lists no G key feature, so its G keys run no software macros. Interface 2 carries only
   HID++, so it is opened on Linux too.
-- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 and G915 TKL on their cable**:
+- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 TKL on its cable**:
   👁 read-only, from the lists of OpenRGB and g810-led (ids only, facts; see
   [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)). Nobody has sent a report for one yet; they are
   kept closed on Linux until a descriptor shows what their HID++ interface carries.
