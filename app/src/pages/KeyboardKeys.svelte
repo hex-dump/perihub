@@ -195,7 +195,7 @@
     }
   }
 
-  type Group = { name: string; keys: { usage: number; label: string }[] };
+  type Group = { id: MessageKey; name: string; keys: { usage: number; label: string }[] };
   const groups = $derived.by((): Group[] => {
     if (!catalog) return [];
     const ranges: [MessageKey, (u: number) => boolean][] = [
@@ -208,8 +208,9 @@
       ["devices.keys.group.numpad", (u) => (u >= 0x53 && u <= 0x63) || u === 0x67 || u === 0x85],
       ["devices.keys.group.international", (u) => u >= 0x87 && u <= 0x91],
     ];
-    return ranges.map(([name, test]) => ({
-      name: t(name),
+    return ranges.map(([id, test]) => ({
+      id,
+      name: t(id),
       keys: catalog!.targets.filter((k) => test(k.usage)).map((k) => ({ usage: k.usage, label: keyText(k.usage) })),
     }));
   });
@@ -298,7 +299,7 @@
                 {#if soft.free_keys.length}<option value="soft:new">{t("devices.keys.newMacro")}</option>{/if}
               </optgroup>
             {/if}
-            {#each groups as group (group.name)}
+            {#each groups as group (group.id)}
               <optgroup label={group.name}>
                 {#each group.keys as key (key.usage)}
                   <option value={String(key.usage)}>{key.label}</option>

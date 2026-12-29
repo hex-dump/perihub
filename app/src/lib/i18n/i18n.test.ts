@@ -73,6 +73,18 @@ describe.each(codes)("the %s catalogue", (code) => {
     const same = Object.entries(messages()).filter(([key, message]) => message === "" || (message === english[key] && message.length > 40));
     expect(same.map(([key]) => key)).toEqual([]);
   });
+
+  it("keeps key-group labels distinct", () => {
+    for (const prefix of ["devices.keys.group.", "devices.keyGroup.", "devices.remap."]) {
+      const entries = Object.entries(messages()).filter(([key]) =>
+        prefix === "devices.remap."
+          ? ["devices.remap.keys", "devices.remap.modifiers", "devices.remap.media"].includes(key)
+          : key.startsWith(prefix),
+      );
+      const values = entries.map(([, value]) => value);
+      expect(new Set(values).size, `${code}: ${prefix}`).toBe(values.length);
+    }
+  });
 });
 
 describe("t", () => {

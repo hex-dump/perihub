@@ -156,7 +156,7 @@ export default {
   "devices.keys.group.function": "Funktionstasten F1–F24",
   "devices.keys.group.international": "International",
   "devices.keys.group.letters": "Buchstaben",
-  "devices.keys.group.modifiers": "Sondertasten",
+  "devices.keys.group.modifiers": "Modifikatoren",
   "devices.keys.group.navigation": "Navigation",
   "devices.keys.group.numbers": "Zahlen und Symbole",
   "devices.keys.group.numpad": "Ziffernblock",
