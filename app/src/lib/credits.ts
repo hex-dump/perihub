@@ -215,6 +215,14 @@ export const creditGroups: CreditGroup[] = [
         ],
       },
       {
+        name: "aula-rgb-controller",
+        link: "https://github.com/veysiemrah/aula-rgb-controller",
+        license: "GPL-3.0",
+        notes: [
+          "(commit 3d73b1b, tools/protocol_notes.md) Its USB capture of an AULA F87 TK (258a:010c): the GET_REPORT answer to 06 82 01 00 01 00 06 is 14 bytes long with bytes 0-6 echoing the query (docs/protocols/sinowealth-keyboard-10c.md). " + NO_CODE,
+        ],
+      },
+      {
         name: "g810-led",
         link: "https://github.com/MatMoul/g810-led",
         license: "GPL-3.0",

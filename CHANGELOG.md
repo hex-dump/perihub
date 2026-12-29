@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **SinoWealth keyboards (`258a:010c`)**: accept the real 14-byte identification answer returned on Windows (`8`-byte header plus the `6`-byte payload requested by `06 82 01 00 01 00 06`), instead of requiring all 520 bytes ([#610](https://github.com/hex-dump/perihub/issues/610)). Also check that byte `1` echoes command `0x82` and that bytes `2..` are not all zero. Byte `13` (`0x41` on the ZIFRIEND ZT98, `bcdDevice 0x0103`) is shown as `unknown (0x41)` until confirmed alongside other `258a:010c` models; stays strictly read-only on Windows and closed on Linux.
+
 ## 0.20.0 — 2026-12-29
 
 PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now syncs its active colour-cycle drawing to live HID++ LED readings and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB and the Logitech Alto Keys K98M backlight over Bolt, adds read-only identification for the Corsair SCIMITAR PRO RGB, confirms the Corsair K70 RGB MK.2 as supported, and fixes clicking keys on the SteelSeries Apex 3 TKL in German as well as Logitech receiver checkbox state.
