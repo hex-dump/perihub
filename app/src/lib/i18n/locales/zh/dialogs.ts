@@ -13,6 +13,8 @@ export default {
   "dialogs.experimental.offLabel": "哪些功能保持关闭：",
   "dialogs.experimental.offReceiver": "启用或禁用配置文件。请使用 USB 线进行此操作。",
   "dialogs.experimental.offFormat": "启用或禁用配置文件，以及通过 LIGHTSPEED 接收器保存。请使用 USB 线。",
+  "dialogs.experimental.offProfileList": "启用或禁用配置文件。",
+  "dialogs.experimental.offLongMacros": "启用或禁用配置文件，以及超过 {bytes} 字节的新宏（需要使用 USB 线）。",
   "dialogs.experimental.noteReceiver": "PeriHub 只会在你第一次通过接收器向 {model} 保存之前询问此事项。无论成功与否，请发送一份鼠标测试报告。",
   "dialogs.experimental.noteReceiverConfirmed": "PeriHub 只会在你第一次通过接收器向 {model} 保存之前询问此事项。",
   "dialogs.experimental.noteFormat": "PeriHub 只会在你第一次向 {model} 保存之前询问此事项。无论成功与否，请发送一份鼠标测试报告：一份报告就能让使用该内存格式的所有鼠标都变成已测试。",

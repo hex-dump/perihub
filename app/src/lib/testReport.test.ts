@@ -121,6 +121,10 @@ describe("testReport", () => {
     expect(support({ ...cable, verified: false, experimental: true, cable_confirmed: true })).toContain(
       "Support: confirmed by a tester with the USB cable",
     );
+    // The same model through its receiver, where nobody has confirmed a save: not the cable's confirmation.
+    const plusByRadio = { ...cable, receiver: true, verified: false, experimental: true, writable: true, cable_confirmed: true };
+    expect(support(plusByRadio)).toContain("Support: experimental (saves through this receiver)");
+    expect(support(plusByRadio)).not.toContain("USB cable (saves keep");
     // A model a tester saved to through its receiver: said as confirmed, not experimental.
     expect(support({ ...cable, receiver: true, verified: true, experimental: true, writable: true, receiver_confirmed: true })).toContain(
       "Support: confirmed by a tester through this receiver",

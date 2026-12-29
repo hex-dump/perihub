@@ -325,6 +325,11 @@ impl Macro {
         }
     }
 
+    /// Bytes the macro takes in a sector, without the jumps of one that goes on in another.
+    pub fn size(&self) -> usize {
+        self.commands().iter().map(Vec::len).sum()
+    }
+
     /// The macro's commands, each as its bytes, ending with the command that ends it.
     /// [`Packer`] adds jumps where a macro continues in another sector.
     fn commands(&self) -> Vec<Vec<u8>> {
@@ -405,6 +410,19 @@ impl Packer {
             self.push(command);
         }
         Ok(start)
+    }
+
+    /// As [`Self::place`], but never over two sectors: a macro that does not fit in the rest of a sector starts the next
+    /// one, and one longer than a sector is refused.
+    pub fn place_in_one_sector(&mut self, m: &Macro) -> Result<(u8, u16)> {
+        let (size, most) = (m.size(), self.size - 2);
+        if size > most {
+            return Err(Error::Invalid(format!("the macro takes {size} bytes, and a sector holds {most}")));
+        }
+        if self.room() < size {
+            self.open_sector()?;
+        }
+        self.place(m)
     }
 
     /// The sectors to write, filled with 0xFF after the macros. Their CRC is not set yet.

@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### Added
+- **Saving through the receiver of a Logitech G502 X PLUS with newer firmware (profile format 10), experimental** ([#490](https://github.com/hex-dump/perihub/issues/490)): until now PeriHub only read this mouse there. DPI levels, the polling rate, buttons, G-Shift, macros and lighting are saved as with its USB cable, behind the **No warranty** box, with a backup, every write read back, the 15-second undo and no save below 15% battery. If the mouse goes away during a save, the backup goes back by itself once it is back, through the receiver or with the cable. A new macro longer than 253 bytes still needs the cable. Nobody has saved with PeriHub this way yet: the owner of the mouse did with Logitech's Onboard Memory Manager, and the profile was byte for byte the one PeriHub had written over the cable. Other models with this format, such as the G502 X Wireless, are still only read through a receiver. See `docs/protocols/logitech-onboard-profiles.md`.
+
 ### Changed
 - **Logitech G915 on its cable (`046d:c33e`), experimental**: Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing collection, so PeriHub now opens it on Linux (`typing: false`, `drive: true`) with the same features it reads over LIGHTSPEED (including `0x8010` G keys, `0x8020` M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`). Setting `drive: true` also enables experimental control on Windows (not yet tried on Windows hardware). Verified on Linux with the patched PeriHub binary (connects over interface 2 and acquires G keys) and HID++ probes for G/M/MR diversion and host-mode lighting commands (`0x8100`, `0x8071` claim/release/`POWER_FULL`/zone fixed in RAM, `0x8081` functions 6 and 7). See `docs/protocols/logitech-usb-hidpp.md` and `docs/protocols/logitech-keyboard-lighting.md`.
 

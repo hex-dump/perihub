@@ -92,8 +92,9 @@ pub const LIGHTSPEED: &[UsbConfirmation] = &[
 /// lighting effects were checked on a G502 X PLUS with its USB cable (issue #490), not multi-sector macros, the profile
 /// list, receiver saves, nor another model (the G502 X Wireless of issue #125 has the format too). The
 /// interface and the test report call that connection confirmed; everything else stays as on an untested format (the
-/// safeguards of a save, the profile list left alone, read-only through a receiver and from the command line). Edited
-/// by hand, like [`BLUETOOTH`].
+/// safeguards of a save, the profile list left alone, read-only from the command line). It also opens saves through a
+/// receiver on these models, as an experimental feature (`mouse::support`): on other models the format is only read
+/// there. Edited by hand, like [`BLUETOOTH`].
 #[rustfmt::skip]
 pub const FORMAT_10_CABLE: &[UsbConfirmation] = &[
     usb(0x046d, 0xc095, 490, "finite-infinium"),

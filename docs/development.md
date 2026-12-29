@@ -179,7 +179,8 @@ the interface shows it as tested, and `mouse::support` reads the formats from th
 Two more tables of that file, edited by hand, list the models a tester saved to by radio, `BLUETOOTH` and `LIGHTSPEED`
 (only for a report whose save checks passed): they change what is said about that connection, not the safeguards.
 `FORMAT_10_CABLE` does the same for profile format 10 with the USB cable: `mouse::support` never counts that format as tested, so
-a report from another model with it is added there by hand.
+a report from another model with it is added there by hand. It also opens saves through the receiver of that model, as an
+experimental feature.
 
 ```sh
 cargo xtask confirm 1532:00b7 --issue 40                 # a device of another brand, or a Corsair device
