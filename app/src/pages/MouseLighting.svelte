@@ -12,6 +12,7 @@
     type ProfileSettings,
   } from "../lib/api";
   import { ledZoneName } from "../lib/keys";
+  import { adjustPhysicalLedColor, supportsPhysicalLedAdjustment } from "../lib/ledColorAdjust";
   import { effectName, swLedKind, swLedMode, swLedModes } from "../lib/logitechFeatures";
 
   interface Props {
@@ -60,10 +61,18 @@
 
   /** Full-brightness version of each zone's fixed color while its slider is moved, to avoid drift. */
   let fullColors: Record<number, string> = {};
+  /** Initial raw color and slider amount (0-100%) per zone while adjusting for the physical LED. */
+  let colorAdjust = $state<Record<number, { anchor: string; amount: number }>>({});
+  const hasPhysicalLedAdjust = $derived(supportsPhysicalLedAdjustment(info));
+
   $effect.pre(() => {
     void settings;
+    void info.product_id;
+    void info.receiver;
+    void info.bluetooth;
     untrack(() => {
       fullColors = {};
+      colorAdjust = {};
       const first = zones[0] ? settings.leds[zones[0].slot] : undefined;
       synced = canSync && !!first && first.mode !== "raw" && zones.every((z) => same(settings.leds[z.slot], first));
     });
@@ -96,6 +105,7 @@
     for (const z of targets) {
       settings.leds[z.slot] = { ...effect };
       delete fullColors[z.slot];
+      delete colorAdjust[z.slot];
       if (previewable(z)) waiting.set(z.index, { ...effect });
     }
     if (waiting.size > 0) flush();
@@ -135,6 +145,7 @@
    */
   function setSynced(on: boolean) {
     synced = on;
+    colorAdjust = {};
     if (!on) return;
     const effect = zones
       .map((z) => $state.snapshot(settings.leds[z.slot]) as LedEffect)
@@ -157,6 +168,18 @@
     const full = fullColors[zone.slot] ?? (max === 0 ? "#ffffff" : toHex(rgb.map((v) => (v * 255) / max)));
     patch(zone, { color: toHex(channels(full).map((v) => (v * percent) / 100)) });
     fullColors[zone.slot] = full;
+  }
+
+  function adjustAmount(zone: SlotZone): number {
+    return colorAdjust[zone.slot]?.amount ?? 0;
+  }
+
+  function setPhysicalLedAdjust(zone: SlotZone, color: string, amount: number) {
+    const anchor = colorAdjust[zone.slot]?.anchor ?? color;
+    patch(zone, { color: adjustPhysicalLedColor(anchor, amount) });
+    if (amount > 0) {
+      colorAdjust[zone.slot] = { anchor, amount };
+    }
   }
 
   /** The cards on screen: one for all the zones in sync, one per zone otherwise. */
@@ -249,6 +272,27 @@
           <input type="color" value={effect.color} oninput={(e) => patch(zone, { color: (e.target as HTMLInputElement).value })} />
         </label>
       {/if}
+      {#if hasPhysicalLedAdjust && (effect.mode === "fixed" || effect.mode === "breathing")}
+        <details class="led-adjust">
+          <summary class="small muted">{t("mouse.light.ledAdjust.summary")}</summary>
+          <div class="col led-adjust-body">
+            <label class="field">
+              {t("mouse.light.ledAdjust.amount", { percent: adjustAmount(zone) })}
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={adjustAmount(zone)}
+                oninput={(e) => setPhysicalLedAdjust(zone, effect.color, num(e))}
+              />
+            </label>
+            <p class="small muted led-adjust-meta">
+              {t("mouse.light.ledAdjust.result", { hex: effect.color })} · {t("mouse.light.ledAdjust.note")}
+            </p>
+          </div>
+        </details>
+      {/if}
       {#if effect.mode === "breathing" || effect.mode === "cycle"}
         <div class="row sliders">
           <label class="field grow">
@@ -326,5 +370,19 @@
   .zones {
     margin: 0;
     padding-left: 18px;
+  }
+
+  .led-adjust summary {
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .led-adjust-body {
+    margin-top: 8px;
+    gap: 8px;
+  }
+
+  .led-adjust-meta {
+    margin: 0;
   }
 </style>

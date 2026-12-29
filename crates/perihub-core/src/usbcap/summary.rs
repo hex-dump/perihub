@@ -39,6 +39,38 @@ pub struct Step {
     pub name: String,
 }
 
+/// Assessment of what a recording appears to contain. Never certifies that a protocol can be
+/// reverse-engineered from it; only distinguishes absent/empty/enumeration-only captures from
+/// partial captures needing review and captures with possible device/control traffic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quality {
+    /// The target device was not found in the recording.
+    DeviceNotFound,
+    /// The device was found, but no kept transfers were recorded.
+    Empty,
+    /// Only USB enumeration/housekeeping, injected descriptors, or ordinary boot keyboard LED
+    /// output was seen.
+    EnumerationOnly,
+    /// Some non-enumeration traffic was seen, but the capture needs review before including
+    /// (cut short, read-only GET_REPORT only, failed/unanswered only, or only before step 1).
+    Partial,
+    /// Possible device/vendor control traffic succeeded during the recording (or steps) without
+    /// truncation or the partial-only caveats above.
+    Captured,
+}
+
+/// Per-step transfer counts in a [`Summary`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepSummary {
+    pub name: String,
+    /// Kept transfers in this step.
+    pub transfers: usize,
+    /// Kept transfers in this step that succeeded and look like possible device/vendor control
+    /// traffic (excluding enumeration, ordinary boot keyboard LED output, and read-only
+    /// GET_REPORT).
+    pub useful: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Summary {
     pub text: String,
@@ -46,6 +78,24 @@ pub struct Summary {
     pub found: bool,
     /// Transfers written (before repeats are folded).
     pub transfers: usize,
+    /// The text was cut at [`MAX_TEXT`].
+    pub truncated: bool,
+    /// Structured assessment of the recording's content.
+    pub quality: Quality,
+    /// Kept transfers that are only enumeration, injected descriptors, or ordinary boot keyboard
+    /// LED output.
+    pub enumeration_transfers: usize,
+    /// Kept transfers that are read-only HID GET_REPORT requests.
+    pub read_only_transfers: usize,
+    /// Kept transfers that look like possible useful control/vendor traffic.
+    pub useful_transfers: usize,
+    /// Possible useful transfers that were answered and succeeded.
+    pub useful_ok_transfers: usize,
+    /// Possible useful transfers that succeeded during one of the user's steps (or all
+    /// `useful_ok_transfers` when no steps were given).
+    pub useful_in_steps: usize,
+    /// Per-step counts, in step order (empty when no steps were given or the device was not found).
+    pub steps: Vec<StepSummary>,
 }
 
 /// The longest text: a GitHub issue takes 65536 characters, and the request has more than this.
@@ -281,6 +331,64 @@ fn kept(t: &Transfer, device: &Device, left: &mut LeftOut) -> bool {
     keep
 }
 
+/// Coarse classification of a kept transfer for recording quality assessment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TrafficKind {
+    EnumerationOrBootLed,
+    ReadOnlyGetReport,
+    UsefulCandidate,
+}
+
+fn is_boot_keyboard_led_set_report(t: &Transfer, setup: [u8; 8], device: &Device) -> bool {
+    // HID SET_REPORT (class=1, recipient=interface=1, bRequest=9), report type = Output (2).
+    let is_output = (setup[0] >> 5) & 3 == 1 && (setup[0] & 0x1F) == 1 && setup[1] == 9 && setup[3] == 2;
+    if !is_output {
+        return false;
+    }
+    let report_id = setup[2];
+    let iface_num = (u16::from_le_bytes([setup[4], setup[5]]) & 0xFF) as u8;
+    let iface = device.interfaces.iter().find(|i| i.number == iface_num);
+    let short_led = (report_id == 0 && t.data.len() == 1) || (report_id != 0 && t.data.len() <= 2);
+    match iface {
+        Some(i) => i.boot_keyboard() && short_led,
+        None => report_id == 0 && t.data.len() == 1,
+    }
+}
+
+fn is_boot_keyboard_led_out(t: &Transfer, device: &Device) -> bool {
+    device.interface_of(t.endpoint).is_some_and(|i| i.boot_keyboard() && t.data.len() <= 2)
+}
+
+fn classify_transfer(t: &Transfer, device: &Device) -> TrafficKind {
+    if t.injected {
+        return TrafficKind::EnumerationOrBootLed;
+    }
+    if let Some(setup) = t.setup {
+        let req_type = (setup[0] >> 5) & 3;
+        let recipient = setup[0] & 0x1F;
+        let request = setup[1];
+        return match req_type {
+            // Standard USB requests (GET_DESCRIPTOR, SET_CONFIGURATION, SET_ADDRESS, etc.).
+            0 => TrafficKind::EnumerationOrBootLed,
+            // HID class requests on an interface.
+            1 if recipient == 1 => match request {
+                // GET_IDLE, GET_PROTOCOL, SET_IDLE, SET_PROTOCOL.
+                2 | 3 | 0x0A | 0x0B => TrafficKind::EnumerationOrBootLed,
+                // GET_REPORT (read-only query).
+                1 => TrafficKind::ReadOnlyGetReport,
+                // SET_REPORT: ordinary boot keyboard LED output vs possible setting command.
+                9 if is_boot_keyboard_led_set_report(t, setup, device) => TrafficKind::EnumerationOrBootLed,
+                _ => TrafficKind::UsefulCandidate,
+            },
+            _ => TrafficKind::UsefulCandidate,
+        };
+    }
+    if !t.is_in() && is_boot_keyboard_led_out(t, device) {
+        return TrafficKind::EnumerationOrBootLed;
+    }
+    TrafficKind::UsefulCandidate
+}
+
 /// Lines folded where they repeat: a run of the same 1 to 4 lines becomes one copy with a count.
 fn fold(lines: &[(i64, String)]) -> Vec<String> {
     let mut out = Vec::new();
@@ -391,7 +499,19 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
                 seen.into_iter().collect::<Vec<_>>().join(", ")
             }
         );
-        return Summary { text, found: false, transfers: 0 };
+        return Summary {
+            text,
+            found: false,
+            transfers: 0,
+            truncated: false,
+            quality: Quality::DeviceNotFound,
+            enumeration_transfers: 0,
+            read_only_transfers: 0,
+            useful_transfers: 0,
+            useful_ok_transfers: 0,
+            useful_in_steps: 0,
+            steps: Vec::new(),
+        };
     }
     let mine: Vec<&Transfer> = all.iter().filter(|t| addresses.contains(&(t.bus, t.address))).collect();
     let device = Device::new(&mine, target);
@@ -400,6 +520,22 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
     let mut left = LeftOut::default();
     let kept: Vec<&Transfer> = mine.into_iter().filter(|t| kept(t, &device, &mut left)).collect();
     left.serial = kept.iter().filter(|t| !serial::find_any(&t.data, &device.serials).is_empty()).count();
+    let mut enumeration_transfers = 0usize;
+    let mut read_only_transfers = 0usize;
+    let mut useful_transfers = 0usize;
+    let mut useful_ok_transfers = 0usize;
+    for t in &kept {
+        match classify_transfer(t, &device) {
+            TrafficKind::EnumerationOrBootLed => enumeration_transfers += 1,
+            TrafficKind::ReadOnlyGetReport => read_only_transfers += 1,
+            TrafficKind::UsefulCandidate => {
+                useful_transfers += 1;
+                if t.answered && t.ok {
+                    useful_ok_transfers += 1;
+                }
+            }
+        }
+    }
 
     let at =
         addresses.iter().map(|(bus, address)| format!("bus {bus} address {address}")).collect::<Vec<_>>().join(", ");
@@ -467,18 +603,24 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
         let to = if bounds.is_empty() { i64::MAX } else { start };
         sections.push(Section { title: name, from: i64::MIN, to, lines });
     }
+    let mut step_summaries: Vec<StepSummary> = Vec::with_capacity(bounds.len());
     for (n, (from, name)) in bounds.iter().enumerate() {
         let to = bounds.get(n + 1).map_or(i64::MAX, |b| b.0);
-        let lines = kept
+        let in_step: Vec<&Transfer> = kept.iter().copied().filter(|t| t.time_us >= *from && t.time_us < to).collect();
+        let useful = in_step
             .iter()
-            .filter(|t| t.time_us >= *from && t.time_us < to)
-            .map(|t| (t.time_us - from, line(t, &device)))
-            .collect();
+            .filter(|t| classify_transfer(t, &device) == TrafficKind::UsefulCandidate && t.answered && t.ok)
+            .count();
+        step_summaries.push(StepSummary { name: name.clone(), transfers: in_step.len(), useful });
+        let lines = in_step.iter().map(|t| (t.time_us - from, line(t, &device))).collect();
         let title = format!("Step {}: {name} (at {:.1} s)", n + 1, (from - start) as f64 / 1_000_000.0);
         sections.push(Section { title, from: *from, to, lines });
     }
+    let useful_in_steps =
+        if bounds.is_empty() { useful_ok_transfers } else { step_summaries.iter().map(|s| s.useful).sum() };
     let total: usize = sections.iter().map(|s| s.lines.len()).sum();
     let mut written = 0;
+    let mut truncated = false;
     'sections: for Section { title, from, to, lines } in &sections {
         let _ = write!(text, "\n{title}\n");
         if lines.is_empty() {
@@ -500,6 +642,7 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
                 let rest = total - written - ((k as f64) * per_line) as usize;
                 let _ =
                     writeln!(text, "(cut here: about {rest} more transfers; the recording is too long for a report)");
+                truncated = true;
                 break 'sections;
             }
             text.push_str(l);
@@ -507,5 +650,30 @@ pub fn summarize(link: Link, frames: &[Frame], target: &Target, steps: &[Step], 
         }
         written += lines.len();
     }
-    Summary { text: text.trim_end().to_string(), found: true, transfers: kept.len() }
+    let quality = if kept.is_empty() {
+        Quality::Empty
+    } else if useful_transfers == 0 && read_only_transfers == 0 {
+        Quality::EnumerationOnly
+    } else if truncated
+        || useful_transfers == 0
+        || useful_ok_transfers == 0
+        || (!bounds.is_empty() && useful_in_steps == 0)
+    {
+        Quality::Partial
+    } else {
+        Quality::Captured
+    };
+    Summary {
+        text: text.trim_end().to_string(),
+        found: true,
+        transfers: kept.len(),
+        truncated,
+        quality,
+        enumeration_transfers,
+        read_only_transfers,
+        useful_transfers,
+        useful_ok_transfers,
+        useful_in_steps,
+        steps: step_summaries,
+    }
 }

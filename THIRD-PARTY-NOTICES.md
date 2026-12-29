@@ -750,7 +750,10 @@ was copied.
   (`Controllers/SteelSeriesController`, commits 6b681e3c and e4ed1f93): the USB ids and interface of the Apex Pro,
   Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL, the report sizes, the firmware, brightness, colour, Gen 3 initialisation
   and "back to the keyboard's own lighting" commands, the firmware threshold, their answers, and the keys of the
-  colour frame (see `docs/protocols/steelseries-apex.md`). No code was copied.
+  colour frame (see `docs/protocols/steelseries-apex.md`). At commit be4e3c0f, its SteelSeries ten-zone keyboard
+  support (`Controllers/SteelSeriesController/SteelSeriesApexTZoneController`): the full-size Apex 3 (`1038:161a`)
+  USB id, interface number, 33-byte output report size, 10 zones, brightness range, and colour/brightness/save
+  command bytes (see `docs/protocols/steelseries-apex-3.md`). No code was copied.
 - [apex-tux](https://github.com/not-jan/apex-tux) (Unlicense), commit d0911fe: the picture the display of
   these keyboards takes (128 x 40 pixels, one bit each) and the feature report it is sent in (see
   `docs/protocols/steelseries-apex.md`). Public domain, credited although nothing requires it. No code was copied.
@@ -768,7 +771,7 @@ was copied.
   through their boot mouse interface (`drivers/hid/hid-roccat-konepure.c`, `hid-roccat-koneplus.c`), and the
   product ids of the Logitech receivers (`drivers/hid/hid-logitech-dj.c`), and how a HID++ 2.0 request and an error answer are laid
   out (`drivers/hid/hid-logitech-hidpp.c`, see `docs/protocols/logitech-g213.md`).
-- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, the Fn key swap, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0): the wheel settings, the Fn key swap, control reporting flags and gesture notifications described in `docs/protocols/logitech-mouse-controls.md` (protocol facts only, no code copied); the bytes of the HID++ 2.0 backlight (0x1982) and Easy-Switch (0x1814) reads, and the version 4 backlight change in its issue 3248 and pull request 3399 (see `docs/protocols/logitech-keyboard-state.md`); the Logitech receiver ids, and how it reads and writes
   onboard profile lists and button entries and every profile format up to 5 with one layout, compared with libratbag's (see
   `docs/protocols/logitech-onboard-profiles.md`); that a Logitech device on Bluetooth Low Energy is asked on device index
   0xFF and may answer on 0x00 (`base.py`, same page); that the Logitech G9, G9x, G500, G500s, G700 and G700s speak
@@ -837,8 +840,11 @@ was copied.
   the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
   the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification
   and from OpenRGB (`CorsairPeripheralControllerDetect.cpp`) its interface (`1`), usage page (`0xFFC2`) and legacy
-  peripheral controller detection (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets themselves are
-  checked against a USB recording of iCUE that a tester published in issue #298).
+  peripheral controller detection; and for the Corsair SCIMITAR PRO RGB (`1b1c:1b3e`, read-only identification): from
+  ckb-next (`usb.h`) its legacy mouse classification (`P_SCIMITAR_PRO`, `USES_FILE_HWSAVE`) and from OpenRGB (issue #580)
+  its detection and side-button lockup note (see `docs/protocols/corsair-legacy-mouse.md`; the SCIMITAR RGB packets
+  themselves are checked against a USB recording of iCUE that a tester published in issue #298, and the SCIMITAR PRO RGB
+  identification packet against the recording in issue #601).
 - [OpenRGB-K70-PRO-TKL](https://github.com/Xauno/OpenRGB-K70-PRO-TKL) (GPL-2.0), an unofficial change to OpenRGB: how much
   lighting data its author's Corsair K70 PRO TKL took, and which key each LED is (see `docs/protocols/corsair-bragi.md`).
 - [SPM](https://github.com/kytos22/SPM) (AGPL-3.0): what its USB captures of iCUE show of the same keyboard's lighting, the

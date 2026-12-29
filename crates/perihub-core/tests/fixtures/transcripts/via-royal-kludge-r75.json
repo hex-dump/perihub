@@ -1,0 +1,76 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "342d",
+    "product_id": "e483",
+    "name": "VIA R75 QMK"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.19.0 on linux x86_64",
+  "source": "issue #581",
+  "notes": [
+    "Royal Kludge R75 (342d:e483), VIA protocol 12, 5 layers, 16 macros, Linux x86_64, PeriHub 0.19.0.",
+    "First reading: RGB matrix channel 03 brightness 253 (fd, 100 %), effect 18 (12), speed 64 (40), hue 0 (00), saturation 255 (ff, #ff0000); channels 02 and 05 answered unhandled (ff). Latest reading differs only in brightness 251 (fb, also 100 %).",
+    "The tester reported that reading worked and 10 writes (speed, brightness and store to EEPROM on channel 03) succeeded with 0 refused; RGB effects beyond off/current and key remapping are not implemented yet."
+  ],
+  "expect": {
+    "firmware": "VIA protocol 12, 5 layers, 16 macros",
+    "readable": true,
+    "editable": true,
+    "settings": {
+      "leds": [
+        {
+          "mode": 18,
+          "brightness": 100,
+          "color": "#ff0000"
+        }
+      ],
+      "options": {
+        "rgb_matrix_speed": 64
+      }
+    },
+    "details": [],
+    "problem": null
+  },
+  "events": [
+    {"op":"write","data":"00 01","len":33},
+    {"op":"read","data":"01 00 0c","len":32},
+    {"op":"write","data":"00 11","len":33},
+    {"op":"read","data":"11 05","len":32},
+    {"op":"write","data":"00 0c","len":33},
+    {"op":"read","data":"0c 10","len":32},
+    {"op":"write","data":"00 08 03 01","len":33},
+    {"op":"read","data":"08 03 01 fd","len":32},
+    {"op":"write","data":"00 08 03 02","len":33},
+    {"op":"read","data":"08 03 02 12","len":32},
+    {"op":"write","data":"00 08 03 03","len":33},
+    {"op":"read","data":"08 03 03 40","len":32},
+    {"op":"write","data":"00 08 03 04","len":33},
+    {"op":"read","data":"08 03 04 00 ff","len":32},
+    {"op":"write","data":"00 08 02 01","len":33},
+    {"op":"read","data":"ff 02 01","len":32},
+    {"op":"write","data":"00 08 05 01","len":33},
+    {"op":"read","data":"ff 05 01","len":32},
+    {"op":"mark","text":"latest reading"},
+    {"op":"write","data":"00 01","len":33},
+    {"op":"read","data":"01 00 0c","len":32},
+    {"op":"write","data":"00 11","len":33},
+    {"op":"read","data":"11 05","len":32},
+    {"op":"write","data":"00 0c","len":33},
+    {"op":"read","data":"0c 10","len":32},
+    {"op":"write","data":"00 08 03 01","len":33},
+    {"op":"read","data":"08 03 01 fb","len":32},
+    {"op":"write","data":"00 08 03 02","len":33},
+    {"op":"read","data":"08 03 02 12","len":32},
+    {"op":"write","data":"00 08 03 03","len":33},
+    {"op":"read","data":"08 03 03 40","len":32},
+    {"op":"write","data":"00 08 03 04","len":33},
+    {"op":"read","data":"08 03 04 00 ff","len":32},
+    {"op":"write","data":"00 08 02 01","len":33},
+    {"op":"read","data":"ff 02 01","len":32},
+    {"op":"write","data":"00 08 05 01","len":33},
+    {"op":"read","data":"ff 05 01","len":32}
+  ]
+}

@@ -5,7 +5,8 @@
 use std::sync::{Arc, Mutex};
 
 use perihub_core::usbcap::record::{self, Event, Events, Recording, Request};
-use perihub_core::usbcap::{Step, summarize};
+use perihub_core::usbcap::summary::Quality;
+use perihub_core::usbcap::{Step, Summary, summarize};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -16,12 +17,45 @@ pub struct UsbRecorder {
     steps: Mutex<Vec<Step>>,
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingQuality {
+    DeviceNotFound,
+    Empty,
+    EnumerationOnly,
+    Partial,
+    Captured,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecordStepSummary {
+    pub name: String,
+    pub transfers: usize,
+    pub useful: usize,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct RecordSummary {
+    pub quality: RecordingQuality,
+    pub found: bool,
+    pub transfers: usize,
+    pub truncated: bool,
+    pub enumeration_transfers: usize,
+    pub read_only_transfers: usize,
+    pub useful_transfers: usize,
+    pub useful_ok_transfers: usize,
+    pub useful_in_steps: usize,
+    pub steps: Vec<RecordStepSummary>,
+}
+
 /// What the interface is told, as the "usb-record" event.
 #[derive(Serialize, Clone)]
 struct Progress {
     /// status, recording, cleanup, done, cancelled, failed or ended.
     state: &'static str,
     text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summary: Option<RecordSummary>,
 }
 
 #[derive(Serialize)]
@@ -99,40 +133,75 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn finish_recording(summary: Summary, cut: bool) -> (String, RecordSummary) {
+    let mut text = summary.text;
+    if cut {
+        text.push_str("\n(The recording was too large: its end is missing.)");
+    }
+    let truncated = summary.truncated || cut;
+    let quality = match summary.quality {
+        Quality::DeviceNotFound => RecordingQuality::DeviceNotFound,
+        Quality::Empty => RecordingQuality::Empty,
+        Quality::EnumerationOnly => RecordingQuality::EnumerationOnly,
+        Quality::Partial => RecordingQuality::Partial,
+        Quality::Captured if truncated => RecordingQuality::Partial,
+        Quality::Captured => RecordingQuality::Captured,
+    };
+    let meta = RecordSummary {
+        quality,
+        found: summary.found,
+        transfers: summary.transfers,
+        truncated,
+        enumeration_transfers: summary.enumeration_transfers,
+        read_only_transfers: summary.read_only_transfers,
+        useful_transfers: summary.useful_transfers,
+        useful_ok_transfers: summary.useful_ok_transfers,
+        useful_in_steps: summary.useful_in_steps,
+        steps: summary
+            .steps
+            .into_iter()
+            .map(|s| RecordStepSummary { name: s.name, transfers: s.transfers, useful: s.useful })
+            .collect(),
+    };
+    (text, meta)
+}
+
 fn events(app: &AppHandle) -> Events {
     let app = app.clone();
     Arc::new(move |event| {
-        let emit = |state: &'static str, text: String| {
-            let _ = app.emit("usb-record", Progress { state, text });
+        let emit = |state: &'static str, text: String, summary: Option<RecordSummary>| {
+            let _ = app.emit("usb-record", Progress { state, text, summary });
         };
         let recorder = app.state::<UsbRecorder>();
         match event {
-            Event::Status(text) => emit("status", text),
-            Event::Recording => emit("recording", String::new()),
-            Event::Cleanup(text) => emit("cleanup", text),
+            Event::Status(text) => emit("status", text, None),
+            Event::Recording => emit("recording", String::new(), None),
+            Event::Cleanup(text) => emit("cleanup", text, None),
             Event::Finished(recorded) => {
                 let steps = std::mem::take(&mut *lock(&recorder.steps));
                 let summary = summarize(recorded.link, &recorded.frames, &recorded.target, &steps, recorded.source);
-                let mut text = summary.text;
-                if recorded.cut {
-                    text.push_str("\n(The recording was too large: its end is missing.)");
-                }
-                log::info!("USB recording finished: {} transfers kept", summary.transfers);
+                let (text, meta) = finish_recording(summary, recorded.cut);
+                log::info!(
+                    "USB recording finished: {:?}, {} transfers kept, truncated={}",
+                    meta.quality,
+                    meta.transfers,
+                    meta.truncated
+                );
                 *lock(&recorder.current) = None;
-                emit("done", text);
+                emit("done", text, Some(meta));
             }
             Event::Cancelled => {
                 *lock(&recorder.current) = None;
-                emit("cancelled", String::new());
+                emit("cancelled", String::new(), None);
             }
             Event::Failed(error) => {
                 log::warn!("USB recording: {error}");
                 *lock(&recorder.current) = None;
-                emit("failed", error);
+                emit("failed", error, None);
             }
             Event::Ended => {
                 *lock(&recorder.current) = None;
-                emit("ended", String::new());
+                emit("ended", String::new(), None);
             }
         }
     })
@@ -333,5 +402,52 @@ mod tests {
         assert_eq!(from_hex("0501ff"), Some(vec![0x05, 0x01, 0xFF]));
         assert_eq!(from_hex(""), Some(vec![]));
         assert_eq!(from_hex("zz"), None);
+    }
+
+    #[test]
+    fn finish_recording_maps_quality_and_collector_cut() {
+        use perihub_core::usbcap::summary::StepSummary;
+        let base = Summary {
+            text: "USB recording".into(),
+            found: true,
+            transfers: 3,
+            truncated: false,
+            quality: Quality::Captured,
+            enumeration_transfers: 1,
+            read_only_transfers: 0,
+            useful_transfers: 2,
+            useful_ok_transfers: 2,
+            useful_in_steps: 2,
+            steps: vec![StepSummary { name: "DPI".into(), transfers: 2, useful: 2 }],
+        };
+        let (text, valid) = finish_recording(base.clone(), false);
+        assert_eq!(text, "USB recording");
+        assert_eq!(valid.quality, RecordingQuality::Captured);
+        assert!(!valid.truncated);
+        assert_eq!(valid.steps, vec![RecordStepSummary { name: "DPI".into(), transfers: 2, useful: 2 }]);
+
+        // Collector cut downgrades Captured to Partial and marks truncated.
+        let (cut_text, cut) = finish_recording(base.clone(), true);
+        assert!(cut_text.contains("too large: its end is missing"));
+        assert_eq!(cut.quality, RecordingQuality::Partial);
+        assert!(cut.truncated);
+
+        // Absent / Empty / EnumerationOnly stay as-is even if cut is true.
+        for (q, expected) in [
+            (Quality::DeviceNotFound, RecordingQuality::DeviceNotFound),
+            (Quality::Empty, RecordingQuality::Empty),
+            (Quality::EnumerationOnly, RecordingQuality::EnumerationOnly),
+        ] {
+            let (_, meta) = finish_recording(Summary { quality: q, ..base.clone() }, true);
+            assert_eq!(meta.quality, expected);
+            assert!(meta.truncated);
+        }
+
+        // Serialized Progress omits summary when None and uses snake_case quality when Some.
+        let status_json = serde_json::to_value(Progress { state: "status", text: "ok".into(), summary: None }).unwrap();
+        assert!(status_json.get("summary").is_none());
+        let done_json = serde_json::to_value(Progress { state: "done", text: "x".into(), summary: Some(cut) }).unwrap();
+        assert_eq!(done_json["summary"]["quality"], "partial");
+        assert_eq!(done_json["summary"]["truncated"], true);
     }
 }

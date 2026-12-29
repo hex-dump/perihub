@@ -2364,7 +2364,7 @@ class SameDevice(unittest.TestCase):
             self.other(12, "046d:c092"),  # the issue itself
         ]
         line = triage.related_line(12, "046d:c092", others, self.NOW)
-        self.assertEqual(line, "Same device as #5 (open) and #7.")
+        self.assertEqual(line, "Same hardware ID as #5 (open) and #7. Check the model and revision before combining reports.")
 
     def test_only_the_id_counts_never_the_title(self):
         same_title = self.other(5, "046d:c093", title="Logitech G102")
@@ -2388,12 +2388,12 @@ class SameDevice(unittest.TestCase):
                     "body": answer("USB ID (vendor:product)", "046d:c547") + saw}
 
         self.assertEqual(triage.primary_id(behind(5, "40b5"), receivers), "046d:40b5")
-        self.assertEqual(triage.related_line(12, "046d:40b5", [behind(5, "40b5"), behind(6, "4088")], self.NOW, receivers), "Same device as #5 (open).")
+        self.assertEqual(triage.related_line(12, "046d:40b5", [behind(5, "40b5"), behind(6, "4088")], self.NOW, receivers), "Same hardware ID as #5 (open). Check the model and revision before combining reports.")
 
     def test_many_issues_are_cut_off(self):
         others = [self.other(n, "046d:c092") for n in range(1, 9)]
         line = triage.related_line(20, "046d:c092", others, self.NOW)
-        self.assertEqual(line, "Same device as #1 (open), #2 (open), #3 (open), #4 (open) and #5 (open) and 3 more.")
+        self.assertEqual(line, "Same hardware ID as #1 (open), #2 (open), #3 (open), #4 (open) and #5 (open) and 3 more. Check the model and revision before combining reports.")
 
     def test_the_id_of_a_report_is_read_from_its_own_report_first(self):
         saw = answer("What PeriHub saw", "PeriHub 0.9.0 on linux x86_64\nDevice: Razer Viper, USB ID 1532:0078 (USB)")
@@ -2421,12 +2421,12 @@ class SameDevice(unittest.TestCase):
             # A request with an answer: the line is added to it, before the signature, with no label of its own.
             request = dict(self.other(30, "0b05:195c"))
             result = self.run_main(request, [self.other(5, "0b05:195c")], tmp)
-            self.assertEqual(result["comment"].count("Same device as #5 (open)."), 1)
-            self.assertLess(result["comment"].index("Same device as"), result["comment"].index("Automatic answer"))
+            self.assertEqual(result["comment"].count("Same hardware ID as #5 (open). Check the model and revision before combining reports."), 1)
+            self.assertLess(result["comment"].index("Same hardware ID as"), result["comment"].index("Automatic answer"))
             self.assertTrue(result["comment"].endswith(triage.MARK))
             # Nothing in common: no change to the answer.
             plain = self.run_main(request, [self.other(5, "1532:0078")], tmp)
-            self.assertNotIn("Same device", plain["comment"] or "")
+            self.assertNotIn("Same hardware ID", plain["comment"] or "")
 
     def test_a_report_with_no_answer_gets_a_comment_of_one_line(self):
         from tempfile import TemporaryDirectory
@@ -2435,7 +2435,7 @@ class SameDevice(unittest.TestCase):
             issue["number"] = 31
             self.assertIsNone(run(issue)["comment"])
             result = self.run_main(issue, [self.other(6, "0b05:195c", labels=("test report",))], tmp)
-            self.assertIn("Same device as #6 (open).", result["comment"])
+            self.assertIn("Same hardware ID as #6 (open). Check the model and revision before combining reports.", result["comment"])
             self.assertNotIn("\n\n\n", result["comment"])
             self.assertTrue(result["comment"].endswith(triage.MARK))
 

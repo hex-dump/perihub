@@ -149,6 +149,30 @@ class Decide(unittest.TestCase):
             remind.decide(issue(labels=("test report", "waiting for reporter", "mouse", "brand: Razer")), old, NOW, set()), "close"
         )
 
+    def test_needs_maintainer_is_never_reminded_or_closed(self):
+        labels = ("device request", "waiting for reporter", "needs maintainer")
+        nm_issue = issue(labels=labels)
+        # Maintainer question, previous unwarned reminder, and previous warned reminder.
+        self.assertIsNone(remind.decide(nm_issue, thread(7), NOW, set()))
+        self.assertIsNone(remind.decide(nm_issue, thread(10) + [comment(BOT, 3, remind.reminder(nm_issue, False))], NOW, set()))
+        self.assertIsNone(remind.decide(nm_issue, thread(30, reminded=10), NOW, set()))
+        # Bot asks (empty report and asks author), both before and after a previous warning.
+        empty_issue = issue(
+            labels=("test report", "waiting for reporter", "needs maintainer"),
+            body="### Test report\n\n_No response_",
+        )
+        self.assertIsNone(remind.decide(empty_issue, [comment(BOT, 7, remind.EMPTY_REPORT)], NOW, set()))
+        self.assertIsNone(
+            remind.decide(empty_issue, [comment(BOT, 14, remind.EMPTY_REPORT), comment(BOT, 7, remind.reminder(issue(), True))], NOW, set())
+        )
+        self.assertIsNone(remind.decide(nm_issue, [comment(BOT, 7, remind.ASKS_AUTHOR)], NOW, set()))
+        self.assertIsNone(
+            remind.decide(nm_issue, [comment(BOT, 14, remind.ASKS_AUTHOR), comment(BOT, 7, remind.reminder(issue(), True))], NOW, set())
+        )
+        # Other non-safe labels still receive reminders (without closing).
+        ready = issue(labels=("device request", "waiting for reporter", "ready to add"))
+        self.assertEqual(remind.decide(ready, thread(7), NOW, set()), "remind")
+
     def test_never_an_issue_a_test_branch_or_a_pull_request_waits_for(self):
         self.assertIsNone(remind.decide(issue(number=85), thread(30, reminded=10), NOW, {85}))
 

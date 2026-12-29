@@ -72,10 +72,11 @@ control interface (1, usage page ffc2), which holds nothing else. Key presses ar
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "scimitar-rgb" => {
-            r#"Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
-from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
-on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a
-keyboard."#
+            r#"Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only, SCIMITAR PRO RGB read only
+identification; USB recordings of iCUE, facts from ckb-next and OpenRGB): SCIMITAR RGB and HARPOON RGB open the whole
+mouse because they are asked on interface 1 (usage page ffc2) and answer on interface 0 (report 0e), which carries only
+the mouse's movements and clicks, never what is typed on a keyboard. SCIMITAR PRO RGB (1b1c:1b3e) has a keyboard
+collection (0001/0006, report 10) on interface 0, so only its control interface (1, usage page ffc2) is opened."#
         }
         "corsair-receiver" => r#"Corsair wireless receivers (experimental, untested): only the control interface."#,
         "asus" => {

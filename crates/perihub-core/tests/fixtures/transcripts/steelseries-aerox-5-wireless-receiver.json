@@ -1,0 +1,29 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1038",
+    "product_id": "1852",
+    "name": "SteelSeries Aerox 5 Wireless (through its receiver)"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.19.0 on linux x86_64",
+  "source": "issue #596",
+  "notes": [
+    "Read-only test report from PeriHub 0.19.0 on Linux x86_64. Only the receiver battery query (`0xD2`) was sent; the mouse settings cannot be read back.",
+    "Reply `d2 15 ...`: byte 1 is `0x15` (bit 7 clear = not charging, bits 6..0 = 21, `(21 - 1) * 5 = 100%`)."
+  ],
+  "expect": {
+    "battery": {
+      "level": 100,
+      "charging": false
+    },
+    "firmware": null,
+    "problem": null
+  },
+  "events": [
+    {"op":"write","data":"00 d2"},
+    {"op":"read","data":"d2 15 31 31 2e 34","len":64}
+  ]
+}

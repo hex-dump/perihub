@@ -13,7 +13,7 @@ test/auto-VVVV-PPPP with a "Test: #N" line:
 Only that: pushing the branch, starting the test build and opening the pull request (a normal one, for the maintainer
 to merge after CI) are the auto-add workflow's (.github/workflows/auto-add.yml).
 
-  auto_add.py USB_ID ISSUE (--src SOURCE_DIR | --request ISSUE.json [--family KEY]) [--skip-checks] [--dry-run [--keep]]
+  auto_add.py USB_ID ISSUE (--src SOURCE_DIR | --request ISSUE.json [--family KEY]) [--skip-checks] [--dry-run [--keep | --patch PATH]]
       prints {"branch", "name", "usb", "commit"} as JSON on stdout when a branch was made, and nothing
       (a note on stderr) when the device is known already; anything else it cannot do exits 1.
       --src is a folder the upstream source is fetched into, at the pinned commit (made if it is not there).
@@ -21,6 +21,8 @@ to merge after CI) are the auto-add workflow's (.github/workflows/auto-add.yml).
       older PeriHub): the collection must still match.
       --dry-run works in a throwaway git worktree of HEAD, so the checkout is left as it is, and removes it
       and its branch afterwards unless --keep (the worktree is then printed on stderr).
+      --patch PATH (only with --dry-run, never with --keep or --skip-checks) writes `git format-patch -1 --stdout HEAD`
+      to a new file on successful verified generation without overwriting existing files or symlinks.
 
 Which ids the first way can add is GENERATORS: the (project, vendor) pairs whose table is written by a script that
 reads facts from the project's source. tools/triage.py keeps the same pairs (MECHANICAL; test_triage.py
@@ -37,6 +39,7 @@ The USB id and the issue number are checked for their shape, and are only passed
 import argparse
 import html
 import json
+import os
 import re
 import secrets
 import shutil
@@ -497,6 +500,39 @@ def cleanup_dry_run(
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
+def validate_patch_path(path: Path) -> Path:
+    target = Path(os.path.abspath(path))
+    if os.path.lexists(target):
+        raise Fail(f"patch file already exists: {target}")
+    if not target.parent.is_dir():
+        raise Fail(f"patch directory does not exist: {target.parent}")
+    return target
+
+
+def write_patch(repo: Path, target: Path) -> None:
+    patch = run(["git", "format-patch", "-1", "--stdout", "HEAD"], repo, stdout=subprocess.PIPE).stdout
+    if not patch:
+        raise Fail("git format-patch produced an empty patch")
+    try:
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    except OSError as e:
+        raise Fail(f"cannot write patch file {target}: {e}") from e
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(patch)
+        os.link(tmp_path, target)
+    except FileExistsError as e:
+        raise Fail(f"patch file already exists: {target}") from e
+    except OSError as e:
+        raise Fail(f"cannot write patch file {target}: {e}") from e
+    finally:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("usb")
@@ -507,11 +543,21 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--skip-checks", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--keep", action="store_true")
+    p.add_argument("--patch", type=Path)
     args = p.parse_args(argv)
     repo, work_dir, work = ROOT, None, None
     worktree_created = False
     created: dict[str, str] = {}
+    patch_target: Path | None = None
     try:
+        if args.patch is not None:
+            if not args.dry_run:
+                raise Fail("--patch requires --dry-run")
+            if args.keep:
+                raise Fail("--patch cannot be used with --keep")
+            if args.skip_checks:
+                raise Fail("--patch cannot be used with --skip-checks")
+            patch_target = validate_patch_path(args.patch)
         branch = None
         if args.dry_run:
             work_dir = Path(tempfile.mkdtemp(prefix="auto-add-"))
@@ -532,6 +578,8 @@ def main(argv: list[str] | None = None) -> None:
             branch=branch,
             created=created if args.dry_run else None,
         )
+        if patch_target is not None:
+            write_patch(repo, patch_target)
         if args.dry_run:
             stat = run(["git", "show", "--stat", "--format=%s%n%n%b", "HEAD"], repo, stdout=subprocess.PIPE).stdout
             print(stat, file=sys.stderr)

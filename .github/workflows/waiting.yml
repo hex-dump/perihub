@@ -1,8 +1,11 @@
 name: Waiting for reporter
 
 # The maintainer asks something or requests a report, a capture or a test on an issue (asks() in
-# tools/notify.py): it gets the label "waiting for reporter". The reporter answers: the label goes (tools/notify.py). Pull requests and bots are left alone. The comment is only
-# read by the script, never put in a command.
+# tools/notify.py): it gets the label "waiting for reporter". The reporter answers: the label goes.
+# A structured PeriHub report comment matching a device issue flags it for review (and reopens a
+# closed non-locked, non-duplicate, non-wontfix report issue) without clearing unrelated waiting
+# questions. Pull requests and bots are left alone. The comment is only read by the script, never
+# put in a command.
 on:
   issue_comment:
     types: [created]
@@ -13,7 +16,10 @@ permissions:
 
 jobs:
   label:
-    if: ${{ !github.event.issue.pull_request && github.event.comment.user.type != 'Bot' }}
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      !endsWith(github.event.comment.user.login, '[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

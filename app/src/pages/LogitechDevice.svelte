@@ -216,7 +216,7 @@
     {:else if hasGkeys}
       <b>{t("devices.peripheral.experimental")}</b> {t("devices.logitech.noticeGkeys", { name, kind })}
     {:else if live?.controls_changeable}
-      <b>{t("devices.peripheral.experimental")}</b> {t(live.fn_keys_only ? "devices.logitech.noticeFn" : "devices.logitech.noticeWheels", { name, kind })}
+      <b>{t("devices.peripheral.experimental")}</b> {t(live.fn_keys_only ? (live.controls?.backlight ? "devices.logitech.noticeFnBacklight" : "devices.logitech.noticeFn") : "devices.logitech.noticeWheels", { name, kind })}
     {:else if sharedTyping}
       {t("devices.logitech.sharedKeyboard")}
     {:else if receiver.direct}
@@ -378,7 +378,8 @@
             <dd>{t("devices.logitech.easySwitch", { hosts: device.easy_switch.hosts, current: device.easy_switch.current + 1 })}</dd>
           {/if}
           {#if device.backlight}
-            {@const b = device.backlight}
+            {@const now = live?.controls?.backlight}
+            {@const b = now ? { ...device.backlight, enabled: now.on, level: now.level } : device.backlight}
             <dt>{t("devices.logitech.backlight")}</dt>
             <dd>
               {b.enabled ? t("devices.logitech.on") : t("devices.logitech.off")}{b.levels ? t("devices.logitech.levelOf", { level: b.level, levels: b.levels }) : ""}

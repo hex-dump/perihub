@@ -1,8 +1,9 @@
 # Keyboards with QMK firmware: VIA and Vial
 
 How PeriHub talks to keyboards whose QMK firmware speaks the VIA protocol, and to keyboards with Vial, a fork of
-QMK. **No keyboard has been tried with PeriHub yet**: everything here comes from the sources below, and every change
-PeriHub makes is experimental until someone confirms it.
+QMK. Everything in the protocol description comes from the sources below; every change PeriHub makes remains
+experimental. See [Reports from real keyboards](#reports-from-real-keyboards) for what has been tested with PeriHub so
+far.
 
 Sources, read for facts only. No code was copied, and none was translated: QMK and Vial are GPL.
 
@@ -176,6 +177,21 @@ byte 1 the VialRGB value, arguments from byte 2.
 - Brightness is on the keyboard's own scale (0 to the highest from `08 40`), and the keyboard caps it there: it reads
   back exactly as set. PeriHub shows it in steps of 5 %.
 - As above, with the effect off the colour and brightness are not applied.
+
+## Reports from real keyboards
+
+- **Royal Kludge R75 (`342d:e483`, issue #581, PeriHub 0.19.0, Linux x86_64):** VIA protocol `000c` (12), 5 layers,
+  16 macros. Answered channel `03` (RGB matrix): brightness `fd` (latest reading `fb`, both shown as 100 %), effect
+  `12` (18), speed `40` (64 of 255), colour `00 ff` (`#ff0000`); channels `02` and `05` answered `ff` (not handled).
+  The tester reported reading worked and 10 writes (speed, brightness and `09 03` store to memory) succeeded with
+  0 refused, and noted that RGB effect selection beyond off/current and key remapping are missing. Replayed by
+  `crates/perihub-core/tests/fixtures/transcripts/via-royal-kludge-r75.json`.
+- **Keychron C2 Pro (`3434:0529`, issue #145, PeriHub 0.9.8, Windows x86_64):** VIA protocol `000c` (12), 4 layers,
+  16 macros. Answered `ff` (not handled) for channels `03`, `02` and `05`, so PeriHub showed it read-only with no
+  lighting controls.
+- **Jack_Kester Pikatea Macropad GB4 (`5049:001b`, issue #362, PeriHub 0.15.0, Windows x86_64):** Vial protocol `5`,
+  VIA protocol `0009` (9), 3 layers, 16 macros. Byte 12 of `fe 00` was `0` (VialRGB disabled), so PeriHub showed it
+  read-only. The tester confirmed that Vial exposes mapping, macros and per-key RGB lighting.
 
 ## Not done yet
 

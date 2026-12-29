@@ -676,7 +676,7 @@ export interface UnsupportedReceiverDevice {
   layout?: DeviceLayout | null;
   /** The computers it can switch between (Easy-Switch, 0x1814), if it has that feature. */
   easy_switch?: { hosts: number; current: number } | null;
-  /** Its backlight (0x1982), if it has that feature: what it reports, nothing PeriHub changes. */
+  /** Its backlight (0x1982), if it has that feature: what it reported when PeriHub connected. */
   backlight?: {
     enabled: boolean;
     automatic: boolean;
@@ -850,10 +850,12 @@ export interface MouseControls {
   hires_scrolling?: boolean | null;
   /** The Fn key swap (0x40a0, 0x40a2 or 0x40a3): media_first when F1–F12 do their media actions without Fn. */
   fn_swap?: { media_first: boolean; feature: number; host?: number | null } | null;
+  /** A keyboard's version 4 backlight (0x1982) PeriHub can change; levels from 0 to levels - 1. */
+  backlight?: { on: boolean; level: number; levels: number } | null;
   /** Every reply as it came, for test reports. */
   replies: string[];
   read_errors: string[];
-  /** The same for `hires_scrolling` and `fn_swap`, which block nothing else. */
+  /** The same for `hires_scrolling`, `fn_swap` and `backlight`, which block nothing else. */
   office_errors?: string[];
 }
 
@@ -868,6 +870,8 @@ export interface ControlsWanted {
   fn_media_first?: boolean | null;
   /** What the Fn key swap was before PeriHub first changed it, for "back to its own". */
   fn_original?: boolean | null;
+  /** The same for the backlight. */
+  backlight_original?: { on: boolean; level: number } | null;
   /** The same for the wheels and the remappings kept here, for "back to its own". */
   originals?: Partial<Pick<ControlsWanted, "smartshift" | "high_resolution" | "wheel_inverted" | "thumb_inverted" | "remaps" | "hires_scrolling">>;
   actions?: ButtonRule[];
@@ -899,7 +903,8 @@ export type ControlChange =
   | { kind: "thumbwheel"; inverted: boolean }
   | { kind: "remap"; control: number; to: number }
   | { kind: "hires_scrolling"; on: boolean }
-  | { kind: "fn_swap"; media_first: boolean };
+  | { kind: "fn_swap"; media_first: boolean }
+  | { kind: "backlight"; on: boolean; level: number };
 
 export interface LightsLog {
   taken: number;
@@ -1439,10 +1444,38 @@ export interface UsbRecorderInfo {
   leftover: boolean;
 }
 
+/** Assessment of what a USB recording appears to contain (usb_record.rs). */
+export type UsbRecordQuality =
+  | "device_not_found"
+  | "empty"
+  | "enumeration_only"
+  | "partial"
+  | "captured";
+
+export interface UsbRecordStepSummary {
+  name: string;
+  transfers: number;
+  useful: number;
+}
+
+export interface UsbRecordSummary {
+  quality: UsbRecordQuality;
+  found: boolean;
+  transfers: number;
+  truncated: boolean;
+  enumeration_transfers: number;
+  read_only_transfers: number;
+  useful_transfers: number;
+  useful_ok_transfers: number;
+  useful_in_steps: number;
+  steps: UsbRecordStepSummary[];
+}
+
 /** One step of a USB recording, as the "usb-record" event tells it. */
 export interface UsbRecordProgress {
   state: "status" | "recording" | "cleanup" | "done" | "cancelled" | "failed" | "ended";
   text: string;
+  summary?: UsbRecordSummary;
 }
 
 /** A step of the user's list and when it started (milliseconds since 1970). */
@@ -1453,7 +1486,7 @@ export interface UsbRecordStep {
 
 /** The GitHub sign-in as the backend tells it (github.rs). */
 export interface GithubStatus {
-  /** This build has the GitHub App's client id: without it only the forms are offered. */
+  /** This build has the GitHub App's client id. */
   configured: boolean;
   signed_in: boolean;
   /** Kept in the system's keyring; false: for this session only. */
@@ -1470,6 +1503,7 @@ export interface GithubSignIn {
 export interface GithubIssue {
   number: number;
   url: string;
+  commented: boolean;
 }
 
 /** How the GitHub commands fail: a code the window words, and what GitHub or the system said. */
@@ -1564,6 +1598,7 @@ export const api = {
 
   mouseState: () => invoke<MouseState>("mouse_get_state"),
   mouseLive: () => invoke<MouseLive>("mouse_live"),
+  mouseLiveLogoRgb: () => invoke<Rgb | null>("mouse_live_logo_rgb"),
   saveProfile: (number: number, settings: ProfileSettings) =>
     invoke<MouseState>("mouse_save_profile", { number, settings }),
   restoreFactory: (number: number) =>
@@ -1694,7 +1729,6 @@ export const api = {
   openLogFolder: () => invoke<void>("app_open_log_folder"),
   /** Puts text on the system clipboard (Linux: WebKitGTK refuses the browser's own, issue #40); fails elsewhere. */
   copyText: (text: string) => invoke<void>("app_copy_text", { text }),
-  openTestForm: (url: string) => invoke<void>("app_open_test_form", { url }),
   /** Opens the release notes of a version on GitHub. */
   openReleaseNotes: (version: string) => invoke<void>("app_open_release_notes", { version }),
   openSupportLink: (url: string) => invoke<void>("app_open_support_link", { url }),
@@ -1716,9 +1750,8 @@ export const api = {
   githubSignInWait: () => invoke<void>("github_sign_in_wait"),
   githubSignInCancel: () => invoke<void>("github_sign_in_cancel"),
   githubSignOut: () => invoke<void>("github_sign_out"),
-  githubCreateIssue: (title: string, body: string) => invoke<GithubIssue>("github_create_issue", { title, body }),
-  githubCreateComment: (issueNumber: number, body: string) =>
-    invoke<GithubIssue>("github_create_comment", { issueNumber, body }),
+  githubSubmitReport: (title: string, body: string) =>
+    invoke<GithubIssue>("github_submit_report", { title, body }),
   /** "device": where the code is typed; "applications": where the user revokes PeriHub's access. */
   githubOpen: (page: "device" | "applications") => invoke<void>("github_open", { page }),
   githubOpenIssue: (number: number) => invoke<void>("github_open_issue", { number }),

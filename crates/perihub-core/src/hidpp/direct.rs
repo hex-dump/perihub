@@ -161,6 +161,25 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: true,
         drive: true,
     },
+    // Issues #574 and #575 (Windows, PeriHub 0.19.0 test build): the G515 TKL on its USB cable, naming itself
+    // "G515 TKL" (firmware BL2 32.00.0006, U1 67.01.0008, HID++ 4.2 at index ff). Its 0x0003 device info lists
+    // receiver id 40b4 and USB id c358 (no Bluetooth id). Interface 0 holds the keyboard (0001/0006); interface 1
+    // mouse, system and consumer collections (0001/0002, 0001/0080, 000c/0001); interface 2 only HID++ (ff00/0001
+    // and ff00/0002), matching PRO X RAPID, G316 X 75 and G915 X, so no typing shares it (Linux descriptor not yet
+    // reported). The clean report in #575 confirms the exact same lighting features (0x8040 v0, 0x8071 v4, 0x8081 v0,
+    // 0x8101 v0), zone, effects and 95 keys as the G515 LS TKL behind its receiver (#253), with no 0x8010 G keys, so
+    // it gets the same experimental lighting in host mode (startup/shutdown effects and light timers are saved behind
+    // the No warranty box). Layout code 0x04 matched the owner's German ISO system.
+    DirectModel {
+        product_id: 0xC358,
+        name: "G515 TKL",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: true,
+    },
     // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
     // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it. The report of issue #476 (Windows) was
     // clean and answers the lighting features as the G915 X LS of issue #30 does behind its receiver, zone by zone, so
@@ -987,6 +1006,9 @@ mod tests {
         // Issue #253: the G515 LS TKL on its cable, on the G815's layout.
         let g515 = find(0xC355).unwrap();
         assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, true));
+        // Issues #574 and #575: Windows report shows G515 TKL HID++ (ff00) alone on interface 2, no typing.
+        let g515_tkl = find(0xC358).unwrap();
+        assert_eq!((g515_tkl.interface, g515_tkl.typing, g515_tkl.bluetooth, g515_tkl.drive), (2, false, false, true));
         // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
         let g915x = find(0xC359).unwrap();
         assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, true));
@@ -1041,9 +1063,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_g815_the_g515_ls_tkl_and_the_g915_x_are_driven_every_other_direct_device_is_only_read() {
+    fn only_the_g815_g515_and_g915_x_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815", "G515 LS TKL", "G515 LS TKL", "G915 X"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL", "G515 LS TKL", "G515 TKL", "G915 X"]);
         // Of the devices over Bluetooth, only the G515 (issue #504).
         let over_bluetooth: Vec<u16> = DIRECT.iter().filter(|m| m.drive && m.bluetooth).map(|m| m.product_id).collect();
         assert_eq!(over_bluetooth, [0xB390]);
@@ -1294,6 +1316,187 @@ mod tests {
         assert!(model.carries_typing(true, false));
         assert!(!model.carries_typing(false, false), "on Windows the HID++ collection has a path of its own");
         assert!(long_collection(0xFF43, 0x0202) && !hidpp_collection(0xFF47));
+    }
+
+    #[test]
+    fn g515_tkl_on_cable_opens_interface_2_with_issue_575_replies() {
+        let model = find(0xC358).expect("G515 TKL is registered");
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("G515 TKL", DirectKind::Keyboard, 2, false, false, true)
+        );
+        assert!(is_known_logitech(0xC358));
+
+        // Issue #575 Windows collections: interface 2 carries only ff00/0001 and ff00/0002 (no 0001/0006).
+        let reported = [
+            (0, 0x0001u16, 0x0006u16),
+            (1, 0x0001, 0x0002),
+            (1, 0x0001, 0x0080),
+            (1, 0x000C, 0x0001),
+            (2, 0xFF00, 0x0001),
+            (2, 0xFF00, 0x0002),
+        ];
+        let mut selected: Vec<(i32, u16, u16)> = reported
+            .into_iter()
+            .filter(|&(iface, page, _)| iface == model.interface && hidpp_collection(page))
+            .collect();
+        selected.sort_by_key(|&(_, page, usage)| try_order(page, usage));
+        assert_eq!(selected, [(2, 0xFF00, 0x0002), (2, 0xFF00, 0x0001)]);
+        assert!(!model.carries_typing(true, false));
+        assert!(model.carries_typing(true, true));
+
+        // Feature list and exact replies from issue #575.
+        const G515_TKL_FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            0x0020,
+            0x0011,
+            feature::RGB_EFFECTS,
+            feature::PER_KEY_LIGHTING_V2,
+            feature::CONTROL_LIST,
+            0x4523,
+            feature::KEYBOARD_LAYOUT,
+            feature::BRIGHTNESS_CONTROL,
+            feature::PROFILE_MANAGEMENT,
+            feature::FULL_KEY_CUSTOMIZATION,
+            feature::LOGI_MODIFIERS,
+            0x00C3,
+            0x00D0,
+        ];
+        let fake = FakeDevice::new(|request| {
+            if request[0] != REPORT_LONG || request[1] != WIRED_INDEX {
+                return Vec::new();
+            }
+            let (index, function, p0, p1, p2) =
+                (request[2] as usize, request[3] >> 4, request[4], request[5], request[6]);
+            let payload: Vec<u8> = match (G515_TKL_FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 2, p2],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([p0, p1]);
+                    vec![G515_TKL_FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![G515_TKL_FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let id = G515_TKL_FEATURES[p0 as usize];
+                    let ver = match id {
+                        feature::FEATURE_SET => 2,
+                        feature::DEVICE_INFO => 6,
+                        feature::DEVICE_NAME => 3,
+                        feature::RGB_EFFECTS => 4,
+                        0x4523 | feature::KEYBOARD_LAYOUT | feature::FULL_KEY_CUSTOMIZATION => 1,
+                        0x00D0 => 3,
+                        _ => 0,
+                    };
+                    let [high, low] = id.to_be_bytes();
+                    vec![high, low, 0, ver]
+                }
+                (Some(feature::DEVICE_INFO), 0) => {
+                    vec![0x03, 0x11, 0x22, 0x33, 0x44, 0x00, 0x0C, 0x40, 0xB4, 0xC3, 0x58, 0x00, 0x00, 0x00, 0x01, 0x00]
+                }
+                (Some(feature::DEVICE_INFO), 1) if p0 == 0 => vec![1, b'B', b'L', b'2', 0x32, 0x00, 0x00, 0x06],
+                (Some(feature::DEVICE_INFO), 1) if p0 == 1 => vec![0, b'U', b'1', 0x00, 0x67, 0x01, 0x00, 0x08],
+                (Some(feature::DEVICE_INFO), 1) => vec![8],
+                (Some(feature::DEVICE_NAME), 0) => vec![8],
+                (Some(feature::DEVICE_NAME), 1) => b"G515 TKL".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![0],
+                (Some(feature::BRIGHTNESS_CONTROL), 0) => vec![0x00, 0x64, 0x05, 0x03],
+                (Some(feature::RGB_EFFECTS), 0) => match (p0, p1, p2) {
+                    (0xFF, 0xFF, 0x00) => vec![0xFF, 0x00, 0x01, 0x00, 0x63, 0x00, 0x26, 0x06],
+                    (0x00, 0xFF, 0x00) => vec![0x00, 0x00, 0x00, 0x01, 0x06],
+                    (0x00, 0x00, 0x00) => vec![0x00],
+                    (0x00, 0x01, 0x00) => vec![0x00, 0x01, 0x00, 0x01],
+                    (0x00, 0x02, 0x00) => vec![0x00, 0x02, 0x00, 0x0A, 0xC0, 0x01, 0x1E, 0x0B],
+                    (0x00, 0x03, 0x00) => vec![0x00, 0x03, 0x00, 0x15, 0xC0, 0x05, 0x03, 0xE0],
+                    (0x00, 0x04, 0x00) => vec![0x00, 0x04, 0x00, 0x16, 0xDC, 0xE1, 0x00, 0x1E],
+                    (0x00, 0x05, 0x00) => vec![0x00, 0x05, 0x00, 0x17, 0x00, 0x00, 0x00, 0x32],
+                    _ => return Vec::new(),
+                },
+                (Some(feature::RGB_EFFECTS), 3) if p0 == 0 && p1 == 0 && p2 == 0x01 => {
+                    vec![0x00, 0x00, 0x01, 0x01, 0xFF, 0x00, 0x81, 0x80, 0xAA, 0xFF]
+                }
+                (Some(feature::RGB_EFFECTS), 3) if p0 == 0 && p1 == 0 && p2 == 0x40 => {
+                    vec![0x00, 0x00, 0x40, 0x01, 0xFF, 0x00, 0x81, 0x80, 0xAA, 0xFF]
+                }
+                (Some(feature::RGB_EFFECTS), 7) if p0 == 0 => vec![0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF],
+                (Some(feature::PER_KEY_LIGHTING_V2), 0) => match (p0, p1) {
+                    (0x00, 0x00) => {
+                        vec![
+                            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFE,
+                            0xFF,
+                        ]
+                    }
+                    (0x00, 0x01) => vec![0x00, 0x01],
+                    (0x00, 0x02) => vec![0x00, 0x02, 0x00, 0x00, 0x00, 0x40],
+                    _ => return Vec::new(),
+                },
+                (Some(feature::KEYBOARD_LAYOUT), 0) => vec![0x04],
+                (Some(feature::PROFILE_MANAGEMENT), 0) => {
+                    vec![0x01, 0x01, 0x00, 0x80, 0x05, 0x80, 0x7F, 0x7F, 0x07, 0x14, 0xFF, 0xFF, 0xFF, 0x20, 0x01, 0x07]
+                }
+                (Some(feature::PROFILE_MANAGEMENT), 6) if p0 == 0 => vec![0x01, 0x00, 0x01],
+                (Some(feature::CONTROL_LIST), 0) => vec![0x80],
+                (Some(feature::FULL_KEY_CUSTOMIZATION), 0) => vec![0x01, 0x00, 0x05, 0x80, 0x00, 0x00, 0x7F, 0x01],
+                (Some(feature::LOGI_MODIFIERS), 0) => vec![0x03, 0xFF, 0x03],
+                _ => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x07][..], &[0; 14]].concat(),
+                    ];
+                }
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff00, usage 0002", false, &mut answers).unwrap();
+        assert_eq!(index, 0xFF);
+        assert_eq!(answers, ["usage page ff00, usage 0002, index ff: HID++ 4.2"]);
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = !model.drive;
+        assert_eq!(device.name.as_deref(), Some("G515 TKL"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(0), "4.2"));
+        assert_eq!(device.firmware, ["BL2 32.00.0006", "U1 67.01.0008"]);
+        assert_eq!(device.device_info.as_deref(), Some("03 xx xx xx xx 00 0c 40 b4 c3 58 00 00 00 01 00"));
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(crate::logitech::lights_drivable(&device));
+        assert!(crate::logitech::light_memory_changeable(&device));
+        assert!(!crate::logitech::gkeys_usable(&device));
+
+        let lighting = device.lighting.as_ref().unwrap();
+        assert_eq!(lighting.keys.len(), 95);
+        assert_eq!(lighting.layout, Some(0x04));
+        let memory = crate::hidpp::light_memory::LightMemory::of(lighting.effects.as_ref().unwrap());
+        assert_eq!(memory.startup.as_ref().map(|s| s.enabled), Some(true));
+        assert_eq!(memory.shutdown.as_ref().map(|s| s.enabled), Some(true));
+        assert_eq!((memory.idle_s, memory.sleep_s), (Some(65535), Some(65535)));
+
+        let wave = crate::hidpp::host::ZoneLook {
+            zone: 0,
+            effect: crate::hidpp::host::effect::WAVE,
+            color: None,
+            period_ms: Some(5000),
+            direction: Some(1),
+        };
+        assert!(
+            crate::hidpp::host::check(&crate::hidpp::host::Look { zones: vec![wave], keys: Vec::new() }, lighting)
+                .is_ok()
+        );
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (idx, function) = (request[2] as usize, request[3] >> 4);
+            if idx > 0 {
+                assert!(
+                    is_read_call(G515_TKL_FEATURES[idx], function, &request[4..]),
+                    "{:04x} {function}",
+                    G515_TKL_FEATURES[idx]
+                );
+            }
+        }
     }
 
     #[test]

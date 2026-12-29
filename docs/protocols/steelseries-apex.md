@@ -9,8 +9,8 @@ Five SteelSeries keyboards that share the vendor HID collection on USB interface
   on the same vendor collection, with a 512-byte feature report and no OLED display.
 
 What PeriHub reads, and what it changes as an experimental feature, is listed under "What
-PeriHub does". The Apex 3 and Apex 3 TKL are other keyboards with another protocol (the 8-zone one,
-`crates/perihub-core/src/apex`), and are not described here.
+PeriHub does". The Apex 3 TKL uses the 8-zone protocol (`crates/perihub-core/src/apex`), and the full-size
+Apex 3 (`1038:161a`) uses a separate 10-zone protocol (`docs/protocols/steelseries-apex-3.md`); neither is described here.
 
 ## Sources, in PeriHub's own words
 

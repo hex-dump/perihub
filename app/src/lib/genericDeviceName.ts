@@ -9,6 +9,8 @@ const GENERIC_WORDS = new RegExp(
     [
       "sino\\s*wealth",
       "ite\\s+tech",
+      "rongyuan",
+      "by\\s*tech",
       "compx",
       "sonix",
       "telink",
@@ -68,5 +70,5 @@ export function isGenericDeviceName(name: string): boolean {
   s = s.replace(ITE_DEVICE, " ");
   s = s.replace(/[-_]+/g, " ");
   s = s.replace(GENERIC_WORDS, " ");
-  return !/[A-Za-z]/.test(s);
+  return !/\p{L}/u.test(s);
 }

@@ -1,6 +1,7 @@
 // "Record the official software" on the Send a report page: the steps the user goes through while
 // PeriHub records what the official software sends the device (docs/captures.md).
 
+import type { UsbRecordQuality, UsbRecordSummary } from "./api";
 import { t } from "./i18n/index.svelte";
 
 /** What official software can change, as the device request form lists it; each one ticked is a step. */
@@ -46,4 +47,27 @@ export function stepName(step: string, note: string): string {
   const short = step.split(":")[0].slice(0, MAX_STEP);
   const said = note.trim().slice(0, MAX_STEP);
   return said ? `${short} (${said})` : short;
+}
+
+/** Why a recording is Partial rather than Captured, distinguishing cut-short from non-truncated cases. */
+export type PartialReason = "truncated" | "read_only" | "failed_only" | "before_steps" | "review";
+
+export function partialReason(summary: UsbRecordSummary): PartialReason {
+  if (summary.truncated) return "truncated";
+  if (summary.useful_transfers === 0 && summary.read_only_transfers > 0) return "read_only";
+  if (summary.useful_transfers > 0 && summary.useful_ok_transfers === 0) return "failed_only";
+  if (summary.useful_ok_transfers > 0 && summary.steps.length > 0 && summary.useful_in_steps === 0) {
+    return "before_steps";
+  }
+  return "review";
+}
+
+/** Only a non-truncated "captured" recording is added to the request automatically. */
+export function autoIncludesRecording(summary: UsbRecordSummary | undefined): boolean {
+  return summary?.quality === "captured" && !summary.truncated;
+}
+
+/** Qualities where no useful setting traffic was seen: offer retry and diagnostic-only inclusion. */
+export function isDiagnosticQuality(quality: UsbRecordQuality): boolean {
+  return quality === "device_not_found" || quality === "empty" || quality === "enumeration_only";
 }

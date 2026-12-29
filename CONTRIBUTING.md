@@ -5,10 +5,9 @@ contributions are the ones that need a real device, which the maintainer does no
 
 ## Ways to help
 
-- **Test your device.** On its page in PeriHub, **Open test form** fills in a test report. A report
-  only reads the device, and one report moves the device up a level for everyone who has it.
-- **Ask for a device.** A [device request](https://github.com/hex-dump/perihub/issues/new?template=device_request.yml)
-  with the model, the USB ID, and everything the official software can change on it, not only what you use.
+- **Test a device or request a new one.** Use [Test my device or Send a report](README.md#help-test-your-device).
+  Review the details and sign in with GitHub to submit. PeriHub looks for a matching device issue
+  before creating one. Another owner's report can help verify an existing request.
 - **Ideas and suggestions.** Share them in [Discussions → Ideas](https://github.com/hex-dump/perihub/discussions/categories/ideas),
   where others can vote and add to them. Questions go in [Q&A](https://github.com/hex-dump/perihub/discussions/categories/q-a).
 - **Bugs.** A [bug report](https://github.com/hex-dump/perihub/issues/new?template=bug_report.yml) with your system,
@@ -41,6 +40,43 @@ contributions are the ones that need a real device, which the maintainer does no
 - **Dependencies** must have one of the licenses in `deny.toml`: CI checks every one.
 
 ## New devices
+
+### Review incoming reports
+
+From a current checkout with GitHub CLI signed in, run:
+
+```sh
+python3 -I tools/device_intake.py
+python3 -I tools/device_intake.py --issue 490
+```
+
+The digest includes requests and test reports. Add `--json` for structured output.
+Check the linked PRs and earlier reports before asking the owner for anything.
+A matching HID layout can help you compare protocol documentation across models.
+It does not prove that the devices accept the same commands. Verify the model,
+firmware, connection and interface separately, especially for shared receivers.
+Reports in comments can guide a review. Only the original request can drive generation.
+
+### Prepare a patch for review
+
+For a candidate with a documented generator or a full match to an existing
+read-only driver, replace `N` with the open request number. Use a clean branch
+based on the current `origin/main` and choose a new output file.
+
+```sh
+python3 -I tools/prepare_device.py N --patch device-N.patch
+git apply --stat device-N.patch
+git apply --check device-N.patch
+```
+
+The command checks GitHub again for conflicts, builds in a temporary worktree
+and runs the generator's checks. It leaves the patch for local review. Nothing
+is pushed or posted. Inspect the driver entry, read-only restrictions, generated
+catalogue and changelog before applying it. If a PR or test branch already exists,
+review that work first. If identification is uncertain, check the evidence below.
+
+The original `python3 tools/device_queue.py --include-tests` view is still available.
+Its printed `gh workflow run` commands start a public build when executed.
 
 The same rules hold for mice and keyboards, and for the maintainer's own additions, from now on:
 

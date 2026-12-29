@@ -31,6 +31,7 @@ use crate::hidpp::buttons::{self, ButtonAction, ButtonRule, Buttons, Effect};
 use crate::hidpp::controls::{self, ControlChange, ControlsWanted, MouseControls};
 use crate::hidpp::gkeys::{GKeySettings, GKeys, GKeysInfo, GKeysStatus, KeyboardMemory};
 use crate::hidpp::host::{self, Host, HostStatus, Look, ModeFeature};
+use crate::hidpp::keyboard_state::{BACKLIGHT_V4, BacklightSet};
 use crate::hidpp::light_memory::{self, LightMemory};
 use crate::hidpp::lighting::{Lighting, LightingNow};
 use crate::hidpp::receiver::UnsupportedDevice;
@@ -333,8 +334,8 @@ pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
         && controls::any(&features)
 }
 
-/// An office keyboard (kind 0) with an Fn key swap: the one setting of [`crate::hidpp::controls`] PeriHub changes on a
-/// keyboard, whatever else it lists (an MX Keys has reprogrammable keys, a K400 has 0x2120 for its touchpad). Not one
+/// An office keyboard (kind 0) with an Fn key swap: with a version 4 backlight ([`read_controls`]), the one setting of
+/// [`crate::hidpp::controls`] PeriHub changes on a keyboard, whatever else it lists (an MX Keys has reprogrammable keys, a K400 has 0x2120 for its touchpad). Not one
 /// whose G keys PeriHub gets, which has only host mode's calls.
 fn fn_keys_only(device: &UnsupportedDevice) -> bool {
     device.kind == Some(0)
@@ -343,6 +344,19 @@ fn fn_keys_only(device: &UnsupportedDevice) -> bool {
             .features
             .iter()
             .any(|f| matches!(f.id, feature::FN_INVERSION | feature::NEW_FN_INVERSION | feature::K375S_FN_INVERSION))
+}
+
+/// Everything [`MouseControls`] holds, and the backlight of a keyboard whose version PeriHub can change.
+fn read_controls(dev: &mut HidppDevice, device: &UnsupportedDevice) -> Result<MouseControls> {
+    let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
+    let mut read = MouseControls::read(dev, &features)?;
+    if controls_changeable(device)
+        && fn_keys_only(device)
+        && device.features.iter().any(|f| f.id == feature::BACKLIGHT2 && f.version == BACKLIGHT_V4)
+    {
+        read.read_backlight(dev)?;
+    }
+    Ok(read)
 }
 
 /// Why nothing of [`controls_changeable`] is changed now: something PeriHub would have to put back could not be read. A
@@ -433,7 +447,7 @@ impl LogitechTask {
         dev.set_label(device.label());
         let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
         let read_controls = if controls::any(&features) {
-            match MouseControls::read(&mut dev, &features) {
+            match read_controls(&mut dev, &device) {
                 Ok(read) => Some(read),
                 Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
                 Err(e) => {
@@ -1142,9 +1156,11 @@ impl LogitechTask {
             hires_scrolling: originals.hires_scrolling.filter(|_| now.hires_scrolling.is_some()),
             remaps: originals.remaps.into_iter().filter(|r| now.controls.iter().any(|c| c.cid == r.control)).collect(),
             fn_media_first: wanted.fn_original.filter(|_| now.fn_swap.is_some()),
+            backlight: wanted.backlight_original.filter(|_| now.backlight.is_some()),
             ..ControlsWanted::default()
         };
-        let nothing_to_set = ControlsWanted { fn_original: None, ..wanted.clone() } == ControlsWanted::default();
+        let nothing_to_set = ControlsWanted { fn_original: None, backlight_original: None, ..wanted.clone() }
+            == ControlsWanted::default();
         if crate::writes::read_only() || nothing_to_set {
             return Ok(());
         }
@@ -1165,10 +1181,9 @@ impl LogitechTask {
 
     /// Reads the wheels and buttons again after a change: all of them, or only the wheels.
     fn reread_controls(&mut self, all: bool) -> Result<()> {
-        let features: Vec<u16> = self.device.features.iter().map(|f| f.id).collect();
         let result = match self.controls.as_mut() {
             Some(now) if !all => now.refresh_wheels(&mut self.dev),
-            _ => MouseControls::read(&mut self.dev, &features).map(|read| self.controls = Some(read)),
+            _ => read_controls(&mut self.dev, &self.device).map(|read| self.controls = Some(read)),
         };
         match result {
             Err(e @ (Error::Hid(_) | Error::Unreachable)) => Err(e),
@@ -1186,8 +1201,10 @@ impl LogitechTask {
         if !controls_changeable(&self.device) {
             return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
         }
-        if fn_keys_only(&self.device) && !matches!(change, ControlChange::FnSwap { .. }) {
-            return Err(Error::Invalid("PeriHub changes only the Fn keys of this keyboard".into()));
+        if fn_keys_only(&self.device)
+            && !matches!(change, ControlChange::FnSwap { .. } | ControlChange::Backlight { .. })
+        {
+            return Err(Error::Invalid("PeriHub changes only the Fn keys and backlight of this keyboard".into()));
         }
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
         crate::writes::refuse_if_read_only()?;
@@ -1226,6 +1243,10 @@ impl LogitechTask {
                 let own = own.fn_media_first.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?;
                 self.restore.fn_media_first = Some(self.wanted_controls.fn_original.unwrap_or(own))
             }
+            ControlChange::Backlight { .. } => {
+                let own = own.backlight.ok_or(Error::FeatureMissing(feature::BACKLIGHT2))?;
+                self.restore.backlight = Some(self.wanted_controls.backlight_original.unwrap_or(own))
+            }
         }
         let result = match change {
             ControlChange::SmartShift { free_spin, threshold } => {
@@ -1249,8 +1270,13 @@ impl LogitechTask {
                 let f = now.fn_swap.ok_or(Error::FeatureMissing(feature::FN_INVERSION))?;
                 controls::set_fn_swap(&mut self.dev, &f, media_first)
             }
+            ControlChange::Backlight { on, level } => {
+                let b = now.backlight.ok_or(Error::FeatureMissing(feature::BACKLIGHT2))?;
+                controls::set_backlight(&mut self.dev, &b, BacklightSet { on, level })
+            }
         };
         if let Err(e) = result {
+            log::warn!("{}: {change:?} failed: {e}", self.device.label());
             self.controls_error = Some(e.to_string());
             return Err(e);
         }
@@ -1263,6 +1289,11 @@ impl LogitechTask {
             if now.fn_swap.is_some_and(|f| f.kept_by_keyboard()) {
                 self.wanted_controls.fn_media_first = None;
             }
+        }
+        if matches!(change, ControlChange::Backlight { .. }) {
+            // Set once: the keyboard has backlight keys of its own.
+            self.wanted_controls.backlight = None;
+            self.wanted_controls.backlight_original = self.restore.backlight;
         }
         self.reread_controls(matches!(change, ControlChange::Remap { .. }))?;
         Ok((self.device.settings_key(), self.wanted_controls.clone()))
@@ -2305,6 +2336,115 @@ mod tests {
         assert!(!task.live().unwrap().controls_changeable);
         assert!(task.set_control(ControlChange::FnSwap { media_first: false }).is_err());
         assert_eq!(keyboard.lock().unwrap().fn_hosts, [1, 0, 0]);
+    }
+
+    /// The Alto Keys K98M of issue #583, simulated, with version `version` of its backlight.
+    fn open_k98m(sim: &Arc<Mutex<SimMouse>>, version: u8, saved: ControlsWanted) -> LogitechTask {
+        let task = open_office(sim, 0, saved.clone());
+        let mut device = task.device.clone();
+        drop(task);
+        device.features.iter_mut().find(|f| f.id == 0x1982).unwrap().version = version;
+        let state = sim.clone();
+        let fake = FakeDevice::new(move |request| vec![state.lock().unwrap().answer(request).unwrap()]);
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        LogitechTask::open_with_controls(dev, device, None, saved, LightsMemory::default(), KeysLink::default())
+            .unwrap()
+    }
+
+    const K98M: &[u16] = &[0x0000, 0x0001, 0x1004, 0x1814, 0x1982, 0x40A3];
+
+    #[test]
+    fn the_version_4_backlight_is_set_with_the_keyboards_own_delays_and_put_back() {
+        let sim = office_sim(K98M);
+        let mut task = open_k98m(&sim, 4, ControlsWanted::default());
+        assert!(sim.lock().unwrap().sent.is_empty(), "opening only reads");
+        let (_, saved) = task.set_control(ControlChange::Backlight { on: true, level: 6 }).unwrap();
+        let sent = sim.lock().unwrap().sent[0][2..].to_vec();
+        assert_eq!((sent[0], sent[1] >> 4), (4, 1));
+        assert_eq!(sent[2..], [1, 0x25, 0xFF, 6, 3, 0, 6, 0, 0x3C, 0, 6, 0, 0, 0, 0, 0]);
+        let live = task.live().unwrap();
+        assert_eq!(live.controls.unwrap().backlight.unwrap().level, 6);
+        assert!(live.restore_available);
+        // Kept only to put it back: nothing is sent at the next connection, also after the keyboard's own keys.
+        let own = Some(BacklightSet { on: true, level: 3 });
+        assert_eq!((saved.backlight, saved.backlight_original), (None, own));
+        drop(task);
+        let saved: ControlsWanted = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+        sim.lock().unwrap().sent.clear();
+        let mut task = open_k98m(&sim, 4, saved);
+        assert!(sim.lock().unwrap().sent.is_empty());
+        // Off: the level may read 0.
+        let (_, saved) = task.set_control(ControlChange::Backlight { on: false, level: 6 }).unwrap();
+        assert_eq!(saved.backlight_original, own);
+        assert!(!task.live().unwrap().controls.unwrap().backlight.unwrap().on);
+        assert!(task.reset_controls().unwrap().1.is_empty());
+        assert_eq!(sim.lock().unwrap().backlight, crate::hidpp::controls::tests::K98M_BACKLIGHT);
+        assert!(task.kept_controls().is_empty());
+    }
+
+    #[test]
+    fn a_backlight_turned_on_gets_its_level_once_it_is_on() {
+        // The K98M of issue #583, turned on from off, took level 4 instead of the 7 sent.
+        let sim = office_sim(K98M);
+        let mut task = open_k98m(&sim, 4, ControlsWanted::default());
+        task.set_control(ControlChange::Backlight { on: false, level: 7 }).unwrap();
+        sim.lock().unwrap().sent.clear();
+        task.set_control(ControlChange::Backlight { on: true, level: 7 }).unwrap();
+        let sent: Vec<_> = sim.lock().unwrap().sent.iter().map(|s| s[4..].to_vec()).collect();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0], sent[1]);
+        assert_eq!(sim.lock().unwrap().backlight[5], 7);
+        // While it is on, and at the level it takes by itself, once is enough.
+        sim.lock().unwrap().sent.clear();
+        task.set_control(ControlChange::Backlight { on: true, level: 2 }).unwrap();
+        assert_eq!(sim.lock().unwrap().sent.len(), 1);
+        task.set_control(ControlChange::Backlight { on: false, level: 2 }).unwrap();
+        sim.lock().unwrap().sent.clear();
+        task.set_control(ControlChange::Backlight { on: true, level: 4 }).unwrap();
+        assert_eq!(sim.lock().unwrap().sent.len(), 1);
+    }
+
+    #[test]
+    fn a_backlight_that_refuses_or_changes_something_else_says_so_and_gets_nothing_more() {
+        let sim = office_sim(K98M);
+        let mut task = open_k98m(&sim, 4, ControlsWanted::default());
+        assert!(task.set_control(ControlChange::Backlight { on: true, level: 8 }).is_err());
+        assert!(sim.lock().unwrap().sent.is_empty(), "a level it does not have");
+        sim.lock().unwrap().backlight_refuses = true;
+        assert!(task.set_control(ControlChange::Backlight { on: true, level: 5 }).is_err());
+        assert_eq!(sim.lock().unwrap().sent.len(), 1);
+        assert_eq!(sim.lock().unwrap().backlight, crate::hidpp::controls::tests::K98M_BACKLIGHT);
+        sim.lock().unwrap().backlight_refuses = false;
+        sim.lock().unwrap().backlight_one_delay = true;
+        let error = task.set_control(ControlChange::Backlight { on: true, level: 5 }).unwrap_err().to_string();
+        assert!(error.contains("read-back differs"), "{error}");
+        assert!(task.live().unwrap().restore_available);
+    }
+
+    #[test]
+    fn a_backlight_of_another_version_or_answer_is_never_changed() {
+        let refused = |sim: &Arc<Mutex<SimMouse>>, version: u8| {
+            let mut task = open_k98m(sim, version, ControlsWanted::default());
+            assert_eq!(task.live().unwrap().controls.unwrap().backlight, None);
+            assert!(task.set_control(ControlChange::Backlight { on: false, level: 0 }).is_err());
+            // Its Fn keys can still be set.
+            assert!(task.live().unwrap().controls_changeable);
+            assert!(sim.lock().unwrap().sent.is_empty());
+        };
+        for version in [0, 3, 5] {
+            refused(&office_sim(K98M), version);
+        }
+        // Another enabled byte, a mode, a mode offered, a level past the last one.
+        for (at, value) in [(0, 2), (1, 0x2D), (2, 0x4D), (5, 8)] {
+            let sim = office_sim(K98M);
+            sim.lock().unwrap().backlight[at] = value;
+            refused(&sim, 4);
+        }
+        let sim = office_sim(K98M);
+        let mut task = open_k98m(&sim, 4, ControlsWanted::default());
+        let _read_only = crate::writes::test::read_only_mode();
+        assert!(task.set_control(ControlChange::Backlight { on: false, level: 0 }).is_err());
+        assert!(sim.lock().unwrap().sent.is_empty());
     }
 
     /// The app in focus for [`a_button_for_one_app_is_taken_only_while_it_is_in_focus`].

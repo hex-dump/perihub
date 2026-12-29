@@ -1,9 +1,9 @@
 # What a device request carries
 
 The **Send a report** page of the app (shown in the sidebar when no supported device is connected, and
-linked from Settings → Devices) lists the USB and Bluetooth devices PeriHub does not know and opens a
-device request on GitHub with what it can read of the one you pick. **Copy report** copies the same text
-whole. This page says what is in it and why none of it is risky. The code is in
+linked from Settings → Devices) lists the USB and Bluetooth devices PeriHub does not know and prepares a
+device request with what it can read of the one you pick. **Copy report** copies the same text
+whole. Review the contents before posting publicly. The code is in
 `crates/perihub-core/src/report_devices.rs` (the list), `hid_descriptor.rs` (the descriptor summary) and
 `feature_reports.rs` (the feature reports); the text is built in `app/src/lib/testReport.ts`.
 
@@ -31,9 +31,12 @@ whole. This page says what is in it and why none of it is risky. The code is in
   block of a test report, and holds nothing the text above does not say. Sent with **Send to GitHub**, it is taken out of
   the details and put after the whole issue.
 
-A link longer than about 8000 characters is not opened by GitHub, so the app trims it in this order:
-the USB recording (the biggest part, cut short and then left out), then the raw descriptors, then the
-feature reports (the section stays, saying it was left out), then the end of the details. The text says so, and **Copy report** always has everything.
+## Sending the report
+
+**Send to GitHub** requires a [GitHub sign-in](github-app.md). The app sends the report directly
+as an issue or comment. It does not shorten the recording to fit a browser link. If the complete
+issue body exceeds 65,536 characters, keep a local copy and try a shorter capture of one setting.
+Copying or saving locally never posts the report.
 
 ## Which devices can be requested
 
