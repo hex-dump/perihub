@@ -88,6 +88,7 @@
 </script>
 
 <script lang="ts">
+  import { G502_HERO } from "../lib/keys";
   import { HEIGHT, place, STUB, WIDTH, type Point, type Spot } from "../lib/mouseLabels";
   import type { MouseLights } from "../lib/mouseLights";
 
@@ -112,8 +113,16 @@
   let { productId, model, count = 0, side = false, lights, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
 
   let art = $state("");
+  const canAnimateCycle = $derived(productId === G502_HERO);
+  const logoCycle = $derived(canAnimateCycle ? lights?.cycle?.logo : undefined);
+  const mainCycle = $derived(canAnimateCycle ? lights?.cycle?.main : undefined);
+  const syncedCycle = $derived(Boolean(logoCycle && mainCycle && logoCycle.periodMs === mainCycle.periodMs));
   /** The logo and the lights once more, above the shading of the shell: a light has no shadow on it. */
-  const glow = $derived(lights?.logo || lights?.main ? (art.match(/<path class="m-(logo|light)[^>]*>/g) ?? []).join("") : "");
+  const glow = $derived(
+    lights?.logo || lights?.main || logoCycle || mainCycle
+      ? (art.match(/<path class="m-(logo|light)[^>]*>/g) ?? []).join("")
+      : "",
+  );
   let host = $state<SVGGElement>();
   let fit = $state("");
   const width = $derived((WIDTH * height) / HEIGHT);
@@ -197,7 +206,16 @@
     </linearGradient>
   </defs>
   <g class="lit"><g class="art" bind:this={host} transform={fit}>{@html art}</g></g>
-  {#if glow}<g class="glow"><g transform={fit}>{@html glow}</g></g>{/if}
+  {#if glow}
+    <g
+      class={["glow", { "cycle-sync": syncedCycle, "cycle-logo": Boolean(logoCycle) && !syncedCycle, "cycle-main": Boolean(mainCycle) && !syncedCycle }]}
+      style:--cycle-period={syncedCycle ? `${logoCycle!.periodMs}ms` : undefined}
+      style:--logo-cycle-period={logoCycle && !syncedCycle ? `${logoCycle.periodMs}ms` : undefined}
+      style:--main-cycle-period={mainCycle && !syncedCycle ? `${mainCycle.periodMs}ms` : undefined}
+      style:--logo-cycle-opacity={logoCycle ? String(logoCycle.opacity) : undefined}
+      style:--main-cycle-opacity={mainCycle ? String(mainCycle.opacity) : undefined}
+    ><g transform={fit}>{@html glow}</g></g>
+  {/if}
   {#each [...spots].sort((a, b) => Number(a.button === selected) - Number(b.button === selected)) as s (s.button)}
     {#if s.at}
       <g class="lead" class:on={s.button === selected} class:over={s.button === hovered}>
@@ -233,6 +251,34 @@
   .glow :global(.m-logo) { fill: var(--logo, none); }
   .glow :global(.m-logo.line) { fill: none; stroke: var(--logo, none); stroke-width: 4.4; stroke-linecap: round; }
   .glow :global(.m-light) { fill: none; stroke: var(--light, none); stroke-width: 4; stroke-linecap: round; }
+  .glow.cycle-sync { animation: mouse-rgb-cycle var(--cycle-period) linear infinite; }
+  .glow.cycle-sync :global(.m-logo) { fill: currentColor; opacity: var(--logo-cycle-opacity, 1); }
+  .glow.cycle-sync :global(.m-logo.line) { fill: none; stroke: currentColor; opacity: var(--logo-cycle-opacity, 1); }
+  .glow.cycle-sync :global(.m-light) { fill: none; stroke: currentColor; opacity: var(--main-cycle-opacity, 1); }
+  .glow.cycle-logo :global(.m-logo) { fill: currentColor; opacity: var(--logo-cycle-opacity, 1); animation: mouse-rgb-cycle var(--logo-cycle-period) linear infinite; }
+  .glow.cycle-logo :global(.m-logo.line) { fill: none; stroke: currentColor; opacity: var(--logo-cycle-opacity, 1); animation: mouse-rgb-cycle var(--logo-cycle-period) linear infinite; }
+  .glow.cycle-main :global(.m-light) { fill: none; stroke: currentColor; opacity: var(--main-cycle-opacity, 1); animation: mouse-rgb-cycle var(--main-cycle-period) linear infinite; }
+  @keyframes mouse-rgb-cycle {
+    0% { color: #ff0000; }
+    16.6667% { color: #ffff00; }
+    33.3333% { color: #00ff00; }
+    50% { color: #00ffff; }
+    66.6667% { color: #0000ff; }
+    83.3333% { color: #ff00ff; }
+    100% { color: #ff0000; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .glow.cycle-sync,
+    .glow.cycle-logo :global(.m-logo),
+    .glow.cycle-logo :global(.m-logo.line),
+    .glow.cycle-main :global(.m-light) { animation: none; }
+    .glow.cycle-sync :global(.m-logo),
+    .glow.cycle-logo :global(.m-logo) { fill: var(--logo, url(#mouse-cycle)); }
+    .glow.cycle-sync :global(.m-logo.line),
+    .glow.cycle-logo :global(.m-logo.line) { stroke: var(--logo, url(#mouse-cycle)); }
+    .glow.cycle-sync :global(.m-light),
+    .glow.cycle-main :global(.m-light) { stroke: var(--light, url(#mouse-cycle)); }
+  }
   .art :global(.m-seam), .art :global(.m-ridges), .art :global(.m-dots) { fill: none; pointer-events: none; }
   .art :global(.m-ridges) { stroke-width: 1.4; opacity: .55; }
   .art :global(.m-dots) { stroke-width: 4; stroke-linecap: round; }
