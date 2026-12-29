@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Fixed
+- **Logitech keyboards: light off timer in host mode now updates after saving or undoing timers** ([#575](https://github.com/hex-dump/perihub/issues/575)): when PeriHub was already driving a keyboard's lights and new `0x8071` light timers were saved (or undone), `Host` kept the `sleep_s` value read when host mode started (for example `0xffff` / never on the G515 TKL), so dimming worked from the keyboard's idle notice while PeriHub never turned the lights off. Not yet re-tested on real hardware; the G515 TKL's own device-mode timer behavior remains under investigation pending a test with both timers set and/or a G HUB capture.
+
 ## 0.20.0 — 2026-12-29
 
 PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now syncs its active colour-cycle drawing to live HID++ LED readings and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB and the Logitech Alto Keys K98M backlight over Bolt, adds read-only identification for the Corsair SCIMITAR PRO RGB, confirms the Corsair K70 RGB MK.2 as supported, and fixes clicking keys on the SteelSeries Apex 3 TKL in German as well as Logitech receiver checkbox state.
