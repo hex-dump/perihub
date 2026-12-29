@@ -14,6 +14,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - **The mouse page shows the mouse itself**: the Logitech mice with onboard profiles have their own drawing, with what each button does beside it. Click a button on the drawing or its label to change it. Most of them also have a view from their side for the thumb buttons, and the logo and the lights show the colour of the profile. The main Razer and SteelSeries mice are drawn beside their settings.
 
 ### Fixed
+- **Keyboard page**: clicking a key on the SteelSeries Apex 3 TKL in German no longer fails with `each_key_duplicate` ([#597](https://github.com/hex-dump/perihub/issues/597)). Both key-group lists now key on their internal ids instead of translated labels, and German now labels the modifier group `Modifikatoren` instead of duplicating `Sondertasten`.
 - The Sniper, Forward, DPI, profile and tilt buttons of the G502 X LIGHTSPEED have the right names: it keeps its buttons in another order than the G502 HERO.
 
 ## 0.19.0 — 2026-12-27

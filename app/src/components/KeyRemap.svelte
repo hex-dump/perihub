@@ -41,6 +41,7 @@
   const GROUPS: [KeyAction["type"], MessageKey][] = [["key", "devices.remap.keys"], ["modifier", "devices.remap.modifiers"], ["media", "devices.remap.media"]];
   const groups = $derived(
     GROUPS.map(([type, label]) => ({
+      type,
       label: t(label),
       actions: limits.actions.filter((a) => a.type === type && !(a.type === "key" && a.usage === 0)),
     })),
@@ -94,7 +95,7 @@
         {/if}
         <option value={JSON.stringify(limits.factory[selected])}>{t("devices.remap.asFirstRead", { name: keyActionLabel(limits.factory[selected]!) })}</option>
         <option value={JSON.stringify(disabledKey)}>{t("devices.remap.nothing")}</option>
-        {#each groups as group (group.label)}
+        {#each groups as group (group.type)}
           <optgroup label={group.label}>
             {#each group.actions as action (JSON.stringify(action))}
               <option value={JSON.stringify(action)}>{keyActionLabel(action)}</option>
