@@ -448,11 +448,17 @@ pub struct Host {
     logo_sent: Option<Rgb>,
 }
 
+/// How long the lights stay dimmed before PeriHub turns them off: `0xFFFF` means never, and a
+/// keyboard that reports no timer uses [`DEFAULT_SLEEP_S`].
+fn sleep_after_of(sleep_s: Option<u16>) -> Option<Duration> {
+    let sleep_s = sleep_s.unwrap_or(DEFAULT_SLEEP_S);
+    (sleep_s != 0xFFFF).then(|| Duration::from_secs(sleep_s as u64))
+}
+
 impl Host {
     /// Takes the lights over and shows `look`. If anything fails the keyboard gets them back.
     pub fn take(dev: &mut HidppDevice, lighting: &Lighting, look: Look, mode: ModeFeature) -> Result<Self> {
         check(&look, lighting)?;
-        let sleep_s = lighting.effects.as_ref().and_then(|e| e.sleep_s).unwrap_or(DEFAULT_SLEEP_S);
         let mut host = Self {
             look,
             mode,
@@ -468,8 +474,7 @@ impl Host {
             needs_paint: false,
             shown_at: Instant::now(),
             logo_sent: None,
-            // 0xFFFF: never.
-            sleep_after: (sleep_s != 0xFFFF).then(|| Duration::from_secs(sleep_s as u64)),
+            sleep_after: sleep_after_of(lighting.effects.as_ref().and_then(|e| e.sleep_s)),
         };
         // Notices from before are not about this session.
         dev.events(0)?;
@@ -652,6 +657,12 @@ impl Host {
         Ok(())
     }
 
+    /// Updates how long the lights stay dimmed before PeriHub turns them off (0x8071 function 7),
+    /// after the user saves or undoes the keyboard's light timers while host mode is active.
+    pub fn set_sleep_after(&mut self, sleep_s: Option<u16>) {
+        self.sleep_after = sleep_after_of(sleep_s);
+    }
+
     /// Turns the lights off once the keyboard has been idle long enough (the keyboard does not say
     /// so itself while PeriHub drives it).
     pub fn on_timer(&mut self, dev: &mut HidppDevice) -> Result<()> {
@@ -661,6 +672,7 @@ impl Host {
         {
             send(dev, feature::RGB_EFFECTS, 8, &POWER_OFF)?;
             self.status.power = Power::Off;
+            log::info!("logitech host mode: lights turned off after {} s dimmed", after.as_secs());
         }
         Ok(())
     }
@@ -1299,6 +1311,37 @@ pub(crate) mod tests {
         assert_eq!(sent[1], (feature::RGB_EFFECTS, 5, vec![1, 3, 6]));
         assert_eq!(sent[2].2[..6], [0, 1, 0xFF, 0, 0, 2], "full colours again");
         assert_eq!((host.status().power, host.status().active_events), (Power::Full, 1));
+    }
+
+    #[test]
+    fn updating_sleep_after_in_host_mode_enables_and_disables_the_off_timer() {
+        let (mut dev, state, pending) = keyboard();
+        let mut lighting = g915x();
+        lighting.effects.as_mut().unwrap().sleep_s = Some(0xFFFF);
+        let mut host = Host::take(&mut dev, &lighting, look(), PM).unwrap();
+        pending.lock().unwrap().push_back(idle_event(false));
+        let events = dev.events(0).unwrap();
+        host.on_events(&mut dev, &lighting, &events).unwrap();
+        calls(&state);
+
+        // Started with "never" (0xFFFF): stays dimmed even after a long time.
+        host.idle_for(Duration::from_secs(600));
+        host.on_timer(&mut dev).unwrap();
+        assert!(calls(&state).is_empty());
+        assert_eq!(host.status().power, Power::Dimmed);
+
+        // Set back to "never" after changing to 30 s: still stays dimmed.
+        host.set_sleep_after(Some(30));
+        host.set_sleep_after(Some(0xFFFF));
+        host.on_timer(&mut dev).unwrap();
+        assert!(calls(&state).is_empty());
+
+        // Updated to 30 s: turns off immediately once 30 s dimmed have elapsed.
+        host.set_sleep_after(Some(30));
+        host.idle_for(Duration::from_secs(30));
+        host.on_timer(&mut dev).unwrap();
+        assert_eq!(calls(&state), [(feature::RGB_EFFECTS, 8, vec![1, 3])]);
+        assert_eq!(host.status().power, Power::Off);
     }
 
     #[test]

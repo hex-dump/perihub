@@ -336,7 +336,9 @@ offered, and the connection refuses anything but reads. The test report has ever
   [issue #575](https://github.com/hex-dump/perihub/issues/575)): 🧪 experimental. A clean Windows report confirmed its
   name, firmware and brightness, and its `0x8040`, `0x8071` and `0x8081` replies (1 zone, 6 effects, 95 keys, no G keys)
   match the G515 LS TKL behind its receiver (#253). PeriHub drives its lights in host mode and offers saving the
-  startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet. In the
+  startup/shutdown effects and light timers behind the **No warranty** box. With PeriHub 0.20.0 on Windows 10 (#575),
+  effects, per-key colours, brightness and saved startup/shutdown effects worked; turning the lights off after the dim
+  timeout in host mode and the keyboard's own timer behavior remain open until re-tested. In the
   Windows collection list, interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`), with no typing (no Linux
   descriptor report yet). See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
   [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).

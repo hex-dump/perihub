@@ -293,7 +293,24 @@ differs: its startup effect is on (`00 00 01 01 ff 00 81 80 aa ff`, shutdown als
 timers are both `0xffff` (`00 00 00 ff ff ff ff`, never dim or turn off), and `4540` answers `04` (German ISO, matching
 the owner's Windows system layout `04070407`). In the Windows collection list, interface 2 holds only `ff00/0001` and
 `ff00/0002` (no Linux descriptor report yet). PeriHub drives its lights in host mode as on the G515 LS TKL and saves
-startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet.
+startup/shutdown effects and light timers behind the **No warranty** box.
+
+With PeriHub 0.20.0 on Windows 10 (issue #575), the tester confirmed that all lighting effects, per-key colours (95 keys
+in 6 colours), brightness, and saved startup and shutdown effects work, while reporting two issues with the light timers
+(the keyboard starts with `8071 7 (00): 00 00 00 ff ff ff ff`, both timers `0xffff` = never):
+
+- **Host mode (PeriHub driving the lights):** saving a dim timeout worked, while turning the lights off after the
+  configured timeout did not. In PeriHub, `Host::take` cached `sleep_s` once when host mode started, so saving new
+  timers while host mode was already active left `sleep_after` as `None` (from `0xffff`). `LogitechTask::apply_light_memory`
+  now calls `Host::set_sleep_after` on saves and undos. Whether `0x8071` function 8 `01 03 00` turns the wired G515 TKL's
+  lights off once `sleep_after` is active still needs confirmation on real hardware.
+- **Device mode (the keyboard driving its own lights):** the tester reported that setting a time under *Dim after* turned
+  the lights off immediately with no dimming, while setting a time directly under *Then turn off after* dimmed the
+  keyboard first and then slowly faded the lights out. PeriHub writes `0x8071` function 7 per the specification
+  (bytes 3–4 `rgbNoActTimeoutToPSave`, bytes 5–6 `rgbNoActTimeoutToOff`, `0xffff` = never), matching Solaar, `logirgb`,
+  `logi-ghub-linux` and the issue #30 G HUB captures. Because this wired firmware (`BL2 32.00.0006, U1 67.01.0008`,
+  `nvCapabilities 0x0063` with `0x0020` ramp-down to off and without `0x0010` active dimming) has no G HUB USB capture
+  or test with both timers set to finite values yet, PeriHub does not swap or alter those bytes.
 
 ## Saving what a keyboard keeps (experimental)
 
