@@ -18,7 +18,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notify import MAINTAINER, bot, when  # noqa: E402
-from triage import fields, find, knows, next_steps, primary_id, receiver_ids, request_ids  # noqa: E402
+from triage import (  # noqa: E402
+    app_report,
+    fields,
+    find,
+    from_block,
+    knows,
+    next_steps,
+    primary_id,
+    read_block,
+    receiver_ids,
+    request_ids,
+    without_block,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "hex-dump/perihub"
@@ -109,9 +121,15 @@ def matches(device: dict, issue: dict) -> bool:
 
 
 def asked_ids(issue: dict) -> list[str]:
-    """The ids a request gives, PeriHub's own report first (tools/triage.py request_ids)."""
-    answers = fields(issue.get("body") or "")
-    reported, typed = request_ids(answers, answers.get("What PeriHub saw", ""))
+    """The ids a request gives, PeriHub's own report first (tools/triage.py request_ids): reads the issue form,
+    the embedded perihub:report block, and direct in-app reports without ### headings."""
+    body = issue.get("body") or ""
+    stripped = without_block(body)
+    block = read_block(body)
+    raw_answers = fields(stripped)
+    answers = from_block(raw_answers, block, app_report(raw_answers))
+    saw = answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or stripped
+    reported, typed = request_ids(answers, saw)
     return reported or typed
 
 
@@ -140,7 +158,8 @@ def place(
         return "recording", ""
     if usb:
         # Older requests, from before the labels: what the triage would say today.
-        _, label = next_steps(usb, "", main, upstream, branches, answers.get("What PeriHub saw", ""))
+        saw = answers.get("What PeriHub saw", "") or without_block(issue.get("body") or "")
+        _, label = next_steps(usb, "", main, upstream, branches, saw)
         return {"ready to add": "writing", "needs captures": "recording"}.get(label, "other"), ""
     return "other", "no USB ID yet"
 
