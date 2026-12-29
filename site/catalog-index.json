@@ -7321,7 +7321,7 @@
       "kind": "keyboard",
       "family": "logitech-direct",
       "page": "devices/logitech-g915.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c33e"
       ],
@@ -7334,16 +7334,17 @@
             "usb"
           ],
           "linux": {
-            "kind": "closed",
-            "open_by_default": false
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]

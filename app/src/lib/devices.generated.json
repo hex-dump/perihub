@@ -437,7 +437,7 @@
         {
           "name": "G915",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G915 TKL",

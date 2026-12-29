@@ -6,6 +6,9 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ## Unreleased
 
+### Changed
+- **Logitech G915 on its cable (`046d:c33e`), experimental**: Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing collection, so PeriHub now opens it on Linux (`typing: false`, `drive: true`) with the same features it reads over LIGHTSPEED (including `0x8010` G keys, `0x8020` M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`). Setting `drive: true` also enables experimental control on Windows (not yet tried on Windows hardware). Verified on Linux with the patched PeriHub binary (connects over interface 2 and acquires G keys) and HID++ probes for G/M/MR diversion and host-mode lighting commands (`0x8100`, `0x8071` claim/release/`POWER_FULL`/zone fixed in RAM, `0x8081` functions 6 and 7). See `docs/protocols/logitech-usb-hidpp.md` and `docs/protocols/logitech-keyboard-lighting.md`.
+
 ### Fixed
 - **SinoWealth keyboards (`258a:010c`)**: accept the real 14-byte identification answer returned on Windows (`8`-byte header plus the `6`-byte payload requested by `06 82 01 00 01 00 06`), instead of requiring all 520 bytes ([#610](https://github.com/hex-dump/perihub/issues/610)). Also check that byte `1` echoes command `0x82` and that bytes `2..` are not all zero. Byte `13` (`0x41` on the ZIFRIEND ZT98, `bcdDevice 0x0103`) is shown as `unknown (0x41)` until confirmed alongside other `258a:010c` models; stays strictly read-only on Windows and closed on Linux.
 
