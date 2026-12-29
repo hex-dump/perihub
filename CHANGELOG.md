@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### Changed
+- **Logitech G915 on its cable (`046d:c33e`), experimental**: Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing collection, so PeriHub now opens it on Linux (`typing: false`, `drive: true`) with the same features it reads over LIGHTSPEED (including `0x8010` G keys, `0x8020` M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`). Verified on Linux with the patched PeriHub binary (connects over interface 2 and acquires G keys) and HID++ probes for G/M/MR diversion and host-mode lighting commands (`0x8100`, `0x8071` claim/release/`POWER_FULL`/zone fixed in RAM, `0x8081` functions 6 and 7). See `docs/protocols/logitech-usb-hidpp.md` and `docs/protocols/logitech-keyboard-lighting.md`.
+
 ## 0.20.0 — 2026-12-29
 
 PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now syncs its active colour-cycle drawing to live HID++ LED readings and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB and the Logitech Alto Keys K98M backlight over Bolt, adds read-only identification for the Corsair SCIMITAR PRO RGB, confirms the Corsair K70 RGB MK.2 as supported, and fixes clicking keys on the SteelSeries Apex 3 TKL in German as well as Logitech receiver checkbox state.
