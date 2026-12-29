@@ -353,6 +353,11 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
     const before = original === null ? "" : `; before PeriHub changed it: ${fnKeysText(original)}`;
     lines.push(`F1-F12 (0x${f.feature.toString(16)}${computer}): ${fnKeysText(f.media_first)}${before}`);
   }
+  if (c.backlight) {
+    const text = (b: { on: boolean; level: number }) => `${b.on ? "on" : "off"}, level ${b.level}`;
+    const original = saved?.backlight_original;
+    lines.push(`Backlight now (0x1982): ${text(c.backlight)} of ${c.backlight.levels}${original ? `; before PeriHub changed it: ${text(original)}` : ""}`);
+  }
   if (c.controls.length) {
     const text = c.controls.map((k) => {
       const remapped = k.mapped_to !== k.cid ? ` does ${cidText(k.mapped_to)}` : "";
