@@ -641,3 +641,104 @@ describe("the test wizard", () => {
     }
   });
 });
+
+describe("TestWizard network failure and manual retry", () => {
+  const flush = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("retains answers and draft on temporary network failure, allows editing, and manually retries identical send without double-submitting", async () => {
+    github.githubSubmitReport
+      .mockRejectedValueOnce({ code: "network", detail: "timeout" })
+      .mockResolvedValueOnce({ number: 78, url: "https://github.com/hex-dump/perihub/issues/78", commented: false });
+
+    render(TestWizard, { props: { status: status() } });
+    await flush();
+    await fireEvent.click(screen.getByRole("radio", { name: /ASUS ROG Keris/ }));
+    await click("Next");
+    await flush();
+    await click(/Check what PeriHub read/);
+    await answer(/800 DPI in use/, "Yes");
+    await answer(/1000 Hz/, "No");
+    await click("Next");
+    await flush();
+
+    const initialDraft = draftText();
+    expect(initialDraft).toContain('"dpi":"yes"');
+    expect(initialDraft).toContain('"polling":"no"');
+
+    await click("Send to GitHub");
+    await flush();
+
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(1);
+    const [firstTitle, firstBody] = github.githubSubmitReport.mock.calls[0] as [string, string];
+    expect(firstBody).toBe(initialDraft);
+    expect(screen.getByRole("alert").textContent).toContain("may already have received");
+    expect(localStorage.getItem("perihub.testHistory")).toBeNull();
+    expect(draftText()).toBe(initialDraft);
+
+    // No automatic retry while waiting for resend delay.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(1);
+
+    // Manual retry with rapid double-click sends the identical payload once and records history only on success.
+    const retryBtn = screen.getByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    expect(retryBtn.disabled).toBe(false);
+    retryBtn.click();
+    retryBtn.click();
+    await flush();
+
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(github.githubSubmitReport).toHaveBeenLastCalledWith(firstTitle, firstBody);
+    expect(screen.getByRole("button", { name: "Open issue #78" })).toBeTruthy();
+    expect(localStorage.getItem("perihub.testHistory")).not.toBeNull();
+  });
+
+  it("lets the user go back and edit answers after a temporary network failure before sending again", async () => {
+    github.githubSubmitReport
+      .mockRejectedValueOnce({ code: "network", detail: "connection reset" })
+      .mockResolvedValueOnce({ number: 79, url: "https://github.com/hex-dump/perihub/issues/79", commented: false });
+
+    render(TestWizard, { props: { status: status() } });
+    await flush();
+    await fireEvent.click(screen.getByRole("radio", { name: /ASUS ROG Keris/ }));
+    await click("Next");
+    await flush();
+    await click(/Check what PeriHub read/);
+    await answer(/800 DPI in use/, "Yes");
+    await click("Next");
+    await flush();
+
+    await click("Send to GitHub");
+    await flush();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(1);
+
+    // Go back, confirm the previous answer is preserved, edit another answer, and return to review.
+    await click("Back");
+    await click(/Check what PeriHub read/);
+    const dpiYes = within(screen.getByRole("group", { name: /800 DPI in use/ })).getByRole("button", { name: "Yes" });
+    expect(dpiYes.getAttribute("aria-pressed")).toBe("true");
+    await answer(/1000 Hz/, "Yes");
+    await click("Next");
+    await flush();
+
+    const updatedDraft = draftText();
+    expect(updatedDraft).toContain('"dpi":"yes"');
+    expect(updatedDraft).toContain('"polling":"yes"');
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(1);
+
+    await click("Send to GitHub");
+    await flush();
+    expect(github.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(github.githubSubmitReport.mock.calls[1][1]).toBe(updatedDraft);
+    expect(screen.getByRole("button", { name: "Open issue #79" })).toBeTruthy();
+  });
+});
