@@ -29,17 +29,7 @@ ignore = true
 # Vulnerabilities always fail. Unmaintained crates fail only when PeriHub uses them directly: the ones
 # under Tauri's GTK stack (proc-macro-error, zvariant…) are Tauri's to replace.
 unmaintained = "workspace"
-ignore = [
-    # zbus 5.19.0 is the latest 5.x release (RUSTSEC-2026-0724 is fixed only in >= 6.9.0).
-    # zbus 6.6.0 (via notify-rust) is updated to 6.9.0 in Cargo.lock, but zbus 5.19.0 is still
-    # required by tauri-plugin-notification 2.8.1 (^5) and tauri-plugin-single-instance 2.5.5
-    # (^5.9), the latest stable 2.x releases (3.x is alpha). Moving perihub-core, perihub-app
-    # and zbus-secret-service-keyring-store to zbus 6 would still keep zbus 5.19.0 in the graph.
-    # Linux only, session bus only (never a root daemon on the system bus); worst case is a
-    # same-user peer cutting off PeriHub's D-Bus connections. Remove once Tauri 2 plugins move
-    # to zbus >= 6.9.0 (or a 5.x fix is released).
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 is pinned by tauri-plugin-notification 2.8.1 and tauri-plugin-single-instance 2.5.5; zbus 6 is updated to 6.9.0. Linux session bus only, not a system-bus service." },
-]
+ignore = []
 
 [bans]
 multiple-versions = "allow"

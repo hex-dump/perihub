@@ -637,7 +637,7 @@
         {
           "name": "SCIMITAR RGB ELITE",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "M55",

@@ -700,6 +700,71 @@ describe("receiverTest", () => {
     );
   });
 
+  it("reports updated light memory separately from connect-time replies (#575)", () => {
+    const lighting = {
+      brightness: null,
+      effects: {
+        zones: [{ index: 0, location: 1, effects: [{ index: 0, id: 1, caps: 1, period_ms: 0 }] }],
+        startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+        shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+        idle_s: 65535,
+        sleep_s: 65535,
+      },
+      keys: [],
+      layout: 4,
+      raw: ["8071 7 (00): 00 00 00 ff ff ff ff"],
+      errors: [],
+    };
+    const keyboard = { ...bolt.unsupported[0], name: "G515 TKL", kind: 0, dpi: null, lighting };
+    const baseLive = { battery: null, dpi: null, saved_dpi: null, lighting: null, host: null, gave_back: null, saved_look: null, host_log: null, drive_at_start: false, waiting: null };
+
+    const same = {
+      ...baseLive,
+      light_memory: {
+        current: {
+          startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          idle_s: 65535,
+          sleep_s: 65535,
+        },
+        pending_undo: false,
+      },
+    };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", same).report).not.toContain("Light memory now:");
+
+    const updated = {
+      ...baseLive,
+      light_memory: {
+        current: {
+          startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          idle_s: 30,
+          sleep_s: 30,
+        },
+        pending_undo: false,
+      },
+    };
+    const updatedReport = receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", updated).report.split("\n");
+    expect(updatedReport).toContain("Lights dim after: 65535 s, off 65535 s later");
+    expect(updatedReport).toContain("Lighting replies: 8071 7 (00): 00 00 00 ff ff ff ff");
+    expect(updatedReport).toContain(
+      "Light memory now: startup on (#ff0081 #80aaff), shutdown on (#ff0081 #80aaff), dim after 30 s, off 30 s later",
+    );
+
+    const pending = { ...updated, light_memory: { ...updated.light_memory, pending_undo: true } };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", pending).report.split("\n")).toContain(
+      "Light memory now: startup on (#ff0081 #80aaff), shutdown on (#ff0081 #80aaff), dim after 30 s, off 30 s later (not kept yet)",
+    );
+
+    const onlyIdle = {
+      ...baseLive,
+      light_memory: { current: { idle_s: 30 }, pending_undo: false },
+    };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", onlyIdle).report.split("\n")).toContain(
+      "Light memory now: dim after 30 s",
+    );
+  });
+
   it("says when the system refused to open a Unifying receiver", () => {
     const unifying = { ...bolt, product_id: 0xc52b, name: "Unifying receiver", bolt: false, unifying: true };
     const fields = receiverTest({ ...unifying, denied: true, unsupported: [] }, null, "0.6.7", "linux x86_64");

@@ -1435,7 +1435,7 @@
       "brand": "Corsair",
       "name": "SCIMITAR RGB ELITE",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-scimitar-rgb-elite.html",
       "usb_ids": [
         "1b1c:1be3"
@@ -1443,6 +1443,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "Luminous-Lua",
+        "issue": 375
       }
     },
     {

@@ -1,0 +1,78 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b73",
+    "name": "Corsair K70 RGB TKL"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.20.0 on windows x86_64",
+  "source": "issue #618: the test report of a Corsair K70 RGB TKL on USB (PeriHub 0.20.0 on windows x86_64)",
+  "notes": [
+    "Real Corsair K70 RGB TKL (1b1c:1b73, 1024-byte Bragi packets) on USB cable, reported by PeriHub 0.20.0 on Windows.",
+    "GET mode (0x03) succeeded with value 7 (0x07), which is not defined by ckb-next (e22eaf2), OpenLinkHub (4bf0a06), or OpenRGB (master); GET firmware (0x13), polling rate (0x01), and physical layout (0x41) all returned status 0x03 with byte 3 = 0x01.",
+    "Experimental lighting was not tried in this report."
+  ],
+  "expect": {
+    "dpi": null,
+    "firmware": null,
+    "kind": "keyboard",
+    "layout": null,
+    "leds": 130,
+    "lighting": null,
+    "mode": 7,
+    "model": "K70 RGB TKL",
+    "polling_hz": null,
+    "product_id": 7027,
+    "read_errors": [
+      "firmware: unexpected response from the device: command 0x02 failed with status 0x03",
+      "polling rate: unexpected response from the device: command 0x02 failed with status 0x03",
+      "physical layout: unexpected response from the device: command 0x02 failed with status 0x03"
+    ],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 03 01",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 07",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 03 01",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 41",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 03 01",
+      "len": 1024
+    }
+  ]
+}
