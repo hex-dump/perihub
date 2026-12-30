@@ -397,3 +397,74 @@ describe("Recently connected requestable device", () => {
     expect(recentCards()[0].textContent).toContain("0c45:8006");
   });
 });
+
+describe("DeviceReport network failure and manual retry", () => {
+  const flush = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    sendable();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("retains edited model and software on temporary network failure, retries identical send without double-submitting, and remains editable", async () => {
+    api.githubSubmitReport
+      .mockRejectedValueOnce({ code: "network", detail: "timeout" })
+      .mockResolvedValueOnce({ number: 401, url: "https://github.com/hex-dump/perihub/issues/401", commented: false })
+      .mockResolvedValueOnce({ number: 402, url: "https://github.com/hex-dump/perihub/issues/402", commented: false });
+
+    render(DeviceReport, { props: { alone: false, shown: [] } });
+    await flush();
+
+    const modelInput = screen.getByRole("textbox", { name: "Exact brand and model" }) as HTMLInputElement;
+    const softwareInput = screen.getByRole("textbox", { name: "Official software" }) as HTMLInputElement;
+    await fireEvent.input(modelInput, { target: { value: "Ajazz AK820" } });
+    await fireEvent.input(softwareInput, { target: { value: "Ajazz Driver" } });
+    await fireEvent.click(request());
+    await flush();
+
+    const initialBody = document.querySelector(".send-panel pre")?.textContent ?? "";
+    expect(initialBody).toContain("### Device model\n\nAjazz AK820");
+    expect(initialBody).toContain("Official software: Ajazz Driver");
+
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await flush();
+
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(1);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith("Device request: Ajazz AK820", initialBody);
+    expect(screen.getByRole("alert").textContent).toContain("may already have received");
+    expect(modelInput.value).toBe("Ajazz AK820");
+    expect(softwareInput.value).toBe("Ajazz Driver");
+    expect(localStorage.length).toBe(0);
+
+    // No automatic retry while waiting for resend delay.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(1);
+
+    // Rapid double-click on manual retry sends the identical payload once.
+    const retryBtn = screen.getByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    expect(retryBtn.disabled).toBe(false);
+    retryBtn.click();
+    retryBtn.click();
+    await flush();
+
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith("Device request: Ajazz AK820", initialBody);
+    expect(screen.getByRole("button", { name: "Open issue #401" })).toBeTruthy();
+
+    // Model field remains editable to produce and send an updated draft.
+    await fireEvent.input(modelInput, { target: { value: "Ajazz AK820 Pro" } });
+    await flush();
+    const updatedBody = document.querySelector(".send-panel pre")?.textContent ?? "";
+    expect(updatedBody).toContain("### Device model\n\nAjazz AK820 Pro");
+    await fireEvent.click(screen.getByRole("button", { name: "Send to GitHub" }));
+    await flush();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(3);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith("Device request: Ajazz AK820 Pro", updatedBody);
+    expect(screen.getByRole("button", { name: "Open issue #402" })).toBeTruthy();
+  });
+});
