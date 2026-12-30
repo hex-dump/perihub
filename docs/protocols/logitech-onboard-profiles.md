@@ -72,8 +72,9 @@ on a real mouse. In particular, PeriHub has never met a mouse without a profile 
 - Sector sizes seen: 256 (G502 HERO, U1 27.03), 255 (G502 HERO, U1 74.00, #20; G502 X Wireless,
   #15). A 255-byte sector is written as 16 blocks, the last one carrying 15 bytes.
 - Profile formats seen: 1 (G502 Proteus Core, issue #159), 2 (G502 HERO), 3 (G502 X Wireless), 4 (G903 HERO, issues
-  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 10 (G502 X PLUS and G502 X Wireless with newer
-  firmware, issues #490 and #125). libratbag and Solaar read and write formats 1 to 5 with one layout.
+  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 8 (PRO X2 SUPERSTRIKE, issue #616, layout not
+  documented yet), 10 (G502 X PLUS and G502 X Wireless with newer firmware, issues #490 and #125). libratbag and Solaar
+  read and write formats 1 to 5 with one layout.
 
 ## The profile list
 
@@ -662,6 +663,20 @@ say that the layout is not checked: a tester compares them with the official sof
   same): the factory profiles are then shown.
 - Saves wait until a tester confirms the readings, and then follow the memory format, not the
   model, like the others.
+
+### Format 8
+
+The PRO X2 SUPERSTRIKE (wireless id `40bd`, cable id `c0a8` in `0x0003`, behind a `c54d` receiver,
+firmware `BL2 73.00.0011` / `MPM 42.00.0011`, [#616](https://github.com/hex-dump/perihub/issues/616))
+reports `01 08 01 05 01 05 10 00 ff 0a 04` from `0x8100`: memory model 1, **profile format 8**, macro
+format 1, 5 profiles (1 factory), 5 buttons and 16 sectors of 255 bytes. It has `0x2202` (100 to 44000
+DPI, 957 values, axes answer `00 05 0f`) and `0x8061` (125 to 8000 Hz through the receiver, mask `00 7f`).
+Compared with the PRO X 2 ([#207](https://github.com/hex-dump/perihub/issues/207)), its feature table
+also lists `0x1b0c v0`, `0x9403 v0` (flags `70`) and `0x1e30 v0` (flags `70`), and `0x1877 v0` (flags `70`)
+instead of `0x1875 v0`. The report of #616 was recorded before the mouse was in `hidpp::models::MODELS`, so
+it contains no profile sector and no active DPI reading. **PeriHub does not assume a layout for format 8**:
+it keeps the mouse strictly read-only, reads `0x2202` and `0x8061` when opened, and reads profile 1 and
+factory profile 1 into the next test report transcript.
 
 ## The G604, and a mouse over Bluetooth Low Energy
 
